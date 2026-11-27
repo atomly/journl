@@ -205,6 +205,7 @@ test("mobile assistant dismissal restores focus and retains draft and editor scr
 });
 
 test("live pointer resize overlays before the center minimum and cancellation restores widths", async ({
+  baseURL,
   page,
   context,
 }, info) => {
@@ -213,7 +214,7 @@ test("live pointer resize overlays before the center minimum and cancellation re
   await context.addCookies([
     {
       name: "journl:preferences",
-      url: "http://127.0.0.1:3101",
+      url: baseURL,
       value: encodeURIComponent(
         JSON.stringify({
           appSidebarOpen: true,

@@ -106,7 +106,7 @@ test("Journal date controls open the calendar and navigate to today", async ({
   await expect(page.getByRole("grid")).toBeVisible();
   await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { exact: true, name: "Route actions" })
+    .getByRole("button", { exact: true, name: "Journal route menu" })
     .click();
   await expect(
     page.getByRole("button", { exact: true, name: "Timeline" }),

@@ -1,4 +1,4 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -168,7 +168,7 @@ test("new tables accept immediate typing and typing hides controls over another 
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
   const editor = page.locator(".better-editor-tiptap");
-  await editor.fill("/table");
+  await typeParagraphs(editor, ["/table"]);
   await page.getByRole("option", { exact: true, name: "Table" }).click();
   const cells = editor.locator("td");
   await expect(cells).toHaveCount(9);

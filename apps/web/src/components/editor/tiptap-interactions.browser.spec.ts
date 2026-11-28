@@ -126,7 +126,7 @@ test("tables are discoverable and row/column edits save on the actual route", as
   page,
 }) => {
   const editor = page.locator(".better-editor-tiptap");
-  await editor.fill("/table");
+  await typeParagraphs(editor, ["/table"]);
   await page.getByRole("option", { exact: true, name: "Table" }).click();
   const table = editor.locator("table");
   await expect(table.locator("tr")).toHaveCount(3);

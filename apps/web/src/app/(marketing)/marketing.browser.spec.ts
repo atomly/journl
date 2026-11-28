@@ -43,6 +43,28 @@ for (const theme of ["light", "dark"]) {
   );
 }
 
+publicTest("the footer links to public policy pages", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("navigation", { name: "Footer" });
+  await footer.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy" }),
+  ).toBeVisible();
+  const contact = page.getByRole("link", { name: "atomlysoftware@gmail.com" });
+  await expect(contact).toHaveAttribute(
+    "href",
+    "mailto:atomlysoftware@gmail.com",
+  );
+
+  await page.getByRole("link", { name: "Terms of Service" }).click();
+  await expect(page).toHaveURL("/terms");
+  await expect(
+    page.getByRole("heading", { name: "Terms of Service" }),
+  ).toBeVisible();
+  await expect(contact).toBeVisible();
+});
+
 publicTest("public navigation opens sign-in", async ({ page }) => {
   await page.goto("/");
   const signIn = page

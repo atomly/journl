@@ -105,10 +105,9 @@ export async function selectJournalView(
 
 export async function insertTableOnNewPage(editor: Locator) {
   const page = editor.page();
-  const title = page.getByPlaceholder("New page", { exact: true });
-  // Wait for page creation to finish its title autofocus before typing.
-  await expect(title).toBeFocused();
-  await title.press("Tab");
+  // A fresh document has no pending page-created event to move focus.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await editor.click();
   await expect(editor).toBeFocused();
 
   await editor.press("/");

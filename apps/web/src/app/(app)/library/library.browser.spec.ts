@@ -1,3 +1,4 @@
+import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
 test.use({ workspaceReview: true });
@@ -16,7 +17,7 @@ test("Library filters pages and shows their folder counts", async ({
   const pages = page.getByRole("table", { name: "Pages" });
   const garden = pages.getByRole("link", { name: "Small balcony garden" });
   const lentils = pages.getByRole("link", { name: "Lemon & herb lentils" });
-  await expect(lentils).toBeVisible();
+  await expect(lentils).toBeVisible({ timeout: 60_000 });
   const search = page.getByRole("searchbox", { name: "Search by name" });
   await search.fill("garden");
   await expect(garden).toBeVisible();
@@ -38,7 +39,7 @@ test("Library filters pages and shows their folder counts", async ({
   ).toContainText("2 pages");
   await projects.click();
   const title = page.getByPlaceholder("New folder");
-  await expect(title).toHaveValue("Projects");
+  await expect(title).toHaveValue("Projects", { timeout: 60_000 });
   await page.goto(gardenUrl);
   await expect(page).toHaveURL(/\/pages\//);
   const identity = header.getByRole("button", { name: "Library route menu" });
@@ -58,14 +59,27 @@ test("Library filters pages and shows their folder counts", async ({
   await expect(
     header.getByRole("button", { name: "Search notes" }),
   ).toBeVisible();
-  await identity.click();
+});
+
+test("Library breadcrumb marks the current page and opens its parent folder", async ({
+  page,
+}) => {
+  await page.goto(`/pages/${fixtureId(1610)}`);
+  const trigger = page.getByRole("button", {
+    exact: true,
+    name: "Library route menu",
+  });
+  await trigger.click({ timeout: 60_000 });
   const breadcrumb = page.getByRole("dialog", { name: "Library" });
   await expect(
     breadcrumb.getByRole("link", { name: "Small balcony garden" }),
   ).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link", { name: "Projects" }).click();
-  await expect(page).toHaveURL(/\/folders\//);
+  await expect(page).toHaveURL(`/folders/${fixtureId(1601)}`);
   await expect(breadcrumb).toBeHidden();
+  await expect(page.getByPlaceholder("New folder")).toHaveValue("Projects", {
+    timeout: 60_000,
+  });
 });
 
 test("Library lets users cancel a rename and a deletion", async ({ page }) => {

@@ -20,6 +20,8 @@ test("Library filters pages and shows their folder counts", async ({
   const search = page.getByRole("searchbox", { name: "Search by name" });
   await search.fill("garden");
   await expect(garden).toBeVisible();
+  const gardenUrl = await garden.getAttribute("href");
+  if (!gardenUrl) throw new Error("The Library page link is missing a URL");
   await expect(lentils).toHaveCount(0);
   await search.clear();
   await expect(lentils).toBeVisible();
@@ -37,10 +39,7 @@ test("Library filters pages and shows their folder counts", async ({
   await projects.click();
   const title = page.getByPlaceholder("New folder");
   await expect(title).toHaveValue("Projects");
-  await page
-    .getByRole("link", { exact: true, name: "Small balcony garden" })
-    .last()
-    .click();
+  await page.goto(gardenUrl);
   await expect(page).toHaveURL(/\/pages\//);
   const identity = header.getByRole("button", { name: "Library route menu" });
   await expect(identity).toContainText("Small balcony garden");

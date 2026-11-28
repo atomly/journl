@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import { expect, insertTableOnNewPage, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 async function createTable(page: Page, projectName: string) {
@@ -21,8 +21,7 @@ async function createTable(page: Page, projectName: string) {
   await expect(page).not.toHaveURL(previous);
   await page.keyboard.press("Escape");
   const editor = page.locator(".better-editor-tiptap");
-  await typeParagraphs(editor, ["/table"]);
-  await page.getByRole("option", { exact: true, name: "Table" }).click();
+  await insertTableOnNewPage(editor);
 }
 
 test("table controls first appear at their table edge without a geometry transition", async ({

@@ -1,6 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import {
+  expect,
+  insertTableOnNewPage,
+  test,
+  typeParagraphs,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -226,9 +231,7 @@ test("table formatting, headers, movement and widths work through accessible con
   page,
 }) => {
   const editor = page.locator(".better-editor-tiptap");
-  // Exercise keyboard input without replacing ProseMirror's block wrappers.
-  await typeParagraphs(editor, ["/table"]);
-  await page.getByRole("option", { exact: true, name: "Table" }).click();
+  await insertTableOnNewPage(editor);
   const table = editor.locator("table");
   const rows = table.locator("tr");
   for (let r = 0; r < 3; r++)

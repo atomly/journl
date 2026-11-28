@@ -1,5 +1,6 @@
 import {
   expect,
+  insertTableOnNewPage,
   selectEditorText,
   test,
   typeParagraphs,
@@ -126,8 +127,7 @@ test("tables are discoverable and row/column edits save on the actual route", as
   page,
 }) => {
   const editor = page.locator(".better-editor-tiptap");
-  await typeParagraphs(editor, ["/table"]);
-  await page.getByRole("option", { exact: true, name: "Table" }).click();
+  await insertTableOnNewPage(editor);
   const table = editor.locator("table");
   await expect(table.locator("tr")).toHaveCount(3);
   await expect(table.locator("tr").first().locator("td")).toHaveCount(3);

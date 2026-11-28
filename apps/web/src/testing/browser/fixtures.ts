@@ -103,6 +103,22 @@ export async function selectJournalView(
   else if (compact) await page.keyboard.press("Escape");
 }
 
+export async function insertTableOnNewPage(editor: Locator) {
+  const page = editor.page();
+  const title = page.getByPlaceholder("New page", { exact: true });
+  // Wait for page creation to finish its title autofocus before typing.
+  await expect(title).toBeFocused();
+  await title.press("Tab");
+  await expect(editor).toBeFocused();
+
+  await editor.press("/");
+  const commands = page.getByRole("listbox", { name: "Block commands" });
+  await expect(commands).toBeVisible();
+  await editor.pressSequentially("table");
+  await expect(editor).toHaveText("/table");
+  await commands.getByRole("option", { exact: true, name: "Table" }).click();
+}
+
 export async function typeParagraphs(editor: Locator, paragraphs: string[]) {
   await editor.fill("");
   for (const [index, text] of paragraphs.entries()) {

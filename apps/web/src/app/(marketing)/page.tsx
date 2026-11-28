@@ -313,7 +313,9 @@ export default withoutAuth(function RootPage() {
             Get started <LandingIcon d={arrowPath} />
           </Link>
         </nav>
-        <span className="copyright">© 2026 Journl. All rights reserved.</span>
+        <span className="copyright">
+          © {new Date().getUTCFullYear()} Journl. All rights reserved.
+        </span>
       </footer>
     </main>
   );

@@ -99,7 +99,10 @@ test("Journal date controls open the calendar and navigate to today", async ({
   await page
     .getByRole("button", { exact: true, name: "Journal route menu" })
     .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const menu = page.getByRole("dialog", { name: "Journal" });
+  await expect(menu).toBeVisible();
+  const modes = menu.getByRole("group", { name: "Journal view" });
+  await expect(modes.getByRole("button", { name: "Entries" })).toBeVisible();
   await page
     .getByRole("button", { exact: true, name: "Browse dates / history" })
     .click();

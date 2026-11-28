@@ -58,6 +58,14 @@ test("Library filters pages and shows their folder counts", async ({
   await expect(
     header.getByRole("button", { name: "Search notes" }),
   ).toBeVisible();
+  await identity.click();
+  const breadcrumb = page.getByRole("dialog", { name: "Library" });
+  await expect(
+    breadcrumb.getByRole("link", { name: "Small balcony garden" }),
+  ).toHaveAttribute("aria-current", "page");
+  await breadcrumb.getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/folders\//);
+  await expect(breadcrumb).toBeHidden();
 });
 
 test("Library lets users cancel a rename and a deletion", async ({ page }) => {

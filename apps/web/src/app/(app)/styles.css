@@ -1900,7 +1900,8 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 .journal-header-controls .journal-route-modes > button {
   height: 28px;
 }
-[data-journal-route-menu] [data-route-menu-heading] {
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-heading] {
   min-height: 44px;
   padding-block: 4px;
   border-bottom-color: var(--border);
@@ -1908,15 +1909,17 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   box-shadow: none;
   backdrop-filter: none;
 }
-[data-journal-route-menu]
+:is([data-journal-route-menu], [data-library-route-menu])
   :is([data-slot="dialog-title"], [data-slot="popover-title"]) {
   font-size: 14px;
 }
-[data-journal-route-menu] [data-route-menu-close] {
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-close] {
   width: 32px;
   height: 32px;
 }
-[data-journal-route-menu] [data-slot="dialog-close"] {
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-slot="dialog-close"] {
   top: 0;
   right: 6px;
   width: 44px;
@@ -1924,11 +1927,20 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   border: 0;
   border-radius: 8px;
 }
-[data-journal-route-menu]
+:is([data-journal-route-menu], [data-library-route-menu])
   :is([data-slot="dialog-close"], [data-route-menu-close]):focus-visible {
   box-shadow: none;
   outline: 2px solid var(--ring);
   outline-offset: -4px;
+}
+[data-shell-route-popover][data-library-route-menu] {
+  width: 240px;
+  max-width: var(--available-width, 100vw);
+  border-radius: 14px;
+}
+[data-library-route-menu] .journl-route-menu {
+  padding: 6px;
+  gap: 2px;
 }
 [data-journal-route-menu] .journl-route-menu {
   padding: 10px;

@@ -16,8 +16,17 @@ import {
   PopoverTrigger,
 } from "@acme/ui/popover";
 import { Surface } from "@acme/ui/surface";
+import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, ChevronDown, XIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  FileText,
+  Folder,
+  XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -59,6 +68,7 @@ function RouteDisclosure({
         <DialogContent
           data-shell-menu
           data-journal-route-menu={journal || undefined}
+          data-library-route-menu={!journal || undefined}
           className="flex max-h-[65dvh] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
         >
           <Surface
@@ -83,6 +93,7 @@ function RouteDisclosure({
         align="start"
         data-shell-route-popover
         data-journal-route-menu={journal || undefined}
+        data-library-route-menu={!journal || undefined}
         className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
       >
         <Surface
@@ -352,15 +363,41 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
                 <Link
                   key={item.node_id}
                   onClick={closeMenu}
+                  aria-current={
+                    item.id === (pageId ?? folderId) ? "page" : undefined
+                  }
+                  className={cn(
+                    buttonVariants({ size: "sm", variant: "ghost" }),
+                    "h-auto min-h-9 pointer-coarse:min-h-11 w-full justify-start gap-2.5 whitespace-normal px-2.5 py-1.5 text-left aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
+                  )}
                   href={
                     item.node_type === "page"
                       ? `/pages/${item.id}`
                       : `/folders/${item.id}`
                   }
                 >
-                  {item.id === pageId && currentTitle !== null
-                    ? currentTitle || "Untitled"
-                    : item.name || "Untitled"}
+                  {item.node_type === "page" ? (
+                    <FileText
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  ) : (
+                    <Folder
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  )}
+                  <span className="wrap-anywhere min-w-0 flex-1">
+                    {item.id === pageId && currentTitle !== null
+                      ? currentTitle || "Untitled"
+                      : item.name || "Untitled"}
+                  </span>
+                  {item.id === (pageId ?? folderId) && (
+                    <Check
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  )}
                 </Link>
               ))}
         </RouteDisclosure>

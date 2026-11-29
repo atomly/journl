@@ -138,8 +138,10 @@ export async function selectEditorText(editor: Locator) {
   const emulatedIOS = await editor.evaluate(() =>
     /iPhone|iPad|iPod/.test(navigator.userAgent),
   );
-  if (!emulatedIOS) await editor.page().keyboard.press("ControlOrMeta+a");
-  else
+  if (!emulatedIOS) {
+    await editor.focus();
+    await editor.page().keyboard.press("ControlOrMeta+a");
+  } else
     await editor.evaluate(async (root) => {
       (root as HTMLElement).focus();
       const range = document.createRange();
@@ -155,13 +157,16 @@ export async function selectEditorText(editor: Locator) {
     .poll(() =>
       editor.evaluate((root) => {
         const instance = (root as HTMLElement & { editor: Editor }).editor;
+        const { doc, selection } = instance.state;
         return {
-          dom: getSelection()?.toString(),
-          empty: instance.state.selection.empty,
+          allTextSelected:
+            !selection.empty &&
+            doc.textBetween(selection.from, selection.to) === doc.textContent,
+          dom: getSelection()?.isCollapsed === false,
         };
       }),
     )
-    .toMatchObject({ empty: false });
+    .toEqual({ allTextSelected: true, dom: true });
 }
 
 /** Observe uncaught page JS across navigation. WebKit also emits native loader

@@ -120,6 +120,51 @@ body {
   padding-left: 24px;
 }
 
+/* Keep motion local to the landing hero. Other pages use the shared backdrop. */
+body:has(.marketing .marketing-hero)::before {
+  animation: none;
+}
+.marketing .marketing-hero {
+  display: flow-root;
+  isolation: isolate;
+  position: relative;
+}
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  :where(:root:not(.opaque-mode)) .marketing .marketing-hero::before {
+    background:
+      radial-gradient(
+        ellipse 50% 36% at 24% 36%,
+        color-mix(in srgb, var(--ambient-secondary) 58%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        ellipse 48% 34% at 72% 59%,
+        color-mix(in srgb, var(--ambient-secondary) 42%, transparent),
+        transparent
+      );
+    content: "";
+    height: 94%;
+    inset: 0 auto auto 0;
+    pointer-events: none;
+    position: absolute;
+    width: calc(100% - 64px);
+    z-index: -1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marketing .marketing-hero::before {
+    animation: marketing-hero-drift 16s ease-in-out infinite alternate;
+    offset-anchor: 0 0;
+    offset-path: path("M 0 16 C 18 -12 40 110 64 48");
+    offset-rotate: 0deg;
+  }
+}
+@keyframes marketing-hero-drift {
+  to {
+    offset-distance: 100%;
+  }
+}
+
 /* One deliberate alignment axis for the whole hero narrative: centered. */
 .marketing .hero-new {
   align-items: center;
@@ -168,50 +213,7 @@ body {
   max-width: 1312px;
   overflow: hidden;
   padding: 0;
-  position: relative;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .marketing .hero-new > div,
-  .marketing .product-frame {
-    animation: marketing-hero-rise 520ms cubic-bezier(0.22, 1, 0.36, 1)
-      backwards;
-  }
-  .marketing .hero-description {
-    animation-delay: 80ms;
-  }
-  .marketing .product-frame {
-    animation-delay: 180ms;
-  }
-  .marketing .product-frame::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow:
-      inset 0 1px 2px var(--glass-edge),
-      inset 0 0 14px var(--glass-glint);
-    opacity: 0;
-    pointer-events: none;
-    animation: marketing-hero-glint 640ms ease-out 180ms;
-  }
-}
-
-@keyframes marketing-hero-rise {
-  from {
-    transform: translateY(10px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-@keyframes marketing-hero-glint {
-  35% {
-    opacity: 1;
-  }
-}
-
 .marketing .canonical-hero {
   border-radius: 20px;
   display: block;

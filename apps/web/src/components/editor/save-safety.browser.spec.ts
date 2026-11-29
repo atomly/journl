@@ -267,9 +267,8 @@ test.describe("document editor", () => {
     });
     await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
-    await editor.fill(
-      `Committed writing with a lost response ${info.project.name}-document`,
-    );
+    const writing = `Committed writing with a lost response ${info.project.name} ${crypto.randomUUID()}`;
+    await editor.fill(writing);
     await expect(page.locator("[data-save-status]")).toContainText(
       "Couldn’t save",
     );
@@ -280,9 +279,7 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(writes).toBe(1);
     await page.reload();
-    await expect(editor).toContainText(
-      "Committed writing with a lost response",
-    );
+    await expect(editor).toContainText(writing);
   });
 
   test("competing first journal saves keep the losing tab’s draft", async ({

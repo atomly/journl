@@ -264,7 +264,10 @@ for (const theme of ["light", "dark"]) {
     expect(dayHeadingStyles.color).toBe(
       theme === "dark" ? "rgb(238, 243, 255)" : "rgb(33, 52, 81)",
     );
-    const dayHeadingContrast = await renderedTextContrast(dayHeading);
+    // The link owns the painted title. The heading also spans the editor row.
+    const dayTitle = dayHeading.getByRole("link", { name: SELECTED_HEADING });
+    await expect(dayTitle).toBeInViewport();
+    const dayHeadingContrast = await renderedTextContrast(dayTitle);
     expect(
       dayHeadingContrast.ratio,
       `${theme} selected day heading`,

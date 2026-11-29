@@ -1,0 +1,531 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+type InkDot = [
+  x: number,
+  y: number,
+  gridX: number,
+  gridY: number,
+  grain: number,
+  size: number,
+];
+
+// Cells outside the flow field are stationary and carry no ink.
+function cell(field: Float32Array, index: number) {
+  return field[index] ?? 0;
+}
+
+const inkPalettes = {
+  dark: ["#C4CBFF", "#A0E5CD"],
+  light: ["#213451", "#526A9C"],
+} as const;
+
+// The ink is advected as a shared density field. The dots sample its density and edges.
+function mountInk(
+  canvas: HTMLCanvasElement,
+  hero: HTMLElement,
+  ctx: CanvasRenderingContext2D,
+) {
+  const motion = window.matchMedia(
+    "(prefers-reduced-motion: reduce), (forced-colors: active)",
+  );
+  const transparency = window.matchMedia(
+    "(prefers-reduced-transparency: reduce)",
+  );
+  const fadeDelay = 2900;
+  let width = 0;
+  let height = 0;
+  let frame = 0;
+  let last = 0;
+  let visible = true;
+  let markTilt: Animation | undefined;
+  let previous: {
+    x: number;
+    y: number;
+    now: number;
+    dx: number;
+    dy: number;
+  } | null = null;
+  let columns = 0;
+  let rows = 0;
+  let stride = 0;
+  let step = 0;
+  let u: Float32Array;
+  let v: Float32Array;
+  let sourceU: Float32Array;
+  let sourceV: Float32Array;
+  let pressure: Float32Array;
+  let nextPressure: Float32Array;
+  let divergence: Float32Array;
+  let curl: Float32Array;
+  let dyeA: Float32Array;
+  let dyeB: Float32Array;
+  let oldA: Float32Array;
+  let oldB: Float32Array;
+  let grain: InkDot[] = [];
+  let rings: { x: number; y: number; start: number }[] = [];
+  let travel = 0;
+  let lastInk = 0;
+  function canAnimate() {
+    return (
+      visible && !document.hidden && !motion.matches && !transparency.matches
+    );
+  }
+  function measure() {
+    width = hero.clientWidth;
+    height = hero.clientHeight;
+    const scale = Math.min(1.5, window.devicePixelRatio);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    step = Math.max(9, width / 80, height / 100);
+    columns = Math.ceil(width / step);
+    rows = Math.ceil(height / step);
+    stride = columns + 2;
+    const field = () => new Float32Array(stride * (rows + 2));
+    u = field();
+    v = field();
+    sourceU = field();
+    sourceV = field();
+    pressure = field();
+    nextPressure = field();
+    divergence = field();
+    curl = field();
+    dyeA = field();
+    dyeB = field();
+    oldA = field();
+    oldB = field();
+    grain = [];
+    const spacing = Math.max(
+      2,
+      width / 330,
+      Math.sqrt((width * height) / 92000),
+    );
+    for (let y = 0; y < height; y += spacing)
+      for (let x = 0; x < width; x += spacing) {
+        if (Math.random() < 0.17) continue;
+        const px = x + Math.random() * spacing;
+        const py = y + Math.random() * spacing;
+        grain.push([
+          px,
+          py,
+          px / step + 1,
+          py / step + 1,
+          Math.random(),
+          0.85 + Math.random() * 1.28,
+        ]);
+      }
+    rings = [];
+    previous = null;
+  }
+  function sample(a: Float32Array, gridX: number, gridY: number) {
+    const x = Math.max(0.5, Math.min(columns + 0.5, gridX));
+    const y = Math.max(0.5, Math.min(rows + 0.5, gridY));
+    const left = Math.floor(x);
+    const top = Math.floor(y);
+    const r = x - left;
+    const b = y - top;
+    const i = left + top * stride;
+    return (
+      (cell(a, i) * (1 - r) + cell(a, i + 1) * r) * (1 - b) +
+      (cell(a, i + stride) * (1 - r) + cell(a, i + stride + 1) * r) * b
+    );
+  }
+  function push(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    radius: number,
+    spin: number,
+  ) {
+    for (
+      let j = Math.max(1, Math.floor(y - radius));
+      j <= Math.min(rows, Math.ceil(y + radius));
+      j++
+    ) {
+      for (
+        let k = Math.max(1, Math.floor(x - radius));
+        k <= Math.min(columns, Math.ceil(x + radius));
+        k++
+      ) {
+        const dx = k - x;
+        const dy = j - y;
+        const d2 = (dx * dx + dy * dy) / (radius * radius);
+        if (d2 >= 1) continue;
+        const i = k + j * stride;
+        const w = (1 - d2) ** 2;
+        u[i] = cell(u, i) + (vx - dy * spin) * w;
+        v[i] = cell(v, i) + (vy + dx * spin) * w;
+      }
+    }
+  }
+  function advance(dt: number) {
+    // Backtrace the velocity, then restore curl lost to interpolation.
+    sourceU.set(u);
+    sourceV.set(v);
+    for (let j = 1; j <= rows; j++)
+      for (let k = 1; k <= columns; k++) {
+        const i = k + j * stride;
+        const x = k - cell(sourceU, i) * dt;
+        const y = j - cell(sourceV, i) * dt;
+        u[i] = sample(sourceU, x, y) * 0.987;
+        v[i] = sample(sourceV, x, y) * 0.987;
+        curl[i] =
+          0.5 *
+          (cell(sourceV, i + 1) -
+            cell(sourceV, i - 1) -
+            cell(sourceU, i + stride) +
+            cell(sourceU, i - stride));
+      }
+    for (let j = 1; j <= rows; j++)
+      for (let k = 1; k <= columns; k++) {
+        const i = k + j * stride;
+        const gx = Math.abs(cell(curl, i + 1)) - Math.abs(cell(curl, i - 1));
+        const gy =
+          Math.abs(cell(curl, i + stride)) - Math.abs(cell(curl, i - stride));
+        const magnitude = Math.hypot(gx, gy) + 0.001;
+        const force = (cell(curl, i) * dt * 0.38) / magnitude;
+        u[i] = cell(u, i) + gy * force;
+        v[i] = cell(v, i) - gx * force;
+      }
+    for (let j = 1; j <= rows; j++)
+      for (let k = 1; k <= columns; k++) {
+        const i = k + j * stride;
+        divergence[i] =
+          0.5 *
+          (cell(u, i + 1) -
+            cell(u, i - 1) +
+            cell(v, i + stride) -
+            cell(v, i - stride));
+      }
+    // Project velocity toward a divergence-free field so the wake folds rather than inflates.
+    pressure.fill(0);
+    nextPressure.fill(0);
+    for (let pass = 0; pass < 9; pass++) {
+      for (let j = 1; j <= rows; j++)
+        for (let k = 1; k <= columns; k++) {
+          const i = k + j * stride;
+          nextPressure[i] =
+            0.25 *
+            (cell(pressure, i - 1) +
+              cell(pressure, i + 1) +
+              cell(pressure, i - stride) +
+              cell(pressure, i + stride) -
+              cell(divergence, i));
+        }
+      [pressure, nextPressure] = [nextPressure, pressure];
+    }
+    for (let j = 1; j <= rows; j++)
+      for (let k = 1; k <= columns; k++) {
+        const i = k + j * stride;
+        u[i] = Math.max(
+          -120,
+          Math.min(
+            120,
+            cell(u, i) - 0.5 * (cell(pressure, i + 1) - cell(pressure, i - 1)),
+          ),
+        );
+        v[i] = Math.max(
+          -120,
+          Math.min(
+            120,
+            cell(v, i) -
+              0.5 * (cell(pressure, i + stride) - cell(pressure, i - stride)),
+          ),
+        );
+      }
+  }
+  function transport(dt: number) {
+    oldA.set(dyeA);
+    oldB.set(dyeB);
+    const fade = Math.exp(-dt * 1.68);
+    for (let j = 1; j <= rows; j++)
+      for (let k = 1; k <= columns; k++) {
+        const i = k + j * stride;
+        const x = k - cell(u, i) * dt;
+        const y = j - cell(v, i) * dt;
+        dyeA[i] = sample(oldA, x, y) * fade;
+        dyeB[i] = sample(oldB, x, y) * fade;
+      }
+  }
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    const palette = document.documentElement.classList.contains("dark")
+      ? inkPalettes.dark
+      : inkPalettes.light;
+    type DrawDot = [InkDot, number];
+    const batches: [DrawDot[], DrawDot[]] = [[], []];
+    for (const dot of grain) {
+      const [, , gx, gy, noise] = dot;
+      const a = sample(dyeA, gx, gy);
+      const b = sample(dyeB, gx, gy);
+      const density = a + b;
+      if (density < 0.08 + noise * 0.69) continue;
+      const rim =
+        Math.abs(sample(dyeA, gx + 0.62, gy) - sample(dyeA, gx - 0.62, gy)) +
+        Math.abs(sample(dyeB, gx, gy + 0.62) - sample(dyeB, gx, gy - 0.62));
+      const alpha =
+        Math.min(0.91, density * 0.36 + rim * 0.31) * (0.42 + noise * 0.58);
+      const color = b / (density + 0.001) > noise * 0.65 + 0.16 ? 1 : 0;
+      batches[color].push([dot, alpha]);
+    }
+    for (const i of [0, 1] as const) {
+      ctx.fillStyle = palette[i];
+      for (const [[x, y, , , , size], alpha] of batches[i]) {
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(x, y, size, size * 0.89);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function tint(
+    x: number,
+    y: number,
+    radius: number,
+    mix: number,
+    amount: number,
+    inner = 0,
+  ) {
+    const gx = x / step + 1;
+    const gy = y / step + 1;
+    const r = radius / step;
+    for (
+      let j = Math.max(1, Math.floor(gy - r));
+      j <= Math.min(rows, Math.ceil(gy + r));
+      j++
+    ) {
+      for (
+        let k = Math.max(1, Math.floor(gx - r));
+        k <= Math.min(columns, Math.ceil(gx + r));
+        k++
+      ) {
+        const distance = Math.hypot(k - gx, j - gy) / r;
+        if (distance >= 1 || distance < inner) continue;
+        const weight = Math.sin(
+          Math.PI *
+            Math.min(1, (1 - distance) / Math.max(0.1, 1 - inner)) *
+            0.52,
+        );
+        const i = k + j * stride;
+        dyeA[i] = Math.min(2.2, cell(dyeA, i) + amount * weight * (1 - mix));
+        dyeB[i] = Math.min(2.2, cell(dyeB, i) + amount * weight * mix);
+      }
+    }
+  }
+  function tick(now: number) {
+    frame = 0;
+    if (!canAnimate()) {
+      clear();
+      return;
+    }
+    if (last && now - last < 25) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    if (now - lastInk > fadeDelay) {
+      clear(false);
+      return;
+    }
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.033;
+    last = now;
+    for (const ring of rings) {
+      const age = (now - ring.start) / 620;
+      if (age >= 1) continue;
+      const radius = 18 + 112 * age;
+      tint(
+        ring.x,
+        ring.y,
+        radius,
+        0.53,
+        0.54 * (1 - age),
+        Math.max(0.18, 1 - 17 / radius),
+      );
+    }
+    rings = rings.filter((ring) => now - ring.start < 620);
+    advance(dt);
+    transport(dt);
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  function follow(event: PointerEvent, box: DOMRect) {
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    const now = event.timeStamp;
+    if (!previous) {
+      previous = { dx: 0, dy: 0, now, x, y };
+      return;
+    }
+    const old = previous;
+    const deltaX = x - old.x;
+    const deltaY = y - old.y;
+    const distance = Math.hypot(deltaX, deltaY);
+    if (distance < 2) return;
+    const dx = deltaX / distance;
+    const dy = deltaY / distance;
+    previous = { dx, dy, now, x, y };
+    if (distance > Math.max(180, width * 0.56)) return;
+    const speed = distance / Math.max(7, now - old.now);
+    const energy = Math.min(1, speed / 1.4);
+    const turn = old.dx * dy - old.dy * dx;
+    const radius =
+      Math.max(30, Math.min(105, width * 0.143)) * (0.68 + energy * 0.59);
+    const steps = Math.ceil(distance / Math.max(5, radius * 0.21));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const px = old.x + deltaX * t;
+      const py = old.y + deltaY * t;
+      travel += distance / steps;
+      const mix = 0.5 + 0.43 * Math.sin(travel * 0.011);
+      tint(
+        px - dx * radius * 0.32,
+        py - dy * radius * 0.32,
+        radius,
+        mix,
+        0.39 + energy * 0.32,
+      );
+      const strength = (4 + energy * 13) / Math.sqrt(steps);
+      push(
+        px / step + 1,
+        py / step + 1,
+        dx * strength,
+        dy * strength,
+        (radius / step) * 0.99,
+        turn * 2.2,
+      );
+      if (Math.abs(turn) > 0.28 || energy > 0.56) {
+        const side =
+          Math.abs(turn) > 0.28
+            ? Math.sign(turn)
+            : Math.sin(travel * 0.026) > 0
+              ? 1
+              : -1;
+        push(
+          (px - dy * side * radius * 0.65) / step + 1,
+          (py + dx * side * radius * 0.65) / step + 1,
+          0,
+          0,
+          (radius / step) * 0.86,
+          side * (1.8 + energy * 2.8),
+        );
+      }
+    }
+    lastInk = performance.now();
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  function clickRipple(x: number, y: number) {
+    const now = performance.now();
+    lastInk = now;
+    rings.push({ start: now, x, y });
+    if (rings.length > 4) rings.shift();
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  function clear(resetPointer = true) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    last = 0;
+    rings = [];
+    if (resetPointer) {
+      previous = null;
+      markTilt?.cancel();
+    }
+    u.fill(0);
+    v.fill(0);
+    dyeA.fill(0);
+    dyeB.fill(0);
+    ctx.clearRect(0, 0, width, height);
+  }
+  function handlePointerMove(event: PointerEvent) {
+    if (!canAnimate() || (event.pointerType === "touch" && event.buttons === 0))
+      return;
+    const box = hero.getBoundingClientRect();
+    const samples = event.getCoalescedEvents?.();
+    if (samples?.length) for (const sample of samples) follow(sample, box);
+    else follow(event, box);
+  }
+  function handlePointerDown(event: PointerEvent) {
+    if (event.pointerType === "touch" && canAnimate()) {
+      previous = null;
+      follow(event, hero.getBoundingClientRect());
+    }
+  }
+  function resetPointer() {
+    previous = null;
+  }
+  function handleClick(event: MouseEvent) {
+    if (
+      !canAnimate() ||
+      !(event.target instanceof Element) ||
+      event.target.closest("a, button")
+    )
+      return;
+    const box = hero.getBoundingClientRect();
+    clickRipple(event.clientX - box.left, event.clientY - box.top);
+    const mark = event.target.closest(".marketing-hero-mark");
+    if (mark) {
+      markTilt?.cancel();
+      const tilt = event.clientX < box.left + box.width / 2 ? -12 : 12;
+      markTilt = mark.animate(
+        [
+          { transform: "rotate(0deg)" },
+          { transform: `rotate(${tilt}deg)` },
+          { transform: "rotate(0deg)" },
+        ],
+        { duration: 420, easing: "ease-out" },
+      );
+    }
+  }
+  function handleVisibilityChange() {
+    if (document.hidden) clear();
+  }
+  measure();
+  const sizeObserver = new ResizeObserver(() => {
+    if (width !== hero.clientWidth || height !== hero.clientHeight) {
+      clear();
+      measure();
+    }
+  });
+  sizeObserver.observe(hero);
+  const visibilityObserver = new IntersectionObserver(([entry]) => {
+    visible = Boolean(entry?.isIntersecting);
+    if (!visible) clear();
+  });
+  visibilityObserver.observe(hero);
+  const preferencesChanged = () => clear();
+  motion.addEventListener("change", preferencesChanged);
+  transparency.addEventListener("change", preferencesChanged);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+  hero.addEventListener("pointermove", handlePointerMove, { passive: true });
+  hero.addEventListener("pointerdown", handlePointerDown, { passive: true });
+  hero.addEventListener("pointerup", resetPointer);
+  hero.addEventListener("pointerleave", resetPointer);
+  hero.addEventListener("pointercancel", resetPointer);
+  hero.addEventListener("click", handleClick);
+  return () => {
+    clear();
+    sizeObserver.disconnect();
+    visibilityObserver.disconnect();
+    motion.removeEventListener("change", preferencesChanged);
+    transparency.removeEventListener("change", preferencesChanged);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    hero.removeEventListener("pointermove", handlePointerMove);
+    hero.removeEventListener("pointerdown", handlePointerDown);
+    hero.removeEventListener("pointerup", resetPointer);
+    hero.removeEventListener("pointerleave", resetPointer);
+    hero.removeEventListener("pointercancel", resetPointer);
+    hero.removeEventListener("click", handleClick);
+  };
+}
+
+export function MarketingHeroInk() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const hero = canvas?.parentElement;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && hero && ctx) return mountInk(canvas, hero, ctx);
+  }, []);
+  return <canvas ref={canvasRef} className="marketing-hero-ink" />;
+}

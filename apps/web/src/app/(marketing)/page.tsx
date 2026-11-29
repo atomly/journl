@@ -4,6 +4,7 @@ import Link from "next/link";
 import { withoutAuth } from "~/app/_guards/page-guards";
 import { Brand } from "~/components/brand";
 import { getPublicWebUrl } from "~/lib/public-web-url";
+import { MarketingHeroInk } from "./marketing-hero-ink";
 import { MarketingThemeToggle } from "./marketing-theme-toggle";
 
 const publicWebUrl = getPublicWebUrl();
@@ -168,8 +169,10 @@ export default withoutAuth(function RootPage() {
       </nav>
 
       <div className="marketing-hero">
+        <MarketingHeroInk />
         <section className="hero-new">
           <div>
+            <div className="marketing-hero-mark" aria-hidden="true" />
             <p className="eyebrow">FOR EVERYTHING YOU WANT TO KEEP</p>
             <h1>
               Give your

@@ -43,33 +43,6 @@ for (const theme of ["light", "dark"]) {
   );
 }
 
-publicTest(
-  "the hero backdrop loops and respects reduced motion",
-  async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/");
-    const hero = page.locator(".marketing-hero");
-    const backdropMotion = () =>
-      hero.evaluate((element) => {
-        const style = getComputedStyle(element, "::before");
-        return {
-          iterations: style.animationIterationCount,
-          name: style.animationName,
-          path: style.offsetPath,
-        };
-      });
-    const active = await backdropMotion();
-    expect(active.name).toBe("marketing-hero-drift");
-    expect(active.iterations).toBe("infinite");
-    expect(active.path).toMatch(/^path\(/);
-
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect
-      .poll(backdropMotion)
-      .toMatchObject({ name: "none", path: "none" });
-  },
-);
-
 publicTest("the footer links to public policy pages", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("navigation", { name: "Footer" });

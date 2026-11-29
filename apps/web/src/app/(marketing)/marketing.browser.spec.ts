@@ -43,6 +43,18 @@ for (const theme of ["light", "dark"]) {
   );
 }
 
+publicTest("the hero reveal respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const preview = page.getByRole("region", { name: "Example Journl library" });
+  await expect(preview).toHaveCSS("animation-name", "marketing-hero-rise");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(preview).toHaveCSS("animation-name", "none");
+  await expect(preview).toHaveCSS("transform", "none");
+});
+
 publicTest("the footer links to public policy pages", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("navigation", { name: "Footer" });

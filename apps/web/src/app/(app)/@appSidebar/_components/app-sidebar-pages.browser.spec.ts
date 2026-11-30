@@ -1,6 +1,5 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
-import { settleShell } from "~/testing/browser/shell-capture";
 
 test("Library expansion reveals a paginated folder and keyboard actions remain available", async ({
   page,
@@ -248,7 +247,7 @@ test.describe("native touch swipe", () => {
     const reveal = swipe.locator('[data-slot="swipe-action-reveal"]');
     await expect(link).toBeVisible();
     await expect(reveal).toBeHidden();
-    await settleShell(page);
+
     const content = swipe.locator('[data-slot="swipe-action-content"]');
     const box = await swipe.boundingBox();
     if (!box) throw new Error("Missing swipe bounds");

@@ -1,6 +1,6 @@
 import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
-import { mockChatHistory } from "~/testing/browser/search-and-chat-mocks";
+import { mockChatHistory } from "~/testing/browser/mocks/search-and-chat";
 import { workspaceMessages } from "~/testing/browser/workspace-v2-data";
 
 test.use({ workspaceReview: true });

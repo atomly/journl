@@ -5,7 +5,7 @@ import type { UIMessage } from "ai";
 import superjson from "superjson";
 import { z } from "zod/v4";
 import type { RouterOutputs } from "~/trpc";
-import { fixtureId } from "./data";
+import { fixtureId } from "../data";
 
 /** Controlled browser-test responses. Never imported by application code. */
 export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"] = [

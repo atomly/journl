@@ -461,14 +461,15 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   padding-inline: 12px;
 }
 
-/* The bounded mobile sheet scrolls as one body, including its account footer. */
-[data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
-[data-mobile="true"]
-  [data-shell-navigation-body]
-  > [data-sidebar="content"]
-  > [data-sidebar="group"] {
-  display: block;
-  overflow: visible;
+@media (width >= 701px) {
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"]
+    [data-shell-navigation-body]
+    > [data-sidebar="content"]
+    > [data-sidebar="group"] {
+    display: block;
+    overflow: visible;
+  }
 }
 
 @media (forced-colors: active) {
@@ -839,6 +840,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   line-height: 17px;
   text-transform: uppercase;
 }
+.journl-navigation-library .journl-library-heading[data-sidebar="menu-button"] {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
 .journl-navigation-create > [data-slot="button"] {
   height: 36px;
   min-height: 36px;
@@ -1062,25 +1070,14 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
     border: 1px solid ButtonText;
   }
 }
-/* Sheets keep navigation scroll independent from the account control. */
+/* One scroll surface keeps gestures continuous across folders and shortcuts. */
 @media (width <= 700px) {
   [data-mobile="true"] [data-shell-navigation-body] {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    overscroll-behavior-y: contain;
   }
-  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"] {
-    display: flex;
-    min-height: 0;
-    overflow: auto;
-  }
-  [data-mobile="true"]
-    [data-shell-navigation-body]
-    > [data-sidebar="content"]
-    > [data-sidebar="group"] {
-    display: flex;
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"] [data-shell-tree-root] {
     overflow: visible;
-    flex: 1 0 auto;
   }
   [data-mobile="true"] [data-active="true"] {
     background: #d9dfff;
@@ -1402,6 +1399,16 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   width: 34px;
   height: 34px;
   padding: 0;
+}
+@media (pointer: coarse), (width <= 700px) {
+  .journl-chat-input textarea {
+    font-size: 16px;
+  }
+  .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
 }
 .journl-chat-input .journl-chat-send {
   background: #273f9d;

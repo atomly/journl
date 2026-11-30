@@ -97,25 +97,27 @@ export default async function AppSidebar() {
         </div>
       </SidebarHeader>
       <div className="journl-navigation-shortcuts">
-        <HeaderSearchButton
-          keyboardShortcut={false}
-          trigger={
-            <SidebarMenuButton
-              aria-label="Search workspace"
-              aria-keyshortcuts="Control+k Meta+k"
-              tooltip="Search"
-              className="mb-1 h-9 text-[13px]"
-            >
-              <Search />
-              <span className="group-data-[collapsible=icon]:sr-only">
-                Search
-              </span>
-              <kbd className="ml-auto hidden font-mono text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden min-[701px]:inline-flex">
-                ⌘ K
-              </kbd>
-            </SidebarMenuButton>
-          }
-        />
+        <div className="hidden min-[701px]:block">
+          <HeaderSearchButton
+            keyboardShortcut={false}
+            trigger={
+              <SidebarMenuButton
+                aria-label="Search workspace"
+                aria-keyshortcuts="Control+k Meta+k"
+                tooltip="Search"
+                className="mb-1 h-9 text-[13px]"
+              >
+                <Search />
+                <span className="group-data-[collapsible=icon]:sr-only">
+                  Search
+                </span>
+                <kbd className="ml-auto hidden font-mono text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden min-[701px]:inline-flex">
+                  ⌘ K
+                </kbd>
+              </SidebarMenuButton>
+            }
+          />
+        </div>
         <div className="journl-navigation-create group-data-[collapsible=icon]:hidden">
           <AppSidebarTreeActions
             kind="root"
@@ -126,8 +128,11 @@ export default async function AppSidebar() {
       </div>
       <SidebarContent className="flex flex-1 flex-col gap-0 overflow-x-clip">
         <SidebarGroup className="journl-navigation-primary shrink-0 px-3">
-          <SidebarGroupLabel className="journl-navigation-label">
-            Workspace
+          <SidebarGroupLabel
+            render={<h2 />}
+            className="journl-navigation-label"
+          >
+            Navigation
           </SidebarGroupLabel>
           <AppSidebarNavigation items={navigationItems} />
         </SidebarGroup>

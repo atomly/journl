@@ -5,8 +5,22 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
   page,
 }, info) => {
   await page.goto("/explore");
-  if (info.project.name === "mobile-webkit")
-    await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  if (info.project.name === "mobile-webkit") {
+    const trigger = page.getByRole("button", { name: "Toggle Sidebar" });
+    await expect(trigger).toBeEnabled();
+    await trigger.tap();
+    const drawer = page.getByRole("dialog", { name: "Notebook navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Search workspace" }),
+    ).toHaveCount(0);
+    await expect(
+      drawer.getByRole("heading", { exact: true, name: "Navigation" }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "Library" }),
+    ).toBeVisible();
+  }
   const folder = page.getByRole("button", {
     exact: true,
     name: "Expand Browser folder",
@@ -22,6 +36,23 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
+  if (info.project.name === "mobile-webkit") {
+    const drawer = page.getByRole("dialog", { name: "Notebook navigation" });
+    const scroller = drawer.locator("[data-shell-navigation-body]");
+    const create = drawer.getByRole("button", {
+      exact: true,
+      name: "New page",
+    });
+    await expect(create).toBeInViewport();
+    await scroller.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await expect(create).not.toBeInViewport();
+    await scroller.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+  }
+
   const actions = page.getByRole("button", {
     exact: true,
     name: "Actions for Browser note 01",

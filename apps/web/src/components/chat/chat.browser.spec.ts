@@ -172,10 +172,14 @@ test("chat cancellation stops the native request and leaves the composer usable"
       .getByRole("region", { exact: true, name: "Chat" })
       .filter({ visible: true });
     const composer = panel.getByPlaceholder("Ask anything...");
+    if (mobile) await expect(composer).toHaveCSS("font-size", "16px");
     await composer.fill("A request to cancel");
-    await panel
-      .getByRole("button", { exact: true, name: "Send message" })
-      .click();
+    const send = panel.getByRole("button", {
+      exact: true,
+      name: "Send message",
+    });
+    if (mobile) await send.tap();
+    else await send.click();
     await panel.getByRole("button", { exact: true, name: "Cancel" }).click();
     await expect(
       panel.getByRole("button", { exact: true, name: "Send message" }),

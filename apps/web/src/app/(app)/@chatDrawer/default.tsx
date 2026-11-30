@@ -10,7 +10,7 @@ import { ChatDrawerTrigger } from "./_components/chat-drawer-trigger";
 const CHAT_DRAWER_CONTENT_ID = "chat-drawer-content";
 export default function ChatDrawer() {
   return (
-    <Drawer>
+    <Drawer repositionInputs={false}>
       <ChatDrawerTrigger
         aria-controls={CHAT_DRAWER_CONTENT_ID}
         className="absolute right-[calc(12px+env(safe-area-inset-right,0px))] bottom-[max(22px,env(safe-area-inset-bottom,0px))] z-3 flex min-[701px]:hidden"

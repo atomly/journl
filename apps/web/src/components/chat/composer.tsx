@@ -52,6 +52,7 @@ export function ChatComposer() {
   return (
     <form
       aria-label="Chat composer"
+      data-vaul-no-drag
       onSubmit={(event) => {
         event.preventDefault();
         submit();

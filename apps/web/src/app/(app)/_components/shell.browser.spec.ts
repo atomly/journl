@@ -1,5 +1,4 @@
 import { expect, test } from "~/testing/browser/fixtures";
-import { renderedTextContrast } from "~/testing/browser/rendered-contrast";
 
 test("panel keyboard resizing is bounded and independent of route identity", async ({
   page,

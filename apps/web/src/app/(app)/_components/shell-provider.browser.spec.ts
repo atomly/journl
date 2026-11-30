@@ -2,7 +2,7 @@ import { expect, test } from "~/testing/browser/fixtures";
 import {
   mockChatHistory,
   mockNoteSearch,
-} from "~/testing/browser/search-and-chat-mocks";
+} from "~/testing/browser/mocks/search-and-chat";
 
 test("controlled search supports loading, results, empty, retry and keyboard navigation", async ({
   page,

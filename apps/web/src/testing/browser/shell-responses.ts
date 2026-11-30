@@ -1,5 +1,3 @@
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Page, Route } from "@playwright/test";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
@@ -74,44 +72,67 @@ export async function controlShellSearch(page: Page) {
   let state: "results" | "empty" | "error" | "loading" = "results";
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
-  await page.route("**/api/trpc/notes.getSimilarNotes**", async (route) => {
-    const mode = state;
-    if (mode === "loading") await gate;
-    await respond(
-      route,
-      t.router({
-        notes: t.router({
-          getSimilarNotes: t.procedure
-            .input(
-              z.object({
-                limit: z.number(),
-                query: z.string(),
-                threshold: z.number(),
+  let loadingStarted = false;
+  await page.route(
+    (url) =>
+      url.pathname.startsWith("/api/trpc/") &&
+      decodeURIComponent(url.pathname.slice("/api/trpc/".length))
+        .split(",")
+        .includes("notes.getSimilarNotes"),
+    async (route) => {
+      const mode = state;
+      if (mode === "loading") {
+        loadingStarted = true;
+        await gate;
+      }
+      await respond(
+        route,
+        t.router({
+          notes: t.router({
+            getSimilarNotes: t.procedure
+              .input(
+                z.object({
+                  limit: z.number(),
+                  query: z.string(),
+                  threshold: z.number(),
+                }),
+              )
+              .query(() => {
+                if (mode === "error")
+                  throw new TRPCError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    message: "Controlled search provider unavailable",
+                  });
+                return mode === "empty" ? [] : shellSearchResults;
               }),
-            )
-            .query(() => {
-              if (mode === "error")
-                throw new TRPCError({
-                  code: "INTERNAL_SERVER_ERROR",
-                  message: "Controlled search provider unavailable",
-                });
-              return mode === "empty" ? [] : shellSearchResults;
-            }),
+          }),
+          // The editor can request backlinks in the same read batch as search.
+          references: t.router({
+            listBacklinks: t.procedure.query(
+              (): RouterOutputs["references"]["listBacklinks"] => ({
+                items: [],
+                nextCursor: null,
+              }),
+            ),
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
   return {
+    hasStartedLoading: () => loadingStarted,
     release() {
       release?.();
     },
     set(next: typeof state) {
       release?.();
       state = next;
-      if (next === "loading")
+      if (next === "loading") {
+        loadingStarted = false;
         gate = new Promise<void>((resolve) => {
           release = resolve;
         });
+      }
     },
   };
 }
@@ -148,101 +169,4 @@ export async function populateShellConversation(
       }),
     );
   });
-}
-
-const chatStreamHeaders = {
-  "cache-control": "no-cache",
-  connection: "keep-alive",
-  "content-type": "text/event-stream",
-  "x-accel-buffering": "no",
-  "x-vercel-ai-ui-message-stream": "v1",
-};
-
-/** The partial answer shown in the approved composer-streaming plate. */
-export const shellStreamSentence =
-  "Start with two shallow rail planters, matching saucers, and parsley and loose-leaf lettuce seeds.";
-
-const sse = (chunk: Record<string, unknown>) =>
-  `data: ${JSON.stringify(chunk)}\n\n`;
-
-function chatStreamBody(id: string, finish: boolean) {
-  return [
-    sse({ messageId: id, type: "start" }),
-    sse({ id, type: "text-start" }),
-    sse({ delta: shellStreamSentence, id, type: "text-delta" }),
-    // A held stream leaves the text part open so the response stays in its
-    // streaming state until release appends the closing chunks.
-    ...(finish
-      ? [
-          sse({ id, type: "text-end" }),
-          sse({ finishReason: "stop", type: "finish" }),
-          "data: [DONE]\n\n",
-        ]
-      : []),
-  ].join("");
-}
-
-export type ShellChatMode = "complete" | "error" | "pending" | "streaming";
-
-/** Controlled assistant sends for composer state coverage. The AI SDK holds
- * its pending and streaming statuses only while the HTTP response stays
- * unsettled, so the pending mode gates the intercepted route and the
- * streaming mode bridges to a local SSE server that keeps the socket open
- * until release. Never imported by application code. */
-export async function controlShellChatSend(page: Page) {
-  let mode: ShellChatMode = "complete";
-  let release: (() => void) | undefined;
-  let gate: Promise<void> | undefined;
-  let finishStream: (() => void) | undefined;
-  const server: Server = createServer((request, response) => {
-    if (request.method !== "POST") {
-      response.statusCode = 405;
-      response.end();
-      return;
-    }
-    response.writeHead(200, chatStreamHeaders);
-    response.write(chatStreamBody("shell-streaming-message", false));
-    finishStream = () => {
-      response.write(sse({ id: "shell-streaming-message", type: "text-end" }));
-      response.write(sse({ finishReason: "stop", type: "finish" }));
-      response.write("data: [DONE]\n\n");
-      response.end();
-    };
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const bridge = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  await page.route("**/api/ai/journl-agent", async (route) => {
-    if (mode === "error") {
-      await route.abort("failed");
-      return;
-    }
-    if (mode === "streaming") {
-      await route.continue({ url: `${bridge}/api/ai/journl-agent` });
-      return;
-    }
-    if (mode === "pending" && gate) await gate;
-    await route.fulfill({
-      body: chatStreamBody("shell-complete-message", true),
-      contentType: "text/event-stream",
-      headers: chatStreamHeaders,
-    });
-  });
-  return {
-    close() {
-      finishStream?.();
-      finishStream = undefined;
-      server.close();
-      server.closeAllConnections();
-      release?.();
-    },
-    set(next: ShellChatMode) {
-      release?.();
-      mode = next;
-      gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-    },
-  };
 }

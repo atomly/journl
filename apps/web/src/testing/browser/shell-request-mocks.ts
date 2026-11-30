@@ -68,7 +68,7 @@ async function respond(
   });
 }
 
-export async function controlShellSearch(page: Page) {
+export async function mockShellSearch(page: Page) {
   let state: "results" | "empty" | "error" | "loading" = "results";
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
@@ -137,7 +137,7 @@ export async function controlShellSearch(page: Page) {
   };
 }
 
-export async function populateShellConversation(
+export async function mockShellConversation(
   page: Page,
   messages: UIMessage[] = shellMessages,
 ) {

@@ -8,7 +8,7 @@ import type { RouterOutputs } from "~/trpc";
 import { fixtureId } from "./data";
 
 /** Controlled browser-test responses. Never imported by application code. */
-export const shellSearchResults: RouterOutputs["notes"]["getSimilarNotes"] = [
+export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"] = [
   {
     content: "Synthetic writing about making room for a quieter day.",
     created_at: "2026-01-01T12:00:00Z",
@@ -28,7 +28,7 @@ export const shellSearchResults: RouterOutputs["notes"]["getSimilarNotes"] = [
     updated_at: "2026-01-02T12:00:00Z",
   },
 ];
-export const shellMessages: UIMessage[] = Array.from(
+export const chatHistory: UIMessage[] = Array.from(
   { length: 16 },
   (_, index) => ({
     id: `shell-synthetic-message-${index}`,
@@ -68,7 +68,7 @@ async function respond(
   });
 }
 
-export async function mockShellSearch(page: Page) {
+export async function mockNoteSearch(page: Page) {
   let state: "results" | "empty" | "error" | "loading" = "results";
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
@@ -103,7 +103,7 @@ export async function mockShellSearch(page: Page) {
                     code: "INTERNAL_SERVER_ERROR",
                     message: "Controlled search provider unavailable",
                   });
-                return mode === "empty" ? [] : shellSearchResults;
+                return mode === "empty" ? [] : noteSearchResults;
               }),
           }),
           // The editor can request backlinks in the same read batch as search.
@@ -137,9 +137,9 @@ export async function mockShellSearch(page: Page) {
   };
 }
 
-export async function mockShellConversation(
+export async function mockChatHistory(
   page: Page,
-  messages: UIMessage[] = shellMessages,
+  messages: UIMessage[] = chatHistory,
 ) {
   await page.route("**/api/trpc/chat.create**", async (route) => {
     const response = await route.fetch({

@@ -1,13 +1,13 @@
 import { expect, test } from "~/testing/browser/fixtures";
 import {
-  controlShellSearch,
-  populateShellConversation,
-} from "~/testing/browser/shell-responses";
+  mockShellConversation,
+  mockShellSearch,
+} from "~/testing/browser/shell-request-mocks";
 
 test("controlled search supports loading, results, empty, retry and keyboard navigation", async ({
   page,
 }) => {
-  const control = await controlShellSearch(page);
+  const control = await mockShellSearch(page);
   await page.goto("/journal");
   const trigger = page.getByRole("button", {
     exact: true,
@@ -65,7 +65,7 @@ test("controlled populated assistant retains draft and reading position across c
   page,
   isMobile,
 }) => {
-  await populateShellConversation(page);
+  await mockShellConversation(page);
   await page.goto("/journal/2000-01-01");
   const trigger = page.getByRole("button", {
     exact: true,

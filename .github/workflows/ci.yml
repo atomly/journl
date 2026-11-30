@@ -149,13 +149,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The shell and acceptance specs arrive with the workspace v2 stack;
-          # those legs stay empty and pass here until the files exist.
           # Positional args are path regexes; \(app\) escapes the route group.
-          - leg: acceptance-1
-            run: pnpm --filter @acme/web test:browser 'src/app/\(app\)/_components/shell-acceptance\.browser\.spec\.ts' --shard=1/2 --pass-with-no-tests
-          - leg: acceptance-2
-            run: pnpm --filter @acme/web test:browser 'src/app/\(app\)/_components/shell-acceptance\.browser\.spec\.ts' --shard=2/2 --pass-with-no-tests
           - leg: shell-1
             run: pnpm --filter @acme/web test:browser 'src/app/\(app\)/_components/' --grep-invert='[a-z]--[a-z]' --shard=1/2 --pass-with-no-tests
           - leg: shell-2

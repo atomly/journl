@@ -1,6 +1,6 @@
 import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
-import { mockShellConversation } from "~/testing/browser/shell-request-mocks";
+import { mockChatHistory } from "~/testing/browser/search-and-chat-mocks";
 import { workspaceMessages } from "~/testing/browser/workspace-v2-data";
 
 test.use({ workspaceReview: true });
@@ -10,7 +10,7 @@ test("quota keeps the composer inside the panel and hides retry", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
-  await mockShellConversation(page, workspaceMessages);
+  await mockChatHistory(page, workspaceMessages);
   await page.route("**/api/ai/journl-agent", (route) =>
     route.fulfill({
       json: {

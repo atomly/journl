@@ -129,11 +129,9 @@ export default async function AppSidebar() {
       <SidebarContent className="flex flex-1 flex-col gap-0 overflow-x-clip">
         <SidebarGroup className="journl-navigation-primary shrink-0 px-3">
           <SidebarGroupLabel
-            render={<h2 />}
+            render={<h2>Navigation</h2>}
             className="journl-navigation-label"
-          >
-            Navigation
-          </SidebarGroupLabel>
+          />
           <AppSidebarNavigation items={navigationItems} />
         </SidebarGroup>
         <SidebarGroup

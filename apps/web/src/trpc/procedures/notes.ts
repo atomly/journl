@@ -1,15 +1,7 @@
-import { and, cosineDistance, desc, eq, gt, ilike, or, sql } from "@acme/db";
-import {
-  BlockSearchText,
-  DocumentEmbedding,
-  JournalEntry,
-  Page,
-} from "@acme/db/schema";
-import { getUsageQuota } from "@acme/db/usage";
-import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
-import { embed } from "ai";
+import { and, desc, eq, ilike, or } from "@acme/db";
+import { BlockSearchText, JournalEntry, Page } from "@acme/db/schema";
+import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
-import { model } from "~/ai/providers/openai/embedding";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
@@ -39,9 +31,7 @@ type SimilarNotesInput = {
   threshold: number;
 };
 
-/** Text fallback for the similarity search when the embedding provider is
- * unavailable. Matches the query terms against the stored block search text
- * and keeps the similarity result shape, limit and offset contract. */
+/** Matches query terms against stored block search text and returns note results. */
 async function textSimilarNotes(
   db: TRPCContext["db"],
   userId: string,
@@ -138,89 +128,7 @@ export const notesRouter = {
         threshold: z.number().min(0).max(1).default(0.3),
       }),
     )
-    .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      const textSearch = () => textSimilarNotes(ctx.db, userId, input);
-      let embedding: number[];
-      try {
-        const quota = await getUsageQuota(ctx.db, userId);
-        if (!quota.canUse) return textSearch();
-
-        embedding = (await embed({ model, value: input.query })).embedding;
-      } catch (error) {
-        console.error(
-          "Semantic search unavailable in notes.getSimilarNotes, serving text search fallback:",
-          error,
-        );
-        return textSearch();
-      }
-
-      try {
-        const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
-
-        const matches = await ctx.db
-          .selectDistinctOn([DocumentEmbedding.document_id], {
-            embedding: DocumentEmbedding,
-            journal_entry: JournalEntry,
-            page: Page,
-            similarity: embeddingSimilarity,
-          })
-          .from(DocumentEmbedding)
-          .where(
-            and(
-              eq(DocumentEmbedding.user_id, userId),
-              gt(embeddingSimilarity, input.threshold),
-            ),
-          )
-          .leftJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
-          .leftJoin(
-            JournalEntry,
-            eq(DocumentEmbedding.document_id, JournalEntry.document_id),
-          )
-          .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity));
-
-        const results = matches
-          // Only include results that have a raw text length greater than 1.
-          .filter((result) => result.embedding.chunk_raw_text.length > 1)
-          .sort((a, b) => {
-            return b.similarity - a.similarity;
-          });
-
-        const notes: Note[] = [];
-
-        for (const result of results) {
-          if (result.page) {
-            notes.push({
-              content: result.embedding.chunk_raw_text,
-              created_at: result.page.created_at,
-              header: result.page.title,
-              id: result.page.id,
-              similarity: result.similarity,
-              type: "page",
-              updated_at: result.embedding.updated_at,
-            });
-          }
-
-          if (result.journal_entry) {
-            notes.push({
-              content: result.embedding.chunk_raw_text,
-              created_at: result.journal_entry.created_at,
-              date: result.journal_entry.date,
-              id: result.journal_entry.id,
-              similarity: result.similarity,
-              type: "journal",
-              updated_at: result.embedding.updated_at,
-            });
-          }
-        }
-
-        return notes;
-      } catch (error) {
-        console.error("Database error in notes.getSimilarNotes:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch similar journal entries",
-        });
-      }
-    }),
+    .query(({ ctx, input }) =>
+      textSimilarNotes(ctx.db, ctx.session.user.id, input),
+    ),
 } satisfies TRPCRouterRecord;

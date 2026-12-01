@@ -4,6 +4,7 @@ import Link from "next/link";
 import { withoutAuth } from "~/app/_guards/page-guards";
 import { Brand } from "~/components/brand";
 import { getPublicWebUrl } from "~/lib/public-web-url";
+import { MarketingHeroInk } from "./marketing-hero-ink";
 import { MarketingThemeToggle } from "./marketing-theme-toggle";
 
 const publicWebUrl = getPublicWebUrl();
@@ -167,42 +168,46 @@ export default withoutAuth(function RootPage() {
         </div>
       </nav>
 
-      <section className="hero-new">
-        <div>
-          <p className="eyebrow">FOR EVERYTHING YOU WANT TO KEEP</p>
-          <h1>
-            Give your
-            <br />
-            knowledge
-            <br />a home.
-          </h1>
-        </div>
-        <div className="hero-description">
-          <p>
-            Projects, passing thoughts, recipes, references. Bring them together
-            in Journl, so a good idea is there when you need it.
-          </p>
-          <Link className="btn primary" href="/invite">
-            Get started with an invitation <LandingIcon d={arrowPath} />
-          </Link>
-          <small>
-            Access is currently by invitation.
-            <br />
-            Already have a notebook?{" "}
-            <Link className="sign-in" href="/auth/sign-in">
-              Sign in
+      <div className="marketing-hero">
+        <MarketingHeroInk />
+        <section className="hero-new">
+          <div>
+            <div className="marketing-hero-mark" aria-hidden="true" />
+            <p className="eyebrow">FOR EVERYTHING YOU WANT TO KEEP</p>
+            <h1>
+              Give your
+              <br />
+              knowledge
+              <br />a home.
+            </h1>
+          </div>
+          <div className="hero-description">
+            <p>
+              Projects, passing thoughts, recipes, references. Bring them
+              together in Journl, so a good idea is there when you need it.
+            </p>
+            <Link className="btn primary" href="/invite">
+              Get started with an invitation <LandingIcon d={arrowPath} />
             </Link>
-          </small>
-        </div>
-      </section>
+            <small>
+              Access is currently by invitation.
+              <br />
+              Already have a notebook?{" "}
+              <Link className="sign-in" href="/auth/sign-in">
+                Sign in
+              </Link>
+            </small>
+          </div>
+        </section>
 
-      <section
-        aria-label="Example Journl library"
-        className="product-frame"
-        id="capture"
-      >
-        <LibraryHero />
-      </section>
+        <section
+          aria-label="Example Journl library"
+          className="product-frame"
+          id="capture"
+        >
+          <LibraryHero />
+        </section>
+      </div>
 
       <div className="composition-caption">
         <span>A project. A recipe. A reference. One place to return to.</span>

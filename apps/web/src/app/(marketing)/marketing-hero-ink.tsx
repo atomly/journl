@@ -20,7 +20,8 @@ function cell(field: Float32Array, index: number) {
 const COLOR_STEPS = 13;
 const OPACITY_STEPS = 8;
 // Bound compositing cost on tall heroes and high-density displays.
-const MAX_CANVAS_PIXELS = 1_800_000;
+const MAX_CANVAS_PIXELS = 1_400_000;
+const MAX_DRAWN_GRAINS = 2_800;
 const MAX_POINTER_SAMPLES = 12;
 
 function colorRamp(stops: readonly (readonly [number, number, number])[]) {
@@ -160,6 +161,17 @@ function mountInk(
           0.85 + Math.random() * 1.28,
         ]);
       }
+    // Use a stable random order so a saturated frame drops grain evenly
+    // across the wake instead of clipping the bottom of the canvas.
+    for (let i = grain.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const current = grain[i];
+      const selected = grain[j];
+      if (current && selected) {
+        grain[i] = selected;
+        grain[j] = current;
+      }
+    }
     rings = [];
     previous = null;
   }
@@ -314,6 +326,7 @@ function mountInk(
           Math.abs(cell(dyeA, right) - cell(dyeA, i - 1)) +
           Math.abs(cell(dyeB, bottom) - cell(dyeB, i - stride));
       }
+    let drawn = 0;
     for (const dot of grain) {
       const [, , index, x, y, noise] = dot;
       const threshold = 0.08 + noise * 0.69;
@@ -327,7 +340,9 @@ function mountInk(
         Math.min(0.96, density * 0.43 + rim * 0.24) * (0.48 + noise * 0.52);
       const color = Math.round((b / density) * (COLOR_STEPS - 1));
       const opacity = Math.round(alpha * OPACITY_STEPS) - 1;
-      if (opacity >= 0) batches[color * OPACITY_STEPS + opacity]?.push(dot);
+      if (opacity < 0) continue;
+      batches[color * OPACITY_STEPS + opacity]?.push(dot);
+      if (++drawn === MAX_DRAWN_GRAINS) break;
     }
     // Draw each color and opacity once instead of submitting every grain separately.
     for (let color = 0; color < COLOR_STEPS; color++) {

@@ -5,6 +5,10 @@ import {
   Document,
   JournalEntry,
   Page,
+  Plan,
+  Subscription,
+  UsageAggregate,
+  UsagePeriod,
   user,
 } from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
@@ -28,10 +32,14 @@ const { db } = createPostgresFixture({
   Document,
   JournalEntry,
   Page,
+  Plan,
+  Subscription,
+  UsageAggregate,
+  UsagePeriod,
   user,
 });
 
-test("search returns text matches without billing tables or embeddings", async () => {
+test("search returns text matches without calling embeddings when AI quota is exhausted", async () => {
   const owner = "notes-search-owner";
   const documentId = randomUUID();
   const pageId = randomUUID();
@@ -42,6 +50,12 @@ test("search returns text matches without billing tables or embeddings", async (
     email: "search-owner@example.invalid",
     id: owner,
     name: "Search owner",
+  });
+  await db.insert(Plan).values({
+    displayName: "Free",
+    id: "free",
+    name: "free",
+    quota: 0,
   });
   await db.insert(Document).values({ id: documentId, user_id: owner });
   await db.insert(Page).values({

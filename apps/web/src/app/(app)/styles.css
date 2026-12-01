@@ -537,7 +537,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
     height: 52px;
     top: 8px;
     right: 12px;
-    border: 2px solid var(--ring);
     border-radius: 999px;
   }
 }

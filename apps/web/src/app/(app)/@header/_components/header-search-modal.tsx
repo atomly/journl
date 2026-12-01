@@ -137,7 +137,7 @@ export function HeaderSearchButton({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-11 shrink-0 rounded-full"
+                    className="size-11 shrink-0 focus-visible:ring-offset-0"
                   />
                 }
               >

@@ -1,7 +1,15 @@
-import { and, desc, eq, ilike, or } from "@acme/db";
-import { BlockSearchText, JournalEntry, Page } from "@acme/db/schema";
+import { and, cosineDistance, desc, eq, gt, ilike, or, sql } from "@acme/db";
+import {
+  BlockSearchText,
+  DocumentEmbedding,
+  JournalEntry,
+  Page,
+} from "@acme/db/schema";
+import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
+import { embed } from "ai";
 import { z } from "zod/v4";
+import { model } from "~/ai/providers/openai/embedding";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
@@ -24,22 +32,15 @@ type Note =
       updated_at: string;
     };
 
-type SimilarNotesInput = {
-  limit: number;
-  offset: number;
-  query: string;
-  threshold: number;
-};
-
-/** Matches query terms against stored block search text and returns note results. */
+/** Matches query terms against the owner's stored block search text. */
 async function textSimilarNotes(
   db: TRPCContext["db"],
   userId: string,
-  input: SimilarNotesInput,
+  query: string,
 ): Promise<Note[]> {
   const terms = [
     ...new Set(
-      input.query
+      query
         .toLowerCase()
         .split(/\s+/)
         .filter((term) => term.length > 0),
@@ -78,13 +79,11 @@ async function textSimilarNotes(
   const results = matches
     // Only include results that have a raw text length greater than 1.
     .filter((result) => result.search.search_text.length > 1)
-    .sort((a, b) => {
-      return (
+    .sort(
+      (a, b) =>
         b.search.updated_at.localeCompare(a.search.updated_at) ||
-        b.search.document_id.localeCompare(a.search.document_id)
-      );
-    })
-    .slice(input.offset, input.offset + input.limit);
+        b.search.document_id.localeCompare(a.search.document_id),
+    );
 
   const notes: Note[] = [];
 
@@ -128,7 +127,90 @@ export const notesRouter = {
         threshold: z.number().min(0).max(1).default(0.3),
       }),
     )
-    .query(({ ctx, input }) =>
-      textSimilarNotes(ctx.db, ctx.session.user.id, input),
-    ),
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const end = input.offset + input.limit;
+      const textNotes = await textSimilarNotes(ctx.db, userId, input.query);
+      if (textNotes.length >= end || !input.query.trim()) {
+        return textNotes.slice(input.offset, end);
+      }
+
+      try {
+        const quota = await getUsageQuota(ctx.db, userId);
+        if (!quota.canUse) return textNotes.slice(input.offset, end);
+
+        const { embedding } = await embed({ model, value: input.query });
+        const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
+
+        const matches = await ctx.db
+          .selectDistinctOn([DocumentEmbedding.document_id], {
+            embedding: DocumentEmbedding,
+            journal_entry: JournalEntry,
+            page: Page,
+            similarity: embeddingSimilarity,
+          })
+          .from(DocumentEmbedding)
+          .where(
+            and(
+              eq(DocumentEmbedding.user_id, userId),
+              gt(embeddingSimilarity, input.threshold),
+            ),
+          )
+          .leftJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
+          .leftJoin(
+            JournalEntry,
+            eq(DocumentEmbedding.document_id, JournalEntry.document_id),
+          )
+          .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity));
+
+        const results = matches
+          // Only include results that have a raw text length greater than 1.
+          .filter((result) => result.embedding.chunk_raw_text.length > 1)
+          .sort((a, b) => {
+            return b.similarity - a.similarity;
+          });
+
+        const notes: Note[] = [];
+
+        for (const result of results) {
+          if (result.page) {
+            notes.push({
+              content: result.embedding.chunk_raw_text,
+              created_at: result.page.created_at,
+              header: result.page.title,
+              id: result.page.id,
+              similarity: result.similarity,
+              type: "page",
+              updated_at: result.embedding.updated_at,
+            });
+          }
+
+          if (result.journal_entry) {
+            notes.push({
+              content: result.embedding.chunk_raw_text,
+              created_at: result.journal_entry.created_at,
+              date: result.journal_entry.date,
+              id: result.journal_entry.id,
+              similarity: result.similarity,
+              type: "journal",
+              updated_at: result.embedding.updated_at,
+            });
+          }
+        }
+
+        const matched = new Set(
+          textNotes.map((note) => `${note.type}:${note.id}`),
+        );
+        return [
+          ...textNotes,
+          ...notes.filter((note) => !matched.has(`${note.type}:${note.id}`)),
+        ].slice(input.offset, end);
+      } catch (error) {
+        console.error(
+          "Semantic search unavailable in notes.getSimilarNotes, returning text matches:",
+          error,
+        );
+        return textNotes.slice(input.offset, end);
+      }
+    }),
 } satisfies TRPCRouterRecord;

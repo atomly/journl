@@ -384,13 +384,22 @@ function mountInk(
         k++
       ) {
         const distance = Math.hypot(k - gx, j - gy) / r;
-        if (distance >= 1 || distance < inner) continue;
+        if (distance >= 1) continue;
+        const i = k + j * stride;
+        if (distance < inner) {
+          // Shift the ink behind the expanding rim without adding density.
+          const violet = cell(dyeA, i);
+          const mint = cell(dyeB, i);
+          const shift = ((violet + mint) * mix - mint) * (1 - distance) * 0.42;
+          dyeA[i] = violet - shift;
+          dyeB[i] = mint + shift;
+          continue;
+        }
         const weight = Math.sin(
           Math.PI *
             Math.min(1, (1 - distance) / Math.max(0.1, 1 - inner)) *
             0.52,
         );
-        const i = k + j * stride;
         dyeA[i] = Math.min(2.2, cell(dyeA, i) + amount * weight * (1 - mix));
         dyeB[i] = Math.min(2.2, cell(dyeB, i) + amount * weight * mix);
       }

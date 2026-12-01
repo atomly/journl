@@ -5,11 +5,12 @@ import {
   JournalEntry,
   Page,
 } from "@acme/db/schema";
-import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
+import { getUsageQuota } from "@acme/db/usage";
+import type { TRPCRouterRecord } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { model } from "~/ai/providers/openai/embedding";
-import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
+import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
   | {
@@ -31,24 +32,15 @@ type Note =
       updated_at: string;
     };
 
-type SimilarNotesInput = {
-  limit: number;
-  offset: number;
-  query: string;
-  threshold: number;
-};
-
-/** Text fallback for the similarity search when the embedding provider is
- * unavailable. Matches the query terms against the stored block search text
- * and keeps the similarity result shape, limit and offset contract. */
+/** Matches query terms against the owner's stored block search text. */
 async function textSimilarNotes(
   db: TRPCContext["db"],
   userId: string,
-  input: SimilarNotesInput,
+  query: string,
 ): Promise<Note[]> {
   const terms = [
     ...new Set(
-      input.query
+      query
         .toLowerCase()
         .split(/\s+/)
         .filter((term) => term.length > 0),
@@ -87,13 +79,11 @@ async function textSimilarNotes(
   const results = matches
     // Only include results that have a raw text length greater than 1.
     .filter((result) => result.search.search_text.length > 1)
-    .sort((a, b) => {
-      return (
+    .sort(
+      (a, b) =>
         b.search.updated_at.localeCompare(a.search.updated_at) ||
-        b.search.document_id.localeCompare(a.search.document_id)
-      );
-    })
-    .slice(input.offset, input.offset + input.limit);
+        b.search.document_id.localeCompare(a.search.document_id),
+    );
 
   const notes: Note[] = [];
 
@@ -129,7 +119,6 @@ async function textSimilarNotes(
 
 export const notesRouter = {
   getSimilarNotes: protectedProcedure
-    .use(usageGuard)
     .input(
       z.object({
         limit: z.number().min(1).max(20).default(5),
@@ -139,32 +128,23 @@ export const notesRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Only the embedding call is guarded: a failing provider must degrade to
-      // the text search instead of failing the whole request. Database errors
-      // keep their original error handling below.
-      let embedding: number[];
-      try {
-        embedding = (await embed({ model, value: input.query })).embedding;
-      } catch (error) {
-        console.error(
-          "Embedding failed in notes.getSimilarNotes, serving text search fallback:",
-          error,
-        );
-        try {
-          return await textSimilarNotes(ctx.db, ctx.session.user.id, input);
-        } catch (fallbackError) {
-          console.error(
-            "Text search fallback failed in notes.getSimilarNotes:",
-            fallbackError,
-          );
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to fetch similar journal entries",
-          });
-        }
-      }
+      const userId = ctx.session.user.id;
+      const end = input.offset + input.limit;
+      const textNotes = await textSimilarNotes(ctx.db, userId, input.query);
+      const textResults = {
+        aiUsageLimitReached: false,
+        notes: textNotes.slice(input.offset, end),
+      };
+      if (!input.query.trim()) return textResults;
 
       try {
+        const quota = await getUsageQuota(ctx.db, userId);
+        if (!quota.canUse) {
+          return { ...textResults, aiUsageLimitReached: true };
+        }
+        if (textNotes.length >= end) return textResults;
+
+        const { embedding } = await embed({ model, value: input.query });
         const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
 
         const matches = await ctx.db
@@ -177,7 +157,7 @@ export const notesRouter = {
           .from(DocumentEmbedding)
           .where(
             and(
-              eq(DocumentEmbedding.user_id, ctx.session.user.id),
+              eq(DocumentEmbedding.user_id, userId),
               gt(embeddingSimilarity, input.threshold),
             ),
           )
@@ -223,13 +203,22 @@ export const notesRouter = {
           }
         }
 
-        return notes;
+        const matched = new Set(
+          textNotes.map((note) => `${note.type}:${note.id}`),
+        );
+        return {
+          aiUsageLimitReached: false,
+          notes: [
+            ...textNotes,
+            ...notes.filter((note) => !matched.has(`${note.type}:${note.id}`)),
+          ].slice(input.offset, end),
+        };
       } catch (error) {
-        console.error("Database error in journal.getRelevantEntries:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch similar journal entries",
-        });
+        console.error(
+          "Semantic search unavailable in notes.getSimilarNotes, returning text matches:",
+          error,
+        );
+        return textResults;
       }
     }),
 } satisfies TRPCRouterRecord;

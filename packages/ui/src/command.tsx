@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@acme/ui/dialog";
+import { Input } from "@acme/ui/input";
 import { InputGroup, InputGroupAddon } from "@acme/ui/input-group";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
@@ -63,9 +64,20 @@ function CommandDialog({
 }
 
 function CommandInput({
+  appearance = "compact",
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  appearance?: "compact" | "field";
+}) {
+  if (appearance === "field") {
+    return (
+      <CommandPrimitive.Input asChild {...props}>
+        <Input className={className} />
+      </CommandPrimitive.Input>
+    );
+  }
+
   return (
     <div data-slot="command-input-wrapper" className="p-1 pb-0">
       <InputGroup className="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!">

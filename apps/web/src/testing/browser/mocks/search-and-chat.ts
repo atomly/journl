@@ -8,26 +8,27 @@ import type { RouterOutputs } from "~/trpc";
 import { fixtureId } from "../data";
 
 /** Controlled browser-test responses. Never imported by application code. */
-export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"] = [
-  {
-    content: "Synthetic writing about making room for a quieter day.",
-    created_at: "2026-01-01T12:00:00Z",
-    header: "Controlled result: Browser note 25",
-    id: fixtureId(25),
-    similarity: 0.95,
-    type: "page",
-    updated_at: "2026-01-02T12:00:00Z",
-  },
-  {
-    content: "Synthetic journal result about noticing ordinary details.",
-    created_at: "2026-01-01T12:00:00Z",
-    date: "2000-01-01",
-    id: fixtureId(700),
-    similarity: 0.9,
-    type: "journal",
-    updated_at: "2026-01-02T12:00:00Z",
-  },
-];
+export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes"] =
+  [
+    {
+      content: "Synthetic writing about making room for a quieter day.",
+      created_at: "2026-01-01T12:00:00Z",
+      header: "Controlled result: Browser note 25",
+      id: fixtureId(25),
+      similarity: 0.95,
+      type: "page",
+      updated_at: "2026-01-02T12:00:00Z",
+    },
+    {
+      content: "Synthetic journal result about noticing ordinary details.",
+      created_at: "2026-01-01T12:00:00Z",
+      date: "2000-01-01",
+      id: fixtureId(700),
+      similarity: 0.9,
+      type: "journal",
+      updated_at: "2026-01-02T12:00:00Z",
+    },
+  ];
 export const chatHistory: UIMessage[] = Array.from(
   { length: 16 },
   (_, index) => ({
@@ -69,7 +70,7 @@ async function respond(
 }
 
 export async function mockNoteSearch(page: Page) {
-  let state: "results" | "empty" | "error" | "loading" = "results";
+  let state: "results" | "empty" | "error" | "loading" | "quota" = "results";
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
   let loadingStarted = false;
@@ -103,7 +104,10 @@ export async function mockNoteSearch(page: Page) {
                     code: "INTERNAL_SERVER_ERROR",
                     message: "Controlled search provider unavailable",
                   });
-                return mode === "empty" ? [] : noteSearchResults;
+                return {
+                  aiUsageLimitReached: mode === "quota",
+                  notes: mode === "empty" ? [] : noteSearchResults,
+                };
               }),
           }),
           // The editor can request backlinks in the same read batch as search.

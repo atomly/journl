@@ -306,6 +306,8 @@ export default withoutAuth(function RootPage() {
           <a href="#capture">Capture</a>
           <a href="#connect">Connect</a>
           <a href="#rediscover">Rediscover</a>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Service</Link>
           <Link className="sign-in" href="/auth/sign-in">
             Sign in
           </Link>

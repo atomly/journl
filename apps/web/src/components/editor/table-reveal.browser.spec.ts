@@ -59,6 +59,7 @@ test("added columns reveal themselves without moving the document vertically", a
       await last.hover();
     }
     const add = page.getByRole("button", { exact: true, name: "Add column" });
+    await expect(add).toBeVisible();
     if (info.project.name === "mobile-webkit") await add.tap();
     else await add.click();
     await expect(cells).toHaveCount(count + 1);

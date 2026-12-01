@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import { expect, insertTableOnNewPage, test } from "~/testing/browser/fixtures";
 
 async function menuClosed(page: Page) {
   // A hidden popup can still be completing its final-focus transition.
@@ -24,8 +24,7 @@ test("added columns reveal themselves without moving the document vertically", a
   await expect(page).not.toHaveURL(previous, { timeout: 60_000 });
   await page.keyboard.press("Escape");
   const editor = page.locator(".better-editor-tiptap");
-  await typeParagraphs(editor, ["/table"]);
-  await page.getByRole("option", { exact: true, name: "Table" }).click();
+  await insertTableOnNewPage(editor);
   const wrapper = editor.locator(".better-editor-table-wrapper");
   const cells = editor.locator("tr").first().locator("td");
   const vertical = () =>
@@ -59,6 +58,7 @@ test("added columns reveal themselves without moving the document vertically", a
       await last.hover();
     }
     const add = page.getByRole("button", { exact: true, name: "Add column" });
+    await expect(add).toBeVisible();
     if (info.project.name === "mobile-webkit") await add.tap();
     else await add.click();
     await expect(cells).toHaveCount(count + 1);
@@ -175,8 +175,34 @@ test("table controls stop a pending gesture when the editor becomes read-only", 
   await page.goto(`/pages/${fixtureId(980)}`);
   const editor = page.locator(".better-editor-tiptap").first();
   const cell = editor.locator("table").first().locator("td,th").last();
-  if (info.project.name === "mobile-webkit") await cell.tap();
-  else await cell.hover();
+  const activateLastColumn = async () => {
+    if (info.project.name === "mobile-webkit") {
+      await cell.tap();
+      // WebKit reveals the caret, which can leave the last column's trailing
+      // edge clipped. Reveal that edge after focus before using its add rail.
+      const wrapper = cell.locator(
+        "xpath=ancestor::div[contains(@class,'better-editor-table-wrapper')]",
+      );
+      await wrapper.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+      await expect
+        .poll(() =>
+          cell.evaluate((element) => {
+            const table = element.closest("table");
+            const viewport = table?.parentElement;
+            return (
+              !!table &&
+              !!viewport &&
+              table.getBoundingClientRect().right <=
+                viewport.getBoundingClientRect().right + 1
+            );
+          }),
+        )
+        .toBe(true);
+    } else await cell.hover();
+  };
+  await activateLastColumn();
   const add = page.getByRole("button", { exact: true, name: "Add column" });
   await expect(add).toBeVisible();
   const before = await editor.evaluate((root) =>
@@ -207,7 +233,6 @@ test("table controls stop a pending gesture when the editor becomes read-only", 
   await editor.evaluate((root) =>
     (root as HTMLElement & { editor: Editor }).editor.setEditable(true),
   );
-  if (info.project.name === "mobile-webkit") await cell.tap();
-  else await cell.hover();
+  await activateLastColumn();
   await expect(add).toBeVisible();
 });

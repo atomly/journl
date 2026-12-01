@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
 
 test.describe("document editor", () => {
   const editorSelector = '.better-editor-tiptap[contenteditable="true"]';
@@ -24,7 +24,12 @@ test.describe("document editor", () => {
     );
     await expect(editor).toContainText("Page draft kept");
     await title.blur();
-    await page.locator('a[href="/journal"]').first().click({ force: true });
+    if (info.project.name === "mobile-webkit")
+      await page
+        .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+        .first()
+        .click();
+    await page.locator('a[href="/journal"]').first().click();
     await expect(page).toHaveURL(/\/journal$/);
     await expect(page.locator("[data-save-status]")).toContainText(
       "Couldn’t save",
@@ -40,7 +45,7 @@ test.describe("document editor", () => {
     );
     if (
       await page
-        .getByRole("dialog", { exact: true, name: "Sidebar" })
+        .getByRole("dialog", { exact: true, name: "Notebook navigation" })
         .isVisible()
     )
       await page.keyboard.press("Escape");
@@ -74,7 +79,7 @@ test.describe("document editor", () => {
         .first()
         .click();
     await page
-      .locator('[data-sidebar="header"] button[aria-haspopup="menu"]')
+      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
       .click();
     await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
     await expect(page).toHaveURL(/\/account\/settings$/);
@@ -90,7 +95,7 @@ test.describe("document editor", () => {
         .first()
         .click();
     await page
-      .locator('[data-sidebar="header"] button[aria-haspopup="menu"]')
+      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
       .click();
     await page
       .getByRole("menuitem", { exact: true, name: "Subscription" })
@@ -103,7 +108,7 @@ test.describe("document editor", () => {
     await expect(editor).toContainText(writing);
     if (
       await page
-        .getByRole("dialog", { exact: true, name: "Sidebar" })
+        .getByRole("dialog", { exact: true, name: "Notebook navigation" })
         .isVisible()
     )
       await page.keyboard.press("Escape");
@@ -185,14 +190,7 @@ test.describe("document editor", () => {
     page,
   }, info) => {
     await page.goto("/journal");
-    await expect(
-      page.getByRole("button", { name: /^(Entries|Timeline)$/ }),
-    ).toBeVisible();
-    const entriesToggle = page.getByRole("button", {
-      exact: true,
-      name: "Entries",
-    });
-    if (await entriesToggle.isVisible()) await entriesToggle.click();
+    await selectJournalView(page, "Timeline");
     await page.route("**/api/trpc/journal.saveTransactions**", (route) =>
       route.abort(),
     );
@@ -240,17 +238,37 @@ test.describe("document editor", () => {
   test("retry reconciles a committed page save after its response is lost", async ({
     page,
   }, info) => {
-    await page.goto(`/pages/${fixtureId(27)}`);
-    let writes = 0;
-    await page.route("**/api/trpc/pages.saveTransactions**", async (route) => {
-      writes++;
-      await route.fetch();
-      await route.abort();
+    // Let the browser issue the real mutation. Drop its response after the
+    // entire body arrives, so a separate test-client socket cannot fail the write.
+    await page.addInitScript(() => {
+      const fetchResponse = window.fetch.bind(window);
+      let lostResponse = false;
+      window.fetch = async (input, init) => {
+        const response = await fetchResponse(input, init);
+        if (
+          !lostResponse &&
+          response.ok &&
+          new URL(response.url).pathname.endsWith("/pages.saveTransactions")
+        ) {
+          lostResponse = true;
+          await response.arrayBuffer();
+          throw new TypeError("The page save response was lost");
+        }
+        return response;
+      };
     });
+    let writes = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname.endsWith("/pages.saveTransactions")
+      )
+        writes++;
+    });
+    await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
-    await editor.fill(
-      `Committed writing with a lost response ${info.project.name}-document`,
-    );
+    const writing = `Committed writing with a lost response ${info.project.name} ${crypto.randomUUID()}`;
+    await editor.fill(writing);
     await expect(page.locator("[data-save-status]")).toContainText(
       "Couldn’t save",
     );
@@ -261,9 +279,7 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(writes).toBe(1);
     await page.reload();
-    await expect(editor).toContainText(
-      "Committed writing with a lost response",
-    );
+    await expect(editor).toContainText(writing);
   });
 
   test("competing first journal saves keep the losing tab’s draft", async ({
@@ -460,7 +476,12 @@ test.describe("document editor", () => {
     const title = `Title queued during a save ${info.project.name}-document`;
     await editor.fill(body);
     await page.getByPlaceholder("New page").fill(title);
-    await page.locator('a[href="/journal"]').first().click({ force: true });
+    if (info.project.name === "mobile-webkit")
+      await page
+        .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+        .first()
+        .click();
+    await page.locator('a[href="/journal"]').first().click();
     await expect(page).toHaveURL(/\/journal$/);
     release();
     await expect(page.locator("[data-save-status]")).toContainText("Saved");

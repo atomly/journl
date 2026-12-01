@@ -30,6 +30,7 @@ test("page keyboard order follows search, title and document without changing to
   await page.keyboard.press("Shift+Tab");
   await expect(search).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(title).toBeFocused();
   await title.fill("Keyboard order");
   await page.keyboard.press("Tab");
   await expect(editor).toBeFocused();
@@ -94,7 +95,7 @@ test("clicking the empty page canvas starts the first line without stealing titl
   });
   await search.click();
   const dialog = page.getByRole("dialog", {
-    name: "Search pages and journal entries",
+    name: "Search your notebook",
   });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("combobox")).toBeFocused();

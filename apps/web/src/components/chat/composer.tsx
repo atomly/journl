@@ -15,7 +15,6 @@ import {
   ComposerReasoningContent,
   ComposerReasoningTrigger,
 } from "./composer-context";
-import { ComposerSources } from "./composer-selection";
 
 export function ChatQuotaNotice() {
   const { exceeded } = useChatActions();
@@ -53,11 +52,12 @@ export function ChatComposer() {
   return (
     <form
       aria-label="Chat composer"
+      data-vaul-no-drag
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
-      className="flex flex-col gap-2 p-3"
+      className="flex shrink-0 flex-col gap-2 p-3"
     >
       <ChatQuotaNotice />
       <FieldGroup>
@@ -65,10 +65,7 @@ export function ChatComposer() {
           <FieldLabel htmlFor={id} className="sr-only">
             Message
           </FieldLabel>
-          <InputGroup>
-            <InputGroupAddon align="block-start">
-              <ComposerSources />
-            </InputGroupAddon>
+          <InputGroup className="journl-chat-input">
             <InputGroupTextarea
               id={id}
               placeholder={
@@ -91,7 +88,7 @@ export function ChatComposer() {
                 event.preventDefault();
                 submit();
               }}
-              className="max-h-40 min-h-20"
+              className="max-h-28 min-h-11 overflow-y-auto"
             />
             <InputGroupAddon align="block-end">
               <ComposerReasoning>
@@ -109,7 +106,7 @@ export function ChatComposer() {
                 </InputGroupButton>
               ) : (
                 <InputGroupButton
-                  className="ml-auto"
+                  className="journl-chat-send ml-auto"
                   type="submit"
                   aria-label="Send message"
                   disabled={unavailable || Boolean(exceeded) || !draft.trim()}

@@ -48,32 +48,80 @@ function warmSoftNavigationRoutes(page: Page) {
 }
 
 export const test = base.extend<{
+  workspaceReview: boolean;
   otherOwner: boolean;
   journalPagination: boolean;
 }>({
   journalPagination: [false, { option: true }],
   otherOwner: [false, { option: true }],
-  page: async ({ page, otherOwner, journalPagination }, use) => {
+  page: async (
+    { page, otherOwner, journalPagination, workspaceReview },
+    use,
+    testInfo,
+  ) => {
     await warmWorkflowDeliveryRoute(page);
+    // The origin must match the running server's trusted origins. Derive it
+    // from the configured base URL so worktree runners on other ports work.
+    const origin = new URL(
+      testInfo.project.use.baseURL ?? "http://127.0.0.1:3100",
+    ).origin;
     const response = await page.request.post("/api/auth/sign-in/email", {
       data: {
-        email: journalPagination
-          ? browserFixture.paginationEmail
-          : otherOwner
-            ? browserFixture.otherEmail
-            : browserFixture.email,
+        email: workspaceReview
+          ? browserFixture.workspaceEmail
+          : journalPagination
+            ? browserFixture.paginationEmail
+            : otherOwner
+              ? browserFixture.otherEmail
+              : browserFixture.email,
         password: browserFixture.password,
       },
-      headers: { Origin: "http://127.0.0.1:3100" },
+      headers: { Origin: origin },
     });
     expect(response.ok(), await response.text()).toBe(true);
     await warmSoftNavigationRoutes(page);
     await use(page);
   },
+  workspaceReview: [false, { option: true }],
 });
 export { expect };
 
 /** Use real key events and wait for each split before typing into its new paragraph. */
+export async function selectJournalView(
+  page: Page,
+  name: "Entries" | "Timeline",
+) {
+  const menu = page.getByRole("button", {
+    exact: true,
+    name: "Journal route menu",
+  });
+  const mode = page.getByRole("button", { exact: true, name });
+  await expect(menu.or(mode)).toBeEnabled();
+  const compact = await menu.isVisible();
+  if (compact) await menu.click();
+  if ((await mode.getAttribute("aria-pressed")) !== "true") await mode.click();
+  else if (compact) await page.keyboard.press("Escape");
+}
+
+export async function focusNewPageEditor(editor: Locator) {
+  const page = editor.page();
+  // A fresh document has no pending page-created event to move focus.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await editor.click();
+  await expect(editor).toBeFocused();
+}
+
+export async function insertTableOnNewPage(editor: Locator) {
+  await focusNewPageEditor(editor);
+  const page = editor.page();
+  await editor.press("/");
+  const commands = page.getByRole("listbox", { name: "Block commands" });
+  await expect(commands).toBeVisible();
+  await editor.pressSequentially("table");
+  await expect(editor).toHaveText("/table");
+  await commands.getByRole("option", { exact: true, name: "Table" }).click();
+}
+
 export async function typeParagraphs(editor: Locator, paragraphs: string[]) {
   await editor.fill("");
   for (const [index, text] of paragraphs.entries()) {
@@ -90,8 +138,10 @@ export async function selectEditorText(editor: Locator) {
   const emulatedIOS = await editor.evaluate(() =>
     /iPhone|iPad|iPod/.test(navigator.userAgent),
   );
-  if (!emulatedIOS) await editor.page().keyboard.press("ControlOrMeta+a");
-  else
+  if (!emulatedIOS) {
+    await editor.focus();
+    await editor.page().keyboard.press("ControlOrMeta+a");
+  } else
     await editor.evaluate(async (root) => {
       (root as HTMLElement).focus();
       const range = document.createRange();
@@ -107,13 +157,16 @@ export async function selectEditorText(editor: Locator) {
     .poll(() =>
       editor.evaluate((root) => {
         const instance = (root as HTMLElement & { editor: Editor }).editor;
+        const { doc, selection } = instance.state;
         return {
-          dom: getSelection()?.toString(),
-          empty: instance.state.selection.empty,
+          allTextSelected:
+            !selection.empty &&
+            doc.textBetween(selection.from, selection.to) === doc.textContent,
+          dom: getSelection()?.isCollapsed === false,
         };
       }),
     )
-    .toMatchObject({ empty: false });
+    .toEqual({ allTextSelected: true, dom: true });
 }
 
 /** Observe uncaught page JS across navigation. WebKit also emits native loader

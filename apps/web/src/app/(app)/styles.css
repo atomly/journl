@@ -1,3 +1,38 @@
+.journl-navigation-create > button > svg {
+  width: 16px;
+  height: 16px;
+}
+/* The approved shell uses a consistent light icon stroke. */
+[data-slot="sidebar-inset"] > header svg {
+  stroke-width: 1.65;
+}
+:is(
+    [data-slot="sidebar-inner"],
+    [data-slot="sidebar"][data-mobile="true"],
+    .journl-agent-sheet,
+    .journl-agent-launcher
+  )
+  svg {
+  stroke-width: 1.65;
+}
+.journl-chat-input [aria-label="Reasoning mode"] svg {
+  width: 13px;
+  height: 13px;
+}
+/* Quiet icon ink stays separate from selected labels and action fills. */
+:is([data-side="left"], [data-mobile="true"])
+  [data-sidebar="menu-button"]
+  > svg,
+.journl-navigation-toggle,
+[data-side="right"]
+  :is(
+    [aria-label="Expand assistant"],
+    [aria-label="Default assistant width"],
+    [aria-label="Close assistant"]
+  ) {
+  color: var(--muted-foreground);
+}
+
 /* Let tree handles own long presses instead of Safari's link preview or selection. */
 [data-tree-drag-handle] {
   -webkit-touch-callout: none;
@@ -87,35 +122,6 @@
   }
 }
 
-/* Theme toggle animations. */
-::view-transition-group(root) {
-  animation-timing-function: var(--expo-out);
-}
-
-::view-transition-new(root) {
-  clip-path: circle(0 at 100% 0%);
-  animation: reveal 0.66s;
-  animation-fill-mode: both;
-}
-
-::view-transition-old(root),
-.dark::view-transition-old(root) {
-  animation: none;
-  animation-fill-mode: both;
-  z-index: -1;
-}
-
-.dark::view-transition-new(root) {
-  animation: reveal 0.66s;
-  animation-fill-mode: both;
-}
-
-@keyframes reveal {
-  to {
-    clip-path: circle(200vmax at 100% 0%);
-  }
-}
-
 /*
 Z-Index Hierarchy
 
@@ -194,32 +200,8 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   z-index: 4500 !important;
 }
 
-@container (max-width: 430px) {
-  [data-slot="header-actions"]:has([data-slot="header-subscription-button"])
-    [data-slot="header-search-trigger"] {
-    width: 2rem;
-    max-width: 2rem;
-    justify-content: center;
-  }
-
-  [data-slot="header-actions"]:has([data-slot="header-subscription-button"])
-    [data-slot="header-search-trigger"]
-    [data-slot="header-search-icon"] {
-    display: block;
-  }
-
-  [data-slot="header-actions"]:has([data-slot="header-subscription-button"])
-    [data-slot="header-search-trigger"]
-    [data-slot="header-search-label"],
-  [data-slot="header-actions"]:has([data-slot="header-subscription-button"])
-    [data-slot="header-search-trigger"]
-    [data-slot="header-search-shortcuts"] {
-    display: none;
-  }
-}
-
-/* On mobile... */
-@media (max-width: 768px) {
+/* Shell sheets use the same breakpoint as their providers. */
+@media (max-width: 700px) {
   [data-slot="sidebar"] {
     z-index: 4500;
   }
@@ -228,7 +210,9 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   [data-slot="sidebar"][data-mobile="true"] {
     z-index: 4501;
   }
+}
 
+@media (max-width: 768px) {
   /* Hide the editor's AI suggestion menu key shortcut elements */
   div#bn-suggestion-menu > div[role="option"] > div[data-position="right"] {
     display: none;
@@ -244,4 +228,1813 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 }
 .tsqd-queries-container {
   border-radius: 1rem !important;
+}
+
+[data-app-container] {
+  --workspace-content-max: 1440px;
+  /* Leave room for both desktop block controls. */
+  --workspace-gutter-start: 72px;
+  --workspace-gutter-end: 54px;
+  position: relative;
+  isolation: isolate;
+}
+[data-slot="sidebar-inner"] {
+  overflow: hidden;
+}
+:is([data-side="left"], [data-mobile="true"]) [data-active="true"] {
+  font-weight: 650;
+}
+/* Shell geometry is independent of the route's scroll owner and editor session. */
+[data-slot="sidebar-inset"] {
+  background: transparent;
+}
+@media (min-width: 701px) {
+  [data-slot="sidebar-inset"] {
+    padding: 16px 16px 16px 0;
+  }
+}
+[data-slot="sidebar-inset"] [data-app-container] {
+  border: 1px solid var(--glass-edge);
+  border-radius: 24px;
+  background: var(--card);
+  /* Panels cast the approved shadow into the gutters at every shell
+     width; light's 10% alpha reads as clean, dark carries the visible
+     falloff. */
+  box-shadow: 0 12px 30px #17191e1a;
+}
+:where(.dark) [data-slot="sidebar-inset"] [data-app-container] {
+  box-shadow: 0 12px 30px #0008;
+}
+
+/* Translucent chrome samples the original page gradient in both themes. */
+[data-slot="sidebar-inner"],
+[data-slot="sidebar-inset"] > header > div {
+  background:
+    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
+  border-color: var(--glass-edge);
+  box-shadow: var(--depth);
+  backdrop-filter: blur(20px);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar-inset"] > header > div {
+    background: var(--sidebar);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.opaque-mode [data-slot="sidebar-inner"],
+.opaque-mode [data-slot="sidebar-inset"] > header > div {
+  background: var(--sidebar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (forced-colors: active) {
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar-inset"] > header > div {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-slot="sidebar-inset"] [data-app-container] {
+    border-color: CanvasText;
+  }
+}
+
+[data-app-container]:not(:has([data-virtuoso-scroller]))::after {
+  content: "";
+  display: block;
+  height: 112px;
+  flex-shrink: 0;
+}
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar"][data-side="right"] > [data-slot="sidebar-gap"] {
+    width: 0;
+    margin: 0;
+  }
+  [data-slot="sidebar"][data-side="right"] > [data-slot="sidebar-container"] {
+    left: 96px;
+    top: 96px;
+    bottom: 16px;
+    width: calc(100vw - 112px);
+    max-width: none;
+    height: auto;
+  }
+}
+
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar"][data-side="left"] > [data-slot="sidebar-gap"] {
+    width: 64px;
+  }
+}
+@media (width <= 700px) {
+  [data-shell-menu] {
+    position: fixed;
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    translate: none;
+    max-height: 65dvh;
+    border-radius: 24px;
+  }
+}
+
+@media (width <= 700px) {
+  [data-slot="sidebar-inset"] {
+    padding: 88px 12px 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-sidebar="header"] .journl-brand.size-8 .brand-system {
+    mask-image: url("/brand/mark-mono-ink.svg");
+  }
+}
+
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar"][data-side="left"][data-state="expanded"]
+    > [data-slot="sidebar-container"] {
+    z-index: 3;
+  }
+}
+
+[data-reading-surface],
+[data-workspace-section] {
+  width: min(100%, var(--workspace-content-max));
+  margin-inline: auto;
+}
+[data-workspace-section] {
+  padding-inline: var(--workspace-gutter-start) var(--workspace-gutter-end);
+}
+[data-reading-surface] {
+  --better-editor-gutter-start: var(--workspace-gutter-start);
+}
+[data-editor-heading] {
+  padding-inline: var(--better-editor-gutter-start) var(--workspace-gutter-end);
+}
+@media (width <= 767px), (pointer: coarse) {
+  [data-app-container] {
+    --workspace-gutter-start: 16px;
+    --workspace-gutter-end: 16px;
+  }
+  /* Keep room for the block handle without narrowing other views. */
+  [data-reading-surface] {
+    --better-editor-gutter-start: 54px;
+  }
+}
+
+/* Journal day rows close with the approved workspace hairline, matching the
+   reading panel's composed separators instead of the stronger form border. */
+[data-journal-entry] {
+  border-bottom-color: #d9dade;
+}
+:where(.dark) [data-journal-entry] {
+  border-bottom-color: #2c2c30;
+}
+
+[data-slot="sidebar"][data-side="right"][data-state="collapsed"]
+  > [data-slot="sidebar-gap"] {
+  width: 0;
+  margin: 0;
+}
+
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar"][data-side="right"] > [data-slot="sidebar-container"] {
+    top: 96px;
+    height: calc(100dvh - 112px);
+  }
+}
+
+/* Tablet plates cast the reading panel's shadow into the gutters. The
+   chat wrapper clips that falloff at these widths while the chat itself
+   is a fixed overlay that escapes the box, so the reveal is safe. */
+@media (701px <= width <= 1100px) {
+  [data-shell-panels][data-slot="sidebar-wrapper"] {
+    overflow: visible;
+  }
+}
+
+/* Desktop panels share the viewport insets. The route header spans only its
+   content column; providers retain their independent navigation/chat contexts. */
+@media (min-width: 1101px) {
+  [data-slot="sidebar-inset"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 64px minmax(0, 1fr);
+  }
+  [data-slot="sidebar-inset"] > header {
+    grid-area: 1 / 1;
+  }
+  [data-shell-panels] {
+    display: contents;
+  }
+  [data-shell-content-stage] {
+    grid-area: 2 / 1;
+  }
+  [data-shell-panels] [data-slot="sidebar"][data-side="right"] {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  /* Expanded chat can cover the document on narrower desktops. Its underlying
+     header must not leave keyboard targets hidden behind the panel. */
+  [data-slot="sidebar-inset"]:has([data-app-container][inert]) > header {
+    visibility: hidden;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-slot="header-actions"] button,
+  [data-sidebar="footer"] button,
+  [data-sidebar="menu-button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+[data-mobile="true"] [data-shell-navigation-body] [data-sidebar="group"] {
+  padding-inline: 12px;
+}
+
+@media (width >= 701px) {
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"]
+    [data-shell-navigation-body]
+    > [data-sidebar="content"]
+    > [data-sidebar="group"] {
+    display: block;
+    overflow: visible;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-sidebar="menu-button"][data-active="true"] {
+    background: Highlight;
+    color: HighlightText !important;
+    forced-color-adjust: none;
+  }
+}
+
+[data-shell-menu] [data-slot="dialog-close"] {
+  width: 44px;
+  height: 44px;
+  top: 12px;
+  right: 12px;
+}
+
+/* The navigation dialog keeps its sidebar slot at every viewport. */
+[data-slot="sidebar"][data-mobile="true"] {
+  z-index: 4501;
+}
+
+/* Backdrop blur is progressive enhancement. Keep the scrim when the renderer
+   cannot paint it; never emulate the effect by filtering application content. */
+[data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
+  background: rgb(5 15 32 / 45%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.opaque-mode
+  [data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more),
+  (forced-colors: active) {
+  [data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A hidden mobile header releases its floating space. Matching inner padding
+   keeps the document's normal-flow position and scrollTop unchanged. Sticky
+   controls use the newly available top edge instead of an empty ambient band. */
+@media (width <= 700px) {
+  /* The shell compensates header geometry; native anchoring must not apply it twice. */
+  [data-app-container] {
+    overflow-anchor: none;
+  }
+  [data-slot="sidebar-inset"]:has(> header[data-hidden="true"]):not(
+    :has(> header :focus-visible)
+  ) {
+    padding-top: 12px;
+  }
+  [data-slot="sidebar-inset"]:has(> header[data-hidden="true"]):not(
+      :has(> header :focus-visible)
+    )
+    [data-app-container] {
+    padding-top: 76px;
+    --app-sticky-scroll-compensation: -76px;
+  }
+  [data-shell-menu] [data-slot="dialog-close"] {
+    width: 52px;
+    height: 52px;
+    top: 8px;
+    right: 12px;
+    border-radius: 999px;
+  }
+}
+
+[data-shell-search] {
+  border-color: var(--glass-edge);
+  box-shadow: var(--depth);
+}
+[data-shell-search] [cmdk-item] {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 !important;
+  background: transparent;
+}
+[data-shell-search] [cmdk-group-items] > a:last-child [cmdk-item] {
+  border-bottom: 1px solid var(--border);
+}
+[data-shell-search] [cmdk-item] > svg {
+  display: none;
+}
+[data-shell-search]
+  [data-keyboard-navigation="true"]
+  [cmdk-item][data-selected="true"] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+[data-slot="dialog-overlay"]:has(
+  ~ :is([data-shell-search], [data-shell-menu])
+) {
+  background: rgb(5 15 32 / 45%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+[data-slot="dialog-overlay"]:has(~ [data-shell-search]) {
+  background: rgb(0 0 0 / 45%);
+}
+/* The assistant sheet dims the page with the same composed scrim as the
+   navigation sheet; the primitive's flat black default repaints the
+   header strip a different tint than the approved plate. */
+[data-slot="drawer-overlay"]:has(~ #chat-drawer-content) {
+  background: rgb(5 15 32 / 45%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+[data-shell-route-popover] {
+  background:
+    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--sidebar);
+  color: var(--foreground);
+  border-color: var(--glass-edge);
+  box-shadow: var(--depth);
+  backdrop-filter: blur(24px);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-slot="dialog-overlay"]:has(
+    ~ :is([data-shell-search], [data-shell-menu])
+  ),
+  [data-shell-route-popover] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-shell-route-popover] {
+    background: var(--sidebar);
+  }
+}
+.opaque-mode [data-shell-route-popover] {
+  background: var(--sidebar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (forced-colors: active) {
+  [data-shell-route-popover] {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-shell-search]
+    [data-keyboard-navigation="true"]
+    [cmdk-item][data-selected="true"] {
+    outline-color: Highlight;
+  }
+  [data-sidebar="menu-button"][data-active="true"],
+  [data-sidebar="menu-sub-button"][data-active="true"] {
+    background: Highlight !important;
+    color: HighlightText !important;
+    forced-color-adjust: none;
+  }
+  :is([data-side="left"], [data-mobile="true"]) [data-active="true"] svg {
+    color: HighlightText;
+  }
+}
+
+/* Tooltips also set data-popup-open on navigation links. Their hover rules
+   must not replace the selected pastel fill or its dark ink. */
+[data-sidebar="menu-button"][data-active="true"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+.opaque-mode
+  [data-slot="dialog-overlay"]:has(
+    ~ :is([data-shell-search], [data-shell-menu])
+  ) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (forced-colors: active) {
+  [data-slot="dialog-overlay"]:has(
+    ~ :is([data-shell-search], [data-shell-menu])
+  ) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Shell account composition retains the native account menu and real identity. */
+.journl-navigation-account .text-sm {
+  font-size: 13px;
+}
+.journl-navigation-account .text-xs,
+.journl-navigation-account
+  :is([data-slot="avatar"], [data-slot="avatar-fallback"]) {
+  font-size: 11px;
+}
+.journl-navigation-account .font-medium {
+  font-weight: 400;
+}
+.journl-navigation-account [data-slot="avatar"] {
+  width: 24px;
+  height: 24px;
+}
+.journl-navigation-account [data-slot="avatar-fallback"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-size: 10px;
+}
+.journl-navigation-account [data-slot="avatar"]::after {
+  border: 0;
+}
+.journl-navigation-account:is(:hover, [data-popup-open])
+  :is(.text-foreground, .text-muted-foreground):not([data-slot]) {
+  color: var(--foreground);
+}
+[data-navigation-account-wrapper]:has(
+    > .journl-navigation-account:is(:hover, [data-popup-open])
+  )
+  > svg {
+  color: var(--foreground);
+}
+
+[data-slot="header-actions"] > [data-slot="button"] {
+  border-radius: 999px;
+}
+
+/* Approved workspace v2: joined reading panel with app-owned chrome. */
+@media (min-width: 701px) {
+  [data-slot="sidebar-inset"] {
+    row-gap: 0;
+    grid-template-rows: 62px minmax(0, 1fr);
+  }
+  [data-slot="sidebar-inset"] > header {
+    height: 62px;
+  }
+  [data-slot="sidebar-inset"] > header > div {
+    border-radius: 16px 16px 0 0;
+    padding: 8px 16px;
+    box-shadow: none;
+    font-size: 13px;
+  }
+  [data-slot="sidebar-inset"] [data-app-container] {
+    border-top: 0;
+    border-radius: 0 0 16px 16px;
+  }
+  [data-slot="sidebar-inner"] {
+    border-radius: 16px;
+  }
+  [data-side="left"] [data-sidebar="menu-button"],
+  [data-side="left"] [data-sidebar="menu-sub-button"] {
+    height: 36px;
+    min-height: 36px;
+    border-radius: 7px;
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  [data-side="left"] [data-sidebar="menu-button"] > svg {
+    width: 16px;
+    height: 16px;
+  }
+  [data-side="left"] [data-sidebar="menu"] {
+    gap: 4px;
+  }
+  [data-side="left"] [data-sidebar="group"] {
+    padding-inline: 8px;
+  }
+}
+[data-sidebar="menu-button"][data-active="true"]:hover {
+  background: color-mix(in srgb, var(--sidebar-accent) 85%, var(--ring));
+  color: var(--sidebar-accent-foreground);
+}
+[data-slot="header-actions"] > [data-slot="button"] {
+  border-radius: 8px;
+}
+
+[data-side="left"] [data-sidebar="menu-button"]:hover,
+[data-side="left"] [data-sidebar="menu-sub-button"]:hover {
+  background: #abcbf04d;
+}
+[data-side="left"] [data-active="true"] {
+  background: #d9dfff;
+  color: #273f9d;
+}
+[data-side="left"] [data-active="true"]:hover {
+  background: #cbd4ff;
+  color: #273f9d;
+}
+.dark [data-side="left"] [data-active="true"] {
+  background: #303f72;
+  color: #c4ceff;
+}
+.dark [data-side="left"] [data-active="true"]:hover {
+  background: #3a4d89;
+  color: #c4ceff;
+}
+[data-side="left"]
+  :is(
+    [data-sidebar="menu-button"],
+    [data-sidebar="menu-sub-button"]
+  ):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+[data-side="left"] [data-sidebar="header"] .journl-brand {
+  width: 102px;
+  height: auto;
+}
+[data-side="left"][data-state="collapsed"]
+  [data-sidebar="header"]
+  .journl-brand {
+  width: 32px;
+  height: 32px;
+}
+
+/* Navigation uses the approved row insets without changing tree actions. */
+[data-side="left"] {
+  --navigation-create-background: #daf3e9;
+  --navigation-create-foreground: #24594c;
+}
+.dark [data-side="left"] {
+  --navigation-create-background: #213e39;
+  --navigation-create-foreground: #ace8d3;
+}
+.journl-navigation-header {
+  padding: 12px 14px 0;
+  margin-bottom: 14px;
+}
+.journl-navigation-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 0;
+}
+.journl-navigation-shortcuts [data-sidebar="menu-button"] {
+  margin: 0;
+}
+.journl-navigation-primary {
+  gap: 0;
+  padding-block: 0;
+}
+.journl-navigation-library {
+  margin-block-start: 8px;
+  padding-block: 8px 0;
+  border-block-start: 1px solid var(--sidebar-border);
+}
+.journl-navigation-primary .journl-navigation-label {
+  height: auto;
+  min-height: 17px;
+  margin: 20px 0 4px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  line-height: 17px;
+  text-transform: uppercase;
+}
+.journl-navigation-library .journl-library-heading[data-sidebar="menu-button"] {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.journl-navigation-create > [data-slot="button"] {
+  height: 36px;
+  min-height: 36px;
+  justify-content: flex-start;
+  padding-inline: 8px;
+  gap: 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 400;
+  background: var(--navigation-create-background);
+  color: var(--navigation-create-foreground);
+}
+.journl-navigation-create > [data-slot="button"]:hover {
+  background: color-mix(
+    in srgb,
+    var(--navigation-create-background),
+    var(--navigation-create-foreground) 8%
+  );
+  box-shadow: none;
+}
+.journl-navigation-create > [data-slot="button"]:disabled {
+  background: var(--disabled);
+  color: var(--disabled-foreground);
+}
+@media (width <= 700px) {
+  .journl-navigation-create > [data-slot="button"] {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .journl-navigation-create > [data-slot="button"] {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+  .journl-navigation-create > [data-slot="button"]:hover {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .journl-navigation-create > [data-slot="button"]:disabled {
+    color: GrayText;
+  }
+}
+
+/* Workspace-v2 responsive panel geometry. */
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar-inset"] {
+    padding: 12px 12px 12px 0;
+  }
+  [data-side="left"] > [data-slot="sidebar-gap"] {
+    margin-right: 24px;
+  }
+  [data-side="left"] > [data-slot="sidebar-container"] {
+    left: 12px;
+    top: 12px;
+    bottom: 12px;
+    height: calc(100dvh - 24px);
+  }
+}
+[data-slot="sidebar-inset"]:has([data-assistant-overlay="true"])
+  [data-side="right"]
+  > [data-slot="sidebar-gap"] {
+  width: 0;
+  margin: 0;
+}
+[data-slot="sidebar-inset"]:has([data-assistant-overlay="true"])
+  [data-side="right"]
+  > [data-slot="sidebar-container"] {
+  top: 16px;
+  bottom: 16px;
+  left: auto;
+  right: 16px;
+  height: calc(100dvh - 32px);
+  max-width: calc(100vw - 112px);
+}
+@media (width <= 700px) {
+  [data-slot="sidebar-inset"] {
+    padding: 60px 0 0;
+  }
+  [data-slot="sidebar-inset"] > header {
+    top: 0;
+    right: 0;
+    left: 0;
+    margin: 0;
+    height: 60px;
+  }
+  [data-slot="sidebar-inset"] > header > div {
+    border-radius: 0;
+    border-width: 0 0 1px;
+    box-shadow: none;
+  }
+  [data-slot="sidebar-inset"] [data-app-container] {
+    border: 0;
+    border-radius: 0;
+  }
+  [data-slot="sidebar-inset"]:has(> header[data-hidden="true"]):not(
+    :has(> header :focus-visible)
+  ) {
+    padding-top: 0;
+  }
+  [data-slot="sidebar-inset"]:has(> header[data-hidden="true"]):not(
+      :has(> header :focus-visible)
+    )
+    [data-app-container] {
+    padding-top: 60px;
+    --app-sticky-scroll-compensation: -60px;
+  }
+}
+[data-side="left"]
+  :is(
+    [data-sidebar="menu-button"],
+    [data-sidebar="menu-sub-button"]
+  ):focus-visible {
+  outline-offset: 1px;
+}
+[data-side="left"] [data-sidebar="menu-sub"] {
+  padding-inline: 3px;
+}
+[data-mobile="true"] {
+  --navigation-create-background: #daf3e9;
+  --navigation-create-foreground: #24594c;
+}
+.dark [data-mobile="true"] {
+  --navigation-create-background: #213e39;
+  --navigation-create-foreground: #ace8d3;
+}
+[data-side="left"] [data-sidebar="menu-sub-button"]:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+@media (701px <= width <= 1100px) {
+  [data-slot="sidebar-inset"]:has([data-assistant-overlay="true"])
+    [data-side="right"]
+    > [data-slot="sidebar-container"] {
+    top: 86px;
+    bottom: 12px;
+    left: 88px;
+    right: 12px;
+    width: calc(100vw - 100px);
+    max-width: none;
+    height: calc(100dvh - 98px);
+  }
+}
+[data-state="expanded"] .journl-navigation-toggle {
+  position: absolute;
+  top: 18px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+}
+[data-state="collapsed"] .journl-navigation-header {
+  /* Anchor the brand and toggle at the settled rail inset so the width
+     transition never slides them; the 40px brand box centers its mark. */
+  align-items: flex-start;
+  padding-inline: 12px;
+}
+[data-side="left"][data-state="collapsed"]
+  .journl-navigation-header
+  > .journl-brand {
+  order: -1;
+}
+[data-state="collapsed"] .journl-navigation-toggle {
+  width: 40px;
+  height: 40px;
+}
+[data-state="collapsed"] .journl-navigation-create {
+  display: block;
+}
+[data-state="collapsed"] .journl-navigation-create > button {
+  justify-content: flex-start;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  /* Match the rail's muted icon ink; the inherited foreground read near-black. */
+  color: var(--muted-foreground);
+}
+[data-state="collapsed"] .journl-navigation-create > button > span {
+  display: none;
+}
+/* App launcher keeps unread status accessible without an always-present dot. */
+.journl-agent-launcher {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  width: max-content;
+  font:
+    700 14px / 1.55 system-ui,
+    -apple-system,
+    sans-serif;
+  gap: 6px;
+  padding: 10px 15px;
+  background: #273f9d;
+  color: #fcfdff;
+}
+.dark .journl-agent-launcher {
+  background: #c4ceff;
+  color: #141f31;
+}
+.journl-agent-launcher:hover {
+  background: #304eb4;
+  color: #fcfdff;
+}
+.dark .journl-agent-launcher:hover {
+  background: #d9dfff;
+  color: #141f31;
+}
+[data-side="left"][data-state="collapsed"]
+  [data-sidebar="header"]
+  .journl-brand {
+  /* The brand box adopts the rail's 40px control width so its centered
+     mark sits on the same centerline as every other collapsed control. */
+  width: 40px;
+  height: 24px;
+}
+@media (forced-colors: active) {
+  .journl-agent-launcher {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+}
+/* One scroll surface keeps gestures continuous across folders and shortcuts. */
+@media (width <= 700px) {
+  [data-mobile="true"] [data-shell-navigation-body] {
+    overscroll-behavior-y: contain;
+  }
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"] [data-shell-tree-root] {
+    overflow: visible;
+  }
+  [data-mobile="true"] [data-active="true"] {
+    background: #d9dfff;
+    color: #273f9d;
+  }
+  .dark [data-mobile="true"] [data-active="true"] {
+    background: #303f72;
+    color: #c4ceff;
+  }
+}
+.dark [data-slot="sidebar-inset"] [data-app-container] {
+  background: var(--background);
+}
+[data-mobile="true"] [data-development-tools] {
+  padding-block: 2px;
+}
+/* Compact controls retain the same 44px rhythm as the approved icon rail. */
+[data-state="collapsed"] .journl-navigation-header {
+  gap: 18px;
+  margin-bottom: 0;
+}
+[data-side="left"][data-state="collapsed"]
+  [data-sidebar="header"]
+  .journl-brand {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+[data-side="left"][data-state="collapsed"]
+  [data-sidebar="header"]
+  .journl-brand
+  img {
+  width: 24px;
+  height: 24px;
+}
+[data-state="collapsed"]
+  .journl-navigation-shortcuts
+  [data-sidebar="menu-button"],
+[data-state="collapsed"]
+  :is(.journl-navigation-primary, .journl-navigation-library)
+  [data-sidebar="menu-button"] {
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 11px !important;
+}
+[data-state="collapsed"] .journl-navigation-primary {
+  padding-top: 4px;
+}
+[data-state="collapsed"] .journl-navigation-primary .journl-navigation-label {
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  visibility: hidden;
+}
+/* Tree indentation belongs to the label, so row fills share the panel inset. */
+:is([data-side="left"], [data-mobile="true"]) [data-sidebar="menu-sub"] {
+  margin-inline: 0;
+  padding: 2px 3px;
+  border: 0;
+  transform: none;
+  translate: none !important;
+}
+:is([data-side="left"], [data-mobile="true"]) .journl-tree-item {
+  margin-inline: 0;
+  padding-inline: 0;
+  border: 0;
+}
+:is([data-side="left"], [data-mobile="true"]) [data-sidebar="menu-sub-button"] {
+  padding-left: calc(8px + var(--tree-indent, 0px));
+  transform: none;
+  translate: none !important;
+}
+/* Nested lists keep fills aligned while inheriting their semantic depth. */
+:is([data-side="left"], [data-mobile="true"])
+  [data-sidebar="menu-sub"]
+  [data-sidebar="menu-sub"] {
+  padding-inline: 0;
+}
+/* Exact v2 chrome recipe, scoped away from editor internals. */
+:is(
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar"][data-mobile="true"],
+  [data-slot="sidebar-inset"] > header > div
+) {
+  --foreground: #202124;
+  --sidebar-foreground: #202124;
+  --muted-foreground: #575a60;
+  --sidebar-accent: #d9dfff;
+  --sidebar-accent-foreground: #273f9d;
+  --sidebar-ring: #304eb4;
+  --ring: #304eb4;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.dark
+  :is(
+    [data-slot="sidebar-inner"],
+    [data-slot="sidebar"][data-mobile="true"],
+    [data-slot="sidebar-inset"] > header > div
+  ) {
+  --foreground: #f2f2f3;
+  --sidebar-foreground: #f2f2f3;
+  --muted-foreground: #aeb0b6;
+  --sidebar-accent: #303f72;
+  --sidebar-accent-foreground: #c4ceff;
+  --sidebar-ring: #aec0ff;
+  --ring: #aec0ff;
+}
+:is([data-side="left"], [data-mobile="true"]) [data-shell-tree-root] {
+  margin-left: -3px;
+  margin-right: -3px;
+  width: calc(100% + 6px);
+}
+:is([data-side="left"], [data-mobile="true"])
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+  line-height: 1.55;
+}
+[data-side="left"][data-state="collapsed"] [data-sidebar="menu-button"] > svg {
+  width: 18px;
+  height: 18px;
+}
+
+:is([data-side="left"], [data-mobile="true"])
+  .group\/folder-navigation
+  [data-sidebar="menu-sub-button"] {
+  gap: 8px;
+}
+:is([data-side="left"], [data-mobile="true"])
+  .group\/folder-navigation
+  [data-sidebar="menu-sub-button"]
+  > span:first-child,
+:is([data-side="left"], [data-mobile="true"])
+  .group\/folder-navigation
+  [data-sidebar="menu-sub-button"]
+  > span:first-child
+  svg {
+  color: var(--muted-foreground);
+  width: 16px;
+  height: 16px;
+}
+.dark
+  [data-side="left"]
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]):hover:not(
+    [data-active="true"]
+  ) {
+  background: #91b8ef30;
+}
+@media (min-width: 701px) {
+  [data-side="left"][data-state="expanded"]
+    .journl-navigation-primary
+    .journl-navigation-label {
+    margin: 22px 0 6px;
+  }
+  [data-slot="header-actions"]
+    > :is(
+      button:not([data-slot="header-subscription-button"]),
+      [data-journal-back]
+    ) {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+  [data-slot="header-actions"] svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (width <= 700px) {
+  .journl-navigation-header {
+    padding-top: 4px;
+    margin-bottom: 4px;
+  }
+  .journl-navigation-shortcuts {
+    padding-top: 2px;
+  }
+  .journl-navigation-primary .journl-navigation-label {
+    margin-top: 8px;
+  }
+}
+:is(
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar"][data-mobile="true"],
+  [data-slot="sidebar-inset"] > header > div
+) {
+  --sidebar: #f3f3f4;
+}
+.dark
+  :is(
+    [data-slot="sidebar-inner"],
+    [data-slot="sidebar"][data-mobile="true"],
+    [data-slot="sidebar-inset"] > header > div
+  ) {
+  --sidebar: #101011;
+}
+/* The visual viewport, rather than the layout viewport, owns keyboard clearance. */
+.journl-agent-sheet {
+  height: max(0px, calc(var(--sheet-visible-height, 100dvh) - 68px)) !important;
+  max-height: max(
+    0px,
+    calc(var(--sheet-visible-height, 100dvh) - 68px)
+  ) !important;
+  bottom: var(--sheet-bottom, 0px) !important;
+  --foreground: #202124;
+  --muted-foreground: #575a60;
+  --sidebar: #f3f3f4;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.dark .journl-agent-sheet {
+  --foreground: #f2f2f3;
+  --muted-foreground: #aeb0b6;
+  --sidebar: #101011;
+}
+@media (width <= 700px) {
+  [data-mobile="true"]
+    [data-shell-navigation-body]
+    > [data-sidebar="footer"]:last-child {
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Reserve real action space without clipping the approved garden label. */
+@media (min-width: 701px) and (pointer: fine) {
+  [data-side="left"] .journl-page-row-control {
+    gap: 4px;
+    padding-right: 4px;
+  }
+  .journl-page-row-control > [aria-haspopup="menu"] {
+    width: 24px;
+    height: 28px;
+  }
+}
+[data-state="collapsed"] [data-development-tools] summary {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  /* Anchor the summary to the footer inset in the compact rail. */
+  margin-inline: 0 auto;
+  padding: 0;
+}
+.journl-navigation-toggle:not(:hover):not(:focus-visible) {
+  background: transparent;
+}
+@media (width <= 700px) {
+  [data-mobile="true"] .group\/page-row [aria-haspopup="menu"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* The row owns focus; the inner link must not draw a second rectangle. */
+.journl-page-row-control a:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* Keep labels to one line while the navigation rail changes width. */
+[data-side="left"]
+:is([data-sidebar="menu-button"], [data-sidebar="group-label"]) {
+  white-space: nowrap;
+}
+@media (width >= 701px) {
+  [data-side="left"] .journl-navigation-header {
+    height: 56px;
+    flex-shrink: 0;
+  }
+  [data-side="left"][data-state="collapsed"] .journl-navigation-header {
+    height: 94px;
+  }
+  [data-side="left"][data-state="expanded"]
+    .journl-navigation-primary
+    .journl-navigation-label {
+    height: 17px;
+  }
+}
+@media (width >= 701px) and (prefers-reduced-motion: no-preference) {
+  [data-side="left"]
+    :is(
+      .journl-navigation-header,
+      .journl-navigation-primary,
+      .journl-navigation-label,
+      [data-sidebar="menu-button"],
+      .journl-navigation-create > button
+    ) {
+    transition:
+      height 200ms linear,
+      min-height 200ms linear,
+      margin 200ms linear,
+      padding 200ms linear;
+  }
+}
+
+[aria-label="Chat composer"] {
+  border-top: 1px solid var(--glass-edge);
+  min-height: 119px;
+}
+.journl-chat-input {
+  background: #ffffff;
+  border-color: #858990;
+  border-radius: 12px;
+}
+.dark .journl-chat-input {
+  background: #0b0b0c;
+  border-color: #757880;
+}
+.journl-chat-input:has(textarea:enabled) {
+  opacity: 1;
+}
+.journl-chat-input textarea {
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.journl-chat-input [aria-label="Reasoning mode"] {
+  gap: 6px;
+  height: 32px;
+  width: auto;
+  min-width: 72px;
+}
+.journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+@media (pointer: coarse), (width <= 700px) {
+  .journl-chat-input textarea {
+    font-size: 16px;
+  }
+  .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+}
+.journl-chat-input .journl-chat-send {
+  background: #273f9d;
+  color: #fcfdff;
+  border-radius: 8px;
+}
+.dark .journl-chat-input .journl-chat-send {
+  background: #c4ceff;
+  color: #141f31;
+}
+.journl-chat-input .journl-chat-send:disabled {
+  background: #dce4f0;
+  color: #575a60;
+}
+.dark .journl-chat-input .journl-chat-send:disabled {
+  background: #2d3b50;
+  color: #aeb0b6;
+}
+.journl-chat-input [aria-label="Reasoning mode"] {
+  background: #ffffff;
+  border: 1px solid #858990;
+  border-radius: 7px;
+  color: #575a60;
+}
+.dark .journl-chat-input [aria-label="Reasoning mode"] {
+  background: #0b0b0c;
+  border-color: #757880;
+  color: #aeb0b6;
+}
+/* Floating selection quote affordance (design review: the composer citation
+   chip made the composer taller and shifted the chat layout; the quote now
+   floats near the selection). Glass surface, pastel accent, v2 radius scale. */
+.journl-selection-quote-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #273f9d;
+  color: #fcfdff;
+  box-shadow: var(--depth);
+  z-index: 40;
+  cursor: pointer;
+}
+.journl-selection-quote-trigger svg {
+  width: 18px;
+  height: 18px;
+}
+.dark .journl-selection-quote-trigger {
+  background: #c4ceff;
+  color: #141f31;
+}
+.journl-selection-quote-trigger:hover {
+  filter: brightness(1.08);
+}
+.journl-selection-quote-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.journl-selection-quote {
+  display: flex;
+  width: 264px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--glass-edge);
+  border-bottom-color: var(--glass-lower);
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
+  box-shadow: var(--depth);
+  z-index: 40;
+}
+.journl-selection-quote-text {
+  margin: 0;
+  max-height: 76px;
+  overflow: hidden;
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.journl-selection-quote-comment {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #858990;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #575a60;
+  font-size: 13px;
+}
+.dark .journl-selection-quote-comment {
+  border-color: #757880;
+  background: #0b0b0c;
+  color: #aeb0b6;
+}
+.journl-selection-quote-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.journl-selection-quote-cancel {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.journl-selection-quote-cancel:hover {
+  background: var(--hover);
+}
+.journl-selection-quote-cancel:focus-visible,
+.journl-selection-quote-comment:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.journl-selection-quote-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #273f9d;
+  color: #fcfdff;
+}
+.dark .journl-selection-quote-save {
+  background: #c4ceff;
+  color: #141f31;
+}
+.journl-selection-quote-save:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (width <= 700px) {
+  [data-slot="sidebar-inset"] > header > div {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  [aria-label="Chat composer"] {
+    padding: 8px 12px 10px;
+    min-height: 123px;
+  }
+  .journl-agent-sheet {
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  .journl-chat-input
+    :is(
+      [aria-label="Send message"],
+      [aria-label="Cancel"],
+      [aria-label="Reasoning mode"]
+    ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.journl-agent-sheet [data-slot="message-scroller-viewport"] {
+  padding-inline: 12px;
+}
+
+/* Reserve the outline outside animated nested panels without moving their rows. */
+:is([data-side="left"], [data-mobile="true"])
+  .group\/folder-collapsible
+  [data-slot="collapsible-content"] {
+  margin: -1px -3px;
+  padding: 1px 3px;
+}
+
+/* Phone sheet insets include the reference panel's one-pixel frame. */
+@media (width <= 700px) {
+  [data-mobile="true"]
+    :is(
+      .journl-navigation-primary,
+      .journl-navigation-library,
+      .journl-navigation-shortcuts
+    ) {
+    padding-inline: 9px;
+  }
+}
+
+/* Selected navigation matches the approved variable-font emphasis. */
+:is([data-side="left"], [data-mobile="true"])
+:is(
+  [data-sidebar="menu-button"],
+  [data-sidebar="menu-sub-button"]
+)[data-active="true"] {
+  font-weight: 650;
+}
+
+/* Approved workspace v2: Library index surface (All pages plates). */
+.journl-library {
+  padding-block: 32px 64px;
+}
+.journl-library-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.journl-library-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 145px;
+  min-height: 32px;
+  border: 1px solid #858990;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #575a60;
+}
+.dark .journl-library-search {
+  border-color: #757880;
+  color: #aeb0b6;
+}
+.journl-library-search:focus-within {
+  outline: 2px solid #304eb4;
+  outline-offset: 1px;
+}
+.dark .journl-library-search:focus-within {
+  outline-color: #aec0ff;
+}
+.journl-library-search svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.65;
+  flex: none;
+}
+.journl-library-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.journl-library-new-page > [data-slot="button"] {
+  height: 32px;
+  min-height: 32px;
+  width: auto;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #273f9d;
+  color: #fcfdff;
+}
+.journl-library-new-page > [data-slot="button"]:hover {
+  background: #304eb4;
+  box-shadow: none;
+}
+.dark .journl-library-new-page > [data-slot="button"] {
+  background: #c4ceff;
+  color: #141f31;
+}
+.dark .journl-library-new-page > [data-slot="button"]:hover {
+  background: #d9dfff;
+}
+.journl-library-new-page > [data-slot="button"]:disabled {
+  background: #dce4f0;
+  color: #575a60;
+}
+.dark .journl-library-new-page > [data-slot="button"]:disabled {
+  background: #2d3b50;
+  color: #aeb0b6;
+}
+.journl-library-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 20px;
+  border-bottom: 1px solid #d9dade;
+}
+.dark .journl-library-tabs {
+  border-color: #2c2c30;
+}
+.journl-library-tab {
+  padding: 7px 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  color: #575a60;
+}
+.dark .journl-library-tab {
+  color: #aeb0b6;
+}
+.journl-library-tab:hover {
+  color: inherit;
+}
+.dark .journl-library-tab:hover {
+  color: inherit;
+}
+.journl-library-tab[aria-current="page"] {
+  border-color: #273f9d;
+  color: #273f9d;
+  font-weight: 700;
+}
+.dark .journl-library-tab[aria-current="page"] {
+  border-color: #c4ceff;
+  color: #c4ceff;
+}
+.journl-library-table {
+  margin-top: 14px;
+  border: 1px solid #d9dade;
+  border-radius: 10px;
+  padding: 4px 6px;
+}
+.dark .journl-library-table {
+  border-color: #2c2c30;
+}
+.journl-library-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  min-height: 48px;
+  font-size: 13px;
+  margin-block: 2px;
+  border-radius: 7px;
+}
+.journl-library-grid + .journl-library-grid {
+  box-shadow: 0 -1px 0 #d9dade;
+}
+.dark .journl-library-grid + .journl-library-grid {
+  box-shadow: 0 -1px 0 #2c2c30;
+}
+.journl-library-grid-head {
+  min-height: 34px;
+  font-size: 11px;
+  font-weight: 750;
+  color: #575a60;
+}
+.dark .journl-library-grid-head {
+  color: #aeb0b6;
+}
+.journl-library-row:hover,
+.journl-library-row:focus-within {
+  background: #abcbf04d;
+}
+.dark .journl-library-row:hover,
+.dark .journl-library-row:focus-within {
+  background: #91b8ef30;
+}
+.journl-library-row[data-active="true"] {
+  background: #d9dfff;
+}
+.dark .journl-library-row[data-active="true"] {
+  background: #303f72;
+}
+.journl-library-name {
+  min-width: 0;
+}
+.journl-library-name a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: inherit;
+}
+.journl-library-name svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.65;
+  flex: none;
+  color: #575a60;
+}
+.dark .journl-library-name svg {
+  color: #aeb0b6;
+}
+.journl-library-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.journl-library-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: #d9dfff;
+  color: #273f9d;
+}
+.dark .journl-library-badge {
+  background: #303f72;
+  color: #c4ceff;
+}
+.journl-library-badge.mint {
+  background: #daf3e9;
+  color: #24594c;
+}
+.dark .journl-library-badge.mint {
+  background: #213e39;
+  color: #ace8d3;
+}
+.journl-library-badge.peach {
+  background: #fae6dc;
+  color: #793e2e;
+}
+.dark .journl-library-badge.peach {
+  background: #4a342d;
+  color: #ffcbaf;
+}
+.journl-library-meta {
+  color: #575a60;
+  font-size: 12px;
+}
+.dark .journl-library-meta {
+  color: #aeb0b6;
+}
+.journl-library-rename-error {
+  color: #832b29;
+  font-size: 12px;
+}
+.dark .journl-library-rename-error {
+  color: #ffbcb6;
+}
+.journl-library-actions {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+.journl-library-actions:hover {
+  background: #abcbf04d;
+}
+.dark .journl-library-actions:hover {
+  background: #91b8ef30;
+}
+@media (pointer: coarse) {
+  .journl-library-actions {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (width <= 700px) {
+  .journl-library {
+    padding-block: 24px 80px;
+  }
+  .journl-library-search,
+  .journl-library-new-page > [data-slot="button"] {
+    min-height: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  .journl-library-actions {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .journl-library-badge {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Approved workspace review: route menu rows and the compact rail. */
+
+/* Route menu rows share the header's left inset instead of centering their
+   content against a left-aligned title. */
+.journl-route-menu > button {
+  justify-content: flex-start;
+  padding-inline: 0 16px;
+}
+/* The approved hover band stays clearly distinct from the glass surface;
+   the selected (pressed) row keeps its stronger fill on hover. */
+.journl-route-menu > :is(button, a):hover:not([aria-pressed="true"]) {
+  background-color: #abcbf04d;
+}
+.dark .journl-route-menu > :is(button, a):hover:not([aria-pressed="true"]) {
+  background-color: #91b8ef30;
+}
+
+.journal-header-controls .journal-route-modes {
+  grid-template-columns: repeat(2, auto);
+  padding: 2px;
+}
+.journal-header-controls .journal-route-modes > button {
+  height: 28px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-heading] {
+  min-height: 44px;
+  padding-block: 4px;
+  border-bottom-color: var(--border);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  :is([data-slot="dialog-title"], [data-slot="popover-title"]) {
+  font-size: 14px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-close] {
+  width: 32px;
+  height: 32px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-slot="dialog-close"] {
+  top: 0;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  :is([data-slot="dialog-close"], [data-route-menu-close]):focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+[data-shell-route-popover][data-library-route-menu] {
+  width: 240px;
+  max-width: var(--available-width, 100vw);
+  border-radius: 14px;
+}
+[data-library-route-menu] .journl-route-menu {
+  padding: 6px;
+  gap: 2px;
+}
+[data-journal-route-menu] .journl-route-menu {
+  padding: 10px;
+  gap: 8px;
+}
+.journal-route-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+.journal-route-modes > button,
+.journal-route-dates > button {
+  border-radius: 7px;
+}
+.journal-route-modes > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 23%, var(--background));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  color: var(--foreground);
+  font-weight: 650;
+}
+@media (forced-colors: active) {
+  .journal-route-modes > button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
+.journal-route-dates {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.journal-route-dates > button:first-child {
+  gap: 6px;
+}
+.journal-route-dates > button[aria-expanded] > svg:last-child {
+  color: var(--muted-foreground);
+}
+.journal-route-dates > button[aria-expanded="true"] > svg:last-child {
+  rotate: 180deg;
+}
+[data-journal-route-menu] [data-slot="calendar"] {
+  --cell-size: 32px;
+  padding: 4px 0 0;
+}
+@media (pointer: coarse) {
+  .journal-route-modes > button,
+  .journal-route-dates > button {
+    min-height: 44px;
+  }
+  [data-journal-route-menu] [data-slot="calendar"] {
+    --cell-size: clamp(28px, 9vw, 40px);
+  }
+}
+
+/* The shadcn calendar centers in the route popover and carries the approved
+   selected-day tokens instead of the default primary fill. */
+.journl-route-menu [data-slot="calendar"] {
+  margin-inline: auto;
+}
+.journl-route-menu [data-slot="calendar"] [data-selected-single="true"] {
+  background: #d9dfff;
+  color: #273f9d;
+}
+.dark .journl-route-menu [data-slot="calendar"] [data-selected-single="true"] {
+  background: #303f72;
+  color: #c4ceff;
+}
+
+/* The compact rail centers every control on the settled 64px centerline.
+   Fixed left insets mean nothing reflows while the panel width animates. */
+[data-state="collapsed"] .journl-navigation-shortcuts,
+[data-state="collapsed"]
+  :is(.journl-navigation-primary, .journl-navigation-library) {
+  padding-inline: 12px;
+}
+[data-state="collapsed"] .journl-navigation-account {
+  width: 40px;
+}
+
+/* The navigation sheet keeps one row rhythm at every viewport, not only at
+   phone width: the desktop dialog previously mixed 44px primary rows with
+   28px tree rows and 14px icons. */
+[data-mobile="true"]
+  [data-shell-navigation-body]
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+  min-height: 44px;
+}
+[data-mobile="true"]
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+  font-size: 13px;
+  border-radius: 7px;
+}
+[data-mobile="true"]
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])
+  > svg {
+  width: 16px;
+  height: 16px;
+}
+[data-mobile="true"] .journl-navigation-create > [data-slot="button"] {
+  height: 44px;
+  min-height: 44px;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { Badge } from "@acme/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { Button } from "@acme/ui/button";
 import {
   Command,
@@ -11,20 +11,23 @@ import {
 } from "@acme/ui/command";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@acme/ui/dialog";
-import { ScrollArea } from "@acme/ui/scroll-area";
+import { Field, FieldGroup, FieldLabel } from "@acme/ui/field";
 import { Skeleton } from "@acme/ui/skeleton";
-import { useIsMobile } from "@acme/ui/use-mobile";
+import { Surface } from "@acme/ui/surface";
+
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+
+import { XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 import { useTRPC } from "~/trpc/react";
 import { HeaderSearchTrigger } from "./header-search-trigger";
@@ -33,33 +36,43 @@ const MIN_QUERY_LENGTH = 2;
 const DEFAULT_THRESHOLD = 0.25;
 const DEFAULT_LIMIT = 10;
 const DEFAULT_DEBOUNCE_TIME = 150;
-const HEADER_SEARCH_DIALOG_CONTENT_ID = "header-search-dialog-content";
 
 type HeaderSearchButtonProps = Omit<
   React.ComponentProps<typeof Dialog>,
   "children"
 > & {
+  trigger?: React.ReactElement;
+  keyboardShortcut?: boolean;
   limit?: number;
   threshold?: number;
   debounceTime?: number;
 };
 
 export function HeaderSearchButton({
+  trigger,
+  keyboardShortcut = true,
   limit = DEFAULT_LIMIT,
   threshold = DEFAULT_THRESHOLD,
   debounceTime = DEFAULT_DEBOUNCE_TIME,
   ...rest
 }: HeaderSearchButtonProps) {
-  const isMobile = useIsMobile();
+  const dialogId = useId();
+  const inputId = `${dialogId}-input`;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [keyboardNavigation, setKeyboardNavigation] = useState(false);
   const router = useRouter();
   const [debouncedQuery] = useDebounce(query, debounceTime);
 
   // Keyboard shortcut handlers
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key === "k") {
+      if (
+        keyboardShortcut &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key === "k"
+      ) {
         event.preventDefault();
         setIsOpen((prev) => !prev);
       }
@@ -71,13 +84,14 @@ export function HeaderSearchButton({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, keyboardShortcut]);
 
   const trpc = useTRPC();
   const {
-    data: notes,
+    data: searchResults,
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     ...trpc.notes.getSimilarNotes.queryOptions({
       limit,
@@ -90,148 +104,162 @@ export function HeaderSearchButton({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen} {...rest}>
       <DialogTrigger
-        render={<HeaderSearchTrigger />}
-        aria-controls={HEADER_SEARCH_DIALOG_CONTENT_ID}
+        render={trigger ?? <HeaderSearchTrigger />}
+        aria-controls={dialogId}
       />
       <DialogContent
-        id={HEADER_SEARCH_DIALOG_CONTENT_ID}
-        className="gap-0 overflow-hidden rounded-2xl border-4 border-muted bg-sidebar p-0"
-        data-state="open"
+        id={dialogId}
+        className="flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border bg-popover p-0 ring-0 sm:max-w-[560px]"
+        initialFocus={inputRef}
+        data-shell-search
         showCloseButton={false}
       >
-        <Command className="bg-transparent p-0" shouldFilter={false}>
-          <DialogHeader className="px-2 pt-2 [&_[data-slot=command-input-wrapper]]:p-0 [&_[data-slot=input-group]]:h-10! [&_[data-slot=input-group]]:border-2 [&_[data-slot=input-group]]:bg-muted">
-            <DialogTitle className="sr-only">
-              Search pages and journal entries
-            </DialogTitle>
-            <CommandInput
-              className="h-full min-w-0 flex-1 border-0 bg-transparent pr-2 text-md outline-none placeholder:text-accent-foreground/80 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
-              placeholder="Search notes..."
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              autoFocus
-              onValueChange={(value) => setQuery(value)}
-            />
-          </DialogHeader>
-          <ScrollArea>
-            <CommandList className="p-4">
-              <CommandEmpty className="flex h-full min-h-36 flex-col items-center justify-center py-2 text-center">
-                {isLoading ? (
-                  <div className="flex w-full flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                  </div>
-                ) : !notes ? (
-                  <span className="text-accent-foreground/80 text-sm">
-                    {isError
-                      ? "Something went wrong. Please try again later."
-                      : "Write something to search."}
-                  </span>
-                ) : (
-                  <span className="text-accent-foreground/80 text-sm">
-                    No results found.
-                  </span>
-                )}
-              </CommandEmpty>
-              <CommandGroup
-                className="p-0"
-                heading={notes?.length ? "Results" : undefined}
+        <Command
+          className="h-auto min-h-0 rounded-none! bg-transparent p-0"
+          shouldFilter={false}
+          data-keyboard-navigation={keyboardNavigation}
+          onKeyDownCapture={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp")
+              setKeyboardNavigation(true);
+          }}
+        >
+          <Surface
+            material="glass"
+            className="shrink-0 rounded-none border-x-0 border-t-0"
+          >
+            <DialogHeader className="flex-row items-center justify-between gap-3 px-4 py-3 text-left sm:px-6 sm:py-4">
+              <DialogTitle className="text-xl leading-tight sm:text-2xl">
+                Search your notebook
+              </DialogTitle>
+              <DialogClose
+                aria-label="Close search"
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 shrink-0 focus-visible:ring-offset-0"
+                  />
+                }
               >
-                {notes?.map((note) => {
-                  const href =
-                    note.type === "journal"
-                      ? `/journal/${note.date}`
-                      : `/pages/${note.id}`;
-                  return (
-                    <Link key={note.id} href={href}>
-                      <CommandItem
-                        className="my-1 grid cursor-pointer grid-cols-[1fr_auto] gap-2"
-                        onSelect={() => {
-                          setIsOpen(false);
-                          router.push(href);
-                        }}
-                      >
-                        <div className="grid gap-1">
+                <XIcon />
+              </DialogClose>
+            </DialogHeader>
+          </Surface>
+          <FieldGroup className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
+            <Field>
+              <FieldLabel htmlFor={inputId}>Search notes</FieldLabel>
+              <CommandInput
+                value={query}
+                id={inputId}
+                ref={inputRef}
+                appearance="field"
+                placeholder="Search notes..."
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onValueChange={(value) => {
+                  setQuery(value);
+                  setKeyboardNavigation(false);
+                }}
+              />
+            </Field>
+          </FieldGroup>
+          {searchResults?.aiUsageLimitReached && !isError && (
+            <div className="shrink-0 px-4 pt-4 sm:px-6">
+              <Alert role="status" className="gap-1 p-3">
+                <AlertTitle>AI usage limit reached</AlertTitle>
+                <AlertDescription>
+                  Text search is still available.
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+          <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
+            <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
+              {isLoading ? (
+                <div className="flex w-full flex-col gap-5 py-2 sm:gap-6">
+                  <Skeleton className="h-6 w-full rounded-md sm:h-7" />
+                  <Skeleton className="h-6 w-[88%] rounded-md sm:h-7" />
+                  <Skeleton className="h-6 w-[64%] rounded-md sm:h-7" />
+                </div>
+              ) : isError ? (
+                <Alert
+                  variant="destructive"
+                  className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
+                >
+                  <AlertTitle className="min-w-0 whitespace-normal">
+                    Search couldn’t load
+                  </AlertTitle>
+                  <Button variant="secondary" onClick={() => void refetch()}>
+                    Try again
+                  </Button>
+                </Alert>
+              ) : !searchResults ? (
+                <span className="text-muted-foreground">
+                  Write something to search.
+                </span>
+              ) : (
+                <span className="text-muted-foreground">No results found.</span>
+              )}
+            </CommandEmpty>
+            <CommandGroup className="p-0">
+              {searchResults?.notes.map((note) => {
+                const href =
+                  note.type === "journal"
+                    ? `/journal/${note.date}`
+                    : `/pages/${note.id}`;
+                return (
+                  <Link key={note.id} href={href}>
+                    <CommandItem
+                      className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none!"
+                      onSelect={() => {
+                        setIsOpen(false);
+                        router.push(href);
+                      }}
+                    >
+                      <div className="grid min-w-0 gap-1">
+                        <div className="font-normal text-base leading-6">
                           {note.type === "page" ? (
-                            <>
-                              <div className="font-medium text-sm">
-                                <HighlightedText query={query}>
-                                  {note.header}
-                                </HighlightedText>
-                              </div>
-                              <div className="line-clamp-2 text-accent-foreground/80 text-sm">
-                                <HighlightedText query={query} maxLength={120}>
-                                  {note.content}
-                                </HighlightedText>
-                              </div>
-                              <div className="text-accent-foreground/80 text-xs">
-                                Last updated{" "}
-                                {new Date(note.updated_at).toLocaleDateString()}
-                              </div>
-                            </>
+                            <HighlightedText query={query}>
+                              {note.header}
+                            </HighlightedText>
                           ) : (
-                            <>
-                              <div className="font-medium text-sm">
-                                {new Date(note.date).toLocaleDateString()}
-                              </div>
-                              <div className="line-clamp-2 text-accent-foreground/80 text-sm">
-                                <HighlightedText query={query} maxLength={120}>
-                                  {note.content}
-                                </HighlightedText>
-                              </div>
-                            </>
+                            new Date(note.date).toLocaleDateString()
+                          )}
+                          {" · "}
+                          {note.type === "journal" ? "Journal" : "Page"}
+                        </div>
+                        <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
+                          <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">
+                            <HighlightedText query={query} maxLength={120}>
+                              {note.content}
+                            </HighlightedText>
+                          </div>
+                          {note.type === "page" && (
+                            <time
+                              dateTime={note.updated_at}
+                              className="shrink-0 whitespace-nowrap text-[11px] leading-[1.9]"
+                            >
+                              Last updated{" "}
+                              {new Date(note.updated_at).toLocaleDateString()}
+                            </time>
                           )}
                         </div>
-                        <Badge
-                          variant="secondary"
-                          className="self-start text-xs"
-                        >
-                          {note.type === "journal" ? "Journal" : "Page"}
-                        </Badge>
-                      </CommandItem>
-                    </Link>
-                  );
-                })}
-              </CommandGroup>
-            </CommandList>
-          </ScrollArea>
+                      </div>
+                    </CommandItem>
+                  </Link>
+                );
+              })}
+            </CommandGroup>
+          </CommandList>
         </Command>
-        <DialogFooter className="mx-0 mb-0 flex flex-row items-center rounded-none bg-muted p-1">
-          {isMobile ? (
-            <Button
-              className="ms-auto bg-background py-1 text-background-foreground text-sm hover:bg-background/80 hover:text-background-foreground"
-              onClick={() => setIsOpen(false)}
-            >
-              Close <X className="size-3" />
-            </Button>
-          ) : (
-            <>
-              <div className="flex items-center justify-center gap-x-1.5 py-1">
-                <kbd className="flex h-5 select-none items-center rounded border bg-background px-1.5 font-medium font-mono text-accent-foreground/80 text-lg">
-                  ⏎
-                </kbd>
-                <span className="text-accent-foreground/80 text-sm">
-                  Go to your note
-                </span>
-              </div>
-              <div className="flex-1" />
-              <div className="flex items-center justify-center gap-x-1.5 py-1">
-                <span className="text-accent-foreground/80 text-sm">
-                  To navigate
-                </span>
-                <div className="flex items-center gap-x-0.5">
-                  <kbd className="flex h-5 select-none items-center rounded border bg-background px-1.5 font-medium font-mono text-accent-foreground/80 text-lg">
-                    ↑
-                  </kbd>
-                  <kbd className="flex h-5 select-none items-center rounded border bg-background px-1.5 font-medium font-mono text-accent-foreground/80 text-lg">
-                    ↓
-                  </kbd>
-                </div>
-              </div>
-            </>
-          )}
+        <DialogFooter className="m-0 flex shrink-0 flex-row items-center justify-end rounded-none px-4 py-3 sm:justify-between sm:px-6">
+          <span className="hidden text-muted-foreground text-xs sm:inline">
+            ↑ ↓ navigate · Enter opens your note
+          </span>
+          <DialogClose render={<Button variant="secondary" />}>
+            Close
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -283,7 +311,7 @@ function HighlightedText({ children, query, maxLength }: HighlightedTextProps) {
           <mark
             // biome-ignore lint/suspicious/noArrayIndexKey: <Using the `index` is fine here.>
             key={`${part}-${index}`}
-            className="rounded-sm bg-accent font-semibold text-accent-foreground"
+            className="bg-transparent font-normal text-inherit"
           >
             {part}
           </mark>

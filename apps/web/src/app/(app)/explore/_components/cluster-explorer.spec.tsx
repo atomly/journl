@@ -403,7 +403,7 @@ test("overview search actually filters threads and can be cleared", async () => 
   await settle();
   expect(container.textContent).toContain("No threads match that name");
 });
-test("failed requests retain a usable shell and retry succeeds", async () => {
+test("Explore shows an error and restores threads after retry", async () => {
   mock.fail = true;
   await act(async () => {
     await client.invalidateQueries({ queryKey: ["explore"] });

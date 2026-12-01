@@ -38,6 +38,16 @@ for (const width of [390, 1024]) {
       "CDP provides trusted touch input; WebKit has separate touch acceptance",
     );
     await page.setViewportSize({ height: 720, width });
+    if (width === 1024) {
+      // Tablet chat occupies the content stage; dismiss it before editing.
+      await page
+        .getByRole("button", { exact: true, name: "Close assistant" })
+        .click();
+      await expect(page.locator("[data-app-container]")).not.toHaveAttribute(
+        "inert",
+        "",
+      );
+    }
     const editor = page.locator(".better-editor-tiptap");
     await editor.fill("Alpha");
     await page.keyboard.press("Enter");
@@ -224,12 +234,18 @@ for (const width of [390, 1024]) {
       );
     });
     await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-    // Exercise a late click after dnd-kit's own 50ms capture suppression ends.
-    await page.waitForTimeout(75);
-    await handle.dispatchEvent("click", { detail: 1 });
+    // Reopen with a new touch gesture even while trailing clicks are suppressed.
     await expect(duplicate).toBeHidden();
-    // Click-only assistive activation is a new action, not a drag's trailing click.
-    await handle.evaluate((element) => (element as HTMLButtonElement).click());
+    await handle.scrollIntoViewIfNeeded();
+    const releasedHandle = await handle.boundingBox();
+    if (!releasedHandle) throw new Error("Missing block handle after drop");
+    await finger(
+      session,
+      "touchStart",
+      releasedHandle.x + releasedHandle.width / 2,
+      releasedHandle.y + releasedHandle.height / 2,
+    );
+    await finger(session, "touchEnd");
     await expect(duplicate).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(rows).toHaveCount(3);

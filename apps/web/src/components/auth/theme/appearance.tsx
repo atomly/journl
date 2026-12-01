@@ -8,13 +8,14 @@ import { RadioGroup, RadioGroupItem } from "@acme/ui/radio-group";
 import {
   ThemePreviewDark,
   ThemePreviewLight,
-  ThemePreviewSystem,
   useAuthPlugin,
 } from "@better-auth-ui/react";
 import { cn } from "cn";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { revealTheme } from "~/components/theme/reveal-theme";
 import { themePlugin } from "~/lib/auth/theme-plugin";
+import { SystemThemePreview } from "./system-theme-preview";
 
 export type AppearanceProps = {
   className?: string;
@@ -47,7 +48,13 @@ export function Appearance({ className }: AppearanceProps) {
 
             <RadioGroup
               value={isMounted ? theme : ""}
-              onValueChange={setTheme}
+              onValueChange={(value) => {
+                const radio = document.getElementById(value);
+                revealTheme(
+                  () => setTheme(value),
+                  radio?.closest("label") ?? radio,
+                );
+              }}
               className="grid grid-cols-2 gap-3 sm:grid-cols-3"
               disabled={!isMounted || !theme}
             >
@@ -65,7 +72,7 @@ export function Appearance({ className }: AppearanceProps) {
                         <RadioGroupItem value="system" id="system" />
                       </div>
 
-                      <ThemePreviewSystem className="w-full" />
+                      <SystemThemePreview className="w-full" />
                     </FieldContent>
                   </Field>
                 </FieldLabel>

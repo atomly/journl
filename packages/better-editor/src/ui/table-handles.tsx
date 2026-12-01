@@ -148,8 +148,41 @@ export function TiptapTableHandles({
   }, [editable]);
   useEffect(() => {
     let frame = 0;
+    const activateCell = (target: Element) => {
+      const cell = target.closest("td,th");
+      const table = cell?.closest<HTMLTableElement>("table");
+      const id =
+        table?.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+      if (
+        !cell ||
+        !table ||
+        !id ||
+        table.closest(".better-editor-tiptap") !== editor.view.dom
+      )
+        return false;
+      const context = tableContext(editor.state, id);
+      const position = cellAround(
+        editor.state.doc.resolve(editor.view.posAtDOM(cell, 0)),
+      );
+      if (!context || !position) return false;
+      const rect = context.map.findCell(position.pos - context.start);
+      setActive((previous) =>
+        previous?.id === id &&
+        previous.row === rect.top &&
+        previous.column === rect.left
+          ? previous
+          : { column: rect.left, element: table, id, row: rect.top },
+      );
+      return true;
+    };
     const move = (event: PointerEvent) => {
-      if (locked || event.buttons || !(event.target instanceof Element)) return;
+      if (
+        locked ||
+        event.pointerType === "touch" ||
+        event.buttons ||
+        !(event.target instanceof Element)
+      )
+        return;
       if (
         event.target.closest("[data-tiptap-controls]") &&
         !event.target.closest("[data-table-extend]")
@@ -160,31 +193,7 @@ export function TiptapTableHandles({
       const y = event.clientY;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const table = target.closest<HTMLTableElement>("table");
-        const wrapper = table?.closest<HTMLElement>("[data-block-id]");
-        const id = wrapper?.dataset.blockId;
-        if (
-          table &&
-          id &&
-          table.closest(".better-editor-tiptap") === editor.view.dom
-        ) {
-          const context = tableContext(editor.state, id);
-          const cell = target.closest("td,th");
-          const position =
-            cell &&
-            cellAround(editor.state.doc.resolve(editor.view.posAtDOM(cell, 0)));
-          if (context && position) {
-            const rect = context.map.findCell(position.pos - context.start);
-            setActive((previous) =>
-              previous?.id === id &&
-              previous.row === rect.top &&
-              previous.column === rect.left
-                ? previous
-                : { column: rect.left, element: table, id, row: rect.top },
-            );
-            return;
-          }
-        }
+        if (activateCell(target)) return;
         setActive((previous) => {
           if (!previous?.element.isConnected) return null;
           const rect = previous.element.getBoundingClientRect();
@@ -240,12 +249,27 @@ export function TiptapTableHandles({
       )
         setActive(null);
     };
+    const tap = (event: PointerEvent) => {
+      if (
+        locked ||
+        !event.isPrimary ||
+        event.pointerType !== "touch" ||
+        !(event.target instanceof Element)
+      )
+        return;
+      // WebKit can move the native caret before the editor reports a selection update.
+      cancelAnimationFrame(frame);
+      activateCell(event.target);
+    };
+    const root = editor.view.dom;
+    root.addEventListener("pointerup", tap);
     editor.on("selectionUpdate", selection);
     editor.on("focus", selection);
     const pointerSurface = hasActive ? document : editor.view.dom;
     if (hasActive) document.addEventListener("pointerdown", outside);
     pointerSurface.addEventListener("pointermove", move as EventListener);
     return () => {
+      root.removeEventListener("pointerup", tap);
       editor.off("selectionUpdate", selection);
       editor.off("focus", selection);
       document.removeEventListener("pointerdown", outside);

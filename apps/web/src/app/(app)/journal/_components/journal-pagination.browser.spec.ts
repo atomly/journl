@@ -1,14 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
 async function entriesView(page: Page) {
   await page.goto("/journal");
-  const toggle = page.getByRole("button", { name: /^(Entries|Timeline)$/ });
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-pressed")) !== "true")
-    await toggle.click();
+  await selectJournalView(page, "Entries");
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();

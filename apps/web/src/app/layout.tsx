@@ -1,6 +1,6 @@
 import { cn } from "@acme/ui/utils";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { DraftSessionsProvider } from "~/components/editor/draft-sessions-provider";
 import { env } from "~/env";
 import { getPublicWebUrl } from "~/lib/public-web-url";
@@ -44,36 +44,24 @@ export const viewport: Viewport = {
   ],
 };
 
-const editorFont = Inter({
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-editor",
-});
-
-const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-});
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
+const inter = localFont({
+  display: "swap",
+  src: "./fonts/inter-variable.ttf",
+  variable: "--font-inter",
+  weight: "100 900",
 });
 
 export default function RootLayout({
   children,
-  authModal,
 }: {
   children: React.ReactNode;
-  authModal: React.ReactNode;
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
         className={cn(
           "min-h-svh bg-background font-sans text-foreground antialiased",
-          geistSans.variable,
-          geistMono.variable,
-          editorFont.variable,
+          inter.variable,
         )}
       >
         <BetterAuthProvider
@@ -81,10 +69,7 @@ export default function RootLayout({
             env.VERCEL_ENV === "preview" || env.NODE_ENV === "development"
           }
         >
-          <DraftSessionsProvider>
-            {children}
-            {authModal}
-          </DraftSessionsProvider>
+          <DraftSessionsProvider>{children}</DraftSessionsProvider>
         </BetterAuthProvider>
       </body>
     </html>

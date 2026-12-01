@@ -5,11 +5,12 @@ import {
   JournalEntry,
   Page,
 } from "@acme/db/schema";
+import { getUsageQuota } from "@acme/db/usage";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { model } from "~/ai/providers/openai/embedding";
-import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
+import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
   | {
@@ -129,7 +130,6 @@ async function textSimilarNotes(
 
 export const notesRouter = {
   getSimilarNotes: protectedProcedure
-    .use(usageGuard)
     .input(
       z.object({
         limit: z.number().min(1).max(20).default(5),
@@ -139,29 +139,20 @@ export const notesRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Only the embedding call is guarded: a failing provider must degrade to
-      // the text search instead of failing the whole request. Database errors
-      // keep their original error handling below.
+      const userId = ctx.session.user.id;
+      const textSearch = () => textSimilarNotes(ctx.db, userId, input);
       let embedding: number[];
       try {
+        const quota = await getUsageQuota(ctx.db, userId);
+        if (!quota.canUse) return textSearch();
+
         embedding = (await embed({ model, value: input.query })).embedding;
       } catch (error) {
         console.error(
-          "Embedding failed in notes.getSimilarNotes, serving text search fallback:",
+          "Semantic search unavailable in notes.getSimilarNotes, serving text search fallback:",
           error,
         );
-        try {
-          return await textSimilarNotes(ctx.db, ctx.session.user.id, input);
-        } catch (fallbackError) {
-          console.error(
-            "Text search fallback failed in notes.getSimilarNotes:",
-            fallbackError,
-          );
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to fetch similar journal entries",
-          });
-        }
+        return textSearch();
       }
 
       try {
@@ -177,7 +168,7 @@ export const notesRouter = {
           .from(DocumentEmbedding)
           .where(
             and(
-              eq(DocumentEmbedding.user_id, ctx.session.user.id),
+              eq(DocumentEmbedding.user_id, userId),
               gt(embeddingSimilarity, input.threshold),
             ),
           )
@@ -225,7 +216,7 @@ export const notesRouter = {
 
         return notes;
       } catch (error) {
-        console.error("Database error in journal.getRelevantEntries:", error);
+        console.error("Database error in notes.getSimilarNotes:", error);
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch similar journal entries",

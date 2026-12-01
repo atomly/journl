@@ -1,5 +1,5 @@
 "use client";
-import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
+import { Alert, AlertTitle } from "@acme/ui/alert";
 import { Button } from "@acme/ui/button";
 import {
   Command,
@@ -145,14 +145,14 @@ export function HeaderSearchButton({
               </DialogClose>
             </DialogHeader>
           </Surface>
-          <FieldGroup className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6 [&_[data-slot=command-input-wrapper]]:p-0">
+          <FieldGroup className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
             <Field>
               <FieldLabel htmlFor={inputId}>Search notes</FieldLabel>
               <CommandInput
                 value={query}
                 id={inputId}
                 ref={inputRef}
-                className="h-12 min-w-0 flex-1 px-4 text-base"
+                appearance="field"
                 placeholder="Search notes..."
                 autoComplete="off"
                 autoCorrect="off"
@@ -173,13 +173,16 @@ export function HeaderSearchButton({
                   <Skeleton className="h-4 w-[64%]" />
                 </div>
               ) : isError ? (
-                <Alert variant="destructive" className="text-left">
-                  <AlertTitle>Search couldn’t load</AlertTitle>
-                  <AlertDescription>
-                    Your notes are unchanged. Try again when your connection is
-                    available.
-                  </AlertDescription>
-                  <Button onClick={() => void refetch()}>Try again</Button>
+                <Alert
+                  variant="destructive"
+                  className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
+                >
+                  <AlertTitle className="min-w-0 whitespace-normal">
+                    Search couldn’t load
+                  </AlertTitle>
+                  <Button variant="secondary" onClick={() => void refetch()}>
+                    Try again
+                  </Button>
                 </Alert>
               ) : !notes ? (
                 <span className="text-muted-foreground">

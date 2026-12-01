@@ -4,7 +4,7 @@ import {
   mockNoteSearch,
 } from "~/testing/browser/mocks/search-and-chat";
 
-test("controlled search supports loading, results, empty, retry and keyboard navigation", async ({
+test("search supports loading, results, empty, retry and keyboard navigation", async ({
   page,
 }) => {
   const control = await mockNoteSearch(page);
@@ -61,7 +61,7 @@ test("controlled search supports loading, results, empty, retry and keyboard nav
   await trigger.click();
   await expect(input).toHaveValue("synthetic retry");
 });
-test("controlled populated assistant retains draft and reading position across collapse", async ({
+test("reopening a conversation restores its draft and reading position across collapse", async ({
   page,
   isMobile,
 }) => {

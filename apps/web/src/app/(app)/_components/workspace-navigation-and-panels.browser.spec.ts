@@ -1,6 +1,6 @@
 import { expect, test } from "~/testing/browser/fixtures";
 
-test("panel keyboard resizing is bounded and independent of route identity", async ({
+test("keyboard resizing stays within bounds for each sidebar", async ({
   page,
 }, info) => {
   test.skip(info.project.name === "mobile-webkit", "Desktop resize separators");
@@ -82,7 +82,7 @@ test("assistant controls update live width, restore focus and retain independent
   ).toHaveAttribute("data-state", "expanded");
 });
 
-test("context menus preserve Journal date navigation and keep page identity", async ({
+test("Journal date controls open the calendar and navigate to today", async ({
   page,
 }) => {
   await page.goto("/journal/2000-01-01");

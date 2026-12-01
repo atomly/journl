@@ -1,4 +1,9 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  focusNewPageEditor,
+  insertTableOnNewPage,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -14,13 +19,15 @@ test("selected lists convert together, typing dismisses handles and plain copy k
   await page.goto("/journal");
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//, { timeout: 60_000 });
-  await page.keyboard.press("Escape");
   const editor = page.locator(".better-editor-tiptap");
-  await editor.pressSequentially("- One");
-  await editor.press("Enter");
-  await editor.pressSequentially("Two");
+  await focusNewPageEditor(editor);
   const rows = editor.locator('[data-better-editor-body="bulletListItem"]');
-  await expect(rows).toHaveCount(2);
+  await editor.pressSequentially("- One");
+  await expect(rows).toHaveText(["One"]);
+  await editor.press("Enter");
+  await expect(rows).toHaveText(["One", ""]);
+  await editor.pressSequentially("Two");
+  await expect(rows).toHaveText(["One", "Two"]);
   await editor.evaluate(async (root) => {
     const rows = root.querySelectorAll(
       '[data-better-editor-body="bulletListItem"]',
@@ -168,8 +175,7 @@ test("new tables accept immediate typing and typing hides controls over another 
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
   const editor = page.locator(".better-editor-tiptap");
-  await editor.fill("/table");
-  await page.getByRole("option", { exact: true, name: "Table" }).click();
+  await insertTableOnNewPage(editor);
   const cells = editor.locator("td");
   await expect(cells).toHaveCount(9);
   await cells.first().click();

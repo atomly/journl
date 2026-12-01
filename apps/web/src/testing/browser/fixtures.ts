@@ -103,6 +103,25 @@ export async function selectJournalView(
   else if (compact) await page.keyboard.press("Escape");
 }
 
+export async function focusNewPageEditor(editor: Locator) {
+  const page = editor.page();
+  // A fresh document has no pending page-created event to move focus.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await editor.click();
+  await expect(editor).toBeFocused();
+}
+
+export async function insertTableOnNewPage(editor: Locator) {
+  await focusNewPageEditor(editor);
+  const page = editor.page();
+  await editor.press("/");
+  const commands = page.getByRole("listbox", { name: "Block commands" });
+  await expect(commands).toBeVisible();
+  await editor.pressSequentially("table");
+  await expect(editor).toHaveText("/table");
+  await commands.getByRole("option", { exact: true, name: "Table" }).click();
+}
+
 export async function typeParagraphs(editor: Locator, paragraphs: string[]) {
   await editor.fill("");
   for (const [index, text] of paragraphs.entries()) {

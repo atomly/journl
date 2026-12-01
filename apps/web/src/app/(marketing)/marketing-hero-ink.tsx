@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createInkRenderer } from "./marketing-hero-ink-renderer";
 
 type InkDot = [
   x: number,
@@ -59,8 +60,10 @@ type InkBrush = PointerSample & { dx: number; dy: number };
 function mountInk(
   canvas: HTMLCanvasElement,
   hero: HTMLElement,
-  ctx: CanvasRenderingContext2D,
+  gpu: ReturnType<typeof createInkRenderer>,
 ) {
+  const ctx = gpu ? null : canvas.getContext("2d");
+  if (!gpu && !ctx) return;
   const motion = window.matchMedia(
     "(prefers-reduced-motion: reduce), (forced-colors: active)",
   );
@@ -117,7 +120,7 @@ function mountInk(
     );
     canvas.width = Math.floor(width * scale);
     canvas.height = Math.floor(height * scale);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx?.setTransform(scale, 0, 0, scale, 0, 0);
     step = Math.max(9, width / 80, height / 100);
     columns = Math.ceil(width / step);
     rows = Math.ceil(height / step);
@@ -162,9 +165,20 @@ function mountInk(
           0.85 + Math.random() * 1.28,
         ]);
       }
+    if (gpu) {
+      gpu.resize(
+        width,
+        height,
+        scale,
+        stride,
+        rows + 2,
+        step,
+        grain.map(([x, y, , , , noise, size]) => [x, y, noise, size]),
+      );
+    }
     // Use a stable random order so a saturated frame drops grain evenly
     // across the wake instead of clipping the bottom of the canvas.
-    for (let i = grain.length - 1; i > 0; i--) {
+    for (let i = gpu ? 0 : grain.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const current = grain[i];
       const selected = grain[j];
@@ -306,11 +320,15 @@ function mountInk(
         dyeB[i] = sample(oldB, x, y) * fade;
       }
   }
-  function draw() {
+  function draw(now: number) {
+    const darkTheme = document.documentElement.classList.contains("dark");
+    if (gpu) {
+      gpu.draw(dyeA, dyeB, now / 1000, darkTheme);
+      return;
+    }
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    const palette = document.documentElement.classList.contains("dark")
-      ? inkPalettes.dark
-      : inkPalettes.light;
+    const palette = darkTheme ? inkPalettes.dark : inkPalettes.light;
     // Compute edge strength and an interpolation bound once per cell.
     for (let j = 1; j <= rows; j++)
       for (let k = 1; k <= columns; k++) {
@@ -444,7 +462,7 @@ function mountInk(
     rings = rings.filter((ring) => now - ring.start < RIPPLE_DURATION_MS);
     advance(dt);
     transport(dt);
-    draw();
+    draw(now);
     frame = requestAnimationFrame(tick);
   }
   function follow(point: PointerSample, box: DOMRect, frameTime: number) {
@@ -534,7 +552,8 @@ function mountInk(
     v.fill(0);
     dyeA.fill(0);
     dyeB.fill(0);
-    ctx.clearRect(0, 0, width, height);
+    ctx?.clearRect(0, 0, width, height);
+    gpu?.clear();
   }
   function handlePointerMove(event: PointerEvent) {
     if (!canAnimate() || (event.pointerType === "touch" && event.buttons === 0))
@@ -622,11 +641,46 @@ function mountInk(
 
 export function MarketingHeroInk() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fallbackRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
+    const fallback = fallbackRef.current;
     const hero = canvas?.parentElement;
-    const ctx = canvas?.getContext("2d");
-    if (canvas && hero && ctx) return mountInk(canvas, hero, ctx);
+    if (!canvas || !fallback || !hero) return;
+    const gpu = createInkRenderer(canvas);
+    let unmount: (() => void) | undefined;
+    function mountFallback() {
+      unmount?.();
+      if (!canvas || !fallback || !hero) return;
+      canvas.hidden = true;
+      fallback.hidden = false;
+      unmount = mountInk(fallback, hero, null);
+    }
+    if (gpu) {
+      canvas.hidden = false;
+      fallback.hidden = true;
+      unmount = mountInk(canvas, hero, gpu);
+      canvas.addEventListener("webglcontextlost", mountFallback, {
+        once: true,
+      });
+    } else {
+      mountFallback();
+    }
+    return () => {
+      unmount?.();
+      gpu?.dispose();
+      canvas.removeEventListener("webglcontextlost", mountFallback);
+    };
   }, []);
-  return <canvas ref={canvasRef} className="marketing-hero-ink" />;
+  return (
+    <>
+      <canvas ref={canvasRef} aria-hidden className="marketing-hero-ink" />
+      <canvas
+        ref={fallbackRef}
+        aria-hidden
+        className="marketing-hero-ink"
+        hidden
+      />
+    </>
+  );
 }

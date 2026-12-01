@@ -16,6 +16,7 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   await trigger.click();
   const dialog = page.getByRole("dialog");
   const input = page.getByPlaceholder("Search notes...");
+  await expect(input).toBeFocused();
   control.set("loading");
   await input.fill("synthetic search");
   await expect(dialog.locator('[data-slot="skeleton"]').first()).toBeVisible();

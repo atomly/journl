@@ -234,8 +234,18 @@ for (const width of [390, 1024]) {
       );
     });
     await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-    // Click-only assistive activation is a new action, not a drag's trailing click.
-    await handle.evaluate((element) => (element as HTMLButtonElement).click());
+    // Reopen with a new touch gesture even while trailing clicks are suppressed.
+    await expect(duplicate).toBeHidden();
+    await handle.scrollIntoViewIfNeeded();
+    const releasedHandle = await handle.boundingBox();
+    if (!releasedHandle) throw new Error("Missing block handle after drop");
+    await finger(
+      session,
+      "touchStart",
+      releasedHandle.x + releasedHandle.width / 2,
+      releasedHandle.y + releasedHandle.height / 2,
+    );
+    await finger(session, "touchEnd");
     await expect(duplicate).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(rows).toHaveCount(3);

@@ -238,17 +238,37 @@ test.describe("document editor", () => {
   test("retry reconciles a committed page save after its response is lost", async ({
     page,
   }, info) => {
-    await page.goto(`/pages/${fixtureId(27)}`);
-    let writes = 0;
-    await page.route("**/api/trpc/pages.saveTransactions**", async (route) => {
-      writes++;
-      await route.fetch();
-      await route.abort();
+    // Let the browser issue the real mutation. Drop its response after the
+    // entire body arrives, so a separate test-client socket cannot fail the write.
+    await page.addInitScript(() => {
+      const fetchResponse = window.fetch.bind(window);
+      let lostResponse = false;
+      window.fetch = async (input, init) => {
+        const response = await fetchResponse(input, init);
+        if (
+          !lostResponse &&
+          response.ok &&
+          new URL(response.url).pathname.endsWith("/pages.saveTransactions")
+        ) {
+          lostResponse = true;
+          await response.arrayBuffer();
+          throw new TypeError("The page save response was lost");
+        }
+        return response;
+      };
     });
+    let writes = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname.endsWith("/pages.saveTransactions")
+      )
+        writes++;
+    });
+    await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
-    await editor.fill(
-      `Committed writing with a lost response ${info.project.name}-document`,
-    );
+    const writing = `Committed writing with a lost response ${info.project.name} ${crypto.randomUUID()}`;
+    await editor.fill(writing);
     await expect(page.locator("[data-save-status]")).toContainText(
       "Couldn’t save",
     );
@@ -259,9 +279,7 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(writes).toBe(1);
     await page.reload();
-    await expect(editor).toContainText(
-      "Committed writing with a lost response",
-    );
+    await expect(editor).toContainText(writing);
   });
 
   test("competing first journal saves keep the losing tab’s draft", async ({

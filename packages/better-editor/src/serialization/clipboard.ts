@@ -13,6 +13,7 @@ export function clipboardText(content: Fragment): string {
       fromTiptapDocument(
         content.firstChild.type.schema.topNodeType.create(null, content),
       ),
+      { compactLists: true },
     );
   const parts: string[] = [];
   content.forEach((node: Node) => {
@@ -20,7 +21,7 @@ export function clipboardText(content: Fragment): string {
       const blocks = fromTiptapDocument(
         node.type.schema.topNodeType.create(null, node),
       );
-      parts.push(documentMarkdown(blocks));
+      parts.push(documentMarkdown(blocks, { compactLists: true }));
     } else if (node.type.name === "contentReference") {
       parts.push(
         node.attrs.props?.label || node.attrs.props?.url || "Reference",

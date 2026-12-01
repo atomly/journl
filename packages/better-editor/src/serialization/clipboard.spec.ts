@@ -30,6 +30,26 @@ test("plain clipboard keeps list markers, nesting and partial text without unsel
   expect(clipboardText(doc.slice(2, 5).content)).toBe("Fir");
 });
 
+test("copied lists have no blank lines between adjacent items", () => {
+  const doc = toTiptapDocument([
+    parseBlock({ content: "Bugs", id: "heading", type: "heading" }),
+    parseBlock({ content: "First", id: "first", type: "bulletListItem" }),
+    parseBlock({
+      children: [
+        { content: "One", id: "one", type: "numberedListItem" },
+        { content: "Two", id: "two", type: "numberedListItem" },
+      ],
+      content: "Second",
+      id: "second",
+      type: "bulletListItem",
+    }),
+    parseBlock({ content: "Next paragraph", id: "after", type: "paragraph" }),
+  ]);
+  expect(clipboardText(doc.content)).toBe(
+    "# Bugs\n\n- First\n- Second\n    1. One\n    2. Two\n\nNext paragraph",
+  );
+});
+
 test("highlighting decorates code and leaves unsupported languages and storage content intact", () => {
   for (const language of ["javascript", "unknown-language"]) {
     const editor = new Editor({

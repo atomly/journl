@@ -56,7 +56,7 @@ test("contiguous lists ignore legacy item ordinals and preserve each run’s sta
     );
     expect(numbers()).toEqual(["1", "2", "3", "4", "9"]);
     expect(clipboardText(editor.state.doc.content)).toContain(
-      "1. a\n\n2. c\n\n3. legacy\n\n4. following",
+      "1. a\n2. c\n3. legacy\n4. following",
     );
     expect(clipboardText(editor.state.doc.content)).toContain(
       "Break\n\n9. reset",

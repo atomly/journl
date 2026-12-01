@@ -167,10 +167,10 @@ export function HeaderSearchButton({
           <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
             <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
               {isLoading ? (
-                <div className="flex w-full flex-col gap-4">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-[88%]" />
-                  <Skeleton className="h-4 w-[64%]" />
+                <div className="flex w-full flex-col gap-5 py-2 sm:gap-6">
+                  <Skeleton className="h-6 w-full rounded-md sm:h-7" />
+                  <Skeleton className="h-6 w-[88%] rounded-md sm:h-7" />
+                  <Skeleton className="h-6 w-[64%] rounded-md sm:h-7" />
                 </div>
               ) : isError ? (
                 <Alert

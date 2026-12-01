@@ -447,6 +447,7 @@ function Sidebar({
         data-sidebar="sidebar"
         data-slot="sidebar"
         data-mobile="true"
+        id="notebook-navigation"
         showCloseButton={false}
         className="max-h-[calc(100dvh-72px)] w-auto gap-0 overflow-hidden rounded-t-[18px] rounded-b-none bg-sidebar p-0 text-sidebar-foreground data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-[calc(100dvh-72px)] min-[701px]:inset-x-auto! min-[701px]:top-1/2! min-[701px]:bottom-auto! min-[701px]:left-1/2! min-[701px]:h-[min(754px,calc(100dvh-48px))]! min-[701px]:max-h-[calc(100dvh-48px)] min-[701px]:w-[560px] min-[701px]:max-w-[calc(100vw-48px)] min-[701px]:-translate-x-1/2 min-[701px]:-translate-y-1/2"
         finalFocus={() =>
@@ -760,7 +761,7 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const ready = useShellReady();
 
   return (
@@ -770,10 +771,14 @@ function SidebarTrigger({
       disabled={!ready}
       variant="ghost"
       size="icon"
-      className={cn("size-11 rounded-full", className)}
+      aria-controls={isMobile ? "notebook-navigation" : undefined}
+      aria-expanded={isMobile ? openMobile : undefined}
+      className={cn("size-11 touch-manipulation rounded-full", className)}
       onClick={(event) => {
         onClick?.(event);
-        toggleSidebar();
+        if (event.defaultPrevented) return;
+        if (isMobile) setOpenMobile(true);
+        else toggleSidebar();
       }}
       {...props}
     >

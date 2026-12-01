@@ -170,7 +170,7 @@ export function HeaderSearchButton({
                     <Button onClick={() => void refetch()}>Try again</Button>
                   </Alert>
                 ) : !notes ? (
-                  <span className="text-muted-foreground text-sm">
+                  <span className="w-full text-center text-muted-foreground text-sm">
                     Write something to search.
                   </span>
                 ) : (

@@ -84,7 +84,9 @@ test("assistant controls update live width, restore focus and retain independent
 
 test("Journal date controls open the calendar and navigate to today", async ({
   page,
+  isMobile,
 }) => {
+  if (!isMobile) await page.setViewportSize({ height: 1080, width: 1920 });
   await page.goto("/journal/2000-01-01");
   await expect(
     page.locator('.better-editor-tiptap[contenteditable="true"]').first(),
@@ -96,10 +98,31 @@ test("Journal date controls open the calendar and navigate to today", async ({
     await expect(
       page.getByRole("link", { exact: true, name: "Journal" }),
     ).toHaveAttribute("aria-current", "page");
+  if (!isMobile) {
+    const header = page.locator("header[data-hidden]");
+    const modes = header
+      .locator('[data-slot="header-actions"]')
+      .getByRole("group", { name: "Journal view" });
+    await expect(modes.getByRole("button", { name: "Entries" })).toBeVisible();
+    await expect(modes.getByRole("button", { name: "Timeline" })).toBeVisible();
+    const date = header.getByRole("button", { name: "Browse journal dates" });
+    await expect(date).toHaveText("Jan 1");
+    await date.click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    await expect(
+      page.getByRole("button", { exact: true, name: "Today" }),
+    ).toBeVisible();
+
+    await page.setViewportSize({ height: 900, width: 620 });
+    await expect(page.getByRole("grid")).toBeHidden();
+  }
   await page
     .getByRole("button", { exact: true, name: "Journal route menu" })
     .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const menu = page.getByRole("dialog", { name: "Journal" });
+  await expect(menu).toBeVisible();
+  const modes = menu.getByRole("group", { name: "Journal view" });
+  await expect(modes.getByRole("button", { name: "Entries" })).toBeVisible();
   await page
     .getByRole("button", { exact: true, name: "Browse dates / history" })
     .click();
@@ -116,6 +139,23 @@ test("Journal date controls open the calendar and navigate to today", async ({
   ).toBeVisible();
   await page.getByRole("button", { exact: true, name: "Today" }).click();
   await expect(page).not.toHaveURL(/2000-01-01/);
+  const back = page.getByRole("link", { name: "Back to Journal" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/journal$/);
+  await expect(back).toHaveCount(0);
+
+  await page.goto("/explore");
+  const exploreHeader = page.locator("header[data-hidden]");
+  await expect(
+    exploreHeader.getByText("Explore", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    exploreHeader.getByText("Threads and connections"),
+  ).toBeVisible();
+  await expect(
+    exploreHeader.getByRole("button", { name: "Explore route menu" }),
+  ).toHaveCount(0);
 });
 
 test("dirty page session and assistant draft survive panel changes", async ({

@@ -5,8 +5,22 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
   page,
 }, info) => {
   await page.goto("/explore");
-  if (info.project.name === "mobile-webkit")
-    await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  if (info.project.name === "mobile-webkit") {
+    const trigger = page.getByRole("button", { name: "Toggle Sidebar" });
+    await expect(trigger).toBeEnabled();
+    await trigger.tap();
+    const drawer = page.getByRole("dialog", { name: "Notebook navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: "Search workspace" }),
+    ).toHaveCount(0);
+    await expect(
+      drawer.getByRole("heading", { exact: true, name: "Navigation" }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole("heading", { name: "Library" }),
+    ).toBeVisible();
+  }
   const folder = page.getByRole("button", {
     exact: true,
     name: "Expand Browser folder",
@@ -22,6 +36,23 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
+  if (info.project.name === "mobile-webkit") {
+    const drawer = page.getByRole("dialog", { name: "Notebook navigation" });
+    const scroller = drawer.locator("[data-shell-navigation-body]");
+    const create = drawer.getByRole("button", {
+      exact: true,
+      name: "New page",
+    });
+    await expect(create).toBeInViewport();
+    await scroller.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await expect(create).not.toBeInViewport();
+    await scroller.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+  }
+
   const actions = page.getByRole("button", {
     exact: true,
     name: "Actions for Browser note 01",
@@ -71,6 +102,26 @@ test("explicit expansion survives navigation and reload", async ({
     .click();
   await expect(page).toHaveURL(/\/pages\//);
   await showSidebar();
+  const library = page.getByRole("group", { exact: true, name: "Library" });
+  const toggle = library.getByRole("button", { exact: true, name: "Library" });
+  const note = library.getByRole("link", {
+    exact: true,
+    name: "Browser note 01",
+  });
+  await expect(note).toHaveAttribute("aria-current", "page");
+  await expect(
+    library.locator(
+      '[data-sidebar="menu-sub-button"][data-active="true"]:visible',
+    ),
+  ).toContainText("Browser note 01");
+  await expect(toggle).toHaveAttribute("data-active", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(note).toBeHidden();
+  await expect(
+    page.getByRole("link", { exact: true, name: "Journal" }),
+  ).toBeVisible();
+  await toggle.click();
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();

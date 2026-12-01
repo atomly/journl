@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@acme/ui/button";
+import { Button, buttonVariants } from "@acme/ui/button";
 import { Calendar } from "@acme/ui/calendar";
 import {
   Dialog,
@@ -16,11 +16,20 @@ import {
   PopoverTrigger,
 } from "@acme/ui/popover";
 import { Surface } from "@acme/ui/surface";
+import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, XIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  FileText,
+  Folder,
+  XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
@@ -34,6 +43,7 @@ function RouteDisclosure({
   trigger,
   children,
   suppressed = false,
+  journal = false,
 }: {
   open: boolean;
   onOpenChange: (value: boolean) => void;
@@ -43,6 +53,7 @@ function RouteDisclosure({
   children: React.ReactNode;
   /** A menu with nothing to choose from never opens; the trigger stays an identity control. */
   suppressed?: boolean;
+  journal?: boolean;
 }) {
   const mobile = useIsMobile();
   const ready = useShellReady();
@@ -56,10 +67,13 @@ function RouteDisclosure({
         <DialogTrigger render={trigger} aria-label={label} disabled={!ready} />
         <DialogContent
           data-shell-menu
+          data-journal-route-menu={journal || undefined}
+          data-library-route-menu={!journal || undefined}
           className="flex max-h-[65dvh] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
         >
           <Surface
             material="glass"
+            data-route-menu-heading
             className="flex min-h-[70px] shrink-0 items-center rounded-none border-x-0 border-t-0 p-4 pr-16"
           >
             <DialogHeader className="text-left">
@@ -78,10 +92,13 @@ function RouteDisclosure({
       <PopoverContent
         align="start"
         data-shell-route-popover
+        data-journal-route-menu={journal || undefined}
+        data-library-route-menu={!journal || undefined}
         className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
       >
         <Surface
           material="glass"
+          data-route-menu-heading
           className="flex min-h-[70px] shrink-0 items-center justify-between gap-3 rounded-none border-x-0 border-t-0 px-4 py-3"
         >
           <PopoverTitle className="font-semibold text-base">
@@ -92,6 +109,7 @@ function RouteDisclosure({
             size="icon"
             aria-label="Close route menu"
             className="size-11 shrink-0 [&>svg]:size-5"
+            data-route-menu-close
             onClick={() => onOpenChange(false)}
           >
             <XIcon />
@@ -125,6 +143,10 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
     () => null,
   );
   const [browseDates, setBrowseDates] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [wideJournal, setWideJournal] = useState(false);
+  const headerContent = useRef<HTMLDivElement>(null);
+  const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const closeMenu = () => setOpen(false);
   const pageId = /^\/pages\/([^/]+)$/.exec(pathname)?.[1];
@@ -137,7 +159,24 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
     enabled: Boolean(pageId || folderId),
   });
   const journal = pathname.startsWith("/journal");
+  useLayoutEffect(() => {
+    const content = headerContent.current;
+    if (!journal || !content) return;
+    const updateWidth = () => {
+      const wide = !mobile && content.clientWidth >= 580;
+      setWideJournal(wide);
+      if (wide) setOpen(false);
+      else setDateOpen(false);
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [journal, mobile]);
+  const inlineJournal = journal && !mobile && wideJournal;
   const library = pathname === "/library";
+  const explore =
+    pathname.startsWith("/explore") || pathname.startsWith("/graph");
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
   const label =
@@ -147,7 +186,7 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
         ? "Journal"
         : library
           ? "All pages"
-          : pathname.startsWith("/explore") || pathname.startsWith("/graph")
+          : explore
             ? "Explore"
             : "Library";
   const { preferences, updatePreferences } = useAppPreferences();
@@ -169,34 +208,36 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
             ? "Entries"
             : "Timeline"
         : library
-          ? ""
-          : path
-              ?.map((item) =>
-                item.id === pageId && currentTitle !== null
-                  ? currentTitle || "Untitled"
-                  : item.name || "Untitled",
-              )
-              .join(" / ") ||
-            (label === "Explore"
-              ? "Threads and connections"
-              : currentTitle || "");
+          ? "Browse pages and folders"
+          : explore
+            ? "Threads and connections"
+            : path
+                ?.map((item) =>
+                  item.id === pageId && currentTitle !== null
+                    ? currentTitle || "Untitled"
+                    : item.name || "Untitled",
+                )
+                .join(" / ") ||
+              currentTitle ||
+              "";
   const navigate = (url: string) => {
     router.push(url);
     closeMenu();
+    setDateOpen(false);
   };
   // Notebook identity routes repeat the breadcrumb across the trigger and
   // the menu; the header shows the section instead, and a path with only the
   // current node has nothing to choose from, so its menu never opens.
   const identityRoute = Boolean(pageId || folderId);
   const identityMenuSuppressed = identityRoute && (path?.length ?? 2) <= 1;
-  const journalActions = (
-    <>
+  const journalModes = (
+    <fieldset className="journal-route-modes">
+      <legend className="sr-only">Journal view</legend>
       {(["entries", "timeline"] as const).map((mode) => (
         <Button
           key={mode}
-          variant={
-            preferences.journalTimelineView === mode ? "selected" : "ghost"
-          }
+          size="sm"
+          variant="ghost"
           aria-pressed={preferences.journalTimelineView === mode}
           onClick={() => {
             updatePreferences({ journalTimelineView: mode });
@@ -206,35 +247,54 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
           {mode === "entries" ? "Entries" : "Timeline"}
         </Button>
       ))}
-      <Button
-        variant="ghost"
-        aria-expanded={browseDates}
-        onClick={() => setBrowseDates((value) => !value)}
-      >
-        Browse dates / history
-      </Button>
-      {browseDates && (
-        <Calendar
-          mode="single"
-          captionLayout="dropdown"
-          defaultMonth={date ? new Date(`${date}T12:00:00`) : undefined}
-          selected={date ? new Date(`${date}T12:00:00`) : undefined}
-          onSelect={(value) => {
-            if (value) navigate(`/journal/${localDate(value)}`);
-          }}
-        />
-      )}
-      <Button
-        variant="ghost"
-        onClick={() => navigate(`/journal/${localDate(new Date())}`)}
-      >
-        Today
-      </Button>
+    </fieldset>
+  );
+  const selectedDate = date ? new Date(`${date}T12:00:00`) : undefined;
+  const journalCalendar = (
+    <Calendar
+      key={date}
+      className="bg-transparent"
+      classNames={{ month: "gap-2" }}
+      mode="single"
+      captionLayout="dropdown"
+      defaultMonth={selectedDate}
+      selected={selectedDate}
+      onSelect={(value) => {
+        if (value) navigate(`/journal/${localDate(value)}`);
+      }}
+    />
+  );
+  const todayAction = (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={() => navigate(`/journal/${localDate(new Date())}`)}
+    >
+      Today
+    </Button>
+  );
+  const journalActions = (
+    <>
+      {journalModes}
+      <div className="journal-route-dates">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={browseDates}
+          onClick={() => setBrowseDates((value) => !value)}
+        >
+          <CalendarDays aria-hidden="true" />
+          Browse dates / history
+          <ChevronDown aria-hidden="true" />
+        </Button>
+        {todayAction}
+      </div>
+      {browseDates && journalCalendar}
     </>
   );
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      {account || subscription ? (
+    <div ref={headerContent} className="flex min-w-0 flex-1 items-center gap-2">
+      {inlineJournal || library || explore || account || subscription ? (
         <div className="min-w-0">
           <span className="block truncate font-semibold">{label}</span>
           <span className="block truncate text-muted-foreground text-xs">
@@ -246,7 +306,8 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
           open={open}
           onOpenChange={setOpen}
           label={identityMenuSuppressed ? label : `${label} route menu`}
-          title={identityRoute ? label : detail || label}
+          title={identityRoute || journal ? label : detail || label}
+          journal={journal}
           suppressed={identityMenuSuppressed}
           trigger={
             <Button
@@ -263,11 +324,19 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
                 >
                   {pageId ? (
                     <>
-                      <span className="hidden min-[701px]:inline">
-                        {detail}
-                      </span>
-                      <span className="min-[701px]:hidden">
-                        {currentTitle || path?.at(-1)?.name || "Page"}
+                      {path && path.length > 1 && (
+                        <span className="hidden text-muted-foreground min-[701px]:inline">
+                          {path
+                            .slice(0, -1)
+                            .map((item) => item.name || "Untitled")
+                            .join(" / ")}
+                          {" / "}
+                        </span>
+                      )}
+                      <span className="font-medium">
+                        {currentTitle === null
+                          ? path?.at(-1)?.name || "Page"
+                          : currentTitle || "Untitled"}
                       </span>
                     </>
                   ) : (
@@ -288,49 +357,95 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
             </Button>
           }
         >
-          {journal ? (
-            journalActions
-          ) : label === "Explore" ? (
-            <>
-              <Link href="/explore" onClick={closeMenu}>
-                Threads
-              </Link>
-              <Link href="/graph" onClick={closeMenu}>
-                Graph
-              </Link>
-            </>
-          ) : label === "All pages" ? (
-            <>
-              <Link href="/library" onClick={closeMenu}>
-                All pages
-              </Link>
-              <Link href="/library?tab=folders" onClick={closeMenu}>
-                Folders
-              </Link>
-            </>
-          ) : (
-            path?.map((item) => (
-              <Link
-                key={item.node_id}
-                onClick={closeMenu}
-                href={
-                  item.node_type === "page"
-                    ? `/pages/${item.id}`
-                    : `/folders/${item.id}`
-                }
-              >
-                {item.id === pageId && currentTitle !== null
-                  ? currentTitle || "Untitled"
-                  : item.name || "Untitled"}
-              </Link>
-            ))
-          )}
+          {journal
+            ? journalActions
+            : path?.map((item) => (
+                <Link
+                  key={item.node_id}
+                  onClick={closeMenu}
+                  aria-current={
+                    item.id === (pageId ?? folderId) ? "page" : undefined
+                  }
+                  className={cn(
+                    buttonVariants({ size: "sm", variant: "ghost" }),
+                    "h-auto min-h-9 pointer-coarse:min-h-11 w-full justify-start gap-2.5 whitespace-normal px-2.5 py-1.5 text-left aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
+                  )}
+                  href={
+                    item.node_type === "page"
+                      ? `/pages/${item.id}`
+                      : `/folders/${item.id}`
+                  }
+                >
+                  {item.node_type === "page" ? (
+                    <FileText
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  ) : (
+                    <Folder
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  )}
+                  <span className="wrap-anywhere min-w-0 flex-1">
+                    {item.id === pageId && currentTitle !== null
+                      ? currentTitle || "Untitled"
+                      : item.name || "Untitled"}
+                  </span>
+                  {item.id === (pageId ?? folderId) && (
+                    <Check
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                    />
+                  )}
+                </Link>
+              ))}
         </RouteDisclosure>
       )}
       <div
         data-slot="header-actions"
         className="ml-auto flex shrink-0 items-center gap-0 min-[701px]:gap-2"
       >
+        {date && (
+          <Link
+            href="/journal"
+            className={buttonVariants({ size: "icon", variant: "ghost" })}
+            data-journal-back
+            aria-label="Back to Journal"
+            title="Back to Journal"
+          >
+            <ArrowLeft aria-hidden="true" />
+          </Link>
+        )}
+        {inlineJournal && (
+          <div className="journal-header-controls flex items-center gap-2">
+            {journalModes}
+            <RouteDisclosure
+              open={dateOpen}
+              onOpenChange={setDateOpen}
+              label="Browse journal dates"
+              title="Journal dates"
+              journal
+              trigger={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  title={selectedDate ? detail : undefined}
+                >
+                  <CalendarDays aria-hidden="true" />
+                  {selectedDate?.toLocaleDateString("en-US", {
+                    day: "numeric",
+                    month: "short",
+                  }) ?? "Browse dates"}
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              }
+            >
+              {journalCalendar}
+              <div className="journal-route-dates self-end">{todayAction}</div>
+            </RouteDisclosure>
+          </div>
+        )}
         {actions}
       </div>
     </div>

@@ -558,9 +558,7 @@ export const AppSidebarPages = ({
   const pathname = usePathname();
   const params = useParams<{ id?: string }>();
   const trpc = useTRPC();
-  const { state, setOpen } = useSidebar();
-  const isPagesRoute =
-    pathname.startsWith("/pages") || pathname.startsWith("/folders");
+  const { isMobile, state, setOpen } = useSidebar();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const rootTreeQueryKey = trpc.tree.getChildrenPaginated.infiniteQueryKey(
     getInfiniteSidebarTreeQueryOptions(null),
@@ -629,7 +627,7 @@ export const AppSidebarPages = ({
     e.preventDefault();
     e.stopPropagation();
 
-    if (state === "collapsed") {
+    if (!isMobile && state === "collapsed") {
       setOpen(true);
       setIsOpen(true);
     } else {
@@ -644,33 +642,34 @@ export const AppSidebarPages = ({
       className="group/collapsible flex min-h-0 flex-1 flex-col"
     >
       <div className="group/tree-row relative">
-        <CollapsibleTrigger
-          aria-controls={pagesContentId}
-          render={
-            <SidebarMenuButton
-              isActive={isPagesRoute}
-              className="h-11 min-h-11 gap-2 rounded-[12px] border-0 pr-2 pl-4 [&>svg]:size-5"
-              tooltip="Library"
-              onClick={handlePagesClick}
-            >
-              {isRootFetching > 0 ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <BookOpen />
-              )}
-              <span className="group-data-[collapsible=icon]:sr-only">
-                Library
-              </span>
-              <ChevronRight className="ml-auto transition-transform duration-200 group-data-[collapsible=icon]:hidden group-data-[open]/collapsible:rotate-90" />
-            </SidebarMenuButton>
-          }
-        />
+        <h2>
+          <CollapsibleTrigger
+            aria-controls={pagesContentId}
+            render={
+              <SidebarMenuButton
+                className="journl-library-heading h-11 min-h-11 gap-2 border-0 pr-2 pl-2"
+                tooltip="Library"
+                onClick={handlePagesClick}
+              >
+                {isRootFetching > 0 ? (
+                  <Loader2 className="size-3 animate-spin" />
+                ) : (
+                  <BookOpen className="hidden group-data-[collapsible=icon]:block" />
+                )}
+                <span className="group-data-[collapsible=icon]:sr-only">
+                  Library
+                </span>
+                <ChevronRight className="ml-auto transition-transform duration-200 group-data-[collapsible=icon]:hidden group-data-[open]/collapsible:rotate-90" />
+              </SidebarMenuButton>
+            }
+          />
+        </h2>
         <AppSidebarTreeActions
           className="right-8"
           kind="root"
           parentNodeId={null}
           onCreateStart={() => {
-            if (state === "collapsed") {
+            if (!isMobile && state === "collapsed") {
               setOpen(true);
             }
             setIsOpen(true);

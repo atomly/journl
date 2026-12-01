@@ -461,14 +461,15 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   padding-inline: 12px;
 }
 
-/* The bounded mobile sheet scrolls as one body, including its account footer. */
-[data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
-[data-mobile="true"]
-  [data-shell-navigation-body]
-  > [data-sidebar="content"]
-  > [data-sidebar="group"] {
-  display: block;
-  overflow: visible;
+@media (width >= 701px) {
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"]
+    [data-shell-navigation-body]
+    > [data-sidebar="content"]
+    > [data-sidebar="group"] {
+    display: block;
+    overflow: visible;
+  }
 }
 
 @media (forced-colors: active) {
@@ -703,7 +704,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   color: var(--foreground);
 }
 
-[data-slot="header-actions"] [data-slot="button"] {
+[data-slot="header-actions"] > [data-slot="button"] {
   border-radius: 999px;
 }
 
@@ -753,7 +754,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background: color-mix(in srgb, var(--sidebar-accent) 85%, var(--ring));
   color: var(--sidebar-accent-foreground);
 }
-[data-slot="header-actions"] [data-slot="button"] {
+[data-slot="header-actions"] > [data-slot="button"] {
   border-radius: 8px;
 }
 
@@ -823,6 +824,11 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   gap: 0;
   padding-block: 0;
 }
+.journl-navigation-library {
+  margin-block-start: 8px;
+  padding-block: 8px 0;
+  border-block-start: 1px solid var(--sidebar-border);
+}
 .journl-navigation-primary .journl-navigation-label {
   height: auto;
   min-height: 17px;
@@ -832,6 +838,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   font-weight: 750;
   letter-spacing: 0.09em;
   line-height: 17px;
+  text-transform: uppercase;
+}
+.journl-navigation-library .journl-library-heading[data-sidebar="menu-button"] {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 .journl-navigation-create > [data-slot="button"] {
@@ -1057,25 +1070,14 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
     border: 1px solid ButtonText;
   }
 }
-/* Sheets keep navigation scroll independent from the account control. */
+/* One scroll surface keeps gestures continuous across folders and shortcuts. */
 @media (width <= 700px) {
   [data-mobile="true"] [data-shell-navigation-body] {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    overscroll-behavior-y: contain;
   }
-  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"] {
-    display: flex;
-    min-height: 0;
-    overflow: auto;
-  }
-  [data-mobile="true"]
-    [data-shell-navigation-body]
-    > [data-sidebar="content"]
-    > [data-sidebar="group"] {
-    display: flex;
+  [data-mobile="true"] [data-shell-navigation-body] > [data-sidebar="content"],
+  [data-mobile="true"] [data-shell-tree-root] {
     overflow: visible;
-    flex: 1 0 auto;
   }
   [data-mobile="true"] [data-active="true"] {
     background: #d9dfff;
@@ -1116,7 +1118,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   .journl-navigation-shortcuts
   [data-sidebar="menu-button"],
 [data-state="collapsed"]
-  .journl-navigation-primary
+  :is(.journl-navigation-primary, .journl-navigation-library)
   [data-sidebar="menu-button"] {
   width: 40px !important;
   height: 40px !important;
@@ -1230,7 +1232,10 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
     margin: 22px 0 6px;
   }
   [data-slot="header-actions"]
-    button:not([data-slot="header-subscription-button"]) {
+    > :is(
+      button:not([data-slot="header-subscription-button"]),
+      [data-journal-back]
+    ) {
     width: 32px;
     height: 32px;
     min-width: 32px;
@@ -1394,6 +1399,16 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   width: 34px;
   height: 34px;
   padding: 0;
+}
+@media (pointer: coarse), (width <= 700px) {
+  .journl-chat-input textarea {
+    font-size: 16px;
+  }
+  .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
 }
 .journl-chat-input .journl-chat-send {
   background: #273f9d;
@@ -1572,8 +1587,12 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 
 /* Phone sheet insets include the reference panel's one-pixel frame. */
 @media (width <= 700px) {
-  [data-mobile="true"] .journl-navigation-primary,
-  [data-mobile="true"] .journl-navigation-shortcuts {
+  [data-mobile="true"]
+    :is(
+      .journl-navigation-primary,
+      .journl-navigation-library,
+      .journl-navigation-shortcuts
+    ) {
     padding-inline: 9px;
   }
 }
@@ -1881,6 +1900,111 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background-color: #91b8ef30;
 }
 
+.journal-header-controls .journal-route-modes {
+  grid-template-columns: repeat(2, auto);
+  padding: 2px;
+}
+.journal-header-controls .journal-route-modes > button {
+  height: 28px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-heading] {
+  min-height: 44px;
+  padding-block: 4px;
+  border-bottom-color: var(--border);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  :is([data-slot="dialog-title"], [data-slot="popover-title"]) {
+  font-size: 14px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-route-menu-close] {
+  width: 32px;
+  height: 32px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  [data-slot="dialog-close"] {
+  top: 0;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+}
+:is([data-journal-route-menu], [data-library-route-menu])
+  :is([data-slot="dialog-close"], [data-route-menu-close]):focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+[data-shell-route-popover][data-library-route-menu] {
+  width: 240px;
+  max-width: var(--available-width, 100vw);
+  border-radius: 14px;
+}
+[data-library-route-menu] .journl-route-menu {
+  padding: 6px;
+  gap: 2px;
+}
+[data-journal-route-menu] .journl-route-menu {
+  padding: 10px;
+  gap: 8px;
+}
+.journal-route-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+.journal-route-modes > button,
+.journal-route-dates > button {
+  border-radius: 7px;
+}
+.journal-route-modes > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 23%, var(--background));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  color: var(--foreground);
+  font-weight: 650;
+}
+@media (forced-colors: active) {
+  .journal-route-modes > button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
+.journal-route-dates {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.journal-route-dates > button:first-child {
+  gap: 6px;
+}
+.journal-route-dates > button[aria-expanded] > svg:last-child {
+  color: var(--muted-foreground);
+}
+.journal-route-dates > button[aria-expanded="true"] > svg:last-child {
+  rotate: 180deg;
+}
+[data-journal-route-menu] [data-slot="calendar"] {
+  --cell-size: 32px;
+  padding: 4px 0 0;
+}
+@media (pointer: coarse) {
+  .journal-route-modes > button,
+  .journal-route-dates > button {
+    min-height: 44px;
+  }
+  [data-journal-route-menu] [data-slot="calendar"] {
+    --cell-size: clamp(28px, 9vw, 40px);
+  }
+}
+
 /* The shadcn calendar centers in the route popover and carries the approved
    selected-day tokens instead of the default primary fill. */
 .journl-route-menu [data-slot="calendar"] {
@@ -1898,7 +2022,8 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 /* The compact rail centers every control on the settled 64px centerline.
    Fixed left insets mean nothing reflows while the panel width animates. */
 [data-state="collapsed"] .journl-navigation-shortcuts,
-[data-state="collapsed"] .journl-navigation-primary {
+[data-state="collapsed"]
+  :is(.journl-navigation-primary, .journl-navigation-library) {
   padding-inline: 12px;
 }
 [data-state="collapsed"] .journl-navigation-account {

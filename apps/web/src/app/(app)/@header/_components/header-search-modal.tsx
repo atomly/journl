@@ -1,5 +1,5 @@
 "use client";
-import { Alert, AlertTitle } from "@acme/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { Button } from "@acme/ui/button";
 import {
   Command,
@@ -88,7 +88,7 @@ export function HeaderSearchButton({
 
   const trpc = useTRPC();
   const {
-    data: notes,
+    data: searchResults,
     isLoading,
     isError,
     refetch,
@@ -164,6 +164,16 @@ export function HeaderSearchButton({
               />
             </Field>
           </FieldGroup>
+          {searchResults?.aiUsageLimitReached && !isError && (
+            <div className="shrink-0 px-4 pt-4 sm:px-6">
+              <Alert role="status" className="gap-1 p-3">
+                <AlertTitle>AI usage limit reached</AlertTitle>
+                <AlertDescription>
+                  Text search is still available.
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
           <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
             <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
               {isLoading ? (
@@ -184,7 +194,7 @@ export function HeaderSearchButton({
                     Try again
                   </Button>
                 </Alert>
-              ) : !notes ? (
+              ) : !searchResults ? (
                 <span className="text-muted-foreground">
                   Write something to search.
                 </span>
@@ -193,7 +203,7 @@ export function HeaderSearchButton({
               )}
             </CommandEmpty>
             <CommandGroup className="p-0">
-              {notes?.map((note) => {
+              {searchResults?.notes.map((note) => {
                 const href =
                   note.type === "journal"
                     ? `/journal/${note.date}`

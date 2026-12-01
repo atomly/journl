@@ -62,6 +62,29 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   await trigger.click();
   await expect(input).toHaveValue("synthetic retry");
 });
+test("search explains the AI limit and still lets users open text matches", async ({
+  page,
+}) => {
+  const search = await mockNoteSearch(page);
+  search.set("quota");
+  await page.goto("/journal");
+  await page.getByRole("button", { exact: true, name: "Search notes" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search your notebook" });
+  const input = dialog.getByPlaceholder("Search notes...");
+  await input.fill("browser note");
+
+  await expect(dialog.getByRole("status")).toContainText(
+    "AI usage limit reached",
+  );
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(
+    0,
+  );
+  await dialog
+    .getByRole("option", { name: /Controlled result: Browser note 25/ })
+    .click();
+  await expect(page).toHaveURL(/\/pages\//);
+});
+
 test("reopening a conversation restores its draft and reading position across collapse", async ({
   page,
   isMobile,

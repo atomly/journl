@@ -85,8 +85,9 @@ test("search returns text matches without calling embeddings when AI quota is ex
 
   await expect(
     caller.getSimilarNotes({ query: "work" }),
-  ).resolves.toMatchObject([
-    { content, header: "Weekly plan", id: pageId, type: "page" },
-  ]);
+  ).resolves.toMatchObject({
+    aiUsageLimitReached: true,
+    notes: [{ content, header: "Weekly plan", id: pageId, type: "page" }],
+  });
   expect(embed).not.toHaveBeenCalled();
 });

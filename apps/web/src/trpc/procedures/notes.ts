@@ -131,13 +131,18 @@ export const notesRouter = {
       const userId = ctx.session.user.id;
       const end = input.offset + input.limit;
       const textNotes = await textSimilarNotes(ctx.db, userId, input.query);
-      if (textNotes.length >= end || !input.query.trim()) {
-        return textNotes.slice(input.offset, end);
-      }
+      const textResults = {
+        aiUsageLimitReached: false,
+        notes: textNotes.slice(input.offset, end),
+      };
+      if (!input.query.trim()) return textResults;
 
       try {
         const quota = await getUsageQuota(ctx.db, userId);
-        if (!quota.canUse) return textNotes.slice(input.offset, end);
+        if (!quota.canUse) {
+          return { ...textResults, aiUsageLimitReached: true };
+        }
+        if (textNotes.length >= end) return textResults;
 
         const { embedding } = await embed({ model, value: input.query });
         const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
@@ -201,16 +206,19 @@ export const notesRouter = {
         const matched = new Set(
           textNotes.map((note) => `${note.type}:${note.id}`),
         );
-        return [
-          ...textNotes,
-          ...notes.filter((note) => !matched.has(`${note.type}:${note.id}`)),
-        ].slice(input.offset, end);
+        return {
+          aiUsageLimitReached: false,
+          notes: [
+            ...textNotes,
+            ...notes.filter((note) => !matched.has(`${note.type}:${note.id}`)),
+          ].slice(input.offset, end),
+        };
       } catch (error) {
         console.error(
           "Semantic search unavailable in notes.getSimilarNotes, returning text matches:",
           error,
         );
-        return textNotes.slice(input.offset, end);
+        return textResults;
       }
     }),
 } satisfies TRPCRouterRecord;

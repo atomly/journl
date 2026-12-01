@@ -23,6 +23,7 @@ const OPACITY_STEPS = 8;
 const MAX_CANVAS_PIXELS = 1_400_000;
 const MAX_DRAWN_GRAINS = 2_800;
 const MAX_POINTER_SAMPLES = 12;
+const RIPPLE_DURATION_MS = 850;
 
 function colorRamp(stops: readonly (readonly [number, number, number])[]) {
   return Array.from({ length: COLOR_STEPS }, (_, index) => {
@@ -417,19 +418,21 @@ function mountInk(
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.033;
     last = now;
     for (const ring of rings) {
-      const age = (now - ring.start) / 620;
+      const age = Math.max(0, (now - ring.start) / RIPPLE_DURATION_MS);
       if (age >= 1) continue;
-      const radius = 18 + 112 * age;
+      const remaining = 1 - age;
+      const reach = Math.min(170, width * 0.34);
+      const radius = 22 + reach * (1 - remaining ** 1.5);
       tint(
         ring.x,
         ring.y,
         radius,
-        0.53,
-        0.54 * (1 - age),
-        Math.max(0.18, 1 - 17 / radius),
+        0.15 + age * 0.72,
+        1.04 * remaining ** 0.75,
+        Math.max(0.18, 1 - 25 / radius),
       );
     }
-    rings = rings.filter((ring) => now - ring.start < 620);
+    rings = rings.filter((ring) => now - ring.start < RIPPLE_DURATION_MS);
     advance(dt);
     transport(dt);
     draw();

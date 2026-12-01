@@ -537,27 +537,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
     height: 52px;
     top: 8px;
     right: 12px;
-    border: 2px solid var(--ring);
     border-radius: 999px;
   }
 }
 
-/* Search is a paper reading surface: flat separator rows and canvas fields. */
-[data-shell-search] [data-slot="input-group"] {
-  height: 50px !important;
-  border: 1px solid var(--input);
-  border-radius: 12px !important;
-  background: var(--background);
-}
-[data-shell-search] [data-slot="command-input"] {
-  padding-inline: 16px;
-}
-[data-shell-search] [data-slot="input-group-addon"] {
-  display: none;
-}
-[data-shell-search] [data-slot="command-list"] {
-  padding-top: 20px;
-  padding-bottom: 40px;
+[data-shell-search] {
+  border-color: var(--glass-edge);
+  box-shadow: var(--depth);
 }
 [data-shell-search] [cmdk-item] {
   margin: 0;
@@ -576,10 +562,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   [data-keyboard-navigation="true"]
   [cmdk-item][data-selected="true"] {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-[data-shell-search] [data-slot="dialog-close"] {
-  border: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 [data-slot="dialog-overlay"]:has(
   ~ :is([data-shell-search], [data-shell-menu])
@@ -587,6 +570,9 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background: rgb(5 15 32 / 45%);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
+}
+[data-slot="dialog-overlay"]:has(~ [data-shell-search]) {
+  background: rgb(0 0 0 / 45%);
 }
 /* The assistant sheet dims the page with the same composed scrim as the
    navigation sheet; the primitive's flat black default repaints the
@@ -622,8 +608,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   backdrop-filter: none;
 }
 @media (forced-colors: active) {
-  [data-shell-route-popover],
-  [data-shell-search] [data-slot="input-group"] {
+  [data-shell-route-popover] {
     background: Canvas;
     color: CanvasText;
     border-color: CanvasText;

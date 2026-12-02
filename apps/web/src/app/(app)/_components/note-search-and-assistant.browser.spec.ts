@@ -15,8 +15,13 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   });
   await trigger.click();
   const dialog = page.getByRole("dialog");
-  const input = page.getByPlaceholder("Search notes...");
+  const input = page.getByRole("combobox", { name: "Search notes" });
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute(
+    "placeholder",
+    "Write something to search…",
+  );
+  await expect(dialog.locator("[cmdk-list]")).toHaveCount(0);
   control.set("loading");
   await input.fill("synthetic search");
   await expect(dialog.locator('[data-slot="skeleton"]').first()).toBeVisible();
@@ -70,7 +75,7 @@ test("search explains the AI limit and still lets users open text matches", asyn
   await page.goto("/journal");
   await page.getByRole("button", { exact: true, name: "Search notes" }).click();
   const dialog = page.getByRole("dialog", { name: "Search your notebook" });
-  const input = dialog.getByPlaceholder("Search notes...");
+  const input = dialog.getByRole("combobox", { name: "Search notes" });
   await input.fill("browser note");
 
   await expect(dialog.getByRole("status")).toContainText(

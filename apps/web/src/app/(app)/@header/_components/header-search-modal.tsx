@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@acme/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@acme/ui/field";
+import { Field, FieldGroup } from "@acme/ui/field";
 import { Skeleton } from "@acme/ui/skeleton";
 import { Surface } from "@acme/ui/surface";
 
@@ -57,7 +57,6 @@ export function HeaderSearchButton({
   ...rest
 }: HeaderSearchButtonProps) {
   const dialogId = useId();
-  const inputId = `${dialogId}-input`;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -115,6 +114,7 @@ export function HeaderSearchButton({
         showCloseButton={false}
       >
         <Command
+          label="Search notes"
           className="h-auto min-h-0 rounded-none! bg-transparent p-0"
           shouldFilter={false}
           data-keyboard-navigation={keyboardNavigation}
@@ -145,15 +145,13 @@ export function HeaderSearchButton({
               </DialogClose>
             </DialogHeader>
           </Surface>
-          <FieldGroup className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
+          <FieldGroup className="shrink-0 px-4 py-4 sm:px-6 sm:py-6">
             <Field>
-              <FieldLabel htmlFor={inputId}>Search notes</FieldLabel>
               <CommandInput
                 value={query}
-                id={inputId}
                 ref={inputRef}
                 appearance="field"
-                placeholder="Search notes..."
+                placeholder="Write something to search…"
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -174,84 +172,84 @@ export function HeaderSearchButton({
               </Alert>
             </div>
           )}
-          <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
-            <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
-              {isLoading ? (
-                <div className="flex w-full flex-col gap-5 py-2 sm:gap-6">
-                  <Skeleton className="h-6 w-full rounded-md sm:h-7" />
-                  <Skeleton className="h-6 w-[88%] rounded-md sm:h-7" />
-                  <Skeleton className="h-6 w-[64%] rounded-md sm:h-7" />
-                </div>
-              ) : isError ? (
-                <Alert
-                  variant="destructive"
-                  className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
-                >
-                  <AlertTitle className="min-w-0 whitespace-normal">
-                    Search couldn’t load
-                  </AlertTitle>
-                  <Button variant="secondary" onClick={() => void refetch()}>
-                    Try again
-                  </Button>
-                </Alert>
-              ) : !searchResults ? (
-                <span className="text-muted-foreground">
-                  Write something to search.
-                </span>
-              ) : (
-                <span className="text-muted-foreground">No results found.</span>
-              )}
-            </CommandEmpty>
-            <CommandGroup className="p-0">
-              {searchResults?.notes.map((note) => {
-                const href =
-                  note.type === "journal"
-                    ? `/journal/${note.date}`
-                    : `/pages/${note.id}`;
-                return (
-                  <Link key={note.id} href={href}>
-                    <CommandItem
-                      className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none!"
-                      onSelect={() => {
-                        setIsOpen(false);
-                        router.push(href);
-                      }}
-                    >
-                      <div className="grid min-w-0 gap-1">
-                        <div className="font-normal text-base leading-6">
-                          {note.type === "page" ? (
-                            <HighlightedText query={query}>
-                              {note.header}
-                            </HighlightedText>
-                          ) : (
-                            new Date(note.date).toLocaleDateString()
-                          )}
-                          {" · "}
-                          {note.type === "journal" ? "Journal" : "Page"}
-                        </div>
-                        <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
-                          <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">
-                            <HighlightedText query={query} maxLength={120}>
-                              {note.content}
-                            </HighlightedText>
+          {query.length > MIN_QUERY_LENGTH && (
+            <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
+              <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
+                {isLoading ? (
+                  <div className="flex w-full flex-col gap-5 py-2 sm:gap-6">
+                    <Skeleton className="h-6 w-full rounded-md sm:h-7" />
+                    <Skeleton className="h-6 w-[88%] rounded-md sm:h-7" />
+                    <Skeleton className="h-6 w-[64%] rounded-md sm:h-7" />
+                  </div>
+                ) : isError ? (
+                  <Alert
+                    variant="destructive"
+                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
+                  >
+                    <AlertTitle className="min-w-0 whitespace-normal">
+                      Search couldn’t load
+                    </AlertTitle>
+                    <Button variant="secondary" onClick={() => void refetch()}>
+                      Try again
+                    </Button>
+                  </Alert>
+                ) : !searchResults ? null : (
+                  <span className="text-muted-foreground">
+                    No results found.
+                  </span>
+                )}
+              </CommandEmpty>
+              <CommandGroup className="p-0">
+                {searchResults?.notes.map((note) => {
+                  const href =
+                    note.type === "journal"
+                      ? `/journal/${note.date}`
+                      : `/pages/${note.id}`;
+                  return (
+                    <Link key={note.id} href={href}>
+                      <CommandItem
+                        className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none!"
+                        onSelect={() => {
+                          setIsOpen(false);
+                          router.push(href);
+                        }}
+                      >
+                        <div className="grid min-w-0 gap-1">
+                          <div className="font-normal text-base leading-6">
+                            {note.type === "page" ? (
+                              <HighlightedText query={query}>
+                                {note.header}
+                              </HighlightedText>
+                            ) : (
+                              new Date(note.date).toLocaleDateString()
+                            )}
+                            {" · "}
+                            {note.type === "journal" ? "Journal" : "Page"}
                           </div>
-                          {note.type === "page" && (
-                            <time
-                              dateTime={note.updated_at}
-                              className="shrink-0 whitespace-nowrap text-[11px] leading-[1.9]"
-                            >
-                              Last updated{" "}
-                              {new Date(note.updated_at).toLocaleDateString()}
-                            </time>
-                          )}
+                          <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
+                            <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">
+                              <HighlightedText query={query} maxLength={120}>
+                                {note.content}
+                              </HighlightedText>
+                            </div>
+                            {note.type === "page" && (
+                              <time
+                                dateTime={note.updated_at}
+                                className="shrink-0 whitespace-nowrap text-[11px] leading-[1.9]"
+                              >
+                                Last updated{" "}
+                                {new Date(note.updated_at).toLocaleDateString()}
+                              </time>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </CommandItem>
-                  </Link>
-                );
-              })}
-            </CommandGroup>
-          </CommandList>
+                      </CommandItem>
+                    </Link>
+                  );
+                })}
+              </CommandGroup>
+            </CommandList>
+          )}
         </Command>
         <DialogFooter className="m-0 flex shrink-0 flex-row items-center justify-end rounded-none px-4 py-3 sm:justify-between sm:px-6">
           <span className="hidden text-muted-foreground text-xs sm:inline">

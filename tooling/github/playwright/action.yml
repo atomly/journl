@@ -1,0 +1,57 @@
+name: Set up Playwright
+description: Install system libraries and cache the matching Playwright browser binaries
+inputs:
+  browser:
+    description: Playwright browser to install
+    required: true
+  package:
+    description: Workspace package that owns the Playwright dependency
+    required: true
+
+  save-cache:
+    description: Save downloaded binaries for this browser
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Read Playwright and runner versions
+      id: versions
+      shell: bash
+      env:
+        PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
+      run: |
+        source /etc/os-release
+        echo "os=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
+        version="$(pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright --version)"
+        echo "playwright=${version#Version }" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Playwright browser binaries
+      id: cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.versions.outputs.os }}-${{ runner.arch }}-playwright-${{ inputs.browser }}-${{ steps.versions.outputs.playwright }}
+
+    - name: Install Playwright browser binaries
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
+        PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
+        PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 30000
+      run: timeout 3m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install "$PLAYWRIGHT_BROWSER"
+
+    - name: Save Playwright browser binaries
+      if: inputs.save-cache == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    - name: Install Playwright system libraries
+      shell: bash
+      env:
+        PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
+        PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
+      run: timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"

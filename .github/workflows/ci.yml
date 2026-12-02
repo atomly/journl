@@ -142,7 +142,7 @@ jobs:
   browser-shards:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -150,21 +150,19 @@ jobs:
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - name: Setup
         uses: ./tooling/github/setup
-      - name: Cache Playwright browsers
-        uses: actions/cache@v5
+      - name: Set up Playwright
+        uses: ./tooling/github/playwright
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ matrix.target.browser }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ matrix.target.browser }}-
-      - name: Install Playwright browsers
-        run: pnpm --filter @acme/web exec playwright install --with-deps ${{ matrix.target.browser }}
+          browser: ${{ matrix.target.browser }}
+          package: '@acme/web'
+          save-cache: ${{ matrix.shard == 1 && 'true' || 'false' }}
       - name: Playwright functional tests
-        run: pnpm --filter @acme/web test:browser --project=${{ matrix.target.project }} --shard=${{ matrix.shard }}/2
+        run: pnpm --filter @acme/web test:browser --project=${{ matrix.target.project }} --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -176,18 +174,16 @@ jobs:
   component-tests:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - name: Setup
         uses: ./tooling/github/setup
-      - name: Cache Playwright Chromium
-        uses: actions/cache@v5
+      - name: Set up Playwright
+        uses: ./tooling/github/playwright
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-
-      - run: pnpm --filter @acme/component-review exec playwright install --with-deps chromium
+          browser: chromium
+          package: '@acme/component-review'
       - name: Storybook interaction and material tests
         run: pnpm exec turbo run test:browser --filter=@acme/component-review
       - uses: actions/upload-artifact@v7

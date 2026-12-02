@@ -150,19 +150,8 @@ export function writingExtension(createId: IdFactory) {
             state.selection instanceof TextSelection &&
             state.selection.empty &&
             state.selection.$from.parent === body
-          ) {
-            // Join existing consecutive numbered items. A freshly typed
-            // marker clears in place like other list markers.
-            if (
-              body.type.name === "numberedListItem" &&
-              target.index > 0 &&
-              target.siblings.child(target.index - 1).firstChild?.type ===
-                body.type &&
-              !this.editor.can().undoInputRule()
-            )
-              return false;
+          )
             return run(() => changeBlockType(state, "paragraph"));
-          }
           if (this.editor.commands.undoInputRule()) return true;
           if (
             !target ||

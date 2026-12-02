@@ -32,13 +32,23 @@ test("page keyboard order follows search, title and document without changing to
   await page.keyboard.press("Tab");
   await expect(title).toBeFocused();
   await title.fill("Keyboard order");
+  await title.press("Shift+Enter");
+  await page.keyboard.insertText("Second title line");
+  await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Tab");
   await expect(editor).toBeFocused();
+  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
   await page.keyboard.insertText("Body from the title");
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText("Body from the title");
-  await expect(title).toHaveValue("Keyboard order");
+  await editor.press("Enter");
+  await expect(paragraphs).toHaveText(["Body from the title", ""]);
+  await title.press("Enter");
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText("Continues on the empty line");
+  await expect(paragraphs).toHaveText([
+    "Body from the title",
+    "Continues on the empty line",
+  ]);
+  await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Alt+F10");
   await expect(
     page.getByRole("button", { exact: true, name: "Copy block link" }),
@@ -47,9 +57,10 @@ test("page keyboard order follows search, title and document without changing to
   await expect(editor).toBeFocused();
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
   await page.reload();
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText("Body from the title");
+  await expect(paragraphs).toHaveText([
+    "Body from the title",
+    "Continues on the empty line",
+  ]);
   await search.focus();
   await page.keyboard.press("Tab");
   await expect(title).toBeFocused();
@@ -81,6 +92,7 @@ test("clicking the empty page canvas starts the first line without stealing titl
   await expect(title).toBeFocused();
   await title.fill("Canvas focus");
   const canvas = page.locator("[data-page-writing-canvas]");
+  await expect(canvas).toHaveCSS("cursor", "text");
   // This point is in the blank page below the first paragraph, not the text box.
   await canvas.click({ position: { x: 15, y: 280 } });
   await expect(editor).toBeFocused();

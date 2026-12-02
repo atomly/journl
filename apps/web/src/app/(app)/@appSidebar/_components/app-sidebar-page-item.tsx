@@ -150,13 +150,13 @@ export function AppSidebarPageItem({
                 setIsDeleteDialogOpen(true);
               }}
             >
-              <SwipeActionReveal className="invisible -ml-px data-[state=open]:visible">
+              <SwipeActionReveal className="invisible items-center pl-1 data-[state=open]:visible">
                 <DeletePageDialogTrigger
                   onClick={() => setDeleteFromMenu(false)}
                   render={
                     <DeletePageButton
-                      variant="destructive"
-                      className="h-7 w-full rounded-none px-3 text-xs"
+                      variant="ghost"
+                      className="h-10 w-full rounded-lg bg-destructive/10 px-3 text-destructive hover:bg-destructive/15 hover:text-destructive"
                     >
                       Delete
                     </DeletePageButton>
@@ -165,12 +165,12 @@ export function AppSidebarPageItem({
               </SwipeActionReveal>
               <SwipeActionContent
                 data-active={isActive || undefined}
-                className="group/swipe-content flex items-center rounded-md bg-transparent"
+                className="flex items-center rounded-md bg-transparent"
                 {...dragActivatorProps}
               >
                 <SidebarMenuSubButton
                   isActive={isActive}
-                  className="min-h-7 rounded-md group-data-[state=open]/swipe-content:rounded-r-none"
+                  className="min-h-7 rounded-md"
                   render={
                     <Link
                       draggable={false}

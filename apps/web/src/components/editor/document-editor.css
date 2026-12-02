@@ -4,6 +4,12 @@
     var(--font-editor, Inter), "SF Pro Display", -apple-system, BlinkMacSystemFont, "Open Sans", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
 }
 
+:where([data-page-writing-canvas], [data-journal-entry]):has(
+  .better-editor-tiptap[contenteditable="true"]
+) {
+  cursor: text;
+}
+
 .journl-document-editor [data-better-editor-toolbar-mode="sticky"] {
   /* Keep the toolbar visually above writing, after it in keyboard order. */
   order: -1;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
@@ -31,6 +32,7 @@ export function PageTitleTextarea({
   ...rest
 }: PageEditorTitleProps) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
+  const editor = useEditorInstance();
   const { draft, retainDraft } = usePageEditorDraft();
   const snapshot = useSyncExternalStore(
     draft.subscribe,
@@ -47,13 +49,19 @@ export function PageTitleTextarea({
     onKeyDown?.(e);
     if (
       e.defaultPrevented ||
-      e.key !== "Tab" ||
+      e.nativeEvent.isComposing ||
       e.shiftKey ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey
     )
       return;
+    if (e.key === "Enter" && editor?.isEditable && !editor.isDestroyed) {
+      e.preventDefault();
+      editor.commands.focus("end");
+      return;
+    }
+    if (e.key !== "Tab") return;
     const content = e.currentTarget
       .closest("[data-better-editor-root]")
       ?.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');

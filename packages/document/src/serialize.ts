@@ -148,10 +148,13 @@ function blockText(block: DocumentBlock, html: boolean): string {
       return inline(block.content, html);
   }
 }
-export function documentMarkdown(blocks: readonly DocumentBlock[]): string {
+export function documentMarkdown(
+  blocks: readonly DocumentBlock[],
+  options: { compactLists?: boolean } = {},
+): string {
   let ordinal: number | null = null;
   return blocks
-    .map((block) => {
+    .map((block, index) => {
       ordinal =
         block.type === "numberedListItem"
           ? ordinal === null || block.props?.restart
@@ -175,9 +178,19 @@ export function documentMarkdown(blocks: readonly DocumentBlock[]): string {
               ? "- "
               : "";
       const children = block.children?.length
-        ? documentMarkdown(block.children)
+        ? documentMarkdown(block.children, options)
         : "";
+      const separator =
+        index === 0
+          ? ""
+          : options.compactLists &&
+              marker &&
+              blocks[index - 1]?.type === block.type &&
+              !(block.type === "numberedListItem" && block.props?.restart)
+            ? "\n"
+            : "\n\n";
       return (
+        separator +
         marker +
         text +
         (children
@@ -188,7 +201,7 @@ export function documentMarkdown(blocks: readonly DocumentBlock[]): string {
           : "")
       );
     })
-    .join("\n\n");
+    .join("");
 }
 /** Lossy, safe interchange HTML, never the authoritative document representation. */
 export function documentHtml(blocks: readonly DocumentBlock[]): string {

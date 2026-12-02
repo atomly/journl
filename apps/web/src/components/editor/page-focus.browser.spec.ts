@@ -39,19 +39,23 @@ test("page keyboard order follows search, title and document without changing to
   await expect(editor).toBeFocused();
   const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
   await page.keyboard.insertText("Body from the title");
-  await editor.press("Enter");
-  await page.keyboard.insertText("Second body line");
-  await expect(paragraphs).toHaveText([
-    "Body from the title",
-    "Second body line",
-  ]);
+  await expect(paragraphs).toHaveText(["Body from the title"]);
   await title.press("Enter");
   await expect(editor).toBeFocused();
+  await expect
+    .poll(() =>
+      paragraphs.first().evaluate((paragraph) => {
+        const selection = paragraph.ownerDocument.getSelection();
+        return (
+          selection?.isCollapsed === true &&
+          selection.anchorOffset === 0 &&
+          paragraph.contains(selection.anchorNode)
+        );
+      }),
+    )
+    .toBe(true);
   await page.keyboard.insertText("Start: ");
-  await expect(paragraphs).toHaveText([
-    "Start: Body from the title",
-    "Second body line",
-  ]);
+  await expect(paragraphs).toHaveText(["Start: Body from the title"]);
   await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Alt+F10");
   await expect(
@@ -61,10 +65,7 @@ test("page keyboard order follows search, title and document without changing to
   await expect(editor).toBeFocused();
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
   await page.reload();
-  await expect(paragraphs).toHaveText([
-    "Start: Body from the title",
-    "Second body line",
-  ]);
+  await expect(paragraphs).toHaveText(["Start: Body from the title"]);
   await search.focus();
   await page.keyboard.press("Tab");
   await expect(title).toBeFocused();

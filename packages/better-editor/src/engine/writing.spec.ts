@@ -377,6 +377,28 @@ test("one Backspace clears a freshly typed list marker without inserting text", 
   }
 });
 
+test("clearing a freshly typed number keeps the paragraph after a numbered item", () => {
+  const { editor, text, key, blocks } = setup([
+    parseBlock({ content: "First", id: "first", type: "numberedListItem" }),
+    parseBlock({ id: "next", type: "paragraph" }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "next");
+    editor.commands.setTextSelection(target.pos + 2);
+    text("2. ");
+    expect(blocks()[1]?.type).toBe("numberedListItem");
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      { id: "first", type: "numberedListItem" },
+      { id: "next", type: "paragraph" },
+    ]);
+    expect(editor.state.doc.textContent).toBe("First");
+    expect(selectedBlock(editor.state)?.id).toBe("next");
+  } finally {
+    editor.destroy();
+  }
+});
+
 test("one Backspace clears an empty nested list marker while keeping its children and caret", () => {
   const { editor, key, blocks } = setup([
     parseBlock({

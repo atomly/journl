@@ -10,7 +10,8 @@
   cursor: text;
 }
 
-.journl-document-editor [data-better-editor-toolbar-mode="sticky"] {
+.journl-document-editor
+  .better-editor-formatting-toolbar[data-better-editor-toolbar-mode="sticky"] {
   /* Keep the toolbar visually above writing, after it in keyboard order. */
   position: sticky;
   z-index: 40;

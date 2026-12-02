@@ -54,4 +54,11 @@ runs:
       env:
         PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
         PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
-      run: timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"
+      run: |
+        # The hosted runner's EC2 mirror can keep a connection open while
+        # delivering packages slowly enough to exhaust the setup budget.
+        mirrors=/etc/apt/apt-mirrors.txt
+        if [[ -f "$mirrors" ]]; then
+          sudo sed -Ei 's|https?://[a-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$mirrors"
+        fi
+        timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"

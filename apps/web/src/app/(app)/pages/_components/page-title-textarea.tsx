@@ -58,7 +58,7 @@ export function PageTitleTextarea({
       return;
     if (e.key === "Enter" && editor?.isEditable && !editor.isDestroyed) {
       e.preventDefault();
-      editor.commands.focus("end");
+      editor.commands.focus("start");
       return;
     }
     if (e.key !== "Tab") return;
@@ -90,7 +90,7 @@ export function PageTitleTextarea({
       onKeyDown={handleKeyDown}
       placeholder={placeholder}
       className={cn(
-        "border-none! bg-transparent! px-0 font-bold! text-3xl! shadow-none outline-none! ring-0! placeholder:text-muted-foreground/60 md:text-4xl! lg:text-5xl!",
+        "border-0 bg-transparent px-0 font-bold text-3xl outline-none placeholder:text-muted-foreground/60 md:text-4xl lg:text-5xl forced-colors:focus-visible:outline-2",
         className,
       )}
       {...rest}

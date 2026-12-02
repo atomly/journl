@@ -25,6 +25,7 @@ const MAX_CANVAS_PIXELS = 1_400_000;
 const MAX_DRAWN_GRAINS = 2_800;
 const MAX_POINTER_SAMPLES = 12;
 const RIPPLE_DURATION_MS = 850;
+const INTRO_SWEEP_DURATION_MS = 680;
 
 function colorRamp(stops: readonly (readonly [number, number, number])[]) {
   return Array.from({ length: COLOR_STEPS }, (_, index) => {
@@ -61,6 +62,7 @@ function mountInk(
   canvas: HTMLCanvasElement,
   hero: HTMLElement,
   gpu: ReturnType<typeof createInkRenderer>,
+  introPlayed: { current: boolean },
 ) {
   const ctx = gpu ? null : canvas.getContext("2d");
   if (!gpu && !ctx) return;
@@ -103,6 +105,12 @@ function mountInk(
   let cellPeak: Float32Array;
   let grain: InkDot[] = [];
   let rings: { x: number; y: number; start: number }[] = [];
+  let introSweep: {
+    from: number;
+    to: number;
+    y: number;
+    start: number;
+  } | null = null;
   let travel = 0;
   let lastInk = Number.NEGATIVE_INFINITY;
   function canAnimate() {
@@ -433,6 +441,27 @@ function mountInk(
       frame = requestAnimationFrame(tick);
       return;
     }
+    if (introSweep) {
+      const progress = Math.min(
+        1,
+        (now - introSweep.start) / INTRO_SWEEP_DURATION_MS,
+      );
+      const eased = progress * progress * (3 - 2 * progress);
+      const box = hero.getBoundingClientRect();
+      follow(
+        {
+          now,
+          x:
+            box.left +
+            introSweep.from +
+            (introSweep.to - introSweep.from) * eased,
+          y: box.top + introSweep.y + Math.sin(eased * Math.PI * 2) * 8,
+        },
+        box,
+        now,
+      );
+      if (progress === 1) stopIntroSweep();
+    }
     if (pointerSamples.length) {
       const box = hero.getBoundingClientRect();
       for (const point of pointerSamples) follow(point, box, now);
@@ -444,9 +473,9 @@ function mountInk(
     }
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.033;
     last = now;
-    for (const ring of rings) {
+    rings = rings.filter((ring) => {
       const age = Math.max(0, (now - ring.start) / RIPPLE_DURATION_MS);
-      if (age >= 1) continue;
+      if (age >= 1) return false;
       const remaining = 1 - age;
       const reach = Math.min(170, width * 0.34);
       const radius = 22 + reach * (1 - remaining ** 1.5);
@@ -458,8 +487,8 @@ function mountInk(
         1.04 * remaining ** 0.75,
         Math.max(0.18, 1 - 25 / radius),
       );
-    }
-    rings = rings.filter((ring) => now - ring.start < RIPPLE_DURATION_MS);
+      return true;
+    });
     advance(dt);
     transport(dt);
     draw(now);
@@ -529,7 +558,13 @@ function mountInk(
     }
     lastInk = frameTime;
   }
-  function clickRipple(x: number, y: number) {
+  function stopIntroSweep() {
+    if (!introSweep) return;
+    introSweep = null;
+    previous = null;
+  }
+
+  function startRipple(x: number, y: number) {
     const now = performance.now();
     lastInk = now;
     rings.push({ start: now, x, y });
@@ -538,6 +573,7 @@ function mountInk(
   }
 
   function clear(resetPointer = true) {
+    stopIntroSweep();
     cancelAnimationFrame(frame);
     frame = 0;
     last = 0;
@@ -558,6 +594,7 @@ function mountInk(
   function handlePointerMove(event: PointerEvent) {
     if (!canAnimate() || (event.pointerType === "touch" && event.buttons === 0))
       return;
+    stopIntroSweep();
     const point = { now: event.timeStamp, x: event.clientX, y: event.clientY };
     // Keep the most recent position if the pointer outruns the rendering loop.
     pointerSamples[Math.min(pointerSamples.length, MAX_POINTER_SAMPLES - 1)] =
@@ -582,7 +619,8 @@ function mountInk(
     )
       return;
     const box = hero.getBoundingClientRect();
-    clickRipple(event.clientX - box.left, event.clientY - box.top);
+    stopIntroSweep();
+    startRipple(event.clientX - box.left, event.clientY - box.top);
     const mark = event.target.closest(".marketing-hero-mark");
     if (mark) {
       markTilt?.cancel();
@@ -610,7 +648,31 @@ function mountInk(
   sizeObserver.observe(hero);
   const visibilityObserver = new IntersectionObserver(([entry]) => {
     visible = Boolean(entry?.isIntersecting);
-    if (!visible) clear();
+    if (!visible) {
+      clear();
+      return;
+    }
+    if (introPlayed.current || frame || !canAnimate()) return;
+    const headline = hero.querySelector("h1")?.getBoundingClientRect();
+    const description = hero
+      .querySelector(".hero-description")
+      ?.getBoundingClientRect();
+    if (!headline || !description) return;
+    const y =
+      headline.bottom +
+      (description.top - headline.bottom) * (0.25 + Math.random() * 0.5);
+    const box = hero.getBoundingClientRect();
+    const fromLeft = Math.random() < 0.5;
+    introPlayed.current = true;
+    const start = performance.now();
+    introSweep = {
+      from: fromLeft ? 0 : width,
+      start,
+      to: fromLeft ? width : 0,
+      y: y - box.top,
+    };
+    lastInk = start;
+    frame = requestAnimationFrame(tick);
   });
   visibilityObserver.observe(hero);
   const preferencesChanged = () => clear();
@@ -642,6 +704,7 @@ function mountInk(
 export function MarketingHeroInk() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fallbackRef = useRef<HTMLCanvasElement>(null);
+  const introPlayed = useRef(false);
   useEffect(() => {
     const canvas = canvasRef.current;
     const fallback = fallbackRef.current;
@@ -654,12 +717,12 @@ export function MarketingHeroInk() {
       if (!canvas || !fallback || !hero) return;
       canvas.hidden = true;
       fallback.hidden = false;
-      unmount = mountInk(fallback, hero, null);
+      unmount = mountInk(fallback, hero, null, introPlayed);
     }
     if (gpu) {
       canvas.hidden = false;
       fallback.hidden = true;
-      unmount = mountInk(canvas, hero, gpu);
+      unmount = mountInk(canvas, hero, gpu, introPlayed);
       canvas.addEventListener("webglcontextlost", mountFallback, {
         once: true,
       });

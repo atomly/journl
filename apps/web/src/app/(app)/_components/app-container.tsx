@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useSelectedLayoutSegment } from "next/navigation";
+import { useCallback, useEffect, useRef, ViewTransition } from "react";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useAppLayout } from "../../_components/app-layout-provider";
 import {
@@ -25,6 +26,7 @@ function clearVisualViewportOffsetTop() {
 
 export function AppContainer({ children, ...props }: AppContainerProps) {
   const { setScrollElement } = useAppLayout();
+  const section = useSelectedLayoutSegment();
   const isMobile = useIsMobile();
   const assistantOpen = useAssistantPanelOpen();
   const overlay = useAssistantOverlay();
@@ -129,7 +131,14 @@ export function AppContainer({ children, ...props }: AppContainerProps) {
       aria-hidden={assistantCoversContent ? true : undefined}
       {...props}
     >
-      {children}
+      <ViewTransition
+        key={section}
+        name="journl-dashboard-view"
+        default="none"
+        share="dashboard-view"
+      >
+        <div className="grid min-h-full grid-cols-1">{children}</div>
+      </ViewTransition>
     </div>
   );
 }

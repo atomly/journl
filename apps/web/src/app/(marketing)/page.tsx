@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { withoutAuth } from "~/app/_guards/page-guards";
 import { Brand } from "~/components/brand";
 import { getPublicWebUrl } from "~/lib/public-web-url";
@@ -155,13 +156,23 @@ export default withoutAuth(function RootPage() {
   return (
     <main className="marketing">
       <nav aria-label="Public navigation" className="marketing-nav">
-        <Brand className="h-8 shrink-0" />
+        <ViewTransition
+          name="public-logo-wordmark"
+          default="none"
+          share="public-logo"
+        >
+          <span
+            aria-label="Journl"
+            className="public-logo-wordmark aspect-[154.668/64] h-8 shrink-0"
+            role="img"
+          />
+        </ViewTransition>
         <span className="nav-description">A home for useful knowledge</span>
         <div className="public-actions">
-          <Link className="btn sign-in" href="/auth/sign-in">
+          <Link className="btn sign-in" href="/auth/sign-in" prefetch={true}>
             Sign in
           </Link>
-          <Link className="btn primary" href="/invite">
+          <Link className="btn primary" href="/invite" prefetch={true}>
             Get started <LandingIcon d={arrowPath} />
           </Link>
           <MarketingThemeToggle />
@@ -172,7 +183,16 @@ export default withoutAuth(function RootPage() {
         <MarketingHeroInk />
         <section className="hero-new">
           <div>
-            <div className="marketing-hero-mark" aria-hidden="true" />
+            <ViewTransition
+              name="public-logo-mark"
+              default="none"
+              share="public-logo"
+            >
+              <div
+                className="public-logo-mark marketing-hero-mark"
+                aria-hidden="true"
+              />
+            </ViewTransition>
             <p className="eyebrow">FOR EVERYTHING YOU WANT TO KEEP</p>
             <h1>
               Give your
@@ -186,14 +206,14 @@ export default withoutAuth(function RootPage() {
               Projects, passing thoughts, recipes, references. Bring them
               together in Journl, so a good idea is there when you need it.
             </p>
-            <Link className="btn primary" href="/invite">
+            <Link className="btn primary" href="/invite" prefetch={true}>
               Get started with an invitation <LandingIcon d={arrowPath} />
             </Link>
             <small>
               Access is currently by invitation.
               <br />
               Already have a notebook?{" "}
-              <Link className="sign-in" href="/auth/sign-in">
+              <Link className="sign-in" href="/auth/sign-in" prefetch={true}>
                 Sign in
               </Link>
             </small>
@@ -294,10 +314,10 @@ export default withoutAuth(function RootPage() {
         </h2>
         <p>Have an invitation? Your notebook is waiting.</p>
         <div className="public-actions">
-          <Link className="btn primary" href="/invite">
+          <Link className="btn primary" href="/invite" prefetch={true}>
             Get started <LandingIcon d={arrowPath} />
           </Link>
-          <Link className="btn sign-in" href="/auth/sign-in">
+          <Link className="btn sign-in" href="/auth/sign-in" prefetch={true}>
             Sign in
           </Link>
         </div>
@@ -313,10 +333,10 @@ export default withoutAuth(function RootPage() {
           <a href="#rediscover">Rediscover</a>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
-          <Link className="sign-in" href="/auth/sign-in">
+          <Link className="sign-in" href="/auth/sign-in" prefetch={true}>
             Sign in
           </Link>
-          <Link className="btn primary" href="/invite">
+          <Link className="btn primary" href="/invite" prefetch={true}>
             Get started <LandingIcon d={arrowPath} />
           </Link>
         </nav>

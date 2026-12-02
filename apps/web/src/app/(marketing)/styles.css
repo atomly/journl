@@ -152,11 +152,7 @@ body:has(.marketing .marketing-hero)::before {
   margin: 0 auto 12px;
   position: relative;
   isolation: isolate;
-  background: url("/brand/mark-light.svg") center / contain no-repeat;
   mask: url("/brand/mark-mono-white.svg") center / contain no-repeat;
-}
-:where(.dark) .marketing .marketing-hero-mark {
-  background-image: url("/brand/mark-dark.svg");
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .marketing .marketing-hero-mark::after {
@@ -713,5 +709,63 @@ body:has(.marketing .marketing-hero)::before {
     font-size: 11px;
     max-width: none;
     text-align: left;
+  }
+}
+
+.public-logo-mark {
+  background: url("/brand/mark-light.svg") center / contain no-repeat;
+}
+
+.public-logo-wordmark {
+  background: url("/brand/wordmark-light.svg") center / contain no-repeat;
+}
+
+:where(.dark) .public-logo-mark {
+  background-image: url("/brand/mark-dark.svg");
+}
+
+:where(.dark) .public-logo-wordmark {
+  background-image: url("/brand/wordmark-dark.svg");
+}
+
+@media (forced-colors: active) {
+  .public-logo-mark,
+  .public-logo-wordmark {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .public-logo-mark {
+    mask: url("/brand/mark-mono-ink.svg") center / contain no-repeat;
+  }
+
+  .public-logo-wordmark {
+    mask: url("/brand/wordmark-mono-ink.svg") center / contain no-repeat;
+  }
+}
+
+::view-transition-group(.public-logo) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Make the wordmark's short trip visible even when its endpoints nearly overlap. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-image-pair(public-logo-wordmark) {
+    animation: public-wordmark-arc 360ms ease-in-out;
+  }
+}
+
+@keyframes public-wordmark-arc {
+  50% {
+    translate: 0 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.public-logo),
+  ::view-transition-old(.public-logo),
+  ::view-transition-new(.public-logo) {
+    animation: none;
   }
 }

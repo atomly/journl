@@ -749,6 +749,19 @@ body:has(.marketing .marketing-hero)::before {
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Make the wordmark's short trip visible even when its endpoints nearly overlap. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-image-pair(public-logo-wordmark) {
+    animation: public-wordmark-arc 360ms ease-in-out;
+  }
+}
+
+@keyframes public-wordmark-arc {
+  50% {
+    translate: 0 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(.public-logo),
   ::view-transition-old(.public-logo),

@@ -40,13 +40,17 @@ test("page keyboard order follows search, title and document without changing to
   const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
   await page.keyboard.insertText("Body from the title");
   await editor.press("Enter");
-  await expect(paragraphs).toHaveText(["Body from the title", ""]);
-  await title.press("Enter");
-  await expect(editor).toBeFocused();
-  await page.keyboard.insertText("Continues on the empty line");
+  await page.keyboard.insertText("Second body line");
   await expect(paragraphs).toHaveText([
     "Body from the title",
-    "Continues on the empty line",
+    "Second body line",
+  ]);
+  await title.press("Enter");
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText("Start: ");
+  await expect(paragraphs).toHaveText([
+    "Start: Body from the title",
+    "Second body line",
   ]);
   await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Alt+F10");
@@ -58,8 +62,8 @@ test("page keyboard order follows search, title and document without changing to
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
   await page.reload();
   await expect(paragraphs).toHaveText([
-    "Body from the title",
-    "Continues on the empty line",
+    "Start: Body from the title",
+    "Second body line",
   ]);
   await search.focus();
   await page.keyboard.press("Tab");

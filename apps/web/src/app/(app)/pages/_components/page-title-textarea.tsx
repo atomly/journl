@@ -58,7 +58,7 @@ export function PageTitleTextarea({
       return;
     if (e.key === "Enter" && editor?.isEditable && !editor.isDestroyed) {
       e.preventDefault();
-      editor.commands.focus("end");
+      editor.commands.focus("start");
       return;
     }
     if (e.key !== "Tab") return;

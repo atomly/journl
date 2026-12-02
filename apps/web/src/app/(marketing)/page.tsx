@@ -156,11 +156,17 @@ export default withoutAuth(function RootPage() {
   return (
     <main className="marketing">
       <nav aria-label="Public navigation" className="marketing-nav">
-        <span
-          aria-label="Journl"
-          className="public-logo-wordmark aspect-[154.668/64] h-8 shrink-0"
-          role="img"
-        />
+        <ViewTransition
+          name="public-logo-wordmark"
+          default="none"
+          share="public-logo"
+        >
+          <span
+            aria-label="Journl"
+            className="public-logo-wordmark aspect-[154.668/64] h-8 shrink-0"
+            role="img"
+          />
+        </ViewTransition>
         <span className="nav-description">A home for useful knowledge</span>
         <div className="public-actions">
           <Link className="btn sign-in" href="/auth/sign-in" prefetch={true}>

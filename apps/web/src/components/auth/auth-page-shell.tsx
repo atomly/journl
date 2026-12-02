@@ -18,7 +18,13 @@ export function AuthPageShell({ children }: { children: ReactNode }) {
           >
             <span className="public-logo-mark size-10" />
           </ViewTransition>
-          <span className="public-logo-wordmark aspect-[154.668/64] h-full" />
+          <ViewTransition
+            name="public-logo-wordmark"
+            default="none"
+            share="public-logo"
+          >
+            <span className="public-logo-wordmark aspect-[154.668/64] h-full" />
+          </ViewTransition>
         </div>
         <div className="hidden max-w-md md:block">
           <p className="font-semibold text-muted-foreground text-xs uppercase tracking-widest">

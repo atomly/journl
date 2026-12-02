@@ -1,6 +1,5 @@
 "use client";
 
-import { Textarea } from "@acme/ui/textarea";
 import { cn } from "@acme/ui/utils";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -47,11 +46,8 @@ export function ExpandingTextarea({
   }
 
   return (
-    <Textarea
-      className={cn(
-        "flex min-h-fit! w-full resize-none overflow-y-hidden transition-all duration-100",
-        className,
-      )}
+    <textarea
+      className={cn("block w-full resize-none overflow-y-hidden", className)}
       ref={(element) => {
         // Handle both forwardRef and internal ref
         textareaRef.current = element;

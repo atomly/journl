@@ -2038,3 +2038,18 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   height: 44px;
   min-height: 44px;
 }
+
+::view-transition-group(.dashboard-view),
+::view-transition-old(.dashboard-view),
+::view-transition-new(.dashboard-view) {
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.dashboard-view),
+  ::view-transition-old(.dashboard-view),
+  ::view-transition-new(.dashboard-view) {
+    animation: none;
+  }
+}

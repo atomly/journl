@@ -22,11 +22,11 @@ export function AppSidebarUserDropdown({
             ? "h-8 p-0"
             : // Symmetric horizontal padding keeps the avatar and the
               // trailing actions equidistant from the hovered card's edges.
-              "justify-start px-2 [&>svg:last-child]:invisible",
+              "h-13 justify-start px-2 [&>svg:last-child]:invisible",
         )}
         side={isMobile ? "top" : "right"}
         sticky={isMobile}
-        align="start"
+        align={isMobile ? "start" : "end"}
         sideOffset={4}
         links={
           hasSubscription

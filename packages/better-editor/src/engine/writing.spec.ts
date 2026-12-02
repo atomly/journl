@@ -363,6 +363,55 @@ test("deleting the last block leaves a fresh writing position and undo restores 
   }
 });
 
+test("one Backspace clears a freshly typed list marker without inserting text", () => {
+  const { editor, text, key, blocks } = setup();
+  try {
+    text("- ");
+    expect(blocks()[0]?.type).toBe("bulletListItem");
+    key("Backspace");
+    expect(blocks()).toMatchObject([{ id: "a", type: "paragraph" }]);
+    expect(editor.state.doc.textContent).toBe("");
+    expect(selectedBlock(editor.state)?.id).toBe("a");
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("one Backspace clears an empty nested list marker while keeping its children and caret", () => {
+  const { editor, key, blocks } = setup([
+    parseBlock({
+      children: [
+        {
+          children: [{ content: "Keep me", id: "child", type: "paragraph" }],
+          id: "nested",
+          type: "toggleListItem",
+        },
+      ],
+      content: "Parent",
+      id: "parent",
+      type: "bulletListItem",
+    }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "nested");
+    editor.commands.setTextSelection(target.pos + 2);
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      {
+        children: [
+          { children: [{ id: "child" }], id: "nested", type: "paragraph" },
+        ],
+        id: "parent",
+      },
+    ]);
+    expect(editor.state.doc.textContent).toBe("ParentKeep me");
+    expect(selectedBlock(editor.state)?.id).toBe("nested");
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+  } finally {
+    editor.destroy();
+  }
+});
+
 test("Backspace reverses an input rule without changing the block identity or properties", () => {
   const { editor, text, key, blocks } = setup([
     parseBlock({

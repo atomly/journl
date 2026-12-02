@@ -216,7 +216,7 @@ function VirtualizedJournalList({
   }, [setView]);
 
   if (status === "pending") {
-    return <JournalListSkeleton className="flex flex-1 flex-col pt-8" />;
+    return <JournalListSkeleton />;
   }
 
   if (status === "error" && !data) {

@@ -12,7 +12,6 @@
 
 .journl-document-editor [data-better-editor-toolbar-mode="sticky"] {
   /* Keep the toolbar visually above writing, after it in keyboard order. */
-  order: -1;
   position: sticky;
   z-index: 40;
   top: calc(
@@ -20,18 +19,36 @@
     var(--app-header-offset, 0px) +
     var(--app-sticky-scroll-compensation, 0px)
   );
-  margin-inline: 24px;
   max-width: calc(100% - 48px);
+}
+
+.journl-document-editor [data-better-editor-toolbar-mode="sticky"],
+[data-editor-skeleton-toolbar] {
+  order: -1;
+  margin-inline: 24px;
   margin-bottom: 24px;
 }
 
-.journl-document-editor > .better-editor-tiptap-host {
+.journl-document-editor > .better-editor-tiptap-host,
+[data-editor-skeleton-body] {
   margin-top: 24px;
 }
 
 @media (min-width: 768px) {
-  .journl-document-editor > .better-editor-tiptap-host {
+  .journl-document-editor > .better-editor-tiptap-host,
+  [data-editor-skeleton-body] {
     margin-top: 32px;
+  }
+}
+
+/* Match the BetterEditor text gutters, including the touch layout. */
+[data-editor-skeleton-body] {
+  padding-inline: var(--better-editor-gutter-start, 54px) 54px;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  [data-editor-skeleton-body] {
+    padding-inline-end: 16px;
   }
 }
 

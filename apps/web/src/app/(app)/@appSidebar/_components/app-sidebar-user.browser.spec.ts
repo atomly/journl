@@ -31,9 +31,24 @@ test("shipped account dropdown hosts the shipped theme control and signs out", a
         page.getByRole("link", { exact: true, name: "Browser note 01" }),
       ).toBeVisible();
     }
-    await page
-      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
-      .click();
+    const account = page.locator(
+      '[data-sidebar="footer"] button[aria-haspopup="menu"]',
+    );
+    await expect(account).toBeVisible();
+    await expect
+      .poll(() =>
+        account.evaluate((button) => {
+          const sidebar = button.closest('[data-sidebar="sidebar"]');
+          const footer = button.closest('[data-sidebar="footer"]');
+          if (!sidebar || !footer) return Number.POSITIVE_INFINITY;
+          return Math.abs(
+            sidebar.getBoundingClientRect().bottom -
+              footer.getBoundingClientRect().bottom,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    await account.click();
     await expect(
       page.getByRole("menuitem", { exact: true, name: "Settings" }),
     ).toBeVisible();

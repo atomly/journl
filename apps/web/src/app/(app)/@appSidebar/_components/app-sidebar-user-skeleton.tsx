@@ -1,22 +1,16 @@
 import { Skeleton } from "@acme/ui/skeleton";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "~/components/ui/sidebar";
 
 export function AppSidebarUserSkeleton() {
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton disabled size="lg">
-          <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
-          <div className="grid flex-1 gap-y-1 text-left text-sm leading-tight">
-            <Skeleton className="h-4 w-24 rounded-lg" />
-            <Skeleton className="h-3 w-16 rounded-lg" />
-          </div>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <div
+      aria-hidden="true"
+      className="flex h-13 items-center gap-2 px-2 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+    >
+      <Skeleton className="size-6 shrink-0 rounded-full" />
+      <div className="grid min-w-0 flex-1 gap-1 group-data-[collapsible=icon]:hidden">
+        <Skeleton className="h-4 w-24 max-w-full" />
+        <Skeleton className="h-3 w-16 max-w-full" />
+      </div>
+    </div>
   );
 }

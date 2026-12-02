@@ -16,11 +16,11 @@ import {
 } from "~/trpc/options/journal-entries-query-options";
 import { useTRPC } from "~/trpc/react";
 import {
+  JournalEntryEditor,
   JournalEntryHeader,
   JournalEntryProvider,
   JournalEntryWrapper,
 } from "./journal-entry-editor";
-import { DynamicJournalEntryEditor } from "./journal-entry-editor.dynamic";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalListSkeleton } from "./journal-list-skeleton";
 
@@ -216,7 +216,7 @@ function VirtualizedJournalList({
   }, [setView]);
 
   if (status === "pending") {
-    return <JournalListSkeleton className="flex flex-1 flex-col pt-8" />;
+    return <JournalListSkeleton />;
   }
 
   if (status === "error" && !data) {
@@ -263,9 +263,9 @@ function VirtualizedJournalList({
                 </p>
               </div>
             ) : (
-              <DynamicJournalEntryEditor onCreateAction={onCreateAction}>
+              <JournalEntryEditor onCreateAction={onCreateAction}>
                 <JournalEntryHeader data-editor-heading linkDate />
-              </DynamicJournalEntryEditor>
+              </JournalEntryEditor>
             )}
           </JournalEntryWrapper>
         </JournalEntryProvider>

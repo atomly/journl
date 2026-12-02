@@ -363,6 +363,87 @@ test("deleting the last block leaves a fresh writing position and undo restores 
   }
 });
 
+test("one Backspace clears a freshly typed list marker without inserting text", () => {
+  const { editor, text, key, blocks } = setup();
+  try {
+    text("- ");
+    expect(blocks()[0]?.type).toBe("bulletListItem");
+    key("Backspace");
+    expect(blocks()).toMatchObject([{ id: "a", type: "paragraph" }]);
+    expect(editor.state.doc.textContent).toBe("");
+    expect(selectedBlock(editor.state)?.id).toBe("a");
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("clearing a freshly typed number keeps the paragraph after a numbered item", () => {
+  const { editor, text, key, blocks } = setup([
+    parseBlock({ content: "First", id: "first", type: "numberedListItem" }),
+    parseBlock({ id: "next", type: "paragraph" }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "next");
+    editor.commands.setTextSelection(target.pos + 2);
+    text("2. ");
+    expect(blocks()[1]?.type).toBe("numberedListItem");
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      { id: "first", type: "numberedListItem" },
+      { id: "next", type: "paragraph" },
+    ]);
+    expect(editor.state.doc.textContent).toBe("First");
+    expect(selectedBlock(editor.state)?.id).toBe("next");
+  } finally {
+    editor.destroy();
+  }
+});
+
+test.each([
+  "bulletListItem",
+  "numberedListItem",
+  "checkListItem",
+  "toggleListItem",
+] as const)(
+  "Backspace clears an empty nested %s while keeping its children and caret",
+  (type) => {
+    const { editor, key, blocks } = setup([
+      parseBlock({
+        children: [
+          { content: "Previous", id: "previous", type },
+          {
+            children: [{ content: "Keep me", id: "child", type: "paragraph" }],
+            id: "nested",
+            type,
+          },
+        ],
+        content: "Parent",
+        id: "parent",
+        type: "bulletListItem",
+      }),
+    ]);
+    try {
+      const target = blockAt(editor.state.doc, "nested");
+      editor.commands.setTextSelection(target.pos + 2);
+      key("Backspace");
+      expect(blocks()).toMatchObject([
+        {
+          children: [
+            { id: "previous", type },
+            { children: [{ id: "child" }], id: "nested", type: "paragraph" },
+          ],
+          id: "parent",
+        },
+      ]);
+      expect(editor.state.doc.textContent).toBe("ParentPreviousKeep me");
+      expect(selectedBlock(editor.state)?.id).toBe("nested");
+      expect(editor.state.selection.$from.parentOffset).toBe(0);
+    } finally {
+      editor.destroy();
+    }
+  },
+);
+
 test("Backspace reverses an input rule without changing the block identity or properties", () => {
   const { editor, text, key, blocks } = setup([
     parseBlock({
@@ -637,12 +718,10 @@ test.each(["", "Second"])(
         blocks()[0]?.children?.map(({ id, type }) => ({ id, type })),
       ).toEqual([
         { id: "first", type: "numberedListItem" },
-        ...(content ? [{ id: "second", type: "paragraph" }] : []),
+        { id: "second", type: "paragraph" },
         { id: "following", type: "numberedListItem" },
       ]);
-      expect(selectedBlock(editor.state)?.id).toBe(
-        content ? "second" : "first",
-      );
+      expect(selectedBlock(editor.state)?.id).toBe("second");
     } finally {
       editor.destroy();
     }

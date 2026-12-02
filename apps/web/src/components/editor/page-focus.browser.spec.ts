@@ -86,13 +86,26 @@ test("clicking the empty page canvas starts the first line without stealing titl
   const previous = page.url();
   await create.click();
   await expect(page).not.toHaveURL(previous);
-  await page.keyboard.press("Escape");
+  await page.reload();
   const title = page.getByPlaceholder("New page");
   const editor = page.getByRole("textbox", {
     exact: true,
     name: "Document editor",
   });
   await expect(editor).toBeVisible();
+  if (test.info().project.name === "mobile-webkit") {
+    await expect(
+      page.getByRole("toolbar", { name: "Editor controls" }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.locator("[data-app-container]").evaluate((panel) => {
+          panel.scrollLeft = 100;
+          return panel.scrollLeft;
+        }),
+      )
+      .toBe(0);
+  }
   await title.click();
   await expect(title).toBeFocused();
   await title.fill("Canvas focus");

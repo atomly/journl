@@ -239,6 +239,7 @@ function Sidebar({
   collapsible = "offcanvas",
   className,
   children,
+  footer,
   ref,
   defaultWidth = SIDEBAR_WIDTH,
   minWidth = SIDEBAR_MIN_WIDTH,
@@ -253,6 +254,7 @@ function Sidebar({
   minWidth?: `${string}rem`;
   maxWidth?: `${string}rem`;
   defaultOpen?: boolean;
+  footer?: React.ReactNode;
 }) {
   const {
     isMobile,
@@ -414,6 +416,7 @@ function Sidebar({
           )}
         >
           {children}
+          {footer}
 
           {/* Draggable border overlay */}
           <div
@@ -482,6 +485,7 @@ function Sidebar({
         >
           {children}
         </div>
+        {footer}
         <SheetClose
           aria-label="Close navigation"
           render={
@@ -562,6 +566,7 @@ function Sidebar({
             className="relative flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-3xl group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm"
           >
             {children}
+            {footer}
 
             {/* Draggable border overlay */}
             <div

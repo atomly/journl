@@ -64,6 +64,14 @@ export default async function AppSidebar() {
     <Sidebar
       collapsible="icon"
       variant="floating"
+      footer={
+        <SidebarFooter className="shrink-0 gap-0 px-3 pt-0 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <Separator className="mb-2" />
+          <Suspense fallback={<AppSidebarUserSkeleton />}>
+            <AppSidebarUser />
+          </Suspense>
+        </SidebarFooter>
+      }
       minWidth={`${APP_SIDEBAR_WIDTH_REM_MIN}rem`}
       maxWidth={`${APP_SIDEBAR_WIDTH_REM_MAX}rem`}
     >
@@ -168,11 +176,6 @@ export default async function AppSidebar() {
           </SidebarFooter>
         </>
       )}
-      <SidebarFooter className="px-3 pb-5">
-        <Suspense fallback={<AppSidebarUserSkeleton />}>
-          <AppSidebarUser />
-        </Suspense>
-      </SidebarFooter>
     </Sidebar>
   );
 }

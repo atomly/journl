@@ -41,11 +41,9 @@ async function SuspendedJournalEntry({ date }: { date: string }) {
   return (
     <JournalEntryProvider entry={entry}>
       <JournalEntryWrapper className="pt-8 pb-20">
-        <Suspense fallback={<JournalEntrySkeleton hasContent />}>
-          <DynamicJournalEntryEditor>
-            <JournalEntryHeader data-editor-heading linkDate />
-          </DynamicJournalEntryEditor>
-        </Suspense>
+        <DynamicJournalEntryEditor>
+          <JournalEntryHeader data-editor-heading linkDate />
+        </DynamicJournalEntryEditor>
       </JournalEntryWrapper>
       <JournalEntryAgentView />
     </JournalEntryProvider>

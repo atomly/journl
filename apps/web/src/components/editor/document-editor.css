@@ -30,6 +30,27 @@
   margin-bottom: 24px;
 }
 
+/* Reserve the mobile toolbar row before hydration and editor initialization.
+   The real sticky toolbar replaces this row without moving the writing surface. */
+@media (max-width: 767px) {
+  .journl-responsive-toolbar:not(
+    :has(> [data-better-editor-toolbar-mode="sticky"])
+  )::before {
+    content: "";
+    order: -1;
+    flex: 0 0 54px;
+    height: 54px;
+    margin-inline: 24px;
+    margin-bottom: 24px;
+  }
+
+  .journl-responsive-toolbar > [data-better-editor-toolbar-mode="sticky"] {
+    box-sizing: border-box;
+    height: 54px;
+    flex-shrink: 0;
+  }
+}
+
 .journl-document-editor > .better-editor-tiptap-host,
 [data-editor-skeleton-body] {
   margin-top: 24px;

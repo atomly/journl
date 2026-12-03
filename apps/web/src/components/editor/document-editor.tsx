@@ -51,7 +51,14 @@ export function ConnectedDocumentEditor(
     <>
       <DocumentEditor
         {...props}
-        className={cn("journl-document-editor", props.className)}
+        className={cn(
+          "journl-document-editor",
+          (props.editable ?? Boolean(props.onCommit)) &&
+            props.toolbar === undefined &&
+            props.toolbarMode === undefined &&
+            "journl-responsive-toolbar",
+          props.className,
+        )}
         references={references ?? undefined}
         afterContent={
           session ? <DocumentWritingStatus session={session} /> : undefined

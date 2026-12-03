@@ -215,3 +215,29 @@ test("native code drag preserves block count when ProseMirror loses transient dr
     1,
   );
 });
+
+test("mobile toolbar space stays reserved while controls load", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar layout");
+  await page.goto(`/pages/${fixtureId(980)}`);
+  const shell = page.locator(".journl-responsive-toolbar").first();
+  const toolbar = shell.locator('[data-better-editor-toolbar-mode="sticky"]');
+  await expect(toolbar).toBeVisible();
+  const geometry = await shell.evaluate((root) => {
+    const toolbar = root.querySelector(
+      '[data-better-editor-toolbar-mode="sticky"]',
+    );
+    const host = root.querySelector(".better-editor-tiptap-host");
+    if (!toolbar || !host) throw new Error("Editor controls are missing");
+    const ready = host.getBoundingClientRect().top;
+    const next = toolbar.nextSibling;
+    toolbar.remove();
+    const loading = host.getBoundingClientRect().top;
+    const reserved = getComputedStyle(root, "::before").height;
+    root.insertBefore(toolbar, next);
+    return { loading, ready, reserved };
+  });
+  expect(geometry.reserved).toBe("54px");
+  expect(Math.abs(geometry.loading - geometry.ready)).toBeLessThan(1);
+});

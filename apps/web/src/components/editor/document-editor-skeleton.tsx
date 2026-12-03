@@ -7,7 +7,7 @@ export function DocumentEditorSkeletonToolbar() {
     <Skeleton
       aria-hidden="true"
       data-editor-skeleton-toolbar=""
-      className="h-[42px] md:hidden"
+      className="h-[54px] md:hidden"
     />
   );
 }

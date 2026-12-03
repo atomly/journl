@@ -281,74 +281,6 @@ export function EditorToolbarItems({
   const formattable = editable && (capabilities?.formattable ?? false);
   return (
     <>
-      <EditorTool
-        label="Copy block link"
-        disabled={!services.getBlockUrl || !capabilities?.copyBlockId}
-        onClick={() => {
-          if (editor.isDestroyed) return;
-          const id =
-            selectedBlock(editor.state)?.id ??
-            selectedBlocks(editor.state)[0]?.id;
-          const url = id && services.getBlockUrl?.(id);
-          if (url)
-            void copyTextToClipboard(url).catch((error) =>
-              services.onActionError?.(error),
-            );
-        }}
-      >
-        <Copy />
-      </EditorTool>
-      <LinkMenu
-        editor={editor}
-        open={linkOpen}
-        onOpenChange={onLinkOpenChange}
-        inputLabel="Reference URL"
-        renderTrigger={
-          <EditorHint label="Insert link or reference">
-            <Button variant="ghost" size="icon" aria-label="Insert link">
-              <AtSign />
-            </Button>
-          </EditorHint>
-        }
-      >
-        {({ url, editor, restoreSelection, close }) => (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!safeEditorUrl(url)}
-            onClick={() => {
-              if (
-                editor.isDestroyed ||
-                !editor.isEditable ||
-                !restoreSelection()
-              )
-                return;
-              const existing = captureLink(editor.state);
-              if (existing)
-                editor.view.dispatch(
-                  editor.state.tr.setSelection(
-                    TextSelection.create(
-                      editor.state.doc,
-                      existing.from,
-                      existing.to,
-                    ),
-                  ),
-                );
-              insertReference(url, existing?.label, "contentReference");
-              close();
-              editor.view.focus();
-            }}
-          >
-            Insert mention
-          </Button>
-        )}
-      </LinkMenu>
-      <BlockTypeSelector editor={editor} />
-      <ReferenceDisplayControl
-        editor={editor}
-        insertReference={insertReference}
-      />
       {(
         [
           ["bold", Bold],
@@ -372,52 +304,6 @@ export function EditorToolbarItems({
           </MarkButton>
         </EditorHint>
       ))}
-      <DropdownMenu modal={false}>
-        <EditorToolbarControl
-          label="Text alignment"
-          disabled={!editable || !capabilities?.alignable}
-        >
-          <DropdownMenuTrigger
-            render={
-              <Button
-                aria-label="Text alignment"
-                variant="ghost"
-                size="icon"
-                disabled={!editable || !capabilities?.alignable}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                <AlignLeft />
-              </Button>
-            }
-          />
-        </EditorToolbarControl>
-        <DropdownMenuContent
-          data-tiptap-controls=""
-          data-tiptap-owner={editor.instanceId}
-          finalFocus={() => {
-            return restoreEditorFocus(editor);
-          }}
-        >
-          <DropdownMenuGroup>
-            {["left", "center", "right", "justify"].map((value) => (
-              <EditorMenuItem
-                hint={`Align text ${value}`}
-                disabled={!editable}
-                key={value}
-                onClick={() =>
-                  dispatch((state) =>
-                    setBlockProperties(state, {
-                      textAlignment: value,
-                    }),
-                  )
-                }
-              >
-                {value.charAt(0).toUpperCase() + value.slice(1)}
-              </EditorMenuItem>
-            ))}
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
       <Popover open={colorsOpen} onOpenChange={setColorsOpen}>
         <EditorToolbarControl
           label="Text color and highlight"
@@ -494,6 +380,52 @@ export function EditorToolbarItems({
           ))}
         </PopoverContent>
       </Popover>
+      <DropdownMenu modal={false}>
+        <EditorToolbarControl
+          label="Text alignment"
+          disabled={!editable || !capabilities?.alignable}
+        >
+          <DropdownMenuTrigger
+            render={
+              <Button
+                aria-label="Text alignment"
+                variant="ghost"
+                size="icon"
+                disabled={!editable || !capabilities?.alignable}
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <AlignLeft />
+              </Button>
+            }
+          />
+        </EditorToolbarControl>
+        <DropdownMenuContent
+          data-tiptap-controls=""
+          data-tiptap-owner={editor.instanceId}
+          finalFocus={() => {
+            return restoreEditorFocus(editor);
+          }}
+        >
+          <DropdownMenuGroup>
+            {["left", "center", "right", "justify"].map((value) => (
+              <EditorMenuItem
+                hint={`Align text ${value}`}
+                disabled={!editable}
+                key={value}
+                onClick={() =>
+                  dispatch((state) =>
+                    setBlockProperties(state, {
+                      textAlignment: value,
+                    }),
+                  )
+                }
+              >
+                {value.charAt(0).toUpperCase() + value.slice(1)}
+              </EditorMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <EditorTool
         label="Indent"
         disabled={!editable}
@@ -508,6 +440,11 @@ export function EditorToolbarItems({
       >
         <IndentDecrease />
       </EditorTool>
+      <BlockTypeSelector editor={editor} />
+      <ReferenceDisplayControl
+        editor={editor}
+        insertReference={insertReference}
+      />
       <DropdownMenu modal={false}>
         <EditorToolbarControl label="More actions">
           <DropdownMenuTrigger
@@ -540,6 +477,69 @@ export function EditorToolbarItems({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <EditorTool
+        label="Copy block link"
+        disabled={!services.getBlockUrl || !capabilities?.copyBlockId}
+        onClick={() => {
+          if (editor.isDestroyed) return;
+          const id =
+            selectedBlock(editor.state)?.id ??
+            selectedBlocks(editor.state)[0]?.id;
+          const url = id && services.getBlockUrl?.(id);
+          if (url)
+            void copyTextToClipboard(url).catch((error) =>
+              services.onActionError?.(error),
+            );
+        }}
+      >
+        <Copy />
+      </EditorTool>
+      <LinkMenu
+        editor={editor}
+        open={linkOpen}
+        onOpenChange={onLinkOpenChange}
+        inputLabel="Reference URL"
+        renderTrigger={
+          <EditorHint label="Insert link or reference">
+            <Button variant="ghost" size="icon" aria-label="Insert link">
+              <AtSign />
+            </Button>
+          </EditorHint>
+        }
+      >
+        {({ url, editor, restoreSelection, close }) => (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!safeEditorUrl(url)}
+            onClick={() => {
+              if (
+                editor.isDestroyed ||
+                !editor.isEditable ||
+                !restoreSelection()
+              )
+                return;
+              const existing = captureLink(editor.state);
+              if (existing)
+                editor.view.dispatch(
+                  editor.state.tr.setSelection(
+                    TextSelection.create(
+                      editor.state.doc,
+                      existing.from,
+                      existing.to,
+                    ),
+                  ),
+                );
+              insertReference(url, existing?.label, "contentReference");
+              close();
+              editor.view.focus();
+            }}
+          >
+            Insert mention
+          </Button>
+        )}
+      </LinkMenu>
     </>
   );
 }

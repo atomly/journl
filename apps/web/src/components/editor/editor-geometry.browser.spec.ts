@@ -245,3 +245,18 @@ test("mobile toolbar does not move the editor heading during initialization", as
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeInViewport();
 });
+
+test("mobile toolbar puts link actions after formatting", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar order");
+  await page.goto(`/pages/${fixtureId(980)}`);
+  const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
+  await expect(toolbar).toBeVisible();
+  const labels = await toolbar
+    .locator("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label")),
+    );
+  expect(labels.slice(-2)).toEqual(["Copy block link", "Insert link"]);
+});

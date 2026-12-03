@@ -59,7 +59,7 @@ test("page keyboard order follows search, title and document without changing to
   await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Alt+F10");
   await expect(
-    page.getByRole("button", { exact: true, name: "Copy block link" }),
+    page.getByRole("button", { exact: true, name: "Bold" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(editor).toBeFocused();

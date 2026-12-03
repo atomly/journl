@@ -36,8 +36,8 @@ async function openMore(page: Page) {
   await expect(page.locator(".better-editor-tiptap")).toBeFocused();
   await page.keyboard.press("Alt+F10");
   await expect(
-    page.getByRole("button", { exact: true, name: "Copy block link" }),
-  ).toBeFocused();
+    page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
+  ).toHaveCount(1);
   await focusMore(page);
   await page.keyboard.press("Enter");
   await expect
@@ -134,15 +134,15 @@ test("keyboard users can reach controls, return to their selection, and leave ed
   );
   await page.keyboard.press("Alt+F10");
   await expect(
-    page.getByRole("button", { exact: true, name: "Copy block link" }),
+    page.getByRole("button", { exact: true, name: "Bold" }),
   ).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(
-    page.getByRole("button", { exact: true, name: "Insert link" }),
+    page.getByRole("button", { exact: true, name: "Italic" }),
   ).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(
-    page.getByRole("combobox", { exact: true, name: "Block type" }),
+    page.getByRole("button", { exact: true, name: "Underline" }),
   ).toBeFocused();
   await focusMore(page);
   await page.keyboard.press("Enter");

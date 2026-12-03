@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { DocumentEditor } from "./document-editor-view";
 import "./document-editor.css";
-import { useIsMobile } from "@acme/ui/use-mobile";
 import type { Editor } from "@tiptap/core";
 import type { DocumentEditSession } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context";
@@ -29,7 +28,6 @@ export function ConnectedDocumentEditor(
     setSession(binding.session);
     return binding.dispose;
   }, [instance, props.agentEditorId, registerEditor]);
-  const mobile = useIsMobile();
   const services = useMemo<DocumentEditorServices>(
     () => ({
       getBlockUrl: (id) => {
@@ -51,23 +49,14 @@ export function ConnectedDocumentEditor(
     <>
       <DocumentEditor
         {...props}
-        className={cn(
-          "journl-document-editor",
-          (props.editable ?? Boolean(props.onCommit)) &&
-            props.toolbar === undefined &&
-            props.toolbarMode === undefined &&
-            "journl-responsive-toolbar",
-          props.className,
-        )}
+        className={cn("journl-document-editor", props.className)}
         references={references ?? undefined}
         afterContent={
           session ? <DocumentWritingStatus session={session} /> : undefined
         }
         services={services}
-        toolbarMode={props.toolbarMode ?? (mobile ? "sticky" : "floating")}
-        toolbarVisibility={
-          props.toolbarVisibility ?? (mobile ? "always" : "selection")
-        }
+        toolbarMode={props.toolbarMode ?? "responsive"}
+        toolbarVisibility={props.toolbarVisibility}
         onReady={(editor) => {
           setInstance(editor);
           const targetId = new URLSearchParams(

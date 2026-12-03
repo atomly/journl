@@ -30,6 +30,7 @@ import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presen
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 import type { DocumentBlock } from "@acme/document";
 import type { ReferenceClient } from "@acme/references";
+import { useIsMobile } from "@acme/ui/use-mobile";
 import type { Editor } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
@@ -60,7 +61,7 @@ type DocumentEditorProps = {
   toolbar?: React.ReactNode;
   slashMenu?: React.ReactNode;
   slashItems?: SlashItemSource;
-  toolbarMode?: "floating" | "sticky" | "inline";
+  toolbarMode?: "floating" | "sticky" | "inline" | "responsive";
   toolbarVisibility?: "always" | "selection";
 };
 export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
@@ -84,9 +85,16 @@ function EditorView({
   slashMenu,
   slashItems = defaultSlashItems(),
   toolbarMode = "floating",
-  toolbarVisibility = "selection",
+  toolbarVisibility,
   services,
 }: DocumentEditorProps) {
+  const mobile = useIsMobile();
+  const responsiveToolbar = toolbarMode === "responsive";
+  const resolvedToolbarMode = responsiveToolbar
+    ? mobile
+      ? "inline"
+      : "floating"
+    : toolbarMode;
   const references = useContext(ReferenceClientContext);
   const resolveUrl: ReferenceClient["resolveUrl"] =
     references?.resolveUrl ?? (async () => ({ items: [] }));
@@ -120,6 +128,33 @@ function EditorView({
     slashItems: [],
   });
   const handlesVisible = useHandleVisibility(editor);
+  const toolbarContent =
+    editable &&
+    editor &&
+    !error &&
+    (toolbar !== undefined ? (
+      toolbar
+    ) : (
+      <DocumentToolbar
+        services={services}
+        editor={editor}
+        mode={resolvedToolbarMode}
+        visibility={
+          toolbarVisibility ??
+          (responsiveToolbar && mobile ? "always" : "selection")
+        }
+        insertReference={(url, label, display) => {
+          insertTiptapReference(
+            editor.view,
+            url,
+            resolveUrl,
+            label,
+            display,
+            services?.normalizeReferenceUrl,
+          );
+        }}
+      />
+    ));
   return (
     <EditorRoot
       editor={editor}
@@ -138,29 +173,11 @@ function EditorView({
         className="better-editor-tiptap-host"
       />
       {afterContent}
-      {editable &&
-        editor &&
-        !error &&
-        (toolbar !== undefined ? (
-          toolbar
-        ) : (
-          <DocumentToolbar
-            services={services}
-            editor={editor}
-            mode={toolbarMode}
-            visibility={toolbarVisibility}
-            insertReference={(url, label, display) => {
-              insertTiptapReference(
-                editor.view,
-                url,
-                resolveUrl,
-                label,
-                display,
-                services?.normalizeReferenceUrl,
-              );
-            }}
-          />
-        ))}
+      {editable && responsiveToolbar && toolbar === undefined ? (
+        <div className="journl-editor-toolbar-row">{toolbarContent}</div>
+      ) : (
+        toolbarContent
+      )}
       <ReferenceViews
         maxEmbedDepth={2}
         renderActions={(target) => <ReferenceActions {...target} />}

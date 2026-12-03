@@ -65,10 +65,6 @@ for (const theme of ["light", "dark"]) {
       await expect(toolbar).toBeHidden();
     else {
       await expect(toolbar).toBeVisible();
-      await expect(toolbar).toHaveAttribute(
-        "data-better-editor-toolbar-mode",
-        "sticky",
-      );
       await expect(toolbar).toHaveCSS("flex-wrap", "nowrap");
       // One row of 44px touch controls plus the toolbar's padding and borders.
       expect((await toolbar.boundingBox())?.height).toBeLessThanOrEqual(56);

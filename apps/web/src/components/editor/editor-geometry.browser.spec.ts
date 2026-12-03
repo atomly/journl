@@ -251,9 +251,7 @@ test("mobile toolbar puts link actions after formatting", async ({
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar order");
   await page.goto(`/pages/${fixtureId(980)}`);
-  const toolbar = page
-    .locator('[data-better-editor-toolbar-mode="sticky"]')
-    .first();
+  const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
   await expect(toolbar).toBeVisible();
   const labels = await toolbar
     .locator("button")

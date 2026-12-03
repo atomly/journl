@@ -10,24 +10,34 @@
   cursor: text;
 }
 
-.journl-document-editor
-  .better-editor-formatting-toolbar[data-better-editor-toolbar-mode="sticky"] {
-  /* Keep the toolbar visually above writing, after it in keyboard order. */
-  position: sticky;
-  z-index: 40;
-  top: calc(
-    var(--app-visual-viewport-offset-top, 0px) +
-    var(--app-header-offset, 0px) +
-    var(--app-sticky-scroll-compensation, 0px)
-  );
-  max-width: calc(100% - 48px);
+/* Desktop controls float in a portal. Reserve a row only on mobile. */
+.journl-editor-toolbar-row {
+  display: contents;
 }
 
-.journl-document-editor [data-better-editor-toolbar-mode="sticky"],
 [data-editor-skeleton-toolbar] {
-  order: -1;
-  margin-inline: 24px;
-  margin-bottom: 24px;
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .journl-editor-toolbar-row,
+  [data-editor-skeleton-toolbar] {
+    display: flex;
+    min-height: 54px;
+    margin: 0 24px 24px;
+  }
+
+  .journl-editor-toolbar-row {
+    /* Keep controls after the editor in keyboard order. */
+    order: -1;
+    position: sticky;
+    z-index: 40;
+    top: calc(
+      var(--app-visual-viewport-offset-top, 0px) +
+      var(--app-header-offset, 0px) +
+      var(--app-sticky-scroll-compensation, 0px)
+    );
+  }
 }
 
 .journl-document-editor > .better-editor-tiptap-host,

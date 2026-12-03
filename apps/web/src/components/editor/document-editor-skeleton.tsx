@@ -3,13 +3,7 @@ import type { ReactNode } from "react";
 import "./document-editor.css";
 
 export function DocumentEditorSkeletonToolbar() {
-  return (
-    <Skeleton
-      aria-hidden="true"
-      data-editor-skeleton-toolbar=""
-      className="h-[42px] md:hidden"
-    />
-  );
+  return <Skeleton aria-hidden="true" data-editor-skeleton-toolbar="" />;
 }
 
 export function DocumentEditorSkeletonBody({

@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { DocumentEditor } from "./document-editor-view";
 import "./document-editor.css";
-import { useIsMobile } from "@acme/ui/use-mobile";
 import type { Editor } from "@tiptap/core";
 import type { DocumentEditSession } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context";
@@ -29,7 +28,6 @@ export function ConnectedDocumentEditor(
     setSession(binding.session);
     return binding.dispose;
   }, [instance, props.agentEditorId, registerEditor]);
-  const mobile = useIsMobile();
   const services = useMemo<DocumentEditorServices>(
     () => ({
       getBlockUrl: (id) => {
@@ -57,10 +55,6 @@ export function ConnectedDocumentEditor(
           session ? <DocumentWritingStatus session={session} /> : undefined
         }
         services={services}
-        toolbarMode={props.toolbarMode ?? (mobile ? "sticky" : "floating")}
-        toolbarVisibility={
-          props.toolbarVisibility ?? (mobile ? "always" : "selection")
-        }
         onReady={(editor) => {
           setInstance(editor);
           const targetId = new URLSearchParams(

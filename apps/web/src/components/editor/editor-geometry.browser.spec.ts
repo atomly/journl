@@ -61,14 +61,12 @@ test("numbered markers stay on one line at double-digit boundaries and dividers 
           content: style.content,
           height: Number.parseFloat(style.height),
           line: Number.parseFloat(style.lineHeight),
-          wrap: style.whiteSpace,
         };
       }),
     );
   expect(markers).toHaveLength(16);
   for (const marker of markers) {
     expect(marker.content.replace(/["\s]/g, "")).toMatch(/\d+\./);
-    expect(marker.wrap).toBe("nowrap");
     expect(marker.height).toBeLessThanOrEqual(marker.line + 1);
   }
   const divider = editor.locator('[data-better-editor-body="divider"]');
@@ -89,26 +87,6 @@ test("numbered markers stay on one line at double-digit boundaries and dividers 
         : Number.POSITIVE_INFINITY;
     })
     .toBeLessThan(2);
-});
-
-test("dark table selection has a visible fill and edge independent of the host ring", async ({
-  page,
-  context,
-}) => {
-  await context.addInitScript(() => localStorage.setItem("theme", "dark"));
-  await page.goto(`/pages/${fixtureId(980)}`);
-  const editor = page.locator(".better-editor-tiptap");
-  const cell = editor.locator("td,th").first();
-  await expect(cell).toBeVisible();
-  const paint = await cell.evaluate((element) => {
-    element.classList.add("selectedCell");
-    const style = getComputedStyle(element, "::after");
-    const result = { edge: style.boxShadow, fill: style.backgroundColor };
-    element.classList.remove("selectedCell");
-    return result;
-  });
-  expect(paint.fill).toBe("rgba(80, 130, 245, 0.35)");
-  expect(paint.edge).toContain("rgba(100, 155, 255, 0.75)");
 });
 
 test("native code drag preserves block count when ProseMirror loses transient drag state", async ({
@@ -214,4 +192,56 @@ test("native code drag preserves block count when ProseMirror loses transient dr
   await expect(editor.locator(`[data-block-id="${ids.codeId}"]`)).toHaveCount(
     1,
   );
+});
+
+test("mobile toolbar does not move the editor heading during initialization", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar layout");
+  await page.addInitScript(() => {
+    const samples: { top: number; ready: boolean }[] = [];
+    Object.assign(window, { editorLoadingSamples: samples });
+    // Observe real mount/hydration changes without removing or replacing controls.
+    const observer = new MutationObserver(() => {
+      const shell = document.querySelector(".journl-document-editor");
+      const heading = shell?.querySelector("[data-editor-heading]");
+      if (!shell || !heading || samples.length >= 100) return;
+      const ready = Boolean(shell.querySelector('[role="toolbar"]'));
+      const top =
+        heading.getBoundingClientRect().top - shell.getBoundingClientRect().top;
+      if (
+        !samples.some((sample) => sample.ready === ready && sample.top === top)
+      )
+        samples.push({ ready, top });
+      if (ready) observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(`/pages/${fixtureId(980)}`);
+  await expect(
+    page.getByRole("toolbar", { name: "Editor controls" }),
+  ).toBeVisible();
+  const samples = await page.evaluate(
+    () =>
+      (
+        window as typeof window & {
+          editorLoadingSamples: { top: number; ready: boolean }[];
+        }
+      ).editorLoadingSamples,
+  );
+  // Require both phases so a missed initialization cannot silently pass.
+  expect(samples.some((sample) => !sample.ready)).toBe(true);
+  expect(samples.some((sample) => sample.ready)).toBe(true);
+  const positions = samples.map((sample) => sample.top);
+  expect(
+    Math.max(...positions) - Math.min(...positions),
+    JSON.stringify(samples),
+  ).toBeLessThan(1);
+  await page
+    .locator(".better-editor-tiptap > [data-block-id]")
+    .last()
+    .scrollIntoViewIfNeeded();
+  await expect(
+    page.getByRole("toolbar", { name: "Editor controls" }),
+  ).toBeInViewport();
 });

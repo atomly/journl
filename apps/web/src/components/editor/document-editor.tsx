@@ -55,8 +55,6 @@ export function ConnectedDocumentEditor(
           session ? <DocumentWritingStatus session={session} /> : undefined
         }
         services={services}
-        toolbarMode={props.toolbarMode ?? "responsive"}
-        toolbarVisibility={props.toolbarVisibility}
         onReady={(editor) => {
           setInstance(editor);
           const targetId = new URLSearchParams(

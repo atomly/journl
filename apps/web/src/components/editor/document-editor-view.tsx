@@ -58,11 +58,8 @@ type DocumentEditorProps = {
   editable?: boolean;
   resetKey?: string | number;
   onReady?: (editor: Editor) => void;
-  toolbar?: React.ReactNode;
   slashMenu?: React.ReactNode;
   slashItems?: SlashItemSource;
-  toolbarMode?: "floating" | "sticky" | "inline" | "responsive";
-  toolbarVisibility?: "always" | "selection";
 };
 export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
   const parent = useContext(ReferenceClientContext);
@@ -81,20 +78,11 @@ function EditorView({
   editable = Boolean(onCommit),
   resetKey,
   onReady,
-  toolbar,
   slashMenu,
   slashItems = defaultSlashItems(),
-  toolbarMode = "floating",
-  toolbarVisibility,
   services,
 }: DocumentEditorProps) {
   const mobile = useIsMobile();
-  const responsiveToolbar = toolbarMode === "responsive";
-  const resolvedToolbarMode = responsiveToolbar
-    ? mobile
-      ? "inline"
-      : "floating"
-    : toolbarMode;
   const references = useContext(ReferenceClientContext);
   const resolveUrl: ReferenceClient["resolveUrl"] =
     references?.resolveUrl ?? (async () => ({ items: [] }));
@@ -128,33 +116,6 @@ function EditorView({
     slashItems: [],
   });
   const handlesVisible = useHandleVisibility(editor);
-  const toolbarContent =
-    editable &&
-    editor &&
-    !error &&
-    (toolbar !== undefined ? (
-      toolbar
-    ) : (
-      <DocumentToolbar
-        services={services}
-        editor={editor}
-        mode={resolvedToolbarMode}
-        visibility={
-          toolbarVisibility ??
-          (responsiveToolbar && mobile ? "always" : "selection")
-        }
-        insertReference={(url, label, display) => {
-          insertTiptapReference(
-            editor.view,
-            url,
-            resolveUrl,
-            label,
-            display,
-            services?.normalizeReferenceUrl,
-          );
-        }}
-      />
-    ));
   return (
     <EditorRoot
       editor={editor}
@@ -173,10 +134,27 @@ function EditorView({
         className="better-editor-tiptap-host"
       />
       {afterContent}
-      {editable && responsiveToolbar && toolbar === undefined ? (
-        <div className="journl-editor-toolbar-row">{toolbarContent}</div>
-      ) : (
-        toolbarContent
+      {editable && (
+        <div className="journl-editor-toolbar-row">
+          {editor && !error && (
+            <DocumentToolbar
+              services={services}
+              editor={editor}
+              mode={mobile ? "inline" : "floating"}
+              visibility={mobile ? "always" : "selection"}
+              insertReference={(url, label, display) => {
+                insertTiptapReference(
+                  editor.view,
+                  url,
+                  resolveUrl,
+                  label,
+                  display,
+                  services?.normalizeReferenceUrl,
+                );
+              }}
+            />
+          )}
+        </div>
       )}
       <ReferenceViews
         maxEmbedDepth={2}

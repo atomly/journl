@@ -20,15 +20,16 @@ export async function AuthView({ pathname }: { pathname: string }) {
   return (
     <>
       <Settings className="z-10 w-full flex-col gap-6" path={pathname} />
-      {pathname === "security" && env.NODE_ENV !== "production" && (
-        <div className="w-full">
-          <PasswordCard
-            hasPassword={accounts.some(
-              (account) => account.providerId === "credential",
-            )}
-          />
-        </div>
-      )}
+      {pathname === "security" &&
+        (env.VERCEL_ENV === "preview" || env.NODE_ENV === "development") && (
+          <div className="w-full">
+            <PasswordCard
+              hasPassword={accounts.some(
+                (account) => account.providerId === "credential",
+              )}
+            />
+          </div>
+        )}
     </>
   );
 }

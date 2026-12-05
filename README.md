@@ -171,6 +171,17 @@ loading a newer saved version, with read-only viewing/copying and complete JSON
 backup downloads. These copies live in the current tab, not durable browser
 storage; importing backup files is not yet supported.
 
+In development, add `?collaboration=1` to the URL of a disposable page and
+choose **Enable collaboration**. Open the same page in two tabs. Use **Run
+scripted agent** to rewrite its first paragraph and **Undo agent edit** to
+reverse the rewrite. You can also ask Journl chat to edit the whole saved page
+when your instance has a model provider configured. Clear any selection before
+sending the request. The server saves block rows and Yjs state together, and
+the browser receives the committed change through the session.
+A stale tab checks for updates before it enables editing again. Use a local
+database with the current Drizzle schema. Run the focused browser test with
+`mise exec -- pnpm --filter @acme/web test:browser src/components/editor/page-collaboration.browser.spec.ts`.
+
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.
 

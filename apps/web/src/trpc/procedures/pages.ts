@@ -568,6 +568,7 @@ export const pagesRouter = {
     .input(
       z.object({
         expected_updated_at: z.string(),
+        expectedTitle: z.string().optional(),
         id: z.uuid(),
         title: z.string().max(255),
       }),
@@ -584,7 +585,11 @@ export const pagesRouter = {
           .for("update");
         if (!current)
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
-        if (current.updated_at !== input.expected_updated_at)
+        if (
+          current.collaboration_enabled && input.expectedTitle !== undefined
+            ? current.title !== input.expectedTitle
+            : current.updated_at !== input.expected_updated_at
+        )
           throw new TRPCError({
             code: "CONFLICT",
             message: "This page changed elsewhere. Your title has been kept.",

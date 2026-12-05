@@ -117,11 +117,13 @@ function tableDropTarget(
 /** One controller per editor. ProseMirror owns table data and selection;
  * Floating UI owns geometry/observers; this layer owns hover/menu gestures. */
 export function TiptapTableHandles({
+  dragToExtend = true,
   editor,
   visible,
   renderMenu,
   renderHandle,
 }: {
+  dragToExtend?: boolean;
   editor: Editor;
   visible: boolean;
   renderMenu: (target: {
@@ -401,6 +403,7 @@ export function TiptapTableHandles({
       {(["row", "column"] as const).map((axis) => (
         <TableExtendRail
           key={axis}
+          dragToExtend={dragToExtend}
           editor={editor}
           active={active}
           axis={axis}
@@ -635,6 +638,7 @@ function TableAxisHandle({
 }
 
 function TableExtendRail({
+  dragToExtend,
   editor,
   active,
   axis,
@@ -642,6 +646,7 @@ function TableExtendRail({
   onExtending,
   extending,
 }: {
+  dragToExtend: boolean;
   editor: Editor;
   active: ActiveTable;
   axis: TableAxis;
@@ -732,7 +737,7 @@ function TableExtendRail({
           visibility: isPositioned && show && !clipped ? undefined : "hidden",
         }}
         onPointerDown={(event) => {
-          if (event.button !== 0 || !editor.isEditable) return;
+          if (!dragToExtend || event.button !== 0 || !editor.isEditable) return;
           const current = gesture.current;
           if (!event.isPrimary || current) {
             event.preventDefault();
@@ -819,7 +824,7 @@ function TableExtendRail({
         }}
         onClick={(event) => {
           if (!editor.isEditable) return;
-          if (!isPointerClick(event)) {
+          if (!dragToExtend || !isPointerClick(event)) {
             const context = tableContext(editor.state, active.id);
             if (context) {
               const count =

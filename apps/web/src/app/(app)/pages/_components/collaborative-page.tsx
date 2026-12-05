@@ -2,6 +2,7 @@
 
 import type { Page } from "@acme/db/schema";
 import { useMemo } from "react";
+import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
 import { PageEditorDraftContext } from "~/components/editor/page-drafts-provider";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
@@ -14,16 +15,22 @@ import {
 function SharedEditor({
   children,
   shared,
+  pageId,
+  writer,
   editable,
 }: {
   children: React.ReactNode;
   shared: SharedDocument;
+  pageId: string;
+  writer: CollaborativeEditSession;
   editable: boolean;
 }) {
   const extensions = useMemo(() => [shared.extension], [shared]);
   return (
     <div data-page-writing-canvas="">
       <ConnectedDocumentEditor
+        agentEditorId={`page:${pageId}`}
+        collaborativeWriter={writer}
         editable={editable}
         extensions={extensions}
         initialBlocks={undefined}
@@ -56,8 +63,9 @@ export function CollaborativePage({
     status,
     unreadableDraft,
     titleDraft,
+    writer,
   } = useCollaborativePage({ page });
-  const { title } = page;
+  const { id: pageId, title } = page;
   const statusText = {
     conflict: "Editing paused. Your draft is available to download.",
     connecting: "Syncing…",
@@ -115,6 +123,8 @@ export function CollaborativePage({
           {shared && (
             <SharedEditor
               key={generation}
+              pageId={pageId}
+              writer={writer}
               shared={shared}
               editable={status === "ready"}
             >

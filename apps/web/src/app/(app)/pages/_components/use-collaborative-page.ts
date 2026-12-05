@@ -7,7 +7,7 @@ import {
 import { createEditorId } from "@acme/better-editor/engine/id";
 import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   collaborationProtocol,
   scriptedAgentRewrite,
@@ -49,13 +49,7 @@ const retainedDrafts = new Map<string, string>();
 
 type Status = "connecting" | "ready" | "offline" | "conflict" | "reload";
 
-export function useCollaborativePage({
-  autoEnable,
-  page,
-}: {
-  autoEnable: boolean;
-  page: Page;
-}) {
+export function useCollaborativePage({ page }: { page: Page }) {
   const pageId = page.id;
   const title = page.title;
   const api = useTRPCClient().pageCollaboration;
@@ -482,8 +476,7 @@ export function useCollaborativePage({
     restart((value) => value + 1);
   }
 
-  const enable = useCallback(async () => {
-    setNotice("");
+  async function enable() {
     setBusy(true);
     try {
       await api.enable.mutate({ pageId, protocol });
@@ -493,14 +486,7 @@ export function useCollaborativePage({
     } finally {
       setBusy(false);
     }
-  }, [api, pageId]);
-
-  const autoEnableStarted = useRef(false);
-  useEffect(() => {
-    if (!autoEnable || active || autoEnableStarted.current) return;
-    autoEnableStarted.current = true;
-    void enable();
-  }, [active, autoEnable, enable]);
+  }
 
   return {
     active,

@@ -23,16 +23,13 @@ export default async function Page({
   }
 
   const { collaboration } = await searchParams;
-  const autoEnable = env.VERCEL_ENV === "preview";
   if (
-    autoEnable ||
     page.collaboration_enabled ||
     (canEnablePageCollaboration() && collaboration === "1")
   ) {
     return (
       <PageShell page={{ id }}>
         <DynamicCollaborativePage
-          autoEnable={autoEnable}
           key={id}
           page={page}
           scriptedAgentEnabled={env.NODE_ENV !== "production"}

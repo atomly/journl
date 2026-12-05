@@ -36,11 +36,9 @@ function SharedEditor({
 }
 
 export function CollaborativePage({
-  autoEnable,
   page,
   scriptedAgentEnabled,
 }: {
-  autoEnable: boolean;
   page: Page;
   scriptedAgentEnabled: boolean;
 }) {
@@ -58,7 +56,7 @@ export function CollaborativePage({
     status,
     unreadableDraft,
     titleDraft,
-  } = useCollaborativePage({ autoEnable, page });
+  } = useCollaborativePage({ page });
   const { title } = page;
   const statusText = {
     conflict: "Editing paused. Your draft is available to download.",
@@ -132,17 +130,6 @@ export function CollaborativePage({
             </SharedEditor>
           )}
         </>
-      ) : autoEnable ? (
-        notice ? (
-          <>
-            <p role="alert">{notice}</p>
-            <button type="button" onClick={() => void enable()}>
-              Retry collaboration
-            </button>
-          </>
-        ) : (
-          <p role="status">Syncing…</p>
-        )
       ) : (
         <>
           <p>

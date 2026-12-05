@@ -8,7 +8,11 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { DraftActivity, type TrackedDraft } from "./draft-activity";
+import {
+  DraftActivity,
+  type SharedDraftStatus,
+  type TrackedDraft,
+} from "./draft-activity";
 import { useDraftSession } from "./draft-sessions-provider";
 
 const Context = createContext<DraftActivity | null>(null);
@@ -44,5 +48,16 @@ export function useTrackedDrafts() {
     activity?.subscribe ?? subscribeEmpty,
     activity?.getSnapshot ?? getEmpty,
     getEmpty,
+  );
+}
+
+const noShared: SharedDraftStatus[] = [];
+const getNoShared = () => noShared;
+export function useSharedDraftStatuses() {
+  const activity = useDraftActivity();
+  return useSyncExternalStore(
+    activity?.subscribe ?? subscribeEmpty,
+    activity?.getSharedSnapshot ?? getNoShared,
+    getNoShared,
   );
 }

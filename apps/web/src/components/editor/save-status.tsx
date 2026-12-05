@@ -19,7 +19,10 @@ import Link from "next/link";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DraftRecoveryCopy } from "./document-draft";
-import { useTrackedDrafts } from "./draft-activity-provider";
+import {
+  useSharedDraftStatuses,
+  useTrackedDrafts,
+} from "./draft-activity-provider";
 import {
   DraftRecoveryActions,
   downloadRichDraft,
@@ -118,6 +121,7 @@ function KeptCopy({
 /** Quiet header status; failures stay visible in a separate persistent notice. */
 export function SaveStatus() {
   const entries = useTrackedDrafts();
+  const shared = useSharedDraftStatuses();
   const viewportInset = useVisibleViewportInset();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -136,7 +140,12 @@ export function SaveStatus() {
   const errors = entries.filter(({ draft }) =>
     Boolean(draft.getSnapshot().error),
   );
-  const saving = entries.some(({ draft }) => draft.getSnapshot().isDirty);
+  const sharedPaused = shared.some((entry) =>
+    ["offline", "conflict", "reload"].includes(entry.status),
+  );
+  const saving =
+    entries.some(({ draft }) => draft.getSnapshot().isDirty) ||
+    shared.some((entry) => entry.busy || entry.status === "connecting");
   const offlinePending = !online && saving;
   const copies = entries.reduce(
     (count, { draft }) => count + draft.getSnapshot().recoveryCopies.length,
@@ -148,13 +157,15 @@ export function SaveStatus() {
       ? errors.length === 1
         ? "Couldn’t save"
         : `${errors.length} drafts couldn’t save`
-      : saving
-        ? "Saving…"
-        : copies
-          ? `${copies} kept ${copies === 1 ? "draft" : "drafts"} in this tab`
-          : entries.length
-            ? "Saved"
-            : "Autosave on";
+      : sharedPaused
+        ? "Collaboration paused"
+        : saving
+          ? "Saving…"
+          : copies
+            ? `${copies} kept ${copies === 1 ? "draft" : "drafts"} in this tab`
+            : entries.length || shared.length
+              ? "Saved"
+              : "Autosave on";
   const visibleEntries = entries.filter(({ draft }) => {
     const snapshot = draft.getSnapshot();
     return snapshot.error || snapshot.isDirty || snapshot.recoveryCopies.length;
@@ -210,13 +221,34 @@ export function SaveStatus() {
               Drafts stay in this tab. Download before refreshing or closing.
             </DialogDescription>
           </DialogHeader>
-          {!visibleEntries.length && (
+          {!visibleEntries.length && !shared.length && (
             <p>
               {saving
                 ? "Your changes are being saved."
                 : "All changes are saved."}
             </p>
           )}
+          {shared.map((entry) => (
+            <section key={entry.id} className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-medium">{entry.title}</h3>
+              <p>
+                {entry.status === "ready"
+                  ? entry.busy
+                    ? "Saving…"
+                    : "Saved"
+                  : entry.status === "connecting"
+                    ? "Syncing…"
+                    : "Editing paused. Open the page to recover your draft."}
+              </p>
+              <Link
+                className="underline underline-offset-4"
+                href={entry.href}
+                onClick={() => setOpen(false)}
+              >
+                Open document
+              </Link>
+            </section>
+          ))}
           {visibleEntries.map(({ key, label, href, draft }) => {
             const snapshot = draft.getSnapshot();
             return (

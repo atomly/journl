@@ -1,0 +1,477 @@
+"use client";
+
+import {
+  createCollaborativeDocument,
+  mergeCollaborationUpdates,
+} from "@acme/better-editor/engine/collaboration";
+import { createEditorId } from "@acme/better-editor/engine/id";
+import type { Page } from "@acme/db/schema";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import {
+  collaborationProtocol,
+  scriptedAgentRewrite,
+} from "~/components/editor/collaboration-protocol";
+import { useTRPC, useTRPCClient } from "~/trpc/react";
+
+export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
+const pollMs = 1250;
+const protocol = collaborationProtocol;
+
+type Commit = {
+  id: string;
+  action:
+    | { kind: "human"; base: number; update: string }
+    | { kind: "agent"; target: string; expected: string }
+    | { kind: "undo"; commitId: string };
+};
+
+function errorCode(error: unknown) {
+  if (typeof error !== "object" || !error || !("data" in error))
+    return undefined;
+  return (error.data as { code?: string } | undefined)?.code;
+}
+
+function encode(bytes: Uint8Array) {
+  let string = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    string += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(string);
+}
+
+function decode(value: string) {
+  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+}
+
+const retainedDrafts = new Map<string, string>();
+
+type Status = "connecting" | "ready" | "offline" | "conflict" | "reload";
+
+export function useCollaborativePage({ page }: { page: Page }) {
+  const pageId = page.id;
+  const api = useTRPCClient().pageCollaboration;
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [active, setActive] = useState(page.collaboration_enabled);
+  const [acceptedRevision, setAcceptedRevision] = useState<number>();
+  useEffect(() => {
+    if (acceptedRevision === undefined) return;
+    for (const queryKey of [
+      trpc.references.getPreviews.queryKey(),
+      trpc.references.getEmbedContent.queryKey(),
+      trpc.references.listBacklinks.queryKey(),
+      trpc.references.listOccurrences.queryKey(),
+      trpc.references.queryNeighbors.queryKey(),
+      trpc.references.getGraph.infiniteQueryKey(),
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+  }, [acceptedRevision, queryClient, trpc]);
+  const [shared, setShared] = useState<SharedDocument>();
+  const [status, setStatus] = useState<Status>("connecting");
+  const [notice, setNotice] = useState("");
+  const [unreadableDraft, setUnreadableDraft] = useState<string>();
+  const [proposal, setProposal] = useState<string>();
+  const [lastAgent, setLastAgent] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [generation, restart] = useState(0);
+  const controls = useRef<{
+    runAgent: (undo?: string) => void;
+    download: () => boolean;
+    discardDownloadedDraft: () => void;
+  } | null>(null);
+  const storageKey = `journl-collaboration-draft:${pageId}`;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reopening starts a new session with the saved document.
+  useEffect(() => {
+    if (!active) return;
+    const input = { pageId, protocol };
+    let raw = retainedDrafts.get(storageKey);
+    let recovered:
+      | {
+          pending?: Commit;
+          buffered?: { base: number; update: string };
+          snapshot: string;
+          revision: number;
+        }
+      | undefined;
+    let doc: SharedDocument;
+    let buffered: Uint8Array[];
+    try {
+      if (!raw) {
+        try {
+          raw = sessionStorage.getItem(storageKey) ?? undefined;
+        } catch {
+          /* Storage can be unavailable. */
+        }
+      }
+      recovered = raw ? JSON.parse(raw) : undefined;
+      if (
+        raw &&
+        (typeof recovered?.snapshot !== "string" ||
+          typeof recovered.revision !== "number")
+      )
+        throw new Error("Invalid shared draft");
+      buffered = recovered?.buffered ? [decode(recovered.buffered.update)] : [];
+      doc = createCollaborativeDocument(
+        recovered ? { update: decode(recovered.snapshot) } : undefined,
+      );
+    } catch {
+      setStatus("conflict");
+      setUnreadableDraft(raw);
+      setNotice(
+        "This editor cannot open the saved draft. Download the original before reopening the saved page.",
+      );
+      return;
+    }
+    let revision = recovered?.revision ?? -1;
+    let inflight = recovered?.pending;
+    let base = recovered?.buffered?.base ?? revision;
+    let flight: Promise<void> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+    let blocked = false;
+    let waitingForSync = true;
+    let syncGeneration = 0;
+    let lastChecked = 0;
+    let retryDelay = pollMs;
+    let discarded = false;
+    let visibleSinceSync = !document.hidden;
+
+    function saveDraft() {
+      if (discarded || disposed) return;
+      try {
+        if (!inflight && !buffered.length) {
+          retainedDrafts.delete(storageKey);
+          sessionStorage.removeItem(storageKey);
+          return;
+        }
+        const draft = JSON.stringify({
+          buffered: buffered.length
+            ? { base, update: encode(mergeCollaborationUpdates(buffered)) }
+            : undefined,
+          pending: inflight,
+          revision,
+          snapshot: encode(doc.snapshot()),
+        });
+        retainedDrafts.set(storageKey, draft);
+        sessionStorage.setItem(storageKey, draft);
+      } catch {
+        if (!disposed)
+          setNotice(
+            "Browser storage is unavailable. Download a copy before leaving.",
+          );
+      }
+    }
+
+    function publishReady() {
+      setShared(doc);
+      setStatus("ready");
+    }
+
+    function sync(lock = false) {
+      if (disposed || blocked || document.hidden) return;
+      if (lock) {
+        if (!waitingForSync) syncGeneration++;
+        waitingForSync = true;
+        setStatus("connecting");
+      }
+      if (flight) return;
+      clearTimeout(timer);
+      const checkGeneration = syncGeneration;
+      flight = (async () => {
+        if (!inflight && buffered.length) {
+          inflight = {
+            action: {
+              base,
+              kind: "human",
+              update: encode(mergeCollaborationUpdates(buffered)),
+            },
+            id: createEditorId(),
+          };
+          buffered = [];
+          saveDraft();
+        }
+        if (inflight) {
+          const sent = inflight;
+          try {
+            const accepted = await api.commit.mutate({ ...input, ...sent });
+            if (
+              buffered.length &&
+              sent.action.kind === "human" &&
+              base === sent.action.base &&
+              accepted.revision === base + 1
+            ) {
+              // The next batch already includes the effect of our own first edit.
+              base = accepted.revision;
+            }
+          } catch (error) {
+            if (errorCode(error) !== "CONFLICT" || sent.action.kind === "human")
+              throw error;
+            if (!disposed) {
+              setNotice(
+                error instanceof Error
+                  ? error.message
+                  : "The paragraph changed.",
+              );
+              if (sent.action.kind === "agent")
+                setProposal(scriptedAgentRewrite);
+            }
+            inflight = undefined;
+            saveDraft();
+          }
+          if (inflight) {
+            if (!disposed && sent.action.kind === "agent")
+              setLastAgent(sent.id);
+            if (!disposed && sent.action.kind === "undo")
+              setLastAgent(undefined);
+            inflight = undefined;
+            saveDraft();
+          }
+        }
+        if (disposed || buffered.length) return;
+        const result = await api.sync.query({
+          ...input,
+          revision,
+          ...(revision >= 0 ? { vector: encode(doc.stateVector()) } : {}),
+        });
+        if (disposed || buffered.length) return;
+        if (result.update) doc.applyUpdate(decode(result.update));
+        if (result.revision !== revision) {
+          if (revision >= 0) setAcceptedRevision(result.revision);
+        }
+        revision = result.revision;
+        if (checkGeneration !== syncGeneration || document.hidden) return;
+        lastChecked = Date.now();
+        retryDelay = pollMs;
+        waitingForSync = false;
+        visibleSinceSync = !document.hidden;
+        publishReady();
+      })()
+        .catch((error: unknown) => {
+          if (disposed) return;
+          const code = errorCode(error);
+          blocked =
+            code === "CONFLICT" ||
+            code === "PRECONDITION_FAILED" ||
+            code === "BAD_REQUEST" ||
+            code === "UNAUTHORIZED" ||
+            code === "NOT_FOUND" ||
+            code === "FORBIDDEN" ||
+            code === "PAYLOAD_TOO_LARGE";
+          waitingForSync = true;
+          if (!blocked) retryDelay = Math.min(retryDelay * 2, 15_000);
+          setStatus(
+            code === "PRECONDITION_FAILED"
+              ? "reload"
+              : blocked
+                ? "conflict"
+                : "offline",
+          );
+          setShared((value) => value ?? (revision >= 0 ? doc : undefined));
+          saveDraft();
+        })
+        .finally(() => {
+          flight = undefined;
+          if (disposed) {
+            doc.destroy();
+            return;
+          }
+          setBusy(Boolean(inflight || buffered.length));
+          if (!blocked)
+            timer = setTimeout(
+              () => sync(),
+              checkGeneration !== syncGeneration
+                ? 0
+                : waitingForSync
+                  ? retryDelay
+                  : buffered.length
+                    ? 100
+                    : pollMs,
+            );
+        });
+    }
+
+    const unsubscribe = doc.subscribeLocal((update) => {
+      if (!buffered.length) base = revision;
+      buffered.push(update);
+      setBusy(true);
+      saveDraft();
+      if (!flight) {
+        clearTimeout(timer);
+        timer = setTimeout(() => sync(), 100);
+      }
+    });
+    const resumed = () => {
+      if (document.hidden) {
+        if (visibleSinceSync) syncGeneration++;
+        visibleSinceSync = false;
+        saveDraft();
+      } else if (
+        !visibleSinceSync ||
+        waitingForSync ||
+        Date.now() - lastChecked > pollMs * 2
+      ) {
+        sync(true);
+      }
+    };
+    const online = () => sync(true);
+    const offline = () => {
+      waitingForSync = true;
+      setStatus("offline");
+      syncGeneration++;
+      saveDraft();
+    };
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!buffered.length && !inflight) return;
+      saveDraft();
+      event.preventDefault();
+    };
+    controls.current = {
+      discardDownloadedDraft() {
+        // Keep a separate copy before resetting the live draft.
+        const draft = retainedDrafts.get(storageKey);
+        if (draft) {
+          retainedDrafts.set(`${storageKey}:recovery`, draft);
+          try {
+            sessionStorage.setItem(`${storageKey}:recovery`, draft);
+          } catch {
+            /* Keep the copy in this tab. */
+          }
+        }
+        discarded = true;
+        retainedDrafts.delete(storageKey);
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {
+          /* Storage can be unavailable. */
+        }
+      },
+      download() {
+        if (revision < 0) return false;
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(doc.blocks(), null, 2)], {
+            type: "application/json",
+          }),
+        );
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "journl-collaboration-draft.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return true;
+      },
+      runAgent(undo) {
+        if (inflight || buffered.length || waitingForSync || blocked) return;
+        const target = doc.blocks().find((block) => block.type === "paragraph");
+        if (!target && !undo) {
+          setNotice("Add a paragraph before running the agent.");
+          return;
+        }
+        const action: Commit["action"] | undefined = undo
+          ? { commitId: undo, kind: "undo" }
+          : target && {
+              expected: JSON.stringify(target),
+              kind: "agent",
+              target: target.id,
+            };
+        if (!action) return;
+        setNotice("");
+        setProposal(undefined);
+        setBusy(true);
+        inflight = { action, id: createEditorId() };
+        saveDraft();
+        sync();
+      },
+    };
+    document.addEventListener("visibilitychange", resumed);
+    window.addEventListener("focus", resumed);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    window.addEventListener("pagehide", saveDraft);
+    window.addEventListener("beforeunload", beforeUnload);
+    setBusy(Boolean(inflight || buffered.length));
+    sync();
+    return () => {
+      saveDraft();
+      disposed = true;
+      clearTimeout(timer);
+      unsubscribe();
+      document.removeEventListener("visibilitychange", resumed);
+      window.removeEventListener("focus", resumed);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("pagehide", saveDraft);
+      window.removeEventListener("beforeunload", beforeUnload);
+      controls.current = null;
+      if (!flight) doc.destroy();
+    };
+  }, [active, api, generation, pageId, storageKey]);
+
+  function reopen() {
+    if (unreadableDraft) {
+      downloadDraft(
+        unreadableDraft,
+        "journl-unreadable-collaboration-draft.json",
+      );
+      const recoveryKey = `${storageKey}:recovery:${createEditorId()}`;
+      retainedDrafts.set(recoveryKey, unreadableDraft);
+      retainedDrafts.delete(storageKey);
+      try {
+        sessionStorage.setItem(recoveryKey, unreadableDraft);
+      } catch {
+        // The downloaded and in-memory copies are still available.
+      }
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // Browser storage can be unavailable.
+      }
+      setUnreadableDraft(undefined);
+    } else {
+      if (!controls.current?.download()) return;
+      controls.current.discardDownloadedDraft();
+    }
+    setShared(undefined);
+    setStatus("connecting");
+    setNotice("");
+    restart((value) => value + 1);
+  }
+
+  async function enable() {
+    setBusy(true);
+    try {
+      await api.enable.mutate({ pageId, protocol });
+      setActive(true);
+    } catch {
+      setNotice("Could not enable collaboration for this page.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    active,
+    busy,
+    controls,
+    enable,
+    generation,
+    lastAgent,
+    notice,
+    proposal,
+    reopen,
+    shared,
+    status,
+    unreadableDraft,
+  };
+}
+
+function downloadDraft(value: string, name: string) {
+  const url = URL.createObjectURL(
+    new Blob([value], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

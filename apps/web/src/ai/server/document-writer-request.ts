@@ -10,6 +10,13 @@ import {
 const requestSchema = z
   .strictObject({
     blocks: z.array(zDocumentBlock),
+    collaboration: z
+      .strictObject({
+        protocol: z.number().int(),
+        revision: z.number().int().nonnegative(),
+        runId: z.uuid(),
+      })
+      .optional(),
     conversation: z
       .array(
         z.strictObject({
@@ -33,7 +40,14 @@ const requestSchema = z
         : z.iso.date().safeParse(target.slice("journal-entry:".length)).success,
     ),
   })
-  .refine(({ scope, blocks }) => scope !== "inline" || blocks.length === 1);
+  .refine(({ scope, blocks }) => scope !== "inline" || blocks.length === 1)
+  .refine(
+    ({ blocks, collaboration, scope, targetEditor }) =>
+      !collaboration ||
+      (scope === "document" &&
+        targetEditor.startsWith("page:") &&
+        blocks.length === 0),
+  );
 
 export type DocumentWriterRequest = z.infer<typeof requestSchema>;
 

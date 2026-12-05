@@ -280,3 +280,152 @@ test("two different users converge after concurrent text and paragraph inserts",
     await other.close();
   }
 });
+
+test("lost acknowledgments, offline edits, and overlapping rewrites preserve writing", async ({
+  browser,
+  page,
+}, info) => {
+  const guestContext = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+  });
+  try {
+    const guest = await guestContext.newPage();
+    const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+      .origin;
+    for (const [tab, email] of [
+      [page, browserFixture.email],
+      [guest, browserFixture.otherEmail],
+    ] as const) {
+      const signedIn = await tab.request.post("/api/auth/sign-in/email", {
+        data: { email, password: browserFixture.password },
+        headers: { Origin: origin },
+      });
+      expect(signedIn.ok(), await signedIn.text()).toBe(true);
+    }
+    const created = await page.request.post("/api/trpc/pages.create", {
+      data: { json: { title: "Collaboration recovery" } },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const {
+      result: {
+        data: {
+          json: { id },
+        },
+      },
+    } = await created.json();
+    const path = `/pages/${id}`;
+
+    await page.goto(path);
+    await page.getByRole("button", { name: "Enable collaboration" }).click();
+    await page.getByText("Manage edit access").click();
+    await page
+      .getByRole("textbox", { name: "Journl email" })
+      .fill(browserFixture.otherEmail);
+    await page.getByRole("button", { name: "Grant access" }).click();
+    await expect(
+      page.getByText("Edit access granted.", { exact: false }),
+    ).toBeVisible();
+    await guest.goto(path);
+
+    const ownerBody = page
+      .getByRole("textbox", { name: "Document editor" })
+      .or(page.getByRole("document", { name: "Document content" }));
+    const guestBody = guest.getByRole("textbox", { name: "Document editor" });
+    const live = page.getByRole("status").filter({ hasText: /^Live$/ });
+    const offline = page
+      .getByRole("status")
+      .filter({ hasText: /^Offline\. Edits are paused\.$/ });
+    await expect(live).toBeVisible();
+    await expect(
+      guest.getByRole("status").filter({ hasText: /^Live$/ }),
+    ).toBeVisible();
+    const commitIds: string[] = [];
+    let disconnected = false;
+    let syncDisconnected = false;
+    await page.route(
+      "**/api/trpc/pageCollaboration.commit?*",
+      async (route) => {
+        if (disconnected) {
+          await route.abort();
+          return;
+        }
+        const request = route.request().postDataJSON();
+        commitIds.push(request["0"].json.id);
+        if (commitIds.length === 1) {
+          const accepted = await route.fetch();
+          expect(accepted.ok(), await accepted.text()).toBe(true);
+          await route.abort();
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await page.route("**/api/trpc/pageCollaboration.sync?*", (route) =>
+      syncDisconnected ? route.abort() : route.continue(),
+    );
+
+    await ownerBody.focus();
+    await page.keyboard.insertText("Saved once");
+    await expect.poll(() => commitIds.length).toBeGreaterThanOrEqual(2);
+    expect(commitIds[0]).toBe(commitIds[1]);
+    await expect(ownerBody).toHaveText("Saved once");
+    await expect(guestBody).toHaveText("Saved once");
+    await expect(live).toBeVisible();
+
+    async function placeCaret(paragraph: ReturnType<typeof ownerBody.locator>) {
+      await paragraph.click();
+      await paragraph.evaluate((element) => {
+        window.getSelection()?.collapse(element, element.childNodes.length);
+      });
+    }
+    async function queueOfflineEdit(text: string) {
+      await placeCaret(ownerBody.locator("p"));
+      disconnected = true;
+      await page.keyboard.insertText(text);
+      syncDisconnected = true;
+      await expect(ownerBody).toContainText(text.trim());
+      await expect(offline).toBeVisible();
+    }
+    async function reconnect() {
+      disconnected = false;
+      syncDisconnected = false;
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    }
+
+    await queueOfflineEdit(" offline writing");
+    await expect(offline).toBeVisible();
+    await expect(ownerBody).toHaveAttribute("contenteditable", "false");
+    await placeCaret(guestBody.locator("p"));
+    await guest.keyboard.insertText(" guest writing");
+    await expect(
+      guest.getByRole("button", { name: "Run scripted agent" }),
+    ).toBeEnabled();
+    await reconnect();
+    await expect(live).toBeVisible();
+    for (const body of [ownerBody, guestBody]) {
+      await expect(body).toContainText("offline writing");
+      await expect(body).toContainText("guest writing");
+    }
+    expect(await ownerBody.innerText()).toBe(await guestBody.innerText());
+
+    await queueOfflineEdit(" keep this draft");
+    await guest.getByRole("button", { name: "Run scripted agent" }).click();
+    await expect(guestBody).toHaveText("Rewritten by the scripted agent.");
+    await reconnect();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "An agent changed text" }),
+    ).toBeVisible();
+    await expect(ownerBody).toContainText("keep this draft");
+    const download = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "Download draft and reopen saved version" })
+      .click();
+    expect((await download).suggestedFilename()).toBe(
+      "journl-collaboration-draft.json",
+    );
+    await expect(live).toBeVisible();
+    await expect(ownerBody).toHaveText("Rewritten by the scripted agent.");
+  } finally {
+    await guestContext.close();
+  }
+});

@@ -8,7 +8,7 @@ import {
   updateNode,
   updatePageTitleInNestedPages,
 } from "~/trpc/cache/tree-cache";
-import { useTRPC } from "~/trpc/react";
+import { useTRPC, useTRPCClient } from "~/trpc/react";
 import { DocumentDraft, type DraftInitial } from "./document-draft";
 import { useDraftActivity } from "./draft-activity-provider";
 
@@ -26,6 +26,7 @@ export function PageDraftsProvider({
   const [local] = useState(() => new Map<string, PageDraft>());
   const drafts = useDraftSession()?.pages ?? local;
   const trpc = useTRPC();
+  const api = useTRPCClient();
   const queryClient = useQueryClient();
   const { mutateAsync } = useMutation(
     trpc.pages.saveTransactions.mutationOptions(),
@@ -47,6 +48,23 @@ export function PageDraftsProvider({
           new DocumentDraft<Page>(
             initial,
             async (input) => {
+              if (page.collaboration_enabled) {
+                if (
+                  input.transactions.length ||
+                  input.title === undefined ||
+                  input.expectedTitle === undefined
+                )
+                  throw new Error(
+                    "Collaborative page title saves cannot change the body.",
+                  );
+                return api.pages.updateTitle.mutate({
+                  expected_updated_at:
+                    input.expected_updated_at ?? page.updated_at,
+                  expectedTitle: input.expectedTitle,
+                  id: page.id,
+                  title: input.title,
+                });
+              }
               const result = await mutateAsync({
                 document_id: page.document_id,
                 expected_updated_at: input.expected_updated_at,
@@ -68,7 +86,9 @@ export function PageDraftsProvider({
                 throw new Error(
                   "This page was deleted. Download your draft to keep it.",
                 );
-              return saved;
+              return page.collaboration_enabled
+                ? { ...saved, blocks: undefined }
+                : saved;
             },
             (saved) => {
               queryClient.setQueryData(
@@ -77,7 +97,9 @@ export function PageDraftsProvider({
                   old
                     ? {
                         ...old,
-                        blocks: saved.blocks,
+                        ...(page.collaboration_enabled
+                          ? {}
+                          : { blocks: saved.blocks }),
                         title: saved.title,
                         updated_at: saved.updated_at,
                       }
@@ -118,6 +140,7 @@ export function PageDraftsProvider({
               ])
                 void queryClient.invalidateQueries({ queryKey });
             },
+            page.collaboration_enabled,
           ),
         drafts,
       }}
@@ -131,15 +154,16 @@ export function usePageDraft(page: Page, initial: DraftInitial) {
   const context = useContext(Context);
   const activity = useDraftActivity();
   if (!context) throw new Error("Page editors require PageDraftsProvider");
+  const key = page.collaboration_enabled ? `page-title:${page.id}` : page.id;
   const [draft] = useState(() => {
-    const retained = context.drafts.get(page.id);
+    const retained = context.drafts.get(key);
     if (retained && !retained.canUseServerSnapshot(initial)) return retained;
     return context.create(page, initial);
   });
   return {
     draft,
     retainDraft: () => {
-      context.drafts.set(page.id, draft);
+      context.drafts.set(key, draft);
       activity?.register({
         draft,
         href: `/pages/${page.id}`,
@@ -159,11 +183,12 @@ export function usePageEditorDraft() {
   return {
     draft,
     retainDraft: (id: string) => {
-      context?.drafts.set(id, draft);
+      const key = draft.titleOnly ? `page-title:${id}` : id;
+      context?.drafts.set(key, draft);
       activity?.register({
         draft,
         href: `/pages/${id}`,
-        key: `page:${id}`,
+        key: draft.titleOnly ? key : `page:${id}`,
         label: draft.getSnapshot().title || "Untitled page",
       });
     },

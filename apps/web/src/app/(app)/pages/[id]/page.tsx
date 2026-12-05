@@ -1,14 +1,18 @@
 import { notFound } from "next/navigation";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
+import { env } from "~/env";
 import { api } from "~/trpc/server";
+import { DynamicCollaborativePage } from "../_components/collaborative-page.dynamic";
 import { DynamicPageEditor } from "../_components/page-editor.dynamic";
 import { PageShell } from "../_components/page-shell";
 import { PageTitleTextarea } from "../_components/page-title-textarea";
 
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ collaboration?: string }>;
 }) {
   const { id } = await params;
 
@@ -16,6 +20,22 @@ export default async function Page({
 
   if (!page) {
     notFound();
+  }
+
+  const { collaboration } = await searchParams;
+  if (
+    page.collaboration_enabled ||
+    (env.NODE_ENV !== "production" && collaboration === "1")
+  ) {
+    return (
+      <PageShell page={{ id }}>
+        <DynamicCollaborativePage
+          key={id}
+          page={page}
+          scriptedAgentEnabled={env.NODE_ENV !== "production"}
+        />
+      </PageShell>
+    );
   }
 
   const { blocks, ...pageDetails } = page;

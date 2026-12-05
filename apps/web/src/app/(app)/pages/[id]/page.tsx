@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getSession } from "~/auth/server";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { canEnablePageCollaboration, env } from "~/env";
 import { api } from "~/trpc/server";
@@ -28,9 +29,11 @@ export default async function Page({
     page.collaboration_enabled ||
     (canEnablePageCollaboration() && collaboration === "1")
   ) {
+    const session = await getSession();
     return (
       <PageShell page={{ id }}>
         <DynamicCollaborativePage
+          canManageAccess={session?.user.id === page.user_id}
           key={id}
           page={page}
           scriptedAgentEnabled={env.NODE_ENV !== "production"}

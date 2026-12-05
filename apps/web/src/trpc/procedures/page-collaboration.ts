@@ -6,6 +6,8 @@ import {
   Page,
   PageCollaboration,
   PageCollaborationCommit,
+  PageCollaborator,
+  user,
 } from "@acme/db/schema";
 import {
   applyDocumentOperations,
@@ -26,6 +28,7 @@ import { documentSaveTransactions } from "~/components/editor/document-save-adap
 import { env } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
+import { editablePage } from "../shared/page-access";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 const pageInput = z.object({ pageId: z.uuid(), protocol: z.number().int() });
@@ -76,13 +79,22 @@ async function load(state: string) {
 
 const encode = (update: Uint8Array) => Buffer.from(update).toString("base64");
 
-async function lockPage(db: TRPCContext["db"], pageId: string, userId: string) {
-  await lockExploreOwner(db, userId);
-  const [page] = await db
-    .select()
+async function lockPage(
+  db: TRPCContext["db"],
+  pageId: string,
+  userId: string,
+  ownerOnly = false,
+) {
+  const access = ownerOnly
+    ? ownedPage(pageId, userId)
+    : editablePage(pageId, userId);
+  const [owner] = await db
+    .select({ id: Page.user_id })
     .from(Page)
-    .where(ownedPage(pageId, userId))
-    .for("update");
+    .where(access);
+  if (!owner) throw new TRPCError({ code: "NOT_FOUND" });
+  await lockExploreOwner(db, owner.id);
+  const [page] = await db.select().from(Page).where(access).for("update");
   if (!page) throw new TRPCError({ code: "NOT_FOUND" });
   return page;
 }
@@ -368,31 +380,29 @@ export async function commitPageCollaboration(
       const transactions = documentSaveTransactions(before, after);
       // A move can replace a Yjs node. Keep a stale draft if we cannot prove
       // that a concurrent structural edit preserved its text.
-      const previousRows = new Map(
-        documentRows(before).blocks.map((row) => [row.id, row]),
+      const previousRows = documentRows(before).blocks;
+      const previousIds = new Set(previousRows.map((row) => row.id));
+      const survivingRows = documentRows(after).blocks.filter((row) =>
+        previousIds.has(row.id),
       );
-      const structural = transactions.some((change) => {
-        if (change.type !== "block_upsert") return true;
-        const original = previousRows.get(change.args.id);
-        return (
-          !original ||
-          original.parent_id !== change.args.parent_id ||
-          original.data.type !== change.args.data.type ||
-          change.args.data.type === "table"
-        );
-      });
+      const structural =
+        previousRows.length !== survivingRows.length ||
+        previousRows.some((row, index) => {
+          const current = survivingRows[index];
+          return (
+            row.id !== current?.id ||
+            row.parent_id !== current.parent_id ||
+            row.data.type !== current.data.type ||
+            (row.data.type === "table" &&
+              JSON.stringify(row.data) !== JSON.stringify(current.data))
+          );
+        });
       if (structural && edit.kind === "human" && edit.base < shared.revision)
         throw conflict(
           "The page changed before this block edit could be saved. Your draft is still available.",
         );
-      if (
-        !transactions.length &&
-        edit.kind === "human" &&
-        edit.base < shared.revision
-      )
-        throw conflict(
-          "This edit could not be confirmed in the current document. Your draft is still available.",
-        );
+      // The editor binding can consolidate Yjs text nodes after a merge
+      // without changing any stored block. Persist that state and its receipt.
       if (transactions.length) {
         const saved = await saveTransactions(
           { ...ctx, db },
@@ -401,7 +411,7 @@ export async function commitPageCollaboration(
             expected_updated_at: page.updated_at,
             transactions,
           },
-          { collaboration: true },
+          { collaboration: true, documentOwner: page.user_id },
         );
         const embedding = {
           dispatched_at: null,
@@ -478,7 +488,7 @@ export const pageCollaborationRouter = {
         .innerJoin(Page, eq(Page.id, PageCollaborationCommit.page_id))
         .where(
           and(
-            ownedPage(input.pageId, ctx.session.user.id),
+            editablePage(input.pageId, ctx.session.user.id),
             eq(PageCollaborationCommit.id, input.id),
           ),
         );
@@ -498,7 +508,7 @@ export const pageCollaborationRouter = {
       checkProtocol(input.protocol);
       const userId = ctx.session.user.id;
       await ctx.db.transaction(async (db) => {
-        const page = await lockPage(db, input.pageId, userId);
+        const page = await lockPage(db, input.pageId, userId, true);
         if (page.collaboration_enabled) return;
         const rows = await db.query.Page.findFirst({
           where: ownedPage(page.id, userId),
@@ -533,6 +543,41 @@ export const pageCollaborationRouter = {
         }
       });
     }),
+  setEditor: protectedProcedure
+    .input(pageInput.extend({ email: z.email(), enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      checkProtocol(input.protocol);
+      const owner = ctx.session.user.id;
+      await ctx.db.transaction(async (db) => {
+        const page = await lockPage(db, input.pageId, owner, true);
+        if (!page.collaboration_enabled)
+          throw new TRPCError({ code: "NOT_FOUND" });
+        const [editor] = await db
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.email, input.email));
+        if (!editor || editor.id === owner)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Enter another Journl user's email.",
+          });
+        if (input.enabled) {
+          await db
+            .insert(PageCollaborator)
+            .values({ page_id: page.id, user_id: editor.id })
+            .onConflictDoNothing();
+        } else {
+          await db
+            .delete(PageCollaborator)
+            .where(
+              and(
+                eq(PageCollaborator.page_id, page.id),
+                eq(PageCollaborator.user_id, editor.id),
+              ),
+            );
+        }
+      });
+    }),
 
   sync: protectedProcedure
     .input(
@@ -547,6 +592,7 @@ export const pageCollaborationRouter = {
         .select({
           documentId: Page.document_id,
           needsEmbedding: sql<boolean>`coalesce(${DocumentEmbeddingOutbox.due_at} <= now() and (${DocumentEmbeddingOutbox.dispatched_at} is null or ${DocumentEmbeddingOutbox.dispatched_at} < now() - interval '15 minutes'), false)`,
+          ownerId: Page.user_id,
           revision: PageCollaboration.revision,
           state: PageCollaboration.state,
         })
@@ -556,15 +602,14 @@ export const pageCollaborationRouter = {
           DocumentEmbeddingOutbox,
           eq(DocumentEmbeddingOutbox.document_id, Page.document_id),
         )
-        .where(ownedPage(input.pageId, ctx.session.user.id));
+        .where(editablePage(input.pageId, ctx.session.user.id));
       if (!shared) throw new TRPCError({ code: "NOT_FOUND" });
-      const userId = ctx.session.user.id;
       if (shared.needsEmbedding && env.OPENAI_API_KEY !== "fixture")
         ctx.afterResponse?.(async () => {
           const { dispatchDocumentEmbedding } = await import(
             "~/workflows/document-embedding-outbox"
           );
-          await dispatchDocumentEmbedding(shared.documentId, userId);
+          await dispatchDocumentEmbedding(shared.documentId, shared.ownerId);
         });
       if (input.revision > shared.revision)
         throw conflict(

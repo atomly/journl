@@ -156,3 +156,127 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   );
   await tab.close();
 });
+
+test("two different users converge after concurrent text and paragraph inserts", async ({
+  browser,
+  page,
+}, info) => {
+  const other = await browser.newContext({ baseURL: info.project.use.baseURL });
+  const guest = await other.newPage();
+  try {
+    const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+      .origin;
+    for (const [tab, email] of [
+      [page, browserFixture.email],
+      [guest, browserFixture.otherEmail],
+    ] as const) {
+      const response = await tab.request.post("/api/auth/sign-in/email", {
+        data: { email, password: browserFixture.password },
+        headers: { Origin: origin },
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+    }
+    const created = await page.request.post("/api/trpc/pages.create", {
+      data: { json: { title: "Two editors" } },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const {
+      result: {
+        data: {
+          json: { id },
+        },
+      },
+    } = await created.json();
+    const path = `/pages/${id}`;
+    const access = {
+      email: browserFixture.otherEmail,
+      pageId: id,
+      protocol: 1,
+    };
+    const grant = (enabled: boolean) =>
+      page.request.post("/api/trpc/pageCollaboration.setEditor", {
+        data: { json: { ...access, enabled } },
+      });
+
+    await page.goto(path);
+    await page.getByRole("button", { name: "Enable collaboration" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Live$/ }),
+    ).toBeVisible();
+    const unshared = await guest.request.get("/api/trpc/pages.getById", {
+      params: { input: JSON.stringify({ json: { id } }) },
+    });
+    expect((await unshared.json()).result.data.json).toBeNull();
+    const granted = await grant(true);
+    expect(granted.ok(), await granted.text()).toBe(true);
+    await guest.goto(path);
+    await expect(
+      guest.getByRole("status").filter({ hasText: /^Live$/ }),
+    ).toBeVisible();
+
+    const tabs = [page, guest] as const;
+    const editors = [
+      page.getByRole("textbox", { name: "Document editor" }),
+      guest.getByRole("textbox", { name: "Document editor" }),
+    ] as const;
+    const commitRoute = "**/api/trpc/pageCollaboration.commit*";
+    for (const kind of ["text", "paragraph"] as const) {
+      for (let round = 0; round < 4; round++) {
+        let release!: () => void;
+        let arrivals = 0;
+        const ready = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        for (const tab of tabs) {
+          await tab.route(commitRoute, async (route) => {
+            arrivals++;
+            if (arrivals === tabs.length) release();
+            await ready;
+            await route.continue();
+          });
+        }
+        try {
+          await Promise.all(
+            editors.map(async (editor, index) => {
+              const tab = index === 0 ? page : guest;
+              const paragraph = editor.locator("p").last();
+              await paragraph.click();
+              await paragraph.evaluate((element) => {
+                window
+                  .getSelection()
+                  ?.collapse(element, element.childNodes.length);
+              });
+              if (kind === "paragraph") await tab.keyboard.press("Enter");
+              await tab.keyboard.insertText(` [${kind}-${round}-${index}]`);
+            }),
+          );
+          for (const editor of editors) {
+            for (const index of [0, 1])
+              await expect(editor).toContainText(`[${kind}-${round}-${index}]`);
+          }
+          for (const tab of tabs)
+            await expect(
+              tab.getByRole("status").filter({ hasText: /^Live$/ }),
+            ).toBeVisible();
+          expect(await editors[0].innerText()).toBe(
+            await editors[1].innerText(),
+          );
+        } finally {
+          release();
+          for (const tab of tabs) await tab.unroute(commitRoute);
+        }
+      }
+    }
+    const body = await editors[0].innerText();
+    await Promise.all(tabs.map((tab) => tab.reload()));
+    await expect(editors[0]).toHaveText(body);
+    await expect(editors[1]).toHaveText(body);
+    expect((await grant(false)).ok()).toBe(true);
+    await guest.reload();
+    await expect(
+      guest.getByRole("heading", { name: /Journl #404/ }),
+    ).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});

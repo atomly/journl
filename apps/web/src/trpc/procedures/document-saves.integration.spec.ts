@@ -40,6 +40,7 @@ const { db, client } = createPostgresFixture(
           "Page",
           "PageCollaboration",
           "PageCollaborationCommit",
+          "PageCollaborator",
           "Folder",
           "TreeNode",
           "TreeEdge",

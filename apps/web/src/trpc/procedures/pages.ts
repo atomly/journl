@@ -35,6 +35,7 @@ import {
   saveTransactions,
   zBlockTransactions,
 } from "../shared/block-transaction";
+import { editablePage } from "../shared/page-access";
 import { protectedProcedure, usageGuard } from "../trpc";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
@@ -389,10 +390,7 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: and(
-          eq(Page.id, input.id),
-          eq(Page.user_id, ctx.session.user.id),
-        ),
+        where: editablePage(input.id, ctx.session.user.id),
         with: {
           block_edges: true,
           block_nodes: true,

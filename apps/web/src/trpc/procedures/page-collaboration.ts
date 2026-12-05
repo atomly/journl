@@ -1,18 +1,36 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "@acme/db";
-import { Page, PageCollaboration } from "@acme/db/schema";
-import { documentBlocks, parseBlock } from "@acme/document";
+import { and, eq, gt, isNotNull } from "@acme/db";
+import {
+  Page,
+  PageCollaboration,
+  PageCollaborationCommit,
+} from "@acme/db/schema";
+import {
+  type DocumentBlock,
+  type DocumentOperation,
+  documentBlocks,
+  documentRows,
+  parseBlock,
+  zDocumentOperation,
+} from "@acme/document";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
-import { collaborationProtocol } from "~/components/editor/collaboration-protocol";
+import {
+  collaborationProtocol,
+  scriptedAgentRewrite,
+} from "~/components/editor/collaboration-protocol";
 import { documentSaveTransactions } from "~/components/editor/document-save-adapter";
-import { canEnablePageCollaboration } from "~/env";
+import { canEnablePageCollaboration, env } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 const pageInput = z.object({ pageId: z.uuid(), protocol: z.number().int() });
 const bytes = z.base64().max(1_400_000);
+const inverseSchema = z.object({
+  expected: z.string(),
+  operation: zDocumentOperation,
+});
 const conflict = (message: string) =>
   new TRPCError({ code: "CONFLICT", message });
 
@@ -26,6 +44,21 @@ function checkProtocol(protocol: number) {
 
 function ownedPage(pageId: string, userId: string) {
   return and(eq(Page.id, pageId), eq(Page.user_id, userId));
+}
+
+function fingerprint(block: DocumentBlock | undefined) {
+  return JSON.stringify(block ?? null);
+}
+
+function blockById(
+  blocks: readonly DocumentBlock[],
+  id: string,
+): DocumentBlock | undefined {
+  for (const block of blocks) {
+    if (block.id === id) return block;
+    const child = block.children && blockById(block.children, id);
+    if (child) return child;
+  }
 }
 
 // The regular page and tRPC routers also load in the RSC runtime. Only load the
@@ -51,7 +84,239 @@ async function lockPage(db: TRPCContext["db"], pageId: string, userId: string) {
   return page;
 }
 
+const action = z.discriminatedUnion("kind", [
+  z.object({
+    base: z.number().int().nonnegative(),
+    kind: z.literal("human"),
+    update: bytes,
+  }),
+  z.object({
+    expected: z.string().max(100_000),
+    kind: z.literal("agent"),
+    target: z.uuid(),
+  }),
+  z.object({ commitId: z.uuid(), kind: z.literal("undo") }),
+]);
+
+/** Check late human edits against the state before a rewrite hid or replaced text. */
+async function guardLateEdits(
+  db: TRPCContext["db"],
+  pageId: string,
+  base: number,
+  update: Uint8Array,
+) {
+  const guards = await db
+    .select()
+    .from(PageCollaborationCommit)
+    .where(
+      and(
+        eq(PageCollaborationCommit.page_id, pageId),
+        gt(PageCollaborationCommit.revision, base),
+        isNotNull(PageCollaborationCommit.agent_baseline),
+      ),
+    )
+    .limit(9);
+  const overlaps = () =>
+    conflict(
+      "An agent changed text while this tab was editing. Your draft is still available.",
+    );
+  if (guards.length > 8) throw overlaps();
+  for (const guard of guards) {
+    const parsed = inverseSchema.safeParse(guard.inverse);
+    if (
+      !parsed.success ||
+      parsed.data.operation.type !== "update" ||
+      !guard.agent_baseline
+    )
+      throw overlaps();
+    const id = parsed.data.operation.id;
+    const beforeAgent = await load(guard.agent_baseline);
+    try {
+      const before = fingerprint(blockById(beforeAgent.blocks(), id));
+      beforeAgent.applyUpdate(update);
+      if (before !== fingerprint(blockById(beforeAgent.blocks(), id)))
+        throw overlaps();
+    } catch {
+      // Missing dependencies prevent us from proving that the local edit is disjoint.
+      throw overlaps();
+    } finally {
+      beforeAgent.destroy();
+    }
+  }
+}
+
+type CommitContext = Pick<TRPCContext, "db" | "session">;
+export async function commitPageCollaboration(
+  ctx: CommitContext,
+  input: z.infer<typeof pageInput> & {
+    id: string;
+    action: z.infer<typeof action>;
+  },
+) {
+  checkProtocol(input.protocol);
+  if (!ctx.session) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const userId = ctx.session.user.id;
+  return ctx.db.transaction(async (db) => {
+    const page = await lockPage(db, input.pageId, userId);
+    const [shared] = await db
+      .select()
+      .from(PageCollaboration)
+      .where(eq(PageCollaboration.page_id, page.id));
+    if (!page.collaboration_enabled || !shared)
+      throw new TRPCError({ code: "NOT_FOUND" });
+    const [previous] = await db
+      .select()
+      .from(PageCollaborationCommit)
+      .where(
+        and(
+          eq(PageCollaborationCommit.page_id, page.id),
+          eq(PageCollaborationCommit.id, input.id),
+        ),
+      );
+    const edit = input.action;
+    if (edit.kind === "agent" && env.NODE_ENV === "production")
+      throw new TRPCError({ code: "NOT_FOUND" });
+    if (previous) return { changed: true, revision: previous.revision };
+
+    const candidate = await load(shared.state);
+    try {
+      const before = candidate.blocks();
+      let inverse: z.infer<typeof inverseSchema> | undefined;
+      if (edit.kind === "human") {
+        const update = Buffer.from(edit.update, "base64");
+        if (edit.base > shared.revision)
+          throw conflict("The tab is ahead of the saved document.");
+        if (edit.base < shared.structure_revision)
+          throw conflict(
+            "The block order changed while this tab was editing. Your draft is still available.",
+          );
+        if (edit.base < shared.agent_revision)
+          await guardLateEdits(db, page.id, edit.base, update);
+        try {
+          candidate.applyUpdate(update);
+          candidate.blocks();
+        } catch {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "This edit could not be merged. Your draft is still available.",
+          });
+        }
+      } else {
+        let operation: DocumentOperation | undefined;
+        let expected: string | undefined;
+        if (edit.kind === "undo") {
+          const [original] = await db
+            .select()
+            .from(PageCollaborationCommit)
+            .where(
+              and(
+                eq(PageCollaborationCommit.page_id, page.id),
+                eq(PageCollaborationCommit.id, edit.commitId),
+              ),
+            );
+          const undo = inverseSchema.safeParse(original?.inverse);
+          if (!undo.success) throw new TRPCError({ code: "NOT_FOUND" });
+          ({ operation, expected } = undo.data);
+        } else {
+          const target = blockById(before, edit.target);
+          if (
+            target?.type !== "paragraph" ||
+            fingerprint(target) !== edit.expected
+          )
+            throw conflict(
+              "The paragraph changed before the agent could write.",
+            );
+          const { id, children: _children, ...data } = target;
+          operation = {
+            data: { ...data, content: scriptedAgentRewrite },
+            id,
+            type: "update",
+          };
+          expected = edit.expected;
+        }
+        if (operation) {
+          if (operation.type !== "update")
+            throw new TRPCError({ code: "BAD_REQUEST" });
+          const target = blockById(before, operation.id);
+          if (!target || fingerprint(target) !== expected)
+            throw conflict("The paragraph changed after the agent wrote it.");
+          const { id, children: _children, ...original } = target;
+          candidate.edit([operation]);
+          inverse = {
+            expected: fingerprint(blockById(candidate.blocks(), id)),
+            operation: { data: original, id, type: "update" },
+          };
+        }
+      }
+
+      const after = candidate.blocks();
+      const transactions = documentSaveTransactions(before, after);
+      // A move can replace a Yjs node. Keep a stale draft if we cannot prove
+      // that a concurrent structural edit preserved its text.
+      const previousRows = new Map(
+        documentRows(before).blocks.map((row) => [row.id, row]),
+      );
+      const structural = transactions.some((change) => {
+        if (change.type !== "block_upsert") return true;
+        const original = previousRows.get(change.args.id);
+        return (
+          !original ||
+          original.parent_id !== change.args.parent_id ||
+          original.data.type !== change.args.data.type ||
+          change.args.data.type === "table"
+        );
+      });
+      if (structural && edit.kind === "human" && edit.base < shared.revision)
+        throw conflict(
+          "The page changed before this block edit could be saved. Your draft is still available.",
+        );
+      if (
+        !transactions.length &&
+        edit.kind === "human" &&
+        edit.base < shared.revision
+      )
+        throw conflict(
+          "This edit could not be confirmed in the current document. Your draft is still available.",
+        );
+      if (transactions.length)
+        await saveTransactions(
+          { ...ctx, db },
+          {
+            document_id: page.document_id,
+            expected_updated_at: page.updated_at,
+            transactions,
+          },
+          { collaboration: true },
+        );
+      const revision = shared.revision + 1;
+      await db
+        .update(PageCollaboration)
+        .set({
+          revision,
+          state: encode(candidate.snapshot()),
+          ...(inverse ? { agent_revision: revision } : {}),
+          ...(structural ? { structure_revision: revision } : {}),
+        })
+        .where(eq(PageCollaboration.page_id, page.id));
+      await db.insert(PageCollaborationCommit).values({
+        agent_baseline: inverse ? shared.state : null,
+        id: input.id,
+        inverse,
+        page_id: page.id,
+        revision,
+      });
+      return { changed: true, revision };
+    } finally {
+      candidate.destroy();
+    }
+  });
+}
+
 export const pageCollaborationRouter = {
+  commit: protectedProcedure
+    .input(pageInput.extend({ action, id: z.uuid() }))
+    .mutation(({ ctx, input }) => commitPageCollaboration(ctx, input)),
   enable: protectedProcedure
     .input(pageInput)
     .mutation(async ({ ctx, input }) => {

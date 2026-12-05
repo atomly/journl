@@ -3,6 +3,7 @@ import { db } from "@acme/db/client";
 import {
   Document,
   DocumentEmbedding,
+  DocumentEmbeddingOutbox,
   type zInsertDocumentEmbedding,
 } from "@acme/db/schema";
 import { USAGE_UNITS } from "@acme/db/usage";
@@ -34,6 +35,7 @@ const REMOVE_MARKDOWN_PARAMS: Parameters<typeof removeMarkdown>[1] = {
 const zDocumentEmbeddingInput = z.object({
   documentId: z.uuid(),
   documentUpdatedAt: z.string().min(1),
+  outbox: z.boolean().optional(),
   userId: z.string().min(1),
 });
 
@@ -61,6 +63,7 @@ export async function runDocumentEmbedding(
   const documentState = await getDocumentState(payload);
 
   if (!documentState.shouldProcess) {
+    if (payload.outbox) await completeOutbox(payload);
     return {
       documentId: payload.documentId,
       reason: documentState.reason,
@@ -70,6 +73,7 @@ export async function runDocumentEmbedding(
 
   try {
     const embeddingResult = await embedDocument(documentState.document);
+    if (payload.outbox) await completeOutbox(payload);
 
     return {
       documentId: payload.documentId,
@@ -82,6 +86,21 @@ export async function runDocumentEmbedding(
 
     throw new FatalError(errorMessage);
   }
+}
+
+async function completeOutbox(input: DocumentEmbeddingInput) {
+  "use step";
+  await db
+    .delete(DocumentEmbeddingOutbox)
+    .where(
+      and(
+        eq(DocumentEmbeddingOutbox.document_id, input.documentId),
+        eq(
+          DocumentEmbeddingOutbox.document_updated_at,
+          input.documentUpdatedAt,
+        ),
+      ),
+    );
 }
 
 async function validateDocumentEmbeddingInput(
@@ -120,7 +139,7 @@ async function getDocumentState(input: {
     };
   }
 
-  if (hasDocumentBeenSuperseded(document.updated_at, input.documentUpdatedAt)) {
+  if (document.updated_at !== input.documentUpdatedAt) {
     return {
       reason: "Document has newer changes",
       shouldProcess: false,
@@ -142,7 +161,7 @@ async function embedDocument(
   const markdown = blocks ? await documentMarkdown(blocks) : "";
 
   if (!removeMarkdown(markdown, REMOVE_MARKDOWN_PARAMS)) {
-    await clearEmbeddings(document.id);
+    await replaceEmbeddings(document, []);
 
     return {
       reason: "The markdown is empty.",
@@ -153,7 +172,7 @@ async function embedDocument(
   const chunks = await mDocument.chunk(CHUNK_PARAMS);
 
   if (chunks.length === 0) {
-    await clearEmbeddings(document.id);
+    await replaceEmbeddings(document, []);
 
     return {
       reason: "No chunks were produced from markdown.",
@@ -205,45 +224,41 @@ async function embedDocument(
   }
 
   if (insertions.length === 0) {
-    await clearEmbeddings(document.id);
+    await replaceEmbeddings(document, []);
 
     return {
       reason: "No insertions were made because the document was empty.",
     };
   }
 
-  await createTransaction(async (tx) => {
-    await tx
-      .delete(DocumentEmbedding)
-      .where(eq(DocumentEmbedding.document_id, document.id));
-
-    await tx.insert(DocumentEmbedding).values(insertions);
-  });
-
-  return {};
+  const saved = await replaceEmbeddings(document, insertions);
+  return saved ? {} : { reason: "Document has newer changes" };
 }
 embedDocument.maxRetries = 0;
 
-async function clearEmbeddings(documentId: string) {
-  await createTransaction(async (tx) => {
+async function replaceEmbeddings(
+  document: DocumentEmbeddingRecord,
+  insertions: z.infer<typeof zInsertDocumentEmbedding>[],
+) {
+  return await createTransaction(async (tx) => {
+    const [current] = await tx
+      .select({ updatedAt: Document.updated_at })
+      .from(Document)
+      .where(
+        and(
+          eq(Document.id, document.id),
+          eq(Document.user_id, document.user_id),
+        ),
+      )
+      .for("update");
+    if (current?.updatedAt !== document.updated_at) return false;
     await tx
       .delete(DocumentEmbedding)
-      .where(eq(DocumentEmbedding.document_id, documentId));
+      .where(eq(DocumentEmbedding.document_id, document.id));
+    if (insertions.length)
+      await tx.insert(DocumentEmbedding).values(insertions);
+    return true;
   });
-}
-
-function hasDocumentBeenSuperseded(
-  currentUpdatedAt: string,
-  expectedUpdatedAt: string,
-) {
-  const current = Date.parse(currentUpdatedAt);
-  const expected = Date.parse(expectedUpdatedAt);
-
-  if (Number.isNaN(current) || Number.isNaN(expected)) {
-    return currentUpdatedAt !== expectedUpdatedAt;
-  }
-
-  return current > expected;
 }
 
 async function getDocumentEmbeddingRecord(input: {

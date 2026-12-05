@@ -36,6 +36,7 @@ const { db, client } = createPostgresFixture(
         [
           "user",
           "Document",
+          "DocumentEmbeddingOutbox",
           "Page",
           "PageCollaboration",
           "PageCollaborationCommit",
@@ -853,6 +854,15 @@ test("a reserved server write commits real blocks once and can be undone", async
   expect(saved?.document_id).toBe(document.id);
   expect(saved?.blocks).toHaveLength(2);
   expect(saved?.title).toBe("Renamed after the agent wrote");
+  const outbox = await db
+    .select()
+    .from(schema.DocumentEmbeddingOutbox)
+    .where(eq(schema.DocumentEmbeddingOutbox.document_id, document.id));
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({
+    dispatched_at: null,
+    document_updated_at: saved?.updated_at,
+  });
 });
 
 test("an older reserved writer cannot replace a newer saved paragraph", async () => {

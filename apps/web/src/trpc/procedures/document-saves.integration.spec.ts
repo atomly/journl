@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
@@ -6,6 +7,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
+import { pageCollaborationRouter } from "./page-collaboration";
 import { pagesRouter } from "./pages";
 
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -31,6 +33,8 @@ const { db, client } = createPostgresFixture(
           "user",
           "Document",
           "Page",
+          "PageCollaboration",
+          "PageCollaborationCommit",
           "Folder",
           "TreeNode",
           "TreeEdge",
@@ -48,6 +52,10 @@ const caller = initTRPC
   .context<TRPCContext>()
   .create()
   .router({
+    collaboration: initTRPC
+      .context<TRPCContext>()
+      .create()
+      .router(pageCollaborationRouter),
     journal: initTRPC.context<TRPCContext>().create().router(journalRouter),
     pages: initTRPC.context<TRPCContext>().create().router(pagesRouter),
   })
@@ -601,4 +609,161 @@ test("stale and foreign journal conversions cannot create a page or overwrite th
   expect(await caller.journal.getByDate({ date })).toMatchObject({
     document_id: saved.document_id,
   });
+});
+
+async function collaborationFixture() {
+  const [document] = await db
+    .insert(schema.Document)
+    .values({ user_id: owner })
+    .returning();
+  if (!document) throw new Error("Missing fixture document");
+  const [page] = await db
+    .insert(schema.Page)
+    .values({
+      document_id: document.id,
+      title: "Collaboration fixture",
+      user_id: owner,
+    })
+    .returning();
+  if (!page) throw new Error("Missing fixture page");
+  const target = randomUUID();
+  const other = randomUUID();
+  await caller.pages.saveTransactions({
+    document_id: document.id,
+    expected_updated_at: page.updated_at,
+    transactions: [
+      ...changes(target, "Original"),
+      ...changes(other, "Other"),
+      {
+        args: { from_id: target, to_id: other, type: "sibling" },
+        type: "edge_insert",
+      },
+    ],
+  });
+
+  const input = { pageId: page.id, protocol: 1 };
+  await caller.collaboration.enable(input);
+  const initial = await caller.collaboration.sync({ ...input, revision: -1 });
+  if (!initial.update) throw new Error("Missing initial update");
+  const seed = Buffer.from(initial.update, "base64");
+  return { document, initial, input, other, page, seed, target };
+}
+
+test("a durable agent commit protects its target while an older edit to a different block still saves", async () => {
+  const { document, initial, input, other, page, seed, target } =
+    await collaborationFixture();
+  const first = createCollaborativeDocument({ update: seed });
+  const second = createCollaborativeDocument({ update: seed });
+  const stale = createCollaborativeDocument({ update: seed });
+  try {
+    const agent = {
+      ...input,
+      action: {
+        expected: JSON.stringify(first.blocks()[0]),
+        kind: "agent" as const,
+        target,
+      },
+      id: randomUUID(),
+    };
+    const receipt = await caller.collaboration.commit(agent);
+    expect(await caller.collaboration.commit(agent)).toEqual(receipt);
+
+    async function editFrom(
+      replica: typeof first,
+      id: string,
+      content: string,
+    ) {
+      const update = replica.edit([
+        { data: { content, type: "paragraph" }, id, type: "update" },
+      ]);
+      if (!update) throw new Error("Missing local edit");
+      return caller.collaboration.commit({
+        ...input,
+        action: {
+          base: initial.revision,
+          kind: "human",
+          update: Buffer.from(update).toString("base64"),
+        },
+        id: randomUUID(),
+      });
+    }
+
+    await expect(
+      editFrom(second, other, "Other human edit"),
+    ).resolves.toMatchObject({ revision: 2 });
+    await expect(
+      editFrom(stale, target, "My late draft"),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(stale.blocks()[0]).toMatchObject({
+      content: [{ text: "My late draft" }],
+      id: target,
+    });
+    const saved = await caller.pages.getById({ id: page.id });
+    expect(saved?.blocks).toMatchObject([
+      { content: [{ text: "Rewritten by the scripted agent." }], id: target },
+      { content: [{ text: "Other human edit" }], id: other },
+    ]);
+    if (!saved) throw new Error("Missing saved page");
+    await expect(
+      caller.pages.saveTransactions({
+        document_id: document.id,
+        expected_updated_at: saved.updated_at,
+        transactions: changes(target, "Legacy overwrite"),
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await caller.collaboration.commit({
+      ...input,
+      action: { commitId: agent.id, kind: "undo" },
+      id: randomUUID(),
+    });
+    expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject(
+      [
+        { content: [{ text: "Original" }], id: target },
+        { content: [{ text: "Other human edit" }], id: other },
+      ],
+    );
+  } finally {
+    first.destroy();
+    second.destroy();
+    stale.destroy();
+  }
+});
+
+test("a stale move cannot replace text saved by another tab", async () => {
+  const { initial, input, other, page, seed, target } =
+    await collaborationFixture();
+  const mover = createCollaborativeDocument({ update: seed });
+  const writer = createCollaborativeDocument({ update: seed });
+  try {
+    const move = mover.edit([
+      { afterId: other, id: target, parentId: null, type: "move" },
+    ]);
+    const typing = writer.edit([
+      {
+        data: { content: "Newer writing", type: "paragraph" },
+        id: target,
+        type: "update",
+      },
+    ]);
+    if (!move || !typing) throw new Error("Missing local updates");
+    const commit = (update: Uint8Array) =>
+      caller.collaboration.commit({
+        ...input,
+        action: {
+          base: initial.revision,
+          kind: "human",
+          update: Buffer.from(update).toString("base64"),
+        },
+        id: randomUUID(),
+      });
+    await commit(typing);
+    await expect(commit(move)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(mover.blocks().map((block) => block.id)).toEqual([other, target]);
+    expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject(
+      [{ content: [{ text: "Newer writing" }], id: target }, { id: other }],
+    );
+  } finally {
+    mover.destroy();
+    writer.destroy();
+  }
 });

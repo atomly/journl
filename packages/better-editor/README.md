@@ -25,6 +25,24 @@ caller owns the draft and save queue. `createDocumentEditor` is also available a
 `@acme/better-editor/engine/editor` for consumers that manage their own DOM lifecycle;
 call `destroy()` when the editor is no longer needed.
 
+For shared editing, compose the extension from
+`@acme/better-editor/engine/collaboration`. The caller loads the shared state
+before mounting the editor and supplies its own transport.
+
+```ts
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+
+const shared = createCollaborativeDocument({ update: savedUpdate });
+const extensions = [...presentationExtensions, shared.extension];
+// Pass these extensions to useBetterEditor with initialBlocks: undefined.
+const unsubscribe = shared.subscribeLocal(sendUpdate);
+// Pass incoming updates to shared.applyUpdate. Read blocks with shared.blocks().
+```
+
+Destroy the editor, unsubscribe, and destroy the shared document when the
+session ends. Shared editing uses collaboration history and reports local
+updates through the shared document.
+
 ## Distribution
 
 Workspace consumers use package subpaths. The package metadata supports a future

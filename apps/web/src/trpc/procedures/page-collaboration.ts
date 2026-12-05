@@ -20,7 +20,7 @@ import {
   scriptedAgentRewrite,
 } from "~/components/editor/collaboration-protocol";
 import { documentSaveTransactions } from "~/components/editor/document-save-adapter";
-import { canEnablePageCollaboration } from "~/env";
+import { canEnablePageCollaboration, env } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
 import { protectedProcedure, type TRPCContext } from "../trpc";

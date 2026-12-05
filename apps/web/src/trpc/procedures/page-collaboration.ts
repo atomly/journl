@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
 import { and, eq, gt, isNotNull } from "@acme/db";
 import {
   Page,
@@ -6,6 +7,7 @@ import {
   PageCollaborationCommit,
 } from "@acme/db/schema";
 import {
+  applyDocumentOperations,
   type DocumentBlock,
   type DocumentOperation,
   documentBlocks,
@@ -146,12 +148,70 @@ async function guardLateEdits(
 }
 
 type CommitContext = Pick<TRPCContext, "db" | "session">;
+type GeneratedEdit = {
+  kind: "generated";
+  revision: number;
+  operations: readonly DocumentOperation[];
+};
+const batchInverse = z.object({
+  operations: z.array(zDocumentOperation),
+  revision: z.number(),
+});
+const runPending = -1;
+const unchangedRun = { kind: "unchanged-agent" } as const;
+function isUnchangedRun(value: unknown) {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      "kind" in value &&
+      value.kind === unchangedRun.kind,
+  );
+}
+
+export async function beginCollaborativeWrite(
+  ctx: CommitContext,
+  pageId: string,
+  id: string,
+  revision: number,
+) {
+  if (!ctx.session) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const userId = ctx.session.user.id;
+  return ctx.db.transaction(async (db) => {
+    const page = await lockPage(db, pageId, userId);
+    const [shared] = await db
+      .select()
+      .from(PageCollaboration)
+      .where(eq(PageCollaboration.page_id, page.id));
+    if (!page.collaboration_enabled || !shared)
+      throw new TRPCError({ code: "NOT_FOUND" });
+    if (revision !== shared.revision)
+      throw conflict("The page changed. Try again using the saved version.");
+    const [reserved] = await db
+      .insert(PageCollaborationCommit)
+      .values({
+        id,
+        page_id: page.id,
+        revision: runPending,
+      })
+      .onConflictDoNothing()
+      .returning({ id: PageCollaborationCommit.id });
+    if (!reserved) throw conflict("This writing run has already been started.");
+    const doc = await load(shared.state);
+    try {
+      return doc.blocks();
+    } finally {
+      doc.destroy();
+    }
+  });
+}
+
 export async function commitPageCollaboration(
   ctx: CommitContext,
   input: z.infer<typeof pageInput> & {
     id: string;
-    action: z.infer<typeof action>;
+    action: z.infer<typeof action> | GeneratedEdit;
   },
+  signal?: AbortSignal,
 ) {
   checkProtocol(input.protocol);
   if (!ctx.session) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -176,12 +236,39 @@ export async function commitPageCollaboration(
     const edit = input.action;
     if (edit.kind === "agent" && env.NODE_ENV === "production")
       throw new TRPCError({ code: "NOT_FOUND" });
-    if (previous) return { changed: true, revision: previous.revision };
+    if (edit.kind === "generated") {
+      signal?.throwIfAborted();
+      if (previous && previous.revision >= 0) {
+        if (
+          !batchInverse.safeParse(previous.inverse).success &&
+          !isUnchangedRun(previous.inverse)
+        )
+          throw conflict("This commit ID belongs to a different edit.");
+        return {
+          changed: !isUnchangedRun(previous.inverse),
+          revision: previous.revision,
+        };
+      }
+      if (
+        previous?.revision !== runPending ||
+        shared.revision !== edit.revision
+      )
+        throw conflict(
+          "The page changed while the agent was writing. Your writing was kept.",
+        );
+    } else if (previous) {
+      if (previous.revision < 0)
+        throw conflict("This commit ID belongs to a writing run.");
+      return { changed: true, revision: previous.revision };
+    }
 
     const candidate = await load(shared.state);
     try {
       const before = candidate.blocks();
-      let inverse: z.infer<typeof inverseSchema> | undefined;
+      let inverse:
+        | z.infer<typeof inverseSchema>
+        | z.infer<typeof batchInverse>
+        | undefined;
       if (edit.kind === "human") {
         const update = Buffer.from(edit.update, "base64");
         if (edit.base > shared.revision)
@@ -202,6 +289,21 @@ export async function commitPageCollaboration(
               "This edit could not be merged. Your draft is still available.",
           });
         }
+      } else if (edit.kind === "generated") {
+        const generated = applyDocumentOperations(before, edit.operations);
+        candidate.edit(
+          generated.length
+            ? edit.operations
+            : [
+                ...edit.operations,
+                {
+                  afterId: null,
+                  block: parseBlock({ id: randomUUID(), type: "paragraph" }),
+                  parentId: null,
+                  type: "insert",
+                },
+              ],
+        );
       } else {
         let operation: DocumentOperation | undefined;
         let expected: string | undefined;
@@ -215,9 +317,20 @@ export async function commitPageCollaboration(
                 eq(PageCollaborationCommit.id, edit.commitId),
               ),
             );
-          const undo = inverseSchema.safeParse(original?.inverse);
-          if (!undo.success) throw new TRPCError({ code: "NOT_FOUND" });
-          ({ operation, expected } = undo.data);
+          const batch = batchInverse.safeParse(original?.inverse);
+          if (batch.success) {
+            if (batch.data.revision !== shared.revision)
+              throw conflict("The page changed after the agent wrote it.");
+            candidate.edit(batch.data.operations);
+            inverse = {
+              operations: diffDocumentSnapshots(candidate.blocks(), before),
+              revision: shared.revision + 1,
+            };
+          } else {
+            const undo = inverseSchema.safeParse(original?.inverse);
+            if (!undo.success) throw new TRPCError({ code: "NOT_FOUND" });
+            ({ operation, expected } = undo.data);
+          }
         } else {
           const target = blockById(before, edit.target);
           if (
@@ -290,6 +403,28 @@ export async function commitPageCollaboration(
           { collaboration: true },
         );
       const revision = shared.revision + 1;
+      if (edit.kind === "generated") {
+        if (transactions.length)
+          inverse = {
+            operations: diffDocumentSnapshots(after, before),
+            revision,
+          };
+        await db
+          .update(PageCollaborationCommit)
+          .set({
+            agent_baseline: inverse ? shared.state : null,
+            inverse: inverse ?? unchangedRun,
+            revision: inverse ? revision : shared.revision,
+          })
+          .where(
+            and(
+              eq(PageCollaborationCommit.page_id, page.id),
+              eq(PageCollaborationCommit.id, input.id),
+            ),
+          );
+        signal?.throwIfAborted();
+        if (!inverse) return { changed: false, revision: shared.revision };
+      }
       await db
         .update(PageCollaboration)
         .set({
@@ -299,13 +434,15 @@ export async function commitPageCollaboration(
           ...(structural ? { structure_revision: revision } : {}),
         })
         .where(eq(PageCollaboration.page_id, page.id));
-      await db.insert(PageCollaborationCommit).values({
-        agent_baseline: inverse ? shared.state : null,
-        id: input.id,
-        inverse,
-        page_id: page.id,
-        revision,
-      });
+      if (edit.kind !== "generated")
+        await db.insert(PageCollaborationCommit).values({
+          agent_baseline: inverse ? shared.state : null,
+          id: input.id,
+          inverse,
+          page_id: page.id,
+          revision,
+        });
+      signal?.throwIfAborted();
       return { changed: true, revision };
     } finally {
       candidate.destroy();
@@ -314,6 +451,30 @@ export async function commitPageCollaboration(
 }
 
 export const pageCollaborationRouter = {
+  agentResult: protectedProcedure
+    .input(pageInput.extend({ id: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      checkProtocol(input.protocol);
+      const [receipt] = await ctx.db
+        .select({
+          inverse: PageCollaborationCommit.inverse,
+          revision: PageCollaborationCommit.revision,
+        })
+        .from(PageCollaborationCommit)
+        .innerJoin(Page, eq(Page.id, PageCollaborationCommit.page_id))
+        .where(
+          and(
+            ownedPage(input.pageId, ctx.session.user.id),
+            eq(PageCollaborationCommit.id, input.id),
+          ),
+        );
+      return receipt && receipt.revision >= 0 && receipt.inverse
+        ? {
+            changed: !isUnchangedRun(receipt.inverse),
+            revision: receipt.revision,
+          }
+        : null;
+    }),
   commit: protectedProcedure
     .input(pageInput.extend({ action, id: z.uuid() }))
     .mutation(({ ctx, input }) => commitPageCollaboration(ctx, input)),

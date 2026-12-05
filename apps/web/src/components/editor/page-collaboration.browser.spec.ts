@@ -84,6 +84,39 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     .evaluate((paragraph) => {
       window.getSelection()?.collapse(paragraph, paragraph.childNodes.length);
     });
+  const commitRoute = "**/api/trpc/pageCollaboration.commit*";
+  const syncRoute = "**/api/trpc/pageCollaboration.sync?*";
+  let startSync!: () => void;
+  let resumeSync!: () => void;
+  const syncStarted = new Promise<void>((resolve) => {
+    startSync = resolve;
+  });
+  const syncReleased = new Promise<void>((resolve) => {
+    resumeSync = resolve;
+  });
+  let paragraphSaved = false;
+  await page.route(commitRoute, async (route) => {
+    const response = await route.fetch();
+    paragraphSaved = response.ok();
+    await route.fulfill({ response });
+  });
+  await page.route(syncRoute, async (route) => {
+    if (paragraphSaved) {
+      startSync();
+      await syncReleased;
+    }
+    await route.continue();
+  });
+  try {
+    await page.keyboard.press("Enter");
+    await syncStarted;
+    await page.keyboard.insertText("Typed before sync");
+  } finally {
+    resumeSync();
+  }
+  await expect(second).toContainText("Typed before sync");
+  await page.unroute(commitRoute);
+  await page.unroute(syncRoute);
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
   await page.keyboard.type("/heading 2");

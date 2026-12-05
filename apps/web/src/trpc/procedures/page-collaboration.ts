@@ -6,7 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { collaborationProtocol } from "~/components/editor/collaboration-protocol";
 import { documentSaveTransactions } from "~/components/editor/document-save-adapter";
-import { env } from "~/env";
+import { canEnablePageCollaboration } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
 import { protectedProcedure, type TRPCContext } from "../trpc";
@@ -55,7 +55,7 @@ export const pageCollaborationRouter = {
   enable: protectedProcedure
     .input(pageInput)
     .mutation(async ({ ctx, input }) => {
-      if (env.NODE_ENV === "production")
+      if (!canEnablePageCollaboration())
         throw new TRPCError({ code: "NOT_FOUND" });
       checkProtocol(input.protocol);
       const userId = ctx.session.user.id;

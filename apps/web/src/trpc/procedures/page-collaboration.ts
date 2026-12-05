@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
-import { and, eq, gt, isNotNull } from "@acme/db";
+import { and, eq, gt, isNotNull, sql } from "@acme/db";
 import {
+  DocumentEmbeddingOutbox,
   Page,
   PageCollaboration,
   PageCollaborationCommit,
@@ -392,8 +393,8 @@ export async function commitPageCollaboration(
         throw conflict(
           "This edit could not be confirmed in the current document. Your draft is still available.",
         );
-      if (transactions.length)
-        await saveTransactions(
+      if (transactions.length) {
+        const saved = await saveTransactions(
           { ...ctx, db },
           {
             document_id: page.document_id,
@@ -402,6 +403,19 @@ export async function commitPageCollaboration(
           },
           { collaboration: true },
         );
+        const embedding = {
+          dispatched_at: null,
+          document_updated_at: saved.updatedAt,
+          due_at: sql`now() + interval '30 seconds'`,
+        };
+        await db
+          .insert(DocumentEmbeddingOutbox)
+          .values({ ...embedding, document_id: saved.id })
+          .onConflictDoUpdate({
+            set: embedding,
+            target: DocumentEmbeddingOutbox.document_id,
+          });
+      }
       const revision = shared.revision + 1;
       if (edit.kind === "generated") {
         if (transactions.length)
@@ -531,13 +545,27 @@ export const pageCollaborationRouter = {
       checkProtocol(input.protocol);
       const [shared] = await ctx.db
         .select({
+          documentId: Page.document_id,
+          needsEmbedding: sql<boolean>`coalesce(${DocumentEmbeddingOutbox.due_at} <= now() and (${DocumentEmbeddingOutbox.dispatched_at} is null or ${DocumentEmbeddingOutbox.dispatched_at} < now() - interval '15 minutes'), false)`,
           revision: PageCollaboration.revision,
           state: PageCollaboration.state,
         })
         .from(PageCollaboration)
         .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
+        .leftJoin(
+          DocumentEmbeddingOutbox,
+          eq(DocumentEmbeddingOutbox.document_id, Page.document_id),
+        )
         .where(ownedPage(input.pageId, ctx.session.user.id));
       if (!shared) throw new TRPCError({ code: "NOT_FOUND" });
+      const userId = ctx.session.user.id;
+      if (shared.needsEmbedding && env.OPENAI_API_KEY !== "fixture")
+        ctx.afterResponse?.(async () => {
+          const { dispatchDocumentEmbedding } = await import(
+            "~/workflows/document-embedding-outbox"
+          );
+          await dispatchDocumentEmbedding(shared.documentId, userId);
+        });
       if (input.revision > shared.revision)
         throw conflict(
           "The saved version is older than this tab. Keep a copy of your draft.",

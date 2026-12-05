@@ -10,6 +10,7 @@ export * from "./billing/subscription.schema.ts";
 export * from "./core/block-node.schema.ts";
 export * from "./core/document.schema.ts";
 export * from "./core/document-embedding.schema.ts";
+export * from "./core/document-embedding-outbox.schema.ts";
 export * from "./core/document-reference.schema.ts";
 export * from "./core/explore.schema.ts";
 export * from "./core/folder.schema.ts";

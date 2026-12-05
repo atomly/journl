@@ -20,7 +20,7 @@ import {
   scriptedAgentRewrite,
 } from "~/components/editor/collaboration-protocol";
 import { documentSaveTransactions } from "~/components/editor/document-save-adapter";
-import { canEnablePageCollaboration, env } from "~/env";
+import { env } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
 import { protectedProcedure, type TRPCContext } from "../trpc";
@@ -320,8 +320,6 @@ export const pageCollaborationRouter = {
   enable: protectedProcedure
     .input(pageInput)
     .mutation(async ({ ctx, input }) => {
-      if (!canEnablePageCollaboration())
-        throw new TRPCError({ code: "NOT_FOUND" });
       checkProtocol(input.protocol);
       const userId = ctx.session.user.id;
       await ctx.db.transaction(async (db) => {

@@ -23,8 +23,11 @@ test("a second tab catches up in place and receives a guarded agent edit", async
       },
     },
   } = await created.json();
-  await page.goto(`/pages/${id}?collaboration=1`);
+  await page.goto(`/pages/${id}`);
   await page.getByRole("button", { name: "Enable collaboration" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Live$/ }),
+  ).toBeVisible();
   const first = page.getByRole("textbox", { name: "Document editor" });
   await expect(first).toBeEditable();
   await first.focus();

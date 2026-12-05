@@ -7,13 +7,15 @@ import {
 import { createEditorId } from "@acme/better-editor/engine/id";
 import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
 import {
   collaborationProtocol,
   scriptedAgentRewrite,
 } from "~/components/editor/collaboration-protocol";
 import { useDraftActivity } from "~/components/editor/draft-activity-provider";
 import { usePageDraft } from "~/components/editor/page-drafts-provider";
+import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
 export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
@@ -46,12 +48,15 @@ function decode(value: string) {
 }
 
 const retainedDrafts = new Map<string, string>();
+type AgentRuns = { pending?: string; committed?: string };
+const retainedRuns = new Map<string, AgentRuns>();
 
 type Status = "connecting" | "ready" | "offline" | "conflict" | "reload";
 
 export function useCollaborativePage({ page }: { page: Page }) {
   const pageId = page.id;
   const title = page.title;
+  const { setView } = useJournlAgent();
   const api = useTRPCClient().pageCollaboration;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -108,7 +113,68 @@ export function useCollaborativePage({ page }: { page: Page }) {
     runAgent: (undo?: string) => void;
     download: () => boolean;
     discardDownloadedDraft: () => void;
+    prepareWriter: () => Promise<number>;
+    refresh: () => void;
   } | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    setView({ id: pageId, name: "page", title });
+    return () => setView({ name: "other" });
+  }, [active, pageId, setView, title]);
+
+  const writer = useMemo(() => {
+    const key = `journl-collaboration-run:${pageId}`;
+    const get = (): AgentRuns => {
+      const retained = retainedRuns.get(key);
+      if (retained) return retained;
+      try {
+        const saved = sessionStorage.getItem(key);
+        const value = saved ? JSON.parse(saved) : null;
+        if (typeof value?.id === "string") {
+          if (value.committed === true) return { committed: value.id };
+          if (value.committed === false) return { pending: value.id };
+        }
+        return {
+          committed:
+            typeof value?.committed === "string" ? value.committed : undefined,
+          pending:
+            typeof value?.pending === "string" ? value.pending : undefined,
+        };
+      } catch {
+        return {};
+      }
+    };
+    const keep = (run: AgentRuns) => {
+      retainedRuns.set(key, run);
+      try {
+        sessionStorage.setItem(key, JSON.stringify(run));
+      } catch {
+        /* The run still lives in this tab. */
+      }
+    };
+    const clear = () => keep({ pending: get().pending });
+    const session: CollaborativeEditSession = {
+      committed(runId, receipt) {
+        const previous = get();
+        if (previous.pending !== runId) return;
+        const committed = receipt.changed ? runId : previous.committed;
+        keep({ committed });
+        setLastAgent(committed);
+        controls.current?.refresh();
+      },
+      async prepare(runId) {
+        const control = controls.current;
+        if (!control) throw new Error("Wait for the page to finish syncing.");
+        const revision = await control.prepareWriter();
+        keep({ ...get(), pending: runId });
+        return revision;
+      },
+      protocol,
+      recover: (runId) =>
+        api.agentResult.query({ id: runId, pageId, protocol }),
+    };
+    return { clear, get, keep, session };
+  }, [api, pageId]);
   const storageKey = `journl-collaboration-draft:${pageId}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reopening starts a new session with the saved document.
@@ -251,10 +317,14 @@ export function useCollaborativePage({ page }: { page: Page }) {
             saveDraft();
           }
           if (inflight) {
-            if (!disposed && sent.action.kind === "agent")
+            if (!disposed && sent.action.kind === "agent") {
+              writer.keep({ ...writer.get(), committed: sent.id });
               setLastAgent(sent.id);
-            if (!disposed && sent.action.kind === "undo")
+            }
+            if (!disposed && sent.action.kind === "undo") {
+              writer.clear();
               setLastAgent(undefined);
+            }
             inflight = undefined;
             saveDraft();
           }
@@ -269,6 +339,17 @@ export function useCollaborativePage({ page }: { page: Page }) {
         if (result.update) doc.applyUpdate(decode(result.update));
         if (result.revision !== revision) {
           if (revision >= 0) setAcceptedRevision(result.revision);
+          const run = writer.get();
+          setLastAgent(run.committed);
+          const pending = run.pending;
+          if (pending)
+            void writer.session
+              .recover(pending)
+              .then((receipt) => {
+                if (!disposed && receipt && writer.get().pending === pending)
+                  writer.session.committed(pending, receipt);
+              })
+              .catch(() => {});
         }
         revision = result.revision;
         localRevision = revision;
@@ -399,6 +480,25 @@ export function useCollaborativePage({ page }: { page: Page }) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         return true;
       },
+      async prepareWriter() {
+        if (blocked || disposed || document.hidden)
+          throw new Error(
+            "Open the saved page before asking the agent to write.",
+          );
+        for (let round = 0; round < 3; round++) {
+          sync();
+          await flight;
+          if (!waitingForSync && revision >= 0 && !inflight && !buffered.length)
+            return revision;
+          if (blocked || disposed) break;
+        }
+        throw new Error(
+          "Wait for your edits to save before asking the agent to write.",
+        );
+      },
+      refresh() {
+        sync();
+      },
       runAgent(undo) {
         if (inflight || buffered.length || waitingForSync || blocked) return;
         const target = doc.blocks().find((block) => block.type === "paragraph");
@@ -444,7 +544,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       controls.current = null;
       if (!flight) doc.destroy();
     };
-  }, [active, api, generation, pageId, storageKey]);
+  }, [active, api, generation, pageId, storageKey, writer]);
 
   function reopen() {
     if (unreadableDraft) {
@@ -502,6 +602,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
     status,
     titleDraft,
     unreadableDraft,
+    writer: writer.session,
   };
 }
 

@@ -1,6 +1,4 @@
-import { and, eq } from "@acme/db";
 import { db } from "@acme/db/client";
-import { Page } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
 import { streamDocumentWriter } from "~/ai/server/document-writer";
 import {
@@ -14,6 +12,7 @@ import {
   beginCollaborativeWrite,
   commitPageCollaboration,
 } from "~/trpc/procedures/page-collaboration";
+import { editablePage } from "~/trpc/shared/page-access";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
 
@@ -34,10 +33,7 @@ const handler = withAuthGuard(
         if (request.targetEditor.startsWith("page:")) {
           const page = await db.query.Page.findFirst({
             columns: { collaboration_enabled: true, id: true },
-            where: and(
-              eq(Page.id, request.targetEditor.slice(5)),
-              eq(Page.user_id, user.id),
-            ),
+            where: editablePage(request.targetEditor.slice(5), user.id),
           });
           if (!page)
             return Response.json({ error: "Page not found" }, { status: 404 });

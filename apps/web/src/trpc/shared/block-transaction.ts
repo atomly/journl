@@ -416,10 +416,12 @@ function validateReferenceProps(value: unknown) {
 export async function saveTransactions(
   ctx: Pick<TRPCContext, "db" | "session">,
   input: z.infer<typeof zBlockTransactions>,
-  options?: { collaboration?: true },
+  options?: { collaboration?: true; documentOwner?: string },
 ) {
-  const userId = ctx.session?.user?.id;
-  if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const actorId = ctx.session?.user?.id;
+  if (!actorId) throw new TRPCError({ code: "UNAUTHORIZED" });
+  // The collaboration writer authorizes the actor and locks the page first.
+  const userId = options?.documentOwner ?? actorId;
 
   await lockExploreOwner(ctx.db, userId);
   const [source] = await ctx.db

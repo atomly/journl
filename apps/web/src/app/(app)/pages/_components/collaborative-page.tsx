@@ -6,6 +6,7 @@ import type { CollaborativeEditSession } from "~/ai/client/document-edit-session
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
 import { PageEditorDraftContext } from "~/components/editor/page-drafts-provider";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
+import { PageEditorAccess } from "./page-editor-access";
 import { PageTitleTextarea } from "./page-title-textarea";
 import {
   type SharedDocument,
@@ -43,9 +44,11 @@ function SharedEditor({
 }
 
 export function CollaborativePage({
+  canManageAccess,
   page,
   scriptedAgentEnabled,
 }: {
+  canManageAccess: boolean;
   page: Page;
   scriptedAgentEnabled: boolean;
 }) {
@@ -80,6 +83,7 @@ export function CollaborativePage({
       {active ? (
         <>
           <p role="status">{statusText}</p>
+          {canManageAccess && <PageEditorAccess pageId={pageId} />}
           <div className="flex flex-wrap gap-4">
             {scriptedAgentEnabled && (
               <button
@@ -130,10 +134,16 @@ export function CollaborativePage({
             >
               <PageEditorDraftContext.Provider value={titleDraft}>
                 <div data-editor-heading className="flex items-start gap-3">
-                  <PageTitleTextarea
-                    page={page}
-                    className="min-w-0 flex-1 py-2"
-                  />
+                  {canManageAccess ? (
+                    <PageTitleTextarea
+                      page={page}
+                      className="min-w-0 flex-1 py-2"
+                    />
+                  ) : (
+                    <h1 className="min-w-0 flex-1 py-2">
+                      {title || "Untitled"}
+                    </h1>
+                  )}
                   <ExploreNoteLink documentId={page.document_id} />
                 </div>
               </PageEditorDraftContext.Provider>

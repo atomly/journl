@@ -60,7 +60,8 @@
     "./engine/table-schema": "./src/engine/table-schema.ts",
     "./engine/reference-schema": "./src/engine/reference-schema.ts",
     "./ui/table-presentation": "./src/ui/table-presentation.ts",
-    "./engine/id": "./src/engine/id.ts"
+    "./engine/id": "./src/engine/id.ts",
+    "./engine/collaboration": "./src/engine/collaboration.ts"
   },
   "scripts": {
     "check": "biome check",
@@ -76,16 +77,23 @@
     "@dnd-kit/core": "6.3.1",
     "@floating-ui/react": "0.27.20",
     "@tiptap/core": "3.31.4",
+    "@tiptap/extension-collaboration": "3.31.4",
     "@tiptap/extension-node-range": "3.31.4",
     "@tiptap/pm": "3.31.4",
     "@tiptap/react": "3.31.4",
+    "@tiptap/y-tiptap": "3.3.1",
     "cn": "^0.4.0",
     "highlight.js": "^11.12.0",
     "lowlight": "^3.3.0",
     "lucide-react": "~1.55.0",
     "mdast-util-from-markdown": "^2.1.0",
     "prosemirror-highlight": "0.15.3",
+    "prosemirror-model": "1.25.12",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.42.6",
     "sonner": "~2.0.8",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33",
     "zod": "~4.6.6"
   },
   "peerDependencies": {

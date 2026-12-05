@@ -372,7 +372,10 @@ export function toggleTextMark(
   return setTextMark(state, name, textMarkActive(state, name) ? null : {});
 }
 
-export function editingExtension(createId: IdFactory) {
+export function editingExtension(
+  createId: IdFactory,
+  options: { history: boolean } = { history: true },
+) {
   return Extension.create({
     addKeyboardShortcuts() {
       const enter = () => {
@@ -525,10 +528,15 @@ export function editingExtension(createId: IdFactory) {
           return false;
         },
         "Mod-i": () => mark("italic"),
-        "Mod-Shift-z": () => redo(this.editor.state, this.editor.view.dispatch),
         "Mod-u": () => mark("underline"),
-        "Mod-y": () => redo(this.editor.state, this.editor.view.dispatch),
-        "Mod-z": () => undo(this.editor.state, this.editor.view.dispatch),
+        ...(options.history
+          ? {
+              "Mod-Shift-z": () =>
+                redo(this.editor.state, this.editor.view.dispatch),
+              "Mod-y": () => redo(this.editor.state, this.editor.view.dispatch),
+              "Mod-z": () => undo(this.editor.state, this.editor.view.dispatch),
+            }
+          : {}),
         "Shift-Enter": () => {
           this.editor.view.dispatch(this.editor.state.tr.insertText("\n"));
           return true;
@@ -537,7 +545,8 @@ export function editingExtension(createId: IdFactory) {
         Tab: () => indent(false),
       };
     },
-    addProseMirrorPlugins: () => [history(), gapCursor()],
+    addProseMirrorPlugins: () =>
+      options.history ? [history(), gapCursor()] : [gapCursor()],
     extendNodeSchema: (extension) =>
       ["doc", "betterEditorChildren"].includes(extension.name)
         ? { allowGapCursor: true }

@@ -126,8 +126,18 @@ export function createDocumentEditor({
       ]),
     ).values(),
   ];
+  const collaborative = schemaExtensions.some(
+    ({ name }) => name === "collaboration",
+  );
   const editor = new Editor({
-    content: toTiptapDocument(blocks, getSchema(schemaExtensions)).toJSON(),
+    ...(collaborative
+      ? {}
+      : {
+          content: toTiptapDocument(
+            blocks,
+            getSchema(schemaExtensions),
+          ).toJSON(),
+        }),
     editable,
     editorProps: {
       attributes,
@@ -222,7 +232,7 @@ export function createDocumentEditor({
     extensions: [
       ...schemaExtensions,
       clipboardPasteExtension(() => createEditorId()),
-      editingExtension(() => createEditorId()),
+      editingExtension(() => createEditorId(), { history: !collaborative }),
       writingExtension(() => createEditorId()),
       suggestionExtension(() => createEditorId()),
       identityExtension(() => createEditorId()),
@@ -230,6 +240,7 @@ export function createDocumentEditor({
       listNumberingExtension,
     ],
     onUpdate: ({ editor: updated, transaction, appendedTransactions }) => {
+      if (collaborative) return;
       // Tiptap also emits update for option-only changes such as setEditable.
       // Those notifications must not normalize content into a persistence edit.
       if (

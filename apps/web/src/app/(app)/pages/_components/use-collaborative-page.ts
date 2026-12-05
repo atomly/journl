@@ -12,6 +12,8 @@ import {
   collaborationProtocol,
   scriptedAgentRewrite,
 } from "~/components/editor/collaboration-protocol";
+import { useDraftActivity } from "~/components/editor/draft-activity-provider";
+import { usePageDraft } from "~/components/editor/page-drafts-provider";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
 export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
@@ -49,10 +51,26 @@ type Status = "connecting" | "ready" | "offline" | "conflict" | "reload";
 
 export function useCollaborativePage({ page }: { page: Page }) {
   const pageId = page.id;
+  const title = page.title;
   const api = useTRPCClient().pageCollaboration;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [active, setActive] = useState(page.collaboration_enabled);
+  const { draft: titleDraft } = usePageDraft(
+    { ...page, collaboration_enabled: true },
+    {
+      blocks: undefined,
+      documentId: page.document_id,
+      title,
+      updatedAt: page.updated_at,
+    },
+  );
+  useEffect(
+    () => () => {
+      void titleDraft.flush();
+    },
+    [titleDraft],
+  );
   const [acceptedRevision, setAcceptedRevision] = useState<number>();
   useEffect(() => {
     if (acceptedRevision === undefined) return;
@@ -73,6 +91,18 @@ export function useCollaborativePage({ page }: { page: Page }) {
   const [proposal, setProposal] = useState<string>();
   const [lastAgent, setLastAgent] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const activity = useDraftActivity();
+  useEffect(() => {
+    if (!active || !activity) return;
+    activity.trackShared({
+      busy,
+      href: `/pages/${pageId}`,
+      id: pageId,
+      status,
+      title,
+    });
+    return () => activity.releaseShared(pageId);
+  }, [active, activity, busy, pageId, status, title]);
   const [generation, restart] = useState(0);
   const controls = useRef<{
     runAgent: (undo?: string) => void;
@@ -461,6 +491,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
     reopen,
     shared,
     status,
+    titleDraft,
     unreadableDraft,
   };
 }

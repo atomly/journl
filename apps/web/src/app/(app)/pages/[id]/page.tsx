@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
-import { env } from "~/env";
+import { canEnablePageCollaboration, env } from "~/env";
 import { api } from "~/trpc/server";
 import { DynamicCollaborativePage } from "../_components/collaborative-page.dynamic";
 import { DynamicPageEditor } from "../_components/page-editor.dynamic";
@@ -25,7 +25,7 @@ export default async function Page({
   const { collaboration } = await searchParams;
   if (
     page.collaboration_enabled ||
-    (env.NODE_ENV !== "production" && collaboration === "1")
+    (canEnablePageCollaboration() && collaboration === "1")
   ) {
     return (
       <PageShell page={{ id }}>

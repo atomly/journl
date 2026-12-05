@@ -208,6 +208,7 @@ export function AppSidebarTreeActions({
           kind: "page",
           node_id: optimisticNodeId,
           page: {
+            collaboration_enabled: false,
             created_at: now,
             document_id: optimisticDocumentId,
             edge_id: optimisticEdgeId,

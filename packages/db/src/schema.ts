@@ -16,6 +16,7 @@ export * from "./core/folder.schema.ts";
 export * from "./core/folder-deletion-outbox.schema.ts";
 export * from "./core/journal-entry.schema.ts";
 export * from "./core/page.schema.ts";
+export * from "./core/page-collaboration.schema.ts";
 export * from "./core/tree-edge.schema.ts";
 export * from "./core/tree-node.schema.ts";
 export * from "./external/mastra.schema.ts";

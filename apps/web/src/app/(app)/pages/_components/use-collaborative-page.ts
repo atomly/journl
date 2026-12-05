@@ -124,6 +124,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       return;
     }
     let revision = recovered?.revision ?? -1;
+    let localRevision = revision;
     let inflight = recovered?.pending;
     let base = recovered?.buffered?.base ?? revision;
     let flight: Promise<void> | undefined;
@@ -196,13 +197,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
           try {
             const accepted = await api.commit.mutate({ ...input, ...sent });
             if (
-              buffered.length &&
               sent.action.kind === "human" &&
-              base === sent.action.base &&
-              accepted.revision === base + 1
+              sent.action.base === localRevision &&
+              accepted.revision === localRevision + 1
             ) {
-              // The next batch already includes the effect of our own first edit.
-              base = accepted.revision;
+              // Our local document already contains the acknowledged edit.
+              localRevision = accepted.revision;
+              if (base === sent.action.base) base = localRevision;
             }
           } catch (error) {
             if (errorCode(error) !== "CONFLICT" || sent.action.kind === "human")
@@ -240,6 +241,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
           if (revision >= 0) setAcceptedRevision(result.revision);
         }
         revision = result.revision;
+        localRevision = revision;
         if (checkGeneration !== syncGeneration || document.hidden) return;
         lastChecked = Date.now();
         retryDelay = pollMs;
@@ -267,6 +269,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
                 ? "conflict"
                 : "offline",
           );
+          if (blocked) {
+            setNotice(
+              error instanceof Error
+                ? error.message
+                : "The server could not accept this edit.",
+            );
+          }
           setShared((value) => value ?? (revision >= 0 ? doc : undefined));
           saveDraft();
         })
@@ -292,7 +301,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
     }
 
     const unsubscribe = doc.subscribeLocal((update) => {
-      if (!buffered.length) base = revision;
+      if (!buffered.length) base = localRevision;
       buffered.push(update);
       setBusy(true);
       saveDraft();

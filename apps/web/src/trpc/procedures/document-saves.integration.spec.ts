@@ -7,7 +7,11 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
-import { pageCollaborationRouter } from "./page-collaboration";
+import {
+  beginCollaborativeWrite,
+  commitPageCollaboration,
+  pageCollaborationRouter,
+} from "./page-collaboration";
 import { pagesRouter } from "./pages";
 
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -766,4 +770,164 @@ test("a stale move cannot replace text saved by another tab", async () => {
     mover.destroy();
     writer.destroy();
   }
+});
+
+test("a reserved server write commits real blocks once and can be undone", async () => {
+  const { document, initial, input, page, target } =
+    await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  const heading = randomUUID();
+  const next = randomUUID();
+  expect(
+    await beginCollaborativeWrite(ctx, page.id, id, initial.revision),
+  ).toMatchObject([{ id: target }, expect.anything()]);
+  await expect(
+    beginCollaborativeWrite(ctx, page.id, id, initial.revision),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  const request = {
+    ...input,
+    action: {
+      kind: "generated" as const,
+      operations: [
+        {
+          afterId: target,
+          block: {
+            content: "Agent heading",
+            id: heading,
+            props: { level: 2 as const },
+            type: "heading" as const,
+          },
+          parentId: null,
+          type: "insert" as const,
+        },
+        {
+          afterId: heading,
+          block: {
+            content: "Agent paragraph",
+            id: next,
+            type: "paragraph" as const,
+          },
+          parentId: null,
+          type: "insert" as const,
+        },
+      ],
+      revision: initial.revision,
+    },
+    id,
+  };
+  const result = await commitPageCollaboration(ctx, request);
+  expect(result).toEqual({ changed: true, revision: 1 });
+  await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(result);
+  await expect(
+    caller.collaboration.agentResult({ ...input, id }),
+  ).resolves.toEqual(result);
+  expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject([
+    { id: target },
+    { id: heading, type: "heading" },
+    { id: next },
+    expect.anything(),
+  ]);
+  await expect(
+    caller.pages.updateTitle({
+      expected_updated_at: page.updated_at,
+      expectedTitle: page.title,
+      id: page.id,
+      title: "Renamed after the agent wrote",
+    }),
+  ).resolves.toMatchObject({ title: "Renamed after the agent wrote" });
+  await expect(
+    caller.pages.updateTitle({
+      expected_updated_at: page.updated_at,
+      expectedTitle: page.title,
+      id: page.id,
+      title: "Stale title",
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await caller.collaboration.commit({
+    ...input,
+    action: { commitId: id, kind: "undo" },
+    id: randomUUID(),
+  });
+  const saved = await caller.pages.getById({ id: page.id });
+  expect(saved?.document_id).toBe(document.id);
+  expect(saved?.blocks).toHaveLength(2);
+  expect(saved?.title).toBe("Renamed after the agent wrote");
+});
+
+test("an older reserved writer cannot replace a newer saved paragraph", async () => {
+  const { page, input, initial, target, seed } = await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  await beginCollaborativeWrite(ctx, page.id, id, initial.revision);
+  const local = createCollaborativeDocument({ update: seed });
+  try {
+    const bytes = local.edit([
+      {
+        data: { content: "Human edit", type: "paragraph" },
+        id: target,
+        type: "update",
+      },
+    ]);
+    if (!bytes) throw new Error("Missing update");
+    await caller.collaboration.commit({
+      ...input,
+      action: {
+        base: initial.revision,
+        kind: "human",
+        update: Buffer.from(bytes).toString("base64"),
+      },
+      id: randomUUID(),
+    });
+    await expect(
+      commitPageCollaboration(ctx, {
+        ...input,
+        action: {
+          kind: "generated",
+          operations: [{ id: target, type: "remove" }],
+          revision: initial.revision,
+        },
+        id,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(
+      (await caller.pages.getById({ id: page.id }))?.blocks?.[0],
+    ).toMatchObject({ content: [{ text: "Human edit" }], id: target });
+  } finally {
+    local.destroy();
+  }
+});
+
+test("clearing a page leaves one server-owned editable block", async () => {
+  const { initial, input, other, page, target } = await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  await beginCollaborativeWrite(ctx, page.id, id, initial.revision);
+  await commitPageCollaboration(ctx, {
+    ...input,
+    action: {
+      kind: "generated",
+      operations: [
+        { id: target, type: "remove" },
+        { id: other, type: "remove" },
+      ],
+      revision: initial.revision,
+    },
+    id,
+  });
+  const saved = await caller.pages.getById({ id: page.id });
+  expect(saved?.blocks).toEqual([
+    expect.objectContaining({ id: expect.any(String), type: "paragraph" }),
+  ]);
+  expect([target, other]).not.toContain(saved?.blocks?.[0]?.id);
+  await caller.collaboration.commit({
+    ...input,
+    action: { commitId: id, kind: "undo" },
+    id: randomUUID(),
+  });
+  expect(
+    (await caller.pages.getById({ id: page.id }))?.blocks?.map(
+      (block) => block.id,
+    ),
+  ).toEqual([target, other]);
 });

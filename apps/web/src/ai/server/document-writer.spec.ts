@@ -1704,3 +1704,24 @@ it("publishes new table rows incrementally without exposing unfinished cells", a
     },
   });
 });
+
+it("emits a durable receipt instead of a browser-applied proposal in server commit mode", async () => {
+  mocks.stream.mockImplementation(async () => output());
+  const commit = vi.fn(async () => ({ changed: true, revision: 7 }));
+  const result = await consume(
+    await streamDocumentWriter({
+      commit,
+      request,
+      signal: new AbortController().signal,
+      user,
+    }),
+  );
+  expect(commit).toHaveBeenCalledWith([
+    expect.objectContaining({ id: "a", type: "update" }),
+  ]);
+  expect(result.chunks).toContainEqual({
+    data: { changed: true, revision: 7, status: "committed" },
+    type: "data-document-edit",
+  });
+  expect(generated(result.chunks)).toHaveLength(0);
+});

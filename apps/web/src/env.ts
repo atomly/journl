@@ -29,6 +29,10 @@ export const env = createEnv({
     !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });
 
+export function canEnablePageCollaboration() {
+  return env.VERCEL_ENV === "preview" || env.NODE_ENV !== "production";
+}
+
 export function parseAuthDevOrigins(value?: string): Array<string> {
   if (!value) {
     return [];

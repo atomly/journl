@@ -6,6 +6,7 @@ type Subscription = {
 const subscriptions = new Map<string, Set<Subscription>>();
 let source: EventSource | undefined;
 let connected = false;
+let suspended = false;
 let reconnect: ReturnType<typeof setTimeout> | undefined;
 
 function notifyConnection(next: boolean) {
@@ -16,11 +17,16 @@ function notifyConnection(next: boolean) {
   }
 }
 
-function connect() {
+function closeSource() {
+  clearTimeout(reconnect);
   source?.close();
   source = undefined;
+}
+
+function connect() {
+  closeSource();
   notifyConnection(false);
-  if (!subscriptions.size || document.hidden) return;
+  if (!subscriptions.size || suspended || document.hidden) return;
   const params = new URLSearchParams();
   for (const id of subscriptions.keys()) params.append("page", id);
 
@@ -34,14 +40,27 @@ function connect() {
   };
   current.onmessage = ({ data }) => {
     if (source !== current) return;
-    let message: { pageId?: unknown; revision?: unknown };
+    let message: unknown;
     try {
       message = JSON.parse(data);
     } catch {
       return;
     }
+    if (
+      !message ||
+      typeof message !== "object" ||
+      !("pageId" in message) ||
+      !("revision" in message)
+    )
+      return;
     const { pageId, revision } = message;
-    if (typeof pageId !== "string" || typeof revision !== "number") return;
+    if (
+      typeof pageId !== "string" ||
+      typeof revision !== "number" ||
+      !Number.isSafeInteger(revision) ||
+      revision < 0
+    )
+      return;
     for (const listener of subscriptions.get(pageId) ?? [])
       listener.revision(revision);
   };
@@ -52,14 +71,28 @@ function scheduleConnection() {
   reconnect = setTimeout(connect, 0);
 }
 
+function suspend() {
+  suspended = true;
+  // Avoid starting a fallback read in the departing document.
+  closeSource();
+}
+
+function resume() {
+  suspended = false;
+  scheduleConnection();
+}
+
 /** Share one notification stream among all mounted editors in this tab. */
 export function subscribeCollaborationEvents(
   pageId: string,
   listener: Subscription,
 ) {
   if (typeof EventSource === "undefined") return () => {};
-  if (!subscriptions.size)
+  if (!subscriptions.size) {
     document.addEventListener("visibilitychange", scheduleConnection);
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("pageshow", resume);
+  }
 
   let listeners = subscriptions.get(pageId);
   if (!listeners) {
@@ -78,8 +111,11 @@ export function subscribeCollaborationEvents(
     }
     if (!subscriptions.size) {
       document.removeEventListener("visibilitychange", scheduleConnection);
-      clearTimeout(reconnect);
-      connect();
+      window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("pageshow", resume);
+      suspended = false;
+      closeSource();
+      notifyConnection(false);
     }
   };
 }

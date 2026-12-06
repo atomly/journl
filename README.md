@@ -186,9 +186,9 @@ For hosted collaboration SSE, set `POSTGRES_LISTEN_URL` to a direct or
 session-mode connection to the same database as `POSTGRES_URL`. Supabase's
 shared pooler uses port 5432 for session mode. Keep the existing transaction
 pool for writes. A local loopback `POSTGRES_URL` can also serve as the listener
-URL. Editors catch up through tRPC when the stream connects or announces a
-revision. When the listener fails, SSE reconnects with backoff and catches up
-from the saved revision.
+URL. SSE carries committed Yjs updates for consecutive revisions. Editors use
+tRPC to catch up when a revision is missing or an incremental update is
+unavailable. When the listener fails, SSE reconnects with backoff.
 
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.

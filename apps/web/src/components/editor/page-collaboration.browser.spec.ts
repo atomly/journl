@@ -483,8 +483,8 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
   }
 });
 
-test("revision events wake a peer and reconnect catches up without polling", async ({
-  context,
+test("SSE applies committed updates and reconnect catches up without polling", async ({
+  browser,
   page,
 }, info) => {
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
@@ -517,9 +517,21 @@ test("revision events wake a peer and reconnect catches up without polling", asy
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();
 
-  const peer = await context.newPage();
+  const peerContext = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+  });
+  const peer = await peerContext.newPage();
   try {
-    const revisions: Array<{ pageId: string; revision: number }> = [];
+    const peerSignedIn = await peer.request.post("/api/auth/sign-in/email", {
+      data: { email: browserFixture.email, password: browserFixture.password },
+      headers: { Origin: origin },
+    });
+    expect(peerSignedIn.ok(), await peerSignedIn.text()).toBe(true);
+    const revisions: Array<{
+      pageId: string;
+      revision: number;
+      update?: string;
+    }> = [];
     await peer.exposeFunction("recordCollaborationRevision", (data: string) => {
       revisions.push(JSON.parse(data));
     });
@@ -549,32 +561,41 @@ test("revision events wake a peer and reconnect catches up without polling", asy
       .poll(() => revisions)
       .toContainEqual({ pageId: id, revision: 0 });
 
+    const isSync = (url: string) =>
+      url.includes("/api/trpc/pageCollaboration.sync");
+    let syncRequests = 0;
+    peer.on("request", (request) => {
+      if (isSync(request.url())) syncRequests++;
+    });
     await editor.focus();
     await page.keyboard.insertText("Arrived through SSE");
     await expect
       .poll(() => revisions)
-      .toContainEqual({ pageId: id, revision: 1 });
+      .toContainEqual({ pageId: id, revision: 1, update: expect.any(String) });
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
+    expect(syncRequests).toBe(0);
 
-    const isSync = (url: string) =>
-      url.includes("/api/trpc/pageCollaboration.sync");
     const unchangedRead = peer.waitForResponse(
       (response) => isSync(response.url()),
       { timeout: 5_000 },
     );
     await peer.evaluate(
-      ({ pageId, revision }) => {
+      ({ pageId, revision, update }) => {
         const stream = (
           window as Window & { collaborationTestStream?: EventSource }
         ).collaborationTestStream;
         if (!stream) throw new Error("Missing collaboration stream");
         stream.dispatchEvent(
           new MessageEvent("message", {
-            data: JSON.stringify({ pageId, revision }),
+            data: JSON.stringify({ pageId, revision, update }),
           }),
         );
       },
-      { pageId: id, revision: 1000 },
+      {
+        pageId: id,
+        revision: 1000,
+        update: revisions.find(({ revision }) => revision === 1)?.update,
+      },
     );
     await unchangedRead;
     await expect(
@@ -670,7 +691,22 @@ test("revision events wake a peer and reconnect catches up without polling", asy
     );
     await expect(peer).toHaveURL(new URL(path, origin).href);
     expect(revisions).toContainEqual({ pageId: id, revision: 2 });
+
+    const signedOut = await peer.request.post("/api/auth/sign-out", {
+      data: {},
+      headers: { Origin: origin },
+    });
+    expect(signedOut.ok(), await signedOut.text()).toBe(true);
+    const afterSignOut = page.waitForResponse((response) =>
+      response.url().includes("/api/trpc/pageCollaboration.commit"),
+    );
+    await page.keyboard.insertText(" private edit");
+    expect((await afterSignOut).ok()).toBe(true);
+    await expect(
+      peer.getByRole("status").filter({ hasText: "Editing paused" }),
+    ).toBeVisible();
+    expect(revisions.some(({ revision }) => revision === 3)).toBe(false);
   } finally {
-    await peer.close();
+    await peerContext.close();
   }
 });

@@ -1,8 +1,37 @@
 // @vitest-environment jsdom
 import { parseBlock } from "@acme/document";
 import { expect, test, vi } from "vitest";
-import { createCollaborativeDocument } from "./collaboration";
+import {
+  createCollaborativeDocument,
+  diffCollaborationSnapshots,
+} from "./collaboration";
 import { createDocumentEditor } from "./editor";
+
+test("a snapshot delta carries deletions and can be applied twice", () => {
+  const server = createCollaborativeDocument({
+    blocks: [
+      parseBlock({ content: "Remove me", id: "removed", type: "paragraph" }),
+      parseBlock({ content: "Keep me", id: "kept", type: "paragraph" }),
+    ],
+  });
+  const before = server.snapshot();
+  const reader = createCollaborativeDocument({ update: before });
+  try {
+    server.edit([{ id: "removed", type: "remove" }]);
+    const update = diffCollaborationSnapshots(before, server.snapshot());
+    reader.applyUpdate(update);
+    reader.applyUpdate(update);
+    expect(reader.blocks()).toEqual([
+      expect.objectContaining({
+        content: [expect.objectContaining({ text: "Keep me" })],
+        id: "kept",
+      }),
+    ]);
+  } finally {
+    reader.destroy();
+    server.destroy();
+  }
+});
 
 test("two editors merge concurrent typing in one block and keep local Undo separate", () => {
   const block = parseBlock({

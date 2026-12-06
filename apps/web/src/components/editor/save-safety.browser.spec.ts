@@ -73,14 +73,23 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText(
       "Couldn’t save",
     );
-    if (info.project.name === "mobile-webkit")
+    const openAccountMenu = async () => {
+      if (info.project.name === "mobile-webkit") {
+        await editor.blur();
+        await page.locator("[data-app-container]").evaluate((container) => {
+          container.scrollTop = 0;
+        });
+        const toggle = page
+          .locator("header[data-hidden]")
+          .getByRole("button", { exact: true, name: "Toggle Sidebar" });
+        await expect(toggle).toBeInViewport();
+        await toggle.click();
+      }
       await page
-        .getByRole("button", { name: "Toggle Sidebar" })
-        .first()
+        .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
         .click();
-    await page
-      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
-      .click();
+    };
+    await openAccountMenu();
     await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
     await expect(page).toHaveURL(/\/account\/settings$/);
     await expect(page.locator("[data-save-status]")).toContainText(
@@ -89,14 +98,7 @@ test.describe("document editor", () => {
     await page.goBack();
     await expect(editor).toContainText(writing);
     // The subscription link is an actual application navigation across layouts.
-    if (info.project.name === "mobile-webkit")
-      await page
-        .getByRole("button", { name: "Toggle Sidebar" })
-        .first()
-        .click();
-    await page
-      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
-      .click();
+    await openAccountMenu();
     await page
       .getByRole("menuitem", { exact: true, name: "Subscription" })
       .click();

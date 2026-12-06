@@ -337,6 +337,8 @@ export function useCollaborativePage({ page }: { page: Page }) {
           }
         }
         if (disposed || buffered.length) return;
+        // A read consumes the notification even if the server returns an older revision.
+        announcedRevision = -1;
         reading = true;
         const result = await api.sync.query({
           ...input,
@@ -549,7 +551,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
     const unsubscribeEvents = subscribeCollaborationEvents(pageId, {
       connection(connected) {
         pushConnected = connected;
-        if (!connected && !flight) sync();
+        if (flight) return;
+        if (!connected) {
+          sync();
+        } else if (!waitingForSync && !inflight && !buffered.length) {
+          clearTimeout(timer);
+          timer = setTimeout(() => sync(), safetyPollMs);
+        }
       },
       revision(next) {
         if (next <= revision) return;

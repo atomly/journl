@@ -21,25 +21,19 @@ let listenerConnection = new AbortController();
 
 function startListener() {
   if (listening) return listening;
-  let connected = false;
+  const connection = listenerConnection;
   listening = listenForNotifications(
     pageRevisionChannel,
     (id) => {
       for (const listener of listeners.get(id) ?? []) listener(id);
     },
     () => {
-      // Reopen streams with a fresh baseline after a database reconnect.
-      if (connected) {
-        const previous = listenerConnection;
-        listenerConnection = new AbortController();
-        previous.abort();
-      }
-      connected = true;
+      if (listenerConnection !== connection) return;
+      listening = undefined;
+      listenerConnection = new AbortController();
+      connection.abort();
     },
-  )?.catch((error: unknown) => {
-    listening = undefined;
-    throw error;
-  });
+  );
   return listening;
 }
 
@@ -81,12 +75,13 @@ export async function GET(request: Request) {
     }
   };
   const canceled = new AbortController();
-  const signal = AbortSignal.any([
+  const disconnected = AbortSignal.any([
     request.signal,
     canceled.signal,
     listenerConnection.signal,
-    AbortSignal.timeout(streamLifetime),
   ]);
+  const rotation = AbortSignal.timeout(streamLifetime);
+  const signal = AbortSignal.any([disconnected, rotation]);
   if (signal.aborted)
     return new Response(null, { headers: cacheHeaders, status: 503 });
   signal.addEventListener("abort", unsubscribe, { once: true });
@@ -152,6 +147,7 @@ export async function GET(request: Request) {
             if (idsToRead.length) {
               const revisions = await readRevisions(idsToRead);
               if (signal.aborted) break;
+              if (revisions.length !== idsToRead.length) break;
               const changed = revisions.filter(({ pageId, revision }) => {
                 if (seen.get(pageId) === revision) return false;
                 seen.set(pageId, revision);
@@ -164,7 +160,9 @@ export async function GET(request: Request) {
             }
           }
           if (sendHeartbeat) {
-            controller.enqueue(encoder.encode(": heartbeat\n\n"));
+            controller.enqueue(
+              encoder.encode("event: heartbeat\ndata: {}\n\n"),
+            );
             return;
           }
           if (pending.size) continue;
@@ -186,10 +184,12 @@ export async function GET(request: Request) {
         }
       }
       unsubscribe();
+      if (rotation.aborted && !disconnected.aborted)
+        controller.enqueue(encoder.encode("event: rotate\ndata: {}\n\n"));
       if (!canceled.signal.aborted) controller.close();
     },
     start(controller) {
-      controller.enqueue(encoder.encode(`retry: 2000\n\n${frame(initial)}`));
+      controller.enqueue(encoder.encode(frame(initial)));
     },
   });
 

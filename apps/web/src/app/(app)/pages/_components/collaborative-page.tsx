@@ -64,6 +64,7 @@ export function CollaborativePage({
     reopen,
     shared,
     status,
+    streamConnected,
     unreadableDraft,
     titleDraft,
     writer,
@@ -73,7 +74,7 @@ export function CollaborativePage({
     conflict: "Editing paused. Your draft is available to download.",
     connecting: "Syncing…",
     offline: "Offline. Edits are paused.",
-    ready: "Live",
+    ready: streamConnected ? "Live" : "Reconnecting live updates…",
     reload: "Reload to update the editor.",
   }[status];
 

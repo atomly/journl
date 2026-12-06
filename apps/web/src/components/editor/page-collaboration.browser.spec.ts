@@ -46,6 +46,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await tab.route("**/api/trpc/pageCollaboration.sync?*", (route) =>
     route.abort(),
   );
+  await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(
     tab.getByRole("status").filter({ hasText: "Offline" }),
   ).toBeVisible();
@@ -115,8 +116,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     resumeSync();
   }
   await expect(second).toContainText("Typed before sync");
-  await page.unroute(commitRoute);
-  await page.unroute(syncRoute);
+  await page.unrouteAll({ behavior: "wait" });
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
   await page.keyboard.type("/heading 2");
@@ -272,6 +272,9 @@ test("two different users converge after concurrent text and paragraph inserts",
     await expect(editors[0]).toHaveText(body);
     await expect(editors[1]).toHaveText(body);
     expect((await grant(false)).ok()).toBe(true);
+    await expect(
+      guest.getByRole("status").filter({ hasText: "Editing paused" }),
+    ).toBeVisible();
     await guest.reload();
     await expect(
       guest.getByRole("heading", { name: /Journl #404/ }),
@@ -430,7 +433,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
   }
 });
 
-test("revision events wake a peer and polling works when the event stream is unavailable", async ({
+test("revision events wake a peer and reconnect catches up without polling", async ({
   context,
   page,
 }, info) => {
@@ -501,12 +504,10 @@ test("revision events wake a peer and polling works when the event stream is una
     await expect
       .poll(() => revisions)
       .toContainEqual({ pageId: id, revision: 1 });
-    // The healthy safety poll runs every eight seconds. Only the wake-up should
-    // deliver this edit inside the shorter window.
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
 
     const isSync = (url: string) =>
-      url.includes("/api/trpc/pageCollaboration.sync?");
+      url.includes("/api/trpc/pageCollaboration.sync");
     const unchangedRead = peer.waitForResponse(
       (response) => isSync(response.url()),
       { timeout: 5_000 },
@@ -527,7 +528,9 @@ test("revision events wake a peer and polling works when the event stream is una
     );
     await unchangedRead;
     await expect(
-      peer.waitForRequest((request) => isSync(request.url()), { timeout: 700 }),
+      peer.waitForRequest((request) => isSync(request.url()), {
+        timeout: 8_500,
+      }),
     ).rejects.toThrow(/Timeout/);
 
     const documentTimeOrigin = await peer.evaluate(
@@ -569,6 +572,15 @@ test("revision events wake a peer and polling works when the event stream is una
       )
       .toBe(1);
 
+    const eventsRoute = "**/api/collaboration/events?*";
+    let rejectedAttempts = 0;
+    await peer.route(eventsRoute, async (route) => {
+      await route.fulfill({ status: 503 });
+      rejectedAttempts++;
+    });
+    const checkedAccess = peer.waitForResponse((response) =>
+      isSync(response.url()),
+    );
     await peer.evaluate(() => {
       const stream = (
         window as Window & { collaborationTestStream?: EventSource }
@@ -577,23 +589,37 @@ test("revision events wake a peer and polling works when the event stream is una
       stream.close();
       stream.dispatchEvent(new Event("error"));
     });
+    // WebKit exposes a rejected EventSource request as a network failure.
+    await expect.poll(() => rejectedAttempts).toBeGreaterThan(0);
+    expect((await checkedAccess).ok()).toBe(true);
+    await expect(
+      peer.getByRole("status").filter({ hasText: "Reconnecting live updates" }),
+    ).toBeVisible();
     const lastParagraph = editor.locator("p").last();
     await lastParagraph.click();
     await lastParagraph.evaluate((element) => {
       window.getSelection()?.collapse(element, element.childNodes.length);
     });
-    await page.keyboard.insertText(" and then by polling");
+    const committed = page.waitForResponse((response) =>
+      response.url().includes("/api/trpc/pageCollaboration.commit"),
+    );
+    await page.keyboard.insertText(" and then after reconnect");
+    expect((await committed).ok()).toBe(true);
+    await expect(
+      peer.waitForRequest((request) => isSync(request.url()), {
+        timeout: 2_000,
+      }),
+    ).rejects.toThrow(/Timeout/);
+    await expect(replica).toHaveText("Arrived through SSE");
+    await peer.unroute(eventsRoute);
     await expect(replica).toHaveText(
-      "Arrived through SSE and then by polling",
-      {
-        timeout: 5_000,
-      },
+      "Arrived through SSE and then after reconnect",
     );
     expect(await peer.evaluate(() => performance.timeOrigin)).toBe(
       documentTimeOrigin,
     );
     await expect(peer).toHaveURL(new URL(path, origin).href);
-    expect(revisions.some(({ revision }) => revision === 2)).toBe(false);
+    expect(revisions).toContainEqual({ pageId: id, revision: 2 });
   } finally {
     await peer.close();
   }

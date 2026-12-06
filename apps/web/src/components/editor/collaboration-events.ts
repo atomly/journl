@@ -4,10 +4,16 @@ type Subscription = {
 };
 
 const subscriptions = new Map<string, Set<Subscription>>();
+const initialRetryMs = 500;
+const maxRetryMs = 15_000;
+const openTimeoutMs = 15_000;
+const heartbeatTimeoutMs = 30_000;
 let source: EventSource | undefined;
 let connected = false;
 let suspended = false;
 let reconnect: ReturnType<typeof setTimeout> | undefined;
+let watchdog: ReturnType<typeof setTimeout> | undefined;
+let retryMs = initialRetryMs;
 
 function notifyConnection(next: boolean) {
   if (connected === next) return;
@@ -19,25 +25,50 @@ function notifyConnection(next: boolean) {
 
 function closeSource() {
   clearTimeout(reconnect);
+  clearTimeout(watchdog);
   source?.close();
   source = undefined;
 }
 
 function connect() {
   closeSource();
-  notifyConnection(false);
-  if (!subscriptions.size || suspended || document.hidden) return;
+  if (
+    !subscriptions.size ||
+    suspended ||
+    document.hidden ||
+    !navigator.onLine
+  ) {
+    notifyConnection(false);
+    return;
+  }
   const params = new URLSearchParams();
   for (const id of subscriptions.keys()) params.append("page", id);
 
   const current = new EventSource(`/api/collaboration/events?${params}`);
   source = current;
-  current.onopen = () => {
-    if (source === current) notifyConnection(true);
+  let receivedBaseline = false;
+  const failed = () => {
+    if (source !== current) return;
+    closeSource();
+    notifyConnection(false);
+    const delay = Math.min(maxRetryMs, retryMs * (1 + Math.random() / 2));
+    retryMs = Math.min(maxRetryMs, retryMs * 2);
+    reconnect = setTimeout(connect, delay);
   };
-  current.onerror = () => {
-    if (source === current) notifyConnection(false);
+  const armWatchdog = (delay: number) => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(failed, delay);
   };
+  armWatchdog(openTimeoutMs);
+  current.onerror = failed;
+  current.addEventListener("heartbeat", () => {
+    if (source === current && receivedBaseline) armWatchdog(heartbeatTimeoutMs);
+  });
+  current.addEventListener("rotate", () => {
+    if (source !== current) return;
+    closeSource();
+    scheduleConnection();
+  });
   current.onmessage = ({ data }) => {
     if (source !== current) return;
     let message: unknown;
@@ -61,6 +92,10 @@ function connect() {
       revision < 0
     )
       return;
+    retryMs = initialRetryMs;
+    receivedBaseline = true;
+    armWatchdog(heartbeatTimeoutMs);
+    notifyConnection(true);
     for (const listener of subscriptions.get(pageId) ?? [])
       listener.revision(revision);
   };
@@ -73,7 +108,6 @@ function scheduleConnection() {
 
 function suspend() {
   suspended = true;
-  // Avoid starting a fallback read in the departing document.
   closeSource();
 }
 
@@ -90,6 +124,8 @@ export function subscribeCollaborationEvents(
   if (typeof EventSource === "undefined") return () => {};
   if (!subscriptions.size) {
     document.addEventListener("visibilitychange", scheduleConnection);
+    window.addEventListener("online", scheduleConnection);
+    window.addEventListener("offline", scheduleConnection);
     window.addEventListener("pagehide", suspend);
     window.addEventListener("pageshow", resume);
   }
@@ -104,16 +140,19 @@ export function subscribeCollaborationEvents(
   listener.connection(connected);
 
   return () => {
-    listeners.delete(listener);
+    if (!listeners.delete(listener)) return;
     if (!listeners.size) {
       subscriptions.delete(pageId);
       scheduleConnection();
     }
     if (!subscriptions.size) {
       document.removeEventListener("visibilitychange", scheduleConnection);
+      window.removeEventListener("online", scheduleConnection);
+      window.removeEventListener("offline", scheduleConnection);
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
       suspended = false;
+      retryMs = initialRetryMs;
       closeSource();
       notifyConnection(false);
     }

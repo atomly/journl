@@ -29,7 +29,7 @@ vi.mock("../trpc", async () => {
   };
 });
 
-const { db, client } = createPostgresFixture(
+const { db, client, url } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
       ([name]) =>
@@ -851,6 +851,41 @@ test.each([
     }
   },
 );
+
+test("a terminated PostgreSQL listener reports the disconnect and can be reopened", async () => {
+  vi.stubEnv("POSTGRES_URL", url);
+  vi.stubEnv("POSTGRES_LISTEN_URL", url);
+  vi.stubEnv("POSTGRES_SSL_MODE", "disable");
+  const terminateListener = () => client<{ terminated: boolean }[]>`
+    select pg_terminate_backend(pid) as terminated
+    from pg_stat_activity
+    where datname = current_database()
+      and application_name = 'journl_collaboration_listener'
+  `;
+  try {
+    const { listenForNotifications } = await import("@acme/db/client");
+    const received: string[] = [];
+    const receive = (payload: string) => received.push(payload);
+    const disconnected = vi.fn();
+    const listener = listenForNotifications(
+      pageRevisionChannel,
+      receive,
+      disconnected,
+    );
+    expect(listener).toBeDefined();
+    await listener;
+    expect(await terminateListener()).toEqual([{ terminated: true }]);
+    await expect.poll(() => disconnected.mock.calls.length).toBe(1);
+
+    await listenForNotifications(pageRevisionChannel, receive, () => {});
+    const payload = randomUUID();
+    await client.notify(pageRevisionChannel, payload);
+    await expect.poll(() => received).toEqual([payload]);
+  } finally {
+    await terminateListener();
+    vi.unstubAllEnvs();
+  }
+});
 
 test("a reserved server write commits real blocks once and can be undone", async () => {
   const { document, initial, input, page, target } =

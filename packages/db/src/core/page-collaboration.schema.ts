@@ -30,6 +30,7 @@ export const PageCollaborationCommit = pgTable(
     revision: integer().notNull(),
     inverse: jsonb(),
     agent_baseline: text(),
+    previous_state: text(),
   },
   (t) => [primaryKey({ columns: [t.page_id, t.id] })],
 );

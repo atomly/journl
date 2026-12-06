@@ -40,17 +40,38 @@ export function createCollaborativeDocument(
   const fragment = doc.getXmlFragment(field);
   const schema = documentSchema();
 
+  function anchorEmptyText() {
+    function visit(element: Y.XmlElement) {
+      if (element.length === 0 && schema.nodes[element.nodeName]?.isTextblock) {
+        // A single shared text identity prevents simultaneous first keystrokes
+        // from creating adjacent text nodes that the editor must later merge.
+        element.insert(0, [new Y.XmlText()]);
+        return;
+      }
+      for (const child of element.toArray()) {
+        if (child instanceof Y.XmlElement) visit(child);
+      }
+    }
+    doc.transact(() => {
+      for (const child of fragment.toArray()) {
+        if (child instanceof Y.XmlElement) visit(child);
+      }
+    }, remote);
+  }
+
   const assertComplete = () => {
     if (doc.share.size !== 1) throw new Error("Unexpected collaboration field");
     if (doc.store.pendingStructs || doc.store.pendingDs)
       throw new Error("Collaboration update depends on missing edits");
   };
   try {
-    if (initial && "blocks" in initial)
+    if (initial && "blocks" in initial) {
       prosemirrorToYXmlFragment(
         toTiptapDocument(initial.blocks, schema),
         fragment,
       );
+      anchorEmptyText();
+    }
     if (initial && "update" in initial) {
       Y.applyUpdate(doc, initial.update, remote);
       assertComplete();
@@ -78,11 +99,39 @@ export function createCollaborativeDocument(
     }
   }
 
+  function blockIdentities() {
+    const identities = new Map<string, string>();
+    function visit(element: Y.XmlElement) {
+      const id = element.getAttribute("id");
+      if (element.nodeName === "betterEditorBlock" && id) {
+        const body = element.get(0);
+        const wrapperId = Y.createRelativePositionFromTypeIndex(
+          element,
+          0,
+        ).type;
+        const bodyId =
+          body instanceof Y.XmlElement
+            ? Y.createRelativePositionFromTypeIndex(body, 0).type
+            : null;
+        identities.set(id, JSON.stringify([wrapperId, bodyId]));
+      }
+      for (const child of element.toArray()) {
+        if (child instanceof Y.XmlElement) visit(child);
+      }
+    }
+    for (const child of fragment.toArray()) {
+      if (child instanceof Y.XmlElement) visit(child);
+    }
+    return identities;
+  }
+
   return {
+    anchorEmptyText,
     applyUpdate: (update: CollaborationUpdate) => {
       Y.applyUpdate(doc, update, remote);
       assertComplete();
     },
+    blockIdentities,
     blocks,
     destroy: () => doc.destroy(),
     /** Apply block operations to an isolated document before the caller commits it. */

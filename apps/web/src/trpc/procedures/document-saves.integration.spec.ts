@@ -745,44 +745,60 @@ test("a durable agent commit protects its target while an older edit to a differ
   }
 });
 
-test("a stale move cannot replace text saved by another tab", async () => {
-  const { initial, input, other, page, seed, target } =
-    await collaborationFixture();
-  const mover = createCollaborativeDocument({ update: seed });
-  const writer = createCollaborativeDocument({ update: seed });
-  try {
-    const move = mover.edit([
-      { afterId: other, id: target, parentId: null, type: "move" },
-    ]);
-    const typing = writer.edit([
-      {
-        data: { content: "Newer writing", type: "paragraph" },
-        id: target,
-        type: "update",
-      },
-    ]);
-    if (!move || !typing) throw new Error("Missing local updates");
-    const commit = (update: Uint8Array) =>
-      caller.collaboration.commit({
-        ...input,
-        action: {
-          base: initial.revision,
-          kind: "human",
-          update: Buffer.from(update).toString("base64"),
+test.each(["move first", "text first"] as const)(
+  "a block move and typing in the same block both persist (%s)",
+  async (order) => {
+    const { initial, input, other, page, seed, target } =
+      await collaborationFixture();
+    const mover = createCollaborativeDocument({ update: seed });
+    const writer = createCollaborativeDocument({ update: seed });
+    try {
+      const move = mover.edit([
+        { afterId: other, id: target, parentId: null, type: "move" },
+      ]);
+      const typing = writer.edit([
+        {
+          data: { content: "Newer writing", type: "paragraph" },
+          id: target,
+          type: "update",
         },
-        id: randomUUID(),
-      });
-    await commit(typing);
-    await expect(commit(move)).rejects.toMatchObject({ code: "CONFLICT" });
-    expect(mover.blocks().map((block) => block.id)).toEqual([other, target]);
-    expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject(
-      [{ content: [{ text: "Newer writing" }], id: target }, { id: other }],
-    );
-  } finally {
-    mover.destroy();
-    writer.destroy();
-  }
-});
+      ]);
+      if (!move || !typing) throw new Error("Missing local updates");
+      const commit = (update: Uint8Array) =>
+        caller.collaboration.commit({
+          ...input,
+          action: {
+            base: initial.revision,
+            kind: "human",
+            update: Buffer.from(update).toString("base64"),
+          },
+          id: randomUUID(),
+        });
+      const commits = order === "move first" ? [move, typing] : [typing, move];
+      for (const update of commits) await commit(update);
+      const expected = [
+        { content: [{ text: "Other" }], id: other },
+        { content: [{ text: "Newer writing" }], id: target },
+      ];
+      expect(
+        (await caller.pages.getById({ id: page.id }))?.blocks,
+      ).toMatchObject(expected);
+      for (const replica of [mover, writer]) {
+        const result = await caller.collaboration.sync({
+          ...input,
+          revision: initial.revision,
+          vector: Buffer.from(replica.stateVector()).toString("base64"),
+        });
+        if (!result.update) throw new Error("Missing merged update");
+        replica.applyUpdate(Buffer.from(result.update, "base64"));
+        expect(replica.blocks()).toMatchObject(expected);
+      }
+    } finally {
+      mover.destroy();
+      writer.destroy();
+    }
+  },
+);
 
 test.each([
   ["heading", "structure first"],

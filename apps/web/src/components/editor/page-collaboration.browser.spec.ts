@@ -445,6 +445,7 @@ test("revision events wake a peer and polling works when the event stream is una
     "/api/collaboration/events?page=00000000-0000-4000-8000-000000000000",
   );
   expect(unavailable.status()).toBe(404);
+  expect(unavailable.headers()["cache-control"]).toContain("no-store");
   const created = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title: "Collaboration event delivery" } },
   });
@@ -529,10 +530,45 @@ test("revision events wake a peer and polling works when the event stream is una
       peer.waitForRequest((request) => isSync(request.url()), { timeout: 700 }),
     ).rejects.toThrow(/Timeout/);
 
-    let navigations = 0;
-    peer.on("framenavigated", (frame) => {
-      if (frame === peer.mainFrame()) navigations++;
+    const documentTimeOrigin = await peer.evaluate(
+      () => performance.timeOrigin,
+    );
+    const pageHideStates = await peer.evaluate(() => {
+      const stream = (
+        window as Window & { collaborationTestStream?: EventSource }
+      ).collaborationTestStream;
+      if (!stream) throw new Error("Missing collaboration stream");
+      const before = stream.readyState;
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+      return { after: stream.readyState, before };
     });
+    expect(pageHideStates).toEqual({ after: 2, before: 1 });
+    const reopened = peer.waitForResponse(
+      (response) =>
+        response.url().includes("/api/collaboration/events?") && response.ok(),
+    );
+    await peer.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+    });
+    const streamResponse = await reopened;
+    expect(streamResponse.headers()["content-type"]).toContain(
+      "text/event-stream",
+    );
+    expect(streamResponse.headers()["cache-control"]).toContain("no-store");
+    await expect
+      .poll(() =>
+        peer.evaluate(
+          () =>
+            (window as Window & { collaborationTestStream?: EventSource })
+              .collaborationTestStream?.readyState,
+        ),
+      )
+      .toBe(1);
+
     await peer.evaluate(() => {
       const stream = (
         window as Window & { collaborationTestStream?: EventSource }
@@ -553,7 +589,10 @@ test("revision events wake a peer and polling works when the event stream is una
         timeout: 5_000,
       },
     );
-    expect(navigations).toBe(0);
+    expect(await peer.evaluate(() => performance.timeOrigin)).toBe(
+      documentTimeOrigin,
+    );
+    await expect(peer).toHaveURL(new URL(path, origin).href);
     expect(revisions.some(({ revision }) => revision === 2)).toBe(false);
   } finally {
     await peer.close();

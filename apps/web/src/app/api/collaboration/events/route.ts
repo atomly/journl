@@ -14,18 +14,23 @@ const idleInterval = 1250;
 const activeWindow = 15_000;
 const streamLifetime = 50_000;
 const heartbeatInterval = 12_000;
+const cacheHeaders = { "Cache-Control": "private, no-store, no-transform" };
 
 export async function GET(request: Request) {
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user) return new Response(null, { status: 401 });
+  const readSession = () =>
+    auth.api.getSession({
+      headers: request.headers,
+      query: { disableCookieCache: true },
+    });
+  const session = await readSession();
+  if (!session?.user)
+    return new Response(null, { headers: cacheHeaders, status: 401 });
 
   const ids = pageIds.safeParse(
     new URL(request.url).searchParams.getAll("page"),
   );
-  if (!ids.success) return new Response(null, { status: 400 });
+  if (!ids.success)
+    return new Response(null, { headers: cacheHeaders, status: 400 });
 
   const userId = session.user.id;
   const readRevisions = (ids: string[]) =>
@@ -35,7 +40,8 @@ export async function GET(request: Request) {
       .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
       .where(and(inArray(Page.id, ids), canEditPage(userId)));
   const initial = await readRevisions([...new Set(ids.data)]);
-  if (!initial.length) return new Response(null, { status: 404 });
+  if (!initial.length)
+    return new Response(null, { headers: cacheHeaders, status: 404 });
 
   const authorizedIds = initial.map(({ pageId }) => pageId);
   const seen = new Map(
@@ -70,10 +76,7 @@ export async function GET(request: Request) {
           const now = Date.now();
           const sendHeartbeat = now - heartbeat >= heartbeatInterval;
           if (sendHeartbeat) {
-            const activeSession = await auth.api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: true },
-            });
+            const activeSession = await readSession();
             if (activeSession?.user.id !== userId) break;
             heartbeat = now;
           }
@@ -114,7 +117,7 @@ export async function GET(request: Request) {
 
   return new Response(stream, {
     headers: {
-      "Cache-Control": "private, no-store, no-transform",
+      ...cacheHeaders,
       "Content-Type": "text/event-stream; charset=utf-8",
       "X-Accel-Buffering": "no",
     },

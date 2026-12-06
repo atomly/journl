@@ -109,12 +109,76 @@ function changesSince(
   return { replaced, touched };
 }
 
-async function checkConcurrentStructure(
+type BlockRows = ReturnType<typeof documentRows>["blocks"];
+
+function blockOrder(rows: BlockRows) {
+  return JSON.stringify(rows.map(({ id, parent_id }) => [id, parent_id]));
+}
+
+function sameTextBlock(
+  before: BlockRows[number]["data"],
+  after: BlockRows[number]["data"],
+) {
+  if (!("content" in before) || !("content" in after)) return false;
+  const { content: _before, ...beforeShape } = before;
+  const { content: _after, ...afterShape } = after;
+  return (
+    JSON.stringify({ ...beforeShape, props: before.props ?? {} }) ===
+    JSON.stringify({ ...afterShape, props: after.props ?? {} })
+  );
+}
+
+function mergeMoveAndText(
+  base: BlockRows,
+  moved: BlockRows,
+  typed: BlockRows,
+  candidate: SharedDocument,
+) {
+  const originalOrder = blockOrder(base);
+  const movedOrder = blockOrder(moved);
+  if (movedOrder === originalOrder || blockOrder(typed) !== originalOrder)
+    return false;
+
+  const originalData = new Map(base.map(({ id, data }) => [id, data]));
+  if (
+    moved.length !== base.length ||
+    moved.some(
+      ({ id, data }) =>
+        JSON.stringify(data) !== JSON.stringify(originalData.get(id)),
+    )
+  )
+    return false;
+
+  const merged = documentRows(candidate.blocks()).blocks;
+  if (blockOrder(merged) !== movedOrder) return false;
+  const typedData = new Map(typed.map(({ id, data }) => [id, data]));
+  const repairs: DocumentOperation[] = [];
+  for (const { id, data } of merged) {
+    const original = originalData.get(id);
+    const wanted = typedData.get(id);
+    if (!original || !wanted) return false;
+    if (
+      JSON.stringify(original) !== JSON.stringify(wanted) &&
+      !sameTextBlock(original, wanted)
+    )
+      return false;
+    if (JSON.stringify(data) === JSON.stringify(wanted)) continue;
+    // A Yjs node reused during the move can receive text intended for a
+    // different block. Both source edits prove the intended content by ID.
+    if (!sameTextBlock(data, wanted)) return false;
+    repairs.push({ data: wanted, id, type: "update" });
+  }
+  if (repairs.length) candidate.edit(repairs);
+  return true;
+}
+
+async function reconcileConcurrentStructure(
   db: TRPCContext["db"],
   pageId: string,
   baseRevision: number,
   current: SharedDocument,
   currentBlocks: readonly DocumentBlock[],
+  candidate: SharedDocument,
   update: Uint8Array,
 ) {
   const rejected = () =>
@@ -139,12 +203,24 @@ async function checkConcurrentStructure(
     const identities = base.blockIdentities();
     const remote = changesSince(rows, identities, current, currentBlocks);
     base.applyUpdate(update);
-    const local = changesSince(rows, identities, base, base.blocks());
+    const localBlocks = base.blocks();
+    const local = changesSince(rows, identities, base, localBlocks);
     if (
       [...remote.replaced].some((id) => local.touched.has(id)) ||
       [...local.replaced].some((id) => remote.touched.has(id))
-    )
+    ) {
+      const remoteRows = documentRows(currentBlocks).blocks;
+      const localRows = documentRows(localBlocks).blocks;
+      if (
+        (!remote.replaced.size &&
+          mergeMoveAndText(rows, localRows, remoteRows, candidate)) ||
+        (!local.replaced.size &&
+          mergeMoveAndText(rows, remoteRows, localRows, candidate))
+      )
+        return true;
       throw rejected();
+    }
+    return false;
   } catch {
     throw rejected();
   } finally {
@@ -446,9 +522,7 @@ export async function commitPageCollaboration(
         }
       }
 
-      const after = candidate.blocks();
-      candidate.anchorEmptyText();
-      const transactions = documentSaveTransactions(before, after);
+      let after = candidate.blocks();
       // A move can replace a Yjs node. Keep a stale draft if we cannot prove
       // that a concurrent structural edit preserved its text.
       const previousRows = documentRows(before).blocks;
@@ -477,18 +551,22 @@ export async function commitPageCollaboration(
       ) {
         const current = await load(shared.state);
         try {
-          await checkConcurrentStructure(
+          const repaired = await reconcileConcurrentStructure(
             db,
             page.id,
             edit.base,
             current,
             before,
+            candidate,
             Buffer.from(edit.update, "base64"),
           );
+          if (repaired) after = candidate.blocks();
         } finally {
           current.destroy();
         }
       }
+      candidate.anchorEmptyText();
+      const transactions = documentSaveTransactions(before, after);
       // The editor binding can consolidate Yjs text nodes after a merge
       // without changing any stored block. Persist that state and its receipt.
       if (transactions.length) {

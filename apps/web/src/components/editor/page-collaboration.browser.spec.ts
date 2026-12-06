@@ -267,6 +267,56 @@ test("two different users converge after concurrent text and paragraph inserts",
         }
       }
     }
+    const ownerBlocks = editors[0].locator("[data-block-id]");
+    const movedId = await ownerBlocks.last().getAttribute("data-block-id");
+    const previousId = await ownerBlocks.nth(-2).getAttribute("data-block-id");
+    if (!movedId || !previousId) throw new Error("Missing block identities");
+    let reachedMove!: () => void;
+    let releaseMove!: () => void;
+    const moveStarted = new Promise<void>((resolve) => {
+      reachedMove = resolve;
+    });
+    const moveReleased = new Promise<void>((resolve) => {
+      releaseMove = resolve;
+    });
+    await page.route(commitRoute, async (route) => {
+      reachedMove();
+      await moveReleased;
+      await route.continue();
+    });
+    try {
+      const movingBlock = ownerBlocks
+        .last()
+        .locator("[data-better-editor-body]");
+      await movingBlock.hover();
+      await page
+        .getByRole("button", { exact: true, name: "Block actions" })
+        .click();
+      await page
+        .getByRole("menuitem", { exact: true, name: "Move block up" })
+        .click();
+      await moveStarted;
+      const target = editors[1].locator(`[data-block-id="${movedId}"] p`);
+      await target.click();
+      await target.evaluate((paragraph) => {
+        getSelection()?.collapse(paragraph, paragraph.childNodes.length);
+      });
+      const savedText = guest.waitForResponse((response) =>
+        response.url().includes("/api/trpc/pageCollaboration.commit"),
+      );
+      await guest.keyboard.insertText(" [typed while moving]");
+      expect((await savedText).ok()).toBe(true);
+    } finally {
+      releaseMove();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+    for (const editor of editors) {
+      const blocks = editor.locator("[data-block-id]");
+      await expect(blocks.nth(-2)).toHaveAttribute("data-block-id", movedId);
+      await expect(blocks.nth(-2)).toContainText("[typed while moving]");
+      await expect(blocks.last()).toHaveAttribute("data-block-id", previousId);
+      await expect(blocks.last()).not.toContainText("[typed while moving]");
+    }
     const body = await editors[0].innerText();
     await Promise.all(tabs.map((tab) => tab.reload()));
     await expect(editors[0]).toHaveText(body);

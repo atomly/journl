@@ -429,3 +429,91 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await guestContext.close();
   }
 });
+
+test("revision events wake a peer and polling works when the event stream is unavailable", async ({
+  context,
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  const signedIn = await page.request.post("/api/auth/sign-in/email", {
+    data: { email: browserFixture.email, password: browserFixture.password },
+    headers: { Origin: origin },
+  });
+  expect(signedIn.ok(), await signedIn.text()).toBe(true);
+  const created = await page.request.post("/api/trpc/pages.create", {
+    data: { json: { title: "Collaboration event delivery" } },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const {
+    result: {
+      data: {
+        json: { id },
+      },
+    },
+  } = await created.json();
+  const path = `/pages/${id}`;
+
+  await page.goto(path);
+  await page.getByRole("button", { name: "Enable collaboration" }).click();
+  const editor = page.getByRole("textbox", { name: "Document editor" });
+  await expect(editor).toBeEditable();
+
+  const peer = await context.newPage();
+  try {
+    const revisions: Array<{ pageId: string; revision: number }> = [];
+    await peer.exposeFunction("recordCollaborationRevision", (data: string) => {
+      revisions.push(JSON.parse(data));
+    });
+    await peer.addInitScript(() => {
+      const BrowserEventSource = window.EventSource;
+      const record = (
+        window as Window & {
+          recordCollaborationRevision?(data: string): Promise<void>;
+        }
+      ).recordCollaborationRevision;
+      window.EventSource = class extends BrowserEventSource {
+        constructor(...args: ConstructorParameters<typeof EventSource>) {
+          super(...args);
+          if (String(args[0]).startsWith("/api/collaboration/events?")) {
+            this.addEventListener("message", (event) => {
+              void record?.(event.data);
+            });
+          }
+        }
+      };
+    });
+    await peer.goto(path);
+    const replica = peer.getByRole("textbox", { name: "Document editor" });
+    await expect(replica).toBeEditable();
+    await expect
+      .poll(() => revisions)
+      .toContainEqual({ pageId: id, revision: 0 });
+
+    await editor.focus();
+    await page.keyboard.insertText("Arrived through SSE");
+    await expect
+      .poll(() => revisions)
+      .toContainEqual({ pageId: id, revision: 1 });
+    await expect(replica).toHaveText("Arrived through SSE");
+
+    await peer.route("**/api/collaboration/events?*", (route) => route.abort());
+    const streamFailed = peer.waitForEvent("requestfailed", {
+      predicate: (request) =>
+        request.url().includes("/api/collaboration/events?"),
+    });
+    await peer.reload();
+    await streamFailed;
+    await expect(replica).toBeEditable();
+    const lastParagraph = editor.locator("p").last();
+    await lastParagraph.click();
+    await lastParagraph.evaluate((element) => {
+      window.getSelection()?.collapse(element, element.childNodes.length);
+    });
+    await page.keyboard.insertText(" and then by polling");
+    await expect(replica).toHaveText("Arrived through SSE and then by polling");
+    expect(revisions.every(({ revision }) => revision <= 1)).toBe(true);
+  } finally {
+    await peer.close();
+  }
+});

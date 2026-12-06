@@ -5,6 +5,7 @@ import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
+import { pageRevisionChannel } from "../shared/page-revisions";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
 import {
@@ -895,9 +896,25 @@ test("a reserved server write commits real blocks once and can be undone", async
     },
     id,
   };
-  const result = await commitPageCollaboration(ctx, request);
-  expect(result).toEqual({ changed: true, revision: 1 });
-  await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(result);
+  const received: string[] = [];
+  const listener = await client.listen(pageRevisionChannel, (pageId) => {
+    received.push(pageId);
+  });
+  const result = { changed: true, revision: 1 };
+  try {
+    await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(
+      result,
+    );
+    await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(
+      result,
+    );
+    // Wait for a later notification so the duplicate assertion is independent of timing.
+    const barrier = randomUUID();
+    await client.notify(pageRevisionChannel, barrier);
+    await expect.poll(() => received).toEqual([page.id, barrier]);
+  } finally {
+    await listener.unlisten();
+  }
   await expect(
     caller.collaboration.agentResult({ ...input, id }),
   ).resolves.toEqual(result);

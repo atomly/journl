@@ -29,6 +29,7 @@ import { env } from "~/env";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveTransactions } from "../shared/block-transaction";
 import { editablePage } from "../shared/page-access";
+import { pageRevisionChannel } from "../shared/page-revisions";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 const pageInput = z.object({ pageId: z.uuid(), protocol: z.number().int() });
@@ -570,6 +571,11 @@ export async function commitPageCollaboration(
             ),
           );
       }
+      signal?.throwIfAborted();
+      // PostgreSQL delivers this notification only if the write commits.
+      await db.execute(
+        sql`select pg_notify(${pageRevisionChannel}, ${page.id})`,
+      );
       signal?.throwIfAborted();
       return { changed: true, revision };
     } finally {

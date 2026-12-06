@@ -182,6 +182,12 @@ A stale tab checks for updates before it enables editing again. Use a local
 database with the current Drizzle schema. Run the focused browser test with
 `mise exec -- pnpm --filter @acme/web test:browser src/components/editor/page-collaboration.browser.spec.ts`.
 
+For hosted collaboration SSE, set `POSTGRES_LISTEN_URL` to a direct or
+session-mode connection to the same database as `POSTGRES_URL`. Supabase's
+shared pooler uses port 5432 for session mode. Keep the existing transaction
+pool for writes. A local loopback `POSTGRES_URL` can also serve as the listener
+URL. Without a listener, the editor catches up through tRPC polling.
+
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.
 

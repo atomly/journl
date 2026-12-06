@@ -46,6 +46,35 @@ function createPostgresClient(): PostgresClient {
 }
 
 const client = createPostgresClient();
+let notificationClient: PostgresClient | undefined;
+
+export function listenForNotifications(
+  channel: string,
+  receive: (payload: string) => void,
+  ready: () => void,
+) {
+  const env = dbEnv();
+  const url =
+    env.POSTGRES_LISTEN_URL ??
+    (LOOPBACK_HOSTS.has(new URL(env.POSTGRES_URL).hostname)
+      ? env.POSTGRES_URL
+      : undefined);
+  if (!url) return;
+  notificationClient ??= postgres(url, {
+    connect_timeout: 5,
+    max: 1,
+    prepare: false,
+    ssl: resolvePostgresSsl(url, env.POSTGRES_SSL_MODE),
+  });
+  const listener = notificationClient;
+  return listener
+    .listen(channel, receive, ready)
+    .catch(async (error: unknown) => {
+      if (notificationClient === listener) notificationClient = undefined;
+      await listener.end({ timeout: 0 });
+      throw error;
+    });
+}
 
 export const db = drizzle(client, {
   casing: "snake_case",

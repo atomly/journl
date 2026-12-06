@@ -684,6 +684,7 @@ try {
         // biome-ignore lint/style/noProcessEnv: Paid provider calls require an explicit browser-test opt-in.
         OPENAI_API_KEY: process.env.BROWSER_TEST_OPENAI_API_KEY ?? "fixture",
         OPENAI_API_URL: "https://api.openai.com/v1/",
+        POSTGRES_LISTEN_URL: container.getConnectionUri(),
         POSTGRES_SSL_MODE: "disable",
         POSTGRES_URL: container.getConnectionUri(),
         PUBLIC_WEB_URL: `http://${server.hostname}:${server.port}`,

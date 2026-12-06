@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
-import { and, eq, gt, isNotNull, sql } from "@acme/db";
+import { and, eq, gt, isNotNull, lte, sql } from "@acme/db";
 import {
   DocumentEmbeddingOutbox,
   Page,
@@ -78,6 +78,78 @@ async function load(state: string) {
 }
 
 const encode = (update: Uint8Array) => Buffer.from(update).toString("base64");
+
+const structureHistoryLimit = 32;
+type SharedDocument = Awaited<ReturnType<typeof load>>;
+
+function changesSince(
+  base: ReturnType<typeof documentRows>["blocks"],
+  baseIdentities: ReadonlyMap<string, string>,
+  next: SharedDocument,
+  blocks: readonly DocumentBlock[],
+) {
+  const rows = new Map(documentRows(blocks).blocks.map((row) => [row.id, row]));
+  const identities = next.blockIdentities();
+  const touched = new Set<string>();
+  const replaced = new Set<string>();
+  for (const old of base) {
+    const row = rows.get(old.id);
+    const changed = JSON.stringify(old.data) !== JSON.stringify(row?.data);
+    if (
+      !row ||
+      old.parent_id !== row.parent_id ||
+      old.data.type !== row.data.type ||
+      baseIdentities.get(old.id) !== identities.get(old.id) ||
+      (old.data.type === "table" && changed)
+    )
+      replaced.add(old.id);
+    if (changed || replaced.has(old.id)) touched.add(old.id);
+  }
+  return { replaced, touched };
+}
+
+async function checkConcurrentStructure(
+  db: TRPCContext["db"],
+  pageId: string,
+  baseRevision: number,
+  current: SharedDocument,
+  currentBlocks: readonly DocumentBlock[],
+  update: Uint8Array,
+) {
+  const rejected = () =>
+    conflict(
+      "A concurrent edit changed the same block. Your draft is still available.",
+    );
+  const [row] = await db
+    .select({ state: PageCollaborationCommit.previous_state })
+    .from(PageCollaborationCommit)
+    .where(
+      and(
+        eq(PageCollaborationCommit.page_id, pageId),
+        eq(PageCollaborationCommit.revision, baseRevision + 1),
+        isNotNull(PageCollaborationCommit.previous_state),
+      ),
+    )
+    .limit(1);
+  if (!row?.state) throw rejected();
+  const base = await load(row.state);
+  try {
+    const rows = documentRows(base.blocks()).blocks;
+    const identities = base.blockIdentities();
+    const remote = changesSince(rows, identities, current, currentBlocks);
+    base.applyUpdate(update);
+    const local = changesSince(rows, identities, base, base.blocks());
+    if (
+      [...remote.replaced].some((id) => local.touched.has(id)) ||
+      [...local.replaced].some((id) => remote.touched.has(id))
+    )
+      throw rejected();
+  } catch {
+    throw rejected();
+  } finally {
+    base.destroy();
+  }
+}
 
 async function lockPage(
   db: TRPCContext["db"],
@@ -278,6 +350,7 @@ export async function commitPageCollaboration(
     const candidate = await load(shared.state);
     try {
       const before = candidate.blocks();
+      const identities = candidate.blockIdentities();
       let inverse:
         | z.infer<typeof inverseSchema>
         | z.infer<typeof batchInverse>
@@ -286,10 +359,6 @@ export async function commitPageCollaboration(
         const update = Buffer.from(edit.update, "base64");
         if (edit.base > shared.revision)
           throw conflict("The tab is ahead of the saved document.");
-        if (edit.base < shared.structure_revision)
-          throw conflict(
-            "The block order changed while this tab was editing. Your draft is still available.",
-          );
         if (edit.base < shared.agent_revision)
           await guardLateEdits(db, page.id, edit.base, update);
         try {
@@ -377,6 +446,7 @@ export async function commitPageCollaboration(
       }
 
       const after = candidate.blocks();
+      candidate.anchorEmptyText();
       const transactions = documentSaveTransactions(before, after);
       // A move can replace a Yjs node. Keep a stale draft if we cannot prove
       // that a concurrent structural edit preserved its text.
@@ -386,6 +456,8 @@ export async function commitPageCollaboration(
         previousIds.has(row.id),
       );
       const structural =
+        changesSince(previousRows, identities, candidate, after).replaced.size >
+          0 ||
         previousRows.length !== survivingRows.length ||
         previousRows.some((row, index) => {
           const current = survivingRows[index];
@@ -397,10 +469,25 @@ export async function commitPageCollaboration(
               JSON.stringify(row.data) !== JSON.stringify(current.data))
           );
         });
-      if (structural && edit.kind === "human" && edit.base < shared.revision)
-        throw conflict(
-          "The page changed before this block edit could be saved. Your draft is still available.",
-        );
+      if (
+        edit.kind === "human" &&
+        edit.base < shared.revision &&
+        (structural || edit.base < shared.structure_revision)
+      ) {
+        const current = await load(shared.state);
+        try {
+          await checkConcurrentStructure(
+            db,
+            page.id,
+            edit.base,
+            current,
+            before,
+            Buffer.from(edit.update, "base64"),
+          );
+        } finally {
+          current.destroy();
+        }
+      }
       // The editor binding can consolidate Yjs text nodes after a merge
       // without changing any stored block. Persist that state and its receipt.
       if (transactions.length) {
@@ -438,6 +525,7 @@ export async function commitPageCollaboration(
           .set({
             agent_baseline: inverse ? shared.state : null,
             inverse: inverse ?? unchangedRun,
+            previous_state: inverse ? shared.state : null,
             revision: inverse ? revision : shared.revision,
           })
           .where(
@@ -464,8 +552,24 @@ export async function commitPageCollaboration(
           id: input.id,
           inverse,
           page_id: page.id,
+          previous_state: shared.state,
           revision,
         });
+      if (revision > structureHistoryLimit) {
+        await db
+          .update(PageCollaborationCommit)
+          .set({ previous_state: null })
+          .where(
+            and(
+              eq(PageCollaborationCommit.page_id, page.id),
+              lte(
+                PageCollaborationCommit.revision,
+                revision - structureHistoryLimit,
+              ),
+              isNotNull(PageCollaborationCommit.previous_state),
+            ),
+          );
+      }
       signal?.throwIfAborted();
       return { changed: true, revision };
     } finally {

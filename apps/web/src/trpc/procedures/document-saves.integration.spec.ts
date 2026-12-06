@@ -617,7 +617,7 @@ test("stale and foreign journal conversions cannot create a page or overwrite th
   });
 });
 
-async function collaborationFixture() {
+async function collaborationFixture(third?: string) {
   const [document] = await db
     .insert(schema.Document)
     .values({ user_id: owner })
@@ -644,6 +644,15 @@ async function collaborationFixture() {
         args: { from_id: target, to_id: other, type: "sibling" },
         type: "edge_insert",
       },
+      ...(third
+        ? [
+            ...changes(third, "Untouched"),
+            {
+              args: { from_id: other, to_id: third, type: "sibling" as const },
+              type: "edge_insert" as const,
+            },
+          ]
+        : []),
     ],
   });
 
@@ -773,6 +782,74 @@ test("a stale move cannot replace text saved by another tab", async () => {
     writer.destroy();
   }
 });
+
+test.each([
+  ["heading", "structure first"],
+  ["heading", "text first"],
+  ["move", "structure first"],
+  ["move", "text first"],
+] as const)(
+  "a concurrent %s and disjoint text edit merge (%s)",
+  async (kind, order) => {
+    const untouched = randomUUID();
+    const { initial, input, other, page, seed, target } =
+      await collaborationFixture(untouched);
+    const first = createCollaborativeDocument({ update: seed });
+    const second = createCollaborativeDocument({ update: seed });
+    try {
+      const structure = first.edit([
+        kind === "heading"
+          ? {
+              data: {
+                content: "Original",
+                props: { level: 2 },
+                type: "heading",
+              },
+              id: target,
+              type: "update",
+            }
+          : { afterId: other, id: target, parentId: null, type: "move" },
+      ]);
+      const text = second.edit([
+        {
+          data: { content: "Disjoint text", type: "paragraph" },
+          id: untouched,
+          type: "update",
+        },
+      ]);
+      if (!structure || !text) throw new Error("Missing changes");
+      const commit = (update: Uint8Array) =>
+        caller.collaboration.commit({
+          ...input,
+          action: {
+            base: initial.revision,
+            kind: "human",
+            update: Buffer.from(update).toString("base64"),
+          },
+          id: randomUUID(),
+        });
+      const writes =
+        order === "structure first" ? [structure, text] : [text, structure];
+      for (const write of writes) await commit(write);
+      const saved = (await caller.pages.getById({ id: page.id }))?.blocks;
+      expect(saved?.map((block) => block.id)).toEqual(
+        kind === "move"
+          ? [other, target, untouched]
+          : [target, other, untouched],
+      );
+      expect(saved?.find((block) => block.id === untouched)).toMatchObject({
+        content: [{ text: "Disjoint text" }],
+      });
+      expect(saved?.find((block) => block.id === target)).toMatchObject({
+        content: [{ text: "Original" }],
+        type: kind === "heading" ? "heading" : "paragraph",
+      });
+    } finally {
+      first.destroy();
+      second.destroy();
+    }
+  },
+);
 
 test("a reserved server write commits real blocks once and can be undone", async () => {
   const { document, initial, input, page, target } =

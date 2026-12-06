@@ -226,6 +226,8 @@ export function useCollaborativePage({ page }: { page: Page }) {
     let flight: Promise<void> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let pageLeaving = false;
+    let navigationStarted = 0;
     let blocked = false;
     let waitingForSync = true;
     let syncGeneration = 0;
@@ -266,7 +268,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
     }
 
     function sync(lock = false) {
-      if (disposed || blocked || document.hidden) return;
+      if (disposed || pageLeaving || blocked || document.hidden) return;
       if (lock) {
         if (!waitingForSync) syncGeneration++;
         waitingForSync = true;
@@ -275,6 +277,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       if (flight) return;
       clearTimeout(timer);
       const checkGeneration = syncGeneration;
+      let reading = false;
       flight = (async () => {
         if (!inflight && buffered.length) {
           inflight = {
@@ -330,12 +333,14 @@ export function useCollaborativePage({ page }: { page: Page }) {
           }
         }
         if (disposed || buffered.length) return;
+        reading = true;
         const result = await api.sync.query({
           ...input,
           revision,
           ...(revision >= 0 ? { vector: encode(doc.stateVector()) } : {}),
         });
-        if (disposed || buffered.length) return;
+        reading = false;
+        if (disposed || pageLeaving || buffered.length) return;
         if (result.update) doc.applyUpdate(decode(result.update));
         if (result.revision !== revision) {
           if (revision >= 0) setAcceptedRevision(result.revision);
@@ -361,7 +366,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
         publishReady();
       })()
         .catch((error: unknown) => {
-          if (disposed) return;
+          if (disposed || pageLeaving) return;
           const code = errorCode(error);
           blocked =
             code === "CONFLICT" ||
@@ -372,13 +377,24 @@ export function useCollaborativePage({ page }: { page: Page }) {
             code === "FORBIDDEN" ||
             code === "PAYLOAD_TOO_LARGE";
           waitingForSync = true;
-          if (!blocked) retryDelay = Math.min(retryDelay * 2, 15_000);
+          // WebKit may cancel several reads before a reload dispatches pagehide.
+          const retryRead =
+            reading &&
+            !blocked &&
+            navigator.onLine &&
+            (retryDelay === pollMs || Date.now() - navigationStarted < 2_000);
+          if (!blocked)
+            retryDelay = retryRead
+              ? 1_000
+              : Math.min(Math.max(retryDelay, pollMs) * 2, 15_000);
           setStatus(
             code === "PRECONDITION_FAILED"
               ? "reload"
               : blocked
                 ? "conflict"
-                : "offline",
+                : retryRead
+                  ? "connecting"
+                  : "offline",
           );
           if (blocked) {
             setNotice(
@@ -397,7 +413,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
             return;
           }
           setBusy(Boolean(inflight || buffered.length));
-          if (!blocked)
+          if (!blocked && !pageLeaving)
             timer = setTimeout(
               () => sync(),
               checkGeneration !== syncGeneration
@@ -442,6 +458,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       saveDraft();
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
+      navigationStarted = Date.now();
       if (!buffered.length && !inflight) return;
       saveDraft();
       event.preventDefault();
@@ -526,7 +543,19 @@ export function useCollaborativePage({ page }: { page: Page }) {
     window.addEventListener("focus", resumed);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
-    window.addEventListener("pagehide", saveDraft);
+    const pageHide = () => {
+      pageLeaving = true;
+      clearTimeout(timer);
+      saveDraft();
+    };
+    const pageShow = () => {
+      if (!pageLeaving) return;
+      pageLeaving = false;
+      navigationStarted = 0;
+      sync(true);
+    };
+    window.addEventListener("pagehide", pageHide);
+    window.addEventListener("pageshow", pageShow);
     window.addEventListener("beforeunload", beforeUnload);
     setBusy(Boolean(inflight || buffered.length));
     sync();
@@ -539,7 +568,8 @@ export function useCollaborativePage({ page }: { page: Page }) {
       window.removeEventListener("focus", resumed);
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
-      window.removeEventListener("pagehide", saveDraft);
+      window.removeEventListener("pagehide", pageHide);
+      window.removeEventListener("pageshow", pageShow);
       window.removeEventListener("beforeunload", beforeUnload);
       controls.current = null;
       if (!flight) doc.destroy();

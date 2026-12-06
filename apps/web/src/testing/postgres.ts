@@ -63,5 +63,5 @@ export function createPostgresFixture(tables: Record<string, unknown>) {
     }
   }
   afterAll(cleanup, 30000);
-  return { client, db, queries };
+  return { client, db, queries, url: connection.toString() };
 }

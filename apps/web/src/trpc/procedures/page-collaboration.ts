@@ -685,6 +685,9 @@ export const pageCollaborationRouter = {
                 eq(PageCollaborator.user_id, editor.id),
               ),
             );
+          await db.execute(
+            sql`select pg_notify(${pageRevisionChannel}, ${page.id})`,
+          );
         }
       });
     }),

@@ -20,8 +20,8 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
 export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
-const pollMs = 1250;
-const safetyPollMs = 8_000;
+const initialSyncRetryMs = 1_250;
+const staleAfterMs = 2_500;
 const protocol = collaborationProtocol;
 
 type Commit = {
@@ -93,6 +93,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
   }, [acceptedRevision, queryClient, trpc]);
   const [shared, setShared] = useState<SharedDocument>();
   const [status, setStatus] = useState<Status>("connecting");
+  const [streamConnected, setStreamConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const [unreadableDraft, setUnreadableDraft] = useState<string>();
   const [proposal, setProposal] = useState<string>();
@@ -224,10 +225,10 @@ export function useCollaborativePage({ page }: { page: Page }) {
     let revision = recovered?.revision ?? -1;
     let localRevision = revision;
     let announcedRevision = revision;
-    let pushConnected = false;
     let inflight = recovered?.pending;
     let base = recovered?.buffered?.base ?? revision;
     let flight: Promise<void> | undefined;
+    let unsubscribeEvents: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
     let pageLeaving = false;
@@ -236,9 +237,10 @@ export function useCollaborativePage({ page }: { page: Page }) {
     let waitingForSync = true;
     let syncGeneration = 0;
     let lastChecked = 0;
-    let retryDelay = pollMs;
+    let retryDelay = initialSyncRetryMs;
     let discarded = false;
     let visibleSinceSync = !document.hidden;
+    let wasConnected = false;
 
     function saveDraft() {
       if (discarded || disposed) return;
@@ -366,7 +368,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
         localRevision = revision;
         if (checkGeneration !== syncGeneration || document.hidden) return;
         lastChecked = Date.now();
-        retryDelay = pollMs;
+        retryDelay = initialSyncRetryMs;
         waitingForSync = false;
         visibleSinceSync = !document.hidden;
         publishReady();
@@ -388,11 +390,12 @@ export function useCollaborativePage({ page }: { page: Page }) {
             reading &&
             !blocked &&
             navigator.onLine &&
-            (retryDelay === pollMs || Date.now() - navigationStarted < 2_000);
+            (retryDelay === initialSyncRetryMs ||
+              Date.now() - navigationStarted < 2_000);
           if (!blocked)
             retryDelay = retryRead
               ? 1_000
-              : Math.min(Math.max(retryDelay, pollMs) * 2, 15_000);
+              : Math.min(Math.max(retryDelay, initialSyncRetryMs) * 2, 15_000);
           setStatus(
             code === "PRECONDITION_FAILED"
               ? "reload"
@@ -403,6 +406,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
                   : "offline",
           );
           if (blocked) {
+            unsubscribeEvents?.();
             setNotice(
               error instanceof Error
                 ? error.message
@@ -419,20 +423,14 @@ export function useCollaborativePage({ page }: { page: Page }) {
             return;
           }
           setBusy(Boolean(inflight || buffered.length));
-          if (!blocked && !pageLeaving)
-            timer = setTimeout(
-              () => sync(),
-              checkGeneration !== syncGeneration ||
-                (!waitingForSync && announcedRevision > revision)
-                ? 0
-                : waitingForSync
-                  ? retryDelay
-                  : buffered.length
-                    ? 100
-                    : pushConnected
-                      ? safetyPollMs
-                      : pollMs,
-            );
+          if (blocked || pageLeaving) return;
+          if (
+            checkGeneration !== syncGeneration ||
+            (!waitingForSync && announcedRevision > revision)
+          )
+            timer = setTimeout(sync, 0);
+          else if (waitingForSync) timer = setTimeout(sync, retryDelay);
+          else if (buffered.length) timer = setTimeout(sync, 100);
         });
     }
 
@@ -454,7 +452,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       } else if (
         !visibleSinceSync ||
         waitingForSync ||
-        Date.now() - lastChecked > pollMs * 2
+        Date.now() - lastChecked > staleAfterMs
       ) {
         sync(true);
       }
@@ -548,15 +546,15 @@ export function useCollaborativePage({ page }: { page: Page }) {
         sync();
       },
     };
-    const unsubscribeEvents = subscribeCollaborationEvents(pageId, {
+    unsubscribeEvents = subscribeCollaborationEvents(pageId, {
       connection(connected) {
-        pushConnected = connected;
-        if (flight) return;
-        if (!connected) {
+        setStreamConnected(connected);
+        const lostConnection = wasConnected && !connected;
+        wasConnected = connected;
+        if (lostConnection) {
+          // EventSource hides HTTP errors. Check access once before retrying the stream.
+          syncGeneration++;
           sync();
-        } else if (!waitingForSync && !inflight && !buffered.length) {
-          clearTimeout(timer);
-          timer = setTimeout(() => sync(), safetyPollMs);
         }
       },
       revision(next) {
@@ -590,7 +588,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       disposed = true;
       clearTimeout(timer);
       unsubscribe();
-      unsubscribeEvents();
+      unsubscribeEvents?.();
       document.removeEventListener("visibilitychange", resumed);
       window.removeEventListener("focus", resumed);
       window.removeEventListener("online", online);
@@ -657,6 +655,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
     reopen,
     shared,
     status,
+    streamConnected,
     titleDraft,
     unreadableDraft,
     writer: writer.session,

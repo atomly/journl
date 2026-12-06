@@ -1,4 +1,5 @@
 import { drizzle } from "drizzle-orm/postgres-js";
+import { escapeIdentifier, Client as NotificationClient } from "pg";
 import postgres from "postgres";
 
 import { dbEnv } from "./env.ts";
@@ -46,12 +47,10 @@ function createPostgresClient(): PostgresClient {
 }
 
 const client = createPostgresClient();
-let notificationClient: PostgresClient | undefined;
-
 export function listenForNotifications(
   channel: string,
   receive: (payload: string) => void,
-  ready: () => void,
+  disconnected: () => void,
 ) {
   const env = dbEnv();
   const url =
@@ -60,18 +59,33 @@ export function listenForNotifications(
       ? env.POSTGRES_URL
       : undefined);
   if (!url) return;
-  notificationClient ??= postgres(url, {
-    connect_timeout: 5,
-    max: 1,
-    prepare: false,
-    ssl: resolvePostgresSsl(url, env.POSTGRES_SSL_MODE),
+  const listener = new NotificationClient({
+    application_name: "journl_collaboration_listener",
+    connectionString: url,
+    connectionTimeoutMillis: 5_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    query_timeout: 5_000,
+    ssl: resolvePostgresSsl(url, env.POSTGRES_SSL_MODE) === "require",
   });
-  const listener = notificationClient;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    disconnected();
+    void listener.end().catch(() => {});
+  };
+  listener.on("error", close);
+  listener.once("end", close);
+  listener.on("notification", (event) => {
+    if (!closed && event.channel === channel && event.payload)
+      receive(event.payload);
+  });
   return listener
-    .listen(channel, receive, ready)
-    .catch(async (error: unknown) => {
-      if (notificationClient === listener) notificationClient = undefined;
-      await listener.end({ timeout: 0 });
+    .connect()
+    .then(() => listener.query(`LISTEN ${escapeIdentifier(channel)}`))
+    .catch((error: unknown) => {
+      close();
       throw error;
     });
 }

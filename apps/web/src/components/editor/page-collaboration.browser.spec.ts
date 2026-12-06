@@ -441,6 +441,10 @@ test("revision events wake a peer and polling works when the event stream is una
     headers: { Origin: origin },
   });
   expect(signedIn.ok(), await signedIn.text()).toBe(true);
+  const unavailable = await page.request.get(
+    "/api/collaboration/events?page=00000000-0000-4000-8000-000000000000",
+  );
+  expect(unavailable.status()).toBe(404);
   const created = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title: "Collaboration event delivery" } },
   });
@@ -476,6 +480,7 @@ test("revision events wake a peer and polling works when the event stream is una
         constructor(...args: ConstructorParameters<typeof EventSource>) {
           super(...args);
           if (String(args[0]).startsWith("/api/collaboration/events?")) {
+            Object.assign(window, { collaborationTestStream: this });
             this.addEventListener("message", (event) => {
               void record?.(event.data);
             });
@@ -495,24 +500,61 @@ test("revision events wake a peer and polling works when the event stream is una
     await expect
       .poll(() => revisions)
       .toContainEqual({ pageId: id, revision: 1 });
-    await expect(replica).toHaveText("Arrived through SSE");
+    // The healthy safety poll runs every eight seconds. Only the wake-up should
+    // deliver this edit inside the shorter window.
+    await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
 
-    await peer.route("**/api/collaboration/events?*", (route) => route.abort());
-    const streamFailed = peer.waitForEvent("requestfailed", {
-      predicate: (request) =>
-        request.url().includes("/api/collaboration/events?"),
+    const isSync = (url: string) =>
+      url.includes("/api/trpc/pageCollaboration.sync?");
+    const unchangedRead = peer.waitForResponse(
+      (response) => isSync(response.url()),
+      { timeout: 5_000 },
+    );
+    await peer.evaluate(
+      ({ pageId, revision }) => {
+        const stream = (
+          window as Window & { collaborationTestStream?: EventSource }
+        ).collaborationTestStream;
+        if (!stream) throw new Error("Missing collaboration stream");
+        stream.dispatchEvent(
+          new MessageEvent("message", {
+            data: JSON.stringify({ pageId, revision }),
+          }),
+        );
+      },
+      { pageId: id, revision: 1000 },
+    );
+    await unchangedRead;
+    await expect(
+      peer.waitForRequest((request) => isSync(request.url()), { timeout: 700 }),
+    ).rejects.toThrow(/Timeout/);
+
+    let navigations = 0;
+    peer.on("framenavigated", (frame) => {
+      if (frame === peer.mainFrame()) navigations++;
     });
-    await peer.reload();
-    await streamFailed;
-    await expect(replica).toBeEditable();
+    await peer.evaluate(() => {
+      const stream = (
+        window as Window & { collaborationTestStream?: EventSource }
+      ).collaborationTestStream;
+      if (!stream) throw new Error("Missing collaboration stream");
+      stream.close();
+      stream.dispatchEvent(new Event("error"));
+    });
     const lastParagraph = editor.locator("p").last();
     await lastParagraph.click();
     await lastParagraph.evaluate((element) => {
       window.getSelection()?.collapse(element, element.childNodes.length);
     });
     await page.keyboard.insertText(" and then by polling");
-    await expect(replica).toHaveText("Arrived through SSE and then by polling");
-    expect(revisions.every(({ revision }) => revision <= 1)).toBe(true);
+    await expect(replica).toHaveText(
+      "Arrived through SSE and then by polling",
+      {
+        timeout: 5_000,
+      },
+    );
+    expect(navigations).toBe(0);
+    expect(revisions.some(({ revision }) => revision === 2)).toBe(false);
   } finally {
     await peer.close();
   }

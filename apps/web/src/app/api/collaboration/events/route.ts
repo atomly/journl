@@ -3,18 +3,23 @@ import { and, eq, inArray } from "@acme/db";
 import { db } from "@acme/db/client";
 import { Page, PageCollaboration } from "@acme/db/schema";
 import { z } from "zod/v4";
-import { getSession } from "~/auth/server";
+import { auth } from "~/auth/server";
 import { canEditPage } from "~/trpc/shared/page-access";
 
 export const maxDuration = 60;
 
 const pageIds = z.array(z.uuid()).min(1).max(64);
-const revisionInterval = 400;
+const activeInterval = 400;
+const idleInterval = 1250;
+const activeWindow = 15_000;
 const streamLifetime = 50_000;
 const heartbeatInterval = 12_000;
 
 export async function GET(request: Request) {
-  const session = await getSession();
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
   if (!session?.user) return new Response(null, { status: 401 });
 
   const ids = pageIds.safeParse(
@@ -23,6 +28,21 @@ export async function GET(request: Request) {
   if (!ids.success) return new Response(null, { status: 400 });
 
   const userId = session.user.id;
+  const readRevisions = (ids: string[]) =>
+    db
+      .select({ pageId: Page.id, revision: PageCollaboration.revision })
+      .from(PageCollaboration)
+      .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
+      .where(and(inArray(Page.id, ids), canEditPage(userId)));
+  const initial = await readRevisions([...new Set(ids.data)]);
+  if (!initial.length) return new Response(null, { status: 404 });
+
+  const authorizedIds = initial.map(({ pageId }) => pageId);
+  const seen = new Map(
+    initial.map(({ pageId, revision }) => [pageId, revision]),
+  );
+  const frame = (rows: typeof initial) =>
+    rows.map((row) => `data: ${JSON.stringify(row)}\n\n`).join("");
   const encoder = new TextEncoder();
   const canceled = new AbortController();
   const signal = AbortSignal.any([
@@ -31,33 +51,53 @@ export async function GET(request: Request) {
     AbortSignal.timeout(streamLifetime),
   ]);
 
+  let lastChange = Date.now();
+  let heartbeat = lastChange;
   const stream = new ReadableStream<Uint8Array>({
     cancel() {
       canceled.abort();
     },
-    async start(controller) {
-      const send = (frame: string) => controller.enqueue(encoder.encode(frame));
-      const seen = new Map<string, number>();
-      let heartbeat = Date.now();
+    async pull(controller) {
       try {
-        send("retry: 2000\n: connected\n\n");
+        // Pull waits for demand. Each frame holds only the newest revision per page.
         while (!signal.aborted) {
-          const revisions = await db
-            .select({ pageId: Page.id, revision: PageCollaboration.revision })
-            .from(PageCollaboration)
-            .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
-            .where(and(inArray(Page.id, ids.data), canEditPage(userId)));
-          if (signal.aborted) break;
-          for (const row of revisions) {
-            if (seen.get(row.pageId) === row.revision) continue;
-            seen.set(row.pageId, row.revision);
-            send(`data: ${JSON.stringify(row)}\n\n`);
+          const interval =
+            Date.now() - lastChange < activeWindow
+              ? activeInterval
+              : idleInterval;
+          await wait(interval, undefined, { signal });
+
+          const now = Date.now();
+          const sendHeartbeat = now - heartbeat >= heartbeatInterval;
+          if (sendHeartbeat) {
+            const activeSession = await auth.api.getSession({
+              headers: request.headers,
+              query: { disableCookieCache: true },
+            });
+            if (activeSession?.user.id !== userId) break;
+            heartbeat = now;
           }
-          if (Date.now() - heartbeat >= heartbeatInterval) {
-            send(": heartbeat\n\n");
-            heartbeat = Date.now();
+
+          const revisions = await readRevisions(authorizedIds);
+          if (signal.aborted || !revisions.length) break;
+          const currentIds = new Set(revisions.map(({ pageId }) => pageId));
+          for (const pageId of seen.keys()) {
+            if (!currentIds.has(pageId)) seen.delete(pageId);
           }
-          await wait(revisionInterval, undefined, { signal });
+          const changed = revisions.filter(({ pageId, revision }) => {
+            if (seen.get(pageId) === revision) return false;
+            seen.set(pageId, revision);
+            return true;
+          });
+          if (changed.length) {
+            lastChange = now;
+            controller.enqueue(encoder.encode(frame(changed)));
+            return;
+          }
+          if (sendHeartbeat) {
+            controller.enqueue(encoder.encode(": heartbeat\n\n"));
+            return;
+          }
         }
       } catch (error) {
         if (!signal.aborted) {
@@ -66,6 +106,9 @@ export async function GET(request: Request) {
         }
       }
       if (!canceled.signal.aborted) controller.close();
+    },
+    start(controller) {
+      controller.enqueue(encoder.encode(`retry: 2000\n\n${frame(initial)}`));
     },
   });
 

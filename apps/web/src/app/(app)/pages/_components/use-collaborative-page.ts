@@ -9,6 +9,7 @@ import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
+import { subscribeCollaborationEvents } from "~/components/editor/collaboration-events";
 import {
   collaborationProtocol,
   scriptedAgentRewrite,
@@ -20,6 +21,7 @@ import { useTRPC, useTRPCClient } from "~/trpc/react";
 
 export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
 const pollMs = 1250;
+const safetyPollMs = 8_000;
 const protocol = collaborationProtocol;
 
 type Commit = {
@@ -221,6 +223,8 @@ export function useCollaborativePage({ page }: { page: Page }) {
     }
     let revision = recovered?.revision ?? -1;
     let localRevision = revision;
+    let announcedRevision = revision;
+    let pushConnected = false;
     let inflight = recovered?.pending;
     let base = recovered?.buffered?.base ?? revision;
     let flight: Promise<void> | undefined;
@@ -416,13 +420,16 @@ export function useCollaborativePage({ page }: { page: Page }) {
           if (!blocked && !pageLeaving)
             timer = setTimeout(
               () => sync(),
-              checkGeneration !== syncGeneration
+              checkGeneration !== syncGeneration ||
+                (!waitingForSync && announcedRevision > revision)
                 ? 0
                 : waitingForSync
                   ? retryDelay
                   : buffered.length
                     ? 100
-                    : pollMs,
+                    : pushConnected
+                      ? safetyPollMs
+                      : pollMs,
             );
         });
     }
@@ -539,6 +546,17 @@ export function useCollaborativePage({ page }: { page: Page }) {
         sync();
       },
     };
+    const unsubscribeEvents = subscribeCollaborationEvents(pageId, {
+      connection(connected) {
+        pushConnected = connected;
+        if (!connected && !flight) sync();
+      },
+      revision(next) {
+        if (next <= revision) return;
+        announcedRevision = Math.max(announcedRevision, next);
+        if (!flight) sync();
+      },
+    });
     document.addEventListener("visibilitychange", resumed);
     window.addEventListener("focus", resumed);
     window.addEventListener("online", online);
@@ -564,6 +582,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       disposed = true;
       clearTimeout(timer);
       unsubscribe();
+      unsubscribeEvents();
       document.removeEventListener("visibilitychange", resumed);
       window.removeEventListener("focus", resumed);
       window.removeEventListener("online", online);

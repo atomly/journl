@@ -1,5 +1,5 @@
 type Subscription = {
-  revision(revision: number): void;
+  revision(revision: number, update?: string): void;
   connection(connected: boolean): void;
 };
 
@@ -96,8 +96,12 @@ function connect() {
     receivedBaseline = true;
     armWatchdog(heartbeatTimeoutMs);
     notifyConnection(true);
+    const update =
+      "update" in message && typeof message.update === "string"
+        ? message.update
+        : undefined;
     for (const listener of subscriptions.get(pageId) ?? [])
-      listener.revision(revision);
+      listener.revision(revision, update);
   };
 }
 

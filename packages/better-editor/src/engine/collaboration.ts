@@ -30,6 +30,13 @@ export function mergeCollaborationUpdates(
   return Y.mergeUpdates([...updates]);
 }
 
+export function diffCollaborationSnapshots(
+  previous: CollaborationUpdate,
+  current: CollaborationUpdate,
+): CollaborationUpdate {
+  return Y.diffUpdate(current, Y.encodeStateVectorFromUpdate(previous));
+}
+
 /** Owns the shared editor state. The consumer owns transport and persistence. */
 export function createCollaborativeDocument(
   initial?:

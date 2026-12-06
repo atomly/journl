@@ -1,7 +1,12 @@
 import { once } from "node:events";
-import { and, eq, inArray } from "@acme/db";
+import { diffCollaborationSnapshots } from "@acme/better-editor/engine/collaboration";
+import { and, eq, inArray, isNotNull, sql } from "@acme/db";
 import { db, listenForNotifications } from "@acme/db/client";
-import { Page, PageCollaboration } from "@acme/db/schema";
+import {
+  Page,
+  PageCollaboration,
+  PageCollaborationCommit,
+} from "@acme/db/schema";
 import { z } from "zod/v4";
 import { auth } from "~/auth/server";
 import { canEditPage } from "~/trpc/shared/page-access";
@@ -12,6 +17,7 @@ export const maxDuration = 60;
 const pageIds = z.array(z.uuid()).min(1).max(64);
 const streamLifetime = 50_000;
 const heartbeatInterval = 12_000;
+const maxUpdateBytes = 48 * 1024;
 const cacheHeaders = { "Cache-Control": "private, no-store, no-transform" };
 
 type RevisionListener = (pageId: string) => void;
@@ -54,12 +60,36 @@ export async function GET(request: Request) {
     return new Response(null, { headers: cacheHeaders, status: 400 });
 
   const userId = session.user.id;
+  const pageScope = (ids: string[]) =>
+    and(inArray(Page.id, ids), canEditPage(userId));
   const readRevisions = (ids: string[]) =>
     db
       .select({ pageId: Page.id, revision: PageCollaboration.revision })
       .from(PageCollaboration)
       .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
-      .where(and(inArray(Page.id, ids), canEditPage(userId)));
+      .where(pageScope(ids));
+  const previousState = db
+    .select({ state: PageCollaborationCommit.previous_state })
+    .from(PageCollaborationCommit)
+    .where(
+      and(
+        eq(PageCollaborationCommit.page_id, PageCollaboration.page_id),
+        eq(PageCollaborationCommit.revision, PageCollaboration.revision),
+        isNotNull(PageCollaborationCommit.previous_state),
+      ),
+    )
+    .limit(1);
+  const readChanges = (ids: string[]) =>
+    db
+      .select({
+        pageId: Page.id,
+        previous: sql<string | null>`(${previousState})`,
+        revision: PageCollaboration.revision,
+        snapshot: PageCollaboration.state,
+      })
+      .from(PageCollaboration)
+      .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
+      .where(pageScope(ids));
   const subscribedIds = [...new Set(ids.data)];
   const pending = new Set<string>();
   const wake = new EventTarget();
@@ -121,7 +151,7 @@ export async function GET(request: Request) {
   const seen = new Map(
     initial.map(({ pageId, revision }) => [pageId, revision]),
   );
-  const frame = (rows: typeof initial) =>
+  const frame = (rows: Array<(typeof initial)[number] & { update?: string }>) =>
     rows.map((row) => `data: ${JSON.stringify(row)}\n\n`).join("");
   const encoder = new TextEncoder();
   let heartbeat = Date.now() + heartbeatInterval;
@@ -135,24 +165,40 @@ export async function GET(request: Request) {
         while (!signal.aborted) {
           const now = Date.now();
           const sendHeartbeat = now >= heartbeat;
-          if (sendHeartbeat) {
+          if (sendHeartbeat || pending.size) {
             const activeSession = await readSession();
             if (signal.aborted || activeSession?.user.id !== userId) break;
-            heartbeat = now + heartbeatInterval;
+            if (sendHeartbeat) heartbeat = now + heartbeatInterval;
           }
 
           if (pending.size) {
             const idsToRead = [...pending].filter((id) => seen.has(id));
             pending.clear();
             if (idsToRead.length) {
-              const revisions = await readRevisions(idsToRead);
+              const revisions = await readChanges(idsToRead);
               if (signal.aborted) break;
               if (revisions.length !== idsToRead.length) break;
-              const changed = revisions.filter(({ pageId, revision }) => {
-                if (seen.get(pageId) === revision) return false;
-                seen.set(pageId, revision);
-                return true;
-              });
+              const changed = revisions.flatMap(
+                ({ pageId, revision, previous, snapshot }) => {
+                  const last = seen.get(pageId);
+                  if (last === revision) return [];
+                  seen.set(pageId, revision);
+                  let update: string | undefined;
+                  if (last === revision - 1 && previous) {
+                    try {
+                      const delta = diffCollaborationSnapshots(
+                        Buffer.from(previous, "base64"),
+                        Buffer.from(snapshot, "base64"),
+                      );
+                      if (delta.byteLength <= maxUpdateBytes)
+                        update = Buffer.from(delta).toString("base64");
+                    } catch {
+                      // The revision still lets the client recover through sync.
+                    }
+                  }
+                  return [{ pageId, revision, update }];
+                },
+              );
               if (changed.length) {
                 controller.enqueue(encoder.encode(frame(changed)));
                 return;

@@ -273,6 +273,25 @@ export function useCollaborativePage({ page }: { page: Page }) {
       setStatus("ready");
     }
 
+    function acceptRevision(next: number) {
+      if (next !== revision) {
+        if (revision >= 0) setAcceptedRevision(next);
+        const run = writer.get();
+        setLastAgent(run.committed);
+        const pending = run.pending;
+        if (pending)
+          void writer.session
+            .recover(pending)
+            .then((receipt) => {
+              if (!disposed && receipt && writer.get().pending === pending)
+                writer.session.committed(pending, receipt);
+            })
+            .catch(() => {});
+      }
+      revision = next;
+      localRevision = next;
+    }
+
     function sync(lock = false) {
       if (disposed || pageLeaving || blocked || document.hidden) return;
       if (lock) {
@@ -350,22 +369,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
         reading = false;
         if (disposed || pageLeaving || buffered.length) return;
         if (result.update) doc.applyUpdate(decode(result.update));
-        if (result.revision !== revision) {
-          if (revision >= 0) setAcceptedRevision(result.revision);
-          const run = writer.get();
-          setLastAgent(run.committed);
-          const pending = run.pending;
-          if (pending)
-            void writer.session
-              .recover(pending)
-              .then((receipt) => {
-                if (!disposed && receipt && writer.get().pending === pending)
-                  writer.session.committed(pending, receipt);
-              })
-              .catch(() => {});
-        }
-        revision = result.revision;
-        localRevision = revision;
+        acceptRevision(result.revision);
         if (checkGeneration !== syncGeneration || document.hidden) return;
         lastChecked = Date.now();
         retryDelay = initialSyncRetryMs;
@@ -557,8 +561,30 @@ export function useCollaborativePage({ page }: { page: Page }) {
           sync();
         }
       },
-      revision(next) {
+      revision(next, update) {
         if (next <= revision) return;
+        if (
+          update &&
+          revision >= 0 &&
+          next === revision + 1 &&
+          !flight &&
+          !inflight &&
+          !buffered.length &&
+          !waitingForSync &&
+          !blocked &&
+          !disposed &&
+          !pageLeaving &&
+          !document.hidden
+        ) {
+          try {
+            doc.applyUpdate(decode(update));
+            acceptRevision(next);
+            lastChecked = Date.now();
+            return;
+          } catch {
+            // Fall back to state-vector sync if the delta cannot be applied.
+          }
+        }
         announcedRevision = Math.max(announcedRevision, next);
         if (!flight) sync();
       },

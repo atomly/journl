@@ -187,9 +187,10 @@ Collaboration SSE uses a session connection for PostgreSQL notifications. When
 host on port 5432 and verifies its certificate with the Supabase root CA.
 Writes keep their configured connection. Local and Supabase direct connections
 also work. For other hosts, set `POSTGRES_LISTEN_URL` to a direct or session-mode
-connection to the same database. Editors catch up through tRPC when the stream connects or announces a
-revision. When the listener fails, SSE reconnects with backoff and catches up
-from the saved revision.
+connection to the same database.
+SSE carries committed Yjs updates for consecutive revisions. Editors use
+tRPC to catch up when a revision is missing or an incremental update is
+unavailable. When the listener fails, SSE reconnects with backoff.
 
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.

@@ -55,6 +55,56 @@ test("Backspace at a heading start merges it into the paragraph above", async ({
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
 });
 
+const blockSummary = (element: HTMLElement) => {
+  const { editor } = element as HTMLElement & { editor: Editor };
+  const blocks: string[] = [];
+  editor.state.doc.forEach((node) =>
+    blocks.push(`${node.firstChild?.type.name ?? ""}:${node.textContent}`),
+  );
+  return { blocks };
+};
+
+test("Backspace at a heading start consumes the empty block above it", async ({
+  page,
+}, info) => {
+  await page.goto(
+    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`,
+  );
+  const editor = page.getByRole("textbox", {
+    exact: true,
+    name: "Document editor",
+  });
+  await expect(editor).toBeVisible();
+  await editor.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("## ");
+  await page.keyboard.insertText("Hello");
+  await expect(editor.locator("h2")).toContainText("Hello");
+  await page.keyboard.press("Home");
+  await expect
+    .poll(() => editor.evaluate(headingCaretStart))
+    .toEqual({
+      caret: 0,
+      type: "heading",
+    });
+  await page.keyboard.press("Backspace");
+  await expect(editor.locator("h2")).toContainText("Hello");
+  await expect
+    .poll(() => editor.evaluate(blockSummary))
+    .toEqual({
+      blocks: ["paragraph:", "paragraph:", "heading:Hello"],
+    });
+  await expect
+    .poll(() => editor.evaluate(headingCaretStart))
+    .toEqual({
+      caret: 0,
+      type: "heading",
+    });
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+});
+
 test("Backspace at a leading heading start keeps its text as a paragraph", async ({
   page,
 }, info) => {

@@ -168,13 +168,28 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, "paragraph"),
             );
-          // Styled text merges into the block above like a paragraph; only a
-          // leading block with nothing to absorb it falls back to plain text.
-          if (
-            (body.type.name === "heading" || body.type.name === "quote") &&
-            !target.index
-          )
-            return run(() => changeBlockType(state, "paragraph"));
+          if (body.type.name === "heading" || body.type.name === "quote") {
+            // An empty sibling above is consumed so the styled block slides up
+            // intact. A neighbor with writing takes its text through the
+            // generic join, and a leading block with nothing above falls back
+            // to plain text.
+            const previous = target.index
+              ? target.siblings.child(target.index - 1)
+              : null;
+            const previousBody = previous?.firstChild;
+            if (
+              previous &&
+              previousBody?.isTextblock &&
+              !previousBody.content.size &&
+              previous.childCount === 1
+            )
+              return run(() =>
+                state.tr.delete(target.pos - previous.nodeSize, target.pos),
+              );
+            if (!target.index)
+              return run(() => changeBlockType(state, "paragraph"));
+            return false;
+          }
           return false;
         },
         Enter: () => {

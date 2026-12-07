@@ -168,7 +168,12 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, "paragraph"),
             );
-          if (body.type.name === "heading" || body.type.name === "quote")
+          // Styled text merges into the block above like a paragraph; only a
+          // leading block with nothing to absorb it falls back to plain text.
+          if (
+            (body.type.name === "heading" || body.type.name === "quote") &&
+            !target.index
+          )
             return run(() => changeBlockType(state, "paragraph"));
           return false;
         },

@@ -467,6 +467,80 @@ test("Backspace reverses an input rule without changing the block identity or pr
   }
 });
 
+test("Backspace at the start of a heading merges it into the empty block above", () => {
+  const { editor, key, blocks } = setup([
+    parseBlock({ id: "marker", type: "numberedListItem" }),
+    parseBlock({
+      children: [{ content: "Keep me", id: "child", type: "paragraph" }],
+      content: "hello",
+      id: "heading",
+      props: { level: 2 },
+      type: "heading",
+    }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "heading");
+    editor.commands.setTextSelection(target.pos + 2);
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      {
+        children: [{ id: "child" }],
+        content: [{ text: "hello" }],
+        id: "marker",
+        type: "numberedListItem",
+      },
+    ]);
+    expect(selectedBlock(editor.state)?.id).toBe("marker");
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+    key("z", { ctrlKey: true });
+    expect(blocks().map((block) => [block.id, block.type])).toEqual([
+      ["marker", "numberedListItem"],
+      ["heading", "heading"],
+    ]);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("Backspace at the start of a quote appends its text to the paragraph above", () => {
+  const { editor, key, blocks } = setup([
+    parseBlock({ content: "Above", id: "above", type: "paragraph" }),
+    parseBlock({ content: "Quoted", id: "quote", type: "quote" }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "quote");
+    editor.commands.setTextSelection(target.pos + 2);
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      { content: [{ text: "AboveQuoted" }], id: "above", type: "paragraph" },
+    ]);
+    expect(selectedBlock(editor.state)?.id).toBe("above");
+    expect(editor.state.selection.$from.parentOffset).toBe("Above".length);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("Backspace at the start of a leading heading still turns it into a paragraph", () => {
+  const { editor, key, blocks } = setup([
+    parseBlock({
+      content: "hello",
+      id: "heading",
+      props: { level: 2 },
+      type: "heading",
+    }),
+  ]);
+  try {
+    editor.commands.setTextSelection(2);
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      { content: [{ text: "hello" }], id: "heading", type: "paragraph" },
+    ]);
+  } finally {
+    editor.destroy();
+  }
+});
+
 test("turning a selected list range into numbered items preserves every identity and child", () => {
   const fixture = setup([
     parseBlock({

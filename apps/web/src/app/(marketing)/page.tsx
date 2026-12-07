@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
@@ -52,10 +52,6 @@ export const metadata: Metadata = {
     images: ["/acme-icon.svg"],
     title: "Journl · A home for useful knowledge",
   },
-};
-
-export const viewport: Viewport = {
-  themeColor: [{ color: "black" }],
 };
 
 /** Approved outlined 1.7px-stroke family used by the marketing plates. */

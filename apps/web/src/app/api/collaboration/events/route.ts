@@ -82,6 +82,7 @@ export async function GET(request: Request) {
   const readChanges = (ids: string[]) =>
     db
       .select({
+        agentRevision: PageCollaboration.agent_revision,
         pageId: Page.id,
         previous: sql<string | null>`(${previousState})`,
         revision: PageCollaboration.revision,
@@ -179,7 +180,7 @@ export async function GET(request: Request) {
               if (signal.aborted) break;
               if (revisions.length !== idsToRead.length) break;
               const changed = revisions.flatMap(
-                ({ pageId, revision, previous, snapshot }) => {
+                ({ pageId, revision, previous, snapshot, agentRevision }) => {
                   const last = seen.get(pageId);
                   if (last === revision) return [];
                   seen.set(pageId, revision);
@@ -196,7 +197,7 @@ export async function GET(request: Request) {
                       // The revision still lets the client recover through sync.
                     }
                   }
-                  return [{ pageId, revision, update }];
+                  return [{ agentRevision, pageId, revision, update }];
                 },
               );
               if (changed.length) {

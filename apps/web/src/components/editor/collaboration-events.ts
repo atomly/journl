@@ -1,5 +1,5 @@
 type Subscription = {
-  revision(revision: number, update?: string): void;
+  revision(revision: number, update?: string, agentRevision?: number): void;
   connection(connected: boolean): void;
 };
 
@@ -100,8 +100,12 @@ function connect() {
       "update" in message && typeof message.update === "string"
         ? message.update
         : undefined;
+    const agentRevision =
+      "agentRevision" in message && typeof message.agentRevision === "number"
+        ? message.agentRevision
+        : undefined;
     for (const listener of subscriptions.get(pageId) ?? [])
-      listener.revision(revision, update);
+      listener.revision(revision, update, agentRevision);
   };
 }
 

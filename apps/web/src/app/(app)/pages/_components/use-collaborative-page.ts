@@ -289,7 +289,15 @@ export function useCollaborativePage({ page }: { page: Page }) {
             .catch(() => {});
       }
       revision = next;
-      localRevision = next;
+      localRevision = Math.max(localRevision, next);
+    }
+
+    function canMerge(agentRevision: number | undefined) {
+      // Keep the draft intact until the server checks local edits against a rewrite.
+      return (
+        (!inflight && !buffered.length) ||
+        (agentRevision !== undefined && agentRevision <= revision)
+      );
     }
 
     function sync(lock = false) {
@@ -357,7 +365,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
             saveDraft();
           }
         }
-        if (disposed || buffered.length) return;
+        if (disposed) return;
         // A read consumes the notification even if the server returns an older revision.
         announcedRevision = -1;
         reading = true;
@@ -367,9 +375,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
           ...(revision >= 0 ? { vector: encode(doc.stateVector()) } : {}),
         });
         reading = false;
-        if (disposed || pageLeaving || buffered.length) return;
-        if (result.update) doc.applyUpdate(decode(result.update));
-        acceptRevision(result.revision);
+        if (disposed || pageLeaving || !canMerge(result.agentRevision)) return;
+        // A streamed revision can arrive while this read is in flight.
+        if (result.revision >= revision) {
+          if (result.update) doc.applyUpdate(decode(result.update));
+          acceptRevision(result.revision);
+          saveDraft();
+        }
         if (checkGeneration !== syncGeneration || document.hidden) return;
         lastChecked = Date.now();
         retryDelay = initialSyncRetryMs;
@@ -443,7 +455,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       buffered.push(update);
       setBusy(true);
       saveDraft();
-      if (!flight) {
+      if (!flight && buffered.length === 1) {
         clearTimeout(timer);
         timer = setTimeout(() => sync(), 100);
       }
@@ -561,15 +573,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
           sync();
         }
       },
-      revision(next, update) {
+      revision(next, update, agentRevision) {
         if (next <= revision) return;
         if (
           update &&
           revision >= 0 &&
           next === revision + 1 &&
-          !flight &&
-          !inflight &&
-          !buffered.length &&
+          canMerge(agentRevision) &&
           !waitingForSync &&
           !blocked &&
           !disposed &&
@@ -579,6 +589,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
           try {
             doc.applyUpdate(decode(update));
             acceptRevision(next);
+            saveDraft();
             lastChecked = Date.now();
             return;
           } catch {

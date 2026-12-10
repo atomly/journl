@@ -220,6 +220,32 @@ test("two different users converge after concurrent text and paragraph inserts",
       guest.getByRole("textbox", { name: "Document editor" }),
     ] as const;
     const commitRoute = "**/api/trpc/pageCollaboration.commit*";
+    // Both users must see the other writer before either keyboard goes idle.
+    await Promise.all(editors.map((editor) => editor.focus()));
+    let typing = true;
+    const typed: [number, number] = [0, 0];
+    const writers = ([0, 1] as const).map(async (i) => {
+      const tab = tabs[i];
+      while (typing) {
+        await tab.keyboard.insertText(i === 0 ? "A" : "B");
+        typed[i]++;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    });
+    try {
+      await Promise.all([
+        expect(editors[0]).toContainText("B"),
+        expect(editors[1]).toContainText("A"),
+      ]);
+    } finally {
+      typing = false;
+      await Promise.all(writers);
+    }
+    for (const editor of editors) {
+      await expect
+        .poll(async () => [...(await editor.innerText())].sort().join(""))
+        .toBe("A".repeat(typed[0]) + "B".repeat(typed[1]));
+    }
     for (const kind of ["text", "paragraph"] as const) {
       for (let round = 0; round < 4; round++) {
         let release!: () => void;
@@ -571,7 +597,12 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await page.keyboard.insertText("Arrived through SSE");
     await expect
       .poll(() => revisions)
-      .toContainEqual({ pageId: id, revision: 1, update: expect.any(String) });
+      .toContainEqual({
+        agentRevision: 0,
+        pageId: id,
+        revision: 1,
+        update: expect.any(String),
+      });
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
     expect(syncRequests).toBe(0);
 

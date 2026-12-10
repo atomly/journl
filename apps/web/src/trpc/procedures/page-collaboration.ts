@@ -781,6 +781,7 @@ export const pageCollaborationRouter = {
       checkProtocol(input.protocol);
       const [shared] = await ctx.db
         .select({
+          agentRevision: PageCollaboration.agent_revision,
           documentId: Page.document_id,
           needsEmbedding: sql<boolean>`coalesce(${DocumentEmbeddingOutbox.due_at} <= now() and (${DocumentEmbeddingOutbox.dispatched_at} is null or ${DocumentEmbeddingOutbox.dispatched_at} < now() - interval '15 minutes'), false)`,
           ownerId: Page.user_id,
@@ -806,17 +807,20 @@ export const pageCollaborationRouter = {
         throw conflict(
           "The saved version is older than this tab. Keep a copy of your draft.",
         );
+      const cursor = {
+        agentRevision: shared.agentRevision,
+        revision: shared.revision,
+      };
       if (input.revision === shared.revision)
-        return { revision: shared.revision, update: null };
-      if (!input.vector)
-        return { revision: shared.revision, update: shared.state };
+        return { ...cursor, update: null };
+      if (!input.vector) return { ...cursor, update: shared.state };
       const doc = await load(shared.state);
       try {
         const delta = encode(
           doc.updateSince(Buffer.from(input.vector, "base64")),
         );
         return {
-          revision: shared.revision,
+          ...cursor,
           update: delta.length < shared.state.length ? delta : shared.state,
         };
       } finally {

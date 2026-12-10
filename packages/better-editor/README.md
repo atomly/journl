@@ -43,6 +43,35 @@ Destroy the editor, unsubscribe, and destroy the shared document when the
 session ends. Shared editing uses collaboration history and reports local
 updates through the shared document.
 
+For a managed browser session, bind the transport callbacks to one document:
+
+```ts
+import { openCollaborationSession } from "@acme/better-editor/collaboration/session";
+import { createSseTransport } from "@acme/better-editor/collaboration/sse";
+
+// Create once per tab. The consumer supplies its URL and wire format.
+const subscribe = createSseTransport({ url: buildEventsUrl, decode: decodeEvent });
+
+// Open once per editor. Mount the extension when onStatus reports "ready".
+const session = openCollaborationSession({
+  subscribe: (listener) => subscribe(documentId, listener),
+  commit: (write) => transport.commit(documentId, write),
+  catchUp: (request) => transport.catchUp(documentId, request),
+  onStatus: setStatus,
+});
+const extensions = [...presentationExtensions, session.document.extension];
+// Destroy the editor and call session.close() on unmount.
+```
+
+The session batches changes, retries writes with the same ID, and requests a
+state-vector diff after a revision gap. The server must deduplicate writes by ID.
+Supply `guardedRevision: 0` for ordinary concurrent edits, or the revision of the
+latest write that requires server validation before merging with a pending draft.
+Consumers own authentication, persistence, error classification, and draft storage.
+Pass a saved `SessionDraft` at open and use `saveDraft` to retain outstanding edits.
+The SSE transport shares a connection across subscribed document IDs, accepts a
+revision baseline on connect, and recognizes named `heartbeat` and `rotate` events.
+
 ## Distribution
 
 Workspace consumers use package subpaths. The package metadata supports a future

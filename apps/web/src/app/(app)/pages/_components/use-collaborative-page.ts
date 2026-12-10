@@ -1,15 +1,21 @@
 "use client";
 
 import {
-  createCollaborativeDocument,
-  mergeCollaborationUpdates,
-} from "@acme/better-editor/engine/collaboration";
+  openCollaborationSession,
+  type SessionDraft,
+  type SessionStatus,
+  type SessionWrite,
+} from "@acme/better-editor/collaboration/session";
+import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
-import { subscribeCollaborationEvents } from "~/components/editor/collaboration-events";
+import {
+  decodeUpdate as decode,
+  subscribeCollaborationEvents,
+} from "~/components/editor/collaboration-events";
 import {
   collaborationProtocol,
   scriptedAgentRewrite,
@@ -20,8 +26,7 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
 export type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
-const initialSyncRetryMs = 1_250;
-const staleAfterMs = 2_500;
+
 const protocol = collaborationProtocol;
 
 type Commit = {
@@ -45,15 +50,25 @@ function encode(bytes: Uint8Array) {
   return btoa(string);
 }
 
-function decode(value: string) {
-  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+type Command = Exclude<Commit["action"], { kind: "human" }>;
+function toCommit(write: SessionWrite<Command>): Commit {
+  return {
+    action:
+      write.kind === "update"
+        ? { base: write.base, kind: "human", update: encode(write.update) }
+        : write.command,
+    id: write.id,
+  };
+}
+function fromCommit({ id, action }: Commit): SessionWrite<Command> {
+  return action.kind === "human"
+    ? { base: action.base, id, kind: "update", update: decode(action.update) }
+    : { command: action, id, kind: "command" };
 }
 
 const retainedDrafts = new Map<string, string>();
 type AgentRuns = { pending?: string; committed?: string };
 const retainedRuns = new Map<string, AgentRuns>();
-
-type Status = "connecting" | "ready" | "offline" | "conflict" | "reload";
 
 export function useCollaborativePage({ page }: { page: Page }) {
   const pageId = page.id;
@@ -92,7 +107,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       void queryClient.invalidateQueries({ queryKey });
   }, [acceptedRevision, queryClient, trpc]);
   const [shared, setShared] = useState<SharedDocument>();
-  const [status, setStatus] = useState<Status>("connecting");
+  const [status, setStatus] = useState<SessionStatus>("connecting");
   const [streamConnected, setStreamConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const [unreadableDraft, setUnreadableDraft] = useState<string>();
@@ -193,8 +208,9 @@ export function useCollaborativePage({ page }: { page: Page }) {
           revision: number;
         }
       | undefined;
-    let doc: SharedDocument;
-    let buffered: Uint8Array[];
+    let disposed = false;
+    let discarded = false;
+    let session: ReturnType<typeof openCollaborationSession<Command>>;
     try {
       if (!raw) {
         try {
@@ -210,10 +226,113 @@ export function useCollaborativePage({ page }: { page: Page }) {
           typeof recovered.revision !== "number")
       )
         throw new Error("Invalid shared draft");
-      buffered = recovered?.buffered ? [decode(recovered.buffered.update)] : [];
-      doc = createCollaborativeDocument(
-        recovered ? { update: decode(recovered.snapshot) } : undefined,
-      );
+      const draft: SessionDraft<Command> | undefined = recovered && {
+        buffered: recovered.buffered && {
+          ...recovered.buffered,
+          update: decode(recovered.buffered.update),
+        },
+        pending: recovered.pending && fromCommit(recovered.pending),
+        revision: recovered.revision,
+        snapshot: decode(recovered.snapshot),
+      };
+      session = openCollaborationSession<Command>({
+        async catchUp({ revision, vector }) {
+          const result = await api.sync.query({
+            ...input,
+            revision,
+            vector: vector && encode(vector),
+          });
+          return {
+            guardedRevision: result.agentRevision,
+            revision: result.revision,
+            update: result.update ? decode(result.update) : undefined,
+          };
+        },
+        classifyError(error) {
+          switch (errorCode(error)) {
+            case "CONFLICT":
+              return "conflict";
+            case "PRECONDITION_FAILED":
+              return "reload";
+            case "BAD_REQUEST":
+            case "UNAUTHORIZED":
+            case "NOT_FOUND":
+            case "FORBIDDEN":
+            case "PAYLOAD_TOO_LARGE":
+              return "blocked";
+            default:
+              return "retry";
+          }
+        },
+        commit: (write) => api.commit.mutate({ ...input, ...toCommit(write) }),
+        draft,
+        onBusy: setBusy,
+        onCommandAccepted(action, id) {
+          if (action.kind === "agent") {
+            writer.keep({ ...writer.get(), committed: id });
+            setLastAgent(id);
+          } else {
+            writer.clear();
+            setLastAgent(undefined);
+          }
+        },
+        onCommandRejected(action, error) {
+          setNotice(
+            error instanceof Error ? error.message : "The paragraph changed.",
+          );
+          if (action.kind === "agent") setProposal(scriptedAgentRewrite);
+        },
+        onConnection: setStreamConnected,
+        onDocument: setShared,
+        onError(error) {
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : "The server could not accept this edit.",
+          );
+        },
+        onRevision(next, previous) {
+          if (previous >= 0) setAcceptedRevision(next);
+          const run = writer.get();
+          setLastAgent(run.committed);
+          const pending = run.pending;
+          if (pending)
+            void writer.session
+              .recover(pending)
+              .then((receipt) => {
+                if (!disposed && receipt && writer.get().pending === pending)
+                  writer.session.committed(pending, receipt);
+              })
+              .catch(() => {});
+        },
+        onStatus: setStatus,
+        saveDraft(value) {
+          if (discarded) return;
+          try {
+            if (!value) {
+              retainedDrafts.delete(storageKey);
+              sessionStorage.removeItem(storageKey);
+              return;
+            }
+            const draft = JSON.stringify({
+              buffered: value.buffered && {
+                ...value.buffered,
+                update: encode(value.buffered.update),
+              },
+              pending: value.pending && toCommit(value.pending),
+              revision: value.revision,
+              snapshot: encode(value.snapshot),
+            });
+            retainedDrafts.set(storageKey, draft);
+            sessionStorage.setItem(storageKey, draft);
+          } catch {
+            setNotice(
+              "Browser storage is unavailable. Download a copy before leaving.",
+            );
+          }
+        },
+        subscribe: (events) => subscribeCollaborationEvents(pageId, events),
+      });
     } catch {
       setStatus("conflict");
       setUnreadableDraft(raw);
@@ -222,270 +341,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
       );
       return;
     }
-    let revision = recovered?.revision ?? -1;
-    let localRevision = revision;
-    let announcedRevision = revision;
-    let inflight = recovered?.pending;
-    let base = recovered?.buffered?.base ?? revision;
-    let flight: Promise<void> | undefined;
-    let unsubscribeEvents: (() => void) | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let disposed = false;
-    let pageLeaving = false;
-    let navigationStarted = 0;
-    let blocked = false;
-    let waitingForSync = true;
-    let syncGeneration = 0;
-    let lastChecked = 0;
-    let retryDelay = initialSyncRetryMs;
-    let discarded = false;
-    let visibleSinceSync = !document.hidden;
-    let wasConnected = false;
-
-    function saveDraft() {
-      if (discarded || disposed) return;
-      try {
-        if (!inflight && !buffered.length) {
-          retainedDrafts.delete(storageKey);
-          sessionStorage.removeItem(storageKey);
-          return;
-        }
-        const draft = JSON.stringify({
-          buffered: buffered.length
-            ? { base, update: encode(mergeCollaborationUpdates(buffered)) }
-            : undefined,
-          pending: inflight,
-          revision,
-          snapshot: encode(doc.snapshot()),
-        });
-        retainedDrafts.set(storageKey, draft);
-        sessionStorage.setItem(storageKey, draft);
-      } catch {
-        if (!disposed)
-          setNotice(
-            "Browser storage is unavailable. Download a copy before leaving.",
-          );
-      }
-    }
-
-    function publishReady() {
-      setShared(doc);
-      setStatus("ready");
-    }
-
-    function acceptRevision(next: number) {
-      if (next !== revision) {
-        if (revision >= 0) setAcceptedRevision(next);
-        const run = writer.get();
-        setLastAgent(run.committed);
-        const pending = run.pending;
-        if (pending)
-          void writer.session
-            .recover(pending)
-            .then((receipt) => {
-              if (!disposed && receipt && writer.get().pending === pending)
-                writer.session.committed(pending, receipt);
-            })
-            .catch(() => {});
-      }
-      revision = next;
-      localRevision = Math.max(localRevision, next);
-    }
-
-    function canMerge(agentRevision: number | undefined) {
-      // Keep the draft intact until the server checks local edits against a rewrite.
-      return (
-        (!inflight && !buffered.length) ||
-        (agentRevision !== undefined && agentRevision <= revision)
-      );
-    }
-
-    function sync(lock = false) {
-      if (disposed || pageLeaving || blocked || document.hidden) return;
-      if (lock) {
-        if (!waitingForSync) syncGeneration++;
-        waitingForSync = true;
-        setStatus("connecting");
-      }
-      if (flight) return;
-      clearTimeout(timer);
-      const checkGeneration = syncGeneration;
-      let reading = false;
-      flight = (async () => {
-        if (!inflight && buffered.length) {
-          inflight = {
-            action: {
-              base,
-              kind: "human",
-              update: encode(mergeCollaborationUpdates(buffered)),
-            },
-            id: createEditorId(),
-          };
-          buffered = [];
-          saveDraft();
-        }
-        if (inflight) {
-          const sent = inflight;
-          try {
-            const accepted = await api.commit.mutate({ ...input, ...sent });
-            if (
-              sent.action.kind === "human" &&
-              sent.action.base === localRevision &&
-              accepted.revision === localRevision + 1
-            ) {
-              // Our local document already contains the acknowledged edit.
-              localRevision = accepted.revision;
-              if (base === sent.action.base) base = localRevision;
-            }
-          } catch (error) {
-            if (errorCode(error) !== "CONFLICT" || sent.action.kind === "human")
-              throw error;
-            if (!disposed) {
-              setNotice(
-                error instanceof Error
-                  ? error.message
-                  : "The paragraph changed.",
-              );
-              if (sent.action.kind === "agent")
-                setProposal(scriptedAgentRewrite);
-            }
-            inflight = undefined;
-            saveDraft();
-          }
-          if (inflight) {
-            if (!disposed && sent.action.kind === "agent") {
-              writer.keep({ ...writer.get(), committed: sent.id });
-              setLastAgent(sent.id);
-            }
-            if (!disposed && sent.action.kind === "undo") {
-              writer.clear();
-              setLastAgent(undefined);
-            }
-            inflight = undefined;
-            saveDraft();
-          }
-        }
-        if (disposed) return;
-        // A read consumes the notification even if the server returns an older revision.
-        announcedRevision = -1;
-        reading = true;
-        const result = await api.sync.query({
-          ...input,
-          revision,
-          ...(revision >= 0 ? { vector: encode(doc.stateVector()) } : {}),
-        });
-        reading = false;
-        if (disposed || pageLeaving || !canMerge(result.agentRevision)) return;
-        // A streamed revision can arrive while this read is in flight.
-        if (result.revision >= revision) {
-          if (result.update) doc.applyUpdate(decode(result.update));
-          acceptRevision(result.revision);
-          saveDraft();
-        }
-        if (checkGeneration !== syncGeneration || document.hidden) return;
-        lastChecked = Date.now();
-        retryDelay = initialSyncRetryMs;
-        waitingForSync = false;
-        visibleSinceSync = !document.hidden;
-        publishReady();
-      })()
-        .catch((error: unknown) => {
-          if (disposed || pageLeaving) return;
-          const code = errorCode(error);
-          blocked =
-            code === "CONFLICT" ||
-            code === "PRECONDITION_FAILED" ||
-            code === "BAD_REQUEST" ||
-            code === "UNAUTHORIZED" ||
-            code === "NOT_FOUND" ||
-            code === "FORBIDDEN" ||
-            code === "PAYLOAD_TOO_LARGE";
-          waitingForSync = true;
-          // WebKit may cancel several reads before a reload dispatches pagehide.
-          const retryRead =
-            reading &&
-            !blocked &&
-            navigator.onLine &&
-            (retryDelay === initialSyncRetryMs ||
-              Date.now() - navigationStarted < 2_000);
-          if (!blocked)
-            retryDelay = retryRead
-              ? 1_000
-              : Math.min(Math.max(retryDelay, initialSyncRetryMs) * 2, 15_000);
-          setStatus(
-            code === "PRECONDITION_FAILED"
-              ? "reload"
-              : blocked
-                ? "conflict"
-                : retryRead
-                  ? "connecting"
-                  : "offline",
-          );
-          if (blocked) {
-            unsubscribeEvents?.();
-            setNotice(
-              error instanceof Error
-                ? error.message
-                : "The server could not accept this edit.",
-            );
-          }
-          setShared((value) => value ?? (revision >= 0 ? doc : undefined));
-          saveDraft();
-        })
-        .finally(() => {
-          flight = undefined;
-          if (disposed) {
-            doc.destroy();
-            return;
-          }
-          setBusy(Boolean(inflight || buffered.length));
-          if (blocked || pageLeaving) return;
-          if (
-            checkGeneration !== syncGeneration ||
-            (!waitingForSync && announcedRevision > revision)
-          )
-            timer = setTimeout(sync, 0);
-          else if (waitingForSync) timer = setTimeout(sync, retryDelay);
-          else if (buffered.length) timer = setTimeout(sync, 100);
-        });
-    }
-
-    const unsubscribe = doc.subscribeLocal((update) => {
-      if (!buffered.length) base = localRevision;
-      buffered.push(update);
-      setBusy(true);
-      saveDraft();
-      if (!flight && buffered.length === 1) {
-        clearTimeout(timer);
-        timer = setTimeout(() => sync(), 100);
-      }
-    });
-    const resumed = () => {
-      if (document.hidden) {
-        if (visibleSinceSync) syncGeneration++;
-        visibleSinceSync = false;
-        saveDraft();
-      } else if (
-        !visibleSinceSync ||
-        waitingForSync ||
-        Date.now() - lastChecked > staleAfterMs
-      ) {
-        sync(true);
-      }
-    };
-    const online = () => sync(true);
-    const offline = () => {
-      waitingForSync = true;
-      setStatus("offline");
-      syncGeneration++;
-      saveDraft();
-    };
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      navigationStarted = Date.now();
-      if (!buffered.length && !inflight) return;
-      saveDraft();
-      event.preventDefault();
-    };
     controls.current = {
       discardDownloadedDraft() {
         // Keep a separate copy before resetting the live draft.
@@ -507,41 +362,28 @@ export function useCollaborativePage({ page }: { page: Page }) {
         }
       },
       download() {
-        if (revision < 0) return false;
-        const url = URL.createObjectURL(
-          new Blob([JSON.stringify(doc.blocks(), null, 2)], {
-            type: "application/json",
-          }),
+        if (session.revision < 0) return false;
+        downloadDraft(
+          JSON.stringify(session.document.blocks(), null, 2),
+          "journl-collaboration-draft.json",
         );
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "journl-collaboration-draft.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
         return true;
       },
       async prepareWriter() {
-        if (blocked || disposed || document.hidden)
-          throw new Error(
-            "Open the saved page before asking the agent to write.",
-          );
-        for (let round = 0; round < 3; round++) {
-          sync();
-          await flight;
-          if (!waitingForSync && revision >= 0 && !inflight && !buffered.length)
-            return revision;
-          if (blocked || disposed) break;
-        }
+        const revision = await session.flush();
+        if (revision !== undefined) return revision;
         throw new Error(
           "Wait for your edits to save before asking the agent to write.",
         );
       },
       refresh() {
-        sync();
+        session.refresh();
       },
       runAgent(undo) {
-        if (inflight || buffered.length || waitingForSync || blocked) return;
-        const target = doc.blocks().find((block) => block.type === "paragraph");
+        if (!session.canSubmit) return;
+        const target = session.document
+          .blocks()
+          .find((block) => block.type === "paragraph");
         if (!target && !undo) {
           setNotice("Add a paragraph before running the agent.");
           return;
@@ -554,87 +396,16 @@ export function useCollaborativePage({ page }: { page: Page }) {
               target: target.id,
             };
         if (!action) return;
-        setNotice("");
-        setProposal(undefined);
-        setBusy(true);
-        inflight = { action, id: createEditorId() };
-        saveDraft();
-        sync();
-      },
-    };
-    unsubscribeEvents = subscribeCollaborationEvents(pageId, {
-      connection(connected) {
-        setStreamConnected(connected);
-        const lostConnection = wasConnected && !connected;
-        wasConnected = connected;
-        if (lostConnection) {
-          // EventSource hides HTTP errors. Check access once before retrying the stream.
-          syncGeneration++;
-          sync();
+        if (session.submit(action)) {
+          setNotice("");
+          setProposal(undefined);
         }
       },
-      revision(next, update, agentRevision) {
-        if (next <= revision) return;
-        if (
-          update &&
-          revision >= 0 &&
-          next === revision + 1 &&
-          canMerge(agentRevision) &&
-          !waitingForSync &&
-          !blocked &&
-          !disposed &&
-          !pageLeaving &&
-          !document.hidden
-        ) {
-          try {
-            doc.applyUpdate(decode(update));
-            acceptRevision(next);
-            saveDraft();
-            lastChecked = Date.now();
-            return;
-          } catch {
-            // Fall back to state-vector sync if the delta cannot be applied.
-          }
-        }
-        announcedRevision = Math.max(announcedRevision, next);
-        if (!flight) sync();
-      },
-    });
-    document.addEventListener("visibilitychange", resumed);
-    window.addEventListener("focus", resumed);
-    window.addEventListener("online", online);
-    window.addEventListener("offline", offline);
-    const pageHide = () => {
-      pageLeaving = true;
-      clearTimeout(timer);
-      saveDraft();
     };
-    const pageShow = () => {
-      if (!pageLeaving) return;
-      pageLeaving = false;
-      navigationStarted = 0;
-      sync(true);
-    };
-    window.addEventListener("pagehide", pageHide);
-    window.addEventListener("pageshow", pageShow);
-    window.addEventListener("beforeunload", beforeUnload);
-    setBusy(Boolean(inflight || buffered.length));
-    sync();
     return () => {
-      saveDraft();
       disposed = true;
-      clearTimeout(timer);
-      unsubscribe();
-      unsubscribeEvents?.();
-      document.removeEventListener("visibilitychange", resumed);
-      window.removeEventListener("focus", resumed);
-      window.removeEventListener("online", online);
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("pagehide", pageHide);
-      window.removeEventListener("pageshow", pageShow);
-      window.removeEventListener("beforeunload", beforeUnload);
+      session.close();
       controls.current = null;
-      if (!flight) doc.destroy();
     };
   }, [active, api, generation, pageId, storageKey, writer]);
 

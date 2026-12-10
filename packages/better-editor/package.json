@@ -61,7 +61,9 @@
     "./engine/reference-schema": "./src/engine/reference-schema.ts",
     "./ui/table-presentation": "./src/ui/table-presentation.ts",
     "./engine/id": "./src/engine/id.ts",
-    "./engine/collaboration": "./src/engine/collaboration.ts"
+    "./engine/collaboration": "./src/engine/collaboration.ts",
+    "./collaboration/session": "./src/collaboration/session.ts",
+    "./collaboration/sse": "./src/collaboration/sse.ts"
   },
   "scripts": {
     "check": "biome check",

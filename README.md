@@ -182,11 +182,12 @@ A stale tab checks for updates before it enables editing again. Use a local
 database with the current Drizzle schema. Run the focused browser test with
 `mise exec -- pnpm --filter @acme/web test:browser src/components/editor/page-collaboration.browser.spec.ts`.
 
-For hosted collaboration SSE, set `POSTGRES_LISTEN_URL` to a direct or
-session-mode connection to the same database as `POSTGRES_URL`. Supabase's
-shared pooler uses port 5432 for session mode. Keep the existing transaction
-pool for writes. A local loopback `POSTGRES_URL` can also serve as the listener
-URL. Editors catch up through tRPC when the stream connects or announces a
+Collaboration SSE uses a session connection for PostgreSQL notifications. When
+`POSTGRES_URL` points to the Supabase shared pooler, Journl connects to the same
+host on port 5432 and verifies its certificate with the Supabase root CA.
+Writes keep their configured connection. Local and Supabase direct connections
+also work. For other hosts, set `POSTGRES_LISTEN_URL` to a direct or session-mode
+connection to the same database. Editors catch up through tRPC when the stream connects or announces a
 revision. When the listener fails, SSE reconnects with backoff and catches up
 from the saved revision.
 

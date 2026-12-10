@@ -169,26 +169,24 @@ export function writingExtension(createId: IdFactory) {
                 : changeBlockType(state, "paragraph"),
             );
           if (body.type.name === "heading" || body.type.name === "quote") {
-            // An empty sibling above is consumed so the styled block slides up
-            // intact. A neighbor with writing takes its text through the
-            // generic join, and a leading block with nothing above falls back
-            // to plain text.
             const previous = target.index
               ? target.siblings.child(target.index - 1)
               : null;
             const previousBody = previous?.firstChild;
-            if (
-              previous &&
-              previousBody?.isTextblock &&
-              !previousBody.content.size &&
-              previous.childCount === 1
-            )
-              return run(() =>
-                state.tr.delete(target.pos - previous.nodeSize, target.pos),
-              );
-            if (!target.index)
-              return run(() => changeBlockType(state, "paragraph"));
-            return false;
+            if (previous && previousBody?.isTextblock) {
+              if (!previousBody.content.size && previous.childCount === 1)
+                return run(() =>
+                  state.tr.delete(target.pos - previous.nodeSize, target.pos),
+                );
+              // Let the generic join handle compatible text blocks.
+              if (
+                previousBody.type.validContent(
+                  previousBody.content.append(body.content),
+                )
+              )
+                return false;
+            }
+            return run(() => changeBlockType(state, "paragraph"));
           }
           return false;
         },

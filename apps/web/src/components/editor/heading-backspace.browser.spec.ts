@@ -58,9 +58,9 @@ test("Backspace at a heading start merges it into the paragraph above", async ({
 const blockSummary = (element: HTMLElement) => {
   const { editor } = element as HTMLElement & { editor: Editor };
   const blocks: string[] = [];
-  editor.state.doc.forEach((node) =>
-    blocks.push(`${node.firstChild?.type.name ?? ""}:${node.textContent}`),
-  );
+  editor.state.doc.forEach((node) => {
+    blocks.push(`${node.firstChild?.type.name ?? ""}:${node.textContent}`);
+  });
   return { blocks };
 };
 

@@ -606,6 +606,26 @@ test("Backspace at the start of a leading heading still turns it into a paragrap
   }
 });
 
+test("Backspace at a heading start after a divider preserves both blocks", () => {
+  const { editor, key, blocks } = setup([
+    parseBlock({ id: "divider", type: "divider" }),
+    parseBlock({ content: "hello", id: "heading", type: "heading" }),
+  ]);
+  try {
+    const target = blockAt(editor.state.doc, "heading");
+    editor.commands.setTextSelection(target.pos + 2);
+    key("Backspace");
+    expect(blocks()).toMatchObject([
+      { id: "divider", type: "divider" },
+      { content: [{ text: "hello" }], id: "heading", type: "paragraph" },
+    ]);
+    expect(selectedBlock(editor.state)?.id).toBe("heading");
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+  } finally {
+    editor.destroy();
+  }
+});
+
 test("turning a selected list range into numbered items preserves every identity and child", () => {
   const fixture = setup([
     parseBlock({

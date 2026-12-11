@@ -302,7 +302,7 @@ export function SaveStatus() {
         </DialogContent>
       </Dialog>
       {mounted &&
-        (errors.length > 0 || copies > 0 || offlinePending) &&
+        (errors.length > 0 || copies > 0 || offlinePending || sharedPaused) &&
         createPortal(
           <div
             data-save-notice
@@ -318,11 +318,13 @@ export function SaveStatus() {
             >
               {offlinePending
                 ? "Offline · Changes kept in this tab"
-                : errors.length
-                  ? errors.length === 1
-                    ? "Changes aren’t saved"
-                    : `${errors.length} drafts aren’t saved`
-                  : "Draft kept in this tab"}
+                : sharedPaused
+                  ? "Open the document to review your unsaved changes."
+                  : errors.length
+                    ? errors.length === 1
+                      ? "Changes aren’t saved"
+                      : `${errors.length} drafts aren’t saved`
+                    : "Draft kept in this tab"}
             </p>
             <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
               Review drafts

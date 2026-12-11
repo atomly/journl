@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
 import {
   decodeUpdate as decode,
+  encodeUpdate as encode,
   subscribeCollaborationEvents,
 } from "~/components/editor/collaboration-events";
 import {
@@ -21,7 +22,8 @@ import {
   scriptedAgentRewrite,
 } from "~/components/editor/collaboration-protocol";
 import { useDraftActivity } from "~/components/editor/draft-activity-provider";
-import { usePageDraft } from "~/components/editor/page-drafts-provider";
+import { usePageTitleDraft } from "~/components/editor/page-drafts-provider";
+import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 
@@ -43,13 +45,6 @@ function errorCode(error: unknown) {
   return (error.data as { code?: string } | undefined)?.code;
 }
 
-function encode(bytes: Uint8Array) {
-  let string = "";
-  for (let i = 0; i < bytes.length; i += 8192)
-    string += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(string);
-}
-
 type Command = Exclude<Commit["action"], { kind: "human" }>;
 function toCommit(write: SessionWrite<Command>): Commit {
   return {
@@ -66,6 +61,7 @@ function fromCommit({ id, action }: Commit): SessionWrite<Command> {
     : { command: action, id, kind: "command" };
 }
 
+const drainingSessions = new Map<string, () => void>();
 const retainedDrafts = new Map<string, string>();
 type AgentRuns = { pending?: string; committed?: string };
 const retainedRuns = new Map<string, AgentRuns>();
@@ -77,16 +73,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
   const api = useTRPCClient().pageCollaboration;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [active, setActive] = useState(page.collaboration_enabled);
-  const { draft: titleDraft } = usePageDraft(
-    { ...page, collaboration_enabled: true },
-    {
-      blocks: undefined,
-      documentId: page.document_id,
-      title,
-      updatedAt: page.updated_at,
-    },
-  );
+  const alreadyEnabled = useRef(page.collaboration_enabled);
+  const titleDraft = usePageTitleDraft(page, {
+    blocks: undefined,
+    documentId: page.document_id,
+    title,
+    updatedAt: page.updated_at,
+  });
   useEffect(
     () => () => {
       void titleDraft.flush();
@@ -96,15 +89,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
   const [acceptedRevision, setAcceptedRevision] = useState<number>();
   useEffect(() => {
     if (acceptedRevision === undefined) return;
-    for (const queryKey of [
-      trpc.references.getPreviews.queryKey(),
-      trpc.references.getEmbedContent.queryKey(),
-      trpc.references.listBacklinks.queryKey(),
-      trpc.references.listOccurrences.queryKey(),
-      trpc.references.queryNeighbors.queryKey(),
-      trpc.references.getGraph.infiniteQueryKey(),
-    ])
-      void queryClient.invalidateQueries({ queryKey });
+    invalidateDocumentReferences(queryClient, trpc);
   }, [acceptedRevision, queryClient, trpc]);
   const [shared, setShared] = useState<SharedDocument>();
   const [status, setStatus] = useState<SessionStatus>("connecting");
@@ -116,7 +101,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
   const [busy, setBusy] = useState(false);
   const activity = useDraftActivity();
   useEffect(() => {
-    if (!active || !activity) return;
+    if (!activity) return;
     activity.trackShared({
       busy,
       href: `/pages/${pageId}`,
@@ -125,7 +110,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
       title,
     });
     return () => activity.releaseShared(pageId);
-  }, [active, activity, busy, pageId, status, title]);
+  }, [activity, busy, pageId, status, title]);
   const [generation, restart] = useState(0);
   const controls = useRef<{
     runAgent: (undo?: string) => void;
@@ -135,10 +120,9 @@ export function useCollaborativePage({ page }: { page: Page }) {
     refresh: () => void;
   } | null>(null);
   useEffect(() => {
-    if (!active) return;
     setView({ id: pageId, name: "page", title });
     return () => setView({ name: "other" });
-  }, [active, pageId, setView, title]);
+  }, [pageId, setView, title]);
 
   const writer = useMemo(() => {
     const key = `journl-collaboration-run:${pageId}`;
@@ -197,8 +181,11 @@ export function useCollaborativePage({ page }: { page: Page }) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reopening starts a new session with the saved document.
   useEffect(() => {
-    if (!active) return;
     const input = { pageId, protocol };
+    drainingSessions.get(storageKey)?.();
+    drainingSessions.delete(storageKey);
+    let pendingWrite = false;
+    let currentStatus: SessionStatus = "connecting";
     let raw = retainedDrafts.get(storageKey);
     let recovered:
       | {
@@ -237,6 +224,10 @@ export function useCollaborativePage({ page }: { page: Page }) {
       };
       session = openCollaborationSession<Command>({
         async catchUp({ revision, vector }) {
+          if (!alreadyEnabled.current) {
+            await api.enable.mutate(input);
+            alreadyEnabled.current = true;
+          }
           const result = await api.sync.query({
             ...input,
             revision,
@@ -266,7 +257,25 @@ export function useCollaborativePage({ page }: { page: Page }) {
         },
         commit: (write) => api.commit.mutate({ ...input, ...toCommit(write) }),
         draft,
-        onBusy: setBusy,
+        onBusy(next) {
+          pendingWrite = next;
+          if (!disposed) {
+            setBusy(next);
+            return;
+          }
+          activity?.trackShared({
+            busy: next,
+            href: `/pages/${pageId}`,
+            id: pageId,
+            status: currentStatus,
+            title,
+          });
+          if (!next) {
+            session.close();
+            drainingSessions.delete(storageKey);
+            activity?.releaseShared(pageId);
+          }
+        },
         onCommandAccepted(action, id) {
           if (action.kind === "agent") {
             writer.keep({ ...writer.get(), committed: id });
@@ -305,7 +314,18 @@ export function useCollaborativePage({ page }: { page: Page }) {
               })
               .catch(() => {});
         },
-        onStatus: setStatus,
+        onStatus(next) {
+          currentStatus = next;
+          if (disposed)
+            activity?.trackShared({
+              busy: pendingWrite,
+              href: `/pages/${pageId}`,
+              id: pageId,
+              status: next,
+              title,
+            });
+          else setStatus(next);
+        },
         saveDraft(value) {
           if (discarded) return;
           try {
@@ -404,10 +424,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
     };
     return () => {
       disposed = true;
-      session.close();
+      if (pendingWrite) {
+        drainingSessions.set(storageKey, () => session.close());
+        void session.flush();
+      } else session.close();
       controls.current = null;
     };
-  }, [active, api, generation, pageId, storageKey, writer]);
+  }, [api, generation, pageId, storageKey, writer]);
 
   function reopen() {
     if (unreadableDraft) {
@@ -439,23 +462,9 @@ export function useCollaborativePage({ page }: { page: Page }) {
     restart((value) => value + 1);
   }
 
-  async function enable() {
-    setBusy(true);
-    try {
-      await api.enable.mutate({ pageId, protocol });
-      setActive(true);
-    } catch {
-      setNotice("Could not enable collaboration for this page.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return {
-    active,
     busy,
     controls,
-    enable,
     generation,
     lastAgent,
     notice,

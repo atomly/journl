@@ -3,6 +3,8 @@ import { diffCollaborationSnapshots } from "@acme/better-editor/engine/collabora
 import { and, eq, inArray, isNotNull, sql } from "@acme/db";
 import { db, listenForNotifications } from "@acme/db/client";
 import {
+  JournalCollaboration,
+  JournalCollaborationCommit,
   Page,
   PageCollaboration,
   PageCollaborationCommit,
@@ -14,7 +16,18 @@ import { pageRevisionChannel } from "~/trpc/shared/page-revisions";
 
 export const maxDuration = 60;
 
-const pageIds = z.array(z.uuid()).min(1).max(64);
+const pageIds = z
+  .array(
+    z.union([
+      z.uuid(),
+      z
+        .string()
+        .startsWith("journal:")
+        .refine((id) => z.uuid().safeParse(id.slice(8)).success),
+    ]),
+  )
+  .min(1)
+  .max(64);
 const streamLifetime = 50_000;
 const heartbeatInterval = 12_000;
 const maxUpdateBytes = 48 * 1024;
@@ -62,7 +75,7 @@ export async function GET(request: Request) {
   const userId = session.user.id;
   const pageScope = (ids: string[]) =>
     and(inArray(Page.id, ids), canEditPage(userId));
-  const readRevisions = (ids: string[]) =>
+  const pageRevisions = (ids: string[]) =>
     db
       .select({ pageId: Page.id, revision: PageCollaboration.revision })
       .from(PageCollaboration)
@@ -79,7 +92,7 @@ export async function GET(request: Request) {
       ),
     )
     .limit(1);
-  const readChanges = (ids: string[]) =>
+  const pageChanges = (ids: string[]) =>
     db
       .select({
         agentRevision: PageCollaboration.agent_revision,
@@ -91,6 +104,56 @@ export async function GET(request: Request) {
       .from(PageCollaboration)
       .innerJoin(Page, eq(Page.id, PageCollaboration.page_id))
       .where(pageScope(ids));
+  const journalScope = (keys: string[]) =>
+    and(
+      eq(JournalCollaboration.user_id, userId),
+      inArray(JournalCollaboration.id, keys),
+    );
+  const journalKey = sql<string>`'journal:' || ${JournalCollaboration.id}`;
+  function readByKind<T>(
+    keys: string[],
+    pages: (ids: string[]) => PromiseLike<T[]>,
+    journals: (ids: string[]) => PromiseLike<T[]>,
+  ): Promise<T[]> {
+    const pageKeys = keys.filter((key) => !key.startsWith("journal:"));
+    const journalKeys = keys
+      .filter((key) => key.startsWith("journal:"))
+      .map((key) => key.slice(8));
+    return Promise.all([
+      pageKeys.length ? pages(pageKeys) : [],
+      journalKeys.length ? journals(journalKeys) : [],
+    ]).then(([p, j]) => [...p, ...j]);
+  }
+  const readRevisions = (keys: string[]) =>
+    readByKind(keys, pageRevisions, (ids) =>
+      db
+        .select({ pageId: journalKey, revision: JournalCollaboration.revision })
+        .from(JournalCollaboration)
+        .where(journalScope(ids)),
+    );
+  const readChanges = (keys: string[]) =>
+    readByKind(keys, pageChanges, (ids) =>
+      db
+        .select({
+          agentRevision: JournalCollaboration.agent_revision,
+          pageId: journalKey,
+          previous: JournalCollaborationCommit.previous_state,
+          revision: JournalCollaboration.revision,
+          snapshot: JournalCollaboration.state,
+        })
+        .from(JournalCollaboration)
+        .leftJoin(
+          JournalCollaborationCommit,
+          and(
+            eq(JournalCollaborationCommit.session_id, JournalCollaboration.id),
+            eq(
+              JournalCollaborationCommit.revision,
+              JournalCollaboration.revision,
+            ),
+          ),
+        )
+        .where(journalScope(ids)),
+    );
   const subscribedIds = [...new Set(ids.data)];
   const pending = new Set<string>();
   const wake = new EventTarget();

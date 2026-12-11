@@ -1,3 +1,4 @@
+import { separateCollaborationUndo } from "@acme/better-editor/engine/collaboration";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import {
   applyDocumentOperations,
@@ -12,7 +13,11 @@ import {
   captureDocumentEditTarget,
   type DocumentEditTarget,
 } from "./document-edit-target";
-import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
+import {
+  fadeAIChanges,
+  InlineDocumentDraft,
+  installWritingLock,
+} from "./inline-document-draft";
 
 type Instruction = Pick<
   DocumentWriterRequest,
@@ -40,6 +45,7 @@ export type EditTransport = (
 ) => Promise<ReadableStream<UIMessageChunk>>;
 type Receipt = { revision: number; changed: boolean };
 export type CollaborativeEditSession = {
+  sessionId?: string;
   protocol: number;
   prepare: (runId: string) => Promise<number>;
   recover: (id: string) => Promise<Receipt | null>;
@@ -90,6 +96,7 @@ export class DocumentEditSession {
     private stream: EditTransport = transport,
     private collaboration?: CollaborativeEditSession,
   ) {
+    installWritingLock(editor);
     editor.on("transaction", this.onTransaction);
     editor.on("destroy", this.destroy);
   }
@@ -127,12 +134,12 @@ export class DocumentEditSession {
     if (
       this.applying ||
       !this.target ||
-      (this.collaboration && this.controller)
+      (this.collaboration && this.target.kind === "document" && this.controller)
     )
       return;
     const valid = this.target.map(transaction);
     if (
-      (!valid || (!this.draft && !this.editor.isEditable)) &&
+      (!valid || !this.editor.options.editable) &&
       ["prepared", "generating"].includes(this.snapshot.status)
     ) {
       this.controller?.abort({
@@ -175,9 +182,10 @@ export class DocumentEditSession {
         );
   }
   cancel = () => {
-    const message = this.collaboration
-      ? "Stopped waiting for the agent. Check the saved page for the result."
-      : "AI edit cancelled. Your writing was kept.";
+    const message =
+      this.collaboration && this.target?.kind === "document"
+        ? "Stopped waiting for the agent. Check the saved document for the result."
+        : "AI edit cancelled. Your writing was kept.";
     this.controller?.abort({ message, status: "cancelled" });
     this.closeDraft();
     this.publish("cancelled", message);
@@ -215,12 +223,8 @@ export class DocumentEditSession {
       }
     }
     const target = this.target;
-    if (this.collaboration)
-      return await this.runCollaborative(
-        instruction,
-        target,
-        this.collaboration,
-      );
+    if (this.collaboration && target.kind === "document")
+      return await this.runCollaborative(instruction, this.collaboration);
     const controller = new AbortController();
     this.controller = controller;
     let reader: ReadableStreamDefaultReader<UIMessageChunk> | undefined;
@@ -385,8 +389,10 @@ export class DocumentEditSession {
       this.closeDraft();
       this.applying = true;
       try {
+        separateCollaborationUndo(this.editor.state);
         if (!target.apply(proposed))
           throw new Error("The target changed. Retry using your latest text.");
+        separateCollaborationUndo(this.editor.state);
         if (visibleDraft) fadeAIChanges(this.editor, visibleDraft);
       } finally {
         this.applying = false;
@@ -422,16 +428,8 @@ export class DocumentEditSession {
   }
   private async runCollaborative(
     instruction: Instruction,
-    target: DocumentEditTarget,
     collaboration: CollaborativeEditSession,
   ): Promise<{ status: Status; message: string }> {
-    if (target.kind !== "document") {
-      this.publish(
-        "error",
-        "Clear the selection before asking the agent to edit this collaborative page.",
-      );
-      return this.snapshot;
-    }
     const controller = new AbortController();
     this.controller = controller;
     const runId = createEditorId();
@@ -443,7 +441,9 @@ export class DocumentEditSession {
       this.publish(
         receipt.changed ? "applied" : "unchanged",
         receipt.changed
-          ? "AI edit saved. Use Undo agent edit on this page to revert it."
+          ? this.id.startsWith("page:")
+            ? "AI edit saved. Use Undo agent edit on this page to revert it."
+            : "AI edit saved."
           : "No changes were made.",
       );
       return {
@@ -451,7 +451,7 @@ export class DocumentEditSession {
         status: receipt.changed ? ("applied" as const) : ("unchanged" as const),
       };
     };
-    this.publish("generating", "AI is writing from the saved page.");
+    this.publish("generating", "AI is writing from the saved document.");
     try {
       const revision = await collaboration.prepare(runId);
       controller.signal.throwIfAborted();
@@ -465,6 +465,7 @@ export class DocumentEditSession {
               protocol: collaboration.protocol,
               revision,
               runId,
+              sessionId: collaboration.sessionId,
             },
             scope: "document",
             targetEditor: this.id,
@@ -495,7 +496,7 @@ export class DocumentEditSession {
       }
       const status = controller.signal.aborted ? "cancelled" : "error";
       const message = controller.signal.aborted
-        ? "Stopped waiting for the agent. Check the saved page for the result."
+        ? "Stopped waiting for the agent. Check the saved document for the result."
         : error instanceof Error
           ? error.message
           : "Could not confirm the agent edit.";

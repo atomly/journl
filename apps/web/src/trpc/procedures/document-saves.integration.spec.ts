@@ -9,6 +9,11 @@ import { pageRevisionChannel } from "../shared/page-revisions";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
 import {
+  beginJournalWrite,
+  commitJournalWrite,
+  journalCollaborationRouter,
+} from "./journal-collaboration";
+import {
   beginCollaborativeWrite,
   commitPageCollaboration,
   pageCollaborationRouter,
@@ -46,6 +51,8 @@ const { db, client, url } = createPostgresFixture(
           "TreeNode",
           "TreeEdge",
           "JournalEntry",
+          "JournalCollaboration",
+          "JournalCollaborationCommit",
           "BlockNode",
           "BlockEdge",
           "BlockSearchText",
@@ -64,6 +71,10 @@ const caller = initTRPC
       .create()
       .router(pageCollaborationRouter),
     journal: initTRPC.context<TRPCContext>().create().router(journalRouter),
+    journalCollaboration: initTRPC
+      .context<TRPCContext>()
+      .create()
+      .router(journalCollaborationRouter),
     pages: initTRPC.context<TRPCContext>().create().router(pagesRouter),
   })
   .createCaller({ db, session: { user: { id: owner } } } as TRPCContext);
@@ -1086,4 +1097,181 @@ test("clearing a page leaves one server-owned editable block", async () => {
       (block) => block.id,
     ),
   ).toEqual([target, other]);
+});
+
+test("two journal sessions share the first block and repeated commits project one entry", async () => {
+  const journal = caller.journalCollaboration;
+  const [one, two] = await Promise.all([
+    journal.open({ date }),
+    journal.open({ date }),
+  ]);
+  expect(one).toEqual(two);
+  expect(await caller.journal.getByDate({ date })).toEqual({ date });
+  const target = { date, sessionId: one.sessionId };
+  const first = await journal.sync({ ...target, revision: -1 });
+  if (!first.update) throw new Error("Missing journal baseline");
+  const seed = Buffer.from(first.update, "base64");
+  function insert(content: string) {
+    const doc = createCollaborativeDocument({ update: seed });
+    try {
+      const update = doc.edit([
+        {
+          afterId: doc.blocks()[0]?.id ?? null,
+          block: { content, id: randomUUID(), type: "paragraph" },
+          parentId: null,
+          type: "insert",
+        },
+      ]);
+      if (!update) throw new Error("Missing journal update");
+      return {
+        ...target,
+        base: 0,
+        id: randomUUID(),
+        update: Buffer.from(update).toString("base64"),
+      };
+    } finally {
+      doc.destroy();
+    }
+  }
+  const left = insert("Left insert");
+  const right = insert("Right insert");
+  const receipts = await Promise.all([
+    journal.commit(left),
+    journal.commit(right),
+  ]);
+  expect(receipts.map((r) => r.revision).sort()).toEqual([1, 2]);
+  expect((await journal.commit(left)).revision).toBe(receipts[0]?.revision);
+  const saved = await caller.journal.getByDate({ date });
+  if (!("document_id" in saved)) throw new Error("Missing saved journal entry");
+  expect(saved.document_id).toBe(one.documentId);
+  expect(saved.blocks).toHaveLength(3);
+  expect(JSON.stringify(saved.blocks)).toContain("Left insert");
+  expect(JSON.stringify(saved.blocks)).toContain("Right insert");
+  expect(await journal.sync({ ...target, revision: 2 })).toMatchObject({
+    revision: 2,
+    update: null,
+  });
+  await expect(
+    caller.journal.saveTransactions({
+      date,
+      document_id: one.documentId,
+      expected_updated_at: saved.updated_at,
+      transactions: [],
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test("journal generation racing a human preserves both independent writes and refuses a stale rewrite", async () => {
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const journal = caller.journalCollaboration;
+  const { sessionId } = await journal.open({ date });
+  const target = { date, sessionId };
+  await db.insert(schema.user).values({
+    email: "other@example.invalid",
+    id: "another-owner",
+    name: "Other owner",
+  });
+  const agent = { ...target, base: 0, id: randomUUID() };
+  await expect(
+    beginJournalWrite(
+      { ...ctx, session: { user: { id: "another-owner" } } } as TRPCContext,
+      agent,
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const [first] = await beginJournalWrite(ctx, agent);
+  if (!first) throw new Error("Missing empty paragraph");
+  const second = randomUUID();
+  const initial = await journal.sync({ ...target, revision: -1 });
+  if (!initial.update) throw new Error("Missing journal baseline");
+  const local = createCollaborativeDocument({
+    update: Buffer.from(initial.update, "base64"),
+  });
+  try {
+    const update = local.edit([
+      {
+        afterId: first.id,
+        block: { content: "Human writing", id: second, type: "paragraph" },
+        parentId: null,
+        type: "insert",
+      },
+    ]);
+    if (!update) throw new Error("Missing local edit");
+    await journal.commit({
+      ...target,
+      base: 0,
+      id: randomUUID(),
+      update: Buffer.from(update).toString("base64"),
+    });
+  } finally {
+    local.destroy();
+  }
+  const operations = [
+    {
+      data: { content: "Agent writing", type: "paragraph" as const },
+      id: first.id,
+      type: "update" as const,
+    },
+  ];
+  await expect(
+    commitJournalWrite(ctx, { ...agent, operations }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await journal.agentResult({ ...target, id: agent.id })).toBeNull();
+  const current = await journal.sync({ ...target, revision: -1 });
+  if (!current.update) throw new Error("Missing saved journal");
+  const baseline = Buffer.from(current.update, "base64");
+  const fresh = { ...target, base: current.revision, id: randomUUID() };
+  await beginJournalWrite(ctx, fresh);
+  const receipt = await commitJournalWrite(ctx, { ...fresh, operations });
+  expect(receipt).toMatchObject({ changed: true, revision: 2 });
+  expect(await journal.agentResult({ ...target, id: fresh.id })).toEqual({
+    changed: true,
+    revision: 2,
+  });
+  expect(await commitJournalWrite(ctx, { ...fresh, operations })).toEqual(
+    receipt,
+  );
+  async function lateEdit(id: string) {
+    const replica = createCollaborativeDocument({ update: baseline });
+    try {
+      const bytes = replica.edit([
+        {
+          data: { content: "Later human writing", type: "paragraph" },
+          id,
+          type: "update",
+        },
+      ]);
+      if (!bytes) throw new Error("Missing late edit");
+      return await journal.commit({
+        ...target,
+        base: current.revision,
+        id: randomUUID(),
+        update: Buffer.from(bytes).toString("base64"),
+      });
+    } finally {
+      replica.destroy();
+    }
+  }
+  await expect(lateEdit(second)).resolves.toMatchObject({ revision: 3 });
+  await expect(lateEdit(first.id)).rejects.toMatchObject({ code: "CONFLICT" });
+  const saved = await caller.journal.getByDate({ date });
+  expect(saved).toMatchObject({
+    blocks: [
+      { content: [{ text: "Agent writing" }], id: first.id },
+      { content: [{ text: "Later human writing" }], id: second },
+    ],
+  });
+});
+
+test("an unchanged AI response on an empty date records the result without creating an entry", async () => {
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const { sessionId } = await caller.journalCollaboration.open({ date });
+  const run = { base: 0, date, id: randomUUID(), sessionId };
+  await beginJournalWrite(ctx, run);
+  await expect(beginJournalWrite(ctx, run)).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await expect(
+    commitJournalWrite(ctx, { ...run, operations: [] }),
+  ).resolves.toMatchObject({ changed: false });
+  expect(await caller.journal.getByDate({ date })).toEqual({ date });
 });

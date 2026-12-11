@@ -1,9 +1,10 @@
 "use client";
 
 import type { Page } from "@acme/db/schema";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useDraftSession } from "~/components/editor/draft-sessions-provider";
+import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
 import {
   updateNode,
   updatePageTitleInNestedPages,
@@ -28,9 +29,6 @@ export function PageDraftsProvider({
   const trpc = useTRPC();
   const api = useTRPCClient();
   const queryClient = useQueryClient();
-  const { mutateAsync } = useMutation(
-    trpc.pages.saveTransactions.mutationOptions(),
-  );
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if ([...drafts.values()].some((draft) => draft.hasUnsavedChanges())) {
@@ -48,34 +46,21 @@ export function PageDraftsProvider({
           new DocumentDraft<Page>(
             initial,
             async (input) => {
-              if (page.collaboration_enabled) {
-                if (
-                  input.transactions.length ||
-                  input.title === undefined ||
-                  input.expectedTitle === undefined
-                )
-                  throw new Error(
-                    "Collaborative page title saves cannot change the body.",
-                  );
-                return api.pages.updateTitle.mutate({
-                  expected_updated_at:
-                    input.expected_updated_at ?? page.updated_at,
-                  expectedTitle: input.expectedTitle,
-                  id: page.id,
-                  title: input.title,
-                });
-              }
-              const result = await mutateAsync({
-                document_id: page.document_id,
-                expected_updated_at: input.expected_updated_at,
+              if (
+                input.transactions.length ||
+                input.title === undefined ||
+                input.expectedTitle === undefined
+              )
+                throw new Error(
+                  "Collaborative page title saves cannot change the body.",
+                );
+              return api.pages.updateTitle.mutate({
+                expected_updated_at:
+                  input.expected_updated_at ?? page.updated_at,
+                expectedTitle: input.expectedTitle,
+                id: page.id,
                 title: input.title,
-                transactions: input.transactions,
               });
-              return {
-                ...page,
-                title: result.title,
-                updated_at: result.updatedAt,
-              };
             },
             async () => {
               const saved = await queryClient.fetchQuery({
@@ -86,9 +71,7 @@ export function PageDraftsProvider({
                 throw new Error(
                   "This page was deleted. Download your draft to keep it.",
                 );
-              return page.collaboration_enabled
-                ? { ...saved, blocks: undefined }
-                : saved;
+              return { ...saved, blocks: undefined };
             },
             (saved) => {
               queryClient.setQueryData(
@@ -97,9 +80,6 @@ export function PageDraftsProvider({
                   old
                     ? {
                         ...old,
-                        ...(page.collaboration_enabled
-                          ? {}
-                          : { blocks: saved.blocks }),
                         title: saved.title,
                         updated_at: saved.updated_at,
                       }
@@ -130,17 +110,9 @@ export function PageDraftsProvider({
                   trpc.tree.getNestedPagesPaginated.infiniteQueryFilter(),
                 title: saved.title,
               });
-              for (const queryKey of [
-                trpc.references.getPreviews.queryKey(),
-                trpc.references.getEmbedContent.queryKey(),
-                trpc.references.listBacklinks.queryKey(),
-                trpc.references.listOccurrences.queryKey(),
-                trpc.references.queryNeighbors.queryKey(),
-                trpc.references.getGraph.infiniteQueryKey(),
-              ])
-                void queryClient.invalidateQueries({ queryKey });
+              invalidateDocumentReferences(queryClient, trpc);
             },
-            page.collaboration_enabled,
+            true,
           ),
         drafts,
       }}
@@ -150,28 +122,16 @@ export function PageDraftsProvider({
   );
 }
 
-export function usePageDraft(page: Page, initial: DraftInitial) {
+export function usePageTitleDraft(page: Page, initial: DraftInitial) {
   const context = useContext(Context);
-  const activity = useDraftActivity();
   if (!context) throw new Error("Page editors require PageDraftsProvider");
-  const key = page.collaboration_enabled ? `page-title:${page.id}` : page.id;
+  const key = `page-title:${page.id}`;
   const [draft] = useState(() => {
     const retained = context.drafts.get(key);
     if (retained && !retained.canUseServerSnapshot(initial)) return retained;
     return context.create(page, initial);
   });
-  return {
-    draft,
-    retainDraft: () => {
-      context.drafts.set(key, draft);
-      activity?.register({
-        draft,
-        href: `/pages/${page.id}`,
-        key: `page:${page.id}`,
-        label: page.title || "Untitled page",
-      });
-    },
-  };
+  return draft;
 }
 
 export const PageEditorDraftContext = createContext<PageDraft | null>(null);
@@ -183,12 +143,12 @@ export function usePageEditorDraft() {
   return {
     draft,
     retainDraft: (id: string) => {
-      const key = draft.titleOnly ? `page-title:${id}` : id;
+      const key = `page-title:${id}`;
       context?.drafts.set(key, draft);
       activity?.register({
         draft,
         href: `/pages/${id}`,
-        key: draft.titleOnly ? key : `page:${id}`,
+        key,
         label: draft.getSnapshot().title || "Untitled page",
       });
     },

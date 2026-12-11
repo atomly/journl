@@ -469,7 +469,7 @@ test("unsupported prepared selection cannot become a whole-document write", asyn
 
 test("failed draft initialization restores the source and leaves no draft host", async () => {
   const f = fixture();
-  vi.spyOn(f.editor, "registerPlugin").mockImplementationOnce(() => {
+  vi.spyOn(f.editor, "setEditable").mockImplementationOnce(() => {
     throw new Error("Cannot mount draft");
   });
   expect(await f.session.run(instruction)).toMatchObject({ status: "error" });

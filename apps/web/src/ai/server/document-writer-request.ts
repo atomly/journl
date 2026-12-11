@@ -15,6 +15,7 @@ const requestSchema = z
         protocol: z.number().int(),
         revision: z.number().int().nonnegative(),
         runId: z.uuid(),
+        sessionId: z.uuid().optional(),
       })
       .optional(),
     conversation: z
@@ -45,7 +46,9 @@ const requestSchema = z
     ({ blocks, collaboration, scope, targetEditor }) =>
       !collaboration ||
       (scope === "document" &&
-        targetEditor.startsWith("page:") &&
+        (targetEditor.startsWith("page:")
+          ? !collaboration.sessionId
+          : Boolean(collaboration.sessionId)) &&
         blocks.length === 0),
   );
 

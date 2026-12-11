@@ -33,7 +33,7 @@ test("Entries scrolls past an unreadable stored document to healthy older writin
 }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("journal.saveTransactions"))
+    if (request.url().includes("journalCollaboration.commit"))
       writes.push(request.url());
   });
   const scroller = await entriesView(page);
@@ -105,4 +105,56 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
     scroller,
     page.getByText("Pagination entry 12", { exact: true }),
   );
+});
+
+test("scrolling entries replaces the documents on one live stream", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const streams = new Set<EventSource>();
+    const NativeSource = window.EventSource;
+    window.EventSource = class extends NativeSource {
+      constructor(url: string | URL, options?: EventSourceInit) {
+        super(url, options);
+        if (this.url.includes("/api/collaboration/events?")) streams.add(this);
+      }
+      override close() {
+        streams.delete(this);
+        super.close();
+      }
+    };
+    Object.assign(window, {
+      journalStreamIds: () =>
+        [...streams]
+          .filter((s) => s.readyState === EventSource.OPEN)
+          .map((s) => new URL(s.url).searchParams.getAll("page")),
+    });
+  });
+  const current = () =>
+    page.evaluate(
+      () =>
+        (
+          window as Window & { journalStreamIds?(): string[][] }
+        ).journalStreamIds?.() ?? [],
+    );
+  const scroller = await entriesView(page);
+  await expect
+    .poll(async () => (await current())[0]?.length ?? 0)
+    .toBeGreaterThan(1);
+  const first = await current();
+  expect(first).toHaveLength(1);
+  await scrollToOlder(
+    scroller,
+    page.getByText("Pagination entry 12", { exact: true }),
+  );
+  await expect
+    .poll(async () => {
+      const ids = await current();
+      return (
+        ids.length === 1 &&
+        ids[0]?.length &&
+        first[0]?.every((id) => !ids[0]?.includes(id))
+      );
+    })
+    .toBe(true);
 });

@@ -13,7 +13,7 @@ declare global {
 }
 
 // Only model responses are replaced. Authentication, editor, and saves stay real.
-for (const mode of ["complete", "cancel", "blocks"] as const)
+for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
   test(`AI inline writing: ${mode}, editor locking, and persistent Undo`, async ({
     page,
   }, info) => {
@@ -26,7 +26,9 @@ for (const mode of ["complete", "cancel", "blocks"] as const)
         ? "1987-02-03"
         : mode === "cancel"
           ? "1987-02-04"
-          : "1987-02-05";
+          : mode === "overlap"
+            ? "1987-02-06"
+            : "1987-02-05";
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
       window.aiWriterFixture = {};
@@ -76,7 +78,17 @@ for (const mode of ["complete", "cancel", "blocks"] as const)
       name: "Toggle Chat Sidebar",
     });
     if (await toggle.isVisible()) await toggle.click();
-    if (mode !== "blocks")
+    if (mode === "blocks")
+      await editor.evaluate((root) => {
+        const instance = (root as HTMLElement & { editor: Editor }).editor;
+        const paragraph = instance.state.doc.firstChild?.firstChild;
+        if (!paragraph) throw new Error("Missing input paragraph");
+        instance.commands.setTextSelection({
+          from: 2,
+          to: 2 + paragraph.content.size,
+        });
+      });
+    else
       await editor.evaluate((root) => {
         (
           root as HTMLElement & { editor: Editor }
@@ -297,7 +309,26 @@ for (const mode of ["complete", "cancel", "blocks"] as const)
     await expect(accepted).toContainText("Keep original ending");
     await expect(accepted).not.toContainText("MUST NOT APPEAR");
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
-    if (mode === "cancel") {
+    if (mode === "overlap") {
+      const peer = await page.context().newPage();
+      try {
+        await peer.goto(`/journal/${date}`);
+        const other = peer.getByRole("textbox", { name: "Document editor" });
+        await expect(other).toHaveText("Keep original ending");
+        await other.fill("New writing from the other tab");
+        await expect(draft).toHaveCount(0);
+        await expect(editor).toHaveText("New writing from the other tab");
+        await expect(
+          page
+            .getByText("The target changed. Retry using your latest text.", {
+              exact: true,
+            })
+            .first(),
+        ).toBeVisible();
+      } finally {
+        await peer.close();
+      }
+    } else if (mode === "cancel") {
       await page
         .getByRole("button", { exact: true, name: "Stop AI writing" })
         .click();
@@ -339,6 +370,8 @@ for (const mode of ["complete", "cancel", "blocks"] as const)
     });
     await page.reload();
     await expect(editor.locator("[data-better-editor-body]")).toHaveText(
-      "Keep original ending",
+      mode === "overlap"
+        ? "New writing from the other tab"
+        : "Keep original ending",
     );
   });

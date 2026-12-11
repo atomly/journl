@@ -4,12 +4,13 @@ import {
   type DocumentOperation,
   documentRows,
 } from "@acme/document";
-import { Collaboration } from "@tiptap/extension-collaboration";
-import { EditorState } from "@tiptap/pm/state";
+import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
+import { EditorState, type Transaction } from "@tiptap/pm/state";
 import {
   initProseMirrorDoc,
   prosemirrorToYXmlFragment,
   updateYFragment,
+  yUndoPluginKey,
 } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import {
@@ -23,6 +24,16 @@ const remote = Symbol("remote collaboration update");
 const field = "body";
 
 export type CollaborationUpdate = Uint8Array;
+
+/** Read-only preview locks must still let the binding reconcile remote edits. */
+export function isCollaborationTransaction(transaction: Transaction) {
+  return isChangeOrigin(transaction);
+}
+
+/** Keep a discrete editor command separate from adjacent typing in Yjs history. */
+export function separateCollaborationUndo(state: EditorState) {
+  yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
+}
 
 export function mergeCollaborationUpdates(
   updates: readonly CollaborationUpdate[],

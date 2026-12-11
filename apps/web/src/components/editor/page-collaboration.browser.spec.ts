@@ -24,7 +24,6 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     },
   } = await created.json();
   await page.goto(`/pages/${id}`);
-  await page.getByRole("button", { name: "Enable collaboration" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: /^Live$/ }),
   ).toBeVisible();
@@ -117,6 +116,10 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   }
   await expect(second).toContainText("Typed before sync");
   await page.unrouteAll({ behavior: "wait" });
+  // The receiver assertion can activate the second WebKit tab. Resume typing
+  // at the end of the paragraph in the first one.
+  await first.locator("p").last().click();
+  await first.press("End");
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
   await page.keyboard.type("/heading 2");
@@ -199,7 +202,6 @@ test("two different users converge after concurrent text and paragraph inserts",
       });
 
     await page.goto(path);
-    await page.getByRole("button", { name: "Enable collaboration" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /^Live$/ }),
     ).toBeVisible();
@@ -395,7 +397,6 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     const path = `/pages/${id}`;
 
     await page.goto(path);
-    await page.getByRole("button", { name: "Enable collaboration" }).click();
     await page.getByText("Manage edit access").click();
     await page
       .getByRole("textbox", { name: "Journl email" })
@@ -539,7 +540,6 @@ test("SSE applies committed updates and reconnect catches up without polling", a
   const path = `/pages/${id}`;
 
   await page.goto(path);
-  await page.getByRole("button", { name: "Enable collaboration" }).click();
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();
 

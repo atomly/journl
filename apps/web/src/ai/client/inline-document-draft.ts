@@ -1,3 +1,4 @@
+import { isCollaborationTransaction } from "@acme/better-editor/engine/collaboration";
 import { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -43,10 +44,30 @@ export function fadeAIChanges(editor: Editor, previous: Node) {
   }
 }
 
+const writingLock = new PluginKey<boolean>("journl-ai-writing-lock");
+
+/** Keep the plugin installed so toggling a preview preserves the Yjs binding and undo manager. */
+export function installWritingLock(editor: Editor) {
+  if (writingLock.get(editor.state)) return;
+  editor.registerPlugin(
+    new Plugin<boolean>({
+      filterTransaction: (tr, state) =>
+        !writingLock.getState(state) ||
+        !tr.docChanged ||
+        isCollaborationTransaction(tr),
+      key: writingLock,
+      props: { editable: (state) => !writingLock.getState(state) },
+      state: {
+        apply: (tr, previous) => tr.getMeta(writingLock) ?? previous,
+        init: () => false,
+      },
+    }),
+  );
+}
+
 /** An inline, read-only view of generated blocks. The accepted editor retains
  * its exact document, selection and history until the final atomic edit. */
 export class InlineDocumentDraft {
-  private readonly lock = new PluginKey("journl-ai-writing-lock");
   private readonly preview: Editor;
   private readonly host = document.createElement("div");
   private readonly originalHidden: HTMLElement["hidden"];
@@ -88,18 +109,16 @@ export class InlineDocumentDraft {
         },
       },
       element: mount,
-      extensions: editor.options.extensions,
+      // Preview transactions belong to this temporary editor only.
+      extensions: editor.options.extensions.filter(
+        (extension) => extension.name !== "collaboration",
+      ),
     });
     try {
       this.source.before(this.host);
       // A retained menu or asynchronous command must not mutate hidden writing.
-      editor.registerPlugin(
-        new Plugin({
-          filterTransaction: (transaction) => !transaction.docChanged,
-          key: this.lock,
-          props: { editable: () => false },
-        }),
-      );
+      installWritingLock(editor);
+      editor.view.dispatch(editor.state.tr.setMeta(writingLock, true));
       this.source.hidden = true;
       this.source.setAttribute("aria-hidden", "true");
       this.source
@@ -221,7 +240,7 @@ export class InlineDocumentDraft {
     this.preview.destroy();
     this.host.remove();
     if (this.editor.isDestroyed) return;
-    this.editor.unregisterPlugin(this.lock);
+    this.editor.view.dispatch(this.editor.state.tr.setMeta(writingLock, false));
     this.source.hidden = this.originalHidden;
     if (this.originalAriaHidden === null)
       this.source.removeAttribute("aria-hidden");

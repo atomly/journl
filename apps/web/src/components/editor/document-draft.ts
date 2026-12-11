@@ -253,8 +253,13 @@ export class DocumentDraft<T extends SavedDocument> {
       ) {
         this.accept(remote, batch);
       } else if (
-        ("updated_at" in remote ? remote.updated_at : null) ===
-        batch.input.expected_updated_at
+        this.titleOnly
+          ? "title" in remote &&
+            remote.title === batch.input.expectedTitle &&
+            "document_id" in remote &&
+            remote.document_id === batch.input.document_id
+          : ("updated_at" in remote ? remote.updated_at : null) ===
+            batch.input.expected_updated_at
       ) {
         shouldResend = true;
       } else {

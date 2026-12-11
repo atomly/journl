@@ -140,14 +140,11 @@ export function openCollaborationSession<Command = never>(options: {
         const sent = inflight;
         try {
           const accepted = await options.commit(sent);
-          if (
-            sent.kind === "update" &&
-            sent.base === localRevision &&
-            accepted.revision === localRevision + 1
-          ) {
-            // Our local document already contains the acknowledged edit.
-            localRevision = accepted.revision;
-            if (base === sent.base) base = localRevision;
+          if (sent.kind === "update" && accepted.revision === sent.base + 1) {
+            // SSE may already have advanced localRevision. Queued edits still
+            // depend on this write even when its receipt arrives second.
+            localRevision = Math.max(localRevision, accepted.revision);
+            if (base === sent.base) base = accepted.revision;
           }
         } catch (error) {
           if (

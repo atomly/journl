@@ -70,3 +70,58 @@ test("independent consumers converge after concurrent writes and a missed notifi
     server.destroy();
   }
 });
+
+test("a follow-up edit uses its committed parent even if SSE beats the receipt", async () => {
+  const server = createCollaborativeDocument({
+    blocks: [parseBlock({ id: "body", type: "paragraph" })],
+  });
+  let revision = 0;
+  let events!: SessionEvents;
+  const bases: number[] = [];
+  const session = openCollaborationSession({
+    async catchUp({ vector }) {
+      return {
+        revision,
+        update: vector ? server.updateSince(vector) : server.snapshot(),
+      };
+    },
+    async commit(write) {
+      if (write.kind !== "update") throw new Error("Unexpected command");
+      bases.push(write.base);
+      server.applyUpdate(write.update);
+      const accepted = ++revision;
+      if (accepted === 1) {
+        await Promise.resolve();
+        events.revision({
+          guardedRevision: 0,
+          revision: accepted,
+          update: write.update,
+        });
+      }
+      return { revision: accepted };
+    },
+    subscribe(listener) {
+      events = listener;
+      return () => {};
+    },
+  });
+  await session.flush();
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [session.document.extension],
+    initialBlocks: undefined,
+    resolveUrl: async () => ({ items: [] }),
+  });
+  try {
+    editor.commands.insertContentAt(2, "A");
+    const pending = session.flush();
+    editor.commands.insertContentAt(3, "B");
+    await pending;
+    expect(bases).toEqual([0, 1]);
+    expect(editor.state.doc.textContent).toBe("AB");
+  } finally {
+    editor.destroy();
+    session.close();
+    server.destroy();
+  }
+});

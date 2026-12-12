@@ -17,6 +17,7 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
+import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { useJournalSession } from "./use-journal-session";
 
 type JournalEntryContextValue = {
@@ -155,6 +156,9 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     () => (live.doc ? [live.doc.extension] : []),
     [live.doc],
   );
+  if (!live.doc && live.status === "connecting")
+    return <JournalEntrySkeleton hasContent={Boolean(entry.documentId)} />;
+
   return (
     <JournalEntryContext.Provider
       value={{
@@ -178,14 +182,12 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
       ) : (
         props.children
       )}
-      {live.status !== "ready" && (
+      {live.status === "offline" && (
         <p role="status">
-          {live.issue ??
-            (live.status === "offline"
-              ? "Offline. Your edits are kept in this tab."
-              : "Syncing journal entry…")}
+          {live.issue ?? "Offline. Your edits are kept in this tab."}
         </p>
       )}
+      {live.status === "conflict" && <p role="alert">{live.issue}</p>}
       {live.status === "conflict" && (
         <button type="button" onClick={live.recover}>
           Download draft and reopen saved entry

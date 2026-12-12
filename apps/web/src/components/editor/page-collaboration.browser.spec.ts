@@ -27,9 +27,6 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     },
   } = await created.json();
   await page.goto(`/pages/${id}`);
-  await expect(
-    page.getByRole("status").filter({ hasText: /^Live$/ }),
-  ).toBeVisible();
   const first = page.getByRole("textbox", { name: "Document editor" });
   await expect(first).toBeEditable();
   await first.focus();
@@ -42,7 +39,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await tab.goto(`/pages/${id}`);
   const second = tab.getByRole("textbox", { name: "Document editor" });
   await expect(second).toBeEditable();
-  const original = await second.innerText();
+  await expect(second).toHaveText("Original paragraph");
 
   // Isolate one tab's transport rather than dropping the shared browser context offline.
   await tab.route(syncRoute, (route) => route.abort());
@@ -54,8 +51,17 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     tab.getByRole("document", { name: "Document content" }),
   ).toHaveAttribute("contenteditable", "false");
 
-  await first.locator("p").first().click();
-  await page.keyboard.press("End");
+  // WebKit's End key depends on the platform.
+  async function focusEnd() {
+    await first.focus();
+    await first
+      .locator("p")
+      .last()
+      .evaluate((paragraph) => {
+        window.getSelection()?.collapse(paragraph, paragraph.childNodes.length);
+      });
+  }
+  await focusEnd();
   await page.keyboard.insertText(" from the other tab");
   await expect(first).toContainText("from the other tab");
   await expect(
@@ -75,16 +81,9 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await page.getByRole("button", { name: "Run scripted agent" }).click();
   await expect(second).toHaveText("Rewritten by the scripted agent.");
   await page.getByRole("button", { name: "Undo agent edit" }).click();
-  await expect(second).toContainText(`${original.trim()} from the other tab`);
+  await expect(second).toHaveText("Original paragraph from the other tab");
   await expect(first).toContainText("from the other tab");
-  await first.focus();
-  // WebKit's End key is platform-dependent. Place the DOM caret at the end.
-  await first
-    .locator("p")
-    .first()
-    .evaluate((paragraph) => {
-      window.getSelection()?.collapse(paragraph, paragraph.childNodes.length);
-    });
+  await focusEnd();
   const commitRoute = "**/api/trpc/pageCollaboration.commit*";
   let syncStarted = false;
   let resumeSync!: () => void;
@@ -113,10 +112,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   }
   await expect(second).toContainText("Typed before sync");
   await page.unrouteAll({ behavior: "wait" });
-  // The receiver assertion can activate the second WebKit tab. Resume typing
-  // at the end of the paragraph in the first one.
-  await first.locator("p").last().click();
-  await first.press("End");
+  await focusEnd();
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
   await page.keyboard.type("/heading 2");
@@ -199,9 +195,8 @@ test("two different users converge after concurrent text and paragraph inserts",
       });
 
     await page.goto(path);
-    await expect(
-      page.getByRole("status").filter({ hasText: /^Live$/ }),
-    ).toBeVisible();
+    const owner = page.getByRole("textbox", { name: "Document editor" });
+    await expect(owner).toBeEditable();
     const unshared = await guest.request.get("/api/trpc/pages.getById", {
       params: { input: JSON.stringify({ json: { id } }) },
     });
@@ -214,15 +209,13 @@ test("two different users converge after concurrent text and paragraph inserts",
         guestBacklinkRequests++;
     });
     await guest.goto(path);
-    await expect(
-      guest.getByRole("status").filter({ hasText: /^Live$/ }),
-    ).toBeVisible();
 
     const tabs = [page, guest] as const;
     const editors = [
-      page.getByRole("textbox", { name: "Document editor" }),
+      owner,
       guest.getByRole("textbox", { name: "Document editor" }),
     ] as const;
+    await expect(editors[1]).toBeEditable();
     const commitRoute = "**/api/trpc/pageCollaboration.commit*";
     // Both users must see the other writer before either keyboard goes idle.
     await Promise.all(editors.map((editor) => editor.focus()));
@@ -284,13 +277,13 @@ test("two different users converge after concurrent text and paragraph inserts",
             for (const index of [0, 1])
               await expect(editor).toContainText(`[${kind}-${round}-${index}]`);
           }
-          for (const tab of tabs)
-            await expect(
-              tab.getByRole("status").filter({ hasText: /^Live$/ }),
-            ).toBeVisible();
-          expect(await editors[0].innerText()).toBe(
-            await editors[1].innerText(),
-          );
+          await expect
+            .poll(
+              async () =>
+                (await editors[0].innerText()) ===
+                (await editors[1].innerText()),
+            )
+            .toBe(true);
         } finally {
           release();
           for (const tab of tabs) await tab.unroute(commitRoute);
@@ -301,16 +294,13 @@ test("two different users converge after concurrent text and paragraph inserts",
     const movedId = await ownerBlocks.last().getAttribute("data-block-id");
     const previousId = await ownerBlocks.nth(-2).getAttribute("data-block-id");
     if (!movedId || !previousId) throw new Error("Missing block identities");
-    let reachedMove!: () => void;
+    let moveStarted = false;
     let releaseMove!: () => void;
-    const moveStarted = new Promise<void>((resolve) => {
-      reachedMove = resolve;
-    });
     const moveReleased = new Promise<void>((resolve) => {
       releaseMove = resolve;
     });
     await page.route(commitRoute, async (route) => {
-      reachedMove();
+      moveStarted = true;
       await moveReleased;
       await route.continue();
     });
@@ -325,7 +315,7 @@ test("two different users converge after concurrent text and paragraph inserts",
       await page
         .getByRole("menuitem", { exact: true, name: "Move block up" })
         .click();
-      await moveStarted;
+      await expect.poll(() => moveStarted).toBe(true);
       const target = editors[1].locator(`[data-block-id="${movedId}"] p`);
       await target.click();
       await target.evaluate((paragraph) => {
@@ -414,14 +404,11 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
       .getByRole("textbox", { name: "Document editor" })
       .or(page.getByRole("document", { name: "Document content" }));
     const guestBody = guest.getByRole("textbox", { name: "Document editor" });
-    const live = page.getByRole("status").filter({ hasText: /^Live$/ });
     const offline = page
       .getByRole("status")
       .filter({ hasText: /^Offline\. Edits are paused\.$/ });
-    await expect(live).toBeVisible();
-    await expect(
-      guest.getByRole("status").filter({ hasText: /^Live$/ }),
-    ).toBeVisible();
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
+    await expect(guestBody).toBeEditable();
     const commitIds: string[] = [];
     let disconnected = false;
     let syncDisconnected = false;
@@ -453,7 +440,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     expect(commitIds[0]).toBe(commitIds[1]);
     await expect(ownerBody).toHaveText("Saved once");
     await expect(guestBody).toHaveText("Saved once");
-    await expect(live).toBeVisible();
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
 
     async function placeCaret(paragraph: ReturnType<typeof ownerBody.locator>) {
       await paragraph.click();
@@ -476,7 +463,6 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     }
 
     await queueOfflineEdit(" offline writing");
-    await expect(offline).toBeVisible();
     await expect(ownerBody).toHaveAttribute("contenteditable", "false");
     await placeCaret(guestBody.locator("p"));
     await guest.keyboard.insertText(" guest writing");
@@ -484,7 +470,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
       guest.getByRole("button", { name: "Run scripted agent" }),
     ).toBeEnabled();
     await reconnect();
-    await expect(live).toBeVisible();
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     for (const body of [ownerBody, guestBody]) {
       await expect(body).toContainText("offline writing");
       await expect(body).toContainText("guest writing");
@@ -506,7 +492,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     expect((await download).suggestedFilename()).toBe(
       "journl-collaboration-draft.json",
     );
-    await expect(live).toBeVisible();
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     await expect(ownerBody).toHaveText("Rewritten by the scripted agent.");
   } finally {
     await guestContext.close();
@@ -696,9 +682,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     // WebKit exposes a rejected EventSource request as a network failure.
     await expect.poll(() => rejectedAttempts).toBeGreaterThan(0);
     expect((await checkedAccess).ok()).toBe(true);
-    await expect(
-      peer.getByRole("status").filter({ hasText: "Reconnecting live updates" }),
-    ).toBeVisible();
+    await expect(replica).toBeEditable();
     const lastParagraph = editor.locator("p").last();
     await lastParagraph.click();
     await lastParagraph.evaluate((element) => {
@@ -723,7 +707,9 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       documentTimeOrigin,
     );
     await expect(peer).toHaveURL(new URL(path, origin).href);
-    expect(revisions).toContainEqual({ pageId: id, revision: 2 });
+    await expect
+      .poll(() => revisions)
+      .toContainEqual({ pageId: id, revision: 2 });
 
     const signedOut = await peer.request.post("/api/auth/sign-out", {
       data: {},

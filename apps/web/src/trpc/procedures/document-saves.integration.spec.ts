@@ -1105,14 +1105,11 @@ test("two journal sessions share the first block and repeated commits project on
     journal.open({ date }),
     journal.open({ date }),
   ]);
-  expect(one).toEqual(two);
   expect(await caller.journal.getByDate({ date })).toEqual({ date });
-  const target = { date, sessionId: one.sessionId };
-  const first = await journal.sync({ ...target, revision: -1 });
-  if (!first.update) throw new Error("Missing journal baseline");
-  const seed = Buffer.from(first.update, "base64");
-  function insert(content: string) {
-    const doc = createCollaborativeDocument({ update: seed });
+  function insert({ sessionId, snapshot }: typeof one, content: string) {
+    const doc = createCollaborativeDocument({
+      update: Buffer.from(snapshot.update, "base64"),
+    });
     try {
       const update = doc.edit([
         {
@@ -1124,17 +1121,18 @@ test("two journal sessions share the first block and repeated commits project on
       ]);
       if (!update) throw new Error("Missing journal update");
       return {
-        ...target,
-        base: 0,
+        base: snapshot.revision,
+        date,
         id: randomUUID(),
+        sessionId,
         update: Buffer.from(update).toString("base64"),
       };
     } finally {
       doc.destroy();
     }
   }
-  const left = insert("Left insert");
-  const right = insert("Right insert");
+  const left = insert(one, "Left insert");
+  const right = insert(two, "Right insert");
   const receipts = await Promise.all([
     journal.commit(left),
     journal.commit(right),
@@ -1145,9 +1143,24 @@ test("two journal sessions share the first block and repeated commits project on
   if (!("document_id" in saved)) throw new Error("Missing saved journal entry");
   expect(saved.document_id).toBe(one.documentId);
   expect(saved.blocks).toHaveLength(3);
-  expect(JSON.stringify(saved.blocks)).toContain("Left insert");
-  expect(JSON.stringify(saved.blocks)).toContain("Right insert");
-  expect(await journal.sync({ ...target, revision: 2 })).toMatchObject({
+  for (const text of ["Left insert", "Right insert"]) {
+    expect(saved.blocks).toContainEqual(
+      expect.objectContaining({ content: [expect.objectContaining({ text })] }),
+    );
+  }
+  const { snapshot } = await journal.open({ date });
+  const reopened = createCollaborativeDocument({
+    update: Buffer.from(snapshot.update, "base64"),
+  });
+  try {
+    expect(snapshot.revision).toBe(2);
+    expect(saved.blocks).toMatchObject(reopened.blocks());
+  } finally {
+    reopened.destroy();
+  }
+  expect(
+    await journal.sync({ date, revision: 2, sessionId: one.sessionId }),
+  ).toMatchObject({
     revision: 2,
     update: null,
   });

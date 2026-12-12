@@ -361,7 +361,7 @@ export async function commitJournalWrite(
             ),
           );
       await tx.execute(
-        sql`select pg_notify(${pageRevisionChannel},${"journal:" + row.id})`,
+        sql`select pg_notify(${pageRevisionChannel},${`journal:${row.id}`})`,
       );
       signal?.throwIfAborted();
       return { changed: changes.length > 0, revision, updatedAt };
@@ -406,7 +406,6 @@ export const journalCollaborationRouter = {
       return ctx.db.transaction(async (tx) => {
         await lockDate(tx, owner, date);
         const session = await tx.query.JournalCollaboration.findFirst({
-          columns: { document_id: true, id: true, source_updated_at: true },
           where: sessionScope(owner, date),
         });
         const entry = await tx.query.JournalEntry.findFirst({
@@ -421,6 +420,12 @@ export const journalCollaborationRouter = {
           return {
             documentId: session.document_id ?? session.id,
             sessionId: session.id,
+            snapshot: {
+              agentRevision: session.agent_revision,
+              revision: session.revision,
+              update: session.state,
+              updatedAt: session.source_updated_at,
+            },
           };
         // Another version of the app may have saved or converted the entry.
         // Never merge a stale Yjs lineage into its replacement.
@@ -445,15 +450,25 @@ export const journalCollaborationRouter = {
             : [parseBlock({ id: randomUUID(), type: "paragraph" })],
         });
         try {
+          const update = encode(doc.snapshot());
           await tx.insert(JournalCollaboration).values({
             date,
             document_id: entry?.document_id,
             id: sessionId,
             source_updated_at: entry?.updated_at,
-            state: encode(doc.snapshot()),
+            state: update,
             user_id: owner,
           });
-          return { documentId, sessionId };
+          return {
+            documentId,
+            sessionId,
+            snapshot: {
+              agentRevision: 0,
+              revision: 0,
+              update,
+              updatedAt: entry?.updated_at ?? null,
+            },
+          };
         } finally {
           doc.destroy();
         }

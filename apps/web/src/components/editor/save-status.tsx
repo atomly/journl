@@ -121,7 +121,9 @@ function KeptCopy({
 /** Quiet header status; failures stay visible in a separate persistent notice. */
 export function SaveStatus() {
   const entries = useTrackedDrafts();
-  const shared = useSharedDraftStatuses();
+  const shared = useSharedDraftStatuses().filter(
+    (entry) => entry.busy || entry.status !== "connecting",
+  );
   const viewportInset = useVisibleViewportInset();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -145,7 +147,7 @@ export function SaveStatus() {
   );
   const saving =
     entries.some(({ draft }) => draft.getSnapshot().isDirty) ||
-    shared.some((entry) => entry.busy || entry.status === "connecting");
+    shared.some((entry) => entry.busy);
   const offlinePending = !online && saving;
   const copies = entries.reduce(
     (count, { draft }) => count + draft.getSnapshot().recoveryCopies.length,
@@ -232,13 +234,11 @@ export function SaveStatus() {
             <section key={entry.id} className="space-y-2 rounded-lg border p-3">
               <h3 className="font-medium">{entry.title}</h3>
               <p>
-                {entry.status === "ready"
+                {entry.status === "ready" || entry.status === "connecting"
                   ? entry.busy
                     ? "Saving…"
                     : "Saved"
-                  : entry.status === "connecting"
-                    ? "Syncing…"
-                    : "Editing paused. Open the page to recover your draft."}
+                  : "Editing paused. Open the page to recover your draft."}
               </p>
               <Link
                 className="underline underline-offset-4"

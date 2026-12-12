@@ -86,10 +86,14 @@ function attach(
   }
   async function start() {
     try {
-      const target = await api.journalCollaboration.open.mutate({ date });
+      const {
+        documentId: id,
+        sessionId,
+        snapshot,
+      } = await api.journalCollaboration.open.mutate({ date });
       if (closed) return;
-      documentId = target.documentId;
-      const input = { date, sessionId: target.sessionId };
+      documentId = id;
+      const input = { date, sessionId };
 
       let raw: string | null = null;
       try {
@@ -109,7 +113,7 @@ function attach(
               : value,
           );
           if (
-            stored.sessionId !== target.sessionId ||
+            stored.sessionId !== sessionId ||
             !(stored.snapshot instanceof Uint8Array) ||
             !Number.isInteger(stored.revision)
           )
@@ -125,13 +129,19 @@ function attach(
           return;
         }
       }
+      // A restored draft may write before the first read. It must catch up
+      // against the post-commit revision, not the state returned by open.
+      let baseline = draft || document.hidden ? undefined : snapshot;
       session = openCollaborationSession({
         async catchUp({ revision, vector }) {
-          const saved = await api.journalCollaboration.sync.query({
-            ...input,
-            revision,
-            vector: vector && encodeUpdate(vector),
-          });
+          const saved =
+            baseline ??
+            (await api.journalCollaboration.sync.query({
+              ...input,
+              revision,
+              vector: vector && encodeUpdate(vector),
+            }));
+          baseline = undefined;
           timestamp(saved.revision, saved.updatedAt);
           return {
             guardedRevision: saved.agentRevision,
@@ -208,7 +218,10 @@ function attach(
             queueMicrotask(() => session?.refresh());
         },
         onStatus(status) {
-          if (state.status !== status) publish({ status });
+          if (state.status !== status)
+            publish(
+              status === "ready" ? { issue: undefined, status } : { status },
+            );
           track();
         },
         saveDraft(value) {
@@ -216,12 +229,10 @@ function attach(
             if (value)
               sessionStorage.setItem(
                 key,
-                JSON.stringify(
-                  { ...value, sessionId: target.sessionId },
-                  (_key, item) =>
-                    item instanceof Uint8Array
-                      ? { bytes: encodeUpdate(item) }
-                      : item,
+                JSON.stringify({ ...value, sessionId }, (_key, item) =>
+                  item instanceof Uint8Array
+                    ? { bytes: encodeUpdate(item) }
+                    : item,
                 ),
               );
             else sessionStorage.removeItem(key);
@@ -234,7 +245,7 @@ function attach(
         },
         subscribe(events: SessionEvents) {
           subscribeStream = () =>
-            subscribeCollaborationEvents("journal:" + target.sessionId, events);
+            subscribeCollaborationEvents(`journal:${sessionId}`, events);
           resumeStream();
           return () => {
             disconnect?.();
@@ -255,7 +266,7 @@ function attach(
           protocol: collaborationProtocol,
           recover: (id) =>
             api.journalCollaboration.agentResult.query({ ...input, id }),
-          sessionId: target.sessionId,
+          sessionId,
         },
       });
     } catch (error) {
@@ -313,7 +324,7 @@ function attach(
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = "journal-" + date + "-draft.json";
+      link.download = `journal-${date}-draft.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       session?.close();

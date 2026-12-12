@@ -9,6 +9,7 @@ import { PageEditorDraftContext } from "~/components/editor/page-drafts-provider
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { PageEditorAccess } from "./page-editor-access";
+import { PageSkeleton } from "./page-skeleton";
 import { PageTitleTextarea } from "./page-title-textarea";
 import {
   type SharedDocument,
@@ -95,17 +96,17 @@ export function CollaborativePage({
     reopen,
     shared,
     status,
-    streamConnected,
     unreadableDraft,
     titleDraft,
     writer,
   } = useCollaborativePage({ page });
   const { id: pageId, title } = page;
+  if (!shared && status === "connecting") return <PageSkeleton />;
   const statusText = {
     conflict: "Editing paused. Your draft is available to download.",
-    connecting: "Syncing…",
+    connecting: null,
     offline: "Offline. Edits are paused.",
-    ready: streamConnected ? "Live" : "Reconnecting live updates…",
+    ready: null,
     reload: "Reload to update the editor.",
   }[status];
 
@@ -113,9 +114,11 @@ export function CollaborativePage({
     <section className="flex min-w-0 flex-none flex-col gap-4">
       {!shared && <h1 className="font-semibold text-2xl">{title}</h1>}
 
-      <p data-workspace-section role="status">
-        {statusText}
-      </p>
+      {statusText && (
+        <p data-workspace-section role="status">
+          {statusText}
+        </p>
+      )}
       {notice && <p role="alert">{notice}</p>}
       {proposal && (
         <div>

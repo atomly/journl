@@ -99,7 +99,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
   }, [acceptedRevision, queryClient, trpc]);
   const [shared, setShared] = useState<SharedDocument>();
   const [status, setStatus] = useState<SessionStatus>("connecting");
-  const [streamConnected, setStreamConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const [unreadableDraft, setUnreadableDraft] = useState<string>();
   const [proposal, setProposal] = useState<string>();
@@ -303,7 +302,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
           );
           if (action.kind === "agent") setProposal(scriptedAgentRewrite);
         },
-        onConnection: setStreamConnected,
         onDocument: setShared,
         onError(error) {
           setNotice(
@@ -484,7 +482,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
     reopen,
     shared,
     status,
-    streamConnected,
     titleDraft,
     unreadableDraft,
     writer: writer.session,

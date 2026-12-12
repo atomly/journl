@@ -63,8 +63,11 @@ const extensions = [...presentationExtensions, session.document.extension];
 // Destroy the editor and call session.close() on unmount.
 ```
 
-The session batches changes, retries writes with the same ID, and requests a
-state-vector diff after a revision gap. The server must deduplicate writes by ID.
+The session normally batches changes for 100 ms. When another writer advances
+the document, it shortens the window to 25 ms for the next 10 seconds. This
+uses accepted revisions, so idle viewers do not increase the write rate.
+The session retries writes with the same ID and requests a state-vector diff
+after a revision gap. The server must deduplicate writes by ID.
 Supply `guardedRevision: 0` for ordinary concurrent edits, or the revision of the
 latest write that requires server validation before merging with a pending draft.
 Consumers own authentication, persistence, error classification, and draft storage.

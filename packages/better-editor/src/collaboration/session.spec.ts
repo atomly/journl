@@ -125,3 +125,75 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
     server.destroy();
   }
 });
+
+test("a remote edit speeds up a queued write, but local echoes and old edits do not", async () => {
+  const server = createCollaborativeDocument({
+    blocks: [parseBlock({ id: "body", type: "paragraph" })],
+  });
+  let revision = 0;
+  let events!: SessionEvents;
+  const session = openCollaborationSession({
+    async catchUp({ vector }) {
+      return {
+        revision,
+        update: vector ? server.updateSince(vector) : server.snapshot(),
+      };
+    },
+    async commit(write) {
+      if (write.kind !== "update") throw new Error("Unexpected command");
+      server.applyUpdate(write.update);
+      events.revision({
+        guardedRevision: 0,
+        revision: ++revision,
+        update: write.update,
+      });
+      return { revision };
+    },
+    subscribe(listener) {
+      events = listener;
+      return () => {};
+    },
+  });
+  await session.flush();
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [session.document.extension],
+    initialBlocks: undefined,
+    resolveUrl: async () => ({ items: [] }),
+  });
+  vi.useFakeTimers();
+  try {
+    editor.commands.insertContentAt(2, "a");
+    await vi.advanceTimersByTimeAsync(120);
+    editor.commands.insertContentAt(3, "b");
+    await vi.advanceTimersByTimeAsync(40);
+    expect(revision).toBe(1);
+    const update = server.edit([
+      {
+        afterId: "body",
+        block: { content: "Peer", id: "peer", type: "paragraph" },
+        parentId: null,
+        type: "insert",
+      },
+    ]);
+    if (!update) throw new Error("Missing remote insert");
+    events.revision({ guardedRevision: 0, revision: ++revision, update });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(revision).toBe(3);
+    expect(editor.state.doc.textContent).toBe("abPeer");
+    editor.commands.insertContentAt(4, "c");
+    await vi.advanceTimersByTimeAsync(40);
+    expect(revision).toBe(4);
+    await vi.advanceTimersByTimeAsync(11_000);
+    editor.commands.insertContentAt(5, "d");
+    await vi.advanceTimersByTimeAsync(40);
+    expect(revision).toBe(4);
+    await vi.advanceTimersByTimeAsync(80);
+    expect(revision).toBe(5);
+  } finally {
+    vi.useRealTimers();
+    editor.destroy();
+    session.close();
+    server.destroy();
+  }
+});

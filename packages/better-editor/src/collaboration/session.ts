@@ -32,6 +32,9 @@ type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
 
 const initialSyncRetryMs = 1250;
 const staleAfterMs = 2500;
+const soloBatchMs = 100;
+const sharedBatchMs = 25;
+const peerActivityMs = 10_000;
 
 /** Open one browser editor. The caller binds its transport and draft store to the document ID. */
 export function openCollaborationSession<Command = never>(options: {
@@ -77,6 +80,21 @@ export function openCollaborationSession<Command = never>(options: {
 
   let visibleSinceSync = !document.hidden;
   let wasConnected = false;
+  let peerActiveUntil = 0;
+  let lastReceipt = -1;
+  let batchStarted = 0;
+
+  function scheduleWrite() {
+    clearTimeout(timer);
+    const now = Date.now();
+    const delay = now < peerActiveUntil ? sharedBatchMs : soloBatchMs;
+    timer = setTimeout(sync, Math.max(0, batchStarted + delay - now));
+  }
+
+  function notePeerActivity() {
+    peerActiveUntil = Date.now() + peerActivityMs;
+    if (!flight && buffered.length) scheduleWrite();
+  }
 
   function saveDraft() {
     if (disposed) return;
@@ -95,6 +113,10 @@ export function openCollaborationSession<Command = never>(options: {
   }
 
   function acceptRevision(next: number) {
+    // Initial loads and reconnects can span old edits. During a write the
+    // receipt below distinguishes a peer's edit from our own early SSE echo.
+    if (!waitingForSync && !inflight && next > revision && next !== lastReceipt)
+      notePeerActivity();
     if (next !== revision) options.onRevision?.(next, revision);
     revision = next;
     localRevision = Math.max(localRevision, next);
@@ -139,7 +161,14 @@ export function openCollaborationSession<Command = never>(options: {
       if (inflight) {
         const sent = inflight;
         try {
+          const before = revision;
           const accepted = await options.commit(sent);
+          lastReceipt = accepted.revision;
+          if (
+            !waitingForSync &&
+            (lastReceipt > before + 1 || revision > lastReceipt)
+          )
+            notePeerActivity();
           if (sent.kind === "update" && accepted.revision === sent.base + 1) {
             // SSE may already have advanced localRevision. Queued edits still
             // depend on this write even when its receipt arrives second.
@@ -233,19 +262,19 @@ export function openCollaborationSession<Command = never>(options: {
         )
           timer = setTimeout(sync, 0);
         else if (waitingForSync) timer = setTimeout(sync, retryDelay);
-        else if (buffered.length) timer = setTimeout(sync, 100);
+        else if (buffered.length) scheduleWrite();
       });
   }
 
   const unsubscribe = doc.subscribeLocal((update) => {
-    if (!buffered.length) base = localRevision;
+    if (!buffered.length) {
+      base = localRevision;
+      batchStarted = Date.now();
+    }
     buffered.push(update);
     options.onBusy?.(true);
     saveDraft();
-    if (!flight && buffered.length === 1) {
-      clearTimeout(timer);
-      timer = setTimeout(() => sync(), 100);
-    }
+    if (!flight && buffered.length === 1) scheduleWrite();
   });
   const resumed = () => {
     if (document.hidden) {

@@ -1,11 +1,23 @@
 import { randomUUID } from "node:crypto";
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
+import { pageRevisionChannel } from "../shared/page-revisions";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
+import {
+  beginJournalWrite,
+  commitJournalWrite,
+  journalCollaborationRouter,
+} from "./journal-collaboration";
+import {
+  beginCollaborativeWrite,
+  commitPageCollaboration,
+  pageCollaborationRouter,
+} from "./page-collaboration";
 import { pagesRouter } from "./pages";
 
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -22,7 +34,7 @@ vi.mock("../trpc", async () => {
   };
 });
 
-const { db, client } = createPostgresFixture(
+const { db, client, url } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
       ([name]) =>
@@ -30,11 +42,17 @@ const { db, client } = createPostgresFixture(
         [
           "user",
           "Document",
+          "DocumentEmbeddingOutbox",
           "Page",
+          "PageCollaboration",
+          "PageCollaborationCommit",
+          "PageCollaborator",
           "Folder",
           "TreeNode",
           "TreeEdge",
           "JournalEntry",
+          "JournalCollaboration",
+          "JournalCollaborationCommit",
           "BlockNode",
           "BlockEdge",
           "BlockSearchText",
@@ -48,7 +66,15 @@ const caller = initTRPC
   .context<TRPCContext>()
   .create()
   .router({
+    collaboration: initTRPC
+      .context<TRPCContext>()
+      .create()
+      .router(pageCollaborationRouter),
     journal: initTRPC.context<TRPCContext>().create().router(journalRouter),
+    journalCollaboration: initTRPC
+      .context<TRPCContext>()
+      .create()
+      .router(journalCollaborationRouter),
     pages: initTRPC.context<TRPCContext>().create().router(pagesRouter),
   })
   .createCaller({ db, session: { user: { id: owner } } } as TRPCContext);
@@ -601,4 +627,664 @@ test("stale and foreign journal conversions cannot create a page or overwrite th
   expect(await caller.journal.getByDate({ date })).toMatchObject({
     document_id: saved.document_id,
   });
+});
+
+async function collaborationFixture(third?: string) {
+  const [document] = await db
+    .insert(schema.Document)
+    .values({ user_id: owner })
+    .returning();
+  if (!document) throw new Error("Missing fixture document");
+  const [page] = await db
+    .insert(schema.Page)
+    .values({
+      document_id: document.id,
+      title: "Collaboration fixture",
+      user_id: owner,
+    })
+    .returning();
+  if (!page) throw new Error("Missing fixture page");
+  const target = randomUUID();
+  const other = randomUUID();
+  await caller.pages.saveTransactions({
+    document_id: document.id,
+    expected_updated_at: page.updated_at,
+    transactions: [
+      ...changes(target, "Original"),
+      ...changes(other, "Other"),
+      {
+        args: { from_id: target, to_id: other, type: "sibling" },
+        type: "edge_insert",
+      },
+      ...(third
+        ? [
+            ...changes(third, "Untouched"),
+            {
+              args: { from_id: other, to_id: third, type: "sibling" as const },
+              type: "edge_insert" as const,
+            },
+          ]
+        : []),
+    ],
+  });
+
+  const input = { pageId: page.id, protocol: 1 };
+  await caller.collaboration.enable(input);
+  const initial = await caller.collaboration.sync({ ...input, revision: -1 });
+  if (!initial.update) throw new Error("Missing initial update");
+  const seed = Buffer.from(initial.update, "base64");
+  return { document, initial, input, other, page, seed, target };
+}
+
+test("a durable agent commit protects its target while an older edit to a different block still saves", async () => {
+  const { document, initial, input, other, page, seed, target } =
+    await collaborationFixture();
+  const first = createCollaborativeDocument({ update: seed });
+  const second = createCollaborativeDocument({ update: seed });
+  const stale = createCollaborativeDocument({ update: seed });
+  try {
+    const agent = {
+      ...input,
+      action: {
+        expected: JSON.stringify(first.blocks()[0]),
+        kind: "agent" as const,
+        target,
+      },
+      id: randomUUID(),
+    };
+    const receipt = await caller.collaboration.commit(agent);
+    expect(await caller.collaboration.commit(agent)).toEqual(receipt);
+
+    async function editFrom(
+      replica: typeof first,
+      id: string,
+      content: string,
+    ) {
+      const update = replica.edit([
+        { data: { content, type: "paragraph" }, id, type: "update" },
+      ]);
+      if (!update) throw new Error("Missing local edit");
+      return caller.collaboration.commit({
+        ...input,
+        action: {
+          base: initial.revision,
+          kind: "human",
+          update: Buffer.from(update).toString("base64"),
+        },
+        id: randomUUID(),
+      });
+    }
+
+    await expect(
+      editFrom(second, other, "Other human edit"),
+    ).resolves.toMatchObject({ revision: 2 });
+    await expect(
+      editFrom(stale, target, "My late draft"),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(stale.blocks()[0]).toMatchObject({
+      content: [{ text: "My late draft" }],
+      id: target,
+    });
+    const saved = await caller.pages.getById({ id: page.id });
+    expect(saved?.blocks).toMatchObject([
+      { content: [{ text: "Rewritten by the scripted agent." }], id: target },
+      { content: [{ text: "Other human edit" }], id: other },
+    ]);
+    if (!saved) throw new Error("Missing saved page");
+    await expect(
+      caller.pages.saveTransactions({
+        document_id: document.id,
+        expected_updated_at: saved.updated_at,
+        transactions: changes(target, "Legacy overwrite"),
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await caller.collaboration.commit({
+      ...input,
+      action: { commitId: agent.id, kind: "undo" },
+      id: randomUUID(),
+    });
+    expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject(
+      [
+        { content: [{ text: "Original" }], id: target },
+        { content: [{ text: "Other human edit" }], id: other },
+      ],
+    );
+  } finally {
+    first.destroy();
+    second.destroy();
+    stale.destroy();
+  }
+});
+
+test.each(["move first", "text first"] as const)(
+  "a block move and typing in the same block both persist (%s)",
+  async (order) => {
+    const { initial, input, other, page, seed, target } =
+      await collaborationFixture();
+    const mover = createCollaborativeDocument({ update: seed });
+    const writer = createCollaborativeDocument({ update: seed });
+    try {
+      const move = mover.edit([
+        { afterId: other, id: target, parentId: null, type: "move" },
+      ]);
+      const typing = writer.edit([
+        {
+          data: { content: "Newer writing", type: "paragraph" },
+          id: target,
+          type: "update",
+        },
+      ]);
+      if (!move || !typing) throw new Error("Missing local updates");
+      const commit = (update: Uint8Array) =>
+        caller.collaboration.commit({
+          ...input,
+          action: {
+            base: initial.revision,
+            kind: "human",
+            update: Buffer.from(update).toString("base64"),
+          },
+          id: randomUUID(),
+        });
+      const commits = order === "move first" ? [move, typing] : [typing, move];
+      for (const update of commits) await commit(update);
+      const expected = [
+        { content: [{ text: "Other" }], id: other },
+        { content: [{ text: "Newer writing" }], id: target },
+      ];
+      expect(
+        (await caller.pages.getById({ id: page.id }))?.blocks,
+      ).toMatchObject(expected);
+      for (const replica of [mover, writer]) {
+        const result = await caller.collaboration.sync({
+          ...input,
+          revision: initial.revision,
+          vector: Buffer.from(replica.stateVector()).toString("base64"),
+        });
+        if (!result.update) throw new Error("Missing merged update");
+        replica.applyUpdate(Buffer.from(result.update, "base64"));
+        expect(replica.blocks()).toMatchObject(expected);
+      }
+    } finally {
+      mover.destroy();
+      writer.destroy();
+    }
+  },
+);
+
+test.each([
+  ["heading", "structure first"],
+  ["heading", "text first"],
+  ["move", "structure first"],
+  ["move", "text first"],
+] as const)(
+  "a concurrent %s and disjoint text edit merge (%s)",
+  async (kind, order) => {
+    const untouched = randomUUID();
+    const { initial, input, other, page, seed, target } =
+      await collaborationFixture(untouched);
+    const first = createCollaborativeDocument({ update: seed });
+    const second = createCollaborativeDocument({ update: seed });
+    try {
+      const structure = first.edit([
+        kind === "heading"
+          ? {
+              data: {
+                content: "Original",
+                props: { level: 2 },
+                type: "heading",
+              },
+              id: target,
+              type: "update",
+            }
+          : { afterId: other, id: target, parentId: null, type: "move" },
+      ]);
+      const text = second.edit([
+        {
+          data: { content: "Disjoint text", type: "paragraph" },
+          id: untouched,
+          type: "update",
+        },
+      ]);
+      if (!structure || !text) throw new Error("Missing changes");
+      const commit = (update: Uint8Array) =>
+        caller.collaboration.commit({
+          ...input,
+          action: {
+            base: initial.revision,
+            kind: "human",
+            update: Buffer.from(update).toString("base64"),
+          },
+          id: randomUUID(),
+        });
+      const writes =
+        order === "structure first" ? [structure, text] : [text, structure];
+      for (const write of writes) await commit(write);
+      const saved = (await caller.pages.getById({ id: page.id }))?.blocks;
+      expect(saved?.map((block) => block.id)).toEqual(
+        kind === "move"
+          ? [other, target, untouched]
+          : [target, other, untouched],
+      );
+      expect(saved?.find((block) => block.id === untouched)).toMatchObject({
+        content: [{ text: "Disjoint text" }],
+      });
+      expect(saved?.find((block) => block.id === target)).toMatchObject({
+        content: [{ text: "Original" }],
+        type: kind === "heading" ? "heading" : "paragraph",
+      });
+    } finally {
+      first.destroy();
+      second.destroy();
+    }
+  },
+);
+
+test("a terminated PostgreSQL listener reports the disconnect and can be reopened", async () => {
+  vi.stubEnv("POSTGRES_URL", url);
+  vi.stubEnv("POSTGRES_LISTEN_URL", url);
+  vi.stubEnv("POSTGRES_SSL_MODE", "disable");
+  const terminateListener = () => client<{ terminated: boolean }[]>`
+    select pg_terminate_backend(pid) as terminated
+    from pg_stat_activity
+    where datname = current_database()
+      and application_name = 'journl_collaboration_listener'
+  `;
+  try {
+    const { listenForNotifications } = await import("@acme/db/client");
+    const received: string[] = [];
+    const receive = (payload: string) => received.push(payload);
+    const disconnected = vi.fn();
+    const listener = listenForNotifications(
+      pageRevisionChannel,
+      receive,
+      disconnected,
+    );
+    expect(listener).toBeDefined();
+    await listener;
+    expect(await terminateListener()).toEqual([{ terminated: true }]);
+    await expect.poll(() => disconnected.mock.calls.length).toBe(1);
+
+    await listenForNotifications(pageRevisionChannel, receive, () => {});
+    const payload = randomUUID();
+    await client.notify(pageRevisionChannel, payload);
+    await expect.poll(() => received).toEqual([payload]);
+  } finally {
+    await terminateListener();
+    vi.unstubAllEnvs();
+  }
+});
+
+test("a reserved server write commits real blocks once and can be undone", async () => {
+  const { document, initial, input, page, target } =
+    await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  const heading = randomUUID();
+  const next = randomUUID();
+  expect(
+    await beginCollaborativeWrite(ctx, page.id, id, initial.revision),
+  ).toMatchObject([{ id: target }, expect.anything()]);
+  await expect(
+    beginCollaborativeWrite(ctx, page.id, id, initial.revision),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  const request = {
+    ...input,
+    action: {
+      kind: "generated" as const,
+      operations: [
+        {
+          afterId: target,
+          block: {
+            content: "Agent heading",
+            id: heading,
+            props: { level: 2 as const },
+            type: "heading" as const,
+          },
+          parentId: null,
+          type: "insert" as const,
+        },
+        {
+          afterId: heading,
+          block: {
+            content: "Agent paragraph",
+            id: next,
+            type: "paragraph" as const,
+          },
+          parentId: null,
+          type: "insert" as const,
+        },
+      ],
+      revision: initial.revision,
+    },
+    id,
+  };
+  const received: string[] = [];
+  const listener = await client.listen(pageRevisionChannel, (pageId) => {
+    received.push(pageId);
+  });
+  const result = { changed: true, revision: 1 };
+  try {
+    await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(
+      result,
+    );
+    await expect(commitPageCollaboration(ctx, request)).resolves.toEqual(
+      result,
+    );
+    // Wait for a later notification so the duplicate assertion is independent of timing.
+    const barrier = randomUUID();
+    await client.notify(pageRevisionChannel, barrier);
+    await expect.poll(() => received).toEqual([page.id, barrier]);
+  } finally {
+    await listener.unlisten();
+  }
+  await expect(
+    caller.collaboration.agentResult({ ...input, id }),
+  ).resolves.toEqual(result);
+  expect((await caller.pages.getById({ id: page.id }))?.blocks).toMatchObject([
+    { id: target },
+    { id: heading, type: "heading" },
+    { id: next },
+    expect.anything(),
+  ]);
+  await expect(
+    caller.pages.updateTitle({
+      expected_updated_at: page.updated_at,
+      expectedTitle: page.title,
+      id: page.id,
+      title: "Renamed after the agent wrote",
+    }),
+  ).resolves.toMatchObject({ title: "Renamed after the agent wrote" });
+  await expect(
+    caller.pages.updateTitle({
+      expected_updated_at: page.updated_at,
+      expectedTitle: page.title,
+      id: page.id,
+      title: "Stale title",
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await caller.collaboration.commit({
+    ...input,
+    action: { commitId: id, kind: "undo" },
+    id: randomUUID(),
+  });
+  const saved = await caller.pages.getById({ id: page.id });
+  expect(saved?.document_id).toBe(document.id);
+  expect(saved?.blocks).toHaveLength(2);
+  expect(saved?.title).toBe("Renamed after the agent wrote");
+  const outbox = await db
+    .select()
+    .from(schema.DocumentEmbeddingOutbox)
+    .where(eq(schema.DocumentEmbeddingOutbox.document_id, document.id));
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({
+    dispatched_at: null,
+    document_updated_at: saved?.updated_at,
+  });
+});
+
+test("an older reserved writer cannot replace a newer saved paragraph", async () => {
+  const { page, input, initial, target, seed } = await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  await beginCollaborativeWrite(ctx, page.id, id, initial.revision);
+  const local = createCollaborativeDocument({ update: seed });
+  try {
+    const bytes = local.edit([
+      {
+        data: { content: "Human edit", type: "paragraph" },
+        id: target,
+        type: "update",
+      },
+    ]);
+    if (!bytes) throw new Error("Missing update");
+    await caller.collaboration.commit({
+      ...input,
+      action: {
+        base: initial.revision,
+        kind: "human",
+        update: Buffer.from(bytes).toString("base64"),
+      },
+      id: randomUUID(),
+    });
+    await expect(
+      commitPageCollaboration(ctx, {
+        ...input,
+        action: {
+          kind: "generated",
+          operations: [{ id: target, type: "remove" }],
+          revision: initial.revision,
+        },
+        id,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(
+      (await caller.pages.getById({ id: page.id }))?.blocks?.[0],
+    ).toMatchObject({ content: [{ text: "Human edit" }], id: target });
+  } finally {
+    local.destroy();
+  }
+});
+
+test("clearing a page leaves one server-owned editable block", async () => {
+  const { initial, input, other, page, target } = await collaborationFixture();
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const id = randomUUID();
+  await beginCollaborativeWrite(ctx, page.id, id, initial.revision);
+  await commitPageCollaboration(ctx, {
+    ...input,
+    action: {
+      kind: "generated",
+      operations: [
+        { id: target, type: "remove" },
+        { id: other, type: "remove" },
+      ],
+      revision: initial.revision,
+    },
+    id,
+  });
+  const saved = await caller.pages.getById({ id: page.id });
+  expect(saved?.blocks).toEqual([
+    expect.objectContaining({ id: expect.any(String), type: "paragraph" }),
+  ]);
+  expect([target, other]).not.toContain(saved?.blocks?.[0]?.id);
+  await caller.collaboration.commit({
+    ...input,
+    action: { commitId: id, kind: "undo" },
+    id: randomUUID(),
+  });
+  expect(
+    (await caller.pages.getById({ id: page.id }))?.blocks?.map(
+      (block) => block.id,
+    ),
+  ).toEqual([target, other]);
+});
+
+test("two journal sessions share the first block and repeated commits project one entry", async () => {
+  const journal = caller.journalCollaboration;
+  const [one, two] = await Promise.all([
+    journal.open({ date }),
+    journal.open({ date }),
+  ]);
+  expect(await caller.journal.getByDate({ date })).toEqual({ date });
+  function insert({ sessionId, snapshot }: typeof one, content: string) {
+    const doc = createCollaborativeDocument({
+      update: Buffer.from(snapshot.update, "base64"),
+    });
+    try {
+      const update = doc.edit([
+        {
+          afterId: doc.blocks()[0]?.id ?? null,
+          block: { content, id: randomUUID(), type: "paragraph" },
+          parentId: null,
+          type: "insert",
+        },
+      ]);
+      if (!update) throw new Error("Missing journal update");
+      return {
+        base: snapshot.revision,
+        date,
+        id: randomUUID(),
+        sessionId,
+        update: Buffer.from(update).toString("base64"),
+      };
+    } finally {
+      doc.destroy();
+    }
+  }
+  const left = insert(one, "Left insert");
+  const right = insert(two, "Right insert");
+  const receipts = await Promise.all([
+    journal.commit(left),
+    journal.commit(right),
+  ]);
+  expect(receipts.map((r) => r.revision).sort()).toEqual([1, 2]);
+  expect((await journal.commit(left)).revision).toBe(receipts[0]?.revision);
+  const saved = await caller.journal.getByDate({ date });
+  if (!("document_id" in saved)) throw new Error("Missing saved journal entry");
+  expect(saved.document_id).toBe(one.documentId);
+  expect(saved.blocks).toHaveLength(3);
+  for (const text of ["Left insert", "Right insert"]) {
+    expect(saved.blocks).toContainEqual(
+      expect.objectContaining({ content: [expect.objectContaining({ text })] }),
+    );
+  }
+  const { snapshot } = await journal.open({ date });
+  const reopened = createCollaborativeDocument({
+    update: Buffer.from(snapshot.update, "base64"),
+  });
+  try {
+    expect(snapshot.revision).toBe(2);
+    expect(saved.blocks).toMatchObject(reopened.blocks());
+  } finally {
+    reopened.destroy();
+  }
+  expect(
+    await journal.sync({ date, revision: 2, sessionId: one.sessionId }),
+  ).toMatchObject({
+    revision: 2,
+    update: null,
+  });
+  await expect(
+    caller.journal.saveTransactions({
+      date,
+      document_id: one.documentId,
+      expected_updated_at: saved.updated_at,
+      transactions: [],
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test("journal generation racing a human preserves both independent writes and refuses a stale rewrite", async () => {
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const journal = caller.journalCollaboration;
+  const { sessionId } = await journal.open({ date });
+  const target = { date, sessionId };
+  await db.insert(schema.user).values({
+    email: "other@example.invalid",
+    id: "another-owner",
+    name: "Other owner",
+  });
+  const agent = { ...target, base: 0, id: randomUUID() };
+  await expect(
+    beginJournalWrite(
+      { ...ctx, session: { user: { id: "another-owner" } } } as TRPCContext,
+      agent,
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const [first] = await beginJournalWrite(ctx, agent);
+  if (!first) throw new Error("Missing empty paragraph");
+  const second = randomUUID();
+  const initial = await journal.sync({ ...target, revision: -1 });
+  if (!initial.update) throw new Error("Missing journal baseline");
+  const local = createCollaborativeDocument({
+    update: Buffer.from(initial.update, "base64"),
+  });
+  try {
+    const update = local.edit([
+      {
+        afterId: first.id,
+        block: { content: "Human writing", id: second, type: "paragraph" },
+        parentId: null,
+        type: "insert",
+      },
+    ]);
+    if (!update) throw new Error("Missing local edit");
+    await journal.commit({
+      ...target,
+      base: 0,
+      id: randomUUID(),
+      update: Buffer.from(update).toString("base64"),
+    });
+  } finally {
+    local.destroy();
+  }
+  const operations = [
+    {
+      data: { content: "Agent writing", type: "paragraph" as const },
+      id: first.id,
+      type: "update" as const,
+    },
+  ];
+  await expect(
+    commitJournalWrite(ctx, { ...agent, operations }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await journal.agentResult({ ...target, id: agent.id })).toBeNull();
+  const current = await journal.sync({ ...target, revision: -1 });
+  if (!current.update) throw new Error("Missing saved journal");
+  const baseline = Buffer.from(current.update, "base64");
+  const fresh = { ...target, base: current.revision, id: randomUUID() };
+  await beginJournalWrite(ctx, fresh);
+  const receipt = await commitJournalWrite(ctx, { ...fresh, operations });
+  expect(receipt).toMatchObject({ changed: true, revision: 2 });
+  expect(await journal.agentResult({ ...target, id: fresh.id })).toEqual({
+    changed: true,
+    revision: 2,
+  });
+  expect(await commitJournalWrite(ctx, { ...fresh, operations })).toEqual(
+    receipt,
+  );
+  async function lateEdit(id: string) {
+    const replica = createCollaborativeDocument({ update: baseline });
+    try {
+      const bytes = replica.edit([
+        {
+          data: { content: "Later human writing", type: "paragraph" },
+          id,
+          type: "update",
+        },
+      ]);
+      if (!bytes) throw new Error("Missing late edit");
+      return await journal.commit({
+        ...target,
+        base: current.revision,
+        id: randomUUID(),
+        update: Buffer.from(bytes).toString("base64"),
+      });
+    } finally {
+      replica.destroy();
+    }
+  }
+  await expect(lateEdit(second)).resolves.toMatchObject({ revision: 3 });
+  await expect(lateEdit(first.id)).rejects.toMatchObject({ code: "CONFLICT" });
+  const saved = await caller.journal.getByDate({ date });
+  expect(saved).toMatchObject({
+    blocks: [
+      { content: [{ text: "Agent writing" }], id: first.id },
+      { content: [{ text: "Later human writing" }], id: second },
+    ],
+  });
+});
+
+test("an unchanged AI response on an empty date records the result without creating an entry", async () => {
+  const ctx = { db, session: { user: { id: owner } } } as TRPCContext;
+  const { sessionId } = await caller.journalCollaboration.open({ date });
+  const run = { base: 0, date, id: randomUUID(), sessionId };
+  await beginJournalWrite(ctx, run);
+  await expect(beginJournalWrite(ctx, run)).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await expect(
+    commitJournalWrite(ctx, { ...run, operations: [] }),
+  ).resolves.toMatchObject({ changed: false });
+  expect(await caller.journal.getByDate({ date })).toEqual({ date });
 });

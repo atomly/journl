@@ -8,6 +8,7 @@ type SaveInput = {
   expected_updated_at: string | null;
   transactions: BlockTransaction[];
   title?: string;
+  expectedTitle?: string;
 };
 
 type SavedDocument = { document_id: string; updated_at: string };
@@ -67,6 +68,7 @@ export class DocumentDraft<T extends SavedDocument> {
   private snapshot: DraftSnapshot;
   private listeners = new Set<() => void>();
   private pendingBody = false;
+  private acceptedTitle: string | undefined;
   private acceptedBlocks: DraftInitial["blocks"];
   private flight: Promise<void> | undefined;
   private pendingTitle = false;
@@ -80,7 +82,9 @@ export class DocumentDraft<T extends SavedDocument> {
     private save: Save<T>,
     private load: () => Promise<WithBlocks<T> | { date: string }>,
     private onSaved: (entry: WithBlocks<T>) => void,
+    readonly titleOnly = false,
   ) {
+    this.acceptedTitle = initial.title;
     this.acceptedBlocks = initial.blocks;
     this.snapshot = {
       ...initial,
@@ -177,7 +181,14 @@ export class DocumentDraft<T extends SavedDocument> {
           document_id: this.snapshot.documentId,
           expected_updated_at: this.snapshot.updatedAt,
           transactions,
-          ...(this.pendingTitle ? { title: this.snapshot.title } : {}),
+          ...(this.pendingTitle
+            ? {
+                title: this.snapshot.title,
+                ...(this.titleOnly
+                  ? { expectedTitle: this.acceptedTitle }
+                  : {}),
+              }
+            : {}),
         },
         title: this.snapshot.title,
       };
@@ -193,6 +204,7 @@ export class DocumentDraft<T extends SavedDocument> {
     const isNew = !this.snapshot.documentId;
     this.failed = undefined;
     this.acceptedBlocks = batch.blocks;
+    this.acceptedTitle = batch.title;
     this.publish({
       ...this.snapshot,
       conflict: false,
@@ -241,8 +253,13 @@ export class DocumentDraft<T extends SavedDocument> {
       ) {
         this.accept(remote, batch);
       } else if (
-        ("updated_at" in remote ? remote.updated_at : null) ===
-        batch.input.expected_updated_at
+        this.titleOnly
+          ? "title" in remote &&
+            remote.title === batch.input.expectedTitle &&
+            "document_id" in remote &&
+            remote.document_id === batch.input.document_id
+          : ("updated_at" in remote ? remote.updated_at : null) ===
+            batch.input.expected_updated_at
       ) {
         shouldResend = true;
       } else {
@@ -303,6 +320,10 @@ export class DocumentDraft<T extends SavedDocument> {
       clearTimeout(this.timer);
       this.pendingBody = false;
       this.acceptedBlocks = "blocks" in remote ? remote.blocks : undefined;
+      this.acceptedTitle =
+        "title" in remote && typeof remote.title === "string"
+          ? remote.title
+          : undefined;
       this.pendingTitle = false;
       this.failed = undefined;
       this.publish({

@@ -120,7 +120,7 @@ AI writing starts from chat. The application binds it to the current page or
 journal entry, using highlighted text when present. The model does not choose an
 editor ID. Explicit AI navigation rebinds writing only after the destination is
 ready. New block IDs are assigned by the server and remain stable while streaming.
-Generated blocks appear inline while the editor is locked. Scrolling keeps the changed line near the viewport center until the user scrolls away; Follow
+For a selection, generated blocks appear in a private preview while the local editor is locked. Scrolling keeps the changed line near the viewport center until the user scrolls away; Follow
 writing resumes it. The accepted document and history remain intact during
 streaming. Cancellation or failure restores them. Completed, validated edits use
 the normal editor commit and save queue, with one Undo step. Mastra gives an
@@ -158,18 +158,29 @@ The first implementation supports exact selections inside one text block and
 complete sibling blocks. Partial selections across blocks and structural rewrites
 of partial inline selections return an error instead of expanding their scope.
 
-Page and journal content saves require the version loaded by the editor. The
-version check and write run in one transaction, including the first journal
-entry for a date. Versions advance monotonically; retries keep the original
-version so a lost response cannot apply a batch twice. Both editors retain local
-drafts and pending saves across app navigation and journal row unmounts, warn
-before leaving with unsaved changes, and offer retry, draft download, and explicit
-conflict recovery. Page titles share the content save queue. A small header icon shows autosave status. A persistent notice identifies offline edits and save failures and offers
-recovery at any scroll position and across navigation. Saving resumes on
-reconnection; confirmed conflicts always require explicit recovery. Draft recovery keeps exact rich copies before
-loading a newer saved version, with read-only viewing/copying and complete JSON
-backup downloads. These copies live in the current tab, not durable browser
-storage; importing backup files is not yet supported.
+Pages and Journal use collaborative editing by default. Open the same document in two tabs to see edits arrive as you type. Page titles save separately. Each Journal date has its own editing state, and mounted entries share one SSE connection per tab. Scrolling an entry out of view releases its subscription when its editor unmounts. Pending writes continue in the background. An empty date becomes a stored journal entry on its first edit.
+
+Apply `packages/db/migrations/20261211_journal_collaboration.sql` to an existing database before deploying the Journal editor. Fresh databases can use the current Drizzle schema.
+
+In development, open a disposable page. Use **Run
+scripted agent** to rewrite its first paragraph and **Undo agent edit** to
+reverse the rewrite. You can also ask Journl chat to edit the whole saved page
+or journal entry when your instance has a model provider configured. Clear any selection before
+sending the request. The server saves block rows and Yjs state together, and
+the browser receives the committed change through the session.
+A stale tab checks for updates before it enables editing again. Use a local
+database with the current Drizzle schema. Run the focused browser test with
+`mise exec -- pnpm --filter @acme/web test:browser src/components/editor/page-collaboration.browser.spec.ts`.
+
+Collaboration SSE uses a session connection for PostgreSQL notifications. When
+`POSTGRES_URL` points to the Supabase shared pooler, Journl connects to the same
+host on port 5432 and verifies its certificate with the Supabase root CA.
+Writes keep their configured connection. Local and Supabase direct connections
+also work. For other hosts, set `POSTGRES_LISTEN_URL` to a direct or session-mode
+connection to the same database.
+SSE carries committed Yjs updates for consecutive revisions. Editors use
+tRPC to catch up when a revision is missing or an incremental update is
+unavailable. When the listener fails, SSE reconnects with backoff.
 
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.

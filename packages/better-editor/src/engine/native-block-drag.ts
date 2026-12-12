@@ -1,5 +1,4 @@
 import { type Editor, Extension, isMacOS } from "@tiptap/core";
-import { closeHistory } from "@tiptap/pm/history";
 import {
   NodeSelection,
   Plugin,
@@ -10,6 +9,7 @@ import { dropPoint } from "@tiptap/pm/transform";
 import { selectedBlocks } from "./commands";
 import { createEditorId } from "./id";
 import { blockAt, copySlice } from "./identity";
+import { closeEditorHistory } from "./metadata";
 
 export const BLOCK_DRAG_MIME = "application/x-better-editor-block-drag";
 type Session = {
@@ -158,13 +158,13 @@ export const nativeBlockDragExtension = Extension.create({
                   cancel();
                   return true;
                 }
-                const tr = closeHistory(view.state.tr).setMeta(key, null);
+                const tr = closeEditorHistory(view.state.tr).setMeta(key, null);
                 if (!copy) tr.delete(selection.from, selection.to);
                 const pos = tr.mapping.map(destination);
                 tr.replaceRange(pos, pos, slice);
                 tr.setSelection(NodeSelection.create(tr.doc, pos));
                 view.dispatch(tr.setMeta("uiEvent", "drop").scrollIntoView());
-                view.dispatch(closeHistory(view.state.tr));
+                view.dispatch(closeEditorHistory(view.state.tr));
                 view.focus();
               } catch {
                 cancel();

@@ -3,13 +3,16 @@ import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
 
 test.describe("document editor", () => {
-  const editorSelector = '.better-editor-tiptap[contenteditable="true"]';
+  const editorSelector = ".better-editor-tiptap";
   test("a failed page save retains title and writing across navigation and retries", async ({
     page,
   }, info) => {
     const path = `/pages/${fixtureId(25)}`;
     await page.goto(path);
-    await page.route("**/api/trpc/pages.saveTransactions**", (route) =>
+    await page.route("**/api/trpc/*pageCollaboration.commit**", (route) =>
+      route.abort(),
+    );
+    await page.route("**/api/trpc/*pages.updateTitle**", (route) =>
       route.abort(),
     );
     const editor = page.locator(editorSelector).first();
@@ -20,7 +23,7 @@ test.describe("document editor", () => {
     const draftTitle = `Title kept after a network failure ${info.project.name}-document`;
     await title.fill(draftTitle);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      /Collaboration paused|Couldn’t save/,
     );
     await expect(editor).toContainText("Page draft kept");
     await title.blur();
@@ -32,16 +35,14 @@ test.describe("document editor", () => {
     await page.locator('a[href="/journal"]').first().click();
     await expect(page).toHaveURL(/\/journal$/);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      /Collaboration paused|Couldn’t save/,
     );
-    await expect(
-      page.getByRole("button", { name: "Review drafts" }),
-    ).toBeVisible();
+    await expect(page.locator("[data-save-notice]")).toBeVisible();
     await page.goBack();
     await expect(editor).toContainText("Page draft kept");
     await expect(title).toHaveValue(draftTitle);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      /Collaboration paused|Couldn’t save/,
     );
     if (
       await page
@@ -49,11 +50,16 @@ test.describe("document editor", () => {
         .isVisible()
     )
       await page.keyboard.press("Escape");
-    await page.unroute("**/api/trpc/pages.saveTransactions**");
     await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
+      .getByRole("button", { exact: true, name: "Review changes" })
       .click();
-    await page.getByRole("button", { exact: true, name: "Retry save" }).click();
+    const retry = page.getByRole("button", { exact: true, name: "Retry save" });
+    await expect(retry).toBeVisible();
+    await page.unroute("**/api/trpc/*pageCollaboration.commit**");
+    await page.unroute("**/api/trpc/*pages.updateTitle**");
+    await retry.click();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     await page.reload();
     await expect(editor).toContainText("Page draft kept");
@@ -64,45 +70,47 @@ test.describe("document editor", () => {
     page,
   }, info) => {
     await page.goto(`/pages/${fixtureId(25)}`);
-    await page.route("**/api/trpc/pages.saveTransactions**", (route) =>
+    await page.route("**/api/trpc/*pageCollaboration.commit**", (route) =>
       route.abort(),
     );
     const editor = page.locator(editorSelector).first();
     const writing = `Across account layouts ${info.project.name}-document`;
     await editor.fill(writing);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      "Collaboration paused",
     );
-    if (info.project.name === "mobile-webkit")
+    const openAccountMenu = async () => {
+      if (info.project.name === "mobile-webkit") {
+        await editor.blur();
+        await page.locator("[data-app-container]").evaluate((container) => {
+          container.scrollTop = 0;
+        });
+        const toggle = page
+          .locator("header[data-hidden]")
+          .getByRole("button", { exact: true, name: "Toggle Sidebar" });
+        await expect(toggle).toBeInViewport();
+        await toggle.click();
+      }
       await page
-        .getByRole("button", { name: "Toggle Sidebar" })
-        .first()
+        .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
         .click();
-    await page
-      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
-      .click();
+    };
+    await openAccountMenu();
     await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
     await expect(page).toHaveURL(/\/account\/settings$/);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      "Collaboration paused",
     );
     await page.goBack();
     await expect(editor).toContainText(writing);
     // The subscription link is an actual application navigation across layouts.
-    if (info.project.name === "mobile-webkit")
-      await page
-        .getByRole("button", { name: "Toggle Sidebar" })
-        .first()
-        .click();
-    await page
-      .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
-      .click();
+    await openAccountMenu();
     await page
       .getByRole("menuitem", { exact: true, name: "Subscription" })
       .click();
     await expect(page).toHaveURL(/\/subscription/);
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      "Collaboration paused",
     );
     await page.goBack();
     await expect(editor).toContainText(writing);
@@ -112,19 +120,19 @@ test.describe("document editor", () => {
         .isVisible()
     )
       await page.keyboard.press("Escape");
-    await page.unroute("**/api/trpc/pages.saveTransactions**");
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    await page.getByRole("button", { exact: true, name: "Retry save" }).click();
+    await page.unroute("**/api/trpc/*pageCollaboration.commit**");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.reload();
+    await expect(editor).toContainText(writing);
   });
 
-  test("a stale page tab keeps a complete draft while loading the winner", async ({
+  test("a stale page title can load the saved title without replacing collaborative writing", async ({
     page,
     context,
   }, info) => {
     const path = `/pages/${fixtureId(26)}`;
+    const winningTitle = `Winning page title ${info.project.name} ${Date.now()}`;
     await page.goto(path);
     const other = await context.newPage();
     try {
@@ -133,9 +141,9 @@ test.describe("document editor", () => {
       const stale = page.locator(editorSelector).first();
       await expect(stale).toBeVisible();
       await expect(winner).toBeVisible();
-      await other.getByPlaceholder("New page").fill("Winning page title");
+      await other.getByPlaceholder("New page").fill(winningTitle);
       const response = other.waitForResponse(
-        (res) => res.url().includes("pages.saveTransactions") && res.ok(),
+        (res) => res.url().includes("pageCollaboration.commit") && res.ok(),
       );
       await winner.fill(
         `Newer writing from another tab ${info.project.name}-document`,
@@ -148,7 +156,7 @@ test.describe("document editor", () => {
         "Couldn’t save",
       );
       await page
-        .getByRole("button", { exact: true, name: "Review drafts" })
+        .getByRole("button", { exact: true, name: "Review changes" })
         .click();
       await expect(page.getByRole("dialog")).toContainText(
         "newer version was saved elsewhere",
@@ -160,10 +168,8 @@ test.describe("document editor", () => {
           name: "Keep both and load saved",
         })
         .click();
-      await expect(stale).toContainText("Newer writing from another tab");
-      await expect(page.getByPlaceholder("New page")).toHaveValue(
-        "Winning page title",
-      );
+      await expect(stale).toContainText("Keep my conflicting local writing");
+      await expect(page.getByPlaceholder("New page")).toHaveValue(winningTitle);
       await expect(page.locator("[data-save-status]")).toContainText(
         "1 kept draft in this tab",
       );
@@ -177,9 +183,7 @@ test.describe("document editor", () => {
       await backup.saveAs(backupPath);
       const payload = JSON.parse(await readFile(backupPath as string, "utf8"));
       expect(payload).toMatchObject({ format: "journl-draft", version: 1 });
-      expect(JSON.stringify(payload.blocks)).toContain(
-        "Keep my conflicting local writing",
-      );
+      await expect(winner).toContainText("Keep my conflicting local writing");
       expect(payload.title).toBe("Conflicting local title");
     } finally {
       await other.close();
@@ -191,48 +195,43 @@ test.describe("document editor", () => {
   }, info) => {
     await page.goto("/journal");
     await selectJournalView(page, "Timeline");
-    await page.route("**/api/trpc/journal.saveTransactions**", (route) =>
+    await page.route("**/api/trpc/*journalCollaboration.commit**", (route) =>
       route.abort(),
     );
     const today = page.locator('[data-item-index="0"]');
     const editor = today.locator(editorSelector).first();
-    const draftText = `Journal draft survives virtualized unmount ${info.project.name}-document`;
+    const draftText = `Journal draft survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
+    // Switching to Timeline can restore a cached, read-only row during sync.
+    await expect(editor).toHaveAttribute("contenteditable", "true");
     await editor.fill(draftText);
+    const entryPath = await today
+      .getByRole("link", { exact: true, name: "Today" })
+      .getAttribute("href");
+    if (!entryPath) throw new Error("Missing journal entry link");
     const scroller = page
       .locator("div.overflow-auto")
       .filter({ has: page.locator("[data-viewport-type]") });
     await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
+      "Collaboration paused",
     );
     await scroller.evaluate((element) => {
       element.scrollTop = 3500;
     });
+    await expect(today).toHaveCount(0);
     await expect(
-      page.getByText(draftText, {
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
-    );
-    await expect(
-      page.getByRole("button", { name: "Review drafts" }),
-    ).toBeVisible();
+      page
+        .locator("[data-save-notice]")
+        .getByRole("link", { name: "Open document" }),
+    ).toHaveAttribute("href", entryPath);
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
-    await expect(editor).toContainText(
-      "Journal draft survives virtualized unmount",
-    );
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
-    );
-    await page.unroute("**/api/trpc/journal.saveTransactions**");
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    await page.getByRole("button", { exact: true, name: "Retry save" }).click();
+    await expect(editor).toContainText(draftText);
+    await page.unroute("**/api/trpc/*journalCollaboration.commit**");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.goto(entryPath);
+    await expect(page.locator(editorSelector).first()).toContainText(draftText);
   });
 
   test("retry reconciles a committed page save after its response is lost", async ({
@@ -248,7 +247,7 @@ test.describe("document editor", () => {
         if (
           !lostResponse &&
           response.ok &&
-          new URL(response.url).pathname.endsWith("/pages.saveTransactions")
+          new URL(response.url).pathname.includes("pageCollaboration.commit")
         ) {
           lostResponse = true;
           await response.arrayBuffer();
@@ -257,92 +256,54 @@ test.describe("document editor", () => {
         return response;
       };
     });
-    let writes = 0;
+    const writeIds: string[] = [];
     page.on("request", (request) => {
       if (
         request.method() === "POST" &&
-        new URL(request.url()).pathname.endsWith("/pages.saveTransactions")
-      )
-        writes++;
+        new URL(request.url()).pathname.includes("pageCollaboration.commit")
+      ) {
+        const names =
+          new URL(request.url()).pathname.split("/").pop()?.split(",") ?? [];
+        writeIds.push(
+          request.postDataJSON()[names.indexOf("pageCollaboration.commit")].json
+            .id,
+        );
+      }
     });
     await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
     const writing = `Committed writing with a lost response ${info.project.name} ${crypto.randomUUID()}`;
     await editor.fill(writing);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Couldn’t save",
-    );
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    await page.getByRole("button", { exact: true, name: "Retry save" }).click();
+    await expect.poll(() => writeIds.length).toBeGreaterThanOrEqual(2);
+    expect(writeIds[1]).toBe(writeIds[0]);
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
-    expect(writes).toBe(1);
     await page.reload();
     await expect(editor).toContainText(writing);
   });
 
-  test("competing first journal saves keep the losing tab’s draft", async ({
+  test("two tabs merge the first edits to an empty journal date", async ({
     page,
     context,
   }, info) => {
-    // A reserved future date keeps this independent of the timeline fixture.
     const path = `/journal/2099-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
-    await page.goto(path);
     const other = await context.newPage();
     try {
-      await other.goto(path);
-      const stale = page.locator(editorSelector).first();
-      const winner = other.locator(editorSelector).first();
-      await expect(stale).toBeVisible();
-      await expect(winner).toBeVisible();
-      const saved = other.waitForResponse(
-        (response) =>
-          response.url().includes("journal.saveTransactions") && response.ok(),
+      const tabs = [page, other];
+      const editors = tabs.map((tab) => tab.locator(editorSelector).first());
+      await Promise.all(tabs.map((tab) => tab.goto(path)));
+      await Promise.all(editors.map((editor) => expect(editor).toBeEditable()));
+      await Promise.all(
+        editors.map((editor, index) => editor.press(index === 0 ? "A" : "B")),
       );
-      await winner.fill("Winning first journal save");
-      await saved;
-      await stale.fill("Losing journal draft remains available");
-      await expect(page.locator("[data-save-status]")).toContainText(
-        "Couldn’t save",
-      );
-      await page
-        .getByRole("button", { exact: true, name: "Review drafts" })
-        .click();
-      await expect(page.getByRole("dialog")).toContainText(
-        "newer version was saved elsewhere",
-      );
-      await expect(stale).toContainText(
-        "Losing journal draft remains available",
-      );
-      await expect(
-        page.getByRole("button", {
-          exact: true,
-          name: "Keep both and load saved",
-        }),
-      ).toBeVisible();
-      await page
-        .getByRole("button", {
-          exact: true,
-          name: "Keep both and load saved",
-        })
-        .click();
-      await expect(stale).toContainText("Winning first journal save");
-      await expect(page.locator("[data-save-status]")).toContainText(
-        "1 kept draft in this tab",
-      );
-      const download = page.waitForEvent("download");
-      await page
-        .getByRole("button", { exact: true, name: "Download kept draft" })
-        .click();
-      const backup = await download;
-      expect(backup.suggestedFilename()).toMatch(/draft.*\.json$/);
-      const backupPath = info.outputPath("kept-draft.json");
-      await backup.saveAs(backupPath);
-      const payload = JSON.parse(await readFile(backupPath as string, "utf8"));
-      expect(payload).toMatchObject({ format: "journl-draft", version: 1 });
-      expect(JSON.stringify(payload.blocks)).toContain(
-        "Losing journal draft remains available",
+      for (const editor of editors)
+        await expect
+          .poll(async () =>
+            [...(await editor.innerText()).trim()].sort().join(""),
+          )
+          .toBe("AB");
+      await page.reload();
+      await expect(page.locator(editorSelector).first()).toHaveText(
+        /^(AB|BA)$/,
       );
     } finally {
       await other.close();
@@ -368,7 +329,7 @@ test.describe("document editor", () => {
       release = resolve;
     });
     await page.route(
-      "**/api/trpc/journal.saveTransactions**",
+      "**/api/trpc/*journalCollaboration.commit**",
       async (route) => {
         started();
         await proceed;
@@ -403,13 +364,12 @@ test.describe("document editor", () => {
     await page.screenshot({ path: info.outputPath("journal-saving.png") });
     release();
     await expect(status).toContainText("Saved");
-    await page.unroute("**/api/trpc/journal.saveTransactions**");
+    await page.unroute("**/api/trpc/*journalCollaboration.commit**");
     await page.screenshot({ path: info.outputPath("journal-saved.png") });
-    await context.setOffline(true);
     await editor.press("ControlOrMeta+End");
-    await editor.pressSequentially(
-      " Still writing during a connection failure.",
-    );
+    await page.keyboard.insertText(" Last edit before disconnect.");
+    await context.setOffline(true);
+    await expect(editor).toHaveAttribute("contenteditable", "false");
     const notice = page.locator("[data-save-notice]");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("Offline");
@@ -442,9 +402,7 @@ test.describe("document editor", () => {
     await expect(status).toContainText("Saved");
     await page.reload();
     await expect(editor).toContainText("Paragraph 60:");
-    await expect(editor).toContainText(
-      "Still writing during a connection failure.",
-    );
+    await expect(editor).toContainText("Last edit before disconnect.");
   });
 
   test("page navigation drains body and title edits queued during a real save", async ({
@@ -462,14 +420,17 @@ test.describe("document editor", () => {
       release = resolve;
     });
     let requests = 0;
-    await page.route("**/api/trpc/pages.saveTransactions**", async (route) => {
-      requests++;
-      if (requests === 1) {
-        started();
-        await proceed;
-      }
-      await route.continue();
-    });
+    await page.route(
+      "**/api/trpc/*pageCollaboration.commit**",
+      async (route) => {
+        requests++;
+        if (requests === 1) {
+          started();
+          await proceed;
+        }
+        await route.continue();
+      },
+    );
     await editor.fill(`First batch ${info.project.name}-document`);
     await saving;
     const body = `Writing added while the first save is pending ${info.project.name}-document`;
@@ -494,16 +455,17 @@ test.describe("document editor", () => {
     await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   });
 
-  test("offline page drafts remain downloadable and protect navigation until reconnected", async ({
+  test("offline writing survives reconnect and protects navigation until saved", async ({
     page,
     context,
   }, info) => {
     await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
     await expect(editor).toBeVisible();
-    await context.setOffline(true);
-    const writing = `Writing while completely offline ${info.project.name}-document`;
+    const writing = `Writing before disconnection ${info.project.name}-document`;
     await editor.fill(writing);
+    await context.setOffline(true);
+    await expect(editor).toHaveAttribute("contenteditable", "false");
     await expect(page.locator("[data-save-notice]")).toContainText("Offline");
     const unloadPrevented = () =>
       page.evaluate(() => {
@@ -512,26 +474,70 @@ test.describe("document editor", () => {
         return event.defaultPrevented;
       });
     expect(await unloadPrevented()).toBe(true);
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("button", { exact: true, name: "Retry save" }),
-    ).toHaveCount(0);
-    const downloaded = page.waitForEvent("download");
-    await dialog
-      .getByRole("button", { exact: true, name: "Download full draft" })
-      .click();
-    const download = await downloaded;
-    const path = info.outputPath("offline-draft.json");
-    await download.saveAs(path);
-    const backup = JSON.parse(await readFile(path as string, "utf8"));
-    expect(JSON.stringify(backup.blocks)).toContain(writing);
+    await expect(editor).toContainText(writing);
     await context.setOffline(false);
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(await unloadPrevented()).toBe(false);
     await page.reload();
     await expect(editor).toContainText(writing);
   });
+});
+
+test("returning to a journal row shows its cached text while merging offscreen edits", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/journal");
+  await selectJournalView(page, "Timeline");
+  const today = page.locator('[data-item-index="0"]');
+  const editor = today.locator(".better-editor-tiptap").first();
+  const initial = `Before scrolling ${crypto.randomUUID()}`;
+  const remote = `Updated in another tab ${crypto.randomUUID()}`;
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await editor.fill(initial);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  const path = await today
+    .getByRole("link", { exact: true, name: "Today" })
+    .getAttribute("href");
+  if (!path) throw new Error("Missing journal entry link");
+  const scroller = page
+    .locator("div.overflow-auto")
+    .filter({ has: page.locator("[data-viewport-type]") });
+  await scroller.evaluate((element) => {
+    element.scrollTop = 3500;
+  });
+  await expect(today).toHaveCount(0);
+
+  const peer = await context.newPage();
+  try {
+    await peer.goto(path);
+    const other = peer.getByRole("textbox", { name: "Document editor" });
+    await expect(other).toHaveText(initial);
+    await expect(other).toHaveAttribute("contenteditable", "true");
+    await other.fill(remote);
+    await expect(peer.locator("[data-save-status]")).toContainText("Saved");
+  } finally {
+    await peer.close();
+  }
+
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/trpc/*journalCollaboration.sync*", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  try {
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await expect(editor).toHaveText(initial);
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(editor).toHaveText(remote);
+  await expect(editor).toHaveAttribute("contenteditable", "true");
 });

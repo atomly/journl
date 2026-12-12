@@ -63,7 +63,10 @@ function setup(current: typeof metadata | undefined = metadata) {
   const tx = {
     execute,
     insert,
-    query: { JournalEntry: { findFirst: read } },
+    query: {
+      JournalCollaboration: { findFirst: async () => undefined },
+      JournalEntry: { findFirst: read },
+    },
     update,
   };
   const db = {

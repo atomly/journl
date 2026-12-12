@@ -1,3 +1,5 @@
+import { separateCollaborationUndo } from "@acme/better-editor/engine/collaboration";
+import { createEditorId } from "@acme/better-editor/engine/id";
 import {
   applyDocumentOperations,
   type DocumentOperation,
@@ -11,7 +13,11 @@ import {
   captureDocumentEditTarget,
   type DocumentEditTarget,
 } from "./document-edit-target";
-import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
+import {
+  fadeAIChanges,
+  InlineDocumentDraft,
+  installWritingLock,
+} from "./inline-document-draft";
 
 type Instruction = Pick<
   DocumentWriterRequest,
@@ -37,6 +43,19 @@ export type EditTransport = (
   request: DocumentWriterRequest,
   signal: AbortSignal,
 ) => Promise<ReadableStream<UIMessageChunk>>;
+type Receipt = { revision: number; changed: boolean };
+export type CollaborativeEditSession = {
+  sessionId?: string;
+  protocol: number;
+  prepare: (runId: string) => Promise<number>;
+  recover: (id: string) => Promise<Receipt | null>;
+  committed: (id: string, receipt: Receipt) => void;
+};
+const committedSchema = z.object({
+  changed: z.boolean(),
+  revision: z.number(),
+  status: z.literal("committed"),
+});
 const operationsSchema = z.array(zDocumentWriterOperation);
 const finalSchema = z.object({
   operations: operationsSchema,
@@ -75,7 +94,9 @@ export class DocumentEditSession {
     readonly editor: Editor,
     readonly id: DocumentWriterRequest["targetEditor"],
     private stream: EditTransport = transport,
+    private collaboration?: CollaborativeEditSession,
   ) {
+    installWritingLock(editor);
     editor.on("transaction", this.onTransaction);
     editor.on("destroy", this.destroy);
   }
@@ -110,10 +131,15 @@ export class DocumentEditSession {
   }: {
     transaction: import("@tiptap/pm/state").Transaction;
   }) => {
-    if (this.applying || !this.target) return;
+    if (
+      this.applying ||
+      !this.target ||
+      (this.collaboration && this.target.kind === "document" && this.controller)
+    )
+      return;
     const valid = this.target.map(transaction);
     if (
-      (!valid || (!this.draft && !this.editor.isEditable)) &&
+      (!valid || !this.editor.options.editable) &&
       ["prepared", "generating"].includes(this.snapshot.status)
     ) {
       this.controller?.abort({
@@ -156,12 +182,13 @@ export class DocumentEditSession {
         );
   }
   cancel = () => {
-    this.controller?.abort({
-      message: "AI edit cancelled. Your writing was kept.",
-      status: "cancelled",
-    });
+    const message =
+      this.collaboration && this.target?.kind === "document"
+        ? "Stopped waiting for the agent. Check the saved document for the result."
+        : "AI edit cancelled. Your writing was kept.";
+    this.controller?.abort({ message, status: "cancelled" });
     this.closeDraft();
-    this.publish("cancelled", "AI edit cancelled. Your writing was kept.");
+    this.publish("cancelled", message);
   };
   async run(
     instruction: Instruction,
@@ -196,6 +223,8 @@ export class DocumentEditSession {
       }
     }
     const target = this.target;
+    if (this.collaboration && target.kind === "document")
+      return await this.runCollaborative(instruction, this.collaboration);
     const controller = new AbortController();
     this.controller = controller;
     let reader: ReadableStreamDefaultReader<UIMessageChunk> | undefined;
@@ -360,8 +389,10 @@ export class DocumentEditSession {
       this.closeDraft();
       this.applying = true;
       try {
+        separateCollaborationUndo(this.editor.state);
         if (!target.apply(proposed))
           throw new Error("The target changed. Retry using your latest text.");
+        separateCollaborationUndo(this.editor.state);
         if (visibleDraft) fadeAIChanges(this.editor, visibleDraft);
       } finally {
         this.applying = false;
@@ -395,6 +426,89 @@ export class DocumentEditSession {
       return controller.signal.reason as { status: Status; message: string };
     return { message: this.snapshot.message, status: this.snapshot.status };
   }
+  private async runCollaborative(
+    instruction: Instruction,
+    collaboration: CollaborativeEditSession,
+  ): Promise<{ status: Status; message: string }> {
+    const controller = new AbortController();
+    this.controller = controller;
+    const runId = createEditorId();
+    let reader: ReadableStreamDefaultReader<UIMessageChunk> | undefined;
+    let attempted = false;
+    const accept = (receipt: Receipt) => {
+      collaboration.committed(runId, receipt);
+      this.target = undefined;
+      this.publish(
+        receipt.changed ? "applied" : "unchanged",
+        receipt.changed
+          ? this.id.startsWith("page:")
+            ? "AI edit saved. Use Undo agent edit on this page to revert it."
+            : "AI edit saved."
+          : "No changes were made.",
+      );
+      return {
+        message: receipt.changed ? "AI edit saved." : "No changes were made.",
+        status: receipt.changed ? ("applied" as const) : ("unchanged" as const),
+      };
+    };
+    this.publish("generating", "AI is writing from the saved document.");
+    try {
+      const revision = await collaboration.prepare(runId);
+      controller.signal.throwIfAborted();
+      attempted = true;
+      reader = (
+        await this.stream(
+          {
+            ...instruction,
+            blocks: [],
+            collaboration: {
+              protocol: collaboration.protocol,
+              revision,
+              runId,
+              sessionId: collaboration.sessionId,
+            },
+            scope: "document",
+            targetEditor: this.id,
+          },
+          controller.signal,
+        )
+      ).getReader();
+      const cancelRead = () => {
+        void reader?.cancel().catch(() => {});
+      };
+      controller.signal.addEventListener("abort", cancelRead, { once: true });
+      controller.signal.throwIfAborted();
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value.type === "error") throw new Error(value.errorText);
+        if (value.type === "abort") break;
+        if (value.type === "data-document-edit") {
+          const receipt = committedSchema.safeParse(value.data);
+          if (receipt.success) return accept(receipt.data);
+        }
+      }
+      throw new Error("The connection closed before the save was confirmed.");
+    } catch (error) {
+      if (attempted) {
+        const receipt = await collaboration.recover(runId).catch(() => null);
+        if (receipt) return accept(receipt);
+      }
+      const status = controller.signal.aborted ? "cancelled" : "error";
+      const message = controller.signal.aborted
+        ? "Stopped waiting for the agent. Check the saved document for the result."
+        : error instanceof Error
+          ? error.message
+          : "Could not confirm the agent edit.";
+      this.publish(status, message);
+      return { message, status };
+    } finally {
+      await reader?.cancel().catch(() => {});
+      reader?.releaseLock();
+      if (this.controller === controller) this.controller = undefined;
+    }
+  }
+
   toggleFollowing = () => {
     if (this.snapshot.following) this.draft?.pauseFollowing();
     else this.draft?.follow();

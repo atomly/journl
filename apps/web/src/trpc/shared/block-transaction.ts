@@ -414,11 +414,14 @@ function validateReferenceProps(value: unknown) {
  * Callers must start a transaction before invoking this helper.
  */
 export async function saveTransactions(
-  ctx: TRPCContext,
+  ctx: Pick<TRPCContext, "db" | "session">,
   input: z.infer<typeof zBlockTransactions>,
+  options?: { collaboration?: true; documentOwner?: string },
 ) {
-  const userId = ctx.session?.user?.id;
-  if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const actorId = ctx.session?.user?.id;
+  if (!actorId) throw new TRPCError({ code: "UNAUTHORIZED" });
+  // The collaboration writer authorizes the actor and locks the page first.
+  const userId = options?.documentOwner ?? actorId;
 
   await lockExploreOwner(ctx.db, userId);
   const [source] = await ctx.db
@@ -437,6 +440,11 @@ export async function saveTransactions(
     .where(
       and(eq(Page.document_id, input.document_id), eq(Page.user_id, userId)),
     );
+  if (page?.collaboration_enabled && !options?.collaboration)
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "This page now uses collaboration. Your draft has been kept.",
+    });
   const [entry] = await ctx.db
     .select()
     .from(JournalEntry)

@@ -14,6 +14,7 @@ function item(id: string): TreeItem {
     kind: "page",
     node_id: id,
     page: {
+      collaboration_enabled: false,
       created_at: "2026-01-01",
       document_id: id,
       edge_id: id,

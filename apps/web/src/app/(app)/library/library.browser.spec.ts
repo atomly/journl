@@ -53,9 +53,7 @@ test("Library filters pages and shows their folder counts", async ({
       identity.getByText("Projects /", { exact: true }),
     ).toBeVisible();
   }
-  const save = header.getByRole("button", { name: "Save details" });
-  await expect(save).toBeVisible();
-  await expect(save).toHaveText("");
+  await expect(header.locator("[data-save-status]")).toContainText("Saved");
   await expect(
     header.getByRole("button", { name: "Search notes" }),
   ).toBeVisible();

@@ -7,7 +7,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@acme/ui/dialog";
 import {
   AlertCircleIcon,
@@ -19,7 +18,10 @@ import Link from "next/link";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DraftRecoveryCopy } from "./document-draft";
-import { useTrackedDrafts } from "./draft-activity-provider";
+import {
+  useSharedDraftStatuses,
+  useTrackedDrafts,
+} from "./draft-activity-provider";
 import {
   DraftRecoveryActions,
   downloadRichDraft,
@@ -118,6 +120,9 @@ function KeptCopy({
 /** Quiet header status; failures stay visible in a separate persistent notice. */
 export function SaveStatus() {
   const entries = useTrackedDrafts();
+  const shared = useSharedDraftStatuses().filter(
+    (entry) => entry.busy || entry.status !== "connecting",
+  );
   const viewportInset = useVisibleViewportInset();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -136,7 +141,13 @@ export function SaveStatus() {
   const errors = entries.filter(({ draft }) =>
     Boolean(draft.getSnapshot().error),
   );
-  const saving = entries.some(({ draft }) => draft.getSnapshot().isDirty);
+  const paused = shared.find(
+    (entry) =>
+      entry.busy && ["offline", "conflict", "reload"].includes(entry.status),
+  );
+  const saving =
+    entries.some(({ draft }) => draft.getSnapshot().isDirty) ||
+    shared.some((entry) => entry.busy);
   const offlinePending = !online && saving;
   const copies = entries.reduce(
     (count, { draft }) => count + draft.getSnapshot().recoveryCopies.length,
@@ -148,16 +159,20 @@ export function SaveStatus() {
       ? errors.length === 1
         ? "Couldn’t save"
         : `${errors.length} drafts couldn’t save`
-      : saving
-        ? "Saving…"
-        : copies
-          ? `${copies} kept ${copies === 1 ? "draft" : "drafts"} in this tab`
-          : entries.length
-            ? "Saved"
-            : "Autosave on";
+      : paused
+        ? "Collaboration paused"
+        : saving
+          ? "Saving…"
+          : copies
+            ? `${copies} kept ${copies === 1 ? "draft" : "drafts"} in this tab`
+            : entries.length || shared.length
+              ? "Saved"
+              : "Autosave on";
   const visibleEntries = entries.filter(({ draft }) => {
     const snapshot = draft.getSnapshot();
-    return snapshot.error || snapshot.isDirty || snapshot.recoveryCopies.length;
+    return (
+      snapshot.error || snapshot.isSaving || snapshot.recoveryCopies.length
+    );
   });
 
   return (
@@ -170,53 +185,41 @@ export function SaveStatus() {
       >
         {status}
       </span>
+      <span
+        className="inline-flex size-8 items-center justify-center"
+        title={status}
+      >
+        {!online ? (
+          <CloudOffIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        ) : errors.length || paused ? (
+          <AlertCircleIcon
+            aria-hidden="true"
+            className="size-4 text-destructive"
+          />
+        ) : saving ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
+        ) : (
+          <CloudCheckIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        )}
+      </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Save details"
-              title={status}
-            />
-          }
-        >
-          {!online ? (
-            <CloudOffIcon
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-          ) : errors.length ? (
-            <AlertCircleIcon
-              aria-hidden="true"
-              className="size-4 text-destructive"
-            />
-          ) : saving ? (
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="size-4 animate-spin motion-reduce:animate-none"
-            />
-          ) : (
-            <CloudCheckIcon
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-          )}
-        </DialogTrigger>
         <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto sm:max-w-xl">
           <DialogHeader className="pr-8">
-            <DialogTitle>Draft recovery</DialogTitle>
+            <DialogTitle>Unsaved changes</DialogTitle>
             <DialogDescription>
-              Drafts stay in this tab. Download before refreshing or closing.
+              Resolve a save error or review a copy kept in this tab.
             </DialogDescription>
           </DialogHeader>
-          {!visibleEntries.length && (
-            <p>
-              {saving
-                ? "Your changes are being saved."
-                : "All changes are saved."}
-            </p>
-          )}
+          {!visibleEntries.length && <p>All changes are saved.</p>}
           {visibleEntries.map(({ key, label, href, draft }) => {
             const snapshot = draft.getSnapshot();
             return (
@@ -270,7 +273,7 @@ export function SaveStatus() {
         </DialogContent>
       </Dialog>
       {mounted &&
-        (errors.length > 0 || copies > 0 || offlinePending) &&
+        (errors.length > 0 || copies > 0 || offlinePending || paused) &&
         createPortal(
           <div
             data-save-notice
@@ -287,14 +290,20 @@ export function SaveStatus() {
               {offlinePending
                 ? "Offline · Changes kept in this tab"
                 : errors.length
-                  ? errors.length === 1
-                    ? "Changes aren’t saved"
-                    : `${errors.length} drafts aren’t saved`
-                  : "Draft kept in this tab"}
+                  ? "Changes aren’t saved"
+                  : copies
+                    ? "Copy kept in this tab"
+                    : "Unsaved changes in this tab."}
             </p>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              Review drafts
-            </Button>
+            {errors.length || copies ? (
+              <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Review changes
+              </Button>
+            ) : paused && !offlinePending ? (
+              <Link className="shrink-0 text-sm underline" href={paused.href}>
+                Open document
+              </Link>
+            ) : null}
           </div>,
           document.body,
         )}

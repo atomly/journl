@@ -1,11 +1,9 @@
-import type { JournalEntryDraft } from "~/app/(app)/journal/_components/journal-entry-draft";
 import { DraftActivity } from "./draft-activity";
 import type { PageDraft } from "./page-drafts-provider";
 
 export type DraftSession = {
   owner: string;
   pages: Map<string, PageDraft>;
-  journals: Map<string, JournalEntryDraft>;
   activity: DraftActivity;
 };
 
@@ -19,7 +17,6 @@ export class DraftSessions {
     if (!session) {
       session = {
         activity: new DraftActivity(),
-        journals: new Map(),
         owner,
         pages: new Map(),
       };
@@ -42,10 +39,11 @@ export class DraftSessions {
   };
   hasUnsavedChanges = () =>
     Boolean(
-      this.active?.activity.getSnapshot().some(({ draft }) => {
-        const snapshot = draft.getSnapshot();
-        return snapshot.isDirty || snapshot.recoveryCopies.length;
-      }),
+      this.active?.activity.getSharedSnapshot().some((entry) => entry.busy) ||
+        this.active?.activity.getSnapshot().some(({ draft }) => {
+          const snapshot = draft.getSnapshot();
+          return snapshot.isDirty || snapshot.recoveryCopies.length;
+        }),
     );
   resume = () => {
     for (const { draft } of this.active?.activity.getSnapshot() ?? []) {

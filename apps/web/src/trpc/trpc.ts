@@ -33,17 +33,20 @@ export type TRPCContext = {
   db: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
   session: Awaited<ReturnType<Auth["api"]["getSession"]>>;
   headers: Headers;
+  afterResponse?: (task: () => Promise<void>) => void;
 };
 
 export const createTRPCContext = async (opts: {
   headers: Headers;
   auth: Auth;
+  afterResponse?: TRPCContext["afterResponse"];
 }): Promise<TRPCContext> => {
   const authApi = opts.auth.api;
   const session = await authApi.getSession({
     headers: opts.headers,
   });
   return {
+    afterResponse: opts.afterResponse,
     authApi,
     db,
     headers: opts.headers,

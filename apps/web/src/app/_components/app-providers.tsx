@@ -2,7 +2,6 @@
 
 import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
-import { JournalDraftsProvider } from "~/app/(app)/journal/_components/journal-drafts-provider";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
 import { DraftActivityProvider } from "~/components/editor/draft-activity-provider";
 import { DraftOwnerProvider } from "~/components/editor/draft-sessions-provider";
@@ -42,11 +41,9 @@ export function AppProviders({
                   >
                     <DraftActivityProvider>
                       <PageDraftsProvider>
-                        <JournalDraftsProvider>
-                          <ChatPresentationProvider>
-                            {children}
-                          </ChatPresentationProvider>
-                        </JournalDraftsProvider>
+                        <ChatPresentationProvider>
+                          {children}
+                        </ChatPresentationProvider>
                       </PageDraftsProvider>
                     </DraftActivityProvider>
                   </JournlChatProvider>

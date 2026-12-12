@@ -31,7 +31,7 @@ import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 import type { DocumentBlock } from "@acme/document";
 import type { ReferenceClient } from "@acme/references";
 import { useIsMobile } from "@acme/ui/use-mobile";
-import type { Editor } from "@tiptap/core";
+import type { AnyExtension, Editor } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
 import { useContext, useMemo } from "react";
@@ -50,6 +50,7 @@ const codePresentation = createCodeBlockPresentation({
 type DocumentEditorProps = {
   initialBlocks: readonly DocumentBlock[] | undefined;
   onCommit?: EditorCommit;
+  extensions?: readonly AnyExtension[];
   className?: string;
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
@@ -72,6 +73,7 @@ export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
 function EditorView({
   initialBlocks,
   onCommit,
+  extensions: extraExtensions,
   className,
   children,
   afterContent,
@@ -99,8 +101,9 @@ function EditorView({
         .filter((extension) => extension.name === "codeBlock")
         .map((extension) => extension.extend(codePresentation)),
       referenceViews.extension,
+      ...(extraExtensions ?? []),
     ],
-    [referenceViews.extension],
+    [extraExtensions, referenceViews.extension],
   );
   const { editor, error, host } = useBetterEditor({
     editable,

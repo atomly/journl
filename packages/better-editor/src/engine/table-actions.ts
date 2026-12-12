@@ -1,4 +1,3 @@
-import { closeHistory } from "@tiptap/pm/history";
 import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
@@ -18,6 +17,7 @@ import {
 } from "@tiptap/pm/tables";
 import { selectedBlock } from "./commands";
 import { blockAt } from "./identity";
+import { closeEditorHistory } from "./metadata";
 import { TABLE_DEFAULT_COLUMN_WIDTH, TABLE_MIN_COLUMN_WIDTH } from "./tables";
 
 export type TableAxis = "row" | "column";
@@ -269,6 +269,6 @@ export function applyTableEdit(
     tr.before !== editor.state.doc
   )
     return;
-  editor.view.dispatch(closeHistory(tr));
-  editor.view.dispatch(closeHistory(editor.state.tr));
+  editor.view.dispatch(closeEditorHistory(tr));
+  editor.view.dispatch(closeEditorHistory(editor.state.tr));
 }

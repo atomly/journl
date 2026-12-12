@@ -12,6 +12,7 @@ import {
 import {
   Document,
   DocumentEmbedding,
+  JournalCollaboration,
   JournalEntry,
   Page,
   TreeNode,
@@ -30,6 +31,7 @@ import {
   saveTransactions,
   zBlockTransactions,
 } from "../shared/block-transaction";
+import { pageRevisionChannel } from "../shared/page-revisions";
 import { protectedProcedure, usageGuard } from "../trpc";
 import { readJournalContent } from "./journal-content";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
@@ -188,6 +190,19 @@ export const journalRouter = {
             code: "INTERNAL_SERVER_ERROR",
             message: "Failed to update journal",
           });
+        const [retired] = await tx
+          .delete(JournalCollaboration)
+          .where(
+            and(
+              eq(JournalCollaboration.user_id, owner),
+              eq(JournalCollaboration.date, input.date),
+            ),
+          )
+          .returning({ id: JournalCollaboration.id });
+        if (retired)
+          await tx.execute(
+            sql`select pg_notify(${pageRevisionChannel},${"journal:" + retired.id})`,
+          );
         return { entry: { ...entry, blocks: [reference] }, page };
       });
       await dispatchExploreRefresh(owner);
@@ -488,6 +503,20 @@ export const journalRouter = {
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtext(${ctx.session.user.id}), hashtext(${input.date}))`,
           );
+          if (
+            await tx.query.JournalCollaboration.findFirst({
+              columns: { id: true },
+              where: and(
+                eq(JournalCollaboration.user_id, ctx.session.user.id),
+                eq(JournalCollaboration.date, input.date),
+              ),
+            })
+          )
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "This journal entry now uses collaboration. Reopen it before saving.",
+            });
           const current = await tx.query.JournalEntry.findFirst({
             where: and(
               eq(JournalEntry.user_id, ctx.session.user.id),

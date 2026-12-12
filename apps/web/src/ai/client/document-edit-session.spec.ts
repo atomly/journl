@@ -25,7 +25,9 @@ const update = (content: string): DocumentOperation => ({
   id: "a",
   type: "update",
 });
-function fixture() {
+function fixture(
+  collaboration?: ConstructorParameters<typeof DocumentEditSession>[3],
+) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
     element: document.createElement("div"),
@@ -47,6 +49,7 @@ function fixture() {
     editor,
     "page:00000000-0000-4000-8000-000000000001",
     transport,
+    collaboration,
   );
   disposables.push(() => editor.destroy());
   const select = (start = 7, end = 13) =>
@@ -466,7 +469,7 @@ test("unsupported prepared selection cannot become a whole-document write", asyn
 
 test("failed draft initialization restores the source and leaves no draft host", async () => {
   const f = fixture();
-  vi.spyOn(f.editor, "registerPlugin").mockImplementationOnce(() => {
+  vi.spyOn(f.editor, "setEditable").mockImplementationOnce(() => {
     throw new Error("Cannot mount draft");
   });
   expect(await f.session.run(instruction)).toMatchObject({ status: "error" });
@@ -475,5 +478,63 @@ test("failed draft initialization restores the source and leaves no draft host",
   expect(
     f.editor.view.dom.parentElement?.querySelector("[data-ai-inline-draft]"),
   ).toBeNull();
+  expect(f.onCommit).not.toHaveBeenCalled();
+});
+
+test("a collaborative run uses the saved revision and never applies operations in the browser", async () => {
+  const committed = vi.fn();
+  const f = fixture({
+    committed,
+    prepare: async () => 5,
+    protocol: 1,
+    recover: async () => null,
+  });
+  f.session.prepare();
+  const run = f.session.run(instruction);
+  await vi.waitFor(() => expect(f.transport).toHaveBeenCalled());
+  expect(f.transport.mock.calls[0]?.[0]).toMatchObject({
+    blocks: [],
+    collaboration: { protocol: 1, revision: 5, runId: expect.any(String) },
+  });
+  f.stream().write({
+    data: {
+      operations: [update("Do not apply locally")],
+      status: "generating",
+    },
+    type: "data-document-edit",
+  });
+  f.stream().write({
+    data: { changed: true, revision: 6, status: "committed" },
+    type: "data-document-edit",
+  });
+  f.stream().close();
+  expect(await run).toMatchObject({ status: "applied" });
+  expect(committed).toHaveBeenCalledWith(expect.any(String), {
+    changed: true,
+    revision: 6,
+    status: "committed",
+  });
+  expect(f.text()).toBe("Before target afterUnrelated");
+  expect(f.onCommit).not.toHaveBeenCalled();
+});
+
+test("a collaborative run recovers a committed receipt after the response is lost", async () => {
+  const committed = vi.fn();
+  const recover = vi.fn(async () => ({ changed: true, revision: 6 }));
+  const f = fixture({
+    committed,
+    prepare: async () => 5,
+    protocol: 1,
+    recover,
+  });
+  const result = f.session.run(instruction);
+  await vi.waitFor(() => expect(f.transport).toHaveBeenCalledOnce());
+  f.stream().close();
+  expect(await result).toMatchObject({ status: "applied" });
+  expect(recover).toHaveBeenCalledOnce();
+  expect(committed).toHaveBeenCalledWith(expect.any(String), {
+    changed: true,
+    revision: 6,
+  });
   expect(f.onCommit).not.toHaveBeenCalled();
 });

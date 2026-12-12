@@ -35,6 +35,7 @@ import {
   saveTransactions,
   zBlockTransactions,
 } from "../shared/block-transaction";
+import { editablePage } from "../shared/page-access";
 import { protectedProcedure, usageGuard } from "../trpc";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
@@ -389,10 +390,7 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: and(
-          eq(Page.id, input.id),
-          eq(Page.user_id, ctx.session.user.id),
-        ),
+        where: editablePage(input.id, ctx.session.user.id),
         with: {
           block_edges: true,
           block_nodes: true,
@@ -568,6 +566,7 @@ export const pagesRouter = {
     .input(
       z.object({
         expected_updated_at: z.string(),
+        expectedTitle: z.string().optional(),
         id: z.uuid(),
         title: z.string().max(255),
       }),
@@ -584,7 +583,11 @@ export const pagesRouter = {
           .for("update");
         if (!current)
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
-        if (current.updated_at !== input.expected_updated_at)
+        if (
+          current.collaboration_enabled && input.expectedTitle !== undefined
+            ? current.title !== input.expectedTitle
+            : current.updated_at !== input.expected_updated_at
+        )
           throw new TRPCError({
             code: "CONFLICT",
             message: "This page changed elsewhere. Your title has been kept.",

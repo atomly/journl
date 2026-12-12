@@ -16,6 +16,7 @@ async function entriesView(page: Page) {
 
 // Virtualized rows may unmount as soon as they leave a narrow viewport. Visit
 // each assertion target instead of assuming previously loaded rows stay in DOM.
+// The viewport assertion already waits for rendering, so keep retries short.
 async function scrollToOlder(scroller: Locator, target: Locator) {
   await expect(async () => {
     if (await target.count())
@@ -25,7 +26,7 @@ async function scrollToOlder(scroller: Locator, target: Locator) {
         element.scrollTop += Math.max(1, element.clientHeight * 0.5);
       });
     await expect(target).toBeInViewport({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ intervals: [100], timeout: 30_000 });
 }
 
 test("Entries scrolls past an unreadable stored document to healthy older writing", async ({
@@ -112,11 +113,15 @@ test("scrolling entries replaces the documents on one live stream", async ({
 }) => {
   await page.addInitScript(() => {
     const streams = new Set<EventSource>();
+    let peak = 0;
     const NativeSource = window.EventSource;
     window.EventSource = class extends NativeSource {
       constructor(url: string | URL, options?: EventSourceInit) {
         super(url, options);
-        if (this.url.includes("/api/collaboration/events?")) streams.add(this);
+        if (this.url.includes("/api/collaboration/events?")) {
+          streams.add(this);
+          peak = Math.max(peak, streams.size);
+        }
       }
       override close() {
         streams.delete(this);
@@ -124,37 +129,44 @@ test("scrolling entries replaces the documents on one live stream", async ({
       }
     };
     Object.assign(window, {
-      journalStreamIds: () =>
-        [...streams]
-          .filter((s) => s.readyState === EventSource.OPEN)
-          .map((s) => new URL(s.url).searchParams.getAll("page")),
+      journalStream: () => {
+        const open = [...streams].find(
+          (s) => s.readyState === EventSource.OPEN,
+        );
+        return {
+          ids: open ? new URL(open.url).searchParams.getAll("page") : [],
+          peak,
+        };
+      },
     });
   });
   const current = () =>
-    page.evaluate(
-      () =>
-        (
-          window as Window & { journalStreamIds?(): string[][] }
-        ).journalStreamIds?.() ?? [],
+    page.evaluate(() =>
+      (
+        window as typeof window & {
+          journalStream(): { ids: string[]; peak: number };
+        }
+      ).journalStream(),
     );
   const scroller = await entriesView(page);
+  // Virtualization can replace the stream between two browser evaluations.
+  // Keep the IDs from the same observation that satisfied the assertion.
+  let first: string[] = [];
   await expect
-    .poll(async () => (await current())[0]?.length ?? 0)
+    .poll(async () => {
+      first = (await current()).ids;
+      return first.length;
+    })
     .toBeGreaterThan(1);
-  const first = await current();
-  expect(first).toHaveLength(1);
   await scrollToOlder(
     scroller,
     page.getByText("Pagination entry 12", { exact: true }),
   );
   await expect
     .poll(async () => {
-      const ids = await current();
-      return (
-        ids.length === 1 &&
-        ids[0]?.length &&
-        first[0]?.every((id) => !ids[0]?.includes(id))
-      );
+      const { ids } = await current();
+      return ids.length > 0 && first.every((id) => !ids.includes(id));
     })
     .toBe(true);
+  expect((await current()).peak).toBe(1);
 });

@@ -21,7 +21,7 @@ export default async function Page({
       <DynamicCollaborativePage
         key={id}
         page={page}
-        canManageAccess={session?.user.id === page.user_id}
+        isOwner={session?.user.id === page.user_id}
         scriptedAgentEnabled={env.NODE_ENV !== "production"}
       />
     </PageShell>

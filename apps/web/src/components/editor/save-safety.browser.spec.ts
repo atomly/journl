@@ -37,9 +37,7 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText(
       /Collaboration paused|Couldn’t save/,
     );
-    await expect(
-      page.getByRole("button", { name: "Review drafts" }),
-    ).toBeVisible();
+    await expect(page.locator("[data-save-notice]")).toBeVisible();
     await page.goBack();
     await expect(editor).toContainText("Page draft kept");
     await expect(title).toHaveValue(draftTitle);
@@ -53,7 +51,7 @@ test.describe("document editor", () => {
     )
       await page.keyboard.press("Escape");
     await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
+      .getByRole("button", { exact: true, name: "Review changes" })
       .click();
     const retry = page.getByRole("button", { exact: true, name: "Retry save" });
     await expect(retry).toBeVisible();
@@ -158,7 +156,7 @@ test.describe("document editor", () => {
         "Couldn’t save",
       );
       await page
-        .getByRole("button", { exact: true, name: "Review drafts" })
+        .getByRole("button", { exact: true, name: "Review changes" })
         .click();
       await expect(page.getByRole("dialog")).toContainText(
         "newer version was saved elsewhere",
@@ -218,20 +216,11 @@ test.describe("document editor", () => {
       element.scrollTop = 3500;
     });
     await expect(today).toHaveCount(0);
-    // Keep commits blocked while reviewing the draft. A successful background
-    // retry dismisses the notice and removes its button.
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    const recovery = page.getByRole("dialog", { name: "Draft recovery" });
     await expect(
-      recovery
-        .locator("section")
-        .filter({ hasText: "Editing paused" })
+      page
+        .locator("[data-save-notice]")
         .getByRole("link", { name: "Open document" }),
     ).toHaveAttribute("href", entryPath);
-    await page.keyboard.press("Escape");
-    await expect(recovery).toBeHidden();
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
@@ -464,7 +453,7 @@ test.describe("document editor", () => {
     await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   });
 
-  test("offline page drafts remain downloadable and protect navigation until reconnected", async ({
+  test("offline writing survives reconnect and protects navigation until saved", async ({
     page,
     context,
   }, info) => {
@@ -483,19 +472,68 @@ test.describe("document editor", () => {
         return event.defaultPrevented;
       });
     expect(await unloadPrevented()).toBe(true);
-    const downloaded = page.waitForEvent("download");
-    await page
-      .getByRole("button", { exact: true, name: "Download draft" })
-      .click();
-    const download = await downloaded;
-    const path = info.outputPath("offline-draft.json");
-    await download.saveAs(path);
-    const backup = JSON.parse(await readFile(path as string, "utf8"));
-    expect(JSON.stringify(backup)).toContain(writing);
+    await expect(editor).toContainText(writing);
     await context.setOffline(false);
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(await unloadPrevented()).toBe(false);
     await page.reload();
     await expect(editor).toContainText(writing);
   });
+});
+
+test("returning to a journal row shows its cached text while merging offscreen edits", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/journal");
+  await selectJournalView(page, "Timeline");
+  const today = page.locator('[data-item-index="0"]');
+  const editor = today.locator(".better-editor-tiptap").first();
+  const initial = `Before scrolling ${crypto.randomUUID()}`;
+  const remote = `Updated in another tab ${crypto.randomUUID()}`;
+  await editor.fill(initial);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  const path = await today
+    .getByRole("link", { exact: true, name: "Today" })
+    .getAttribute("href");
+  if (!path) throw new Error("Missing journal entry link");
+  const scroller = page
+    .locator("div.overflow-auto")
+    .filter({ has: page.locator("[data-viewport-type]") });
+  await scroller.evaluate((element) => {
+    element.scrollTop = 3500;
+  });
+  await expect(today).toHaveCount(0);
+
+  const peer = await context.newPage();
+  try {
+    await peer.goto(path);
+    const other = peer.getByRole("textbox", { name: "Document editor" });
+    await expect(other).toHaveText(initial);
+    await other.fill(remote);
+    await expect(peer.locator("[data-save-status]")).toContainText("Saved");
+  } finally {
+    await peer.close();
+  }
+
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/trpc/*journalCollaboration.sync*", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  try {
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await expect(editor).toHaveText(initial);
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(editor).toHaveText(remote);
+  await expect(editor).toBeEditable();
 });

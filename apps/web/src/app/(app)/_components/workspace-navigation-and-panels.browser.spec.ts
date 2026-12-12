@@ -194,9 +194,9 @@ test("dirty page session and assistant draft survive panel changes", async ({
   await expect(message).toHaveValue("Retained assistant draft");
   expect(await node?.evaluate((element) => element.isConnected)).toBe(true);
   await expect(editor).toContainText("Unsaved shell session remains mounted");
-  await expect(
-    page.getByRole("button", { name: "Review drafts" }),
-  ).toBeVisible();
+  await expect(page.locator("[data-save-status]")).toContainText(
+    "Collaboration paused",
+  );
 });
 
 test("mobile assistant dismissal restores focus and retains draft and editor scroll", async ({

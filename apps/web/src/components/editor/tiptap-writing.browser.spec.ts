@@ -24,7 +24,7 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   await expect(
     page.getByRole("listbox", { name: "Block commands" }),
   ).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "Save details" }).focus();
+  await page.getByRole("button", { exact: true, name: "Search notes" }).focus();
   await expect(
     page.getByRole("listbox", { name: "Block commands" }),
   ).toBeHidden();

@@ -1,8 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 
 // tRPC can batch the sync with other reads, in either order.
 const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
+
+function setGuestAccess(page: Page, pageId: string, enabled: boolean) {
+  return page.request.post("/api/trpc/pageCollaboration.setEditor", {
+    data: {
+      json: { email: browserFixture.otherEmail, enabled, pageId, protocol: 1 },
+    },
+  });
+}
 
 test("a second tab catches up in place and receives a guarded agent edit", async ({
   page,
@@ -184,16 +192,6 @@ test("two different users converge after concurrent text and paragraph inserts",
       },
     } = await created.json();
     const path = `/pages/${id}`;
-    const access = {
-      email: browserFixture.otherEmail,
-      pageId: id,
-      protocol: 1,
-    };
-    const grant = (enabled: boolean) =>
-      page.request.post("/api/trpc/pageCollaboration.setEditor", {
-        data: { json: { ...access, enabled } },
-      });
-
     await page.goto(path);
     const owner = page.getByRole("textbox", { name: "Document editor" });
     await expect(owner).toBeEditable();
@@ -201,7 +199,7 @@ test("two different users converge after concurrent text and paragraph inserts",
       params: { input: JSON.stringify({ json: { id } }) },
     });
     expect((await unshared.json()).result.data.json).toBeNull();
-    const granted = await grant(true);
+    const granted = await setGuestAccess(page, id, true);
     expect(granted.ok(), await granted.text()).toBe(true);
     let guestBacklinkRequests = 0;
     guest.on("request", (request) => {
@@ -342,7 +340,7 @@ test("two different users converge after concurrent text and paragraph inserts",
     await expect(editors[0]).toHaveText(body);
     await expect(editors[1]).toHaveText(body);
     expect(guestBacklinkRequests).toBe(0);
-    expect((await grant(false)).ok()).toBe(true);
+    expect((await setGuestAccess(page, id, false)).ok()).toBe(true);
     await expect(
       guest.getByRole("status").filter({ hasText: "Editing paused" }),
     ).toBeVisible();
@@ -390,14 +388,11 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     const path = `/pages/${id}`;
 
     await page.goto(path);
-    await page.getByText("Manage edit access").click();
-    await page
-      .getByRole("textbox", { name: "Journl email" })
-      .fill(browserFixture.otherEmail);
-    await page.getByRole("button", { name: "Grant access" }).click();
     await expect(
-      page.getByText("Edit access granted.", { exact: false }),
-    ).toBeVisible();
+      page.getByRole("textbox", { name: "Document editor" }),
+    ).toBeEditable();
+    const granted = await setGuestAccess(page, id, true);
+    expect(granted.ok(), await granted.text()).toBe(true);
     await guest.goto(path);
 
     const ownerBody = page

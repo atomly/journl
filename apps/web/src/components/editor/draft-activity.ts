@@ -15,7 +15,6 @@ export type SharedDraftStatus = {
   href: string;
   id: string;
   status: "connecting" | "ready" | "offline" | "conflict" | "reload";
-  title: string;
 };
 
 /** One subscription per edited document, independent of editor/route mounts. */

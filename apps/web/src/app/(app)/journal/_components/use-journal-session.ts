@@ -8,7 +8,7 @@ import {
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
 import {
   decodeUpdate,
@@ -16,7 +16,7 @@ import {
   subscribeCollaborationEvents,
 } from "~/components/editor/collaboration-events";
 import { collaborationProtocol } from "~/components/editor/collaboration-protocol";
-import type { DraftActivity } from "~/components/editor/draft-activity";
+import type { DraftSession } from "~/components/editor/draft-sessions";
 import { useDraftSession } from "~/components/editor/draft-sessions-provider";
 import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
 import type { JournalListEntry } from "~/trpc";
@@ -35,14 +35,29 @@ type Session = ReturnType<typeof openCollaborationSession>;
 type JournalHandle = ReturnType<typeof attach>;
 const sessions = new Map<string, JournalHandle>();
 
+// A virtualized row keeps only its last acknowledged state, never a live
+// connection. Drop it with the signed-in scope or when newer rows evict it.
+type CachedEntry = {
+  sessionId: string;
+  documentId: string;
+  updatedAt: string | null;
+  draft: Pick<SessionDraft, "snapshot" | "revision">;
+};
+const recentEntries = new WeakMap<DraftSession, Map<string, CachedEntry>>();
+const maxCachedEntries = 32;
+const maxSnapshotBytes = 512 * 1024;
+
 function attach(
   api: Client,
   date: string,
   key: string,
-  activity: DraftActivity | undefined,
+  scope: DraftSession,
   saved: () => void,
   release: () => void,
 ) {
+  const { activity } = scope;
+  const recent = recentEntries.get(scope) ?? new Map<string, CachedEntry>();
+  recentEntries.set(scope, recent);
   let state = initial;
   let documentId: string | undefined;
   let session: Session | undefined;
@@ -63,20 +78,40 @@ function attach(
     for (const listener of listeners) listener(state);
   }
   function track() {
-    activity?.trackShared({
+    activity.trackShared({
       busy,
       href: `/journal/${date}`,
       id: key,
       status: state.status,
-      title: date,
     });
   }
   function closeIfIdle() {
     if (closed || listeners.size || busy) return;
     closed = true;
+    if (
+      session &&
+      state.doc &&
+      documentId &&
+      state.writer?.sessionId &&
+      (state.status === "ready" || state.status === "connecting")
+    ) {
+      const snapshot = state.doc.snapshot();
+      if (snapshot.byteLength <= maxSnapshotBytes) {
+        recent.set(date, {
+          documentId,
+          draft: { revision: session.revision, snapshot },
+          sessionId: state.writer.sessionId,
+          updatedAt: state.updatedAt,
+        });
+        if (recent.size > maxCachedEntries) {
+          const oldest = recent.keys().next().value;
+          if (oldest) recent.delete(oldest);
+        }
+      }
+    }
     clearTimeout(timer);
     session?.close();
-    activity?.releaseShared(key);
+    activity.releaseShared(key);
     release();
   }
   function timestamp(revision: number, updatedAt: string | null) {
@@ -86,15 +121,6 @@ function attach(
   }
   async function start() {
     try {
-      const {
-        documentId: id,
-        sessionId,
-        snapshot,
-      } = await api.journalCollaboration.open.mutate({ date });
-      if (closed) return;
-      documentId = id;
-      const input = { date, sessionId };
-
       let raw: string | null = null;
       try {
         raw = sessionStorage.getItem(key);
@@ -102,7 +128,15 @@ function attach(
         /* Keep drafts in the live session when storage is unavailable. */
       }
       rawDraft = raw;
-      let draft: SessionDraft | undefined;
+      const cached = raw ? undefined : recent.get(date);
+      recent.delete(date);
+      const opened =
+        cached ?? (await api.journalCollaboration.open.mutate({ date }));
+      if (closed) return;
+      documentId = opened.documentId;
+      const { sessionId } = opened;
+      const input = { date, sessionId };
+      let draft: SessionDraft | undefined = cached?.draft;
       if (raw) {
         try {
           const stored = JSON.parse(raw, (_key, value) =>
@@ -131,7 +165,10 @@ function attach(
       }
       // A restored draft may write before the first read. It must catch up
       // against the post-commit revision, not the state returned by open.
-      let baseline = draft || document.hidden ? undefined : snapshot;
+      let baseline =
+        !draft && !document.hidden && "snapshot" in opened
+          ? opened.snapshot
+          : undefined;
       session = openCollaborationSession({
         async catchUp({ revision, vector }) {
           const saved =
@@ -255,6 +292,8 @@ function attach(
         },
       });
       publish({
+        // Render before the vector sync finishes. Only ready sessions can edit.
+        ...(cached && { doc: session.document, updatedAt: cached.updatedAt }),
         writer: {
           committed: () => session?.refresh(),
           async prepare() {
@@ -360,7 +399,7 @@ export function useJournalSession(
   const handle = useRef<JournalHandle>(undefined);
   const created = useRef(onCreate);
   created.current = onCreate;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!scope) return;
     let session = sessions.get(key);
     if (!session) {
@@ -368,7 +407,7 @@ export function useJournalSession(
         api,
         date,
         key,
-        scope.activity,
+        scope,
         () => {
           invalidateDocumentReferences(cache, trpc);
           for (const queryKey of [

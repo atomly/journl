@@ -8,7 +8,6 @@ import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
 import { PageEditorDraftContext } from "~/components/editor/page-drafts-provider";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
-import { PageEditorAccess } from "./page-editor-access";
 import { PageSkeleton } from "./page-skeleton";
 import { PageTitleTextarea } from "./page-title-textarea";
 import {
@@ -78,11 +77,11 @@ function SharedEditor({
 }
 
 export function CollaborativePage({
-  canManageAccess,
+  isOwner,
   page,
   scriptedAgentEnabled,
 }: {
-  canManageAccess: boolean;
+  isOwner: boolean;
   page: Page;
   scriptedAgentEnabled: boolean;
 }) {
@@ -102,8 +101,13 @@ export function CollaborativePage({
   } = useCollaborativePage({ page });
   const { id: pageId, title } = page;
   if (!shared && status === "connecting") return <PageSkeleton />;
+  const canRecover =
+    status === "conflict" &&
+    (unreadableDraft !== undefined || (busy && shared));
   const statusText = {
-    conflict: "Editing paused. Your draft is available to download.",
+    conflict: canRecover
+      ? "Editing paused. Your draft is available to download."
+      : "Editing paused.",
     connecting: null,
     offline: "Offline. Edits are paused.",
     ready: null,
@@ -130,14 +134,14 @@ export function CollaborativePage({
         <SharedEditor
           key={generation}
           pageId={pageId}
-          backlinksDocumentId={canManageAccess ? page.document_id : undefined}
+          backlinksDocumentId={isOwner ? page.document_id : undefined}
           writer={writer}
           shared={shared}
           editable={status === "ready"}
         >
           <PageEditorDraftContext.Provider value={titleDraft}>
             <div data-editor-heading className="flex items-start gap-3">
-              {canManageAccess ? (
+              {isOwner ? (
                 <PageTitleTextarea
                   page={page}
                   className="min-w-0 flex-1 py-2"
@@ -145,48 +149,38 @@ export function CollaborativePage({
               ) : (
                 <h1 className="min-w-0 flex-1 py-2">{title || "Untitled"}</h1>
               )}
-              {canManageAccess && (
-                <ExploreNoteLink documentId={page.document_id} />
-              )}
+              {isOwner && <ExploreNoteLink documentId={page.document_id} />}
             </div>
           </PageEditorDraftContext.Provider>
         </SharedEditor>
       )}
-      {canManageAccess && shared && (
-        <div data-workspace-section>
-          <PageEditorAccess pageId={pageId} />
+      {(scriptedAgentEnabled || lastAgent || canRecover) && (
+        <div data-workspace-section className="flex flex-wrap gap-4">
+          {scriptedAgentEnabled && (
+            <button
+              type="button"
+              disabled={status !== "ready" || busy}
+              onClick={() => controls.current?.runAgent()}
+            >
+              Run scripted agent
+            </button>
+          )}
+          {lastAgent && (
+            <button
+              type="button"
+              disabled={status !== "ready" || busy}
+              onClick={() => controls.current?.runAgent(lastAgent)}
+            >
+              Undo agent edit
+            </button>
+          )}
+          {canRecover && (
+            <button type="button" onClick={reopen}>
+              Download draft and reopen saved version
+            </button>
+          )}
         </div>
       )}
-      <div data-workspace-section className="flex flex-wrap gap-4">
-        {scriptedAgentEnabled && (
-          <button
-            type="button"
-            disabled={status !== "ready" || busy}
-            onClick={() => controls.current?.runAgent()}
-          >
-            Run scripted agent
-          </button>
-        )}
-        {lastAgent && (
-          <button
-            type="button"
-            disabled={status !== "ready" || busy}
-            onClick={() => controls.current?.runAgent(lastAgent)}
-          >
-            Undo agent edit
-          </button>
-        )}
-        {shared && (
-          <button type="button" onClick={() => controls.current?.download()}>
-            Download draft
-          </button>
-        )}
-        {status === "conflict" && (shared || unreadableDraft) && (
-          <button type="button" onClick={reopen}>
-            Download draft and reopen saved version
-          </button>
-        )}
-      </div>
     </section>
   );
 }

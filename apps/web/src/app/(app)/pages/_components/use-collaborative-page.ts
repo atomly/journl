@@ -113,10 +113,9 @@ export function useCollaborativePage({ page }: { page: Page }) {
       href: `/pages/${pageId}`,
       id: pageId,
       status,
-      title,
     });
     return () => activity.releaseShared(pageId);
-  }, [activity, busy, pageId, status, title]);
+  }, [activity, busy, pageId, status]);
   const [generation, restart] = useState(0);
   const controls = useRef<{
     runAgent: (undo?: string) => void;
@@ -293,7 +292,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
             href: `/pages/${pageId}`,
             id: pageId,
             status: currentStatus,
-            title,
           });
           if (!next) {
             session.close();
@@ -346,7 +344,6 @@ export function useCollaborativePage({ page }: { page: Page }) {
               href: `/pages/${pageId}`,
               id: pageId,
               status: next,
-              title,
             });
           else setStatus(next);
         },

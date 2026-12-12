@@ -7,7 +7,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@acme/ui/dialog";
 import {
   AlertCircleIcon,
@@ -142,8 +141,9 @@ export function SaveStatus() {
   const errors = entries.filter(({ draft }) =>
     Boolean(draft.getSnapshot().error),
   );
-  const sharedPaused = shared.some((entry) =>
-    ["offline", "conflict", "reload"].includes(entry.status),
+  const paused = shared.find(
+    (entry) =>
+      entry.busy && ["offline", "conflict", "reload"].includes(entry.status),
   );
   const saving =
     entries.some(({ draft }) => draft.getSnapshot().isDirty) ||
@@ -159,7 +159,7 @@ export function SaveStatus() {
       ? errors.length === 1
         ? "Couldn’t save"
         : `${errors.length} drafts couldn’t save`
-      : sharedPaused
+      : paused
         ? "Collaboration paused"
         : saving
           ? "Saving…"
@@ -170,7 +170,9 @@ export function SaveStatus() {
               : "Autosave on";
   const visibleEntries = entries.filter(({ draft }) => {
     const snapshot = draft.getSnapshot();
-    return snapshot.error || snapshot.isDirty || snapshot.recoveryCopies.length;
+    return (
+      snapshot.error || snapshot.isSaving || snapshot.recoveryCopies.length
+    );
   });
 
   return (
@@ -183,72 +185,41 @@ export function SaveStatus() {
       >
         {status}
       </span>
+      <span
+        className="inline-flex size-8 items-center justify-center"
+        title={status}
+      >
+        {!online ? (
+          <CloudOffIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        ) : errors.length || paused ? (
+          <AlertCircleIcon
+            aria-hidden="true"
+            className="size-4 text-destructive"
+          />
+        ) : saving ? (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
+        ) : (
+          <CloudCheckIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        )}
+      </span>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Save details"
-              title={status}
-            />
-          }
-        >
-          {!online ? (
-            <CloudOffIcon
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-          ) : errors.length ? (
-            <AlertCircleIcon
-              aria-hidden="true"
-              className="size-4 text-destructive"
-            />
-          ) : saving ? (
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="size-4 animate-spin motion-reduce:animate-none"
-            />
-          ) : (
-            <CloudCheckIcon
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-          )}
-        </DialogTrigger>
         <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto sm:max-w-xl">
           <DialogHeader className="pr-8">
-            <DialogTitle>Draft recovery</DialogTitle>
+            <DialogTitle>Unsaved changes</DialogTitle>
             <DialogDescription>
-              Drafts stay in this tab. Download before refreshing or closing.
+              Resolve a save error or review a copy kept in this tab.
             </DialogDescription>
           </DialogHeader>
-          {!visibleEntries.length && !shared.length && (
-            <p>
-              {saving
-                ? "Your changes are being saved."
-                : "All changes are saved."}
-            </p>
-          )}
-          {shared.map((entry) => (
-            <section key={entry.id} className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-medium">{entry.title}</h3>
-              <p>
-                {entry.status === "ready" || entry.status === "connecting"
-                  ? entry.busy
-                    ? "Saving…"
-                    : "Saved"
-                  : "Editing paused. Open the page to recover your draft."}
-              </p>
-              <Link
-                className="underline underline-offset-4"
-                href={entry.href}
-                onClick={() => setOpen(false)}
-              >
-                Open document
-              </Link>
-            </section>
-          ))}
+          {!visibleEntries.length && <p>All changes are saved.</p>}
           {visibleEntries.map(({ key, label, href, draft }) => {
             const snapshot = draft.getSnapshot();
             return (
@@ -302,7 +273,7 @@ export function SaveStatus() {
         </DialogContent>
       </Dialog>
       {mounted &&
-        (errors.length > 0 || copies > 0 || offlinePending || sharedPaused) &&
+        (errors.length > 0 || copies > 0 || offlinePending || paused) &&
         createPortal(
           <div
             data-save-notice
@@ -318,17 +289,21 @@ export function SaveStatus() {
             >
               {offlinePending
                 ? "Offline · Changes kept in this tab"
-                : sharedPaused
-                  ? "Open the document to review your unsaved changes."
-                  : errors.length
-                    ? errors.length === 1
-                      ? "Changes aren’t saved"
-                      : `${errors.length} drafts aren’t saved`
-                    : "Draft kept in this tab"}
+                : errors.length
+                  ? "Changes aren’t saved"
+                  : copies
+                    ? "Copy kept in this tab"
+                    : "Unsaved changes in this tab."}
             </p>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              Review drafts
-            </Button>
+            {errors.length || copies ? (
+              <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Review changes
+              </Button>
+            ) : paused && !offlinePending ? (
+              <Link className="shrink-0 text-sm underline" href={paused.href}>
+                Open document
+              </Link>
+            ) : null}
           </div>,
           document.body,
         )}

@@ -119,7 +119,13 @@ export function JournalEntryHeader({
   const label = isToday && !forceDate ? "Today" : formattedDate;
 
   return (
-    <div className={cn("flex items-start gap-3", className)} {...rest}>
+    <div
+      className={cn(
+        "flex min-h-10 pointer-coarse:min-h-11 items-start gap-3",
+        className,
+      )}
+      {...rest}
+    >
       <h2 className="min-w-0 flex-1 font-bold text-3xl text-foreground md:text-4xl lg:text-5xl">
         {linkDate ? <Link href={`/journal/${date}`}>{label}</Link> : label}
       </h2>
@@ -174,6 +180,7 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
           initialBlocks={undefined}
           extensions={extensions}
           collaborativeWriter={live.writer}
+          showToolbar
           editable={live.status === "ready"}
           className={props.className}
         >

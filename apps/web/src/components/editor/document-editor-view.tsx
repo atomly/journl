@@ -57,6 +57,7 @@ type DocumentEditorProps = {
   references?: ReferenceClient;
   services?: DocumentEditorServices;
   editable?: boolean;
+  showToolbar?: boolean;
   resetKey?: string | number;
   onReady?: (editor: Editor) => void;
   slashMenu?: React.ReactNode;
@@ -78,6 +79,7 @@ function EditorView({
   children,
   afterContent,
   editable = Boolean(onCommit),
+  showToolbar = editable,
   resetKey,
   onReady,
   slashMenu,
@@ -125,7 +127,7 @@ function EditorView({
       onActionError={services?.onActionError}
       className={cn(
         "better-editor-editor-shell min-w-0",
-        editable && "flex flex-col",
+        showToolbar && "flex flex-col",
         className,
       )}
     >
@@ -134,12 +136,12 @@ function EditorView({
       <EditorContent
         ref={host}
         editor={editor}
-        className="better-editor-tiptap-host"
+        className="better-editor-tiptap-host min-h-32"
       />
       {afterContent}
-      {editable && (
-        <div className="journl-editor-toolbar-row">
-          {editor && !error && (
+      {showToolbar && (
+        <div className="journl-editor-toolbar-row" inert={!editable}>
+          {editor && !error && (mobile || editable) && (
             <DocumentToolbar
               services={services}
               editor={editor}

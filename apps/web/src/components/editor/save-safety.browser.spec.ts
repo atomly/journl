@@ -486,7 +486,7 @@ test.describe("document editor", () => {
 test("returning to a journal row shows its cached text while merging offscreen edits", async ({
   page,
   context,
-}) => {
+}, info) => {
   await page.goto("/journal");
   await selectJournalView(page, "Timeline");
   const today = page.locator('[data-item-index="0"]');
@@ -503,6 +503,9 @@ test("returning to a journal row shows its cached text while merging offscreen e
   const scroller = page
     .locator("div.overflow-auto")
     .filter({ has: page.locator("[data-viewport-type]") });
+  const rowHeight = await today.evaluate(
+    (row) => row.getBoundingClientRect().height,
+  );
   await scroller.evaluate((element) => {
     element.scrollTop = 3500;
   });
@@ -528,16 +531,32 @@ test("returning to a journal row shows its cached text while merging offscreen e
     await waiting;
     await route.continue();
   });
+  const headingOffset = () =>
+    today
+      .locator("[data-editor-heading]")
+      .evaluate((heading) => heading.getBoundingClientRect().top);
+  let pendingOffset: number;
   try {
+    // Approaching the entry should restore it before it reaches the screen.
+    await scroller.evaluate((element, height) => {
+      element.scrollTop = height + element.clientHeight / 2;
+    }, rowHeight);
+    await expect(editor).toHaveText(initial);
+    await expect(today).not.toBeInViewport();
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
     await expect(editor).toHaveText(initial);
     await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(editor).toBeInViewport();
     await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
+    if (info.project.name === "mobile-webkit")
+      await expect(today.locator('[role="toolbar"]')).toBeVisible();
+    pendingOffset = await headingOffset();
   } finally {
     resume();
   }
   await expect(editor).toHaveText(remote);
   await expect(editor).toHaveAttribute("contenteditable", "true");
+  expect(await headingOffset()).toBeCloseTo(pendingOffset, 0);
 });

@@ -5,7 +5,6 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import { useEffect, useMemo } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { useDebouncedCallback } from "use-debounce";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
@@ -183,7 +182,6 @@ function VirtualizedJournalList({
   onCreateAction,
   ...rest
 }: VirtualizedJournalListProps) {
-  const debouncedFetchNextPage = useDebouncedCallback(fetchNextPage, 300);
   const { setView } = useJournlAgent();
   const { scrollElement } = useAppLayout();
 
@@ -243,10 +241,12 @@ function VirtualizedJournalList({
       data={entries}
       endReached={() => {
         if (hasNextPage && !isFetching && !error) {
-          debouncedFetchNextPage();
+          void fetchNextPage();
         }
       }}
-      increaseViewportBy={200}
+      // Mount roughly one screen in either direction so sessions can catch
+      // up before their rows appear, including when scrolling back.
+      increaseViewportBy={800}
       itemContent={(_, entry) => (
         <JournalEntryProvider entry={entry}>
           <JournalEntryWrapper className="border-b pt-8 pb-20">

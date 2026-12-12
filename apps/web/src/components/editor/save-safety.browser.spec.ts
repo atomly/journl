@@ -52,12 +52,13 @@ test.describe("document editor", () => {
         .isVisible()
     )
       await page.keyboard.press("Escape");
-    await page.unroute("**/api/trpc/*pageCollaboration.commit**");
-    await page.unroute("**/api/trpc/*pages.updateTitle**");
     await page
       .getByRole("button", { exact: true, name: "Review drafts" })
       .click();
     const retry = page.getByRole("button", { exact: true, name: "Retry save" });
+    await expect(retry).toBeVisible();
+    await page.unroute("**/api/trpc/*pageCollaboration.commit**");
+    await page.unroute("**/api/trpc/*pages.updateTitle**");
     await retry.click();
     await page.keyboard.press("Escape");
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -122,12 +123,10 @@ test.describe("document editor", () => {
     )
       await page.keyboard.press("Escape");
     await page.unroute("**/api/trpc/*pageCollaboration.commit**");
-    await page
-      .getByRole("button", { exact: true, name: "Review drafts" })
-      .click();
-    await page.keyboard.press("Escape");
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.reload();
+    await expect(editor).toContainText(writing);
   });
 
   test("a stale page title can load the saved title without replacing collaborative writing", async ({
@@ -203,8 +202,12 @@ test.describe("document editor", () => {
     );
     const today = page.locator('[data-item-index="0"]');
     const editor = today.locator(editorSelector).first();
-    const draftText = `Journal draft survives virtualized unmount ${info.project.name}-document`;
+    const draftText = `Journal draft survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
     await editor.fill(draftText);
+    const entryPath = await today
+      .getByRole("link", { exact: true, name: "Today" })
+      .getAttribute("href");
+    if (!entryPath) throw new Error("Missing journal entry link");
     const scroller = page
       .locator("div.overflow-auto")
       .filter({ has: page.locator("[data-viewport-type]") });
@@ -214,33 +217,30 @@ test.describe("document editor", () => {
     await scroller.evaluate((element) => {
       element.scrollTop = 3500;
     });
-    await expect(
-      page.getByText(draftText, {
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
-    await expect(
-      page.getByRole("button", { name: "Review drafts" }),
-    ).toBeVisible();
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await expect(editor).toContainText(
-      "Journal draft survives virtualized unmount",
-    );
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
-    await page.unroute("**/api/trpc/*journalCollaboration.commit**");
+    await expect(today).toHaveCount(0);
+    // Keep commits blocked while reviewing the draft. A successful background
+    // retry dismisses the notice and removes its button.
     await page
       .getByRole("button", { exact: true, name: "Review drafts" })
       .click();
+    const recovery = page.getByRole("dialog", { name: "Draft recovery" });
+    await expect(
+      recovery
+        .locator("section")
+        .filter({ hasText: "Editing paused" })
+        .getByRole("link", { name: "Open document" }),
+    ).toHaveAttribute("href", entryPath);
     await page.keyboard.press("Escape");
+    await expect(recovery).toBeHidden();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await expect(editor).toContainText(draftText);
+    await page.unroute("**/api/trpc/*journalCollaboration.commit**");
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.goto(entryPath);
+    await expect(page.locator(editorSelector).first()).toContainText(draftText);
   });
 
   test("retry reconciles a committed page save after its response is lost", async ({

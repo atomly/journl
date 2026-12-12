@@ -96,7 +96,8 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   });
   // Both projects use the same owner/database. Conversion consumes the entry,
   // so each browser needs its own source date.
-  const date = `1988-08-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
+  const day = info.project.name === "desktop-chromium" ? "24" : "25";
+  const date = `${1988 + info.repeatEachIndex}-08-${day}`;
   await page.goto(`/journal/${date}`);
   const editor = page.locator(".better-editor-tiptap").first();
   await editor.fill("Entry to move");
@@ -126,6 +127,15 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await page
     .getByRole("textbox", { exact: true, name: "Page title" })
     .fill("Moved journal entry");
+  // networkidle can already have fired before the soft navigation. Leaving
+  // during the SSE handshake makes WebKit report a canceled page request.
+  const pageStream = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/collaboration/events" &&
+      new URL(page.url()).pathname === `/pages/${url.searchParams.get("page")}`
+    );
+  });
   await page
     .getByRole("button", { exact: true, name: "Convert to page" })
     .click();
@@ -139,9 +149,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
       ),
   ).toEqual(ids);
   const pagePath = new URL(page.url()).pathname;
-  // Complete the converted page's streamed reads before leaving. WebKit can
-  // report cancelled fetches as page errors during a full navigation.
-  await page.waitForLoadState("networkidle");
+  expect((await pageStream).ok()).toBe(true);
   await page.goto(`/journal/${date}`);
   await expect(
     editor.locator(".content-reference-card-heading a"),
@@ -157,7 +165,6 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     "Nested writing",
   );
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
-  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(editor.locator(".content-embed")).toHaveCount(1);
   expect(errors).toEqual([]);

@@ -3,6 +3,7 @@
 import {
   openCollaborationSession,
   type SessionDraft,
+  type SessionEvents,
   type SessionStatus,
   type SessionWrite,
 } from "@acme/better-editor/collaboration/session";
@@ -79,7 +80,7 @@ export function useCollaborativePage({ page }: { page: Page }) {
   const api = useTRPCClient().pageCollaboration;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const alreadyEnabled = useRef(page.collaboration_enabled);
+  const enabled = useRef<boolean | Promise<void>>(page.collaboration_enabled);
   const titleDraft = usePageTitleDraft(page, {
     blocks: undefined,
     documentId: page.document_id,
@@ -195,6 +196,8 @@ export function useCollaborativePage({ page }: { page: Page }) {
     const input = { pageId, protocol };
     drainingSessions.get(storageKey)?.();
     drainingSessions.delete(storageKey);
+    let events: SessionEvents | undefined;
+    let unsubscribe: (() => void) | undefined;
     let pendingWrite = false;
     let currentStatus: SessionStatus = "connecting";
     let raw = retainedDrafts.get(storageKey);
@@ -235,10 +238,21 @@ export function useCollaborativePage({ page }: { page: Page }) {
       };
       session = openCollaborationSession<Command>({
         async catchUp({ revision, vector }) {
-          if (!alreadyEnabled.current) {
-            await api.enable.mutate(input);
-            alreadyEnabled.current = true;
+          if (enabled.current !== true) {
+            // Strict Mode can mount twice before the first enable completes.
+            enabled.current ||= api.enable
+              .mutate(input)
+              .catch((error: unknown) => {
+                enabled.current = false;
+                throw error;
+              });
+            await enabled.current;
+            enabled.current = true;
           }
+          // The stream needs the row created by enable. Its first revision
+          // covers any edits made while the initial sync is in flight.
+          if (events)
+            unsubscribe ??= subscribeCollaborationEvents(pageId, events);
           const result = await api.sync.query({
             ...input,
             revision,
@@ -361,7 +375,13 @@ export function useCollaborativePage({ page }: { page: Page }) {
             );
           }
         },
-        subscribe: (events) => subscribeCollaborationEvents(pageId, events),
+        subscribe(listener) {
+          events = listener;
+          return () => {
+            events = undefined;
+            unsubscribe?.();
+          };
+        },
       });
     } catch {
       setStatus("conflict");

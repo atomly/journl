@@ -269,18 +269,12 @@ test.describe("native touch swipe", () => {
       touchPoints: [{ x, y }],
       type: "touchStart",
     });
-    for (let step = 1; step <= 6; step++) {
-      await input.send("Input.dispatchTouchEvent", {
-        touchPoints: [{ x: x - step * 10, y }],
-        type: "touchMove",
-      });
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => resolve()),
-          ),
-      );
-    }
+    // Chromium can hold small moves until the finger travels farther.
+    // Cross that threshold before a slow runner turns the swipe into a long press.
+    await input.send("Input.dispatchTouchEvent", {
+      touchPoints: [{ x: x - 60, y }],
+      type: "touchMove",
+    });
     await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, -60, 0)");
     await input.send("Input.dispatchTouchEvent", {
       touchPoints: [],

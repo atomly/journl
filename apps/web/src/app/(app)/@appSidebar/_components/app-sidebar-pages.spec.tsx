@@ -469,7 +469,7 @@ test("vertical touch scrolling cancels pending drag and permits the next drag", 
   });
 });
 
-test("a partial swipe reveals a working delete action", async () => {
+async function revealDeleteAction() {
   await render(true);
   const link = pageLink("page", true);
   await pointer(link, "pointerdown", 180, 18);
@@ -483,6 +483,35 @@ test("a partial swipe reveals a working delete action", async () => {
       .closest("[data-slot=swipe-action-content]")
       ?.getAttribute("data-state"),
   ).toBe("open");
+  return link;
+}
+
+test.each([
+  { activations: 0, detail: 1, source: "follow-up touch" },
+  { activations: 1, detail: 0, source: "keyboard" },
+])(
+  "a tap closes the swiped row before any click and handles a $source click",
+  async ({ detail, activations }) => {
+    const link = await revealDeleteAction();
+    await pointer(link, "pointerdown", 100, 18);
+    await pointer(link, "pointerup", 100, 18);
+    expect(
+      link.closest("[data-slot=swipe-action]")?.getAttribute("data-state"),
+    ).toBe("closed");
+
+    const activate = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener("click", activate);
+    await act(async () => {
+      link.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, detail }),
+      );
+    });
+    expect(activate).toHaveBeenCalledTimes(activations);
+  },
+);
+
+test("a partial swipe reveals a working delete action", async () => {
+  const link = await revealDeleteAction();
   const action = link
     .closest("[data-slot=swipe-action]")
     ?.querySelector<HTMLButtonElement>(

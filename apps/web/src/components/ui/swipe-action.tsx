@@ -217,6 +217,19 @@ function SwipeAction({
         return;
       }
 
+      // A tap after a swipe can end without a synthesized click. Close on
+      // release and consume the click if the browser does send one.
+      if (
+        event.pointerType === "touch" &&
+        !dragState.hasLockedDirection &&
+        dragState.startOffset > 0
+      ) {
+        suppressClickRef.current = true;
+        setOpen(false);
+        resetDragState();
+        return;
+      }
+
       const fullSwipeThreshold =
         dragState.maxSwipeOffset * fullSwipeThresholdRatio;
 
@@ -272,7 +285,8 @@ function SwipeAction({
         return;
       }
 
-      if (suppressClickRef.current) {
+      // Keyboard activation has no preceding pointerdown to clear this flag.
+      if (suppressClickRef.current && event.detail > 0) {
         suppressClickRef.current = false;
         event.preventDefault();
         event.stopPropagation();

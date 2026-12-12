@@ -201,6 +201,8 @@ test.describe("document editor", () => {
     const today = page.locator('[data-item-index="0"]');
     const editor = today.locator(editorSelector).first();
     const draftText = `Journal draft survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
+    // Switching to Timeline can restore a cached, read-only row during sync.
+    await expect(editor).toHaveAttribute("contenteditable", "true");
     await editor.fill(draftText);
     const entryPath = await today
       .getByRole("link", { exact: true, name: "Today" })
@@ -491,6 +493,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
   const editor = today.locator(".better-editor-tiptap").first();
   const initial = `Before scrolling ${crypto.randomUUID()}`;
   const remote = `Updated in another tab ${crypto.randomUUID()}`;
+  await expect(editor).toHaveAttribute("contenteditable", "true");
   await editor.fill(initial);
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
   const path = await today
@@ -510,6 +513,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
     await peer.goto(path);
     const other = peer.getByRole("textbox", { name: "Document editor" });
     await expect(other).toHaveText(initial);
+    await expect(other).toHaveAttribute("contenteditable", "true");
     await other.fill(remote);
     await expect(peer.locator("[data-save-status]")).toContainText("Saved");
   } finally {
@@ -535,5 +539,5 @@ test("returning to a journal row shows its cached text while merging offscreen e
     resume();
   }
   await expect(editor).toHaveText(remote);
-  await expect(editor).toBeEditable();
+  await expect(editor).toHaveAttribute("contenteditable", "true");
 });

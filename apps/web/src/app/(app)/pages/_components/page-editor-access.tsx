@@ -53,7 +53,7 @@ export function PageEditorAccess({ pageId }: { pageId: string }) {
         <label className="grid gap-1">
           Journl email
           <input
-            className="rounded-md border bg-background px-2 py-1"
+            className="rounded-md border bg-background px-2 py-1 text-base"
             type="email"
             required
             value={email}

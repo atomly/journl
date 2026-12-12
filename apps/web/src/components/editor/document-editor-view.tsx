@@ -51,7 +51,6 @@ type DocumentEditorProps = {
   initialBlocks: readonly DocumentBlock[] | undefined;
   onCommit?: EditorCommit;
   extensions?: readonly AnyExtension[];
-  tableDragToExtend?: boolean;
   className?: string;
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
@@ -75,7 +74,6 @@ function EditorView({
   initialBlocks,
   onCommit,
   extensions: extraExtensions,
-  tableDragToExtend,
   className,
   children,
   afterContent,
@@ -190,7 +188,6 @@ function EditorView({
                 )}
               />
               <TableControls
-                dragToExtend={tableDragToExtend}
                 editor={editor}
                 visible={handlesVisible}
                 renderMenu={({ editor, axis }) => (

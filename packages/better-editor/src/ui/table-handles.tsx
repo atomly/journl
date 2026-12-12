@@ -16,7 +16,6 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
-import { closeHistory, undo } from "@tiptap/pm/history";
 import { cellAround } from "@tiptap/pm/tables";
 import { GripHorizontal, GripVertical, Plus } from "lucide-react";
 import {
@@ -29,7 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { blockAt } from "../engine/identity";
-import { TABLE_EXTENSION_META } from "../engine/metadata";
+import { closeEditorHistory, TABLE_EXTENSION_META } from "../engine/metadata";
 import {
   applyTableEdit,
   canDropTableAxis,
@@ -679,8 +678,8 @@ function TableExtendRail({
         current.target.releasePointerCapture(current.pointerId);
       onExtending(null);
       if (editor.isDestroyed || !editor.isEditable) return;
-      if (cancel && current.changed) undo(editor.state, editor.view.dispatch);
-      editor.view.dispatch(closeHistory(editor.state.tr));
+      if (cancel && current.changed) editor.commands.undo();
+      editor.view.dispatch(closeEditorHistory(editor.state.tr));
       editor.view.focus();
     },
     [editor, onExtending],
@@ -749,7 +748,7 @@ function TableExtendRail({
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           const count = axis === "row" ? context.map.height : context.map.width;
-          editor.view.dispatch(closeHistory(editor.state.tr));
+          editor.view.dispatch(closeEditorHistory(editor.state.tr));
           gesture.current = {
             changed: false,
             count,

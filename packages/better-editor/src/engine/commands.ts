@@ -6,7 +6,7 @@ import {
 import { Extension } from "@tiptap/core";
 import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
-import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
+import { history, redo, undo } from "@tiptap/pm/history";
 import {
   EditorState,
   NodeSelection,
@@ -16,7 +16,7 @@ import {
 } from "@tiptap/pm/state";
 import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
-import { TOGGLE_BLOCK_META } from "./metadata";
+import { closeEditorHistory, TOGGLE_BLOCK_META } from "./metadata";
 import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
 
 export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
@@ -194,7 +194,7 @@ export function editBlocks(
         : TextSelection.near(transaction.doc.resolve(block.pos + 2)),
     );
   }
-  closeHistory(input);
+  closeEditorHistory(input);
   for (const step of transaction.steps) input.step(step);
   input.setSelection(
     Selection.fromJSON(input.doc, transaction.selection.toJSON()),
@@ -377,6 +377,19 @@ export function editingExtension(
   options: { history: boolean } = { history: true },
 ) {
   return Extension.create({
+    addCommands() {
+      if (!options.history) return {};
+      const command =
+        (action: typeof undo): import("@tiptap/core").Command =>
+        ({ editor, tr, dispatch }) => {
+          tr.setMeta("preventDispatch", true);
+          return action(
+            editor.state,
+            dispatch ? editor.view.dispatch : undefined,
+          );
+        };
+      return { redo: () => command(redo), undo: () => command(undo) };
+    },
     addKeyboardShortcuts() {
       const enter = () => {
         const { state, view } = this.editor;
@@ -531,10 +544,9 @@ export function editingExtension(
         "Mod-u": () => mark("underline"),
         ...(options.history
           ? {
-              "Mod-Shift-z": () =>
-                redo(this.editor.state, this.editor.view.dispatch),
-              "Mod-y": () => redo(this.editor.state, this.editor.view.dispatch),
-              "Mod-z": () => undo(this.editor.state, this.editor.view.dispatch),
+              "Mod-Shift-z": () => this.editor.commands.redo(),
+              "Mod-y": () => this.editor.commands.redo(),
+              "Mod-z": () => this.editor.commands.undo(),
             }
           : {}),
         "Shift-Enter": () => {
@@ -586,7 +598,7 @@ export function applyAcceptedOperations(
   preserveAcceptedSelection(before, transaction);
   editor.view.dispatch(transaction);
   if (editor.isDestroyed) return true;
-  editor.view.dispatch(closeHistory(editor.state.tr));
+  editor.view.dispatch(closeEditorHistory(editor.state.tr));
   return true;
 }
 

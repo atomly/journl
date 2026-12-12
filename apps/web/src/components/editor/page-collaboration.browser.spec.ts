@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 
+// tRPC can batch the sync with other reads, in either order.
+const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
+
 test("a second tab catches up in place and receives a guarded agent edit", async ({
   page,
   context,
@@ -42,9 +45,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   const original = await second.innerText();
 
   // Isolate one tab's transport rather than dropping the shared browser context offline.
-  await tab.route("**/api/trpc/pageCollaboration.sync?*", (route) =>
-    route.abort(),
-  );
+  await tab.route(syncRoute, (route) => route.abort());
   await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(
     tab.getByRole("status").filter({ hasText: "Offline" }),
@@ -65,7 +66,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   tab.on("framenavigated", (frame) => {
     if (frame === tab.mainFrame()) navigations++;
   });
-  await tab.unroute("**/api/trpc/pageCollaboration.sync?*");
+  await tab.unroute(syncRoute);
   await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(second).toBeEditable();
   await expect(second).toContainText("from the other tab");
@@ -85,12 +86,8 @@ test("a second tab catches up in place and receives a guarded agent edit", async
       window.getSelection()?.collapse(paragraph, paragraph.childNodes.length);
     });
   const commitRoute = "**/api/trpc/pageCollaboration.commit*";
-  const syncRoute = "**/api/trpc/pageCollaboration.sync?*";
-  let startSync!: () => void;
+  let syncStarted = false;
   let resumeSync!: () => void;
-  const syncStarted = new Promise<void>((resolve) => {
-    startSync = resolve;
-  });
   const syncReleased = new Promise<void>((resolve) => {
     resumeSync = resolve;
   });
@@ -102,14 +99,14 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   });
   await page.route(syncRoute, async (route) => {
     if (paragraphSaved) {
-      startSync();
+      syncStarted = true;
       await syncReleased;
     }
     await route.continue();
   });
   try {
     await page.keyboard.press("Enter");
-    await syncStarted;
+    await expect.poll(() => syncStarted).toBe(true);
     await page.keyboard.insertText("Typed before sync");
   } finally {
     resumeSync();
@@ -211,6 +208,11 @@ test("two different users converge after concurrent text and paragraph inserts",
     expect((await unshared.json()).result.data.json).toBeNull();
     const granted = await grant(true);
     expect(granted.ok(), await granted.text()).toBe(true);
+    let guestBacklinkRequests = 0;
+    guest.on("request", (request) => {
+      if (new URL(request.url()).pathname.includes("references.listBacklinks"))
+        guestBacklinkRequests++;
+    });
     await guest.goto(path);
     await expect(
       guest.getByRole("status").filter({ hasText: /^Live$/ }),
@@ -349,6 +351,7 @@ test("two different users converge after concurrent text and paragraph inserts",
     await Promise.all(tabs.map((tab) => tab.reload()));
     await expect(editors[0]).toHaveText(body);
     await expect(editors[1]).toHaveText(body);
+    expect(guestBacklinkRequests).toBe(0);
     expect((await grant(false)).ok()).toBe(true);
     await expect(
       guest.getByRole("status").filter({ hasText: "Editing paused" }),
@@ -440,7 +443,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
         }
       },
     );
-    await page.route("**/api/trpc/pageCollaboration.sync?*", (route) =>
+    await page.route(syncRoute, (route) =>
       syncDisconnected ? route.abort() : route.continue(),
     );
 
@@ -587,8 +590,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       .poll(() => revisions)
       .toContainEqual({ pageId: id, revision: 0 });
 
-    const isSync = (url: string) =>
-      url.includes("/api/trpc/pageCollaboration.sync");
+    const isSync = (url: string) => syncRoute.test(url);
     let syncRequests = 0;
     peer.on("request", (request) => {
       if (isSync(request.url())) syncRequests++;

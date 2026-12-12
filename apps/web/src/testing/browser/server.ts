@@ -441,12 +441,14 @@ try {
       user_id: owner,
     });
   }
-  await db
-    .insert(schema.ExploreCluster)
-    .values({ id: data.cluster, user_id: data.owner });
+  await db.insert(schema.ExploreCluster).values({
+    id: data.cluster,
+    manual_name: "Browser thread",
+    user_id: data.owner,
+  });
   await db.insert(schema.ExploreClusterSnapshot).values({
     cluster_id: data.cluster,
-    generated_name: "Browser thread",
+    generated_name: "Browser note 01",
     primary_count: 2,
     related_count: 0,
     representatives: notes.slice(0, 2),

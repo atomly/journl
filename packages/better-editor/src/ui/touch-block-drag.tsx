@@ -7,12 +7,12 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { Editor } from "@tiptap/core";
-import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection } from "@tiptap/pm/state";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { editBlocks, selectedBlock, selectedBlocks } from "../engine/commands";
 import { blockAt } from "../engine/identity";
+import { closeEditorHistory } from "../engine/metadata";
 
 export const BLOCK_DRAG_DISTANCE = 6;
 
@@ -253,11 +253,11 @@ export function TouchBlockDrag({
             return operation;
           });
           editor.view.dispatch(
-            closeHistory(
+            closeEditorHistory(
               editBlocks(editor.state.tr, operations, moving[0]),
             ).scrollIntoView(),
           );
-          editor.view.dispatch(closeHistory(editor.state.tr));
+          editor.view.dispatch(closeEditorHistory(editor.state.tr));
         } catch {
           /* A concurrent removal or invalid destination cancels the gesture. */
         }

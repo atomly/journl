@@ -10,6 +10,7 @@ import {
   initProseMirrorDoc,
   prosemirrorToYXmlFragment,
   updateYFragment,
+  ySyncPluginKey,
   yUndoPluginKey,
 } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
@@ -19,8 +20,10 @@ import {
   toTiptapDocument,
 } from "../serialization/tiptap";
 import { editBlocks } from "./commands";
+import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
 const remote = Symbol("remote collaboration update");
+const localAnchors = Symbol("local empty text anchors");
 const field = "body";
 
 export type CollaborationUpdate = Uint8Array;
@@ -34,6 +37,26 @@ export function isCollaborationTransaction(transaction: Transaction) {
 export function separateCollaborationUndo(state: EditorState) {
   yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
 }
+
+const editorCollaboration = Collaboration.extend({
+  dispatchTransaction({ transaction, next }) {
+    const manager = yUndoPluginKey.getState(this.editor.state)?.undoManager;
+    if (!manager) return next(transaction);
+    if (transaction.getMeta(CLOSE_HISTORY_META)) manager.stopCapturing();
+    if (transaction.getMeta(TABLE_EXTENSION_META) === undefined)
+      return next(transaction);
+
+    // Yjs groups edits by wall-clock time. A single drag can span several
+    // seconds. Only extend the capture window while dispatching its steps.
+    const timeout = manager.captureTimeout;
+    try {
+      manager.captureTimeout = Number.POSITIVE_INFINITY;
+      next(transaction);
+    } finally {
+      manager.captureTimeout = timeout;
+    }
+  },
+});
 
 export function mergeCollaborationUpdates(
   updates: readonly CollaborationUpdate[],
@@ -58,7 +81,7 @@ export function createCollaborativeDocument(
   const fragment = doc.getXmlFragment(field);
   const schema = documentSchema();
 
-  function anchorEmptyText() {
+  function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
     function visit(element: Y.XmlElement) {
       if (element.length === 0 && schema.nodes[element.nodeName]?.isTextblock) {
         // A single shared text identity prevents simultaneous first keystrokes
@@ -71,11 +94,22 @@ export function createCollaborativeDocument(
       }
     }
     doc.transact(() => {
-      for (const child of fragment.toArray()) {
+      if (root instanceof Y.XmlElement) return visit(root);
+      for (const child of root.toArray()) {
         if (child instanceof Y.XmlElement) visit(child);
       }
-    }, remote);
+    }, origin);
   }
+
+  // Give new empty cells and paragraphs their text identity before sending
+  // them. A server-generated anchor would redraw the writer's selection.
+  doc.on("afterTransaction", (transaction) => {
+    if (transaction.origin !== ySyncPluginKey) return;
+    for (const [node, keys] of transaction.changed) {
+      if (node instanceof Y.XmlFragment && keys.has(null))
+        anchorEmptyText(node, localAnchors);
+    }
+  });
 
   const assertComplete = () => {
     if (doc.share.size !== 1) throw new Error("Unexpected collaboration field");
@@ -144,7 +178,7 @@ export function createCollaborativeDocument(
   }
 
   return {
-    anchorEmptyText,
+    anchorEmptyText: () => anchorEmptyText(),
     applyUpdate: (update: CollaborationUpdate) => {
       Y.applyUpdate(doc, update, remote);
       assertComplete();
@@ -191,7 +225,11 @@ export function createCollaborativeDocument(
         throw new Error("Shared document did not match the block operations");
       return update;
     },
-    extension: Collaboration.configure({ fragment }),
+    extension: editorCollaboration.configure({
+      fragment,
+      // Undo must remove the empty text along with its paragraph.
+      yUndoOptions: { trackedOrigins: [localAnchors] },
+    }),
     snapshot: () => Y.encodeStateAsUpdate(doc),
     stateVector: () => Y.encodeStateVector(doc),
     subscribeLocal(listener: (update: CollaborationUpdate) => void) {

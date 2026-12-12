@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
+
 import { parseBlock } from "@acme/document";
+import { AllSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import {
   createCollaborativeDocument,
   diffCollaborationSnapshots,
 } from "./collaboration";
 import { createDocumentEditor } from "./editor";
+import { closeEditorHistory, TABLE_EXTENSION_META } from "./metadata";
+import {
+  applyTableEdit,
+  resizeTableAxis,
+  tableAxisSelection,
+  tableContext,
+} from "./table-actions";
+import { tableExtensions } from "./table-schema";
 
 test("a snapshot delta carries deletions and can be applied twice", () => {
   const server = createCollaborativeDocument({
@@ -112,5 +122,98 @@ test("concurrent first keystrokes in an empty paragraph share one text node", ()
     a.destroy();
     b.destroy();
     server.destroy();
+  }
+});
+
+function tableWriter() {
+  const writer = createCollaborativeDocument({
+    blocks: [
+      parseBlock({
+        content: {
+          rows: [{ cells: ["a", "b"] }, { cells: ["c", "d"] }],
+          type: "tableContent",
+        },
+        id: "table",
+        type: "table",
+      }),
+    ],
+  });
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [...tableExtensions(), writer.extension],
+    initialBlocks: undefined,
+    resolveUrl: async () => ({ items: [] }),
+  });
+  return { editor, writer };
+}
+
+test("acknowledging new empty cells preserves the active table selection", () => {
+  const { editor, writer } = tableWriter();
+  const server = createCollaborativeDocument({ update: writer.snapshot() });
+  writer.subscribeLocal(server.applyUpdate);
+  try {
+    const grow = resizeTableAxis(editor.state, "table", "column", 3);
+    if (!grow) throw new Error("Cannot grow table");
+    applyTableEdit(editor, grow);
+    const selected = tableAxisSelection(editor.state, "table", "column", 2);
+    if (!selected) throw new Error("Cannot select column");
+    editor.view.dispatch(editor.state.tr.setSelection(selected));
+    server.anchorEmptyText();
+    writer.applyUpdate(server.updateSince(writer.stateVector()));
+    expect(editor.state.selection.eq(selected)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
+    expect(tableContext(editor.state, "table")?.map.width).toBe(2);
+  } finally {
+    editor.destroy();
+    writer.destroy();
+    server.destroy();
+  }
+});
+
+test("one undo reverses a multi-step table drag and keeps the previous edit", () => {
+  const { editor, writer } = tableWriter();
+  try {
+    const grow = resizeTableAxis(editor.state, "table", "column", 3);
+    if (!grow) throw new Error("Cannot grow table");
+    applyTableEdit(editor, grow);
+    editor.view.dispatch(closeEditorHistory(editor.state.tr));
+    const start = Date.now();
+    for (const rows of [3, 4]) {
+      const tr = resizeTableAxis(editor.state, "table", "row", rows);
+      if (!tr) throw new Error("Cannot grow table");
+      editor.view.dispatch(
+        tr.setTime(start).setMeta(TABLE_EXTENSION_META, start),
+      );
+    }
+    editor.view.dispatch(closeEditorHistory(editor.state.tr));
+    expect(editor.commands.undo()).toBe(true);
+    expect(tableContext(editor.state, "table")?.map).toMatchObject({
+      height: 2,
+      width: 3,
+    });
+    expect(editor.commands.redo()).toBe(true);
+    expect(tableContext(editor.state, "table")?.map).toMatchObject({
+      height: 4,
+      width: 3,
+    });
+  } finally {
+    editor.destroy();
+    writer.destroy();
+  }
+});
+
+test("undo restores a table after clearing the entire document", () => {
+  const { editor, writer } = tableWriter();
+  try {
+    editor.view.dispatch(
+      editor.state.tr.setSelection(new AllSelection(editor.state.doc)),
+    );
+    editor.view.dispatch(editor.state.tr.deleteSelection());
+    expect(writer.blocks().map((b) => b.type)).toEqual(["paragraph"]);
+    expect(editor.commands.undo()).toBe(true);
+    expect(writer.blocks().map((b) => b.type)).toEqual(["table"]);
+  } finally {
+    editor.destroy();
+    writer.destroy();
   }
 });

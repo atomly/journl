@@ -10,7 +10,13 @@ import type { createCollaborativeDocument } from "@acme/better-editor/engine/col
 import { createEditorId } from "@acme/better-editor/engine/id";
 import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { CollaborativeEditSession } from "~/ai/client/document-edit-session";
 import {
   decodeUpdate as decode,
@@ -119,10 +125,16 @@ export function useCollaborativePage({ page }: { page: Page }) {
     prepareWriter: () => Promise<number>;
     refresh: () => void;
   } | null>(null);
+  const readTitle = () => titleDraft.getSnapshot().title ?? title;
+  const draftTitle = useSyncExternalStore(
+    titleDraft.subscribe,
+    readTitle,
+    readTitle,
+  );
+  useEffect(() => () => setView({ name: "other" }), [setView]);
   useEffect(() => {
-    setView({ id: pageId, name: "page", title });
-    return () => setView({ name: "other" });
-  }, [pageId, setView, title]);
+    setView({ id: pageId, name: "page", title: draftTitle });
+  }, [pageId, setView, draftTitle]);
 
   const writer = useMemo(() => {
     const key = `journl-collaboration-run:${pageId}`;

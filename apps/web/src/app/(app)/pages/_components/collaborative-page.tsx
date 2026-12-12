@@ -20,14 +20,14 @@ function SharedEditor({
   shared,
   pageId,
   writer,
-  documentId,
+  backlinksDocumentId,
   editable,
 }: {
   children: React.ReactNode;
   shared: SharedDocument;
   pageId: string;
   writer: CollaborativeEditSession;
-  documentId: string;
+  backlinksDocumentId?: string;
   editable: boolean;
 }) {
   const editor = useRef<Editor | null>(null);
@@ -64,13 +64,14 @@ function SharedEditor({
         onReady={(instance) => {
           editor.current = instance;
         }}
-        tableDragToExtend={false}
       >
         {children}
       </ConnectedDocumentEditor>
-      <div data-page-backlinks>
-        <ReferenceBacklinks documentId={documentId} />
-      </div>
+      {backlinksDocumentId && (
+        <div data-page-backlinks>
+          <ReferenceBacklinks documentId={backlinksDocumentId} />
+        </div>
+      )}
     </div>
   );
 }
@@ -109,12 +110,51 @@ export function CollaborativePage({
   }[status];
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-4 p-6">
+    <section className="flex min-w-0 flex-none flex-col gap-4">
       {!shared && <h1 className="font-semibold text-2xl">{title}</h1>}
 
-      <p role="status">{statusText}</p>
-      {canManageAccess && shared && <PageEditorAccess pageId={pageId} />}
-      <div className="flex flex-wrap gap-4">
+      <p data-workspace-section role="status">
+        {statusText}
+      </p>
+      {notice && <p role="alert">{notice}</p>}
+      {proposal && (
+        <div>
+          <p>Agent proposal for review</p>
+          <blockquote>{proposal}</blockquote>
+        </div>
+      )}
+      {shared && (
+        <SharedEditor
+          key={generation}
+          pageId={pageId}
+          backlinksDocumentId={canManageAccess ? page.document_id : undefined}
+          writer={writer}
+          shared={shared}
+          editable={status === "ready"}
+        >
+          <PageEditorDraftContext.Provider value={titleDraft}>
+            <div data-editor-heading className="flex items-start gap-3">
+              {canManageAccess ? (
+                <PageTitleTextarea
+                  page={page}
+                  className="min-w-0 flex-1 py-2"
+                />
+              ) : (
+                <h1 className="min-w-0 flex-1 py-2">{title || "Untitled"}</h1>
+              )}
+              {canManageAccess && (
+                <ExploreNoteLink documentId={page.document_id} />
+              )}
+            </div>
+          </PageEditorDraftContext.Provider>
+        </SharedEditor>
+      )}
+      {canManageAccess && shared && (
+        <div data-workspace-section>
+          <PageEditorAccess pageId={pageId} />
+        </div>
+      )}
+      <div data-workspace-section className="flex flex-wrap gap-4">
         {scriptedAgentEnabled && (
           <button
             type="button"
@@ -144,37 +184,6 @@ export function CollaborativePage({
           </button>
         )}
       </div>
-      {notice && <p role="alert">{notice}</p>}
-      {proposal && (
-        <div>
-          <p>Agent proposal for review</p>
-          <blockquote>{proposal}</blockquote>
-        </div>
-      )}
-      {shared && (
-        <SharedEditor
-          key={generation}
-          pageId={pageId}
-          documentId={page.document_id}
-          writer={writer}
-          shared={shared}
-          editable={status === "ready"}
-        >
-          <PageEditorDraftContext.Provider value={titleDraft}>
-            <div data-editor-heading className="flex items-start gap-3">
-              {canManageAccess ? (
-                <PageTitleTextarea
-                  page={page}
-                  className="min-w-0 flex-1 py-2"
-                />
-              ) : (
-                <h1 className="min-w-0 flex-1 py-2">{title || "Untitled"}</h1>
-              )}
-              <ExploreNoteLink documentId={page.document_id} />
-            </div>
-          </PageEditorDraftContext.Provider>
-        </SharedEditor>
-      )}
     </section>
   );
 }

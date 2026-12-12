@@ -63,8 +63,6 @@ test("saved external previews keep source presentation and navigation after savi
       await expect(
         cards.nth(i).locator(".content-reference-card-heading a"),
       ).toHaveAttribute("href", url);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      reload ? "Autosave on" : "Saved",
-    );
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
   }
 });

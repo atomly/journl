@@ -1,3 +1,4 @@
+import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   mockChatHistory,
@@ -74,7 +75,7 @@ test("search explains the AI limit and still lets users open text matches", asyn
 }) => {
   const search = await mockNoteSearch(page);
   search.set("quota");
-  await page.goto("/journal");
+  await page.goto("/explore");
   await page.getByRole("button", { exact: true, name: "Search notes" }).click();
   const dialog = page.getByRole("dialog", { name: "Search your notebook" });
   const input = dialog.getByRole("combobox", { name: "Search notes" });
@@ -89,7 +90,7 @@ test("search explains the AI limit and still lets users open text matches", asyn
   await dialog
     .getByRole("option", { name: /Controlled result: Browser note 25/ })
     .click();
-  await expect(page).toHaveURL(/\/pages\//);
+  await expect(page).toHaveURL(`/pages/${fixtureId(25)}`);
 });
 
 test("reopening a conversation restores its draft and reading position across collapse", async ({

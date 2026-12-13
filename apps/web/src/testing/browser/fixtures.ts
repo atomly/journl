@@ -92,7 +92,7 @@ export async function createPageFromSidebar(page: Page) {
     .locator("header")
     .getByRole("button", { exact: true, name: "Toggle Sidebar" });
   const create = page.getByRole("button", { exact: true, name: "New page" });
-  await expect(toggle.or(create)).toBeVisible();
+  await expect(toggle.or(create)).toBeEnabled();
   if (await toggle.isVisible()) await toggle.click();
   await create.click();
   await expect(page).toHaveURL(/\/pages\/[^/]+$/);

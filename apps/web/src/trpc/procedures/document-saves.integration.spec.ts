@@ -786,7 +786,10 @@ test.each(["move first", "text first"] as const)(
           id: randomUUID(),
         });
       const commits = order === "move first" ? [move, typing] : [typing, move];
-      for (const update of commits) await commit(update);
+      const receipts = [];
+      for (const update of commits) receipts.push(await commit(update));
+      expect(receipts[0]).toMatchObject({ appliedAsSent: true });
+      expect(receipts[1]).not.toHaveProperty("appliedAsSent", true);
       const expected = [
         { content: [{ text: "Other" }], id: other },
         { content: [{ text: "Newer writing" }], id: target },
@@ -1137,8 +1140,13 @@ test("two journal sessions share the first block and repeated commits project on
     journal.commit(left),
     journal.commit(right),
   ]);
-  expect(receipts.map((r) => r.revision).sort()).toEqual([1, 2]);
-  expect((await journal.commit(left)).revision).toBe(receipts[0]?.revision);
+  const [first, merged] = [...receipts].sort((a, b) => a.revision - b.revision);
+  expect(first).toMatchObject({ appliedAsSent: true, revision: 1 });
+  expect(merged?.revision).toBe(2);
+  expect(merged).not.toHaveProperty("appliedAsSent", true);
+  const replay = await journal.commit(left);
+  expect(replay.revision).toBe(receipts[0]?.revision);
+  expect(replay).not.toHaveProperty("appliedAsSent", true);
   const saved = await caller.journal.getByDate({ date });
   if (!("document_id" in saved)) throw new Error("Missing saved journal entry");
   expect(saved.document_id).toBe(one.documentId);

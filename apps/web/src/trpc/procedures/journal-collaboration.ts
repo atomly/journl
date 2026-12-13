@@ -170,6 +170,7 @@ export async function commitJournalWrite(
     try {
       const savedBlocks = doc.blocks();
       const identities = doc.blockIdentities();
+      let after: typeof savedBlocks;
       if ("operations" in input) {
         const next = applyDocumentOperations(savedBlocks, input.operations);
         doc.edit(
@@ -185,6 +186,7 @@ export async function commitJournalWrite(
                 },
               ],
         );
+        after = doc.blocks();
       } else {
         const bytes = Buffer.from(input.update, "base64");
         if (input.base < row.agent_revision) {
@@ -225,7 +227,7 @@ export async function commitJournalWrite(
         }
         try {
           doc.applyUpdate(bytes);
-          doc.blocks();
+          after = doc.blocks();
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",
@@ -233,7 +235,6 @@ export async function commitJournalWrite(
           });
         }
       }
-      let after = doc.blocks();
       const structural = changedStructure(savedBlocks, identities, doc, after);
       if (
         "update" in input &&
@@ -318,7 +319,7 @@ export async function commitJournalWrite(
           .where(entryScope(owner, input.date));
       }
       const revision = row.revision + 1;
-      doc.anchorEmptyText();
+      const anchored = doc.anchorEmptyText();
       await tx
         .update(JournalCollaboration)
         .set({
@@ -364,7 +365,14 @@ export async function commitJournalWrite(
         sql`select pg_notify(${pageRevisionChannel},${`journal:${row.id}`})`,
       );
       signal?.throwIfAborted();
-      return { changed: changes.length > 0, revision, updatedAt };
+      return {
+        changed: changes.length > 0,
+        revision,
+        updatedAt,
+        ...(!generated &&
+          input.base === row.revision &&
+          !anchored && { appliedAsSent: true }),
+      };
     } finally {
       doc.destroy();
     }

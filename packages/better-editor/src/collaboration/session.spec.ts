@@ -78,8 +78,10 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
   let revision = 0;
   let events!: SessionEvents;
   const bases: number[] = [];
+  const reads: number[] = [];
   const session = openCollaborationSession({
-    async catchUp({ vector }) {
+    async catchUp({ vector, revision: known }) {
+      reads.push(known);
       return {
         revision,
         update: vector ? server.updateSince(vector) : server.snapshot(),
@@ -98,10 +100,25 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
           update: write.update,
         });
       }
-      return { revision: accepted };
+      if (accepted === 3) {
+        server.edit([
+          {
+            afterId: "body",
+            block: {
+              content: "Server addition",
+              id: "added",
+              type: "paragraph",
+            },
+            parentId: null,
+            type: "insert",
+          },
+        ]);
+      }
+      return { appliedAsSent: accepted === 2, revision: accepted };
     },
     subscribe(listener) {
       events = listener;
+      events.connection(true);
       return () => {};
     },
   });
@@ -119,6 +136,12 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
     await pending;
     expect(bases).toEqual([0, 1]);
     expect(editor.state.doc.textContent).toBe("AB");
+    // The first update arrived by SSE and the second was accepted as sent.
+    expect(reads).toEqual([-1]);
+    editor.commands.insertContentAt(4, "C");
+    await session.flush();
+    expect(reads).toEqual([-1, 2]);
+    expect(editor.state.doc.textContent).toBe("ABCServer addition");
   } finally {
     editor.destroy();
     session.close();

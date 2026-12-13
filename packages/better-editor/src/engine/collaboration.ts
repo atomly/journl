@@ -82,11 +82,13 @@ export function createCollaborativeDocument(
   const schema = documentSchema();
 
   function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
+    let added = false;
     function visit(element: Y.XmlElement) {
       if (element.length === 0 && schema.nodes[element.nodeName]?.isTextblock) {
         // A single shared text identity prevents simultaneous first keystrokes
         // from creating adjacent text nodes that the editor must later merge.
         element.insert(0, [new Y.XmlText()]);
+        added = true;
         return;
       }
       for (const child of element.toArray()) {
@@ -99,6 +101,7 @@ export function createCollaborativeDocument(
         if (child instanceof Y.XmlElement) visit(child);
       }
     }, origin);
+    return added;
   }
 
   // Give new empty cells and paragraphs their text identity before sending

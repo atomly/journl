@@ -39,7 +39,9 @@ const peerActivityMs = 10_000;
 /** Open one browser editor. The caller binds its transport and draft store to the document ID. */
 export function openCollaborationSession<Command = never>(options: {
   draft?: SessionDraft<Command>;
-  commit(write: SessionWrite<Command>): Promise<{ revision: number }>;
+  commit(
+    write: SessionWrite<Command>,
+  ): Promise<{ revision: number; appliedAsSent?: boolean }>;
   catchUp(request: {
     revision: number;
     vector?: Uint8Array;
@@ -158,6 +160,7 @@ export function openCollaborationSession<Command = never>(options: {
         buffered = [];
         saveDraft();
       }
+      let caughtUp = false;
       if (inflight) {
         const sent = inflight;
         try {
@@ -174,6 +177,11 @@ export function openCollaborationSession<Command = never>(options: {
             // depend on this write even when its receipt arrives second.
             localRevision = Math.max(localRevision, accepted.revision);
             if (base === sent.base) base = accepted.revision;
+            // Advance only across a contiguous, unchanged write or a delta
+            // already merged from the stream. A receipt alone is insufficient.
+            if (!disposed && accepted.appliedAsSent && revision === sent.base)
+              acceptRevision(accepted.revision);
+            caughtUp = revision >= accepted.revision;
           }
         } catch (error) {
           if (
@@ -193,6 +201,16 @@ export function openCollaborationSession<Command = never>(options: {
         }
       }
       if (disposed) return;
+      if (
+        caughtUp &&
+        wasConnected &&
+        !waitingForSync &&
+        checkGeneration === syncGeneration &&
+        announcedRevision <= revision
+      ) {
+        lastChecked = Date.now();
+        return;
+      }
       // A read consumes the notification even if the server returns an older revision.
       announcedRevision = -1;
       reading = true;

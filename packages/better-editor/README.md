@@ -68,6 +68,9 @@ the document, it shortens the window to 25 ms for the next 10 seconds. This
 uses accepted revisions, so idle viewers do not increase the write rate.
 The session retries writes with the same ID and requests a state-vector diff
 after a revision gap. The server must deduplicate writes by ID.
+A commit may return `appliedAsSent: true` when the server applied exactly the
+submitted update to its stated base revision. This lets a connected writer skip
+a redundant read. Omit the flag after a repair, replay, or concurrent merge.
 Supply `guardedRevision: 0` for ordinary concurrent edits, or the revision of the
 latest write that requires server validation before merging with a pending draft.
 Consumers own authentication, persistence, error classification, and draft storage.

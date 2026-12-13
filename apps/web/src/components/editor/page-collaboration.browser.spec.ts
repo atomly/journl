@@ -4,6 +4,26 @@ import { browserFixture } from "~/testing/browser/data";
 // tRPC can batch the sync with other reads, in either order.
 const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
 
+async function signIn(
+  page: Page,
+  origin: string,
+  email: string = browserFixture.email,
+) {
+  const response = await page.request.post("/api/auth/sign-in/email", {
+    data: { email, password: browserFixture.password },
+    headers: { Origin: origin },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+async function createPage(page: Page, title: string): Promise<string> {
+  const response = await page.request.post("/api/trpc/pages.create", {
+    data: { json: { title } },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  return (await response.json()).result.data.json.id;
+}
+
 function setGuestAccess(page: Page, pageId: string, enabled: boolean) {
   return page.request.post("/api/trpc/pageCollaboration.setEditor", {
     data: {
@@ -18,22 +38,8 @@ test("a second tab catches up in place and receives a guarded agent edit", async
 }, info) => {
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
     .origin;
-  const signIn = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: browserFixture.email, password: browserFixture.password },
-    headers: { Origin: origin },
-  });
-  expect(signIn.ok(), await signIn.text()).toBe(true);
-  const created = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: "Collaborative editor acceptance" } },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
-  const {
-    result: {
-      data: {
-        json: { id },
-      },
-    },
-  } = await created.json();
+  await signIn(page, origin);
+  const id = await createPage(page, "Collaborative editor acceptance");
   await page.goto(`/pages/${id}`);
   const first = page.getByRole("textbox", { name: "Document editor" });
   await expect(first).toBeEditable();
@@ -93,33 +99,29 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await expect(first).toContainText("from the other tab");
   await focusEnd();
   const commitRoute = "**/api/trpc/pageCollaboration.commit*";
-  let syncStarted = false;
-  let resumeSync!: () => void;
-  const syncReleased = new Promise<void>((resolve) => {
-    resumeSync = resolve;
+  // Keep the receipt in transit while the user types into the new block.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  let paragraphSaved = false;
-  await page.route(commitRoute, async (route) => {
-    const response = await route.fetch();
-    paragraphSaved = response.ok();
-    await route.fulfill({ response });
-  });
-  await page.route(syncRoute, async (route) => {
-    if (paragraphSaved) {
-      syncStarted = true;
-      await syncReleased;
-    }
-    await route.continue();
-  });
+  await page.route(
+    commitRoute,
+    async (route) => {
+      const response = await route.fetch();
+      await waiting;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   try {
+    const paragraphs = await second.locator("p").count();
     await page.keyboard.press("Enter");
-    await expect.poll(() => syncStarted).toBe(true);
-    await page.keyboard.insertText("Typed before sync");
+    await expect(second.locator("p")).toHaveCount(paragraphs + 1);
+    await page.keyboard.insertText("Typed before acknowledgment");
   } finally {
-    resumeSync();
+    release();
   }
-  await expect(second).toContainText("Typed before sync");
-  await page.unrouteAll({ behavior: "wait" });
+  await expect(second).toContainText("Typed before acknowledgment");
   await focusEnd();
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
@@ -170,27 +172,11 @@ test("two different users converge after concurrent text and paragraph inserts",
   try {
     const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
       .origin;
-    for (const [tab, email] of [
-      [page, browserFixture.email],
-      [guest, browserFixture.otherEmail],
-    ] as const) {
-      const response = await tab.request.post("/api/auth/sign-in/email", {
-        data: { email, password: browserFixture.password },
-        headers: { Origin: origin },
-      });
-      expect(response.ok(), await response.text()).toBe(true);
-    }
-    const created = await page.request.post("/api/trpc/pages.create", {
-      data: { json: { title: "Two editors" } },
-    });
-    expect(created.ok(), await created.text()).toBe(true);
-    const {
-      result: {
-        data: {
-          json: { id },
-        },
-      },
-    } = await created.json();
+    await Promise.all([
+      signIn(page, origin),
+      signIn(guest, origin, browserFixture.otherEmail),
+    ]);
+    const id = await createPage(page, "Two editors");
     const path = `/pages/${id}`;
     await page.goto(path);
     const owner = page.getByRole("textbox", { name: "Document editor" });
@@ -364,27 +350,11 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     const guest = await guestContext.newPage();
     const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
       .origin;
-    for (const [tab, email] of [
-      [page, browserFixture.email],
-      [guest, browserFixture.otherEmail],
-    ] as const) {
-      const signedIn = await tab.request.post("/api/auth/sign-in/email", {
-        data: { email, password: browserFixture.password },
-        headers: { Origin: origin },
-      });
-      expect(signedIn.ok(), await signedIn.text()).toBe(true);
-    }
-    const created = await page.request.post("/api/trpc/pages.create", {
-      data: { json: { title: "Collaboration recovery" } },
-    });
-    expect(created.ok(), await created.text()).toBe(true);
-    const {
-      result: {
-        data: {
-          json: { id },
-        },
-      },
-    } = await created.json();
+    await Promise.all([
+      signIn(page, origin),
+      signIn(guest, origin, browserFixture.otherEmail),
+    ]);
+    const id = await createPage(page, "Collaboration recovery");
     const path = `/pages/${id}`;
 
     await page.goto(path);
@@ -432,7 +402,10 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await ownerBody.focus();
     await page.keyboard.insertText("Saved once");
     await expect.poll(() => commitIds.length).toBeGreaterThanOrEqual(2);
-    expect(commitIds[0]).toBe(commitIds[1]);
+    expect(commitIds[0]).toBeTruthy();
+    expect(commitIds[1]).toBe(commitIds[0]);
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.reload();
     await expect(ownerBody).toHaveText("Saved once");
     await expect(guestBody).toHaveText("Saved once");
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
@@ -500,27 +473,13 @@ test("SSE applies committed updates and reconnect catches up without polling", a
 }, info) => {
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
     .origin;
-  const signedIn = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: browserFixture.email, password: browserFixture.password },
-    headers: { Origin: origin },
-  });
-  expect(signedIn.ok(), await signedIn.text()).toBe(true);
+  await signIn(page, origin);
   const unavailable = await page.request.get(
     "/api/collaboration/events?page=00000000-0000-4000-8000-000000000000",
   );
   expect(unavailable.status()).toBe(404);
   expect(unavailable.headers()["cache-control"]).toContain("no-store");
-  const created = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: "Collaboration event delivery" } },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
-  const {
-    result: {
-      data: {
-        json: { id },
-      },
-    },
-  } = await created.json();
+  const id = await createPage(page, "Collaboration event delivery");
   const path = `/pages/${id}`;
 
   await page.goto(path);
@@ -532,11 +491,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
   });
   const peer = await peerContext.newPage();
   try {
-    const peerSignedIn = await peer.request.post("/api/auth/sign-in/email", {
-      data: { email: browserFixture.email, password: browserFixture.password },
-      headers: { Origin: origin },
-    });
-    expect(peerSignedIn.ok(), await peerSignedIn.text()).toBe(true);
+    await signIn(peer, origin);
     const revisions: Array<{
       pageId: string;
       revision: number;
@@ -571,10 +526,9 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       .poll(() => revisions)
       .toContainEqual({ pageId: id, revision: 0 });
 
-    const isSync = (url: string) => syncRoute.test(url);
     let syncRequests = 0;
     peer.on("request", (request) => {
-      if (isSync(request.url())) syncRequests++;
+      if (syncRoute.test(request.url())) syncRequests++;
     });
     await editor.focus();
     await page.keyboard.insertText("Arrived through SSE");
@@ -590,7 +544,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     expect(syncRequests).toBe(0);
 
     const unchangedRead = peer.waitForResponse(
-      (response) => isSync(response.url()),
+      (response) => syncRoute.test(response.url()),
       { timeout: 5_000 },
     );
     await peer.evaluate(
@@ -613,7 +567,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     );
     await unchangedRead;
     await expect(
-      peer.waitForRequest((request) => isSync(request.url()), {
+      peer.waitForRequest((request) => syncRoute.test(request.url()), {
         timeout: 8_500,
       }),
     ).rejects.toThrow(/Timeout/);
@@ -664,7 +618,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       rejectedAttempts++;
     });
     const checkedAccess = peer.waitForResponse((response) =>
-      isSync(response.url()),
+      syncRoute.test(response.url()),
     );
     await peer.evaluate(() => {
       const stream = (
@@ -689,7 +643,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await page.keyboard.insertText(" and then after reconnect");
     expect((await committed).ok()).toBe(true);
     await expect(
-      peer.waitForRequest((request) => isSync(request.url()), {
+      peer.waitForRequest((request) => syncRoute.test(request.url()), {
         timeout: 2_000,
       }),
     ).rejects.toThrow(/Timeout/);

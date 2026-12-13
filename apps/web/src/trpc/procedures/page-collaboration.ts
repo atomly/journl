@@ -289,6 +289,7 @@ export async function commitPageCollaboration(
         | z.infer<typeof inverseSchema>
         | z.infer<typeof batchInverse>
         | undefined;
+      let validated: DocumentBlock[] | undefined;
       if (edit.kind === "human") {
         const update = Buffer.from(edit.update, "base64");
         if (edit.base > shared.revision)
@@ -297,7 +298,7 @@ export async function commitPageCollaboration(
           await guardLateEdits(db, page.id, edit.base, update);
         try {
           candidate.applyUpdate(update);
-          candidate.blocks();
+          validated = candidate.blocks();
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",
@@ -379,7 +380,7 @@ export async function commitPageCollaboration(
         }
       }
 
-      let after = candidate.blocks();
+      let after = validated ?? candidate.blocks();
       // A move can replace a Yjs node. Keep a stale draft if we cannot prove
       // that a concurrent structural edit preserved its text.
       const structural = changedStructure(before, identities, candidate, after);
@@ -413,7 +414,7 @@ export async function commitPageCollaboration(
           current.destroy();
         }
       }
-      candidate.anchorEmptyText();
+      const anchored = candidate.anchorEmptyText();
       const transactions = documentSaveTransactions(before, after);
       // The editor binding can consolidate Yjs text nodes after a merge
       // without changing any stored block. Persist that state and its receipt.
@@ -503,7 +504,13 @@ export async function commitPageCollaboration(
         sql`select pg_notify(${pageRevisionChannel}, ${page.id})`,
       );
       signal?.throwIfAborted();
-      return { changed: true, revision };
+      return {
+        changed: true,
+        revision,
+        ...(edit.kind === "human" &&
+          edit.base === shared.revision &&
+          !anchored && { appliedAsSent: true }),
+      };
     } finally {
       candidate.destroy();
     }

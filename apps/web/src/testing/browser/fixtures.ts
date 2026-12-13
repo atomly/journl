@@ -86,7 +86,24 @@ export const test = base.extend<{
 });
 export { expect };
 
-/** Use real key events and wait for each split before typing into its new paragraph. */
+/** The header toggle and the desktop navigation are mutually exclusive. */
+export async function createPageFromSidebar(page: Page) {
+  const toggle = page
+    .locator("header")
+    .getByRole("button", { exact: true, name: "Toggle Sidebar" });
+  const create = page.getByRole("button", { exact: true, name: "New page" });
+  await expect(toggle.or(create)).toBeVisible();
+  if (await toggle.isVisible()) await toggle.click();
+  await create.click();
+  await expect(page).toHaveURL(/\/pages\/[^/]+$/);
+  await expect(
+    page.getByRole("dialog", { name: "Notebook navigation" }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("textbox", { exact: true, name: "Document editor" }),
+  ).toBeEditable();
+}
+
 export async function selectJournalView(
   page: Page,
   name: "Entries" | "Timeline",
@@ -122,6 +139,7 @@ export async function insertTableOnNewPage(editor: Locator) {
   await commands.getByRole("option", { exact: true, name: "Table" }).click();
 }
 
+/** Use real key events and wait for each split before typing into its new paragraph. */
 export async function typeParagraphs(editor: Locator, paragraphs: string[]) {
   await editor.fill("");
   for (const [index, text] of paragraphs.entries()) {

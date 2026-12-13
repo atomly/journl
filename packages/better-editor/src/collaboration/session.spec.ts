@@ -220,3 +220,41 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
     server.destroy();
   }
 });
+
+test("a revision gap causes one read even when the server is behind, and disconnects do not start polling", async () => {
+  const server = createCollaborativeDocument({
+    blocks: [parseBlock({ id: "body", type: "paragraph" })],
+  });
+  let events!: SessionEvents;
+  const reads: number[] = [];
+  vi.useFakeTimers();
+  const session = openCollaborationSession({
+    async catchUp({ revision }) {
+      reads.push(revision);
+      return { revision: 1, update: server.snapshot() };
+    },
+    async commit() {
+      throw new Error("Unexpected write");
+    },
+    subscribe(listener) {
+      events = listener;
+      return () => {};
+    },
+  });
+  try {
+    events.connection(true);
+    await vi.advanceTimersByTimeAsync(0);
+    events.revision({ revision: 3 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads).toEqual([-1, 1]);
+    expect(session.revision).toBe(1);
+    events.connection(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Check access once after losing the connection.
+    expect(reads).toEqual([-1, 1, 1]);
+  } finally {
+    session.close();
+    server.destroy();
+    vi.useRealTimers();
+  }
+});

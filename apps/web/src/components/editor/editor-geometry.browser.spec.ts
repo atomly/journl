@@ -1,21 +1,17 @@
 import type { Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
 async function createPage(page: Page) {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .first()
-      .click();
-  await create.click();
-  await expect(page).toHaveURL(/\/pages\//, { timeout: 60000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
 }
 
 test("numbered markers stay on one line at double-digit boundaries and dividers align with their handles", async ({

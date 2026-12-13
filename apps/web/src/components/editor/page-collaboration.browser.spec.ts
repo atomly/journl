@@ -4,6 +4,10 @@ import { browserFixture } from "~/testing/browser/data";
 // tRPC can batch the sync with other reads, in either order.
 const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
 
+async function expectSaved(page: Page) {
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+}
+
 async function signIn(
   page: Page,
   origin: string,
@@ -97,6 +101,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await page.getByRole("button", { name: "Undo agent edit" }).click();
   await expect(second).toHaveText("Original paragraph from the other tab");
   await expect(first).toContainText("from the other tab");
+  await expectSaved(page);
   await focusEnd();
   const commitRoute = "**/api/trpc/pageCollaboration.commit*";
   // Keep the receipt in transit while the user types into the new block.
@@ -122,10 +127,16 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     release();
   }
   await expect(second).toContainText("Typed before acknowledgment");
+  await expectSaved(page);
   await focusEnd();
   await page.keyboard.press("Enter");
   await expect(first.locator("p").last()).toHaveText("");
-  await page.keyboard.type("/heading 2");
+  await page.keyboard.press("/");
+  await expect(
+    page.getByRole("listbox", { name: "Block commands" }),
+  ).toBeVisible();
+  await page.keyboard.insertText("heading 2");
+  await expect(first.locator("p").last()).toHaveText("/heading 2");
   await expect(
     page.getByRole("option", { exact: true, name: "Heading 2" }),
   ).toBeVisible();
@@ -230,17 +241,24 @@ test("two different users converge after concurrent text and paragraph inserts",
     for (const kind of ["text", "paragraph"] as const) {
       for (let round = 0; round < 4; round++) {
         let release!: () => void;
+        // A streamed update can reach both editors before its HTTP receipt.
+        // Only hold the first request from each writer in this round.
+        await Promise.all(tabs.map(expectSaved));
         let arrivals = 0;
         const ready = new Promise<void>((resolve) => {
           release = resolve;
         });
         for (const tab of tabs) {
-          await tab.route(commitRoute, async (route) => {
-            arrivals++;
-            if (arrivals === tabs.length) release();
-            await ready;
-            await route.continue();
-          });
+          await tab.route(
+            commitRoute,
+            async (route) => {
+              arrivals++;
+              if (arrivals === tabs.length) release();
+              await ready;
+              await route.continue();
+            },
+            { times: 1 },
+          );
         }
         try {
           await Promise.all(
@@ -274,6 +292,7 @@ test("two different users converge after concurrent text and paragraph inserts",
         }
       }
     }
+    await Promise.all(tabs.map(expectSaved));
     const ownerBlocks = editors[0].locator("[data-block-id]");
     const movedId = await ownerBlocks.last().getAttribute("data-block-id");
     const previousId = await ownerBlocks.nth(-2).getAttribute("data-block-id");
@@ -321,6 +340,7 @@ test("two different users converge after concurrent text and paragraph inserts",
       await expect(blocks.last()).toHaveAttribute("data-block-id", previousId);
       await expect(blocks.last()).not.toContainText("[typed while moving]");
     }
+    await Promise.all(tabs.map(expectSaved));
     const body = await editors[0].innerText();
     await Promise.all(tabs.map((tab) => tab.reload()));
     await expect(editors[0]).toHaveText(body);
@@ -404,7 +424,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await expect.poll(() => commitIds.length).toBeGreaterThanOrEqual(2);
     expect(commitIds[0]).toBeTruthy();
     expect(commitIds[1]).toBe(commitIds[0]);
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await expectSaved(page);
     await page.reload();
     await expect(ownerBody).toHaveText("Saved once");
     await expect(guestBody).toHaveText("Saved once");
@@ -543,35 +563,6 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
     expect(syncRequests).toBe(0);
 
-    const unchangedRead = peer.waitForResponse(
-      (response) => syncRoute.test(response.url()),
-      { timeout: 5_000 },
-    );
-    await peer.evaluate(
-      ({ pageId, revision, update }) => {
-        const stream = (
-          window as Window & { collaborationTestStream?: EventSource }
-        ).collaborationTestStream;
-        if (!stream) throw new Error("Missing collaboration stream");
-        stream.dispatchEvent(
-          new MessageEvent("message", {
-            data: JSON.stringify({ pageId, revision, update }),
-          }),
-        );
-      },
-      {
-        pageId: id,
-        revision: 1000,
-        update: revisions.find(({ revision }) => revision === 1)?.update,
-      },
-    );
-    await unchangedRead;
-    await expect(
-      peer.waitForRequest((request) => syncRoute.test(request.url()), {
-        timeout: 8_500,
-      }),
-    ).rejects.toThrow(/Timeout/);
-
     const documentTimeOrigin = await peer.evaluate(
       () => performance.timeOrigin,
     );
@@ -601,16 +592,12 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       "text/event-stream",
     );
     expect(streamResponse.headers()["cache-control"]).toContain("no-store");
+    // Only the stream baseline omits the update. Receiving headers alone
+    // does not mean the transport has announced the connection yet.
     await expect
-      .poll(() =>
-        peer.evaluate(
-          () =>
-            (window as Window & { collaborationTestStream?: EventSource })
-              .collaborationTestStream?.readyState,
-        ),
-      )
-      .toBe(1);
-
+      .poll(() => revisions)
+      .toContainEqual({ pageId: id, revision: 1 });
+    await expect(replica).toBeEditable();
     const eventsRoute = "**/api/collaboration/events?*";
     let rejectedAttempts = 0;
     await peer.route(eventsRoute, async (route) => {
@@ -632,6 +619,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect.poll(() => rejectedAttempts).toBeGreaterThan(0);
     expect((await checkedAccess).ok()).toBe(true);
     await expect(replica).toBeEditable();
+    const readsAfterDisconnect = syncRequests;
     const lastParagraph = editor.locator("p").last();
     await lastParagraph.click();
     await lastParagraph.evaluate((element) => {
@@ -642,11 +630,10 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     );
     await page.keyboard.insertText(" and then after reconnect");
     expect((await committed).ok()).toBe(true);
-    await expect(
-      peer.waitForRequest((request) => syncRoute.test(request.url()), {
-        timeout: 2_000,
-      }),
-    ).rejects.toThrow(/Timeout/);
+    // Observe a real failed reconnect after the write, even on slow runners.
+    const attemptsAtCommit = rejectedAttempts;
+    await expect.poll(() => rejectedAttempts).toBeGreaterThan(attemptsAtCommit);
+    expect(syncRequests).toBe(readsAfterDisconnect);
     await expect(replica).toHaveText("Arrived through SSE");
     await peer.unroute(eventsRoute);
     await expect(replica).toHaveText(

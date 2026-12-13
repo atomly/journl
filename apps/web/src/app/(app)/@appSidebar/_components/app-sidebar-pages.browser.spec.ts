@@ -261,6 +261,8 @@ test.describe("native touch swipe", () => {
     await expect(link).toBeVisible();
     await expect(reveal).toBeHidden();
     const content = swipe.locator('[data-slot="swipe-action-content"]');
+    // A visible row may still be moving as the drawer and folder expand.
+    await link.tap({ trial: true });
     const box = await swipe.boundingBox();
     if (!box) throw new Error("Missing swipe bounds");
     const x = box.x + box.width - 100;
@@ -286,7 +288,7 @@ test.describe("native touch swipe", () => {
     const url = page.url();
     // Tap the row after it settles into the open position.
     await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, -80, 0)");
-    await page.touchscreen.tap(box.x + 100, y);
+    await link.tap();
     await expect(reveal).toBeHidden();
     await expect(page).toHaveURL(url);
     await expect(page.getByRole("dialog", { name: "Delete Page" })).toHaveCount(

@@ -238,13 +238,14 @@ test.describe("document editor", () => {
     page,
     context,
   }, info) => {
-    const path = `/journal/2099-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
+    const path = `/journal/${2099 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
     const other = await context.newPage();
     try {
       const tabs = [page, other];
       const editors = tabs.map((tab) => tab.locator(editorSelector).first());
       await Promise.all(tabs.map((tab) => tab.goto(path)));
       await Promise.all(editors.map((editor) => expect(editor).toBeEditable()));
+      await Promise.all(editors.map((editor) => expect(editor).toHaveText("")));
       await Promise.all(
         editors.map((editor, index) => editor.press(index === 0 ? "A" : "B")),
       );
@@ -254,6 +255,11 @@ test.describe("document editor", () => {
             [...(await editor.innerText()).trim()].sort().join(""),
           )
           .toBe("AB");
+      await Promise.all(
+        tabs.map((tab) =>
+          expect(tab.locator("[data-save-status]")).toContainText("Saved"),
+        ),
+      );
       await page.reload();
       await expect(page.locator(editorSelector).first()).toHaveText(
         /^(AB|BA)$/,

@@ -1,5 +1,10 @@
 import type { Locator } from "@playwright/test";
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+  typeParagraphs,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 async function touch(
@@ -38,15 +43,7 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   );
   await page.goto("/journal");
   await expect(page.locator("a a")).toHaveCount(0);
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const old = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(old, { timeout: 30000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
   const beta = editor

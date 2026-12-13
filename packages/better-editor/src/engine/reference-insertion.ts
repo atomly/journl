@@ -125,16 +125,13 @@ export function insertTiptapReference(
     if (!found?.node) return;
     const { node, pos } = found;
     const tr = view.state.tr;
-    if (failed) {
-      const text = view.state.schema.text(parsed.href);
-      const replacement = node.isInline
-        ? text
-        : view.state.schema.nodes.paragraph?.createChecked(null, text);
-      if (!replacement) return;
+    // A card already holds a usable URL. An interrupted lookup during reload
+    // must not turn it into a paragraph in the next collaboration update.
+    if (failed && node.isInline) {
       tr.replaceWith(
         pos,
         pos + node.nodeSize,
-        label && node.isInline && original.size ? original : replacement,
+        label && original.size ? original : view.state.schema.text(parsed.href),
       );
     } else
       tr.setNodeMarkup(pos, undefined, {

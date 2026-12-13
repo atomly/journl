@@ -105,3 +105,66 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
     page.getByText("Pagination entry 12", { exact: true }),
   );
 });
+
+test("scrolling entries replaces the documents on one live stream", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const streams = new Set<EventSource>();
+    let peak = 0;
+    const NativeSource = window.EventSource;
+    window.EventSource = class extends NativeSource {
+      constructor(url: string | URL, options?: EventSourceInit) {
+        super(url, options);
+        if (this.url.includes("/api/collaboration/events?")) {
+          streams.add(this);
+          peak = Math.max(peak, streams.size);
+        }
+      }
+      override close() {
+        streams.delete(this);
+        super.close();
+      }
+    };
+    Object.assign(window, {
+      journalStream: () => {
+        const open = [...streams].find(
+          (s) => s.readyState === EventSource.OPEN,
+        );
+        return {
+          ids: open ? new URL(open.url).searchParams.getAll("page") : [],
+          peak,
+        };
+      },
+    });
+  });
+  const current = () =>
+    page.evaluate(() =>
+      (
+        window as typeof window & {
+          journalStream(): { ids: string[]; peak: number };
+        }
+      ).journalStream(),
+    );
+  const scroller = await entriesView(page);
+  // Virtualization can replace the stream between two browser evaluations.
+  // Keep the IDs from the same observation that satisfied the assertion.
+  let first: string[] = [];
+  await expect
+    .poll(async () => {
+      first = (await current()).ids;
+      return first.length;
+    })
+    .toBeGreaterThan(1);
+  await scrollToOlder(
+    scroller,
+    page.getByText("Pagination entry 12", { exact: true }),
+  );
+  await expect
+    .poll(async () => {
+      const { ids } = await current();
+      return ids.length > 0 && first.every((id) => !ids.includes(id));
+    })
+    .toBe(true);
+  expect((await current()).peak).toBe(1);
+});

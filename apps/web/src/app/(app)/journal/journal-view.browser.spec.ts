@@ -15,3 +15,85 @@ test("a journal entry opens its date and keeps the saved writing visible", async
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
 });
+
+test("Journal keeps the shimmer until the session opens with editable content", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.includes("journalCollaboration.sync"))
+      reads++;
+  });
+  const pattern = "**/api/trpc/*journalCollaboration.open*";
+  await page.route(pattern, async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  const opening = page.waitForRequest(pattern);
+  const row = page.locator("[data-journal-entry]");
+  const shimmer = row.locator("[data-editor-skeleton-body]");
+  try {
+    await page.goto("/journal/2020-01-31");
+    await opening;
+    await expect(shimmer).toBeVisible();
+    await expect(row.locator("[contenteditable=true]")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const editor = row.getByRole("textbox", { name: "Document editor" });
+  await expect(editor).toBeEditable();
+  await expect(editor).toHaveText("Pagination entry 1");
+  await expect(shimmer).toHaveCount(0);
+  expect(reads).toBe(0);
+});
+
+test("Entries shows saved writing without a second shimmer while sessions open", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const pattern = "**/api/trpc/*journalCollaboration.open*";
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(pattern, async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  const opening = page.waitForRequest(pattern);
+  const row = page.locator("[data-journal-entry]").filter({
+    has: page.getByRole("link", { name: "Friday, January 31, 2020" }),
+  });
+  const body = row.locator(".better-editor-tiptap");
+  const offset = () =>
+    row
+      .locator("[data-editor-heading]")
+      .evaluate((heading) => heading.getBoundingClientRect().top);
+  let top: number;
+  try {
+    await page.goto("/journal");
+    await opening;
+    await expect(body).toHaveText("Pagination entry 1");
+    await expect(body).toHaveAttribute("contenteditable", "false");
+    await expect(
+      page.locator("[data-journal-entry] [data-editor-skeleton-body]"),
+    ).toHaveCount(0);
+    if (info.project.name === "mobile-webkit")
+      await expect(
+        row.getByRole("toolbar", { name: "Editor controls" }),
+      ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    top = await offset();
+  } finally {
+    release();
+  }
+  await expect(body).toHaveAttribute("contenteditable", "true");
+  await expect(body).toHaveText("Pagination entry 1");
+  expect(await offset()).toBeCloseTo(top, 0);
+  expect(errors).toEqual([]);
+});

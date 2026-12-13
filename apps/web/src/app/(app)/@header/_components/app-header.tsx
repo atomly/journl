@@ -2,6 +2,7 @@
 
 import { cn } from "@acme/ui/utils";
 import { useEffect, useState } from "react";
+import { useHasFailedWrite } from "~/components/editor/editor-writes";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useAppLayout } from "../../../_components/app-layout-provider";
 
@@ -14,11 +15,13 @@ const SHOW_SCROLL_DELTA = SHOW_AT_SCROLL_TOP * 6;
 export function AppHeader({ className, ...props }: AppHeaderProps) {
   const isMobile = useIsMobile();
   const { scrollElement } = useAppLayout();
-  const [isHidden, setIsHidden] = useState(false);
+  const [scrolledAway, setScrolledAway] = useState(false);
+  const hasFailedWrite = useHasFailedWrite();
+  const isHidden = scrolledAway && !hasFailedWrite;
 
   useEffect(() => {
     if (!isMobile) {
-      setIsHidden(false);
+      setScrolledAway(false);
       return;
     }
 
@@ -38,7 +41,7 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
     let lastScrollY = getScrollTop();
     let directionDistance = 0;
     let animationFrameId: number | null = null;
-    setIsHidden(false);
+    setScrolledAway(false);
 
     const updateVisibility = () => {
       const currentScrollY = getScrollTop();
@@ -47,7 +50,7 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
 
       if (currentScrollY <= SHOW_AT_SCROLL_TOP) {
         directionDistance = 0;
-        setIsHidden(false);
+        setScrolledAway(false);
         return;
       }
 
@@ -62,9 +65,9 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
           : delta;
 
       if (directionDistance >= HIDE_SCROLL_DELTA) {
-        setIsHidden(true);
+        setScrolledAway(true);
       } else if (directionDistance <= -SHOW_SCROLL_DELTA) {
-        setIsHidden(false);
+        setScrolledAway(false);
       }
     };
 

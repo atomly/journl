@@ -1,7 +1,7 @@
 import { cn } from "@acme/ui/utils";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { DraftSessionsProvider } from "~/components/editor/draft-sessions-provider";
+import { EditorWritesProvider } from "~/components/editor/editor-writes";
 import { env } from "~/env";
 import { getPublicWebUrl } from "~/lib/public-web-url";
 
@@ -69,7 +69,7 @@ export default function RootLayout({
             env.VERCEL_ENV === "preview" || env.NODE_ENV === "development"
           }
         >
-          <DraftSessionsProvider>{children}</DraftSessionsProvider>
+          <EditorWritesProvider>{children}</EditorWritesProvider>
         </BetterAuthProvider>
       </body>
     </html>

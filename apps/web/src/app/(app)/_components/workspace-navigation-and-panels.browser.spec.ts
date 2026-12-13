@@ -167,12 +167,10 @@ test("dirty page session and assistant draft survive panel changes", async ({
   );
   await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto("/pages/00000000-0000-4000-8000-000000000025");
-  await page.route("**/api/trpc/pages.saveTransactions**", (route) =>
+  await page.route("**/api/trpc/*pageCollaboration.commit**", (route) =>
     route.abort(),
   );
-  const editor = page
-    .locator('.better-editor-tiptap[contenteditable="true"]')
-    .first();
+  const editor = page.locator(".better-editor-tiptap").first();
   await editor.fill("Unsaved shell session remains mounted");
   const node = await editor.elementHandle();
   await page.getByPlaceholder("New page").fill("Unsaved shell title");
@@ -196,9 +194,9 @@ test("dirty page session and assistant draft survive panel changes", async ({
   await expect(message).toHaveValue("Retained assistant draft");
   expect(await node?.evaluate((element) => element.isConnected)).toBe(true);
   await expect(editor).toContainText("Unsaved shell session remains mounted");
-  await expect(
-    page.getByRole("button", { name: "Review drafts" }),
-  ).toBeVisible();
+  await expect(page.locator("[data-save-status]")).toContainText(
+    "Collaboration paused",
+  );
 });
 
 test("mobile assistant dismissal restores focus and retains draft and editor scroll", async ({

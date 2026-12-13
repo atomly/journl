@@ -27,7 +27,7 @@ Implementation entry points:
 | Editor | `components/editor/document-editor-view.tsx`, `document-toolbar.tsx`, `block-actions.tsx`, `table-menu.tsx` |
 | Content engine | `packages/better-editor/src/engine` and `packages/document` |
 | References | `components/references`, `components/editor/reference-actions.tsx`, BetterEditor reference UI |
-| Recovery | `document-draft.ts`, `draft-sessions.ts`, `draft-activity-provider.tsx`, `save-status.tsx`, `draft-recovery-actions.tsx` |
+| Saving | `editor-writes.tsx`, `page-title-write.ts`, `save-status.tsx` |
 | Explore | `(app)/explore/_components` |
 | Chat | `components/assistant-ui`, `apps/web/src/ai/tools` |
 | Auth/account | `components/auth`, `(dashboard)/auth`, `(dashboard)/account`, intercepted auth routes |

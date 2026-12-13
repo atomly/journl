@@ -9,26 +9,24 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useSyncExternalStore,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import { acceptedDocumentChange } from "~/components/editor/document-save-adapter";
+
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
-import { useJournalEntryDraft } from "./journal-drafts-provider";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
-
-const DEFAULT_DEBOUNCE_TIME = 1000;
+import { JournalEntrySkeleton } from "./journal-entry-skeleton";
+import { useJournalSession } from "./use-journal-session";
 
 type JournalEntryContextValue = {
   documentId: string | null;
   updatedAt: string | null;
   date: string;
   formattedDate: string;
-  initialBlocks: [DocumentBlock, ...DocumentBlock[]] | undefined;
+  flush?: () => Promise<string>;
   isToday: boolean;
 };
 
@@ -58,7 +56,6 @@ export function JournalEntryProvider({
       date: entry.date,
       documentId: "document_id" in entry ? entry.document_id : null,
       formattedDate,
-      initialBlocks: "blocks" in entry ? entry.blocks : undefined,
       isToday,
       updatedAt: "updated_at" in entry ? entry.updated_at : null,
     };
@@ -118,12 +115,18 @@ export function JournalEntryHeader({
   linkDate = false,
   ...rest
 }: JournalEntryHeaderProps) {
-  const { date, formattedDate, isToday, documentId, updatedAt } =
+  const { date, formattedDate, isToday, documentId, updatedAt, flush } =
     useJournalEntry();
   const label = isToday && !forceDate ? "Today" : formattedDate;
 
   return (
-    <div className={cn("flex items-start gap-3", className)} {...rest}>
+    <div
+      className={cn(
+        "flex min-h-10 pointer-coarse:min-h-11 items-start gap-3",
+        className,
+      )}
+      {...rest}
+    >
       <h2 className="journl-editor-title min-w-0 flex-1">
         {linkDate ? <Link href={`/journal/${date}`}>{label}</Link> : label}
       </h2>
@@ -131,6 +134,7 @@ export function JournalEntryHeader({
         {documentId && <ExploreNoteLink documentId={documentId} />}
         {documentId && updatedAt && (
           <JournalEntryConvertToPage
+            flush={flush}
             date={date}
             title={formattedDate}
             documentId={documentId}
@@ -146,61 +150,63 @@ type JournalEntryEditorProps = Omit<
   React.ComponentProps<typeof ConnectedDocumentEditor>,
   "initialBlocks" | "onCommit"
 > & {
-  debounceTime?: number;
+  previewBlocks?: readonly DocumentBlock[];
   onCreateAction?: (newEntry: JournalListEntry) => void;
 };
 
 export function JournalEntryEditor(props: JournalEntryEditorProps) {
   const entry = useJournalEntry();
-  const { initialBlocks, documentId, updatedAt, date } = entry;
-  const { draft, retainDraft } = useJournalEntryDraft(date, {
-    blocks: initialBlocks,
-    documentId,
-    updatedAt,
-  });
-  const snapshot = useSyncExternalStore(
-    draft.subscribe,
-    draft.getSnapshot,
-    draft.getSnapshot,
+  const live = useJournalSession(
+    entry.date,
+    entry.documentId ? undefined : props.onCreateAction,
   );
-  useEffect(
-    () => () => {
-      void draft.flush();
-    },
-    [draft],
+  const extensions = useMemo(
+    () => (live.doc ? [live.doc.extension] : []),
+    [live.doc],
   );
+  // The feed has already fetched the blocks. Keep them read-only while
+  // opening the session. Only its Yjs document can accept writes.
+  const preview = !live.doc && props.previewBlocks !== undefined;
+  if (!live.doc && !preview && live.status === "connecting")
+    return <JournalEntrySkeleton />;
+
   return (
     <JournalEntryContext.Provider
       value={{
         ...entry,
-        documentId: snapshot.documentId,
-        updatedAt: snapshot.updatedAt,
+        documentId: live.documentId ?? entry.documentId,
+        flush: live.flush,
+        updatedAt: live.updatedAt ?? entry.updatedAt,
       }}
     >
-      <ConnectedDocumentEditor
-        key={snapshot.resetKey}
-        agentEditorId={`journal-entry:${date}`}
-        initialBlocks={snapshot.blocks}
-        className={props.className}
-        onCommit={(blocks, operations) => {
-          const change = acceptedDocumentChange(
-            draft.getSnapshot().blocks ?? [],
-            blocks,
-            operations,
-          );
-          retainDraft();
-          draft.update(
-            change,
-            props.debounceTime ?? DEFAULT_DEBOUNCE_TIME,
-            props.onCreateAction,
-          );
-        }}
-      >
-        {props.children}
-      </ConnectedDocumentEditor>
-      {snapshot.documentId && (
-        <ReferenceBacklinks documentId={snapshot.documentId} />
+      {live.doc || preview ? (
+        <ConnectedDocumentEditor
+          key={preview ? "preview" : "session"}
+          agentEditorId={preview ? undefined : `journal-entry:${entry.date}`}
+          initialBlocks={preview ? props.previewBlocks : undefined}
+          extensions={extensions}
+          collaborativeWriter={live.writer}
+          showToolbar
+          editable={!preview && live.status === "ready"}
+          className={props.className}
+        >
+          {props.children}
+        </ConnectedDocumentEditor>
+      ) : (
+        props.children
       )}
+      {live.status === "offline" && (
+        <p role="status">
+          {live.issue ?? "Offline. Your edits are kept in this tab."}
+        </p>
+      )}
+      {live.status === "conflict" && <p role="alert">{live.issue}</p>}
+      {live.status === "conflict" && (
+        <button type="button" onClick={live.discard}>
+          Discard unsaved edits and reopen
+        </button>
+      )}
+      {live.documentId && <ReferenceBacklinks documentId={live.documentId} />}
     </JournalEntryContext.Provider>
   );
 }

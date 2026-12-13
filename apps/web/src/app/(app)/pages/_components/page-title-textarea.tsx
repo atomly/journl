@@ -4,7 +4,7 @@ import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
-import { usePageEditorDraft } from "~/components/editor/page-drafts-provider";
+import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { ExpandingTextarea } from "~/components/ui/expanding-textarea";
 import { PageCreatedEvent } from "~/events/page-created-event";
 import { useAppEventHandler } from "~/hooks/use-app-event-handler";
@@ -14,6 +14,7 @@ const DEFAULT_DEBOUNCE_TIME = 1000;
 const MAX_TITLE_LENGTH = 100;
 
 type PageEditorTitleProps = {
+  write: PageTitleWrite;
   page: Pick<Page, "id" | "node_id" | "parent_node_id" | "title">;
   placeholder?: string;
   className?: string;
@@ -24,6 +25,7 @@ type PageEditorTitleProps = {
 
 export function PageTitleTextarea({
   page,
+  write,
   placeholder = DEFAULT_PLACEHOLDER,
   className,
   debounceTime = DEFAULT_DEBOUNCE_TIME,
@@ -33,15 +35,13 @@ export function PageTitleTextarea({
 }: PageEditorTitleProps) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const editor = useEditorInstance();
-  const { draft, retainDraft } = usePageEditorDraft();
   const snapshot = useSyncExternalStore(
-    draft.subscribe,
-    draft.getSnapshot,
-    draft.getSnapshot,
+    write.subscribe,
+    write.getSnapshot,
+    write.getSnapshot,
   );
   function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    retainDraft(page.id);
-    draft.updateTitle(e.target.value, debounceTime);
+    write.update(e.target.value, debounceTime);
     onTitleChange?.(e.target.value);
   }
 
@@ -81,19 +81,31 @@ export function PageTitleTextarea({
   );
 
   return (
-    <ExpandingTextarea
-      ref={ref}
-      value={snapshot.title ?? page.title}
-      rows={1}
-      maxLength={MAX_TITLE_LENGTH}
-      onChange={handleChange}
-      onKeyDown={handleKeyDown}
-      placeholder={placeholder}
-      className={cn(
-        "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
-        className,
+    <>
+      <ExpandingTextarea
+        ref={ref}
+        value={snapshot.title}
+        rows={1}
+        maxLength={MAX_TITLE_LENGTH}
+        onChange={handleChange}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        className={cn(
+          "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
+          className,
+        )}
+        {...rest}
+      />
+      {snapshot.state === "failed" && (
+        <button type="button" onClick={() => void write.retry()}>
+          Retry title save
+        </button>
       )}
-      {...rest}
-    />
+      {snapshot.state === "conflict" && (
+        <button type="button" onClick={() => void write.loadSavedTitle()}>
+          Use saved title
+        </button>
+      )}
+    </>
   );
 }

@@ -15,25 +15,26 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { folderDestinationLabels } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
-import { useJournalDraftActions } from "./journal-drafts-provider";
 
 export function JournalEntryConvertToPage({
   date,
   title,
   documentId,
   updatedAt,
+  flush,
 }: {
   date: string;
   title: string;
   documentId: string;
   updatedAt: string;
+  flush?: () => Promise<string>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(title);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [parentNodeId, setParentNodeId] = useState<string | null>(null);
-  const drafts = useJournalDraftActions();
+
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const folders = useQuery({
@@ -85,21 +86,13 @@ export function JournalEntryConvertToPage({
               setBusy(true);
               setError("");
               try {
-                const draft = drafts.get(date);
-                await draft?.flush();
-                if (draft?.hasUnsavedChanges())
-                  throw new Error(
-                    "Resolve the unsaved changes before converting this entry.",
-                  );
-                const saved = draft?.getSnapshot();
                 const result = await convert.mutateAsync({
                   date,
-                  documentId: saved?.documentId ?? documentId,
-                  expectedUpdatedAt: saved?.updatedAt ?? updatedAt,
+                  documentId,
+                  expectedUpdatedAt: flush ? await flush() : updatedAt,
                   parentNodeId,
                   title: name,
                 });
-                drafts.forget(date);
                 queryClient.setQueryData(
                   trpc.journal.getByDate.queryKey({ date }),
                   result.entry,

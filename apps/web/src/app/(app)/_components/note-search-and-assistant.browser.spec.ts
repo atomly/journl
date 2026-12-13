@@ -126,12 +126,14 @@ test("reopening a conversation restores its draft and reading position across co
   await expect(
     panel.getByRole("button", { exact: true, name: "Copy response" }).last(),
   ).toBeEnabled();
+  // A direct scrollTop assignment doesn't signal touch or wheel intent.
+  // Let the scroller finish following the last message before moving away.
+  await expect(scroll).toHaveAttribute("data-scrollable", "start");
+  await expect(scroll).not.toHaveAttribute("data-autoscrolling", "");
   await scroll.evaluate((node) => {
     node.scrollTop = Math.floor((node.scrollHeight - node.clientHeight) / 2);
   });
-  await expect
-    .poll(() => scroll.evaluate((node) => node.scrollTop))
-    .toBeGreaterThan(0);
+  await expect(scroll).toHaveAttribute("data-scrollable", "start end");
   const readingPosition = async () =>
     scroll.evaluate((node) => {
       const viewport = node.getBoundingClientRect();

@@ -184,8 +184,10 @@ test("shipped Appearance card and account dropdown share the persisted theme", a
   await expect(root).toHaveClass(/\blight\b/);
   await expectReveal();
   await page.goto("/journal");
-  if (info.project.name === "mobile-webkit")
-    await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  const sidebarToggle = page
+    .getByRole("button", { name: "Toggle Sidebar" })
+    .first();
+  if (info.project.name === "mobile-webkit") await sidebarToggle.click();
   await page
     .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
     .click();
@@ -197,6 +199,9 @@ test("shipped Appearance card and account dropdown share the persisted theme", a
   await expectReveal();
   await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
   await expect(page.getByRole("radio", { name: /^Dark\b/ })).toBeChecked();
+  // Settings renders before the closing mobile sheet restores keyboard focus.
+  if (info.project.name === "mobile-webkit")
+    await expect(sidebarToggle).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await root.evaluate((element) =>
     element.removeAttribute("data-observed-theme-origin"),

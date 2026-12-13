@@ -129,12 +129,21 @@ test("shipped account dropdown hosts the shipped theme control and signs out", a
     page.getByRole("menuitem", { name: /^sign out$/i }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
-  // The cold dev server compiles both the sign-out and sign-in routes.
-  await expect(page).toHaveURL(/\/auth\/sign-in(?:[?#].*)?$/, {
-    timeout: 60_000,
-  });
+  await expect(page).toHaveURL("/", { timeout: 60_000 });
+  await expect(
+    page.getByRole("navigation", { name: "Public navigation" }),
+  ).toBeVisible();
   const session = await page.request.get("/api/auth/get-session");
   expect(await session.json()).toBeNull();
+  await page
+    .getByRole("navigation", { name: "Public navigation" })
+    .getByRole("link", { name: "Sign in" })
+    .click();
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(
+    page.getByRole("navigation", { name: "Public navigation" }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 

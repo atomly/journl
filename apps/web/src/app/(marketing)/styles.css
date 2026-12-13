@@ -25,16 +25,6 @@ body {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-.marketing .eyebrow {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1.6px;
-  margin-bottom: 16px;
-}
-.marketing .hero-new .eyebrow {
-  color: var(--foreground);
-}
 .marketing small {
   color: var(--muted-foreground);
   display: block;
@@ -112,14 +102,6 @@ body {
   max-width: 1312px;
   padding: 16px 24px;
 }
-.marketing .marketing-nav > .nav-description {
-  border-left: 1px solid var(--glass-lower);
-  color: var(--muted-foreground);
-  font-size: 13px;
-  margin-right: auto;
-  padding-left: 24px;
-}
-
 /* Keep motion local to the landing hero. Other pages use the shared backdrop. */
 body:has(.marketing .marketing-hero)::before {
   animation: none;
@@ -193,7 +175,6 @@ body:has(.marketing .marketing-hero)::before {
   }
 }
 
-/* One deliberate alignment axis for the whole hero narrative: centered. */
 .marketing .hero-new {
   align-items: center;
   display: flex;
@@ -207,6 +188,9 @@ body:has(.marketing .marketing-hero)::before {
     0 0 22px var(--page-background);
 }
 .marketing .hero-new h1 {
+  max-width: 15ch;
+  margin-inline: auto;
+  text-wrap: balance;
   font-size: var(--display);
   font-weight: 600;
   letter-spacing: -5px;
@@ -216,14 +200,15 @@ body:has(.marketing .marketing-hero)::before {
   color: var(--muted-foreground);
   font-size: 20px;
   line-height: 1.65;
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
+  text-wrap: balance;
   max-width: 36ch;
 }
 .marketing .hero-description a {
   text-shadow: none;
 }
 .marketing .hero-description small {
-  font-size: 12px;
+  font-size: 0.8125rem;
   margin-top: 16px;
 }
 .marketing .hero-description small a {
@@ -266,21 +251,6 @@ body:has(.marketing .marketing-hero)::before {
     display: block;
   }
 }
-.marketing .composition-caption {
-  color: var(--muted-foreground);
-  display: flex;
-  font-size: 12px;
-  justify-content: space-between;
-  margin: 16px auto 0;
-  max-width: var(--measure);
-}
-.marketing .composition-caption span {
-  max-width: 50%;
-}
-.marketing .composition-caption span:last-child {
-  text-align: right;
-}
-
 .marketing .organization {
   align-items: start;
   display: grid;
@@ -362,7 +332,7 @@ body:has(.marketing .marketing-hero)::before {
   max-width: 1312px;
   padding: 64px;
 }
-.marketing .context-copy > p:not(.eyebrow) {
+.marketing .context-copy > p {
   color: var(--muted-foreground);
   font-size: 18px;
   line-height: 1.7;
@@ -410,22 +380,17 @@ body:has(.marketing .marketing-hero)::before {
   font-size: 16px;
   line-height: 1.7;
 }
-.marketing .context-answer .context-keep {
-  color: var(--foreground);
-  font-weight: 600;
-  margin-top: 16px;
-}
 .marketing .context-answer .source-example {
   background: var(--reference);
   border-radius: 8px;
   color: var(--pastel-foreground);
   display: inline-flex;
-  font-size: 12px;
+  font-size: 0.8125rem;
   margin-top: 20px;
   padding: 8px 12px;
 }
 .marketing .context-card > small {
-  font-size: 11px;
+  font-size: 0.8125rem;
   padding: 16px 8px 0;
 }
 
@@ -441,7 +406,7 @@ body:has(.marketing .marketing-hero)::before {
   margin: auto;
   max-width: 800px;
 }
-.marketing .marketing-end p:not(.eyebrow) {
+.marketing .marketing-end p {
   font-size: 18px;
   margin: 24px 0;
 }
@@ -484,7 +449,7 @@ body:has(.marketing .marketing-hero)::before {
   text-decoration: underline;
 }
 .marketing .copyright {
-  font-size: 12px;
+  font-size: 0.8125rem;
   width: 100%;
 }
 
@@ -498,8 +463,7 @@ body:has(.marketing .marketing-hero)::before {
     margin-left: 32px;
     margin-right: 32px;
   }
-  .marketing .organization,
-  .marketing .composition-caption {
+  .marketing .organization {
     margin-left: 64px;
     margin-right: 64px;
   }
@@ -518,11 +482,29 @@ body:has(.marketing .marketing-hero)::before {
   background: var(--secondary);
 }
 
+@media (min-width: 701px) and (max-width: 960px) {
+  .marketing {
+    --section: 44px;
+    --section-gap: 72px;
+  }
+  .marketing .organization,
+  .marketing .context-section {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .marketing .organization .body-copy,
+  .marketing .context-copy > p {
+    max-width: 56ch;
+  }
+  .marketing .context-section {
+    padding: 40px;
+  }
+}
+
 /* Mobile stack at 700px and below. */
 @media (max-width: 700px) {
   .marketing {
-    --display: 52px;
-    --section: 38px;
+    --section: 2rem;
     --section-gap: 64px;
   }
   .marketing .marketing-nav {
@@ -531,9 +513,6 @@ body:has(.marketing .marketing-hero)::before {
     gap: 8px;
     margin: 12px;
     padding: 12px;
-  }
-  .marketing .marketing-nav .nav-description {
-    display: none;
   }
   .marketing .public-actions {
     gap: 4px;
@@ -548,20 +527,13 @@ body:has(.marketing .marketing-hero)::before {
   }
   .marketing .hero-new {
     align-items: stretch;
-    display: flex;
-    flex-direction: column;
     gap: 24px;
     margin: 48px 24px 32px;
   }
   .marketing .hero-new h1 {
-    font-size: 52px;
+    font-size: clamp(40px, 12vw, 52px);
     letter-spacing: -2.6px;
     line-height: 1.04;
-  }
-  .marketing .hero-new .eyebrow {
-    font-size: 10px;
-    letter-spacing: 1.2px;
-    margin-bottom: 20px;
   }
   .marketing .hero-description p {
     font-size: 17px;
@@ -573,7 +545,6 @@ body:has(.marketing .marketing-hero)::before {
     width: 100%;
   }
   .marketing .hero-description small {
-    font-size: 12px;
     line-height: 1.7;
   }
   .marketing .hero-description small a {
@@ -583,7 +554,8 @@ body:has(.marketing .marketing-hero)::before {
   }
   .marketing .product-frame {
     border-radius: 24px;
-    margin: 0 12px;
+    margin: 0 auto;
+    width: min(calc(100% - 24px), 480px);
   }
   .marketing .canonical-hero {
     border-radius: 20px;
@@ -605,26 +577,13 @@ body:has(.marketing .marketing-hero)::before {
   :where(.dark) .marketing .canonical-hero-mobile.canonical-hero-dark {
     display: block;
   }
-  .marketing .composition-caption {
-    display: block;
-    font-size: 11px;
-    line-height: 1.6;
-    margin: 16px 24px;
-  }
-  .marketing .composition-caption span {
-    display: block;
-    max-width: none;
-  }
-  .marketing .composition-caption span:last-child {
-    text-align: left;
-  }
   .marketing .organization {
     display: block;
     margin: 64px 24px;
   }
   .marketing .organization h2,
   .marketing .context-section h2 {
-    font-size: 38px;
+    font-size: var(--section);
     letter-spacing: -1.4px;
     line-height: 1.13;
   }
@@ -644,10 +603,10 @@ body:has(.marketing .marketing-hero)::before {
     font-size: 22px;
   }
   .marketing .use-case p {
-    font-size: 15px;
+    font-size: 1rem;
   }
   .marketing .use-case .example {
-    font-size: 12px;
+    font-size: 0.8125rem;
     padding: 8px;
   }
   .marketing .context-section {
@@ -656,7 +615,7 @@ body:has(.marketing .marketing-hero)::before {
     margin: 0 12px;
     padding: 32px 20px;
   }
-  .marketing .context-copy > p:not(.eyebrow) {
+  .marketing .context-copy > p {
     font-size: 16px;
     margin-top: 20px;
   }
@@ -676,20 +635,19 @@ body:has(.marketing .marketing-hero)::before {
     font-size: 16px;
   }
   .marketing .context-answer p:not(.context-question) {
-    font-size: 15px;
+    font-size: 1rem;
   }
   .marketing .context-card > small {
-    font-size: 10px;
     line-height: 1.6;
   }
   .marketing .marketing-end {
     padding: 64px 24px;
   }
   .marketing .marketing-end h2 {
-    font-size: 40px;
+    font-size: var(--section);
     letter-spacing: -1.8px;
   }
-  .marketing .marketing-end p:not(.eyebrow) {
+  .marketing .marketing-end p {
     font-size: 16px;
   }
   .marketing .marketing-end .public-actions {
@@ -706,9 +664,20 @@ body:has(.marketing .marketing-hero)::before {
     gap: 4px 24px;
   }
   .marketing .copyright {
-    font-size: 11px;
     max-width: none;
     text-align: left;
+  }
+}
+
+@media (max-width: 389px) {
+  .marketing .marketing-nav {
+    padding-inline: 8px;
+  }
+  .marketing .marketing-nav .btn {
+    padding-inline: 6px;
+  }
+  .marketing .marketing-nav .btn .icon {
+    display: none;
   }
 }
 

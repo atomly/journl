@@ -83,11 +83,9 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
     await scroller.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
-    await expect(
-      page.getByText(
-        "Couldn’t load older entries. Your loaded entries are still here.",
-      ),
-    ).toBeVisible({ timeout: 1000 });
+    await expect(page.getByText("Couldn’t load older entries.")).toBeVisible({
+      timeout: 1000,
+    });
   }).toPass({ timeout: 30_000 });
   expect(aborted).toBeGreaterThan(0);
   await expect(page.getByText("Sorry, something went wrong.")).toHaveCount(0);

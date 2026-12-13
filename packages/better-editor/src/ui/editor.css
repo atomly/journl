@@ -50,7 +50,7 @@
 }
 .better-editor-tiptap {
   font-family: var(--better-editor-font-family, inherit);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 400;
   line-height: 1.5;
   color: #3f3f3f;
@@ -114,25 +114,25 @@
 .better-editor-tiptap [data-better-editor-body="heading"] {
   font-weight: 700;
   padding-top: 18px;
-  line-height: 1.5;
+  line-height: var(--better-editor-heading-line-height, 1.5);
 }
 .better-editor-tiptap [data-heading-level="1"] {
-  font-size: 3em;
+  font-size: var(--better-editor-heading-1-size, 3em);
 }
 .better-editor-tiptap [data-heading-level="2"] {
-  font-size: 2em;
+  font-size: var(--better-editor-heading-2-size, 2em);
 }
 .better-editor-tiptap [data-heading-level="3"] {
-  font-size: 1.3em;
+  font-size: var(--better-editor-heading-3-size, 1.3em);
 }
 .better-editor-tiptap [data-heading-level="4"] {
-  font-size: 1em;
+  font-size: var(--better-editor-heading-4-size, 1em);
 }
 .better-editor-tiptap [data-heading-level="5"] {
-  font-size: 0.9em;
+  font-size: var(--better-editor-heading-5-size, 0.9em);
 }
 .better-editor-tiptap [data-heading-level="6"] {
-  font-size: 0.8em;
+  font-size: var(--better-editor-heading-6-size, 0.8em);
 }
 .better-editor-tiptap
   :is(

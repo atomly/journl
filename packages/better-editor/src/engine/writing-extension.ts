@@ -168,8 +168,26 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, "paragraph"),
             );
-          if (body.type.name === "heading" || body.type.name === "quote")
+          if (body.type.name === "heading" || body.type.name === "quote") {
+            const previous = target.index
+              ? target.siblings.child(target.index - 1)
+              : null;
+            const previousBody = previous?.firstChild;
+            if (previous && previousBody?.isTextblock) {
+              if (!previousBody.content.size && previous.childCount === 1)
+                return run(() =>
+                  state.tr.delete(target.pos - previous.nodeSize, target.pos),
+                );
+              // Let the generic join handle compatible text blocks.
+              if (
+                previousBody.type.validContent(
+                  previousBody.content.append(body.content),
+                )
+              )
+                return false;
+            }
             return run(() => changeBlockType(state, "paragraph"));
+          }
           return false;
         },
         Enter: () => {

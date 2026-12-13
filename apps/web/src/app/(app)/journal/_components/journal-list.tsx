@@ -304,9 +304,7 @@ function JournalListFooter({
           role="status"
           className="flex flex-col items-center gap-3 text-center"
         >
-          <p>
-            Couldn’t load older entries. Your loaded entries are still here.
-          </p>
+          <p>Couldn’t load older entries.</p>
           <Button disabled={isFetching} onClick={onRetry}>
             {isFetching ? "Retrying…" : "Try again"}
           </Button>
@@ -323,7 +321,7 @@ function JournalListFooter({
   return (
     <div {...rest}>
       <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-        There are no more entries to load
+        No older entries
       </div>
     </div>
   );

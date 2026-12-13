@@ -37,16 +37,9 @@ async function SubscriptionPage() {
   return (
     <div data-workspace-section className="pt-8 pb-24 text-card-foreground">
       <div className="space-y-8">
-        {/* Header Section */}
-        <div className="flex flex-col gap-3">
-          <h1 className="text-balance font-semibold text-3xl tracking-tight md:text-[40px]">
-            Plan Summary
-          </h1>
-          <p className="max-w-2xl text-pretty text-muted-foreground">
-            Your premium subscription is active and ready to power your
-            productivity
-          </p>
-        </div>
+        <h1 className="text-balance font-semibold text-3xl tracking-tight md:text-[40px]">
+          Plan Summary
+        </h1>
 
         {/* Main Plan Card */}
         <SubscriptionView subscription={subscription} />
@@ -59,16 +52,18 @@ async function SubscriptionPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                   <CreditCard className="size-5" />
                 </div>
-                <h3 className="font-semibold">Next Billing</h3>
+                <h3 className="font-semibold">
+                  {cancelDate ? "End date" : "Next payment"}
+                </h3>
               </div>
               <p className="mb-1 font-bold text-2xl text-foreground">
                 {nextBillingDate || "Unavailable"}
               </p>
               <p className="text-muted-foreground text-sm">
                 {cancelDate && nextBillingDate
-                  ? "Subscription will end at the current period"
+                  ? "Your subscription won’t renew."
                   : nextBillingDate
-                    ? `Your next charge of ${planPrice} will be processed automatically`
+                    ? `We’ll charge ${planPrice} automatically.`
                     : "Check your billing portal for the next charge."}
               </p>
             </CardContent>
@@ -85,11 +80,11 @@ async function SubscriptionPage() {
               <p className="mb-1 font-bold text-2xl text-foreground">
                 {cancelDate ? "Ending" : "Active"}
               </p>
-              <p className="text-muted-foreground text-sm">
-                {cancelDate
-                  ? "Subscription will end at the current period"
-                  : "All features are available and working perfectly"}
-              </p>
+              {cancelDate && (
+                <p className="text-muted-foreground text-sm">
+                  Your subscription ends on {cancelDate}.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>

@@ -1,20 +1,16 @@
 import type { Editor } from "@tiptap/core";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 test("saved external previews keep source presentation and navigation after saving and reloading", async ({
   page,
 }) => {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await editor.fill("Preview acceptance");
   await page.keyboard.press("Enter");

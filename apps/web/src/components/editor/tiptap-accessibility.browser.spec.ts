@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import {
+  createPageFromSidebar,
   expect,
   insertTableOnNewPage,
   test,
@@ -10,15 +11,7 @@ import {
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
 });
 
 async function focusMore(page: Page) {

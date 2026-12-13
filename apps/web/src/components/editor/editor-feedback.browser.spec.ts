@@ -1,4 +1,5 @@
 import {
+  createPageFromSidebar,
   expect,
   focusNewPageEditor,
   insertTableOnNewPage,
@@ -17,8 +18,7 @@ test("selected lists convert together, typing dismisses handles and plain copy k
   );
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/journal");
-  await page.getByRole("button", { exact: true, name: "New page" }).click();
-  await expect(page).toHaveURL(/\/pages\//, { timeout: 60_000 });
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await focusNewPageEditor(editor);
   const rows = editor.locator('[data-better-editor-body="bulletListItem"]');
@@ -96,7 +96,8 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   });
   // Both projects use the same owner/database. Conversion consumes the entry,
   // so each browser needs its own source date.
-  const date = `1988-08-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
+  const day = info.project.name === "desktop-chromium" ? "24" : "25";
+  const date = `${1988 + info.repeatEachIndex}-08-${day}`;
   await page.goto(`/journal/${date}`);
   const editor = page.locator(".better-editor-tiptap").first();
   await editor.fill("Entry to move");
@@ -171,9 +172,7 @@ test("new tables accept immediate typing and typing hides controls over another 
     "Desktop parked-pointer acceptance",
   );
   await page.goto("/journal");
-  await page.getByRole("button", { exact: true, name: "New page" }).click();
-  await expect(page).toHaveURL(/\/pages\//);
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await insertTableOnNewPage(editor);
   const cells = editor.locator("td");

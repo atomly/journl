@@ -1,18 +1,16 @@
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+  typeParagraphs,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 test("handles follow focus and navigation, hide only for desktop typing, and persist on mobile", async ({
   page,
 }, info) => {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  await create.click();
-  await expect(page).toHaveURL(/\/pages\//);
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, [
     "Alpha",
@@ -78,15 +76,7 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
 }, info) => {
   await page.setViewportSize({ height: 844, width: 390 });
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous);
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, [
     "First row",

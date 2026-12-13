@@ -1,20 +1,16 @@
 import type { Page } from "@playwright/test";
-import { expect, test, typeParagraphs } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+  typeParagraphs,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
 async function newEditor(page: Page) {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .first()
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous);
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   return page.getByRole("textbox", { exact: true, name: "Document editor" });
 }
 

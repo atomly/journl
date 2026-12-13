@@ -9,6 +9,7 @@ import {
 } from "@acme/document";
 import { Agent } from "@mastra/core/agent";
 import { StreamErrorRetryProcessor } from "@mastra/core/processors";
+import { TRPCError } from "@trpc/server";
 import {
   APICallError,
   createUIMessageStream,
@@ -47,7 +48,8 @@ type WriterMessage = UIMessage<
       | { status: "generating"; operations?: unknown }
       | { status: "correcting" }
       | { status: "checking" }
-      | { status: "generated"; operations: DocumentOperation[] };
+      | { status: "generated"; operations: DocumentOperation[] }
+      | { status: "committed"; changed: boolean; revision: number };
   }
 >;
 
@@ -123,10 +125,14 @@ These operations are a proposal. Do not claim that changes were applied or saved
 
 /** Generate a validated proposal without changing or persisting the supplied blocks. */
 export async function streamDocumentWriter({
+  commit,
   request,
   user,
   signal,
 }: {
+  commit?: (
+    operations: DocumentOperation[],
+  ) => Promise<{ changed: boolean; revision: number }>;
   request: DocumentWriterRequest;
   user: User;
   signal: AbortSignal;
@@ -508,10 +514,19 @@ Regenerate the complete operation batch against the original supplied document. 
             JSON.stringify(operations),
           ).byteLength;
           firstPreviewAt ??= performance.now();
-          writer.write({
-            data: { operations, status: "generated" },
-            type: "data-document-edit",
-          });
+          if (commit) {
+            stage = "committing";
+            const receipt = await commit(operations);
+            writer.write({
+              data: { ...receipt, status: "committed" },
+              type: "data-document-edit",
+            });
+          } else {
+            writer.write({
+              data: { operations, status: "generated" },
+              type: "data-document-edit",
+            });
+          }
           writer.write({ finishReason: "stop", type: "finish" });
           writer.setOutcome({ status: "completed" });
         } finally {
@@ -596,6 +611,8 @@ Regenerate the complete operation batch against the original supplied document. 
       }
     },
     onError: (error) => {
+      if (error instanceof TRPCError && error.code === "CONFLICT")
+        return error.message;
       // Error payloads can contain prompts and document text. Record only the
       // failure stage and schema paths, never provider payloads or field values.
       console.error("[ai.document-writer] generation failed", {

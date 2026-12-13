@@ -17,7 +17,6 @@ import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import { DropdownMenuSeparator } from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
-import { redo, undo } from "@tiptap/pm/history";
 import { NodeSelection } from "@tiptap/pm/state";
 import { Redo2, Undo2 } from "lucide-react";
 import { copyTextToClipboard } from "~/lib/clipboard";
@@ -59,10 +58,10 @@ export function BlockActions({
         instance.isEditable && state && canIndentBlock(state, true),
       ),
       present: Boolean(state),
-      redo: instance.isEditable && redo(instance.state),
+      redo: instance.isEditable && instance.can().redo(),
       table:
         state && selectedBlock(state)?.node.firstChild?.type.name === "table",
-      undo: instance.isEditable && undo(instance.state),
+      undo: instance.isEditable && instance.can().undo(),
     };
   }, editor);
   const targetState = () => targetBlockState(editor.state, blockId);
@@ -156,7 +155,7 @@ export function BlockActions({
         disabled={!editable || !capabilities.undo}
         onClick={() => {
           if (editor.isDestroyed || !editor.isEditable) return;
-          undo(editor.state, editor.view.dispatch);
+          editor.commands.undo();
           editor.view.focus();
         }}
       >
@@ -168,7 +167,7 @@ export function BlockActions({
         disabled={!editable || !capabilities.redo}
         onClick={() => {
           if (editor.isDestroyed || !editor.isEditable) return;
-          redo(editor.state, editor.view.dispatch);
+          editor.commands.redo();
           editor.view.focus();
         }}
       >

@@ -16,7 +16,6 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
-import { closeHistory, undo } from "@tiptap/pm/history";
 import { cellAround } from "@tiptap/pm/tables";
 import { GripHorizontal, GripVertical, Plus } from "lucide-react";
 import {
@@ -29,7 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { blockAt } from "../engine/identity";
-import { TABLE_EXTENSION_META } from "../engine/metadata";
+import { closeEditorHistory, TABLE_EXTENSION_META } from "../engine/metadata";
 import {
   applyTableEdit,
   canDropTableAxis,
@@ -117,11 +116,13 @@ function tableDropTarget(
 /** One controller per editor. ProseMirror owns table data and selection;
  * Floating UI owns geometry/observers; this layer owns hover/menu gestures. */
 export function TiptapTableHandles({
+  dragToExtend = true,
   editor,
   visible,
   renderMenu,
   renderHandle,
 }: {
+  dragToExtend?: boolean;
   editor: Editor;
   visible: boolean;
   renderMenu: (target: {
@@ -401,6 +402,7 @@ export function TiptapTableHandles({
       {(["row", "column"] as const).map((axis) => (
         <TableExtendRail
           key={axis}
+          dragToExtend={dragToExtend}
           editor={editor}
           active={active}
           axis={axis}
@@ -635,6 +637,7 @@ function TableAxisHandle({
 }
 
 function TableExtendRail({
+  dragToExtend,
   editor,
   active,
   axis,
@@ -642,6 +645,7 @@ function TableExtendRail({
   onExtending,
   extending,
 }: {
+  dragToExtend: boolean;
   editor: Editor;
   active: ActiveTable;
   axis: TableAxis;
@@ -674,8 +678,8 @@ function TableExtendRail({
         current.target.releasePointerCapture(current.pointerId);
       onExtending(null);
       if (editor.isDestroyed || !editor.isEditable) return;
-      if (cancel && current.changed) undo(editor.state, editor.view.dispatch);
-      editor.view.dispatch(closeHistory(editor.state.tr));
+      if (cancel && current.changed) editor.commands.undo();
+      editor.view.dispatch(closeEditorHistory(editor.state.tr));
       editor.view.focus();
     },
     [editor, onExtending],
@@ -732,7 +736,7 @@ function TableExtendRail({
           visibility: isPositioned && show && !clipped ? undefined : "hidden",
         }}
         onPointerDown={(event) => {
-          if (event.button !== 0 || !editor.isEditable) return;
+          if (!dragToExtend || event.button !== 0 || !editor.isEditable) return;
           const current = gesture.current;
           if (!event.isPrimary || current) {
             event.preventDefault();
@@ -744,7 +748,7 @@ function TableExtendRail({
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           const count = axis === "row" ? context.map.height : context.map.width;
-          editor.view.dispatch(closeHistory(editor.state.tr));
+          editor.view.dispatch(closeEditorHistory(editor.state.tr));
           gesture.current = {
             changed: false,
             count,
@@ -819,7 +823,7 @@ function TableExtendRail({
         }}
         onClick={(event) => {
           if (!editor.isEditable) return;
-          if (!isPointerClick(event)) {
+          if (!dragToExtend || !isPointerClick(event)) {
             const context = tableContext(editor.state, active.id);
             if (context) {
               const count =

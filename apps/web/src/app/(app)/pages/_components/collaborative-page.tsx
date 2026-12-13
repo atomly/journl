@@ -58,6 +58,7 @@ function SharedEditor({
       <ConnectedDocumentEditor
         agentEditorId={`page:${pageId}`}
         collaborativeWriter={writer}
+        showToolbar
         editable={editable}
         extensions={extensions}
         initialBlocks={undefined}

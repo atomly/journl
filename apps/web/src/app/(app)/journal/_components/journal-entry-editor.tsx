@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
 import Link from "next/link";
 import {
@@ -149,6 +150,7 @@ type JournalEntryEditorProps = Omit<
   React.ComponentProps<typeof ConnectedDocumentEditor>,
   "initialBlocks" | "onCommit"
 > & {
+  previewBlocks?: readonly DocumentBlock[];
   onCreateAction?: (newEntry: JournalListEntry) => void;
 };
 
@@ -162,8 +164,11 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     () => (live.doc ? [live.doc.extension] : []),
     [live.doc],
   );
-  if (!live.doc && live.status === "connecting")
-    return <JournalEntrySkeleton hasContent={Boolean(entry.documentId)} />;
+  // The feed has already fetched the blocks. Keep them read-only while
+  // opening the session. Only its Yjs document can accept writes.
+  const preview = !live.doc && props.previewBlocks !== undefined;
+  if (!live.doc && !preview && live.status === "connecting")
+    return <JournalEntrySkeleton />;
 
   return (
     <JournalEntryContext.Provider
@@ -174,14 +179,15 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
         updatedAt: live.updatedAt ?? entry.updatedAt,
       }}
     >
-      {live.doc ? (
+      {live.doc || preview ? (
         <ConnectedDocumentEditor
-          agentEditorId={`journal-entry:${entry.date}`}
-          initialBlocks={undefined}
+          key={preview ? "preview" : "session"}
+          agentEditorId={preview ? undefined : `journal-entry:${entry.date}`}
+          initialBlocks={preview ? props.previewBlocks : undefined}
           extensions={extensions}
           collaborativeWriter={live.writer}
           showToolbar
-          editable={live.status === "ready"}
+          editable={!preview && live.status === "ready"}
           className={props.className}
         >
           {props.children}

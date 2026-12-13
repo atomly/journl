@@ -52,11 +52,3 @@ export type PaginatedTreeChildrenInput = inferProcedureInput<
 export type PaginatedNestedFolderPagesInput = inferProcedureInput<
   ApiRouter["tree"]["getNestedPagesPaginated"]
 >;
-
-export type InfiniteJournalEntriesInput = inferProcedureInput<
-  ApiRouter["journal"]["getTimeline"]
->;
-
-export type InfiniteEntriesInput = inferProcedureInput<
-  ApiRouter["journal"]["getEntries"]
->;

@@ -69,6 +69,11 @@ test("a second tab catches up in place and receives a guarded agent edit", async
     tab.getByRole("document", { name: "Document content" }),
   ).toHaveAttribute("contenteditable", "false");
 
+  if (info.project.name === "mobile-webkit") {
+    // The controls stay in the layout but are inert during catch-up.
+    await expect(tab.locator('[role="toolbar"]')).toBeVisible();
+  }
+
   // WebKit's End key depends on the platform.
   async function focusEnd() {
     await first.focus();

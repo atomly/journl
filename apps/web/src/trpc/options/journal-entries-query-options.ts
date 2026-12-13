@@ -1,16 +1,23 @@
-import type { InfiniteEntriesInput, InfiniteJournalEntriesInput } from "~/trpc";
+import type { useTRPC } from "~/trpc/react";
 
-const JOURNAL_TIMELINE_PAGE_SIZE = 7;
-const JOURNAL_ENTRIES_PAGE_SIZE = 10;
+type TRPC = ReturnType<typeof useTRPC>;
 
-export function getInfiniteJournalEntriesQueryOptions(): InfiniteJournalEntriesInput {
-  return {
-    limit: JOURNAL_TIMELINE_PAGE_SIZE,
-  };
+export function journalTimelineOptions(trpc: TRPC) {
+  return trpc.journal.getTimeline.infiniteQueryOptions(
+    { limit: 7 },
+    {
+      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
+      initialCursor: Date.now(),
+    },
+  );
 }
 
-export function getInfiniteEntriesQueryOptions(): InfiniteEntriesInput {
-  return {
-    limit: JOURNAL_ENTRIES_PAGE_SIZE,
-  };
+export function journalEntriesOptions(trpc: TRPC) {
+  return trpc.journal.getEntries.infiniteQueryOptions(
+    { limit: 10 },
+    {
+      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
+      initialCursor: null,
+    },
+  );
 }

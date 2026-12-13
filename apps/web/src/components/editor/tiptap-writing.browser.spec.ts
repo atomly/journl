@@ -7,39 +7,33 @@ test.use({ journalPagination: true });
 test("journal slash commands, checkboxes, and collapsible writing save with stable identities", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/2099-11-${info.project.name === "desktop-chromium" ? "22" : "23"}`,
-  );
+  const year = 2099 + info.repeatEachIndex;
+  const day = info.project.name === "desktop-chromium" ? "22" : "23";
+  await page.goto(`/journal/${year}-11-${day}`);
   const editor = page.getByRole("textbox", {
     exact: true,
     name: "Document editor",
   });
-  await expect(editor).toBeVisible();
+  const commands = page.getByRole("listbox", { name: "Block commands" });
+  await expect(editor).toBeEditable();
   const firstId = await editor
     .locator("[data-block-id]")
     .first()
     .getAttribute("data-block-id");
   await editor.focus();
   await page.keyboard.type("/hea");
-  await expect(
-    page.getByRole("listbox", { name: "Block commands" }),
-  ).toBeVisible();
+  await expect(commands).toBeVisible();
   await page.getByRole("button", { exact: true, name: "Search notes" }).focus();
-  await expect(
-    page.getByRole("listbox", { name: "Block commands" }),
-  ).toBeHidden();
+  await expect(commands).toBeHidden();
   await editor.focus();
   await expect(editor).toBeFocused();
   await page.keyboard.press("Backspace");
   await expect(editor).toHaveText("/he");
-  await page.keyboard.type("ading 4");
+  await expect(commands).toBeVisible();
+  await page.keyboard.insertText("ading 4");
+  await expect(editor).toHaveText("/heading 4");
   await expect(
-    page.getByRole("listbox", { name: "Block commands" }),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole("listbox", { name: "Block commands" })
-      .getByRole("option", { exact: true, name: "Heading 4" }),
+    commands.getByRole("option", { exact: true, name: "Heading 4" }),
   ).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.insertText(`Journal heading ${info.project.name}`);

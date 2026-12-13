@@ -209,12 +209,12 @@ export function ExploreOverview() {
                   ? "No threads match that name"
                   : query.data?.refreshing
                     ? "Organizing your notes"
-                    : "Your next thread starts with a note"}
+                    : "No threads yet"}
               </p>
               <p className="max-w-md text-muted-foreground text-sm">
                 {view.search
                   ? "Try another name, or clear your search."
-                  : "Explore a recent note below. References between notes and shared sources bring your threads together here."}
+                  : "Journl groups notes into threads when they link to each other or share a source."}
               </p>
             </div>
           )}

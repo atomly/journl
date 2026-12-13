@@ -19,16 +19,16 @@ export const metadata: Metadata = {
   },
   applicationName: "Journl",
   description:
-    "Journl helps you capture thoughts, reflect with AI guidance, and turn daily notes into momentum.",
+    "Keep a journal, organize pages in folders, and ask questions about your notes.",
   metadataBase: new URL(publicWebUrl),
   openGraph: {
     description:
-      "Journl helps you capture thoughts, reflect with AI guidance, and turn daily notes into momentum.",
+      "Keep a journal, organize pages in folders, and ask questions about your notes.",
     siteName: "Journl",
-    title: "Journl: Your mind, organized",
+    title: "Journl · Notes and journal",
     url: publicWebUrl,
   },
-  title: "Journl: Your mind, organized",
+  title: "Journl · Notes and journal",
   twitter: {
     card: "summary_large_image",
     creator: "@journl",

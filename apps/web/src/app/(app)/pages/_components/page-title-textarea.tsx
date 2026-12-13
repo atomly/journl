@@ -90,7 +90,7 @@ export function PageTitleTextarea({
       onKeyDown={handleKeyDown}
       placeholder={placeholder}
       className={cn(
-        "border-0 bg-transparent px-0 font-bold text-3xl outline-none placeholder:text-muted-foreground/60 md:text-4xl lg:text-5xl forced-colors:focus-visible:outline-2",
+        "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
         className,
       )}
       {...rest}

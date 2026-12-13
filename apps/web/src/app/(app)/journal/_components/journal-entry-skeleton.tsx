@@ -17,9 +17,9 @@ export function JournalEntrySkeleton({
       <DocumentEditorSkeleton hasContent={hasContent}>
         <div
           data-editor-heading
-          className="flex h-9 items-center md:h-10 lg:h-12"
+          className="journl-editor-title flex h-[1lh] items-center"
         >
-          <Skeleton className="h-[0.8em] w-40 max-w-full text-3xl md:text-4xl lg:text-5xl" />
+          <Skeleton className="h-[0.8em] w-40 max-w-full" />
         </div>
       </DocumentEditorSkeleton>
     </div>

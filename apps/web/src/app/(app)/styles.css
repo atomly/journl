@@ -1481,13 +1481,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   color: var(--foreground);
 }
 .journl-selection-quote-comment {
-  height: 34px;
+  min-height: 2.25rem;
   padding: 0 8px;
   border: 1px solid #858990;
   border-radius: 7px;
   background: #ffffff;
   color: #575a60;
-  font-size: 13px;
+  font-size: 1rem;
 }
 .dark .journl-selection-quote-comment {
   border-color: #757880;

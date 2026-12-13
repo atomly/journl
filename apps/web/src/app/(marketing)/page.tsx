@@ -10,12 +10,15 @@ import { MarketingThemeToggle } from "./marketing-theme-toggle";
 
 const publicWebUrl = getPublicWebUrl();
 
+const title = "Journl · A notebook for everyday life";
+const description =
+  "Keep a journal, save recipes, and track projects in Journl. Search your notes or ask a question and open the page behind the answer.";
+
 export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  description:
-    "Projects, passing thoughts, recipes, references. Bring them together in Journl, so a good idea is there when you need it.",
+  description,
   keywords: [
     "notes app",
     "personal knowledge base",
@@ -25,8 +28,7 @@ export const metadata: Metadata = {
   ],
   metadataBase: new URL(publicWebUrl),
   openGraph: {
-    description:
-      "Give your knowledge a home. Projects, recipes, and references stay close, findable, and connected.",
+    description,
     images: [
       {
         alt: "Journl",
@@ -36,7 +38,7 @@ export const metadata: Metadata = {
       },
     ],
     siteName: "Journl",
-    title: "Journl · A home for useful knowledge",
+    title,
     type: "website",
     url: publicWebUrl,
   },
@@ -44,13 +46,12 @@ export const metadata: Metadata = {
     follow: true,
     index: true,
   },
-  title: "Journl · A home for useful knowledge",
+  title,
   twitter: {
     card: "summary_large_image",
-    description:
-      "Give your knowledge a home. Projects, recipes, and references stay close, findable, and connected.",
+    description,
     images: ["/acme-icon.svg"],
-    title: "Journl · A home for useful knowledge",
+    title,
   },
 };
 
@@ -126,25 +127,25 @@ function LibraryHero() {
 
 const useCases = [
   {
-    copy: "The plan, the useful reference, the idea you had on the way home. Keep the pieces where you can find them.",
-    example: "Projects / A small balcony garden",
+    copy: "Which herbs did well in the shade? Jot down what grew where so you’ll know what to plant next spring.",
+    example: "Projects / Small balcony garden",
     icon: folderPath,
     no: "01",
-    title: "Make room for a project.",
+    title: "Plan a balcony garden",
   },
   {
-    copy: "A recipe worth making again. A small adjustment that made it yours. Save more than the link.",
+    copy: "Save the recipe, then add a note about what you changed. Half a lemon was plenty.",
     example: "Recipes / Lemon & herb lentils",
     icon: pagePath,
     no: "02",
-    title: "Keep the everyday good stuff.",
+    title: "Remember how you made dinner",
   },
   {
-    copy: "Collect references alongside your own thoughts. Explore the threads between notes, with the original context close.",
-    example: "References / Make room for focus",
+    copy: "Before you throw away the seed packet, copy the sowing dates into a page and link it to your garden plan.",
+    example: "References / Seed packet notes",
     icon: explorePath,
     no: "03",
-    title: "Return to a useful idea.",
+    title: "Keep the planting instructions",
   },
 ];
 
@@ -163,7 +164,6 @@ export default withoutAuth(function RootPage() {
             role="img"
           />
         </ViewTransition>
-        <span className="nav-description">A home for useful knowledge</span>
         <div className="public-actions">
           <Link className="btn sign-in" href="/auth/sign-in" prefetch={true}>
             Sign in
@@ -189,26 +189,18 @@ export default withoutAuth(function RootPage() {
                 aria-hidden="true"
               />
             </ViewTransition>
-            <p className="eyebrow">FOR EVERYTHING YOU WANT TO KEEP</p>
-            <h1>
-              Give your
-              <br />
-              knowledge
-              <br />a home.
-            </h1>
+            <h1>A notebook for everyday life</h1>
           </div>
           <div className="hero-description">
             <p>
-              Projects, passing thoughts, recipes, references. Bring them
-              together in Journl, so a good idea is there when you need it.
+              Keep a journal, save recipes, or plan a project. When you forget a
+              detail, search your notes or ask Journl.
             </p>
             <Link className="btn primary" href="/invite" prefetch={true}>
-              Get started with an invitation <LandingIcon d={arrowPath} />
+              Enter invite code <LandingIcon d={arrowPath} />
             </Link>
             <small>
-              Access is currently by invitation.
-              <br />
-              Already have a notebook?{" "}
+              Already have an account?{" "}
               <Link className="sign-in" href="/auth/sign-in" prefetch={true}>
                 Sign in
               </Link>
@@ -225,25 +217,12 @@ export default withoutAuth(function RootPage() {
         </section>
       </div>
 
-      <div className="composition-caption">
-        <span>A project. A recipe. A reference. One place to return to.</span>
-        <span>Actual redesigned Library capture · synthetic example notes</span>
-      </div>
-
       <section className="organization" id="connect">
         <div>
-          <p className="eyebrow">LESS SCATTERED. MORE USEFUL.</p>
-          <h2>
-            Your life doesn&rsquo;t
-            <br />
-            fit in one kind
-            <br />
-            of note.
-          </h2>
+          <h2>What goes in a notebook?</h2>
           <p className="body-copy">
-            Keep a quick thought beside the things you&rsquo;re working on. Give
-            pages a home in folders. Find what matters by name, or follow a
-            connection back to its source.
+            Write a dated entry in your journal or start a page you can keep
+            updating. Group pages in folders and link them to each other.
           </p>
         </div>
         <div className="use-cases">
@@ -265,16 +244,10 @@ export default withoutAuth(function RootPage() {
 
       <section className="context-section" id="rediscover">
         <div className="context-copy">
-          <p className="eyebrow">THEN, FIND THE THREAD.</p>
-          <h2>
-            A little help.
-            <br />
-            Your own context.
-          </h2>
+          <h2>Ask about your notes</h2>
           <p>
-            Ask Journl about a note and keep the source in view. Explore a
-            thought, find a connection, or turn a loose idea into a useful next
-            question.
+            Can’t remember where you wrote something down? Ask Journl in your
+            own words. Follow the link in the answer to read the original note.
           </p>
         </div>
         <div className="context-card">
@@ -284,31 +257,18 @@ export default withoutAuth(function RootPage() {
           </header>
           <div className="context-answer">
             <p className="context-question">
-              What would help me make room for focus?
+              How much lemon did I use in the lentils last time?
             </p>
-            <p>
-              Your note comes back to one idea: make space before making a plan.
-              A useful question to keep close might be:
-            </p>
-            <p className="context-keep">
-              What could I leave a little more room for today?
-            </p>
-            <span className="source-example">1 · Make room for focus</span>
+            <p>You used half a lemon instead of a whole one.</p>
+            <span className="source-example">1 · Lemon &amp; herb lentils</span>
           </div>
-          <small>
-            Illustrative response, grounded in the synthetic example note.
-          </small>
+          <small>Example conversation</small>
         </div>
       </section>
 
       <section className="marketing-end">
-        <p className="eyebrow">KEEP WHAT MATTERS. FIND IT AGAIN.</p>
-        <h2>
-          Keep it close.
-          <br />
-          Find it again.
-        </h2>
-        <p>Have an invitation? Your notebook is waiting.</p>
+        <h2>Have an invitation?</h2>
+        <p>Use your code to create a Journl account.</p>
         <div className="public-actions">
           <Link className="btn primary" href="/invite" prefetch={true}>
             Get started <LandingIcon d={arrowPath} />
@@ -324,16 +284,13 @@ export default withoutAuth(function RootPage() {
           <Brand className="h-8" />
         </Link>
         <nav aria-label="Footer">
-          <a href="#capture">Capture</a>
-          <a href="#connect">Connect</a>
-          <a href="#rediscover">Rediscover</a>
+          <a href="#capture">All pages</a>
+          <a href="#connect">Examples</a>
+          <a href="#rediscover">Ask Journl</a>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
           <Link className="sign-in" href="/auth/sign-in" prefetch={true}>
             Sign in
-          </Link>
-          <Link className="btn primary" href="/invite" prefetch={true}>
-            Get started <LandingIcon d={arrowPath} />
           </Link>
         </nav>
         <span className="copyright">

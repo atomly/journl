@@ -5,7 +5,7 @@ import { type ReactNode, ViewTransition } from "react";
 export function AuthPageShell({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-svh w-full grid-rows-[auto_1fr] gap-3 p-3 md:grid-cols-2 md:grid-rows-1 md:gap-8 md:p-8">
-      <div className="flex flex-col justify-between gap-8 px-3 py-4 md:px-8 md:py-8">
+      <div className="flex flex-col gap-8 px-3 py-4 md:px-8 md:py-8">
         <div
           className="inline-flex h-10 w-fit items-center gap-2.5"
           role="img"
@@ -26,20 +26,15 @@ export function AuthPageShell({ children }: { children: ReactNode }) {
             <span className="public-logo-wordmark aspect-[154.668/64] h-full" />
           </ViewTransition>
         </div>
-        <div className="hidden max-w-md md:block">
-          <p className="font-semibold text-muted-foreground text-xs uppercase tracking-widest">
-            Your knowledge, together
-          </p>
-          <p className="mt-5 text-balance font-semibold text-5xl tracking-tight lg:text-6xl">
-            A home for what matters.
+        <div className="my-auto hidden max-w-md md:block">
+          <p className="text-balance font-semibold text-5xl tracking-tight lg:text-6xl">
+            Your notes and journal
           </p>
           <p className="mt-8 max-w-xs text-lg text-muted-foreground">
-            Projects, notes, recipes, references. Keep the pieces close.
+            Sign in to open your notebook. If you’re new to Journl, you’ll need
+            an invite code to create an account.
           </p>
         </div>
-        <p className="hidden text-muted-foreground text-sm md:block">
-          Access is currently by invitation.
-        </p>
       </div>
       <section className="flex min-w-0 flex-col items-center rounded-3xl border bg-card px-2 py-4 text-card-foreground md:justify-center md:p-8">
         <div className="w-full max-w-[432px] [&>[data-slot=card]]:max-w-none">

@@ -76,8 +76,8 @@ export function HeaderSubscriptionButton({
     >
       {subscription ? (
         <>
-          <span className="inline @[320px]:hidden">Stay Subscribed</span>
-          <span className="@[320px]:inline hidden">Continue Membership</span>
+          <span className="inline @[320px]:hidden">Billing</span>
+          <span className="@[320px]:inline hidden">Manage subscription</span>
         </>
       ) : (
         <>

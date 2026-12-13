@@ -67,7 +67,7 @@ export async function SubscriptionView({
           {cancelDate ? (
             <>
               <Ban className="mr-1 h-3 w-3" />
-              Cancelled
+              Ending
             </>
           ) : (
             <>
@@ -130,7 +130,7 @@ export async function SubscriptionView({
                 Subscription Ending
               </p>
               <p className="text-muted-foreground text-sm">
-                Your subscription will be canceled on {cancelDate}
+                You can use your plan until {cancelDate}.
               </p>
             </div>
           </div>
@@ -146,15 +146,15 @@ export async function SubscriptionView({
             <ul className="space-y-2 text-sm">
               <li className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
-                <span>Personalized assistant</span>
+                <span>Ask Journl about your notes</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
-                <span>Unlimited journal and pages</span>
+                <span>Write journal entries and pages</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
-                <span>Based solely on your information</span>
+                <span>Search your notebook by topic</span>
               </li>
             </ul>
           </div>
@@ -167,7 +167,7 @@ export async function SubscriptionView({
             <ul className="space-y-2 text-sm">
               <li className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
-                <span>Secure payments</span>
+                <span>Manage payments through Stripe</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 shrink-0 text-primary" />
@@ -186,7 +186,7 @@ export async function SubscriptionView({
             className="w-full rounded-[12px] border px-8 font-semibold shadow-lg"
           >
             <SquareArrowUpRight />
-            {cancelDate ? "Don't cancel subscription" : "Manage Subscription"}
+            Manage Subscription
           </SubscriptionManageButton>
         </div>
       </CardContent>

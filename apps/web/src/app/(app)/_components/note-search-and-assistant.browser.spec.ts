@@ -19,9 +19,11 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   await expect(input).toBeFocused();
   await expect(input).toHaveAttribute(
     "placeholder",
-    "Write something to search…",
+    "Search pages and journal entries",
   );
   await expect(dialog.locator("[cmdk-list]")).toHaveCount(0);
+  await input.fill("ab");
+  await expect(dialog.getByText("Enter at least 3 characters.")).toBeVisible();
   control.set("loading");
   await input.fill("synthetic search");
   await expect(dialog.locator('[data-slot="skeleton"]').first()).toBeVisible();
@@ -55,7 +57,7 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
     name: "Try again",
   });
   await expect(retry).toBeEnabled();
-  await expect(dialog.getByText("Search couldn’t load")).toBeVisible();
+  await expect(dialog.getByText("Couldn’t load search results.")).toBeVisible();
   control.set("results");
   await retry.click();
   await expect(

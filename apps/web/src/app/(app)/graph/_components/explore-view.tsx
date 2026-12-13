@@ -252,13 +252,9 @@ export function ExploreView({
                       aria-hidden="true"
                       className="size-7 text-muted-foreground"
                     />
-                    <p className="font-medium">
-                      Your next thread starts with a note
-                    </p>
+                    <p className="font-medium">No threads yet</p>
                     <p className="max-w-sm text-muted-foreground text-sm">
-                      Choose a note below or open a note and explore its
-                      connections. Links between notes will bring your threads
-                      together here.
+                      Link two notes to see how they connect here.
                     </p>
                   </div>
                 ) : (

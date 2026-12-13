@@ -18,7 +18,7 @@ for (const theme of ["light", "dark"]) {
       await expect(
         page.getByRole("heading", {
           level: 1,
-          name: /give your knowledge a home/i,
+          name: /a notebook for everyday life/i,
         }),
       ).toBeVisible();
       const hero = page.getByRole("img", {
@@ -35,7 +35,7 @@ for (const theme of ["light", "dark"]) {
         .poll(() =>
           hero.evaluate((image) => (image as HTMLImageElement).naturalWidth),
         )
-        .toBeGreaterThan(0);
+        .toBeGreaterThanOrEqual(isMobile ? 1170 : 2880);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
@@ -43,9 +43,36 @@ for (const theme of ["light", "dark"]) {
   );
 }
 
+publicTest("the hero stays centered across breakpoints", async ({ page }) => {
+  await page.goto("/");
+  for (const width of [320, 612, 700, 701, 1024, 1440]) {
+    await page.setViewportSize({ height: 900, width });
+    await page.evaluate(() => document.fonts.ready);
+    for (const selector of [
+      ".marketing-hero-mark",
+      "h1",
+      ".hero-description p",
+      ".hero-description > a",
+      ".product-frame",
+    ]) {
+      const offset = await page.locator(selector).evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return Math.abs(
+          box.left + box.width / 2 - document.documentElement.clientWidth / 2,
+        );
+      });
+      expect(offset, `${selector} at ${width}px`).toBeLessThan(1);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
 publicTest("the footer links to public policy pages", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("navigation", { name: "Footer" });
+  await expect(footer.locator('a[href="/invite"]')).toHaveCount(0);
   await footer.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL("/privacy");
   await expect(

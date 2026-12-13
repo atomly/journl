@@ -7,9 +7,9 @@ export function PageSkeleton() {
       <DocumentEditorSkeleton>
         <div
           data-editor-heading
-          className="flex h-13 items-center md:h-14 lg:h-16"
+          className="journl-editor-title flex h-[calc(1lh+1rem)] items-center"
         >
-          <Skeleton className="h-[0.8em] w-60 max-w-full text-3xl md:text-4xl lg:text-5xl" />
+          <Skeleton className="h-[0.8em] w-60 max-w-full" />
         </div>
       </DocumentEditorSkeleton>
     </div>

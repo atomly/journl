@@ -98,9 +98,7 @@ test.describe("owner isolation", () => {
   test.use({ otherOwner: true });
   test("another account cannot read a private thread", async ({ page }) => {
     await page.goto("/explore");
-    await expect(
-      page.getByText("Your next thread starts with a note"),
-    ).toBeVisible();
+    await expect(page.getByText("No threads yet")).toBeVisible();
     await expect(page.getByText("Browser thread", { exact: true })).toHaveCount(
       0,
     );

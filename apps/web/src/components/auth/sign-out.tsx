@@ -25,11 +25,8 @@ export function SignOut({ className }: SignOutProps) {
         to: `${basePaths.auth}/${viewPaths.auth.signIn}`,
       });
     },
-    onSuccess: () =>
-      navigate({
-        replace: true,
-        to: `${basePaths.auth}/${viewPaths.auth.signIn}`,
-      }),
+    // Home may have been prefetched while the session was still active.
+    onSuccess: () => window.location.replace("/"),
   });
 
   const hasSignedOut = useRef(false);

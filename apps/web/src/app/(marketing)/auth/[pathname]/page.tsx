@@ -32,6 +32,10 @@ const SignedOutAuthPage = withoutAuth(AuthPage, {
 export default async function AuthRoute(props: Parameters<typeof AuthPage>[0]) {
   // The shipped UserButton reaches this view while the user is still signed in.
   if ((await props.params).pathname === "sign-out")
-    return <AuthPage {...props} />;
+    return (
+      <main className="grid min-h-svh place-items-center">
+        <AuthView pathname="sign-out" />
+      </main>
+    );
   return <SignedOutAuthPage {...props} />;
 }

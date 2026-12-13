@@ -151,7 +151,7 @@ export function HeaderSearchButton({
                 value={query}
                 ref={inputRef}
                 appearance="field"
-                placeholder="Write something to search…"
+                placeholder="Search pages and journal entries"
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -172,6 +172,14 @@ export function HeaderSearchButton({
               </Alert>
             </div>
           )}
+          {query.length > 0 && query.length <= MIN_QUERY_LENGTH && (
+            <p
+              role="status"
+              className="px-4 pb-4 text-muted-foreground text-sm sm:px-6"
+            >
+              Enter at least {MIN_QUERY_LENGTH + 1} characters.
+            </p>
+          )}
           {query.length > MIN_QUERY_LENGTH && (
             <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
               <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
@@ -187,7 +195,7 @@ export function HeaderSearchButton({
                     className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
                   >
                     <AlertTitle className="min-w-0 whitespace-normal">
-                      Search couldn’t load
+                      Couldn’t load search results.
                     </AlertTitle>
                     <Button variant="secondary" onClick={() => void refetch()}>
                       Try again

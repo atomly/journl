@@ -2,6 +2,69 @@ import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
+
+function typography(element: Element) {
+  const style = getComputedStyle(element);
+  return {
+    color: style.color,
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    letterSpacing: style.letterSpacing,
+    lineHeight: style.lineHeight,
+  };
+}
+
+test("page and journal titles match Heading 1 at every editor breakpoint", async ({
+  page,
+}) => {
+  const widths = [320, 390, 700, 701, 767, 768, 1023, 1024, 1100, 1101, 1440];
+  await page.goto(`/pages/${fixtureId(980)}`);
+  const heading = page
+    .locator('.better-editor-tiptap [data-heading-level="1"]')
+    .first();
+  await expect(heading).toBeVisible();
+  const title = page.getByPlaceholder("New page");
+  const expected = [];
+  for (const width of widths) {
+    await page.setViewportSize({ height: 900, width });
+    const style = await heading.evaluate(typography);
+    expect(style.fontSize, `Heading 1 at ${width}px`).toBe(
+      width < 768 ? "32px" : width < 1024 ? "40px" : "48px",
+    );
+    expected.push(style);
+    expect(await title.evaluate(typography), `Page at ${width}px`).toEqual(
+      style,
+    );
+  }
+
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await expect(heading).toHaveCSS("font-size", "64px");
+  await expect(page.locator(".better-editor-tiptap").first()).toHaveCSS(
+    "font-size",
+    "32px",
+  );
+  expect(await title.evaluate(typography)).toEqual(
+    await heading.evaluate(typography),
+  );
+  await expect
+    .poll(() => title.evaluate((node) => node.scrollHeight - node.clientHeight))
+    .toBeLessThanOrEqual(1);
+
+  await page.goto("/journal/2020-01-31");
+  const date = page.locator("[data-editor-heading] h2 a");
+  await expect(date).toBeVisible();
+  for (const [index, width] of widths.entries()) {
+    await page.setViewportSize({ height: 900, width });
+    expect(await date.evaluate(typography), `Journal at ${width}px`).toEqual(
+      expected[index],
+    );
+  }
+});
+
 for (const theme of ["light", "dark"]) {
   test(`writing keeps the preserved typography and controls in ${theme}`, async ({
     page,
@@ -40,8 +103,11 @@ for (const theme of ["light", "dark"]) {
       "color",
       theme === "dark" ? "rgb(207, 207, 207)" : "rgb(63, 63, 63)",
     );
-    // These are the typography values preserved from the retired editor.
-    for (const [index, size] of [48, 32, 20.8, 16, 14.4, 12.8].entries()) {
+    const sizes =
+      info.project.name === "mobile-webkit"
+        ? [32, 24, 20, 18, 16, 15]
+        : [48, 32, 20, 18, 16, 15];
+    for (const [index, size] of sizes.entries()) {
       const heading = editor
         .locator(
           `[data-better-editor-body="heading"][data-heading-level="${index + 1}"]`,
@@ -53,6 +119,7 @@ for (const theme of ["light", "dark"]) {
         ),
       ).toBeCloseTo(size, 3);
       await expect(heading).toHaveCSS("font-weight", "700");
+      await expect(heading).toHaveCSS("line-height", `${size * 1.25}px`);
     }
     await expect(
       page.getByRole("textbox", { exact: true, name: "Reference URL" }),
@@ -100,8 +167,11 @@ for (const theme of ["light", "dark"]) {
     const paragraph = editor
       .locator('[data-better-editor-body="paragraph"]')
       .first();
-    if (info.project.name === "mobile-webkit") await paragraph.tap();
-    else await paragraph.hover();
+    if (info.project.name === "mobile-webkit") {
+      // Tap the first line of text. The center can land on a wrapped reference
+      // and open its preview over the block handle.
+      await paragraph.tap({ position: { x: 12, y: 12 } });
+    } else await paragraph.hover();
     await expect(
       page.getByRole("button", { exact: true, name: "Block actions" }),
     ).toBeVisible();

@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     background_color: "#ffffff",
     description:
-      "Journl helps you capture thoughts, reflect with AI guidance, and turn daily notes into momentum.",
+      "Keep a journal, organize pages in folders, and ask questions about your notes.",
     display: "standalone",
     icons: [
       { sizes: "192x192", src: "/icons/icon-192.png", type: "image/png" },

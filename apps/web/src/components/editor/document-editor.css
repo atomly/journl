@@ -1,7 +1,61 @@
 /* Journl owns its editor typography, page spacing, and sticky toolbar layout. */
+[data-reading-surface],
 .journl-document-editor {
+  --better-editor-heading-1-size: 3rem;
+  --better-editor-heading-2-size: 2rem;
+  --better-editor-heading-3-size: 1.25rem;
+  --better-editor-heading-4-size: 1.125rem;
+  --better-editor-heading-5-size: 1rem;
+  --better-editor-heading-6-size: 0.9375rem;
+  --better-editor-heading-line-height: 1.25;
   --better-editor-font-family:
     var(--font-editor, Inter), "SF Pro Display", -apple-system, BlinkMacSystemFont, "Open Sans", "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+}
+
+@media (48rem <= width < 64rem) {
+  [data-reading-surface],
+  .journl-document-editor {
+    --better-editor-heading-1-size: 2.5rem;
+    --better-editor-heading-2-size: 1.75rem;
+  }
+}
+
+@media (width < 48rem) {
+  [data-reading-surface],
+  .journl-document-editor {
+    --better-editor-heading-1-size: 2rem;
+    --better-editor-heading-2-size: 1.5rem;
+  }
+}
+
+/* Page titles and journal dates sit outside the editable document. */
+.journl-editor-title {
+  font-family: var(--better-editor-font-family);
+  font-size: var(--better-editor-heading-1-size);
+  font-weight: 700;
+  line-height: var(--better-editor-heading-line-height);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.journl-editor-title,
+.journl-document-editor .better-editor-tiptap {
+  color: #3f3f3f;
+}
+
+.dark .journl-editor-title,
+.dark .journl-document-editor .better-editor-tiptap {
+  color: #cfcfcf;
+}
+
+/* Let actions wrap below the title when sidebars or a phone limit writing space. */
+[data-editor-heading]:has(> .journl-editor-title) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 0;
+}
+[data-editor-heading] > .journl-editor-title {
+  flex-basis: min(100%, 10em);
 }
 
 :where([data-page-writing-canvas], [data-journal-entry]):has(

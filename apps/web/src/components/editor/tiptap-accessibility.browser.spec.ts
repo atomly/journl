@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import {
+  applyEditorLink,
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
@@ -257,14 +258,7 @@ test("table formatting, headers, movement and widths work through accessible con
     "https://example.com/first",
     "https://example.com/relinked",
   ]) {
-    await page.keyboard.press("ControlOrMeta+k");
-    await page
-      .getByRole("textbox", { exact: true, name: "Reference URL" })
-      .fill(href);
-    await page.getByRole("button", { exact: true, name: "Apply link" }).click();
-    await expect(
-      page.getByRole("textbox", { exact: true, name: "Reference URL" }),
-    ).toBeHidden();
+    await applyEditorLink(page, href);
     await expect(editor).toBeFocused();
     for (const [r = 0, c = 0] of selected)
       await expect(

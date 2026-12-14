@@ -128,6 +128,19 @@ export async function focusNewPageEditor(editor: Locator) {
   await expect(editor).toBeFocused();
 }
 
+export async function applyEditorLink(page: Page, href: string) {
+  const input = page.getByRole("textbox", {
+    exact: true,
+    name: "Reference URL",
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(input).toBeFocused();
+  await input.fill(href);
+  await expect(input).toHaveValue(href);
+  await page.getByRole("button", { exact: true, name: "Apply link" }).click();
+  await expect(input).toBeHidden();
+}
+
 export async function insertTableOnNewPage(editor: Locator) {
   await focusNewPageEditor(editor);
   const page = editor.page();

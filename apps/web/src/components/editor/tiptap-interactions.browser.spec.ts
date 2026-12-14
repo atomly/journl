@@ -1,4 +1,5 @@
 import {
+  applyEditorLink,
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
@@ -186,11 +187,7 @@ test("a plain link exposes consistent display choices and converts to a card", a
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Example link"]);
   await selectEditorText(editor);
-  await page.keyboard.press("ControlOrMeta+k");
-  await page
-    .getByRole("textbox", { name: "Reference URL" })
-    .fill("https://example.com");
-  await page.getByRole("button", { exact: true, name: "Apply link" }).click();
+  await applyEditorLink(page, "https://example.com");
   await editor.locator("a[data-better-editor-link]").click();
   await page.getByRole("button", { exact: true, name: "Display as" }).click();
   await expect(

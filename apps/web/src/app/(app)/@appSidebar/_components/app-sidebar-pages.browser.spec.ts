@@ -261,6 +261,8 @@ test.describe("native touch swipe", () => {
     await expect(link).toBeVisible();
     await expect(reveal).toBeHidden();
     const content = swipe.locator('[data-slot="swipe-action-content"]');
+    // A visible row may still be moving as the drawer and folder expand.
+    await link.tap({ trial: true });
     const box = await swipe.boundingBox();
     if (!box) throw new Error("Missing swipe bounds");
     const x = box.x + box.width - 100;
@@ -269,18 +271,12 @@ test.describe("native touch swipe", () => {
       touchPoints: [{ x, y }],
       type: "touchStart",
     });
-    for (let step = 1; step <= 6; step++) {
-      await input.send("Input.dispatchTouchEvent", {
-        touchPoints: [{ x: x - step * 10, y }],
-        type: "touchMove",
-      });
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => resolve()),
-          ),
-      );
-    }
+    // Chromium can hold small moves until the finger travels farther.
+    // Cross that threshold before a slow runner turns the swipe into a long press.
+    await input.send("Input.dispatchTouchEvent", {
+      touchPoints: [{ x: x - 60, y }],
+      type: "touchMove",
+    });
     await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, -60, 0)");
     await input.send("Input.dispatchTouchEvent", {
       touchPoints: [],
@@ -290,14 +286,9 @@ test.describe("native touch swipe", () => {
       reveal.getByRole("button", { exact: true, name: "Delete page" }),
     ).toBeVisible();
     const url = page.url();
-    // The plate state is the settled reveal; let its transition finish
-    // before the closing tap so the gesture pipeline never receives a tap
-    // mid-transition. The animated property is the content's translate.
+    // Tap the row after it settles into the open position.
     await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, -80, 0)");
-    // Playwright's own tap synthesis instead of a raw CDP pair: the input
-    // pipeline occasionally drops an immediate touch pair after a drag on slow
-    // runners, leaving the reveal open with no click reaching the page.
-    await page.touchscreen.tap(box.x + 100, y);
+    await link.tap();
     await expect(reveal).toBeHidden();
     await expect(page).toHaveURL(url);
     await expect(page.getByRole("dialog", { name: "Delete Page" })).toHaveCount(

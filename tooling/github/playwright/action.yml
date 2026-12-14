@@ -61,4 +61,15 @@ runs:
         if [[ -f "$mirrors" ]]; then
           sudo sed -Ei 's|https?://[a-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$mirrors"
         fi
+        # Playwright runs apt-get update under sudo. Only use Ubuntu's package
+        # indexes while installing browser libraries, so third-party feeds
+        # on the hosted runner cannot block the test suite.
+        config=$(sudo mktemp /etc/apt/apt.conf.d/99playwright-XXXXXXXX)
+        trap 'sudo rm -f "$config"' EXIT
+        {
+          echo 'Dir::Etc::sourceparts "-";'
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";'
+          fi
+        } | sudo tee "$config" >/dev/null
         timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"

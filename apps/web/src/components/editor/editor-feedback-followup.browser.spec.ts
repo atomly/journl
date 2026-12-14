@@ -1,4 +1,5 @@
 import {
+  createPageFromSidebar,
   expect,
   insertTableOnNewPage,
   selectEditorText,
@@ -27,15 +28,7 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
 });
 
 test("rich conversation HTML keeps sibling blocks and only authored list nesting", async ({

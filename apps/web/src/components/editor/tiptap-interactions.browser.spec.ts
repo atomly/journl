@@ -1,4 +1,6 @@
 import {
+  applyEditorLink,
+  createPageFromSidebar,
   expect,
   insertTableOnNewPage,
   selectEditorText,
@@ -8,17 +10,8 @@ import {
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
-  // Each acceptance case owns a real page instead of overwriting shared codec fixtures.
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   await expect(page.locator(".better-editor-tiptap")).toBeVisible();
 });
 
@@ -194,11 +187,7 @@ test("a plain link exposes consistent display choices and converts to a card", a
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Example link"]);
   await selectEditorText(editor);
-  await page.keyboard.press("ControlOrMeta+k");
-  await page
-    .getByRole("textbox", { name: "Reference URL" })
-    .fill("https://example.com");
-  await page.getByRole("button", { exact: true, name: "Apply link" }).click();
+  await applyEditorLink(page, "https://example.com");
   await editor.locator("a[data-better-editor-link]").click();
   await page.getByRole("button", { exact: true, name: "Display as" }).click();
   await expect(

@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, insertTableOnNewPage, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  insertTableOnNewPage,
+  test,
+} from "~/testing/browser/fixtures";
 
 async function menuClosed(page: Page) {
   // A hidden popup can still be completing its final-focus transition.
@@ -14,15 +19,7 @@ test("added columns reveal themselves without moving the document vertically", a
   page,
 }, info) => {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await insertTableOnNewPage(editor);
   const wrapper = editor.locator(".better-editor-table-wrapper");

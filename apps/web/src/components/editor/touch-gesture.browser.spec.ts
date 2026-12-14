@@ -1,18 +1,14 @@
 import type { CDPSession } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
   await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous, { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
 });
 
 async function finger(
@@ -66,6 +62,47 @@ for (const width of [390, 1024]) {
       enabled: true,
       maxTouchPoints: 2,
     });
+    // Check touch typing before dragging. After a cancelled drag, dnd-kit
+    // still clears the browser selection while suppressing the trailing click.
+    const handle = page.getByRole("button", {
+      exact: true,
+      name: "Block actions",
+    });
+    const firstRow = rows.first();
+    await firstRow.scrollIntoViewIfNeeded();
+    const line = await firstRow.boundingBox();
+    if (!line) throw new Error("Missing first paragraph");
+    await finger(
+      session,
+      "touchStart",
+      line.x + line.width / 2,
+      line.y + line.height / 2,
+    );
+    await finger(session, "touchEnd");
+    await expect(handle).toBeVisible();
+    await expect
+      .poll(() =>
+        firstRow.evaluate((row) => {
+          const caret = row.ownerDocument.getSelection();
+          return (
+            caret?.isCollapsed &&
+            row.contains(caret.anchorNode) &&
+            caret.anchorOffset === row.textContent.length
+          );
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.insertText("!");
+    await expect(rows).toHaveText(["Alpha!", "Beta", "Gamma"]);
+    await expect(
+      page.getByRole("button", { exact: true, name: "Add block" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Backspace");
+    await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
+    await page.setViewportSize({ height: 520, width });
+    await expect(handle).toBeVisible();
+    await page.setViewportSize({ height: 720, width });
+
     // A second contact cancels the gesture regardless of which finger lifts first.
     for (const releaseOriginal of [false, true]) {
       await rows.first().scrollIntoViewIfNeeded();
@@ -73,13 +110,9 @@ for (const width of [390, 1024]) {
       if (!row) throw new Error("Missing touch source");
       await finger(session, "touchStart", row.x + 20, row.y + 12);
       await finger(session, "touchEnd");
-      const grip = page.getByRole("button", {
-        exact: true,
-        name: "Block actions",
-      });
-      await expect(grip).toBeVisible();
-      await grip.scrollIntoViewIfNeeded();
-      const box = await grip.boundingBox();
+      await expect(handle).toBeVisible();
+      await handle.scrollIntoViewIfNeeded();
+      const box = await handle.boundingBox();
       const last = await rows.last().boundingBox();
       if (!box || !last) throw new Error("Missing cancellation geometry");
       const first = {
@@ -92,7 +125,7 @@ for (const width of [390, 1024]) {
         type: "touchStart",
       });
       await finger(session, "touchMove", first.x + 16, first.y + 16);
-      await expect(grip).toHaveAttribute("aria-pressed", "true");
+      await expect(handle).toHaveAttribute("aria-pressed", "true");
       first.x = last.x + 30;
       first.y = last.y + last.height - 2;
       await finger(session, "touchMove", first.x, first.y);
@@ -123,32 +156,6 @@ for (const width of [390, 1024]) {
     }
     const source = await rows.first().boundingBox();
     if (!source) throw new Error("Missing source paragraph");
-    await finger(session, "touchStart", source.x + 20, source.y + 12);
-    await finger(session, "touchEnd");
-    const handle = page.getByRole("button", {
-      exact: true,
-      name: "Block actions",
-    });
-    await expect(handle).toBeVisible();
-    // Touch typing and viewport changes retain the selected block's controls.
-    await editor.focus();
-    // Cancellation retains a block selection. Place the caret before typing so
-    // this check does not replace Alpha with ! and then delete it.
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("End");
-    await page.keyboard.insertText("!");
-    await expect(rows).toHaveText(["Alpha!", "Beta", "Gamma"]);
-    await expect(
-      page.getByRole("button", { exact: true, name: "Add block" }),
-    ).toHaveCount(0);
-    await page.keyboard.press("Backspace");
-    await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-    await page.setViewportSize({ height: 520, width });
-    await expect(
-      page.getByRole("button", { exact: true, name: "Block actions" }),
-    ).toBeVisible();
-    await page.setViewportSize({ height: 720, width });
-
     await finger(session, "touchStart", source.x + 20, source.y + 12);
     await finger(session, "touchEnd");
     await handle.scrollIntoViewIfNeeded();

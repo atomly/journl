@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import { expect, insertTableOnNewPage, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  insertTableOnNewPage,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 async function createTable(page: Page, projectName: string) {
@@ -11,15 +16,7 @@ async function createTable(page: Page, projectName: string) {
       .getByRole("button", { exact: true, name: "Close assistant" })
       .click();
   }
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous);
-  await page.keyboard.press("Escape");
+  await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await insertTableOnNewPage(editor);
 }

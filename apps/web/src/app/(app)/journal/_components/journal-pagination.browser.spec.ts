@@ -16,6 +16,7 @@ async function entriesView(page: Page) {
 
 // Virtualized rows may unmount as soon as they leave a narrow viewport. Visit
 // each assertion target instead of assuming previously loaded rows stay in DOM.
+// The viewport assertion already waits for rendering, so keep retries short.
 async function scrollToOlder(scroller: Locator, target: Locator) {
   await expect(async () => {
     if (await target.count())
@@ -25,7 +26,7 @@ async function scrollToOlder(scroller: Locator, target: Locator) {
         element.scrollTop += Math.max(1, element.clientHeight * 0.5);
       });
     await expect(target).toBeInViewport({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ intervals: [100], timeout: 30_000 });
 }
 
 test("Entries scrolls past an unreadable stored document to healthy older writing", async ({

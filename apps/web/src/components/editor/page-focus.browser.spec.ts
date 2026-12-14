@@ -1,19 +1,19 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
+test.beforeEach(async ({ page }) => {
+  // Open the shared sidebar without mounting the Journal feed.
+  await page.goto("/explore");
+  await createPageFromSidebar(page);
+});
+
 test("page keyboard order follows search, title and document without changing toolbar access", async ({
   page,
 }) => {
-  await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous);
-  await page.keyboard.press("Escape");
   const title = page.getByPlaceholder("New page");
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -76,16 +76,6 @@ test("page keyboard order follows search, title and document without changing to
 test("clicking the empty page canvas starts the first line without stealing title or search focus", async ({
   page,
 }) => {
-  await page.goto("/journal");
-  const create = page.getByRole("button", { exact: true, name: "New page" });
-  if (!(await create.isVisible()))
-    await page
-      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-      .first()
-      .click();
-  const previous = page.url();
-  await create.click();
-  await expect(page).not.toHaveURL(previous);
   await page.reload();
   const title = page.getByPlaceholder("New page");
   const editor = page.getByRole("textbox", {

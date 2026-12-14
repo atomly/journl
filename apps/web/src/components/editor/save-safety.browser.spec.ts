@@ -414,3 +414,108 @@ test.describe("document editor", () => {
     await expect(editor).toContainText(writing);
   });
 });
+
+test("returning to a journal row shows its cached text while merging offscreen edits", async ({
+  page,
+  context,
+}, info) => {
+  await page.goto("/journal");
+  await selectJournalView(page, "Timeline");
+  const today = page.locator('[data-item-index="0"]');
+  const editor = today.locator(".better-editor-tiptap").first();
+  const initial = `Before scrolling ${crypto.randomUUID()}`;
+  const remote = `Updated in another tab ${crypto.randomUUID()}`;
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await editor.fill(initial);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  const path = await today
+    .getByRole("link", { exact: true, name: "Today" })
+    .getAttribute("href");
+  if (!path) throw new Error("Missing journal entry link");
+  const scroller = page
+    .locator("div.overflow-auto")
+    .filter({ has: page.locator("[data-viewport-type]") });
+  const rowHeight = await today.evaluate(
+    (row) => row.getBoundingClientRect().height,
+  );
+  await scroller.evaluate((element) => {
+    element.scrollTop = 3500;
+  });
+  await expect(today).toHaveCount(0);
+
+  const peer = await context.newPage();
+  try {
+    await peer.goto(path);
+    const other = peer.getByRole("textbox", { name: "Document editor" });
+    await expect(other).toHaveText(initial);
+    await expect(other).toHaveAttribute("contenteditable", "true");
+    await other.fill(remote);
+    await expect(peer.locator("[data-save-status]")).toContainText("Saved");
+  } finally {
+    await peer.close();
+  }
+
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/trpc/*journalCollaboration.sync*", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  const headingOffset = () =>
+    today
+      .locator("[data-editor-heading]")
+      .evaluate((heading) => heading.getBoundingClientRect().top);
+  let pendingOffset: number;
+  try {
+    // Approaching the entry should restore it before it reaches the screen.
+    await scroller.evaluate((element, height) => {
+      element.scrollTop = height + element.clientHeight / 2;
+    }, rowHeight);
+    await expect(editor).toHaveText(initial);
+    await expect(today).not.toBeInViewport();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await expect(editor).toHaveText(initial);
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(editor).toBeInViewport();
+    await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
+    if (info.project.name === "mobile-webkit")
+      await expect(today.locator('[role="toolbar"]')).toBeVisible();
+    pendingOffset = await headingOffset();
+  } finally {
+    resume();
+  }
+  await expect(editor).toHaveText(remote);
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  expect(await headingOffset()).toBeCloseTo(pendingOffset, 0);
+});
+
+test("a transient Journal open failure retries pending edits after reload", async ({
+  page,
+}, info) => {
+  await page.goto(
+    `/journal/${2082 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`,
+  );
+  const editor = page.locator(".better-editor-tiptap").first();
+  const writes = "**/api/trpc/*journalCollaboration.commit**";
+  await page.route(writes, (route) => route.abort());
+  const text = "Persist this edit through the failed open";
+  await editor.fill(text);
+  await expect(page.locator("[data-save-status]")).toContainText(
+    "Collaboration paused",
+  );
+  const open = "**/api/trpc/*journalCollaboration.open*";
+  await page.route(open, (route) => route.abort(), { times: 1 });
+  const opening = page.waitForRequest(open);
+  await page.reload();
+  await opening;
+  await page.unroute(writes);
+  await expect(editor).toBeEditable();
+  await expect(editor).toHaveText(text);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await page.reload();
+  await expect(editor).toHaveText(text);
+});

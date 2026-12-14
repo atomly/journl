@@ -49,11 +49,11 @@ Stored media retains URL, name, caption, alignment, preview dimensions and recov
 
 Local undo/redo and input/clipboard behavior remain the editor engine's responsibility. Preserve rich clipboard priority, Markdown/text fallback, code-block plain paste, nesting, stable IDs, URL paste/drop resolution and all supported reference atoms. Keyboard history is not a durable server version-history product. The added history image illustrates local undo/redo only.
 
-## Drafts, recovery and AI review
+## Saving and AI review
 
-Save batches retain their original loaded version. Title and body are serialized together. An ambiguous response retries against that version so the batch cannot be applied twice. Drafts survive app navigation, virtualized row unmount and editor remount. Save errors never cause a reload. Offline edits show a persistent notice and resume saving on reconnect unless there is a confirmed conflict.
+Pages and Journal use editing sessions. Pending writes survive navigation and virtualized row unmounts. The header shows save status, and reconnecting resumes pending writes. Titles save independently of the document body.
 
-A confirmed conflict requires an explicit choice. “Keep both and load saved” first retains the exact rich draft, then loads the saved version. It is disabled offline. Loading failure, deleted original, newer local edits and download failure keep recoverable copies. Rich JSON downloads include title, blocks, references and format/version metadata. Kept drafts support read-only view, selection/copy, hide, download and explicit removal. They live in the current tab, not durable local storage. Refresh/close can lose them, so retain the warning. No backup import UI is claimed.
+When a change cannot merge safely, the editor keeps local text available to copy until the user explicitly discards the unsaved edits. A title conflict can be resolved without replacing the body.
 
 AI compatibility illustrations cover loading, proposal review, apply, reject, cancellation, retry/error, stale selection and missing target. Unaccepted proposals stay outside accepted saves, derived search and embedding content. Apply commits once and has one undo group. Reject/cancel preserves the original without silently replacing newer writing. The images do not establish backend/adapter acceptance for A01–A05 or make a live model call.
 
@@ -71,6 +71,6 @@ Desktop row menus use a 288px popover. Editor popovers use up to 400px. Their an
 
 On mobile, menu sheets keep the document visible behind a scrim and use at most 65dvh. Their header and close control remain visible while their body scrolls. Modal dialogs stay within 12px of the mobile edges and 24px of desktop edges. The body scrolls independently of persistent form actions. Escape and the named close control restore focus to the trigger. Native modal focus containment and explicit menu focus cycling keep keyboard users inside the active surface.
 
-Source-backed recovery surfaces come from `save-status.tsx`'s Dialog, with draft sections, retained-copy views and recovery actions inside it. The persistent offline/failure notice stays outside the dialog as its own surface. Auth and subscription intercepted routes are modals over their parent context; standalone routes remain full pages. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
+Auth and subscription intercepted routes are modals over their parent context; standalone routes remain full pages. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
 
 The retained `block-action-delete` and `table-state-delete-confirm` inventory states show proposed bounded confirmation guards. Current BetterEditor commands delete directly; these guards are a design proposal, not a claim about a current production dialog. The underlying delete/undo capabilities remain unchanged. Destructive confirmation and menu labels use destructive text and explicit naming rather than mint primary styling.

@@ -1,8 +1,7 @@
 "use client";
 
 import { ThemeProvider } from "next-themes";
-import { DraftActivityProvider } from "~/components/editor/draft-activity-provider";
-import { DraftOwnerProvider } from "~/components/editor/draft-sessions-provider";
+import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { TRPCReactProvider } from "~/trpc/react";
 import { BetterAuthProvider } from "../../../components/auth/better-auth-provider";
 
@@ -18,9 +17,7 @@ export function DashboardProviders({
       <TRPCReactProvider owner={owner}>
         <BetterAuthProvider>
           {owner ? (
-            <DraftOwnerProvider owner={owner}>
-              <DraftActivityProvider>{children}</DraftActivityProvider>
-            </DraftOwnerProvider>
+            <EditorOwnerProvider owner={owner}>{children}</EditorOwnerProvider>
           ) : (
             children
           )}

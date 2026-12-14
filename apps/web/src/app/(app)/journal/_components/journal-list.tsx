@@ -257,7 +257,10 @@ function VirtualizedJournalList({
                 </p>
               </div>
             ) : (
-              <JournalEntryEditor onCreateAction={onCreateAction}>
+              <JournalEntryEditor
+                onCreateAction={onCreateAction}
+                previewBlocks={"blocks" in entry ? (entry.blocks ?? []) : []}
+              >
                 <JournalEntryHeader data-editor-heading linkDate />
               </JournalEntryEditor>
             )}

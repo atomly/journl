@@ -364,6 +364,23 @@ try {
       user_id: data.owner,
     })),
   );
+  for (const number of [2700, 2701]) {
+    const id = fixtureId(number);
+    await db.insert(schema.Document).values({ id, user_id: data.owner });
+    await db.insert(schema.Page).values({
+      document_id: id,
+      id,
+      title: "Collaborative writing",
+      user_id: data.owner,
+    });
+    await db.insert(schema.BlockNode).values({
+      data: { content: "Original paragraph", type: "paragraph" },
+      document_id: id,
+      id,
+      user_id: data.owner,
+    });
+  }
+
   const notes = Array.from({ length: 28 }, (_, n) => fixtureId(n + 1));
   await db
     .insert(schema.Document)

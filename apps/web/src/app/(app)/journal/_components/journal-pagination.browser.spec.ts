@@ -34,7 +34,7 @@ test("Entries scrolls past an unreadable stored document to healthy older writin
 }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("journal.saveTransactions"))
+    if (request.url().includes("journalCollaboration.commit"))
       writes.push(request.url());
   });
   const scroller = await entriesView(page);

@@ -1,4 +1,8 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import {
+  dehydrate,
+  HydrationBoundary,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type { ResolverDef, TRPCQueryOptions } from "@trpc/tanstack-react-query";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { headers } from "next/headers";
@@ -34,13 +38,19 @@ export const trpc = createTRPCOptionsProxy<ApiRouter>({
   router: apiRouter,
 });
 
-export function HydrateClient(props: { children: React.ReactNode }) {
-  const queryClient = getQueryClient();
-  return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      {props.children}
-    </HydrationBoundary>
-  );
+export function HydrateClient(props: {
+  children: React.ReactNode;
+  queryKey: QueryKey;
+}) {
+  const client = getQueryClient();
+  // Other route segments prefetch into the same request cache. Hydrating
+  // their data here can replace their server markup before they mount.
+  const selected = client.getQueryCache().find({ queryKey: props.queryKey });
+  const state = dehydrate(client, {
+    shouldDehydrateQuery: (query) =>
+      query === selected && query.state.status !== "error",
+  });
+  return <HydrationBoundary state={state}>{props.children}</HydrationBoundary>;
 }
 
 export function prefetch<T extends ReturnType<TRPCQueryOptions<ResolverDef>>>(

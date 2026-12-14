@@ -5,14 +5,14 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import { useEffect, useMemo } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { useDebouncedCallback } from "use-debounce";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
+import { useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import type { JournalListEntry } from "~/trpc";
 import {
-  getInfiniteEntriesQueryOptions,
-  getInfiniteJournalEntriesQueryOptions,
+  journalEntriesOptions,
+  journalTimelineOptions,
 } from "~/trpc/options/journal-entries-query-options";
 import { useTRPC } from "~/trpc/react";
 import {
@@ -43,13 +43,7 @@ export function JournalList(props: JournalListProps) {
 export function JournalEntries(props: JournalListProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const queryOptions = trpc.journal.getEntries.infiniteQueryOptions(
-    getInfiniteEntriesQueryOptions(),
-    {
-      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
-      initialCursor: null,
-    },
-  );
+  const queryOptions = journalEntriesOptions(trpc);
   const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
     useInfiniteQuery({
       ...queryOptions,
@@ -119,13 +113,7 @@ export function JournalEntries(props: JournalListProps) {
 export function JournalTimeline(props: JournalListProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const queryOptions = trpc.journal.getTimeline.infiniteQueryOptions(
-    getInfiniteJournalEntriesQueryOptions(),
-    {
-      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
-      initialCursor: Date.now(),
-    },
-  );
+  const queryOptions = journalTimelineOptions(trpc);
   const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
     useInfiniteQuery({
       ...queryOptions,
@@ -183,9 +171,9 @@ function VirtualizedJournalList({
   onCreateAction,
   ...rest
 }: VirtualizedJournalListProps) {
-  const debouncedFetchNextPage = useDebouncedCallback(fetchNextPage, 300);
   const { setView } = useJournlAgent();
   const { scrollElement } = useAppLayout();
+  const ready = useShellReady();
 
   const entries = useMemo(
     () =>
@@ -215,7 +203,9 @@ function VirtualizedJournalList({
     };
   }, [setView]);
 
-  if (status === "pending") {
+  // The prefetched result may arrive before hydration. Keep the same
+  // placeholders until the browser can measure its scroll container.
+  if (!ready || !scrollElement || status === "pending") {
     return <JournalListSkeleton />;
   }
 
@@ -239,14 +229,18 @@ function VirtualizedJournalList({
   return (
     <Virtuoso
       computeItemKey={(_, entry) => entry.date}
-      customScrollParent={scrollElement ?? undefined}
+      customScrollParent={scrollElement}
       data={entries}
       endReached={() => {
         if (hasNextPage && !isFetching && !error) {
-          debouncedFetchNextPage();
+          void fetchNextPage();
         }
       }}
-      increaseViewportBy={200}
+      // Mount roughly one screen in either direction so sessions can catch
+      // up before their rows appear, including when scrolling back.
+      increaseViewportBy={800}
+      // Replace both placeholders together, including Virtuoso's first measurement.
+      initialItemCount={Math.min(2, entries.length)}
       itemContent={(_, entry) => (
         <JournalEntryProvider entry={entry}>
           <JournalEntryWrapper className="border-b pt-8 pb-20">

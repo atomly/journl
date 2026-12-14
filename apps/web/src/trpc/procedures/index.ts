@@ -6,6 +6,7 @@ import { exploreRouter } from "./explore";
 import { foldersRouter } from "./folders";
 import { inviteRouter } from "./invite";
 import { journalRouter } from "./journal";
+import { journalCollaborationRouter } from "./journal-collaboration";
 import { modelPricingRouter } from "./model-pricing";
 import { notesRouter } from "./notes";
 import { pageCollaborationRouter } from "./page-collaboration";
@@ -23,6 +24,7 @@ export const apiRouter = createTRPCRouter({
   folders: foldersRouter,
   invite: inviteRouter,
   journal: journalRouter,
+  journalCollaboration: journalCollaborationRouter,
   modelPricing: modelPricingRouter,
   notes: notesRouter,
   pageCollaboration: pageCollaborationRouter,

@@ -8,6 +8,7 @@ import { inviteRouter } from "./invite";
 import { journalRouter } from "./journal";
 import { modelPricingRouter } from "./model-pricing";
 import { notesRouter } from "./notes";
+import { pageCollaborationRouter } from "./page-collaboration";
 import { pagesRouter } from "./pages";
 import { referencesRouter } from "./references";
 import { subscriptionRouter } from "./subscription";
@@ -24,6 +25,7 @@ export const apiRouter = createTRPCRouter({
   journal: journalRouter,
   modelPricing: modelPricingRouter,
   notes: notesRouter,
+  pageCollaboration: pageCollaborationRouter,
   pages: pagesRouter,
   references: referencesRouter,
   subscription: subscriptionRouter,

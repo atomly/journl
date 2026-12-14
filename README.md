@@ -158,6 +158,8 @@ The first implementation supports exact selections inside one text block and
 complete sibling blocks. Partial selections across blocks and structural rewrites
 of partial inline selections return an error instead of expanding their scope.
 
+Before deploying the editors, apply the full Drizzle schema with `mise exec -- pnpm db:push`. This adds the Page collaboration flag, session and commit tables, editor access, and embedding outbox. The standalone `packages/db/migrations/20261211_journal_collaboration.sql` only upgrades Journal tables on databases that already have the Page changes.
+
 Page and journal content saves require the version loaded by the editor. The
 version check and write run in one transaction, including the first journal
 entry for a date. Versions advance monotonically; retries keep the original

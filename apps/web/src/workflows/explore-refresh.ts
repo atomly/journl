@@ -30,5 +30,12 @@ async function recoverOutbox() {
   const { recoverFolderDeletionOutbox } = await import(
     "~/workflows/folder-deletion-outbox"
   );
-  await Promise.all([recoverExploreOutbox(), recoverFolderDeletionOutbox()]);
+  const { recoverDocumentEmbeddings } = await import(
+    "./document-embedding-outbox"
+  );
+  await Promise.all([
+    recoverExploreOutbox(),
+    recoverFolderDeletionOutbox(),
+    recoverDocumentEmbeddings(),
+  ]);
 }

@@ -18,6 +18,7 @@ export const Page = pgTable(
       .uuid()
       .notNull()
       .references(() => Document.id, { onDelete: "cascade" }),
+    collaboration_enabled: t.boolean().notNull().default(false),
     title: varchar("title", { length: TEXT_LIMITS.PAGE_TITLE }).notNull(),
     created_at: t
       .timestamp({ mode: "string", withTimezone: true })
@@ -52,6 +53,7 @@ export type Page = PageRow & {
 export const zInsertPage = createInsertSchema(Page, {
   title: z.string().max(TEXT_LIMITS.PAGE_TITLE),
 }).omit({
+  collaboration_enabled: true,
   created_at: true,
   id: true,
   updated_at: true,
@@ -60,6 +62,7 @@ export const zInsertPage = createInsertSchema(Page, {
 export const zUpdatePage = createInsertSchema(Page, {
   title: z.string().min(1).max(TEXT_LIMITS.PAGE_TITLE),
 }).omit({
+  collaboration_enabled: true,
   created_at: true,
   id: true,
   updated_at: true,

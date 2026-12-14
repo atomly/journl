@@ -72,12 +72,16 @@ test("enforces quota before running the model", async () => {
   expect(mocks.stream).not.toHaveBeenCalled();
 });
 
-test("binds page lookup and usage to authenticated ownership and forwards cancellation", async () => {
+test("binds page edit access and usage to the authenticated user and forwards cancellation", async () => {
   const req = request();
   expect((await POST(req)).status).toBe(200);
   const where = mocks.page.mock.calls[0]?.[0].where;
   const query = new PgDialect().sqlToQuery(where);
-  expect(query.params).toEqual([input.targetEditor.slice(5), owner.id]);
+  expect(query.params).toEqual([
+    input.targetEditor.slice(5),
+    owner.id,
+    owner.id,
+  ]);
   expect(mocks.quota).toHaveBeenCalledWith(expect.anything(), owner.id);
   expect(mocks.stream).toHaveBeenCalledWith(
     expect.objectContaining({

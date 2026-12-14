@@ -31,7 +31,7 @@ import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 import type { DocumentBlock } from "@acme/document";
 import type { ReferenceClient } from "@acme/references";
 import { useIsMobile } from "@acme/ui/use-mobile";
-import type { Editor } from "@tiptap/core";
+import type { AnyExtension, Editor } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
 import { useContext, useMemo } from "react";
@@ -50,12 +50,14 @@ const codePresentation = createCodeBlockPresentation({
 type DocumentEditorProps = {
   initialBlocks: readonly DocumentBlock[] | undefined;
   onCommit?: EditorCommit;
+  extensions?: readonly AnyExtension[];
   className?: string;
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
   references?: ReferenceClient;
   services?: DocumentEditorServices;
   editable?: boolean;
+  showToolbar?: boolean;
   resetKey?: string | number;
   onReady?: (editor: Editor) => void;
   slashMenu?: React.ReactNode;
@@ -72,10 +74,12 @@ export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
 function EditorView({
   initialBlocks,
   onCommit,
+  extensions: extraExtensions,
   className,
   children,
   afterContent,
   editable = Boolean(onCommit),
+  showToolbar = editable,
   resetKey,
   onReady,
   slashMenu,
@@ -99,8 +103,9 @@ function EditorView({
         .filter((extension) => extension.name === "codeBlock")
         .map((extension) => extension.extend(codePresentation)),
       referenceViews.extension,
+      ...(extraExtensions ?? []),
     ],
-    [referenceViews.extension],
+    [extraExtensions, referenceViews.extension],
   );
   const { editor, error, host } = useBetterEditor({
     editable,
@@ -122,7 +127,7 @@ function EditorView({
       onActionError={services?.onActionError}
       className={cn(
         "better-editor-editor-shell min-w-0",
-        editable && "flex flex-col",
+        showToolbar && "flex flex-col",
         className,
       )}
     >
@@ -131,12 +136,12 @@ function EditorView({
       <EditorContent
         ref={host}
         editor={editor}
-        className="better-editor-tiptap-host"
+        className="better-editor-tiptap-host min-h-32"
       />
       {afterContent}
-      {editable && (
-        <div className="journl-editor-toolbar-row">
-          {editor && !error && (
+      {showToolbar && (
+        <div className="journl-editor-toolbar-row" inert={!editable}>
+          {editor && !error && (mobile || editable) && (
             <DocumentToolbar
               services={services}
               editor={editor}

@@ -19,14 +19,15 @@ import {
   fromTiptapDocument,
   toTiptapDocument,
 } from "../serialization/tiptap";
+import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
 import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
 // Yjs tags every change with an origin, so listeners can tell who made it.
 /** Changes that arrived from elsewhere. They are never sent back. */
 const remote = Symbol("remote collaboration update");
-/** Text nodes added to empty blocks while the user edits. Sent and undoable. */
-const localAnchors = Symbol("local empty text anchors");
+/** Changes made in this copy, but not by typing in its editor. Sent and undoable. */
+const local = Symbol("local collaboration update");
 /** Name of the only shared type in a document. Part of the stored format. */
 const field = "body";
 
@@ -132,7 +133,7 @@ export function createCollaborativeDocument(
     if (transaction.origin !== ySyncPluginKey) return;
     for (const [node, keys] of transaction.changed) {
       if (node instanceof Y.XmlFragment && keys.has(null))
-        anchorEmptyText(node, localAnchors);
+        anchorEmptyText(node, local);
     }
   });
 
@@ -179,6 +180,29 @@ export function createCollaborativeDocument(
     }
   }
 
+  /** Keep only the first block with each ID. */
+  function removeRepeatedBlocks() {
+    const seen = new Set<string>();
+    function visit(parent: Y.XmlFragment) {
+      for (let index = 0; index < parent.length; ) {
+        const child = parent.get(index);
+        if (child instanceof Y.XmlElement) {
+          const id = child.getAttribute("id");
+          if (child.nodeName === "betterEditorBlock" && id) {
+            if (seen.has(id)) {
+              parent.delete(index, 1);
+              continue;
+            }
+            seen.add(id);
+          }
+          visit(child);
+        }
+        index++;
+      }
+    }
+    doc.transact(() => visit(fragment), local);
+  }
+
   /**
    * Identify the Yjs nodes behind each block.
    *
@@ -211,6 +235,51 @@ export function createCollaborativeDocument(
     return identities;
   }
 
+  /**
+   * Change the document without an editor, for example on a server. If an
+   * editor is mounted, it shows the change and can undo it.
+   *
+   * @returns The update to commit, or undefined if nothing changed.
+   * @throws If the result differs from applying the operations to the blocks.
+   */
+  function edit(operations: readonly DocumentOperation[]) {
+    const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
+    const expected = applyDocumentOperations(
+      fromTiptapDocument(before),
+      operations,
+    );
+    const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
+      ...operations,
+    ]);
+    transaction.doc.check();
+    const expectedRows = JSON.stringify(
+      documentRows(fromTiptapDocument(toTiptapDocument(expected, schema))),
+    );
+    if (
+      JSON.stringify(documentRows(fromTiptapDocument(transaction.doc))) !==
+      expectedRows
+    )
+      throw new Error("Collaborative edit did not match the block operations");
+    // The binding's low-level reconciliation keeps the existing Yjs identities.
+    // This API is version-pinned and covered by the collaboration tests.
+    let update: CollaborationUpdate | undefined;
+    const capture = (bytes: CollaborationUpdate) => {
+      update = bytes;
+    };
+    doc.on("update", capture);
+    try {
+      doc.transact(
+        () => updateYFragment(doc, fragment, transaction.doc, meta),
+        local,
+      );
+    } finally {
+      doc.off("update", capture);
+    }
+    if (JSON.stringify(documentRows(blocks())) !== expectedRows)
+      throw new Error("Shared document did not match the block operations");
+    return update;
+  }
+
   return {
     /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
@@ -223,56 +292,30 @@ export function createCollaborativeDocument(
     /** @throws If the shared content is not a valid document. */
     blocks,
     destroy: () => doc.destroy(),
-    /**
-     * Change the document without an editor, for example on a server.
-     *
-     * @returns The update to commit, or undefined if nothing changed.
-     * @throws If the result differs from applying the operations to the blocks.
-     */
-    edit(operations: readonly DocumentOperation[]) {
-      const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
-      const expected = applyDocumentOperations(
-        fromTiptapDocument(before),
-        operations,
-      );
-      const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
-        ...operations,
-      ]);
-      transaction.doc.check();
-      const expectedRows = JSON.stringify(
-        documentRows(fromTiptapDocument(toTiptapDocument(expected, schema))),
-      );
-      if (
-        JSON.stringify(documentRows(fromTiptapDocument(transaction.doc))) !==
-        expectedRows
-      )
-        throw new Error(
-          "Collaborative edit did not match the block operations",
-        );
-      // The binding's low-level reconciliation keeps the existing Yjs identities.
-      // This API is version-pinned and covered by the collaboration tests.
-      let update: CollaborationUpdate | undefined;
-      const capture = (bytes: CollaborationUpdate) => {
-        update = bytes;
-      };
-      doc.on("update", capture);
-      try {
-        doc.transact(() =>
-          updateYFragment(doc, fragment, transaction.doc, meta),
-        );
-      } finally {
-        doc.off("update", capture);
-      }
-      if (JSON.stringify(documentRows(blocks())) !== expectedRows)
-        throw new Error("Shared document did not match the block operations");
-      return update;
-    },
+    edit,
     /** Tiptap extension that shows and edits this document, with its own undo history. */
     extension: editorCollaboration.configure({
       fragment,
       // Undo must remove the empty text along with its paragraph.
-      yUndoOptions: { trackedOrigins: [localAnchors] },
+      yUndoOptions: { trackedOrigins: [local] },
     }),
+    /**
+     * Change the content to the blocks that `run` returns.
+     *
+     * Use it after merging, which can break a document: a block that two writers
+     * moved appears twice, and one that both converted has two bodies. The blocks
+     * passed to `run` contain such a block once, or not at all.
+     *
+     * @throws If the returned blocks are not a valid document.
+     */
+    rebuild(run: (blocks: DocumentBlock[]) => DocumentBlock[]) {
+      removeRepeatedBlocks();
+      // This deletes the nodes that do not fit the schema.
+      const { doc: readable } = initProseMirrorDoc(fragment, schema);
+      const current = fromTiptapDocument(readable);
+      const operations = diffDocumentSnapshots(current, run(current));
+      if (operations.length) edit(operations);
+    },
     /** The complete document. Pass it to `createCollaborativeDocument` to copy it. */
     snapshot: () => Y.encodeStateAsUpdate(doc),
     /** Compact summary of the edits this copy has. See `updateSince`. */

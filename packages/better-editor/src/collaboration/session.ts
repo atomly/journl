@@ -41,6 +41,18 @@ export type SessionWrite = {
   /** Saved revision the edits were typed on. */
   base: number;
   update: Uint8Array;
+  resumes?: SessionReplay;
+};
+
+/**
+ * Edits that were saved together with someone else's, before this tab could read
+ * the result. Typing that follows builds on them, so they are sent again.
+ */
+export type SessionReplay = {
+  /** ID of the first write in the chain. */
+  id: string;
+  /** The repeated edits. */
+  update: Uint8Array;
 };
 
 /** Everything needed to restore unsaved edits after a reload. */
@@ -50,7 +62,7 @@ export type SessionDraft = {
   /** Sent to the server, but not confirmed. */
   pending?: SessionWrite;
   /** Typed after `pending` was sent. */
-  buffered?: { base: number; update: Uint8Array };
+  buffered?: { base: number; update: Uint8Array; resumes?: SessionReplay };
 };
 
 type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
@@ -129,11 +141,13 @@ export function openCollaborationSession(options: {
   let base = draft?.buffered?.base ?? draft?.revision ?? -1;
   /** Batch sent to the server and not confirmed yet. */
   let inflight = draft?.pending;
+  /** Saved edits that `buffered` repeats. */
+  let resumes = draft?.buffered?.resumes;
   /**
    * A saved batch whose surrounding revisions are still missing here. Typing
    * that follows must be sent with it, because it builds on that text.
    */
-  let unmergedUpdate: Uint8Array | undefined;
+  let unmerged: SessionReplay | undefined;
 
   // Saved revisions, from what is known to what is applied.
   /** Latest revision merged into the local document. */
@@ -193,7 +207,11 @@ export function openCollaborationSession(options: {
         ? undefined
         : {
             buffered: buffered.length
-              ? { base, update: mergeCollaborationUpdates(buffered) }
+              ? {
+                  base,
+                  resumes,
+                  update: mergeCollaborationUpdates(buffered),
+                }
               : undefined,
             pending: inflight,
             revision,
@@ -210,7 +228,7 @@ export function openCollaborationSession(options: {
       notePeerActivity();
     if (next !== revision) options.onRevision?.(next, revision);
     revision = next;
-    if (next >= lastReceipt) unmergedUpdate = undefined;
+    if (next >= lastReceipt) unmerged = undefined;
     localRevision = Math.max(localRevision, next);
   }
 
@@ -245,9 +263,11 @@ export function openCollaborationSession(options: {
         inflight = {
           base,
           id: createEditorId(),
+          resumes,
           update: mergeCollaborationUpdates(buffered),
         };
         buffered = [];
+        resumes = undefined;
         saveDraft();
       }
       let caughtUp = false;
@@ -274,8 +294,14 @@ export function openCollaborationSession(options: {
         } else if (revision < accepted.revision) {
           // An intervening rewrite may still be unseen. Keep the old base and
           // include this write when replaying dependent typing against it.
-          if (buffered.length) buffered.unshift(sent.update);
-          else unmergedUpdate = sent.update;
+          const replay = {
+            id: sent.resumes?.id ?? sent.id,
+            update: sent.update,
+          };
+          if (buffered.length) {
+            buffered.unshift(sent.update);
+            resumes = replay;
+          } else unmerged = replay;
         }
         inflight = undefined;
         saveDraft();
@@ -372,9 +398,10 @@ export function openCollaborationSession(options: {
     if (first) {
       base = localRevision;
       batchStarted = Date.now();
-      if (unmergedUpdate) {
-        buffered.push(unmergedUpdate);
-        unmergedUpdate = undefined;
+      if (unmerged) {
+        buffered.push(unmerged.update);
+        resumes = unmerged;
+        unmerged = undefined;
       }
     }
     buffered.push(update);

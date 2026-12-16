@@ -58,7 +58,7 @@ const subscribe = createSseTransport({
 
 // Open once per document. Let the user type when onStatus reports "ready".
 const session = openCollaborationSession({
-  commit: ({ id, base, update }) => transport.commit(documentId, { id, base, update }),
+  commit: (write) => transport.commit(documentId, write),
   catchUp: ({ revision, vector }) => transport.sync(documentId, { revision, vector }),
   subscribe: (events) =>
     subscribe(documentId, {
@@ -81,6 +81,11 @@ The server needs to do three things:
   applied exactly the sent update to its stated `base`. This saves a read.
 - Report `guardedRevision`: the latest revision that older pending edits have to
   be checked against before they can be merged. Use `0` if there is none.
+
+A server that merges an older write itself, instead of refusing it, also needs
+`resumes`. It is set when a write repeats edits that were already saved, because
+the tab kept typing before it read the merge. It names the first write in the
+chain and contains the repeated edits, so they can be told apart from new ones.
 
 Consumers own authentication, persistence, error classification and draft
 storage. Use `saveDraft` to keep unsaved edits and pass them back as `draft`.

@@ -28,6 +28,7 @@ import {
   changedStructure,
   reconcileConcurrentStructure,
 } from "./concurrent-structure";
+import type { MergeOutcome } from "./merge-blocks";
 import { publishDocumentEvent } from "./publish-event";
 import { documentSaveTransactions } from "./save-transactions";
 
@@ -181,7 +182,27 @@ export type DocumentWrite = {
    * the state comes from recent commits, which a long generation can outlive.
    */
   baseState?: Uint8Array;
+  /**
+   * Set when this write repeats edits that were already saved, because the
+   * writer typed on before seeing what they were merged with.
+   */
+  resumes?: {
+    /** ID of the first of those writes. */
+    id: string;
+    /** The repeated part of `update`. */
+    update: Uint8Array;
+  };
 };
+
+/** Result of a write. */
+export type DocumentReceipt = {
+  revision: number;
+  /**
+   * Nothing else was merged or repaired, so the writer already has the saved
+   * state and can skip a sync.
+   */
+  appliedAsSent?: boolean;
+} & Partial<MergeOutcome>;
 
 /**
  * Merge a write into a document and save it.
@@ -191,14 +212,12 @@ export type DocumentWrite = {
  * commit, and announces the new revision to every open tab.
  *
  * @param signal - Cancels the write if it aborts before the transaction commits.
- * @returns The new revision. `appliedAsSent` means nothing else was merged or
- *   repaired, so the writer already has the saved state and can skip a sync.
  */
 export async function commitDocument(
   ctx: Context,
   write: DocumentWrite,
   signal?: AbortSignal,
-): Promise<{ revision: number; appliedAsSent?: boolean }> {
+): Promise<DocumentReceipt> {
   const userId = requireUser(ctx);
   const { receipt, embed } = await ctx.db.transaction(async (tx) => {
     const document = await lockDocument(tx, write.documentId, userId);
@@ -260,6 +279,8 @@ export async function commitDocument(
         revision,
         ...(write.base === shared.revision &&
           !merged.repaired && { appliedAsSent: true }),
+        ...(merged.outcome?.kept.length && { kept: merged.outcome.kept }),
+        ...(merged.outcome?.copied.length && { copied: merged.outcome.copied }),
       },
     };
   });
@@ -271,9 +292,9 @@ export async function commitDocument(
 /**
  * Apply a write to the saved state in memory.
  *
- * @throws CONFLICT when the write and a newer saved edit changed the same block
- *   in ways that cannot be combined, and BAD_REQUEST when it is not a valid
- *   update. Nothing has been saved in either case, so the writer keeps a draft.
+ * @throws CONFLICT when the write changed the same blocks as newer edits but is
+ *   too old to compare with them, and BAD_REQUEST when it is not a valid update.
+ *   Nothing has been saved in either case, so the writer keeps a draft.
  */
 async function mergeWrite(
   tx: TRPCContext["db"],
@@ -286,10 +307,17 @@ async function mergeWrite(
   try {
     const before = candidate.blocks();
     const identities = candidate.blockIdentities();
-    let after: DocumentBlock[];
+    const stale = write.base < shared.revision;
+    let after: DocumentBlock[] | undefined;
     try {
       candidate.applyUpdate(write.update);
-      after = candidate.blocks();
+      try {
+        after = candidate.blocks();
+      } catch (error) {
+        // Merging with newer edits can produce an invalid document, which is
+        // rebuilt below. Otherwise the update itself is at fault.
+        if (!stale) throw error;
+      }
     } catch {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -298,8 +326,9 @@ async function mergeWrite(
       });
     }
 
-    const structural = changedStructure(before, identities, candidate, after);
-    const stale = write.base < shared.revision;
+    let structural =
+      !after || changedStructure(before, identities, candidate, after);
+    let outcome: MergeOutcome | undefined;
     if (stale && (structural || write.base < shared.structure_revision)) {
       const current = createCollaborativeDocument({
         update: decode(shared.state),
@@ -308,24 +337,39 @@ async function mergeWrite(
         const ancestor =
           write.baseState ??
           (await stateAt(tx, shared.document_id, write.base));
-        if (
-          !reconcileConcurrentStructure(
-            ancestor,
-            current,
-            candidate,
-            write.update,
-          )
-        )
+        outcome = reconcileConcurrentStructure({
+          ancestor,
+          candidate,
+          current,
+          resumes: write.resumes?.update,
+          update: write.update,
+          writeId: write.resumes?.id ?? write.id,
+        });
+        if (!outcome)
           throw conflict(
-            "Someone else changed the same block. Your draft is still available.",
+            "This document changed too much while you were away. Your draft is still available.",
           );
         after = candidate.blocks();
+        structural = changedStructure(before, identities, candidate, after);
       } finally {
         current.destroy();
       }
     }
 
-    const repaired = candidate.anchorEmptyText();
+    const cleared = !after?.length;
+    if (cleared)
+      // Two tabs can each remove what the other left. An editor always needs
+      // one block to type in, and every tab must share it.
+      candidate.edit([
+        {
+          afterId: null,
+          block: emptyParagraph(),
+          parentId: null,
+          type: "insert",
+        },
+      ]);
+    if (!after || cleared) after = candidate.blocks();
+    const repaired = candidate.anchorEmptyText() || cleared;
     // A new document starts with a paragraph that only exists in the shared
     // state. Save it along with the first edit.
     const saved =
@@ -333,6 +377,7 @@ async function mergeWrite(
         ? []
         : before;
     return {
+      outcome,
       repaired,
       state: encode(candidate.snapshot()),
       structural,

@@ -42,6 +42,7 @@ export const documentRouter = {
       z.object({
         base: z.number().int().nonnegative(),
         id: z.uuid(),
+        resumes: z.object({ id: z.uuid(), update: bytes }).optional(),
         update: bytes,
       }),
     )

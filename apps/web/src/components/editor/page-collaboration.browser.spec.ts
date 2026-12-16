@@ -462,17 +462,14 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     });
     await expect(guestBody).toHaveText("Replaced by an agent");
     await reconnect();
-    await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "Someone else changed the same block" }),
-    ).toBeVisible();
-    await expect(ownerBody).toContainText("keep this draft");
-    await page
-      .getByRole("button", { name: "Discard unsaved edits and reopen" })
-      .click();
+    for (const body of [ownerBody, guestBody]) {
+      await expect(body).toContainText("keep this draft");
+      await expect(body).toContainText("Replaced by an agent");
+    }
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
-    await expect(ownerBody).toHaveText("Replaced by an agent");
+    await expect(
+      page.getByRole("button", { name: "Discard unsaved edits and reopen" }),
+    ).toHaveCount(0);
   } finally {
     await guestContext.close();
   }
@@ -690,4 +687,90 @@ test("switching accounts in one tab keeps an unsaved draft with its author", asy
   await expect(editor).toBeEditable();
   await expect(editor).toHaveText("Private draft");
   await expectSaved(page);
+});
+
+test("a block being edited survives removal, and can still be removed on purpose", async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("Missing browser test URL");
+  await signIn(page, baseURL);
+  const { id, documentId } = await createPage(page, "Removed while typing");
+  const [kept, other] = [randomUUID(), randomUUID()];
+  await writeToDocument(page.request, documentId, ([empty]) => [
+    ...[
+      { content: "Other line", id: other },
+      { content: "Shared line", id: kept },
+    ].map((block) => ({
+      afterId: null,
+      block: { ...block, type: "paragraph" as const },
+      parentId: null,
+      type: "insert" as const,
+    })),
+    ...(empty ? [{ id: empty.id, type: "remove" as const }] : []),
+  ]);
+  await page.goto(`/pages/${id}`);
+  const body = page.getByRole("textbox", { name: "Document editor" });
+  const line = body.locator(`[data-block-id="${kept}"]`);
+  await expect(body).toHaveAttribute("contenteditable", "true");
+  await line.locator("p").click();
+  await line.locator("p").evaluate((element) => {
+    window.getSelection()?.collapse(element, element.childNodes.length);
+  });
+
+  // Someone removes the line while its next words are on their way.
+  let removed = false;
+  await page.route("**/api/trpc/document.commit?*", async (route) => {
+    if (!removed) {
+      removed = true;
+      await writeToDocument(page.request, documentId, () => [
+        { id: kept, type: "remove" },
+      ]);
+    }
+    await route.continue();
+  });
+  const words = " keeps every word typed during the merge";
+  await page.keyboard.type(words, { delay: 30 });
+  await expectSaved(page);
+  await expect(line).toHaveText(`Shared line${words}`);
+  // The cursor is still where the writer left it.
+  await page.keyboard.type("!");
+  await expect(line).toHaveText(`Shared line${words}!`);
+  await expect(body.locator("[data-block-id]")).toHaveCount(2);
+  await expectSaved(page);
+
+  // Now this tab removes a line that someone else is editing.
+  await page.unroute("**/api/trpc/document.commit?*");
+  let edited = false;
+  await page.route("**/api/trpc/document.commit?*", async (route) => {
+    if (!edited) {
+      edited = true;
+      await writeToDocument(page.request, documentId, () => [
+        {
+          data: { content: "Changed by an agent", type: "paragraph" },
+          id: other,
+          type: "update",
+        },
+      ]);
+    }
+    await route.continue();
+  });
+  const otherLine = body.locator(`[data-block-id="${other}"]`);
+  await otherLine.locator("p").click();
+  await otherLine.locator("p").evaluate((element) => {
+    window.getSelection()?.selectAllChildren(element);
+  });
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(
+    page.getByText("Kept 1 block because someone was editing."),
+  ).toBeVisible();
+  await expect(otherLine).toHaveText("Changed by an agent");
+  await expect(body).toHaveAttribute("contenteditable", "true");
+  await page.getByRole("button", { name: "Remove anyway" }).click();
+  await expect(otherLine).toHaveCount(0);
+  await expectSaved(page);
+  await page.reload();
+  await expect(body.locator("[data-block-id]")).toHaveCount(1);
+  await expect(line).toHaveText(`Shared line${words}!`);
 });

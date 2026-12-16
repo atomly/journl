@@ -4,8 +4,15 @@ import {
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { createEditorId } from "@acme/better-editor/engine/id";
+import {
+  applyDocumentOperations,
+  documentRows,
+  parseBlock,
+} from "@acme/document";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
+import type { MergeOutcome } from "~/documents/merge-blocks";
 import { documentProtocol } from "~/documents/protocol";
 import type { useTRPCClient } from "~/trpc/react";
 import {
@@ -63,6 +70,8 @@ type Listener = {
   view(view: DocumentView): void;
   /** Document events other than edits, which the session already applies. */
   event?(event: DocumentEvent): void;
+  /** An edit was saved, but not exactly as it was made. */
+  merged?(outcome: MergeOutcome): void;
 };
 
 export type DocumentSession = ReturnType<typeof createDocumentSession>;
@@ -427,12 +436,21 @@ function createDocumentSession(
         };
       },
       classifyError,
-      commit: ({ update, ...write }) =>
-        api.document.commit.mutate({
+      async commit({ resumes, update, ...write }) {
+        const receipt = await api.document.commit.mutate({
           ...input,
           ...write,
+          resumes: resumes && {
+            id: resumes.id,
+            update: encodeUpdate(resumes.update),
+          },
           update: encodeUpdate(update),
-        }),
+        });
+        const { copied = [], kept = [] } = receipt;
+        if (isCurrent() && (copied.length || kept.length))
+          for (const listener of listeners) listener.merged?.({ copied, kept });
+        return receipt;
+      },
       draft,
       onBusy(next) {
         if (!isCurrent()) return;
@@ -550,6 +568,38 @@ function createDocumentSession(
         if (!listeners.size && busy) void session?.flush();
         closeIfUnused();
       };
+    },
+    /**
+     * Remove blocks by ID, skipping those that are already gone. Can be undone.
+     *
+     * @throws If the document cannot be edited right now.
+     */
+    async remove(ids: readonly string[]) {
+      await this.flush();
+      const { doc, status } = view;
+      if (!doc || status !== "ready")
+        throw new Error("This document cannot be edited right now.");
+      const blocks = doc.blocks();
+      const present = new Set(documentRows(blocks).blocks.map(({ id }) => id));
+      const removals = ids
+        .filter((id) => present.has(id))
+        .map((id) => ({ id, type: "remove" as const }));
+      if (!removals.length) return;
+      const left = applyDocumentOperations(blocks, removals);
+      doc.edit([
+        ...removals,
+        // An editor always needs one block to type in.
+        ...(left.length
+          ? []
+          : [
+              {
+                afterId: null,
+                block: parseBlock({ id: createEditorId(), type: "paragraph" }),
+                parentId: null,
+                type: "insert" as const,
+              },
+            ]),
+      ]);
     },
   };
 }

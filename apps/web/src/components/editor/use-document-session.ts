@@ -13,6 +13,7 @@ import {
   initialDocumentView,
 } from "./document-session";
 import { useEditorWrites } from "./editor-writes";
+import { showMergeNotice } from "./merge-notice";
 
 /**
  * Edit a document live, together with other tabs, people and agents.
@@ -51,6 +52,8 @@ export function useDocumentSession(
     session.current = current;
     return current.listen({
       event: (event) => handlers.current.event?.(event),
+      merged: (outcome) =>
+        showMergeNotice(source.id, outcome, (ids) => current.remove(ids)),
       view: setView,
     });
   }, [api, queryClient, source, trpc, writes]);

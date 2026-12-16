@@ -7,8 +7,8 @@ import { DocumentEditor } from "./document-editor-view";
 import "./document-editor.css";
 import type { Editor } from "@tiptap/core";
 import type {
-  CollaborativeEditSession,
   DocumentEditSession,
+  DocumentWriter,
 } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context";
 import { useReferenceClient } from "~/components/references/use-reference-client";
@@ -19,7 +19,8 @@ import { SelectionQuoteAction } from "./selection-quote";
 export function ConnectedDocumentEditor(
   props: Omit<ComponentProps<typeof DocumentEditor>, "references"> & {
     agentEditorId?: JournlAgentContext["activeEditors"][number];
-    collaborativeWriter?: CollaborativeEditSession;
+    /** Lets the assistant save whole-document edits on the server. */
+    writer?: DocumentWriter;
   },
 ) {
   const references = useReferenceClient();
@@ -28,19 +29,10 @@ export function ConnectedDocumentEditor(
   const [session, setSession] = useState<DocumentEditSession>();
   useEffect(() => {
     if (!instance || !props.agentEditorId) return;
-    const binding = registerEditor(
-      props.agentEditorId,
-      instance,
-      props.collaborativeWriter,
-    );
+    const binding = registerEditor(props.agentEditorId, instance, props.writer);
     setSession(binding.session);
     return binding.dispose;
-  }, [
-    instance,
-    props.agentEditorId,
-    props.collaborativeWriter,
-    registerEditor,
-  ]);
+  }, [instance, props.agentEditorId, props.writer, registerEditor]);
   const services = useMemo<DocumentEditorServices>(
     () => ({
       getBlockUrl: (id) => {

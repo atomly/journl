@@ -1,6 +1,7 @@
 @import "../../web/src/app/styles.css";
 @source "../";
 @source "../../web/src/components/brand.tsx";
+@source "../../web/src/components/editor/document-notices.tsx";
 @font-face {
   font-family: "Review Inter";
   src: url("/fonts/inter-variable.ttf") format("truetype");

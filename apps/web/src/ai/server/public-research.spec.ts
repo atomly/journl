@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+vi.mock("~/env", () => ({ env: { OPENAI_API_KEY: "unused" } }));
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ stream: vi.fn(), usage: vi.fn() }));
 vi.mock("@mastra/core/agent", () => ({

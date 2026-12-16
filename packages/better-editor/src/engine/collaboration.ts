@@ -22,10 +22,15 @@ import {
 import { editBlocks } from "./commands";
 import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
+// Yjs tags every change with an origin, so listeners can tell who made it.
+/** Changes that arrived from elsewhere. They are never sent back. */
 const remote = Symbol("remote collaboration update");
+/** Text nodes added to empty blocks while the user edits. Sent and undoable. */
 const localAnchors = Symbol("local empty text anchors");
+/** Name of the only shared type in a document. Part of the stored format. */
 const field = "body";
 
+/** Binary Yjs update. Applying the same one twice is harmless. */
 export type CollaborationUpdate = Uint8Array;
 
 /** Read-only preview locks must still let the binding reconcile remote edits. */
@@ -38,6 +43,7 @@ export function separateCollaborationUndo(state: EditorState) {
   yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
 }
 
+/** The Tiptap binding to Yjs, adjusted so that one drag is one undo step. */
 const editorCollaboration = Collaboration.extend({
   dispatchTransaction({ transaction, next }) {
     const manager = yUndoPluginKey.getState(this.editor.state)?.undoManager;
@@ -58,12 +64,14 @@ const editorCollaboration = Collaboration.extend({
   },
 });
 
+/** Combine several updates into one that has the same effect. */
 export function mergeCollaborationUpdates(
   updates: readonly CollaborationUpdate[],
 ): CollaborationUpdate {
   return Y.mergeUpdates([...updates]);
 }
 
+/** Find the update that leads from an earlier snapshot to a later one. */
 export function diffCollaborationSnapshots(
   previous: CollaborationUpdate,
   current: CollaborationUpdate,
@@ -71,7 +79,20 @@ export function diffCollaborationSnapshots(
   return Y.diffUpdate(current, Y.encodeStateVectorFromUpdate(previous));
 }
 
-/** Owns the shared editor state. The consumer owns transport and persistence. */
+/**
+ * Create a document that several editors can change at the same time.
+ *
+ * It wraps a Yjs document, which merges concurrent edits without a server
+ * deciding on an order. Mount `extension` in an editor to edit it in a browser,
+ * or call `edit` to change it without one. Both produce updates that can be
+ * applied to any other copy. Sending and storing them is up to the consumer.
+ *
+ * Copies only merge if they share a history. Create the first one from blocks
+ * exactly once, and every other one from its `snapshot`.
+ *
+ * @param initial - Blocks for a new document, or the snapshot of an existing one.
+ * @throws If the snapshot is damaged or incomplete.
+ */
 export function createCollaborativeDocument(
   initial?:
     | { blocks: readonly DocumentBlock[] }
@@ -81,6 +102,7 @@ export function createCollaborativeDocument(
   const fragment = doc.getXmlFragment(field);
   const schema = documentSchema();
 
+  /** Give empty blocks in `root` a text node. Returns whether any needed one. */
   function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
     let added = false;
     function visit(element: Y.XmlElement) {
@@ -114,6 +136,7 @@ export function createCollaborativeDocument(
     }
   });
 
+  /** Reject updates that this document cannot fully represent. */
   const assertComplete = () => {
     if (doc.share.size !== 1) throw new Error("Unexpected collaboration field");
     if (doc.store.pendingStructs || doc.store.pendingDs)
@@ -136,7 +159,9 @@ export function createCollaborativeDocument(
     throw error;
   }
 
+  /** Read the content, refusing anything the editor would silently change. */
   function blocks() {
+    // Reading deletes nodes that do not fit the schema. Detect that instead.
     let repaired = false;
     const observeRepair = () => {
       repaired = true;
@@ -154,6 +179,12 @@ export function createCollaborativeDocument(
     }
   }
 
+  /**
+   * Identify the Yjs nodes behind each block.
+   *
+   * Moving or converting a block replaces its nodes, even though the block keeps
+   * its ID. Comparing identities before and after an update reveals that.
+   */
   function blockIdentities() {
     const identities = new Map<string, string>();
     function visit(element: Y.XmlElement) {
@@ -181,15 +212,23 @@ export function createCollaborativeDocument(
   }
 
   return {
+    /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
+    /** @throws If the update is damaged or depends on edits this copy lacks. */
     applyUpdate: (update: CollaborationUpdate) => {
       Y.applyUpdate(doc, update, remote);
       assertComplete();
     },
     blockIdentities,
+    /** @throws If the shared content is not a valid document. */
     blocks,
     destroy: () => doc.destroy(),
-    /** Apply block operations to an isolated document before the caller commits it. */
+    /**
+     * Change the document without an editor, for example on a server.
+     *
+     * @returns The update to commit, or undefined if nothing changed.
+     * @throws If the result differs from applying the operations to the blocks.
+     */
     edit(operations: readonly DocumentOperation[]) {
       const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
       const expected = applyDocumentOperations(
@@ -228,13 +267,17 @@ export function createCollaborativeDocument(
         throw new Error("Shared document did not match the block operations");
       return update;
     },
+    /** Tiptap extension that shows and edits this document, with its own undo history. */
     extension: editorCollaboration.configure({
       fragment,
       // Undo must remove the empty text along with its paragraph.
       yUndoOptions: { trackedOrigins: [localAnchors] },
     }),
+    /** The complete document. Pass it to `createCollaborativeDocument` to copy it. */
     snapshot: () => Y.encodeStateAsUpdate(doc),
+    /** Compact summary of the edits this copy has. See `updateSince`. */
     stateVector: () => Y.encodeStateVector(doc),
+    /** Listen for edits made in this copy. Returns a function that stops listening. */
     subscribeLocal(listener: (update: CollaborationUpdate) => void) {
       const handle = (update: CollaborationUpdate, origin: unknown) => {
         if (origin !== remote) listener(update);
@@ -242,6 +285,7 @@ export function createCollaborativeDocument(
       doc.on("update", handle);
       return () => doc.off("update", handle);
     },
+    /** Everything that a copy with this state vector is missing. */
     updateSince: (vector: CollaborationUpdate) =>
       Y.encodeStateAsUpdate(doc, vector),
   };

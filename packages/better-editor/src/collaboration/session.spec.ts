@@ -24,7 +24,6 @@ test("independent consumers converge after concurrent writes and a missed notifi
         };
       },
       async commit(write) {
-        if (write.kind !== "update") throw new Error("Unexpected command");
         server.applyUpdate(write.update);
         return { revision: ++revision };
       },
@@ -92,7 +91,6 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
       };
     },
     async commit(write) {
-      if (write.kind !== "update") throw new Error("Unexpected command");
       bases.push(write.base);
       server.applyUpdate(write.update);
       const accepted = ++revision;
@@ -167,7 +165,6 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
       };
     },
     async commit(write) {
-      if (write.kind !== "update") throw new Error("Unexpected command");
       server.applyUpdate(write.update);
       events.revision({
         guardedRevision: 0,
@@ -275,7 +272,7 @@ test("a peer deletion cannot erase pending text from a rejected draft", async ()
     async catchUp() {
       return { revision: 0, update: server.snapshot() };
     },
-    classifyError: () => "conflict",
+    classifyError: () => "blocked",
     async commit() {
       throw new Error("Block deleted");
     },
@@ -336,9 +333,8 @@ test.each(["commit", "catch-up"])(
           update: vector ? server.updateSince(vector) : baseline,
         };
       },
-      classifyError: () => "conflict",
+      classifyError: () => "blocked",
       async commit(write) {
-        if (write.kind !== "update") throw new Error("Unexpected command");
         if (phase === "commit" && revision === 1) type("B12");
         // The server must be able to replay this edit on the pre-rewrite document.
         const check = createCollaborativeDocument({ update: baseline });

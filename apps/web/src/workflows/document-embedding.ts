@@ -1,4 +1,4 @@
-import { and, eq } from "@acme/db";
+import { and, eq, sql } from "@acme/db";
 import { db } from "@acme/db/client";
 import {
   Document,
@@ -32,15 +32,11 @@ const REMOVE_MARKDOWN_PARAMS: Parameters<typeof removeMarkdown>[1] = {
   useImgAltText: true,
 };
 
-const zDocumentEmbeddingInput = z.object({
-  documentId: z.uuid(),
-  documentUpdatedAt: z.string().min(1),
-  outbox: z.boolean().optional(),
-  userId: z.string().min(1),
-});
+const zDocumentEmbeddingInput = z.object({ documentId: z.uuid() });
 
 type DocumentEmbeddingInput = z.infer<typeof zDocumentEmbeddingInput>;
 
+/** Start the workflow. Callers go through `dispatchDocumentEmbedding`. */
 export async function startDocumentEmbedding(input: DocumentEmbeddingInput) {
   await start(runDocumentEmbedding, [input]);
 }
@@ -51,56 +47,42 @@ type DocumentEmbeddingResult = {
   status: "completed" | "skipped";
 };
 
+/**
+ * Refresh the embeddings of one document after its author stops typing.
+ *
+ * Live editing saves several times a second, so one run covers a whole writing
+ * session. It waits until the document has been quiet for a while, embeds it,
+ * and ends only when no newer edit arrived in the meantime.
+ */
 export async function runDocumentEmbedding(
   input: DocumentEmbeddingInput,
 ): Promise<DocumentEmbeddingResult> {
   "use workflow";
 
-  const payload = await validateDocumentEmbeddingInput(input);
+  const { documentId } = await validateDocumentEmbeddingInput(input);
 
-  await sleep(EMBEDDING_DEBOUNCE_DELAY);
+  while (true) {
+    await sleep(EMBEDDING_DEBOUNCE_DELAY);
 
-  const documentState = await getDocumentState(payload);
+    const pending = await checkPendingEmbedding(documentId);
+    if (pending === "none")
+      return {
+        documentId,
+        reason: "Nothing left to embed",
+        status: "skipped",
+      };
+    if (pending === "editing") continue;
 
-  if (!documentState.shouldProcess) {
-    if (payload.outbox) await completeOutbox(payload);
-    return {
-      documentId: payload.documentId,
-      reason: documentState.reason,
-      status: "skipped",
-    };
+    try {
+      const result = await embedDocument(documentId);
+      if (result.finished)
+        return { documentId, reason: result.reason, status: "completed" };
+    } catch (error) {
+      throw new FatalError(
+        error instanceof Error ? error.message : "Unknown error",
+      );
+    }
   }
-
-  try {
-    const embeddingResult = await embedDocument(documentState.document);
-    if (payload.outbox) await completeOutbox(payload);
-
-    return {
-      documentId: payload.documentId,
-      reason: embeddingResult.reason,
-      status: "completed",
-    };
-  } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-
-    throw new FatalError(errorMessage);
-  }
-}
-
-async function completeOutbox(input: DocumentEmbeddingInput) {
-  "use step";
-  await db
-    .delete(DocumentEmbeddingOutbox)
-    .where(
-      and(
-        eq(DocumentEmbeddingOutbox.document_id, input.documentId),
-        eq(
-          DocumentEmbeddingOutbox.document_updated_at,
-          input.documentUpdatedAt,
-        ),
-      ),
-    );
 }
 
 async function validateDocumentEmbeddingInput(
@@ -111,59 +93,41 @@ async function validateDocumentEmbeddingInput(
   return zDocumentEmbeddingInput.parse(input);
 }
 
-async function getDocumentState(input: {
-  documentId: string;
-  documentUpdatedAt: string;
-  userId: string;
-}): Promise<
-  | {
-      reason: string;
-      shouldProcess: false;
-    }
-  | {
-      document: DocumentEmbeddingRecord;
-      shouldProcess: true;
-    }
-> {
+/**
+ * See whether the document is ready to embed. Also records that this run is
+ * alive, so recovery does not start a second one.
+ */
+async function checkPendingEmbedding(
+  documentId: string,
+): Promise<"none" | "editing" | "ready"> {
   "use step";
 
-  const document = await getDocumentEmbeddingRecord({
-    documentId: input.documentId,
-    userId: input.userId,
-  });
-
-  if (!document) {
-    return {
-      reason: "Document not found",
-      shouldProcess: false,
-    };
-  }
-
-  if (document.updated_at !== input.documentUpdatedAt) {
-    return {
-      reason: "Document has newer changes",
-      shouldProcess: false,
-    };
-  }
-
-  return {
-    document,
-    shouldProcess: true,
-  };
+  const [row] = await db
+    .update(DocumentEmbeddingOutbox)
+    .set({ dispatched_at: sql`now()` })
+    .where(eq(DocumentEmbeddingOutbox.document_id, documentId))
+    .returning({
+      quiet: sql<boolean>`${DocumentEmbeddingOutbox.due_at} <= now()`,
+    });
+  if (!row) return "none";
+  return row.quiet ? "ready" : "editing";
 }
 
+/** Embed the saved version and remove its outbox row. Not finished if it changed meanwhile. */
 async function embedDocument(
-  document: DocumentEmbeddingRecord,
-): Promise<{ reason?: string }> {
+  documentId: string,
+): Promise<{ finished: boolean; reason?: string }> {
   "use step";
+
+  const document = await getDocumentEmbeddingRecord(documentId);
+  if (!document) return { finished: true, reason: "Document not found" };
 
   const blocks = documentBlocks(document.block_nodes, document.block_edges);
   const markdown = blocks ? await documentMarkdown(blocks) : "";
 
   if (!removeMarkdown(markdown, REMOVE_MARKDOWN_PARAMS)) {
-    await replaceEmbeddings(document, []);
-
     return {
+      finished: await replaceEmbeddings(document, []),
       reason: "The markdown is empty.",
     };
   }
@@ -172,9 +136,8 @@ async function embedDocument(
   const chunks = await mDocument.chunk(CHUNK_PARAMS);
 
   if (chunks.length === 0) {
-    await replaceEmbeddings(document, []);
-
     return {
+      finished: await replaceEmbeddings(document, []),
       reason: "No chunks were produced from markdown.",
     };
   }
@@ -224,18 +187,21 @@ async function embedDocument(
   }
 
   if (insertions.length === 0) {
-    await replaceEmbeddings(document, []);
-
     return {
+      finished: await replaceEmbeddings(document, []),
       reason: "No insertions were made because the document was empty.",
     };
   }
 
-  const saved = await replaceEmbeddings(document, insertions);
-  return saved ? {} : { reason: "Document has newer changes" };
+  return { finished: await replaceEmbeddings(document, insertions) };
 }
 embedDocument.maxRetries = 0;
 
+/**
+ * Store embeddings and complete the outbox row together.
+ *
+ * @returns False, with nothing changed, if the document was edited after it was read.
+ */
 async function replaceEmbeddings(
   document: DocumentEmbeddingRecord,
   insertions: z.infer<typeof zInsertDocumentEmbedding>[],
@@ -257,19 +223,16 @@ async function replaceEmbeddings(
       .where(eq(DocumentEmbedding.document_id, document.id));
     if (insertions.length)
       await tx.insert(DocumentEmbedding).values(insertions);
+    await tx
+      .delete(DocumentEmbeddingOutbox)
+      .where(eq(DocumentEmbeddingOutbox.document_id, document.id));
     return true;
   });
 }
 
-async function getDocumentEmbeddingRecord(input: {
-  documentId: string;
-  userId: string;
-}) {
+async function getDocumentEmbeddingRecord(documentId: string) {
   return await db.query.Document.findFirst({
-    where: and(
-      eq(Document.id, input.documentId),
-      eq(Document.user_id, input.userId),
-    ),
+    where: eq(Document.id, documentId),
     with: {
       block_edges: true,
       block_nodes: true,

@@ -1,20 +1,46 @@
-import type { SessionEvents, SessionUpdate } from "./session";
+/** First delay before reconnecting. It doubles after each failure. */
+const INITIAL_RETRY_MS = 500;
+const MAX_RETRY_MS = 15_000;
+/** How long a new connection may take to deliver its first event. */
+const OPEN_TIMEOUT_MS = 15_000;
+/** Longest silence from a working server, which sends heartbeats while idle. */
+const HEARTBEAT_TIMEOUT_MS = 30_000;
 
-export function createSseTransport(options: {
+type TimeoutId = ReturnType<typeof setTimeout>;
+
+/** Receives what happens to one document. */
+export type StreamListener<Event> = {
+  /** The stream connected or dropped. Called once immediately with the current state. */
+  connection(connected: boolean): void;
+  event(event: Event): void;
+};
+
+/**
+ * Create one server-sent event stream shared by every document open in a tab.
+ *
+ * Browsers limit connections per site, so documents share a stream that is
+ * reopened when the set of documents changes. It closes while the tab is
+ * hidden, offline or in the back/forward cache, and reconnects with growing
+ * delays after failures.
+ *
+ * The server must send at least one event when a stream opens. It may also send
+ * a named `heartbeat` while idle, and `rotate` to ask for an immediate reconnect.
+ *
+ * @param options.url - Stream address for a set of document IDs.
+ * @param options.decode - Reads one message. Return undefined to ignore it.
+ * @returns A function that subscribes to one document and returns its unsubscribe.
+ */
+export function createSseTransport<Event>(options: {
   url(documentIds: string[]): string;
-  decode(data: string): (SessionUpdate & { documentId: string }) | undefined;
+  decode(data: string): { documentId: string; event: Event } | undefined;
 }) {
-  const subscriptions = new Map<string, Set<SessionEvents>>();
-  const initialRetryMs = 500;
-  const maxRetryMs = 15_000;
-  const openTimeoutMs = 15_000;
-  const heartbeatTimeoutMs = 30_000;
+  const subscriptions = new Map<string, Set<StreamListener<Event>>>();
   let source: EventSource | undefined;
   let connected = false;
   let suspended = false;
-  let reconnect: ReturnType<typeof setTimeout> | undefined;
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  let retryMs = initialRetryMs;
+  let reconnectTimeoutId: TimeoutId | undefined;
+  let watchdogTimeoutId: TimeoutId | undefined;
+  let retryMs = INITIAL_RETRY_MS;
 
   function notifyConnection(next: boolean) {
     if (connected === next) return;
@@ -25,8 +51,8 @@ export function createSseTransport(options: {
   }
 
   function closeSource() {
-    clearTimeout(reconnect);
-    clearTimeout(watchdog);
+    clearTimeout(reconnectTimeoutId);
+    clearTimeout(watchdogTimeoutId);
     source?.close();
     source = undefined;
   }
@@ -49,19 +75,21 @@ export function createSseTransport(options: {
       if (source !== current) return;
       closeSource();
       notifyConnection(false);
-      const delay = Math.min(maxRetryMs, retryMs * (1 + Math.random() / 2));
-      retryMs = Math.min(maxRetryMs, retryMs * 2);
-      reconnect = setTimeout(connect, delay);
+      // Random jitter keeps many tabs from reconnecting at the same moment.
+      const delay = Math.min(MAX_RETRY_MS, retryMs * (1 + Math.random() / 2));
+      retryMs = Math.min(MAX_RETRY_MS, retryMs * 2);
+      reconnectTimeoutId = setTimeout(connect, delay);
     };
+    // A dead connection can stay "open" without an error. Silence means failure.
     const armWatchdog = (delay: number) => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(failed, delay);
+      clearTimeout(watchdogTimeoutId);
+      watchdogTimeoutId = setTimeout(failed, delay);
     };
-    armWatchdog(openTimeoutMs);
+    armWatchdog(OPEN_TIMEOUT_MS);
     current.onerror = failed;
     current.addEventListener("heartbeat", () => {
       if (source === current && receivedBaseline)
-        armWatchdog(heartbeatTimeoutMs);
+        armWatchdog(HEARTBEAT_TIMEOUT_MS);
     });
     current.addEventListener("rotate", () => {
       if (source !== current) return;
@@ -70,25 +98,26 @@ export function createSseTransport(options: {
     });
     current.onmessage = ({ data }) => {
       if (source !== current) return;
-      let event: ReturnType<typeof options.decode>;
+      let message: ReturnType<typeof options.decode>;
       try {
-        event = options.decode(data);
+        message = options.decode(data);
       } catch {
         return;
       }
-      if (!event) return;
-      retryMs = initialRetryMs;
+      if (!message) return;
+      retryMs = INITIAL_RETRY_MS;
       receivedBaseline = true;
-      armWatchdog(heartbeatTimeoutMs);
+      armWatchdog(HEARTBEAT_TIMEOUT_MS);
       notifyConnection(true);
-      for (const listener of subscriptions.get(event.documentId) ?? [])
-        listener.revision(event);
+      for (const listener of subscriptions.get(message.documentId) ?? [])
+        listener.event(message.event);
     };
   }
 
+  /** Reconnect once, after the current batch of subscription changes. */
   function scheduleConnection() {
-    clearTimeout(reconnect);
-    reconnect = setTimeout(connect, 0);
+    clearTimeout(reconnectTimeoutId);
+    reconnectTimeoutId = setTimeout(connect, 0);
   }
 
   function suspend() {
@@ -101,8 +130,10 @@ export function createSseTransport(options: {
     scheduleConnection();
   }
 
-  /** Share one notification stream among all mounted editors in this tab. */
-  return function subscribe(documentId: string, listener: SessionEvents) {
+  return function subscribe(
+    documentId: string,
+    listener: StreamListener<Event>,
+  ) {
     if (typeof EventSource === "undefined") return () => {};
     if (!subscriptions.size) {
       document.addEventListener("visibilitychange", scheduleConnection);
@@ -134,7 +165,7 @@ export function createSseTransport(options: {
         window.removeEventListener("pagehide", suspend);
         window.removeEventListener("pageshow", resume);
         suspended = false;
-        retryMs = initialRetryMs;
+        retryMs = INITIAL_RETRY_MS;
         closeSource();
         notifyConnection(false);
       }

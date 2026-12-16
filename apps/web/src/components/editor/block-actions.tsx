@@ -17,7 +17,7 @@ import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import { DropdownMenuSeparator } from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Redo2, Undo2 } from "lucide-react";
 import { copyTextToClipboard } from "~/lib/clipboard";
 import type { DocumentEditorServices } from "./document-editor-services";
@@ -65,11 +65,7 @@ export function BlockActions({
     };
   }, editor);
   const targetState = () => targetBlockState(editor.state, blockId);
-  const execute = (
-    command: (
-      state: Editor["state"],
-    ) => import("@tiptap/pm/state").Transaction | null,
-  ) => {
+  const execute = (command: (state: Editor["state"]) => Transaction | null) => {
     const target = targetState();
     if (editor.isDestroyed || !editor.isEditable || !target) return;
     const tr = command(target);

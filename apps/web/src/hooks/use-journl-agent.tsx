@@ -9,8 +9,8 @@ import {
   useRef,
 } from "react";
 import {
-  type CollaborativeEditSession,
   DocumentEditSession,
+  type DocumentWriter,
 } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext as AgentState } from "~/ai/mastra/agents/journl-agent-context";
 
@@ -27,7 +27,7 @@ type Awareness = {
   registerEditor: (
     id: EditorId,
     editor: Editor,
-    collaboration?: CollaborativeEditSession,
+    writer?: DocumentWriter,
   ) => { session: DocumentEditSession; dispose: () => void };
   getEditors: () => Map<EditorId, RegisteredEditor>;
   getEditTarget: () => RegisteredEditor | undefined;
@@ -141,13 +141,8 @@ export function JournlAgentProvider({
         }
         return true;
       },
-      registerEditor: (id, editor, collaboration) => {
-        const session = new DocumentEditSession(
-          editor,
-          id,
-          undefined,
-          collaboration,
-        );
+      registerEditor: (id, editor, writer) => {
+        const session = new DocumentEditSession(editor, id, undefined, writer);
         const entry = { editor, id, session };
         state.current.editors.set(id, entry);
         const focus = () => {

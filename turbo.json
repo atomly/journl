@@ -41,6 +41,7 @@
         "../web/src/app/styles.css",
         "../web/src/app/fonts/**",
         "../web/src/components/brand.tsx",
+        "../web/src/components/editor/document-notices.tsx",
         "../web/public/brand/**"
       ],
       "outputs": ["dist/**"]

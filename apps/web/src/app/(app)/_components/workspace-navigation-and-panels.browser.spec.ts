@@ -167,9 +167,7 @@ test("dirty page session and assistant draft survive panel changes", async ({
   );
   await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto("/pages/00000000-0000-4000-8000-000000000025");
-  await page.route("**/api/trpc/*pageCollaboration.commit**", (route) =>
-    route.abort(),
-  );
+  await page.route("**/api/trpc/*document.commit**", (route) => route.abort());
   const editor = page.locator(".better-editor-tiptap").first();
   await editor.fill("Unsaved shell session remains mounted");
   const node = await editor.elementHandle();

@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   stream: vi.fn(),
   usage: vi.fn(),
 }));
+vi.mock("~/env", () => ({ env: { OPENAI_API_KEY: "unused" } }));
 vi.mock("server-only", () => ({}));
 vi.mock("@mastra/core/agent", () => ({
   Agent: class {

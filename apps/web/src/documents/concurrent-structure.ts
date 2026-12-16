@@ -1,19 +1,23 @@
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import {
   type DocumentBlock,
   type DocumentOperation,
   documentRows,
 } from "@acme/document";
-import { TRPCError } from "@trpc/server";
 
-async function load(state: string) {
-  const { createCollaborativeDocument } = await import(
-    "@acme/better-editor/engine/collaboration"
-  );
-  return createCollaborativeDocument({ update: Buffer.from(state, "base64") });
-}
-type SharedDocument = Awaited<ReturnType<typeof load>>;
+type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
+type BlockRows = ReturnType<typeof documentRows>["blocks"];
+
+/**
+ * Compare a document with an earlier version of itself.
+ *
+ * - `touched`: blocks with any change.
+ * - `replaced`: blocks that were removed, moved to another parent, changed type,
+ *   or rebuilt as new Yjs nodes. Text typed into the old node would be lost.
+ *   Tables count as replaced on any change because their cells merge as one unit.
+ */
 function changesSince(
-  base: ReturnType<typeof documentRows>["blocks"],
+  base: BlockRows,
   baseIdentities: ReadonlyMap<string, string>,
   next: SharedDocument,
   blocks: readonly DocumentBlock[],
@@ -38,12 +42,11 @@ function changesSince(
   return { replaced, touched };
 }
 
-type BlockRows = ReturnType<typeof documentRows>["blocks"];
-
 function blockOrder(rows: BlockRows) {
   return JSON.stringify(rows.map(({ id, parent_id }) => [id, parent_id]));
 }
 
+/** Whether two versions of a block differ only in their text. */
 function sameTextBlock(
   before: BlockRows[number]["data"],
   after: BlockRows[number]["data"],
@@ -57,6 +60,15 @@ function sameTextBlock(
   );
 }
 
+/**
+ * Keep both edits when one writer only moved blocks and the other only typed.
+ *
+ * Moving a block can rebuild its Yjs node, so the raw merge may put the typed
+ * text in the wrong block. Both source versions are known, so this restores the
+ * intended text by block ID.
+ *
+ * @returns Whether the candidate now holds both edits.
+ */
 function mergeMoveAndText(
   base: BlockRows,
   moved: BlockRows,
@@ -92,8 +104,6 @@ function mergeMoveAndText(
     )
       return false;
     if (JSON.stringify(data) === JSON.stringify(wanted)) continue;
-    // A Yjs node reused during the move can receive text intended for a
-    // different block. Both source edits prove the intended content by ID.
     if (!sameTextBlock(data, wanted)) return false;
     repairs.push({ data: wanted, id, type: "update" });
   }
@@ -101,51 +111,61 @@ function mergeMoveAndText(
   return true;
 }
 
-export async function reconcileConcurrentStructure(
-  state: string | null | undefined,
+/**
+ * Check a merge in which at least one side changed the block structure.
+ *
+ * Yjs always produces *a* result, but it can silently drop text typed into a
+ * block that the other writer moved, retyped or deleted. This replays each side
+ * from their common ancestor and accepts the merge only if they touched
+ * different blocks, or if a move and some typing can be combined.
+ *
+ * @param ancestor - Shared state both edits started from, if still available.
+ * @param current - Saved document before the incoming update.
+ * @param candidate - Saved document with the update applied. May be repaired.
+ * @param update - The incoming Yjs update.
+ * @returns Whether the candidate is safe to save.
+ */
+export function reconcileConcurrentStructure(
+  ancestor: Uint8Array | undefined,
   current: SharedDocument,
-  currentBlocks: readonly DocumentBlock[],
   candidate: SharedDocument,
   update: Uint8Array,
-) {
-  const rejected = () =>
-    new TRPCError({
-      code: "CONFLICT",
-      message:
-        "A concurrent edit changed the same block. Your draft is still available.",
-    });
-  if (!state) throw rejected();
-  const base = await load(state);
+): boolean {
+  if (!ancestor) return false;
+  const replay = createCollaborativeDocument({ update: ancestor });
   try {
-    const rows = documentRows(base.blocks()).blocks;
-    const identities = base.blockIdentities();
-    const remote = changesSince(rows, identities, current, currentBlocks);
-    base.applyUpdate(update);
-    const localBlocks = base.blocks();
-    const local = changesSince(rows, identities, base, localBlocks);
-    if (
+    const base = documentRows(replay.blocks()).blocks;
+    const identities = replay.blockIdentities();
+    const currentBlocks = current.blocks();
+    const remote = changesSince(base, identities, current, currentBlocks);
+    replay.applyUpdate(update);
+    const localBlocks = replay.blocks();
+    const local = changesSince(base, identities, replay, localBlocks);
+    const overlaps =
       [...remote.replaced].some((id) => local.touched.has(id)) ||
-      [...local.replaced].some((id) => remote.touched.has(id))
-    ) {
-      const remoteRows = documentRows(currentBlocks).blocks;
-      const localRows = documentRows(localBlocks).blocks;
-      if (
-        (!remote.replaced.size &&
-          mergeMoveAndText(rows, localRows, remoteRows, candidate)) ||
-        (!local.replaced.size &&
-          mergeMoveAndText(rows, remoteRows, localRows, candidate))
-      )
-        return true;
-      throw rejected();
-    }
-    return false;
+      [...local.replaced].some((id) => remote.touched.has(id));
+    if (!overlaps) return true;
+
+    const remoteRows = documentRows(currentBlocks).blocks;
+    const localRows = documentRows(localBlocks).blocks;
+    return (
+      (!remote.replaced.size &&
+        mergeMoveAndText(base, localRows, remoteRows, candidate)) ||
+      (!local.replaced.size &&
+        mergeMoveAndText(base, remoteRows, localRows, candidate))
+    );
   } catch {
-    throw rejected();
+    // An update that does not fit its ancestor cannot be proven safe.
+    return false;
   } finally {
-    base.destroy();
+    replay.destroy();
   }
 }
 
+/**
+ * Whether an edit moved, removed, retyped or rebuilt any existing block.
+ * Typing and inserting new blocks do not count, because Yjs merges those.
+ */
 export function changedStructure(
   before: readonly DocumentBlock[],
   identities: ReadonlyMap<string, string>,
@@ -153,23 +173,11 @@ export function changedStructure(
   after: readonly DocumentBlock[],
 ) {
   const previousRows = documentRows(before).blocks;
+  if (changesSince(previousRows, identities, candidate, after).replaced.size)
+    return true;
   const previousIds = new Set(previousRows.map((row) => row.id));
-  const survivingRows = documentRows(after).blocks.filter((row) =>
+  const surviving = documentRows(after).blocks.filter((row) =>
     previousIds.has(row.id),
   );
-  return (
-    changesSince(previousRows, identities, candidate, after).replaced.size >
-      0 ||
-    previousRows.length !== survivingRows.length ||
-    previousRows.some((row, index) => {
-      const current = survivingRows[index];
-      return (
-        row.id !== current?.id ||
-        row.parent_id !== current.parent_id ||
-        row.data.type !== current.data.type ||
-        (row.data.type === "table" &&
-          JSON.stringify(row.data) !== JSON.stringify(current.data))
-      );
-    })
-  );
+  return blockOrder(previousRows) !== blockOrder(surviving);
 }

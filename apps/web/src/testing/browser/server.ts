@@ -19,6 +19,7 @@ import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
 import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
 import { createTestTables } from "../postgres-schema";
 import { browserFixture as data, fixtureId } from "./data";
+import { startOpenAIStub } from "./openai";
 
 const { values: server } = parseArgs({
   options: {
@@ -26,6 +27,10 @@ const { values: server } = parseArgs({
     port: { default: "3100", type: "string" },
   },
 });
+
+// Paid provider calls require an explicit opt-in.
+// biome-ignore lint/style/noProcessEnv: Only read by this test server.
+const liveOpenAIKey = process.env.BROWSER_TEST_OPENAI_API_KEY;
 
 // Preserve developer history before the child selects disposable test storage.
 prepareLocalWorkflowStorage(process.cwd(), ".workflow-data");
@@ -36,6 +41,7 @@ const container = await new PostgreSqlContainer("pgvector/pgvector:pg17")
   .withStartupTimeout(120000)
   .start();
 const client = postgres(container.getConnectionUri(), { max: 1 });
+const openai = await startOpenAIStub();
 let child: ReturnType<typeof spawn> | undefined;
 let stopping = false;
 let workflowDataDir: string | undefined;
@@ -46,6 +52,7 @@ async function cleanup() {
     child.kill("SIGTERM");
     await once(child, "exit");
   }
+  openai.close();
   try {
     await client.end({ timeout: 5 });
   } finally {
@@ -95,20 +102,31 @@ try {
       name: "Pagination owner",
     },
   ]);
-  await db.insert(schema.Plan).values({
-    displayName: "Browser Pro",
-    id: "browser-pro",
-    name: "browser-pro",
-    quota: 1000000,
-  });
-  await db.insert(schema.Price).values({
-    currency: "usd",
-    id: "browser-pro-price",
-    planId: "browser-pro",
-    recurring: { interval: "month", intervalCount: 1 },
-    type: "recurring",
-    unitAmount: 1000,
-  });
+  await db.insert(schema.Plan).values([
+    {
+      displayName: "Browser Pro",
+      id: "browser-pro",
+      name: "browser-pro",
+      quota: 1000000,
+    },
+    // Background usage tracking needs a plan for accounts without a subscription.
+    { displayName: "Free", id: "free", name: "free", quota: 1000000 },
+  ]);
+  await db.insert(schema.Price).values(
+    (
+      [
+        ["browser-pro", 1000],
+        ["free", 0],
+      ] as const
+    ).map(([planId, unitAmount]) => ({
+      currency: "usd",
+      id: `${planId}-price`,
+      planId,
+      recurring: { interval: "month" as const, intervalCount: 1 },
+      type: "recurring" as const,
+      unitAmount,
+    })),
+  );
   await db.insert(schema.Subscription).values({
     id: "browser-subscription",
     periodEnd: new Date("2099-01-01"),
@@ -683,9 +701,10 @@ try {
         CRON_SECRET: "disposable-browser-cron-secret",
         NEXT_TELEMETRY_DISABLED: "1",
         NODE_ENV: "development",
-        // biome-ignore lint/style/noProcessEnv: Paid provider calls require an explicit browser-test opt-in.
-        OPENAI_API_KEY: process.env.BROWSER_TEST_OPENAI_API_KEY ?? "fixture",
-        OPENAI_API_URL: "https://api.openai.com/v1/",
+        OPENAI_API_KEY: liveOpenAIKey ?? "unused",
+        OPENAI_API_URL: liveOpenAIKey
+          ? "https://api.openai.com/v1/"
+          : openai.url,
         POSTGRES_LISTEN_URL: container.getConnectionUri(),
         POSTGRES_SSL_MODE: "disable",
         POSTGRES_URL: container.getConnectionUri(),

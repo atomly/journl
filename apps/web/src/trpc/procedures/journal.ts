@@ -12,8 +12,8 @@ import {
 import {
   Document,
   DocumentEmbedding,
-  JournalCollaboration,
   JournalEntry,
+  JournalReservation,
   Page,
   TreeNode,
   zJournalEntryDate,
@@ -24,15 +24,12 @@ import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { model } from "~/ai/providers/openai/embedding";
+import { openDocument } from "~/documents/collaboration";
+import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
-import { startDocumentEmbedding } from "~/workflows/document-embedding";
-import {
-  saveTransactions,
-  zBlockTransactions,
-} from "../shared/block-transaction";
-import { pageRevisionChannel } from "../shared/page-revisions";
-import { protectedProcedure, usageGuard } from "../trpc";
+import { saveBlocks } from "../shared/block-transaction";
+import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
 import { readJournalContent } from "./journal-content";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
@@ -54,13 +51,43 @@ function getServerTodayKey() {
   return formatDateKey(new Date());
 }
 
+/** Find or create the document that an empty date will use. */
+async function reserveDocument(
+  tx: TRPCContext["db"],
+  owner: string,
+  date: string,
+) {
+  const [reserved] = await tx
+    .select({ documentId: JournalReservation.document_id })
+    .from(JournalReservation)
+    .where(
+      and(
+        eq(JournalReservation.user_id, owner),
+        eq(JournalReservation.date, date),
+      ),
+    );
+  if (reserved) return reserved.documentId;
+  const [document] = await tx
+    .insert(Document)
+    .values({ user_id: owner })
+    .returning({ id: Document.id });
+  if (!document)
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to create document",
+    });
+  await tx
+    .insert(JournalReservation)
+    .values({ date, document_id: document.id, user_id: owner });
+  return document.id;
+}
+
 export const journalRouter = {
   convertToPage: protectedProcedure
     .input(
       z.object({
         date: zJournalEntryDate,
         documentId: z.uuid(),
-        expectedUpdatedAt: z.string(),
         parentNodeId: z.uuid().nullable().default(null),
         title: z.string().trim().min(1).max(255),
       }),
@@ -70,20 +97,13 @@ export const journalRouter = {
       const result = await ctx.db.transaction(async (tx) => {
         await lockTreeOwner(tx, owner);
         await lockExploreOwner(tx, owner);
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtext(${owner}), hashtext(${input.date}))`,
-        );
         const current = await tx.query.JournalEntry.findFirst({
           where: and(
             eq(JournalEntry.user_id, owner),
             eq(JournalEntry.date, input.date),
           ),
         });
-        if (
-          !current ||
-          current.document_id !== input.documentId ||
-          current.updated_at !== input.expectedUpdatedAt
-        )
+        if (current?.document_id !== input.documentId)
           throw new TRPCError({
             code: "CONFLICT",
             message:
@@ -106,6 +126,7 @@ export const journalRouter = {
           });
         // Transfer the document, rather than copying its blocks. Existing block
         // IDs, children, edges and references continue to identify the writing.
+        // Edits still arriving from open tabs follow it to the page.
         const [page] = await tx
           .insert(Page)
           .values({
@@ -163,46 +184,28 @@ export const journalRouter = {
           },
           type: "referenceCard",
         });
-        const saved = await saveTransactions(
-          { ...ctx, db: tx },
+        await saveBlocks(tx, replacement, [
           {
-            document_id: replacement.id,
-            expected_updated_at: replacement.updated_at,
-            transactions: [
-              {
-                args: {
-                  data: { props: reference.props, type: reference.type },
-                  id: reference.id,
-                  parent_id: null,
-                },
-                type: "block_upsert",
-              },
-            ],
+            args: {
+              data: { props: reference.props, type: reference.type },
+              id: reference.id,
+              parent_id: null,
+            },
+            type: "block_upsert",
           },
-        );
-        const [entry] = await tx
-          .update(JournalEntry)
-          .set({ updated_at: saved.updatedAt })
-          .where(eq(JournalEntry.id, current.id))
-          .returning();
+        ]);
+        const entry = await tx.query.JournalEntry.findFirst({
+          where: eq(JournalEntry.id, current.id),
+        });
         if (!entry)
           throw new TRPCError({
             code: "INTERNAL_SERVER_ERROR",
             message: "Failed to update journal",
           });
-        const [retired] = await tx
-          .delete(JournalCollaboration)
-          .where(
-            and(
-              eq(JournalCollaboration.user_id, owner),
-              eq(JournalCollaboration.date, input.date),
-            ),
-          )
-          .returning({ id: JournalCollaboration.id });
-        if (retired)
-          await tx.execute(
-            sql`select pg_notify(${pageRevisionChannel},${"journal:" + retired.id})`,
-          );
+        await publishDocumentEvent(tx, {
+          documentId: original.id,
+          type: "moved",
+        });
         return { entry: { ...entry, blocks: [reference] }, page };
       });
       await dispatchExploreRefresh(owner);
@@ -487,143 +490,40 @@ export const journalRouter = {
         });
       }
     }),
-  saveTransactions: protectedProcedure
-    .input(
-      zBlockTransactions.extend({
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        document_id: z.uuid().nullable(),
-        expected_updated_at: z.string().nullable(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        const result = await ctx.db.transaction(async (tx) => {
-          await lockExploreOwner(tx, ctx.session.user.id);
-          // Serialize creation and retries for a date, including when no row exists yet.
-          await tx.execute(
-            sql`select pg_advisory_xact_lock(hashtext(${ctx.session.user.id}), hashtext(${input.date}))`,
-          );
-          if (
-            await tx.query.JournalCollaboration.findFirst({
-              columns: { id: true },
-              where: and(
-                eq(JournalCollaboration.user_id, ctx.session.user.id),
-                eq(JournalCollaboration.date, input.date),
-              ),
-            })
-          )
-            throw new TRPCError({
-              code: "CONFLICT",
-              message:
-                "This journal entry now uses collaboration. Reopen it before saving.",
-            });
-          const current = await tx.query.JournalEntry.findFirst({
-            where: and(
-              eq(JournalEntry.user_id, ctx.session.user.id),
-              eq(JournalEntry.date, input.date),
-            ),
-          });
-          if ((current?.updated_at ?? null) !== input.expected_updated_at) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: "This entry has changed since it was loaded.",
-            });
-          }
-          if (input.document_id && current?.document_id !== input.document_id) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: "Journal entry not found",
-            });
-          }
-          let documentId = input.document_id;
-          let expectedUpdatedAt = input.expected_updated_at;
-
-          if (!documentId) {
-            const [document] = await tx
-              .insert(Document)
-              .values({
-                user_id: ctx.session.user.id,
-              })
-              .returning();
-
-            if (!document) {
-              throw new TRPCError({
-                code: "INTERNAL_SERVER_ERROR",
-                message: "Failed to create document",
-              });
-            }
-
-            documentId = document.id;
-
-            const [entry] = await tx
-              .insert(JournalEntry)
-              .values({
-                date: input.date,
-                document_id: document.id,
-                user_id: ctx.session.user.id,
-              })
-              .returning();
-
-            expectedUpdatedAt = entry?.updated_at ?? null;
-            if (!entry) {
-              throw new TRPCError({
-                code: "INTERNAL_SERVER_ERROR",
-                message: "Failed to create journal entry",
-              });
-            }
-          }
-
-          const document = await saveTransactions(
-            { ...ctx, db: tx },
-            {
-              ...input,
-              document_id: documentId,
-              expected_updated_at: expectedUpdatedAt,
-            },
-          );
-
-          const [saved] = await tx
-            .update(JournalEntry)
-            .set({
-              updated_at: document.updatedAt,
-            })
-            .where(
-              and(
-                eq(JournalEntry.document_id, documentId),
-                eq(JournalEntry.user_id, ctx.session.user.id),
-              ),
-            )
-            .returning();
-          if (!saved)
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: "Journal entry not found",
-            });
-          return { document, saved };
+  /**
+   * Open a date for editing and return its document with the saved state.
+   *
+   * An empty date gets a reserved document, so several tabs can edit it
+   * together. It is listed as an entry only after the first write.
+   */
+  open: protectedProcedure
+    .input(z.object({ date: z.iso.date() }))
+    .mutation(async ({ ctx, input: { date } }) => {
+      const owner = ctx.session.user.id;
+      const findEntry = (db: TRPCContext["db"]) =>
+        db.query.JournalEntry.findFirst({
+          columns: { document_id: true },
+          where: and(
+            eq(JournalEntry.user_id, owner),
+            eq(JournalEntry.date, date),
+          ),
         });
-        try {
-          await startDocumentEmbedding({
-            documentId: result.document.id,
-            documentUpdatedAt: result.document.updatedAt,
-            userId: ctx.session.user.id,
-          });
-        } catch (error) {
-          console.error("Failed to start document embedding workflow", {
-            documentId: result.document.id,
-            error,
-          });
-        }
-        await dispatchExploreRefresh(ctx.session.user.id);
-        return result.saved;
-      } catch (error) {
-        if (error instanceof TRPCError) {
-          throw error;
-        }
-        console.error("Database error in journal.saveTransactions:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to update journal entry",
-        });
-      }
+      const entry = await findEntry(ctx.db);
+      if (entry)
+        return {
+          ...(await openDocument(ctx, entry.document_id)),
+          persisted: true,
+        };
+      return ctx.db.transaction(async (tx) => {
+        // First writes take the same lock, so the date cannot gain an entry here.
+        await lockExploreOwner(tx, owner);
+        const created = await findEntry(tx);
+        const documentId =
+          created?.document_id ?? (await reserveDocument(tx, owner, date));
+        return {
+          ...(await openDocument({ ...ctx, db: tx }, documentId)),
+          persisted: Boolean(created),
+        };
+      });
     }),
 } satisfies TRPCRouterRecord;

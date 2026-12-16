@@ -123,7 +123,7 @@ ready. New block IDs are assigned by the server and remain stable while streamin
 For a selection, generated blocks appear in a private preview while the local editor is locked. Scrolling keeps the changed line near the viewport center until the user scrolls away; Follow
 writing resumes it. The accepted document and history remain intact during
 streaming. Cancellation or failure restores them. Completed, validated edits use
-the normal editor commit and save queue, with one Undo step. Mastra gives an
+the normal editor save path, with one Undo step. Mastra gives an
 invalid operation batch up to two correction attempts with specific validation
 feedback (three generation attempts total). Each chat request permits
 one writing run; navigation and repeated tool calls cannot reset that allowance.
@@ -158,29 +158,28 @@ The first implementation supports exact selections inside one text block and
 complete sibling blocks. Partial selections across blocks and structural rewrites
 of partial inline selections return an error instead of expanding their scope.
 
-Pages and Journal use collaborative editing by default. Open the same document in two tabs to see edits arrive as you type. Page titles save separately. Each Journal date has its own editing state, and mounted entries share one SSE connection per tab. Scrolling an entry out of view releases its subscription when its editor unmounts. Pending writes continue in the background. An empty date becomes a stored journal entry on its first edit.
+### Live collaboration
 
-Before deploying the editors, apply the full Drizzle schema with `mise exec -- pnpm db:push`. This adds the Page collaboration flag, session and commit tables, editor access, and embedding outbox. The standalone `packages/db/migrations/20261211_journal_collaboration.sql` only upgrades Journal tables on databases that already have the Page changes.
+Everything written in Journl is a document, and every document is edited live.
+Pages and Journal entries only differ in where they appear. People and agents
+write the same way: they send a Yjs update based on the revision they last read,
+and the server merges it, saves it and tells every open tab. If two edits cannot
+be merged, the later one is refused and its author keeps a draft.
 
-In development, open a disposable page. Use **Run
-scripted agent** to rewrite its first paragraph and **Undo agent edit** to
-reverse the rewrite. You can also ask Journl chat to edit the whole saved page
-or journal entry when your instance has a model provider configured. Clear any selection before
-sending the request. The server saves block rows and Yjs state together, and
-the browser receives the committed change through the session.
-A stale tab checks for updates before it enables editing again. Use a local
-database with the current Drizzle schema. Run the focused browser test with
-`mise exec -- pnpm --filter @acme/web test:browser src/components/editor/page-collaboration.browser.spec.ts`.
+The code lives in [`apps/web/src/documents`](./apps/web/src/documents):
 
-Collaboration SSE uses a session connection for PostgreSQL notifications. When
-`POSTGRES_URL` points to the Supabase shared pooler, Journl connects to the same
-host on port 5432 and verifies its certificate with the Supabase root CA.
-Writes keep their configured connection. Local and Supabase direct connections
-also work. For other hosts, set `POSTGRES_LISTEN_URL` to a direct or session-mode
-connection to the same database.
-SSE carries committed Yjs updates for consecutive revisions. Editors use
-tRPC to catch up when a revision is missing or an incremental update is
-unavailable. When the listener fails, SSE reconnects with backoff.
+- `collaboration.ts` opens, reads and writes documents, including for agents.
+- `access.ts` decides who may edit a document. Today that is its owner.
+- `events.ts` lists the events a tab can receive, such as an edit or a rename.
+
+To make another kind of document editable, describe where it is shown with a
+`DocumentSource` in
+[`document-session.ts`](./apps/web/src/components/editor/document-session.ts).
+
+Events travel through PostgreSQL notifications, which need a connection that
+stays open. If `POSTGRES_URL` points to a transaction pooler, set
+`POSTGRES_LISTEN_URL` to a direct or session-mode connection to the same
+database. Otherwise edits still save, but other tabs do not see them live.
 
 Run `pnpm test:browser` to exercise the running Next.js application with
 Playwright, including real journal/page editors and save recovery.
@@ -230,7 +229,8 @@ For real-provider writing acceptance, set `BROWSER_TEST_OPENAI_API_KEY` and run
 This opts into paid OpenAI calls through the real chat and writer routes, using
 the same disposable database and fixture accounts. It checks page creation,
 unfocused edits, selected text, navigation, structured content, and reload
-persistence. The ordinary browser suite excludes live-provider specs and uses a fake key.
+persistence. The ordinary browser suite excludes live-provider specs and talks to a local
+stand-in for OpenAI.
 
 `pnpm test` includes browser acceptance as well as unit and database tests; install
 its browser dependencies before running it. Unit tests remain Docker-free.

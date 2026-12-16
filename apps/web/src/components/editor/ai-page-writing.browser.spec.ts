@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import type { DocumentOperation } from "@acme/document";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { writeToDocument } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 
 test("chat creates and writes a page, edits it unfocused, then opens it and writes again", async ({
@@ -121,66 +121,41 @@ test("chat creates and writes a page, edits it unfocused, then opens it and writ
     writes++;
     expect(request.targetEditor).toBe(`page:${pageId}`);
     expect(request.blocks).toEqual([]);
-    const { protocol, revision, runId } = request.collaboration;
-    // Stand in for the writer service. Publish its edit through the real session
-    // transport so the chat tab must receive the new content from the server.
-    const sync = await page.request.get("/api/trpc/pageCollaboration.sync", {
-      params: {
-        input: JSON.stringify({ json: { pageId, protocol, revision: -1 } }),
-      },
-    });
-    expect(sync.ok(), await sync.text()).toBe(true);
-    const baseline = (await sync.json()).result.data.json;
-    expect(baseline.revision).toBe(revision);
-    const replica = createCollaborativeDocument({
-      update: Buffer.from(baseline.update, "base64"),
-    });
-    const id = replica.blocks()[0]?.id;
-    if (!id) throw new Error("Missing initial block");
-    const operations: DocumentOperation[] = [
-      {
-        data: {
-          content: `Recipe revision ${writes}`,
-          props: { level: 2 },
-          type: "heading",
-        },
-        id,
-        type: "update",
-      },
-    ];
-    if (writes === 1)
-      operations.push({
-        afterId: id,
-        block: {
-          content: "Chipotle steak",
-          id: bulletId,
-          type: "bulletListItem",
-        },
-        parentId: null,
-        type: "insert",
-      });
-    const update = replica.edit(operations);
-    replica.destroy();
-    if (!update) throw new Error("Missing writer update");
-    const saved = await page.request.post(
-      "/api/trpc/pageCollaboration.commit",
-      {
-        data: {
-          json: {
-            action: {
-              base: revision,
-              kind: "human",
-              update: Buffer.from(update).toString("base64"),
+    const { documentId, runId } = request.saveTo;
+    // Stand in for the writer service. Save its edit for real, so the chat tab
+    // must receive the new content from the server.
+    const receipt = await writeToDocument(
+      page.request,
+      documentId,
+      (blocks) => {
+        const id = blocks[0]?.id;
+        if (!id) throw new Error("Missing initial block");
+        const operations: DocumentOperation[] = [
+          {
+            data: {
+              content: `Recipe revision ${writes}`,
+              props: { level: 2 },
+              type: "heading",
             },
-            id: runId,
-            pageId,
-            protocol,
+            id,
+            type: "update",
           },
-        },
+        ];
+        if (writes === 1)
+          operations.push({
+            afterId: id,
+            block: {
+              content: "Chipotle steak",
+              id: bulletId,
+              type: "bulletListItem",
+            },
+            parentId: null,
+            type: "insert",
+          });
+        return operations;
       },
+      runId,
     );
-    expect(saved.ok(), await saved.text()).toBe(true);
-    const receipt = (await saved.json()).result.data.json;
     const response = createUIMessageStreamResponse({
       stream: createUIMessageStream({
         execute: ({ writer }) => {

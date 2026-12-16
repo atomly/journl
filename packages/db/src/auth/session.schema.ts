@@ -16,6 +16,6 @@ export const session = pgTable("session", {
   activeOrganizationId: varchar("active_organization_id", {
     length: TEXT_LIMITS.EMAIL,
   }),
-});
+}).enableRLS();
 
 export type Session = typeof session.$inferSelect;

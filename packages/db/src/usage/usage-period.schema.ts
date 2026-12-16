@@ -43,7 +43,7 @@ export const UsagePeriod = pgTable(
     // Optimize subscription-based queries
     index("usage_period_subscription").on(t.subscription_id),
   ],
-);
+).enableRLS();
 
 export const UsagePeriodRelations = relations(UsagePeriod, ({ one }) => ({
   plan: one(Plan, {

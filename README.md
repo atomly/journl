@@ -48,201 +48,77 @@ Use these paths as the fastest way to understand the product and core systems.
 - **API routes:** [`apps/web/src/app/api`](./apps/web/src/app/api)
 - **Chat UI:** `apps/web/src/components/chat` composes shadcn AI Elements from `@acme/ui` around the existing AI SDK chat.
 - **Editor UI:** [`packages/better-editor`](./packages/better-editor), with app sessions and data integration in [`apps/web/src/components/editor`](./apps/web/src/components/editor)
+- **Document saving and live editing:** [`apps/web/src/documents`](./apps/web/src/documents)
 - **AI/workflow logic:** [`apps/web/src/ai`](./apps/web/src/ai) and [`apps/web/src/workflows`](./apps/web/src/workflows)
 - **Auth and usage guards:** [`apps/web/src/auth`](./apps/web/src/auth) and [`apps/web/src/usage`](./apps/web/src/usage)
 - **DB schema and usage domain:** [`packages/db/src/schema.ts`](./packages/db/src/schema.ts) and [`packages/db/src/usage`](./packages/db/src/usage)
 
 ---
 
-## Editor parity inventory
-
-The [editor feature/content inventory](docs/editor-inventory/README.md) records the
-installed editor contract, synthetic recovery fixtures, remaining production
-uncertainty, and preservation checks for the Tiptap frontend migration on Journl-owned
-block documents. Performance benchmarks are outside this migration scope.
-Content checks run with `pnpm --filter @acme/document test:unit` and
-`pnpm --filter @acme/better-editor test:unit`. Historical content fixtures run
-through the document contract and current editor without a legacy editor dependency.
-
 ## Development Workflow
 
 Use the scripts in [`package.json`](./package.json) as the canonical source for
-day-to-day commands.
+day-to-day commands. Tool versions are pinned in [`mise.toml`](./mise.toml) and
+`package.json`.
 
-- Install the toolchain: `mise install` (Node 26 from `mise.toml`, pnpm 12.15.0 from `package.json`).
+- Install the toolchain: `mise install`
 - Install dependencies: `mise run pnpm-install`
 - Start development tasks: `mise run dev`
 - Run quality gates: `pnpm check` and `pnpm typecheck`
 - Build the workspace: `pnpm build`
 
-Dependencies use a project-local virtual store and pnpm's shared global content
-store. Main and worktrees keep separate dependency links while reusing package
-files through hard links on the same filesystem. This layout supports the current
-Workflow/Turbopack transforms. React type peers are declared explicitly in package
-manifests and targeted `packageExtensions`.
-After changing the dependency layout, stop Next processes and run `pnpm clean:cache`
-before restarting.
-CI dev servers disable the persistent Turbopack dev cache because each run uses
-disposable services. Normal development and production builds retain caching.
-Turbo caches and CI artifacts exclude dev output and Workflow state.
-CI runs the individual check, typecheck, test, and build commands. Browser tests use
-Playwright directly; install its browsers with the command below.
+Stop development and test processes before running `pnpm clean:cache`. Run it
+after changing the dependency layout. Keep `apps/web/.workflow-data`, which holds
+local Workflow state.
 
-Renovate replaces Dependabot version updates. It covers npm workspace packages,
-GitHub Actions, Node in `mise.toml`, and pnpm in `devEngines.packageManager`.
-Updates stay in one cross-ecosystem group during Monday's 09:00–09:59 window in
-`America/New_York`. Renovate polls within that window rather than starting at an
-exact minute. Security updates bypass the weekly window. The organization's
-Renovate GitHub App covers all repositories, so no Actions runner or bot token
-is required. The configuration takes effect after it reaches the default branch.
+### Environment
 
-Environment variables are loaded from a root `.env` file. See
-[`turbo.json`](./turbo.json) for shared env names used by tasks.
-If your local Postgres instance does not support TLS, set `POSTGRES_SSL_MODE=disable` in `.env` (default `auto` already disables SSL on loopback hosts).
+Copy [`.env.example`](./.env.example) to `.env` in the repository root and fill it
+in. The comments there explain each setting.
 
-For database workflows, use root scripts (`pnpm db:push`, `pnpm db:studio`) or
-the dedicated utility app in [`apps/drizzle-studio`](./apps/drizzle-studio).
+- If your local Postgres does not support TLS, set `POSTGRES_SSL_MODE=disable`.
+- If `POSTGRES_URL` points to a transaction pooler (port 6543 on Supabase), set
+  `POSTGRES_LISTEN_URL` to a session-mode or direct connection to the same
+  database (port 5432). Without it, edits save but other tabs do not update live.
 
-Database schema changes live in [`packages/db/src`](./packages/db/src) and are
-applied through `pnpm db:push`, which runs Drizzle Kit's schema comparison and
-update flow.
+### Database
 
-Editing a chat prompt or retrying a response creates a separate Mastra thread.
-Each application load starts a fresh conversation, including after a reload.
-Navigation keeps that conversation active. There are no chat creation or switching
-controls while conversation management UX is deferred. Saved history remains intact.
-Mastra owns saved history; requests send only new input or the
-current tool continuation. Branching preserves chat history; it does not reverse
-editor changes already saved by a tool. User-level working memory, including
-preferences, remains shared across conversations and branches.
+Edit the schema in [`packages/db/src`](./packages/db/src), then apply it with
+`pnpm db:push`. It changes the database that `POSTGRES_URL` points to, so check the
+target first. Browse data with `pnpm db:studio`.
 
-AI writing starts from chat. The application binds it to the current page or
-journal entry, using highlighted text when present. The model does not choose an
-editor ID. Explicit AI navigation rebinds writing only after the destination is
-ready. New block IDs are assigned by the server and remain stable while streaming.
-For a selection, generated blocks appear in a private preview while the local editor is locked. Scrolling keeps the changed line near the viewport center until the user scrolls away; Follow
-writing resumes it. The accepted document and history remain intact during
-streaming. Cancellation or failure restores them. Completed, validated edits use
-the normal editor save path, with one Undo step. Mastra gives an
-invalid operation batch up to two correction attempts with specific validation
-feedback (three generation attempts total). Each chat request permits
-one writing run; navigation and repeated tool calls cannot reset that allowance.
-Retries go through chat and start a new run using the current page and selection. Cancellation, access/quota failures and
-document conflicts stop without automatic correction.
-The write tool takes no arguments. The writer receives the original user request
-as its final user message, with actual recent conversation text for references
-such as "write that recipe". Context is limited to 12 messages and 32,000 characters;
-model-authored tool arguments are excluded.
-Editing requests use the writing-capable model even when they also contain search
-or navigation instructions. A completed writing action ends tool execution for
-that request. The application stores and reports its actual outcome through native
-Mastra history and AI SDK messages, without another model call. The writer reads
-user preferences from native working memory without loading or changing chat history.
-Public research runs through one server tool that returns bounded findings and source
-links. The writer has no search tool and reuses that evidence, including during
-validation corrections. Identical queries (ignoring case and whitespace) share one
-in-flight result within an HTTP chat request. Different queries and later requests
-can research again. Research token and hosted-search usage is accounted separately.
-New tables start with one completed row. Each appended row or column is a separate
-model operation, so completed structures appear while later ones are generated.
-The model uses singular row/column fields; the server compiles these into the
-existing document update contract. The stored document format is unchanged.
-The stream compiler retains its current snapshot and folds adjacent table additions,
-which avoids replaying earlier rows as separate full-table updates. Existing-cell
-rewrites remain atomic. Timing logs separate first output, first complete operation,
-and total generation time. Received output length and the last output gap help
-identify slow output versus a stalled stream without logging writing.
-Native generation limits
-allow 120 seconds per attempt, 240 seconds per run, and 16,000 output tokens per attempt.
-The first implementation supports exact selections inside one text block and
-complete sibling blocks. Partial selections across blocks and structural rewrites
-of partial inline selections return an error instead of expanding their scope.
+### Documents and live editing
 
-### Live collaboration
-
-Everything written in Journl is a document, and every document is edited live.
-Pages and Journal entries only differ in where they appear. People and agents
-write the same way: they send a Yjs update based on the revision they last read,
-and the server merges it, saves it and tells every open tab. If two edits cannot
-be merged, the later one is refused and its author keeps a draft.
-
-The code lives in [`apps/web/src/documents`](./apps/web/src/documents):
-
-- `collaboration.ts` opens, reads and writes documents, including for agents.
-- `access.ts` decides who may edit a document. Today that is its owner.
-- `events.ts` lists the events a tab can receive, such as an edit or a rename.
-
-To make another kind of document editable, describe where it is shown with a
-`DocumentSource` in
+Start in [`apps/web/src/documents`](./apps/web/src/documents) to change how writing
+is saved, shared between tabs, or edited by agents. To make another kind of document
+editable, add a `DocumentSource` in
 [`document-session.ts`](./apps/web/src/components/editor/document-session.ts).
+Read the [editor content inventory](docs/editor-inventory/README.md) before changing
+stored block types.
 
-Events travel through PostgreSQL notifications, which need a connection that
-stays open. If `POSTGRES_URL` points to a transaction pooler, set
-`POSTGRES_LISTEN_URL` to a direct or session-mode connection to the same
-database. Otherwise edits still save, but other tabs do not see them live.
+## Tests
 
-Run `pnpm test:browser` to exercise the running Next.js application with
-Playwright, including real journal/page editors and save recovery.
+Keep tests next to their source. Use `.spec.ts` or `.spec.tsx` for unit and UI tests,
+`.integration.spec.ts` for database tests, and `.browser.spec.ts` for browser tests.
 
-Library items use linked sibling ordering. Folder deletion records background
-cleanup requests in the Drizzle-defined `folder_deletion_outbox` table within
-the deletion transaction. The existing Vercel Workflow handles cleanup; initial
-Library reads and the scheduled recovery workflow retry interrupted dispatches.
+- `pnpm test:unit`: logic, state changes, and component behavior.
+- `pnpm test:stories`: component stories and accessibility checks.
+- `pnpm test:integration`: database queries and transactions. Needs Docker.
+- `pnpm test:browser`: user workflows in the running app. Needs Docker.
+- `pnpm test`: unit, integration, and browser tests.
 
-Tests are colocated with their source modules as `.spec.ts` or `.spec.tsx`;
-database suites use `.integration.spec.ts`.
+Install the browsers once:
 
-- `pnpm test`: run all unit, UI, database integration, and browser tests.
-- `pnpm test:unit` runs Vitest unit and UI tests without Docker. Use these for logic, state transitions, and component contracts.
-- `pnpm test:stories` runs the Vite-based Storybook component interactions and accessibility checks in Chromium without Docker.
-- `pnpm test:integration` exercises real database queries and transactions against disposable PostgreSQL.
-- `pnpm --filter @acme/web test:browser` runs functional Playwright tests for user workflows across the running app.
+```sh
+pnpm --filter @acme/web exec playwright install --with-deps chromium webkit
+```
 
-The full suite and integration shortcut require a running Docker-compatible
-container runtime, such as Docker Desktop or Colima. They fail if it is unavailable
-rather than skipping database tests. Vitest global setup uses Testcontainers to
-start PostgreSQL 17 on a random port, passes its connection to the shared fixture
-through Vitest's provided context, and stops the container after the run. No
-database URL or application environment file is needed locally or in CI.
+To test AI writing against the real OpenAI API, set `BROWSER_TEST_OPENAI_API_KEY`.
+This makes paid calls:
 
-Each suite uses `src/testing/postgres.ts` to create a unique disposable database,
-build its tables from the actual Drizzle definitions, and drop it afterward,
-including when setup fails. Select the tables and foreign-key dependencies needed
-by the suite; keep queries and transactions real, and mock external providers and
-queue dispatch. The unit configuration excludes integration suites. CI runs both
-shortcuts in separate jobs, using the same commands as local development without
-a separately configured database service. Integration tasks are never cached.
-
-Browser acceptance uses Playwright Test with desktop Chromium and mobile WebKit.
-Install browsers once with `pnpm --filter @acme/web exec playwright install --with-deps chromium webkit`,
-then run `pnpm test:browser`. It requires Docker, provisions its own disposable
-PostgreSQL database from Drizzle definitions, seeds fixture accounts, and signs in
-through Better Auth's normal API. It never reads the root `.env` or uses an
-application database URL. The runner owns the local server on port 3100 and
-refuses to reuse an existing server. CI runs Playwright's native file-level
-shards over the full functional suite, with one worker per shard because tests
-within a server share fixture records. Each shard uploads a JSON result summary
-and failure artifacts. The Storybook component job runs separately.
-
-For real-provider writing acceptance, set `BROWSER_TEST_OPENAI_API_KEY` and run
-`pnpm --filter @acme/web test:browser ai-writing.live.browser.spec.ts --project=desktop-chromium`.
-This opts into paid OpenAI calls through the real chat and writer routes, using
-the same disposable database and fixture accounts. It checks page creation,
-unfocused edits, selected text, navigation, structured content, and reload
-persistence. The ordinary browser suite excludes live-provider specs and talks to a local
-stand-in for OpenAI.
-
-`pnpm test` includes browser acceptance as well as unit and database tests; install
-its browser dependencies before running it. Unit tests remain Docker-free.
-
-Recurring Explore refresh and folder cleanup recovery jobs remain required
-runtime functionality.
-
-Stop development and test processes before running `pnpm clean:cache` to remove
-generated Next and Turbo caches. Workflow state and failure reports are preserved.
-Local Workflow state lives in `apps/web/.workflow-data`, outside Next's build
-output. Browser tests use a separate temporary directory. Keep existing local
-Workflow data when changing build or storage settings.
+```sh
+pnpm --filter @acme/web test:browser ai-writing.live.browser.spec.ts --project=desktop-chromium
+```
 
 ---
 

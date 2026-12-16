@@ -33,7 +33,7 @@ export const JournalEntry = pgTable(
     unique("journal_entry_unique_user_date").on(t.user_id, t.date),
     index("journal_entry_user_id_date_desc_index").on(t.user_id, t.date.desc()),
   ],
-);
+).enableRLS();
 
 export const JournalEntryRelations = relations(JournalEntry, ({ many }) => ({
   block_nodes: many(BlockNode),

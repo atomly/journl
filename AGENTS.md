@@ -13,8 +13,10 @@ Read [README.md](README.md) for setup and commands.
 - Keep one BetterEditor package with explicit leaf exports and no barrels. Keep document/reference dependencies for now; do not add a second stored-content schema or speculative AI/server abstractions.
 - Preserve draft/history, stored identities, selection, accessibility, read-only enforcement, and gesture cancellation. Resolve retained actions against current editor state.
 - Prefer narrow subscriptions, targeted transactions, bounded geometry work, and optional presentation/highlighting. Measure performance and bundle claims.
-- Keep durable guidance here and API examples in package READMEs. Do not add audit diaries, historical validation Markdown, or duplicate plans. Keep temporary logs outside tracked source.
+- Keep durable guidance here and API examples in package READMEs. Keep the root README to setup, commands, and where to look; do not describe how features work there, because it goes stale. Do not add audit diaries, historical validation Markdown, or duplicate plans. Keep temporary logs outside tracked source.
 - Keep reusable UI primitives in `@acme/ui` and app compositions in Journl. Use native Base UI `render`, explicit non-native button semantics, and real styled links for navigation. Do not reintroduce owned `asChild` shims or Slot adapters. Verify shadcn install destinations with a dry run.
+
+- Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.
 
 - Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.
 

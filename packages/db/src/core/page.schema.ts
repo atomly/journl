@@ -35,7 +35,7 @@ export const Page = pgTable(
       t.updated_at.desc(),
     ),
   ],
-);
+).enableRLS();
 
 export const PageRelations = relations(Page, ({ many }) => ({
   block_nodes: many(BlockNode),

@@ -53,7 +53,7 @@ export const BlockNode = pgTable(
       sql`length(${t.data}::text) <= ${sql.raw(String(JSONB_LIMITS.BLOCK_DATA))}`,
     ),
   ],
-);
+).enableRLS();
 export type BlockNode = typeof BlockNode.$inferSelect;
 
 export const BlockNodeRelations = relations(BlockNode, ({ one }) => ({
@@ -111,7 +111,7 @@ export const BlockEdge = pgTable(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [primaryKey({ columns: [t.from_id, t.to_id] })],
-);
+).enableRLS();
 export type BlockEdge = typeof BlockEdge.$inferSelect;
 
 export const BlockEdgeRelations = relations(BlockEdge, ({ one }) => ({

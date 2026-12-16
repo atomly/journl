@@ -20,4 +20,4 @@ export const DocumentEmbeddingOutbox = pgTable("document_embedding_outbox", {
   due_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
   /** Last sign of life from the workflow handling this row. */
   dispatched_at: timestamp({ mode: "string", withTimezone: true }),
-});
+}).enableRLS();

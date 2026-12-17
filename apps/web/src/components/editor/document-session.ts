@@ -427,10 +427,11 @@ function createDocumentSession(
         };
       },
       classifyError,
-      commit: ({ update, ...write }) =>
+      commit: ({ resumes, update, ...write }) =>
         api.document.commit.mutate({
           ...input,
           ...write,
+          resumes: resumes && encodeUpdate(resumes),
           update: encodeUpdate(update),
         }),
       draft,

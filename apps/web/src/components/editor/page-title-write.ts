@@ -1,17 +1,18 @@
+import { mergeText } from "@acme/better-editor/collaboration/merge-text";
+
 export type Title = { title: string; updated_at: string };
-type State = "saved" | "saving" | "failed" | "conflict";
+type State = "saved" | "saving" | "failed";
 
 /**
  * Saves one page title as the user types.
  *
- * A title is a short text with one value, so it is not merged like the writing
- * below it. Each save names the version it replaces. If someone else renamed the
- * page in the meantime, the save stops and the user chooses.
+ * Each save names the version it replaces. If someone else renamed the page in
+ * the meantime, both renames are merged letter by letter, like the writing
+ * below the title, and the merged title is saved without asking.
  *
  * - `saved`: nothing is waiting. Renames from elsewhere are shown.
  * - `saving`: an edit is waiting or being sent.
  * - `failed`: the save did not go through. `retry` sends it again.
- * - `conflict`: someone else renamed the page. `loadSavedTitle` takes theirs.
  */
 export class PageTitleWrite {
   private listeners = new Set<() => void>();
@@ -55,10 +56,6 @@ export class PageTitleWrite {
   /** Show a typed title now and save it after `delay` milliseconds without typing. */
   update(title: string, delay: number) {
     clearTimeout(this.saveTimeoutId);
-    if (this.snapshot.state === "conflict") {
-      this.publish("conflict", title);
-      return;
-    }
     this.publish("saving", title);
     this.saveTimeoutId = setTimeout(() => void this.flush(), delay);
   }
@@ -66,8 +63,8 @@ export class PageTitleWrite {
   /**
    * Show a title that was saved elsewhere, such as in another tab.
    *
-   * It is ignored while a local edit is waiting. That edit is then refused by
-   * the server, which lets the user choose between both titles.
+   * It is ignored while a local edit is waiting. The server refuses that edit,
+   * and the two titles are then merged.
    */
   receive(title: Title) {
     if (this.snapshot.state !== "saved" || this.running) return;
@@ -102,8 +99,9 @@ export class PageTitleWrite {
     }
   }
 
-  /** @returns The saved title, or undefined if the save stopped. */
-  private async commit(title: string) {
+  /** @returns The saved title, or undefined if the save failed. */
+  private async commit(typed: string) {
+    let title = typed;
     let expected = this.saved;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -112,12 +110,16 @@ export class PageTitleWrite {
         if ((error as { data?: { code?: string } })?.data?.code !== "CONFLICT")
           throw error;
         // The page version advances for body edits too. A matching title
-        // acknowledges a lost response. Never overwrite a competing rename.
+        // acknowledges a lost response.
         const current = await this.read();
         if (current.title === title) return current;
         if (current.title !== expected.title) {
-          this.publish("conflict");
-          return;
+          // Someone else renamed the page. Keep both renames, including
+          // anything typed since this save started.
+          title = mergeText(expected.title, current.title, this.snapshot.title);
+          this.sent = title;
+          if (title !== this.snapshot.title) this.publish("saving", title);
+          if (title === current.title) return current;
         }
         expected = current;
       }
@@ -130,23 +132,5 @@ export class PageTitleWrite {
     if (this.snapshot.state !== "failed") return;
     this.publish("saving");
     return this.flush();
-  }
-
-  /** Resolve a `conflict` by dropping the local title. */
-  async loadSavedTitle() {
-    const before = this.snapshot;
-    if (before.state !== "conflict" || this.running) return;
-    this.running = true;
-    try {
-      const current = await this.read();
-      if (this.snapshot !== before) return;
-      this.saved = current;
-      this.sent = undefined;
-      this.publish("saved", current.title);
-    } catch {
-      this.publish("conflict");
-    } finally {
-      this.running = false;
-    }
   }
 }

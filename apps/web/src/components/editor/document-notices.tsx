@@ -2,6 +2,16 @@
 
 import type { SessionStatus } from "@acme/better-editor/collaboration/session";
 import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@acme/ui/alert-dialog";
 import { Button } from "@acme/ui/button";
 import {
   CloudOffIcon,
@@ -9,6 +19,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { useState } from "react";
 
 type NoticeProps = Pick<
   React.ComponentProps<typeof Alert>,
@@ -90,20 +101,13 @@ export function DocumentNotice({
         />
       );
     case "conflict":
+      // Keyed so that a new problem opens the dialog again.
       return (
-        <Notice
-          variant="destructive"
-          icon={TriangleAlertIcon}
-          title="Editing paused."
-          description={issue}
-          action={
-            canDiscard
-              ? {
-                  label: "Discard unsaved edits and reopen",
-                  onClick: onDiscard,
-                }
-              : undefined
-          }
+        <EditingPaused
+          key={issue}
+          issue={issue}
+          canDiscard={canDiscard}
+          onDiscard={onDiscard}
         />
       );
     default:
@@ -111,23 +115,59 @@ export function DocumentNotice({
   }
 }
 
-type TitleNoticeProps = {
-  state: "failed" | "conflict";
-  onRetry(): void;
-  onUseSaved(): void;
-};
+/**
+ * Edits from several people merge on their own. This is for the exceptions,
+ * such as edits too old to merge, so it asks for attention. Closing it leaves
+ * a short reminder, so the draft can be read and copied first.
+ */
+function EditingPaused({
+  issue,
+  canDiscard,
+  onDiscard,
+}: Pick<DocumentNoticeProps, "issue" | "canDiscard" | "onDiscard">) {
+  const [open, setOpen] = useState(true);
+  const discard = canDiscard && (
+    <Button variant="destructive" onClick={onDiscard}>
+      Discard unsaved edits and reopen
+    </Button>
+  );
+  return (
+    <>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20">
+              <TriangleAlertIcon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Editing paused</AlertDialogTitle>
+            {issue && <AlertDialogDescription>{issue}</AlertDialogDescription>}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {canDiscard ? "Review my edits first" : "Close"}
+            </AlertDialogCancel>
+            {discard}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {!open && (
+        <Notice
+          role="status"
+          icon={TriangleAlertIcon}
+          title="Editing paused."
+          description={issue}
+          action={{ label: "Show options", onClick: () => setOpen(true) }}
+        />
+      )}
+    </>
+  );
+}
 
-/** Explains why a page title was not saved, with the one action that helps. */
-export function TitleNotice({ state, onRetry, onUseSaved }: TitleNoticeProps) {
-  return state === "conflict" ? (
-    <Notice
-      variant="destructive"
-      icon={TriangleAlertIcon}
-      title="This page was renamed somewhere else."
-      description="Your title is only in this tab."
-      action={{ label: "Use saved title", onClick: onUseSaved }}
-    />
-  ) : (
+type TitleNoticeProps = { onRetry(): void };
+
+/** Explains that a page title was not saved, with a way to try again. */
+export function TitleNotice({ onRetry }: TitleNoticeProps) {
+  return (
     <Notice
       variant="destructive"
       icon={TriangleAlertIcon}

@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import {
+  mergeWrite as mergeCollaborativeWrite,
+  WriteMergeError,
+} from "@acme/better-editor/collaboration/merge-write";
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { and, eq, isNotNull, lte } from "@acme/db";
 import {
@@ -10,7 +14,6 @@ import {
 } from "@acme/db/schema";
 import {
   applyDocumentOperations,
-  type DocumentBlock,
   type DocumentOperation,
   documentBlocks,
   parseBlock,
@@ -24,10 +27,6 @@ import {
   queueDocumentEmbedding,
 } from "~/workflows/document-embedding-outbox";
 import { editableDocument } from "./access";
-import {
-  changedStructure,
-  reconcileConcurrentStructure,
-} from "./concurrent-structure";
 import { publishDocumentEvent } from "./publish-event";
 import { documentSaveTransactions } from "./save-transactions";
 
@@ -181,6 +180,21 @@ export type DocumentWrite = {
    * the state comes from recent commits, which a long generation can outlive.
    */
   baseState?: Uint8Array;
+  /**
+   * The part of `update` that repeats edits that were already saved, because
+   * the writer typed on before seeing what they were merged with.
+   */
+  resumes?: Uint8Array;
+};
+
+/** Result of a write. */
+export type DocumentReceipt = {
+  revision: number;
+  /**
+   * Nothing else was merged or repaired, so the writer already has the saved
+   * state and can skip a sync.
+   */
+  appliedAsSent?: boolean;
 };
 
 /**
@@ -191,14 +205,12 @@ export type DocumentWrite = {
  * commit, and announces the new revision to every open tab.
  *
  * @param signal - Cancels the write if it aborts before the transaction commits.
- * @returns The new revision. `appliedAsSent` means nothing else was merged or
- *   repaired, so the writer already has the saved state and can skip a sync.
  */
 export async function commitDocument(
   ctx: Context,
   write: DocumentWrite,
   signal?: AbortSignal,
-): Promise<{ revision: number; appliedAsSent?: boolean }> {
+): Promise<DocumentReceipt> {
   const userId = requireUser(ctx);
   const { receipt, embed } = await ctx.db.transaction(async (tx) => {
     const document = await lockDocument(tx, write.documentId, userId);
@@ -271,78 +283,52 @@ export async function commitDocument(
 /**
  * Apply a write to the saved state in memory.
  *
- * @throws CONFLICT when the write and a newer saved edit changed the same block
- *   in ways that cannot be combined, and BAD_REQUEST when it is not a valid
- *   update. Nothing has been saved in either case, so the writer keeps a draft.
+ * @throws CONFLICT when the write is too old to merge with newer edits, and
+ *   BAD_REQUEST when it is not a valid update. Nothing has been saved in either
+ *   case, so the writer keeps a draft.
  */
 async function mergeWrite(
   tx: TRPCContext["db"],
   shared: typeof DocumentCollaboration.$inferSelect,
   write: DocumentWrite,
 ) {
-  const candidate = createCollaborativeDocument({
-    update: decode(shared.state),
-  });
+  let merged: Awaited<ReturnType<typeof mergeCollaborativeWrite>>;
   try {
-    const before = candidate.blocks();
-    const identities = candidate.blockIdentities();
-    let after: DocumentBlock[];
-    try {
-      candidate.applyUpdate(write.update);
-      after = candidate.blocks();
-    } catch {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message:
-          "This edit could not be merged. Your draft is still available.",
-      });
-    }
-
-    const structural = changedStructure(before, identities, candidate, after);
-    const stale = write.base < shared.revision;
-    if (stale && (structural || write.base < shared.structure_revision)) {
-      const current = createCollaborativeDocument({
-        update: decode(shared.state),
-      });
-      try {
-        const ancestor =
-          write.baseState ??
-          (await stateAt(tx, shared.document_id, write.base));
-        if (
-          !reconcileConcurrentStructure(
-            ancestor,
-            current,
-            candidate,
-            write.update,
-          )
-        )
-          throw conflict(
-            "Someone else changed the same block. Your draft is still available.",
-          );
-        after = candidate.blocks();
-      } finally {
-        current.destroy();
-      }
-    }
-
-    const repaired = candidate.anchorEmptyText();
-    // A new document starts with a paragraph that only exists in the shared
-    // state. Save it along with the first edit.
-    const saved =
-      shared.revision === 0 && !(await hasBlocks(tx, shared.document_id))
-        ? []
-        : before;
-    return {
-      repaired,
-      state: encode(candidate.snapshot()),
-      structural,
-      // Merging can reorganize Yjs text without changing any block. The state
-      // still has to be saved, but there are no block rows to update.
-      transactions: documentSaveTransactions(saved, after),
-    };
-  } finally {
-    candidate.destroy();
+    merged = await mergeCollaborativeWrite({
+      ancestor: () =>
+        write.baseState ?? stateAt(tx, shared.document_id, write.base),
+      resumes: write.resumes,
+      stale: write.base < shared.revision,
+      state: decode(shared.state),
+      structureChanged: write.base < shared.structure_revision,
+      update: write.update,
+    });
+  } catch (error) {
+    if (!(error instanceof WriteMergeError)) throw error;
+    throw error.reason === "invalid"
+      ? new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "This edit could not be merged. Your draft is still available.",
+        })
+      : conflict(
+          "This document changed too much while you were away. Your draft is still available.",
+        );
   }
+  // A new document starts with a paragraph that only exists in the shared
+  // state. Save it along with the first edit.
+  const saved =
+    shared.revision === 0 && !(await hasBlocks(tx, shared.document_id))
+      ? []
+      : merged.before;
+  return {
+    repaired: merged.repaired,
+    state: encode(merged.state),
+    structural: merged.structural,
+    // Merging can reorganize Yjs text without changing any block. The state
+    // still has to be saved, but there are no block rows to update.
+    transactions: documentSaveTransactions(saved, merged.after),
+  };
 }
 
 /** Shared state at a past revision, if recent enough to have been kept. */

@@ -7,6 +7,7 @@ import {
   openCollaborationSession,
   type SessionDraft,
   type SessionEvents,
+  type SessionWrite,
 } from "./session";
 
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
@@ -324,6 +325,7 @@ test.each(["commit", "catch-up"])(
     });
     const baseline = server.snapshot();
     let revision = 0;
+    const writes: SessionWrite[] = [];
     const session = openCollaborationSession({
       async catchUp({ vector }) {
         if (phase === "catch-up" && revision === 2) type("B12");
@@ -335,6 +337,7 @@ test.each(["commit", "catch-up"])(
       },
       classifyError: () => "blocked",
       async commit(write) {
+        writes.push(write);
         if (phase === "commit" && revision === 1) type("B12");
         // The server must be able to replay this edit on the pre-rewrite document.
         const check = createCollaborativeDocument({ update: baseline });
@@ -371,6 +374,11 @@ test.each(["commit", "catch-up"])(
         { content: [{ text: "B12" }] },
       ]);
       expect(session.document.blocks()).toEqual(server.blocks());
+      // The server can tell which part of the second write it already saved.
+      const [first, second] = writes;
+      expect(writes).toHaveLength(2);
+      expect(first?.resumes).toBeUndefined();
+      expect(second?.resumes).toEqual(first?.update);
     } finally {
       session.close();
       server.destroy();

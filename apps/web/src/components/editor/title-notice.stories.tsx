@@ -1,6 +1,6 @@
 import { expect, fn } from "storybook/test";
-import { TitleNotice } from "../../web/src/components/editor/document-notices";
-import preview from "../.storybook/preview";
+import preview from "../../../.storybook/preview";
+import { TitleNotice } from "./document-notices";
 
 const meta = preview.meta({
   args: { onRetry: fn() },

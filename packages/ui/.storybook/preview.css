@@ -1,15 +1,13 @@
-@import "../../web/src/app/styles.css";
-@source "../";
-@source "../../web/src/components/brand.tsx";
-@source "../../web/src/components/editor/document-notices.tsx";
-@font-face {
-  font-family: "Review Inter";
-  src: url("/fonts/inter-variable.ttf") format("truetype");
-  font-weight: 100 900;
-  font-display: swap;
-}
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../src/materials.css";
+@import "../src/theme.css";
+
+@source "../src";
+
+/* Consumers load their own font. Stories use the system sans font. */
 :root {
-  --font-inter: "Review Inter";
+  --font-inter: ui-sans-serif, system-ui;
 }
 body {
   font-family: var(--font-sans);

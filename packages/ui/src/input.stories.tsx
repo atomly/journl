@@ -1,6 +1,6 @@
-import { Input } from "@acme/ui/input";
 import { expect } from "storybook/test";
 import preview from "../.storybook/preview";
+import { Input } from "./input";
 
 const meta = preview.meta({
   args: { defaultValue: "Sam Rivera", id: "review-input" },

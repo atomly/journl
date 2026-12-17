@@ -1,6 +1,6 @@
 import { expect, fn, waitFor, within } from "storybook/test";
-import { DocumentNotice } from "../../web/src/components/editor/document-notices";
-import preview from "../.storybook/preview";
+import preview from "../../../.storybook/preview";
+import { DocumentNotice } from "./document-notices";
 
 const meta = preview.meta({
   args: { onDiscard: fn(), onReload: fn(), status: "ready" },

@@ -1,7 +1,7 @@
 "use client";
+import { toast } from "@acme/ui/toast";
 import { cn } from "cn";
 import { type ComponentProps, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { DocumentEditor } from "./document-editor-view";
 import "./document-editor.css";
@@ -50,7 +50,11 @@ export function ConnectedDocumentEditor(
       },
       normalizeReferenceUrl: (url) => new URL(url, window.location.origin).href,
       onActionError: () =>
-        toast.error("Could not copy the block link. Please try again."),
+        toast.add({
+          description: "Could not copy the block link. Please try again.",
+          priority: "high",
+          type: "error",
+        }),
       openLink: (href) => {
         window.open(href, "_blank", "noopener,noreferrer");
       },

@@ -17,6 +17,7 @@ import {
 } from "@acme/ui/item";
 import { Skeleton } from "@acme/ui/skeleton";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   type AuthSocialProvider,
@@ -34,7 +35,6 @@ import {
 } from "@better-auth-ui/react";
 import type { Account } from "better-auth";
 import { Link2, Link2Off, Plug } from "lucide-react";
-import { toast } from "sonner";
 import { ReauthenticationAction } from "../../reauthentication";
 
 export type LinkedAccountProps = {
@@ -75,11 +75,15 @@ export function LinkedAccount({
         const message = getAuthErrorMessage(error, localization);
         if (message) {
           console.error("[Better Auth UI]", error);
-          toast.error(message);
+          toast.add({ description: message, priority: "high", type: "error" });
         }
       }
     },
-    onSuccess: () => toast.success(localization.settings.accountUnlinked),
+    onSuccess: () =>
+      toast.add({
+        description: localization.settings.accountUnlinked,
+        type: "success",
+      }),
   });
 
   const providerId = getProviderId(provider);

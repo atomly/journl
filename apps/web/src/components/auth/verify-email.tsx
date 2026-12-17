@@ -4,10 +4,10 @@ import { Button } from "@acme/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@acme/ui/card";
 import { FieldDescription } from "@acme/ui/field";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import { useAuth, useSendVerificationEmail } from "@better-auth-ui/react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { OpenEmailButton } from "./open-email-button";
 import { useIsHydrated } from "./use-is-hydrated";
 
@@ -65,7 +65,10 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
     authClient,
     {
       onSuccess: () => {
-        toast.success(localization.auth.verificationEmailSent);
+        toast.add({
+          description: localization.auth.verificationEmailSent,
+          type: "success",
+        });
         setCooldown(RESEND_COOLDOWN_SECONDS);
       },
     },

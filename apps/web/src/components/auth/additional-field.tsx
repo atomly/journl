@@ -30,6 +30,7 @@ import {
 import { Slider } from "@acme/ui/slider";
 import { Switch } from "@acme/ui/switch";
 import { Textarea } from "@acme/ui/textarea";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   type AdditionalField as AdditionalFieldConfig,
@@ -41,7 +42,6 @@ import { useAuth, useCopyToClipboard } from "@better-auth-ui/react";
 import { format } from "date-fns";
 import { CalendarIcon, Check, ChevronDownIcon, Copy } from "lucide-react";
 import { type ComponentType, useRef, useState } from "react";
-import { toast } from "sonner";
 import { AuthInputGroup } from "./auth-input-group";
 
 export type AdditionalFieldProps = {
@@ -94,7 +94,11 @@ function CopyButton({
   const { copied, copy } = useCopyToClipboard({
     onError: (error) => {
       console.error("[Better Auth UI] Copy failed", error);
-      toast.error(localization.errors.copyFailed);
+      toast.add({
+        description: localization.errors.copyFailed,
+        priority: "high",
+        type: "error",
+      });
     },
   });
 

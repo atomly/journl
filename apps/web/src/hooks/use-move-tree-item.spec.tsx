@@ -17,7 +17,7 @@ const fixture = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 const key = [["tree", "getChildrenPaginated"]];
-vi.mock("sonner", () => ({ toast: { error: fixture.toast } }));
+vi.mock("@acme/ui/toast", () => ({ toast: { add: fixture.toast } }));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     folders: { pathKey: () => [["folders"]] },

@@ -78,6 +78,8 @@ export function SignIn({
 
   const { mutateAsync: signInEmail, isPending: signInEmailPending } =
     useSignInEmail(authClient, {
+      // The form shows its own error.
+      meta: { errorPresentation: "inline" },
       onError: (error, { email }) => {
         if (error.error?.code === "EMAIL_NOT_VERIFIED") {
           sessionStorage.setItem("better-auth-ui.verify-email", email);

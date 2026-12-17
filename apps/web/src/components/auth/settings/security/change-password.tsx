@@ -12,6 +12,7 @@ import {
 } from "@acme/ui/input-group";
 import { Skeleton } from "@acme/ui/skeleton";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   getViewURL,
@@ -29,7 +30,6 @@ import {
 } from "@better-auth-ui/react";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form";
 import { OpenEmailButton } from "../../open-email-button";
 import { PasswordStrengthMeter } from "../../password-strength-meter";
@@ -180,7 +180,10 @@ function ChangePasswordForm({
       },
       onSuccess: () => {
         form.reset();
-        toast.success(localization.settings.changePasswordSuccess);
+        toast.add({
+          description: localization.settings.changePasswordSuccess,
+          type: "success",
+        });
       },
     },
   );

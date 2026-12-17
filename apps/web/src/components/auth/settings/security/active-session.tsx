@@ -11,11 +11,11 @@ import {
   ItemTitle,
 } from "@acme/ui/item";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { useAuth, useRevokeSession, useSession } from "@better-auth-ui/react";
 import type { Session } from "better-auth";
 import Bowser from "bowser";
 import { LogOut, Monitor, Smartphone, X } from "lucide-react";
-import { toast } from "sonner";
 
 function timeAgo(date: Date) {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -62,7 +62,10 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
     authClient,
     {
       onSuccess: () =>
-        toast.success(localization.settings.revokeSessionSuccess),
+        toast.add({
+          description: localization.settings.revokeSessionSuccess,
+          type: "success",
+        }),
     },
   );
 

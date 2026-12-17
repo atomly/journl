@@ -13,6 +13,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@acme/ui/input-group";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   getAuthLinkURL,
@@ -23,7 +24,6 @@ import {
 import { useAuth, useResetPassword } from "@better-auth-ui/react";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form";
 import { AuthInputGroup } from "./auth-input-group";
 import { PasswordStrengthMeter } from "./password-strength-meter";
@@ -66,7 +66,10 @@ export function ResetPassword({ className }: ResetPasswordProps) {
         }
       },
       onSuccess: () => {
-        toast.success(localization.auth.passwordResetSuccess);
+        toast.add({
+          description: localization.auth.passwordResetSuccess,
+          type: "success",
+        });
         navigate({ to: signInURL });
       },
     },
@@ -82,7 +85,11 @@ export function ResetPassword({ className }: ResetPasswordProps) {
     const token = searchParams.get("token") as string;
 
     if (!token) {
-      toast.error(localization.auth.invalidResetPasswordToken);
+      toast.add({
+        description: localization.auth.invalidResetPasswordToken,
+        priority: "high",
+        type: "error",
+      });
       navigate({ to: signInURL });
     }
   }, [localization.auth.invalidResetPasswordToken, navigate, signInURL]);
@@ -94,7 +101,11 @@ export function ResetPassword({ className }: ResetPasswordProps) {
       const token = searchParams.get("token") as string;
 
       if (!token) {
-        toast.error(localization.auth.invalidResetPasswordToken);
+        toast.add({
+          description: localization.auth.invalidResetPasswordToken,
+          priority: "high",
+          type: "error",
+        });
         navigate({ to: signInURL });
         return;
       }

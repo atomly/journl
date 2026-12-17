@@ -1,9 +1,9 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
+import { toast } from "@acme/ui/toast";
 import { useMutation } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import type { ProPlan, Subscription } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 
@@ -28,7 +28,11 @@ export function HeaderSubscriptionButton({
         onError: (error) => {
           console.error("Subscription upgrade error:", error);
           // Handle specific error cases if needed
-          toast.error("Failed to upgrade subscription");
+          toast.add({
+            description: "Failed to upgrade subscription",
+            priority: "high",
+            type: "error",
+          });
         },
       }),
     );
@@ -36,7 +40,11 @@ export function HeaderSubscriptionButton({
     useMutation(
       trpc.subscription.createBillingPortal.mutationOptions({
         onError: (error) => {
-          toast.error(error.message || "Failed to open billing portal");
+          toast.add({
+            description: error.message || "Failed to open billing portal",
+            priority: "high",
+            type: "error",
+          });
         },
         onSuccess: (res) => {
           router.push(res.url);
@@ -61,7 +69,11 @@ export function HeaderSubscriptionButton({
     if (res.url) {
       router.push(res.url);
     } else {
-      toast.error("Failed to create checkout session");
+      toast.add({
+        description: "Failed to create checkout session",
+        priority: "high",
+        type: "error",
+      });
     }
   }
 

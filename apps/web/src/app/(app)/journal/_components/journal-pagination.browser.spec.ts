@@ -34,8 +34,7 @@ test("Entries scrolls past an unreadable stored document to healthy older writin
 }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("journalCollaboration.commit"))
-      writes.push(request.url());
+    if (request.url().includes("document.commit")) writes.push(request.url());
   });
   const scroller = await entriesView(page);
   const unavailable = page.locator("[data-journal-content-unavailable]");
@@ -132,7 +131,7 @@ test("scrolling entries replaces the documents on one live stream", async ({
           (s) => s.readyState === EventSource.OPEN,
         );
         return {
-          ids: open ? new URL(open.url).searchParams.getAll("page") : [],
+          ids: open ? new URL(open.url).searchParams.getAll("document") : [],
           peak,
         };
       },

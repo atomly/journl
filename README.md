@@ -48,6 +48,7 @@ Use these paths as the fastest way to understand the product and core systems.
 - **API routes:** [`apps/web/src/app/api`](./apps/web/src/app/api)
 - **Chat UI:** `apps/web/src/components/chat` composes shadcn AI Elements from `@acme/ui` around the existing AI SDK chat.
 - **Editor UI:** [`packages/better-editor`](./packages/better-editor), with app sessions and data integration in [`apps/web/src/components/editor`](./apps/web/src/components/editor)
+- **Document saving and live editing:** [`apps/web/src/documents`](./apps/web/src/documents)
 - **AI/workflow logic:** [`apps/web/src/ai`](./apps/web/src/ai) and [`apps/web/src/workflows`](./apps/web/src/workflows)
 - **Auth and usage guards:** [`apps/web/src/auth`](./apps/web/src/auth) and [`apps/web/src/usage`](./apps/web/src/usage)
 - **DB schema and usage domain:** [`packages/db/src/schema.ts`](./packages/db/src/schema.ts) and [`packages/db/src/usage`](./packages/db/src/usage)
@@ -86,8 +87,12 @@ Edit the schema in [`packages/db/src`](./packages/db/src), then apply it with
 `pnpm db:push`. It changes the database that `POSTGRES_URL` points to, so check the
 target first. Browse data with `pnpm db:studio`.
 
-### Documents
+### Documents and live editing
 
+Start in [`apps/web/src/documents`](./apps/web/src/documents) to change how writing
+is saved, shared between tabs, or edited by agents. To make another kind of document
+editable, add a `DocumentSource` in
+[`document-session.ts`](./apps/web/src/components/editor/document-session.ts).
 Read the [editor content inventory](docs/editor-inventory/README.md) before changing
 stored block types.
 

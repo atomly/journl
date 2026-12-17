@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { writeToDocument } from "~/testing/browser/document-writer";
 
 // tRPC can batch the sync with other reads, in either order.
-const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
+const syncRoute = /\/api\/trpc\/(?:[^?]+,)?document\.sync(?:,|\?|$)/;
 
 async function expectSaved(page: Page) {
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
@@ -20,38 +22,32 @@ async function signIn(
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-async function createPage(page: Page, title: string): Promise<string> {
+async function createPage(
+  page: Page,
+  title: string,
+): Promise<{ id: string; documentId: string }> {
   const response = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title } },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()).result.data.json.id;
+  const { id, document_id } = (await response.json()).result.data.json;
+  return { documentId: document_id, id };
 }
 
-function setGuestAccess(page: Page, pageId: string, enabled: boolean) {
-  return page.request.post("/api/trpc/pageCollaboration.setEditor", {
-    data: {
-      json: { email: browserFixture.otherEmail, enabled, pageId, protocol: 1 },
-    },
-  });
-}
-
-test("a second tab catches up in place and receives a guarded agent edit", async ({
+test("a second tab catches up in place and follows later edits and renames", async ({
   page,
   context,
 }, info) => {
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
     .origin;
   await signIn(page, origin);
-  const id = await createPage(page, "Collaborative editor acceptance");
+  const { id } = await createPage(page, "Collaborative editor acceptance");
   await page.goto(`/pages/${id}`);
   const first = page.getByRole("textbox", { name: "Document editor" });
   await expect(first).toBeEditable();
   await first.focus();
   await page.keyboard.insertText("Original paragraph");
-  await expect(
-    page.getByRole("button", { name: "Run scripted agent" }),
-  ).toBeEnabled();
+  await expectSaved(page);
 
   const tab = await context.newPage();
   await tab.goto(`/pages/${id}`);
@@ -87,9 +83,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await focusEnd();
   await page.keyboard.insertText(" from the other tab");
   await expect(first).toContainText("from the other tab");
-  await expect(
-    page.getByRole("button", { name: "Run scripted agent" }),
-  ).toBeEnabled();
+  await expectSaved(page);
 
   let navigations = 0;
   tab.on("framenavigated", (frame) => {
@@ -101,14 +95,13 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await expect(second).toContainText("from the other tab");
   expect(navigations).toBe(0);
 
-  await page.getByRole("button", { name: "Run scripted agent" }).click();
-  await expect(second).toHaveText("Rewritten by the scripted agent.");
-  await page.getByRole("button", { name: "Undo agent edit" }).click();
-  await expect(second).toHaveText("Original paragraph from the other tab");
-  await expect(first).toContainText("from the other tab");
+  await page.getByPlaceholder("New page").fill("Renamed in the first tab");
+  await expect(tab.getByPlaceholder("New page")).toHaveValue(
+    "Renamed in the first tab",
+  );
   await expectSaved(page);
   await focusEnd();
-  const commitRoute = "**/api/trpc/pageCollaboration.commit*";
+  const commitRoute = "**/api/trpc/document.commit*";
   // Keep the receipt in transit while the user types into the new block.
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
@@ -179,7 +172,7 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   await tab.close();
 });
 
-test("two different users converge after concurrent text and paragraph inserts", async ({
+test("two browsers converge after concurrent text and paragraph inserts", async ({
   browser,
   page,
 }, info) => {
@@ -192,22 +185,21 @@ test("two different users converge after concurrent text and paragraph inserts",
       signIn(page, origin),
       signIn(guest, origin, browserFixture.otherEmail),
     ]);
-    const id = await createPage(page, "Two editors");
+    const { id, documentId } = await createPage(page, "Two editors");
     const path = `/pages/${id}`;
     await page.goto(path);
     const owner = page.getByRole("textbox", { name: "Document editor" });
     await expect(owner).toBeEditable();
-    const unshared = await guest.request.get("/api/trpc/pages.getById", {
+    // Pages are private. Another account can neither see nor follow them.
+    const hidden = await guest.request.get("/api/trpc/pages.getById", {
       params: { input: JSON.stringify({ json: { id } }) },
     });
-    expect((await unshared.json()).result.data.json).toBeNull();
-    const granted = await setGuestAccess(page, id, true);
-    expect(granted.ok(), await granted.text()).toBe(true);
-    let guestBacklinkRequests = 0;
-    guest.on("request", (request) => {
-      if (new URL(request.url()).pathname.includes("references.listBacklinks"))
-        guestBacklinkRequests++;
-    });
+    expect((await hidden.json()).result.data.json).toBeNull();
+    const events = await guest.request.get(
+      `/api/collaboration/events?document=${documentId}`,
+    );
+    expect(events.status()).toBe(404);
+    await signIn(guest, origin);
     await guest.goto(path);
 
     const tabs = [page, guest] as const;
@@ -216,8 +208,8 @@ test("two different users converge after concurrent text and paragraph inserts",
       guest.getByRole("textbox", { name: "Document editor" }),
     ] as const;
     await expect(editors[1]).toBeEditable();
-    const commitRoute = "**/api/trpc/pageCollaboration.commit*";
-    // Both users must see the other writer before either keyboard goes idle.
+    const commitRoute = "**/api/trpc/document.commit*";
+    // Both browsers must see the other writer before either keyboard goes idle.
     await Promise.all(editors.map((editor) => editor.focus()));
     let typing = true;
     const typed: [number, number] = [0, 0];
@@ -330,7 +322,7 @@ test("two different users converge after concurrent text and paragraph inserts",
         getSelection()?.collapse(paragraph, paragraph.childNodes.length);
       });
       const savedText = guest.waitForResponse((response) =>
-        response.url().includes("/api/trpc/pageCollaboration.commit"),
+        response.url().includes("/api/trpc/document.commit"),
       );
       await guest.keyboard.insertText(" [typed while moving]");
       expect((await savedText).ok()).toBe(true);
@@ -350,15 +342,6 @@ test("two different users converge after concurrent text and paragraph inserts",
     await Promise.all(tabs.map((tab) => tab.reload()));
     await expect(editors[0]).toHaveText(body);
     await expect(editors[1]).toHaveText(body);
-    expect(guestBacklinkRequests).toBe(0);
-    expect((await setGuestAccess(page, id, false)).ok()).toBe(true);
-    await expect(
-      guest.getByRole("status").filter({ hasText: "Editing paused" }),
-    ).toBeVisible();
-    await guest.reload();
-    await expect(
-      guest.getByRole("heading", { name: /Journl #404/ }),
-    ).toBeVisible();
   } finally {
     await other.close();
   }
@@ -375,19 +358,14 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     const guest = await guestContext.newPage();
     const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
       .origin;
-    await Promise.all([
-      signIn(page, origin),
-      signIn(guest, origin, browserFixture.otherEmail),
-    ]);
-    const id = await createPage(page, "Collaboration recovery");
+    await Promise.all([signIn(page, origin), signIn(guest, origin)]);
+    const { id, documentId } = await createPage(page, "Collaboration recovery");
     const path = `/pages/${id}`;
 
     await page.goto(path);
     await expect(
       page.getByRole("textbox", { name: "Document editor" }),
     ).toBeEditable();
-    const granted = await setGuestAccess(page, id, true);
-    expect(granted.ok(), await granted.text()).toBe(true);
     await guest.goto(path);
 
     const ownerBody = page
@@ -396,30 +374,27 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     const guestBody = guest.getByRole("textbox", { name: "Document editor" });
     const offline = page
       .getByRole("status")
-      .filter({ hasText: /^Offline\. Edits are paused\.$/ });
+      .filter({ hasText: /^Offline\. Edits are paused\./ });
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     await expect(guestBody).toBeEditable();
     const commitIds: string[] = [];
     let disconnected = false;
     let syncDisconnected = false;
-    await page.route(
-      "**/api/trpc/pageCollaboration.commit?*",
-      async (route) => {
-        if (disconnected) {
-          await route.abort();
-          return;
-        }
-        const request = route.request().postDataJSON();
-        commitIds.push(request["0"].json.id);
-        if (commitIds.length === 1) {
-          const accepted = await route.fetch();
-          expect(accepted.ok(), await accepted.text()).toBe(true);
-          await route.abort();
-        } else {
-          await route.continue();
-        }
-      },
-    );
+    await page.route("**/api/trpc/document.commit?*", async (route) => {
+      if (disconnected) {
+        await route.abort();
+        return;
+      }
+      const request = route.request().postDataJSON();
+      commitIds.push(request["0"].json.id);
+      if (commitIds.length === 1) {
+        const accepted = await route.fetch();
+        expect(accepted.ok(), await accepted.text()).toBe(true);
+        await route.abort();
+      } else {
+        await route.continue();
+      }
+    });
     await page.route(syncRoute, (route) =>
       syncDisconnected ? route.abort() : route.continue(),
     );
@@ -459,9 +434,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await expect(ownerBody).toHaveAttribute("contenteditable", "false");
     await placeCaret(guestBody.locator("p"));
     await guest.keyboard.insertText(" guest writing");
-    await expect(
-      guest.getByRole("button", { name: "Run scripted agent" }),
-    ).toBeEnabled();
+    await expectSaved(guest);
     await reconnect();
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     for (const body of [ownerBody, guestBody]) {
@@ -471,18 +444,35 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     expect(await ownerBody.innerText()).toBe(await guestBody.innerText());
 
     await queueOfflineEdit(" keep this draft");
-    await guest.getByRole("button", { name: "Run scripted agent" }).click();
-    await expect(guestBody).toHaveText("Rewritten by the scripted agent.");
+    await writeToDocument(guest.request, documentId, ([block]) => {
+      if (!block) throw new Error("Missing paragraph");
+      return [
+        {
+          afterId: block.id,
+          block: {
+            content: "Replaced by an agent",
+            id: randomUUID(),
+            type: "paragraph",
+          },
+          parentId: null,
+          type: "insert",
+        },
+        { id: block.id, type: "remove" },
+      ];
+    });
+    await expect(guestBody).toHaveText("Replaced by an agent");
     await reconnect();
     await expect(
-      page.getByRole("alert").filter({ hasText: "An agent changed text" }),
+      page
+        .getByRole("alert")
+        .filter({ hasText: "Someone else changed the same block" }),
     ).toBeVisible();
     await expect(ownerBody).toContainText("keep this draft");
     await page
       .getByRole("button", { name: "Discard unsaved edits and reopen" })
       .click();
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
-    await expect(ownerBody).toHaveText("Rewritten by the scripted agent.");
+    await expect(ownerBody).toHaveText("Replaced by an agent");
   } finally {
     await guestContext.close();
   }
@@ -496,11 +486,14 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     .origin;
   await signIn(page, origin);
   const unavailable = await page.request.get(
-    "/api/collaboration/events?page=00000000-0000-4000-8000-000000000000",
+    "/api/collaboration/events?document=00000000-0000-4000-8000-000000000000",
   );
   expect(unavailable.status()).toBe(404);
   expect(unavailable.headers()["cache-control"]).toContain("no-store");
-  const id = await createPage(page, "Collaboration event delivery");
+  const { id, documentId } = await createPage(
+    page,
+    "Collaboration event delivery",
+  );
   const path = `/pages/${id}`;
 
   await page.goto(path);
@@ -514,8 +507,9 @@ test("SSE applies committed updates and reconnect catches up without polling", a
   try {
     await signIn(peer, origin);
     const revisions: Array<{
-      pageId: string;
-      revision: number;
+      documentId: string;
+      type: string;
+      revision?: number;
       update?: string;
     }> = [];
     await peer.exposeFunction("recordCollaborationRevision", (data: string) => {
@@ -545,7 +539,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect(replica).toBeEditable();
     await expect
       .poll(() => revisions)
-      .toContainEqual({ pageId: id, revision: 0 });
+      .toContainEqual({ documentId, revision: 0, type: "revision" });
 
     let syncRequests = 0;
     peer.on("request", (request) => {
@@ -556,9 +550,10 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect
       .poll(() => revisions)
       .toContainEqual({
+        documentId,
         guardedRevision: 0,
-        pageId: id,
         revision: 1,
+        type: "revision",
         update: expect.any(String),
       });
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
@@ -597,7 +592,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     // does not mean the transport has announced the connection yet.
     await expect
       .poll(() => revisions)
-      .toContainEqual({ pageId: id, revision: 1 });
+      .toContainEqual({ documentId, revision: 1, type: "revision" });
     await expect(replica).toBeEditable();
     const eventsRoute = "**/api/collaboration/events?*";
     let rejectedAttempts = 0;
@@ -627,7 +622,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       window.getSelection()?.collapse(element, element.childNodes.length);
     });
     const committed = page.waitForResponse((response) =>
-      response.url().includes("/api/trpc/pageCollaboration.commit"),
+      response.url().includes("/api/trpc/document.commit"),
     );
     await page.keyboard.insertText(" and then after reconnect");
     expect((await committed).ok()).toBe(true);
@@ -646,7 +641,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect(peer).toHaveURL(new URL(path, origin).href);
     await expect
       .poll(() => revisions)
-      .toContainEqual({ pageId: id, revision: 2 });
+      .toContainEqual({ documentId, revision: 2, type: "revision" });
 
     const signedOut = await peer.request.post("/api/auth/sign-out", {
       data: {},
@@ -654,12 +649,12 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     });
     expect(signedOut.ok(), await signedOut.text()).toBe(true);
     const afterSignOut = page.waitForResponse((response) =>
-      response.url().includes("/api/trpc/pageCollaboration.commit"),
+      response.url().includes("/api/trpc/document.commit"),
     );
     await page.keyboard.insertText(" private edit");
     expect((await afterSignOut).ok()).toBe(true);
     await expect(
-      peer.getByRole("status").filter({ hasText: "Editing paused" }),
+      peer.getByRole("alert").filter({ hasText: "Editing paused" }),
     ).toBeVisible();
     expect(revisions.some(({ revision }) => revision === 3)).toBe(false);
   } finally {
@@ -667,20 +662,18 @@ test("SSE applies committed updates and reconnect catches up without polling", a
   }
 });
 
-test("switching accounts in one tab keeps a shared page draft with its author", async ({
+test("switching accounts in one tab keeps an unsaved draft with its author", async ({
   page,
 }, info) => {
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
     .origin;
+  // Both accounts use the same address, so only the owner separates the drafts.
+  const path = `/journal/${2071 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
   await signIn(page, origin);
-  const id = await createPage(page, "Shared draft isolation");
-  await page.goto(`/pages/${id}`);
+  await page.goto(path);
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();
-  expect((await setGuestAccess(page, id, true)).ok()).toBe(true);
-  await editor.fill("Shared");
-  await expectSaved(page);
-  const commits = "**/api/trpc/*pageCollaboration.commit*";
+  const commits = "**/api/trpc/*document.commit*";
   await page.route(commits, (route) => route.abort());
   await editor.fill("Private draft");
   await expect(
@@ -690,7 +683,7 @@ test("switching accounts in one tab keeps a shared page draft with its author", 
   await signIn(page, origin, browserFixture.otherEmail);
   await page.reload();
   await expect(editor).toBeEditable();
-  await expect(editor).toHaveText("Shared");
+  await expect(editor).toHaveText("");
   await page.unroute(commits);
   await signIn(page, origin);
   await page.reload();

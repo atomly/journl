@@ -1,7 +1,7 @@
 # Isolated component review
 
-Vite Storybook renders real `@acme/ui` controls and Journl's app-owned theme and
-Brand. It imports no app layout, providers or service credentials. Styles, fonts
+Vite Storybook renders real `@acme/ui` controls and Journl's app-owned theme,
+Brand and document notices. It imports no app layout, providers or service credentials. Styles, fonts
 and artwork stay in `apps/web`. The only adapter is `src/next-image.tsx` for
 Brand's unoptimized static SVGs. Shared UI stays app-independent.
 

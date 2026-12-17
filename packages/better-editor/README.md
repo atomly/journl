@@ -49,34 +49,43 @@ For a managed browser session, bind the transport callbacks to one document:
 import { openCollaborationSession } from "@acme/better-editor/collaboration/session";
 import { createSseTransport } from "@acme/better-editor/collaboration/sse";
 
-// Create once per tab. The consumer supplies its URL and wire format.
-const subscribe = createSseTransport({ url: buildEventsUrl, decode: decodeEvent });
+// Create once per tab. The consumer defines its URL and events.
+const subscribe = createSseTransport({
+  url: (documentIds) => buildEventsUrl(documentIds),
+  // Return { documentId, event }, or undefined to ignore a message.
+  decode: (data) => decodeEvent(data),
+});
 
-// Open once per editor. Mount the extension when onStatus reports "ready".
+// Open once per document. Let the user type when onStatus reports "ready".
 const session = openCollaborationSession({
-  subscribe: (listener) => subscribe(documentId, listener),
-  commit: (write) => transport.commit(documentId, write),
-  catchUp: (request) => transport.catchUp(documentId, request),
+  commit: ({ id, base, update }) => transport.commit(documentId, { id, base, update }),
+  catchUp: ({ revision, vector }) => transport.sync(documentId, { revision, vector }),
+  subscribe: (events) =>
+    subscribe(documentId, {
+      connection: events.connection,
+      event: (event) => {
+        if (event.type === "revision") events.revision(event);
+        // Other event types belong to the consumer.
+      },
+    }),
   onStatus: setStatus,
 });
 const extensions = [...presentationExtensions, session.document.extension];
 // Destroy the editor and call session.close() on unmount.
 ```
 
-The session normally batches changes for 100 ms. When another writer advances
-the document, it shortens the window to 25 ms for the next 10 seconds. This
-uses accepted revisions, so idle viewers do not increase the write rate.
-The session retries writes with the same ID and requests a state-vector diff
-after a revision gap. The server must deduplicate writes by ID.
-A commit may return `appliedAsSent: true` when the server applied exactly the
-submitted update to its stated base revision. This lets a connected writer skip
-a redundant read. Omit the flag after a repair, replay, or concurrent merge.
-Supply `guardedRevision: 0` for ordinary concurrent edits, or the revision of the
-latest write that requires server validation before merging with a pending draft.
-Consumers own authentication, persistence, error classification, and draft storage.
-Pass a saved `SessionDraft` at open and use `saveDraft` to retain outstanding edits.
-The SSE transport shares a connection across subscribed document IDs, accepts a
-revision baseline on connect, and recognizes named `heartbeat` and `rotate` events.
+The server needs to do three things:
+
+- Save each write ID once. The session retries with the same ID.
+- Return the new revision from `commit`. Add `appliedAsSent: true` only if it
+  applied exactly the sent update to its stated `base`. This saves a read.
+- Report `guardedRevision`: the latest revision that older pending edits have to
+  be checked against before they can be merged. Use `0` if there is none.
+
+Consumers own authentication, persistence, error classification and draft
+storage. Use `saveDraft` to keep unsaved edits and pass them back as `draft`.
+The stream reconnects on its own. It expects an event as soon as it opens, and
+understands the named events `heartbeat` (still alive) and `rotate` (reconnect now).
 
 ## Distribution
 

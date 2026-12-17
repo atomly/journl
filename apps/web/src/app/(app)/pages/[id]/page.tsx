@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import { getSession } from "~/auth/server";
-import { env } from "~/env";
 import { api } from "~/trpc/server";
-import { DynamicCollaborativePage } from "../_components/collaborative-page.dynamic";
+import { DynamicPageEditor } from "../_components/page-editor.dynamic";
 import { PageShell } from "../_components/page-shell";
 
 export default async function Page({
@@ -18,12 +17,7 @@ export default async function Page({
   if (!page || !session) notFound();
   return (
     <PageShell page={{ id }}>
-      <DynamicCollaborativePage
-        key={`${session.user.id}:${id}`}
-        page={page}
-        viewerId={session.user.id}
-        scriptedAgentEnabled={env.NODE_ENV !== "production"}
-      />
+      <DynamicPageEditor key={`${session.user.id}:${id}`} page={page} />
     </PageShell>
   );
 }

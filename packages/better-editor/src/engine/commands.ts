@@ -3,9 +3,7 @@ import {
   type DocumentOperation,
   duplicateBlock,
 } from "@acme/document";
-import { Extension } from "@tiptap/core";
-// Load the history command types even when the consumer uses only local history.
-import type {} from "@tiptap/extension-collaboration";
+import { type Command, type Editor, Extension } from "@tiptap/core";
 import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
 import { history, redo, undo } from "@tiptap/pm/history";
@@ -20,6 +18,16 @@ import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
 import { closeEditorHistory, TOGGLE_BLOCK_META } from "./metadata";
 import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    /** Available with both local and collaborative history. */
+    betterEditorHistory: {
+      redo: () => ReturnType;
+      undo: () => ReturnType;
+    };
+  }
+}
 
 export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
   const { $from } = state.selection;
@@ -374,6 +382,13 @@ export function toggleTextMark(
   return setTextMark(state, name, textMarkActive(state, name) ? null : {});
 }
 
+/**
+ * Block editing shortcuts and commands.
+ *
+ * @param options.history - Include the local undo history. Collaborative
+ *   editors turn this off because Yjs supplies undo and redo, limited to the
+ *   local person's own edits.
+ */
 export function editingExtension(
   createId: IdFactory,
   options: { history: boolean } = { history: true },
@@ -382,7 +397,7 @@ export function editingExtension(
     addCommands() {
       if (!options.history) return {};
       const command =
-        (action: typeof undo): import("@tiptap/core").Command =>
+        (action: typeof undo): Command =>
         ({ editor, tr, dispatch }) => {
           tr.setMeta("preventDispatch", true);
           return action(
@@ -572,7 +587,7 @@ export function editingExtension(
 
 /** Accepted proposals use normal document transactions and one isolated undo event. */
 export function applyAcceptedOperations(
-  editor: import("@tiptap/core").Editor,
+  editor: Editor,
   operations: readonly DocumentOperation[],
 ) {
   if (editor.isDestroyed || !editor.isEditable || !operations.length)

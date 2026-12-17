@@ -1,11 +1,7 @@
 import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
-import type { z } from "zod/v4";
 import type { ApiRouter } from "./procedures";
-import type { zBlockTransactions } from "./shared/block-transaction";
 
-export type BlockTransaction = z.infer<
-  typeof zBlockTransactions
->["transactions"][number];
+export type { BlockTransaction } from "./shared/block-transaction";
 
 export type TimelineEntry = inferProcedureOutput<
   ApiRouter["journal"]["getTimeline"]

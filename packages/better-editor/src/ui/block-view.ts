@@ -1,4 +1,5 @@
 import type { NodeViewRendererProps } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
 import { editorColor } from "../engine/colors";
 import { TOGGLE_BLOCK_META } from "../engine/metadata";
@@ -85,11 +86,7 @@ export function blockView({
     collapsed = !collapsed;
     sync();
   });
-  const keyboardToggle = ({
-    transaction,
-  }: {
-    transaction: import("@tiptap/pm/state").Transaction;
-  }) => {
+  const keyboardToggle = ({ transaction }: { transaction: Transaction }) => {
     if (
       transaction.getMeta(TOGGLE_BLOCK_META) === node.attrs.id &&
       !toggle.hidden

@@ -11,13 +11,17 @@ import {
 } from "react";
 import type { PageTitleWrite, Title } from "./page-title-write";
 
+/** Save status of one document or title. */
 type WriteStatus = {
   id: string;
+  /** Where the user can resolve a problem. */
   href: string;
+  /** Unsaved changes exist. */
   busy: boolean;
   status: SessionStatus | "failed";
 };
 
+/** The write that needs the user most, if any. */
 export function failedWrite(writes: WriteStatus[]) {
   return (
     writes.find((entry) => entry.status === "failed") ??
@@ -28,10 +32,17 @@ export function failedWrite(writes: WriteStatus[]) {
   );
 }
 
-/** Only in-flight writes need to outlive the editor that started them. */
+/**
+ * Everything one signed-in user is saving in this tab.
+ *
+ * Writes register here so the header can show a single save indicator, and so
+ * leaving a page does not lose edits that are still being sent.
+ */
 export class EditorWrites {
+  /** Titles that are not saved yet, by page ID. */
   readonly titles = new Map<string, PageTitleWrite>();
   private acknowledged = new Map<string, Title>();
+  /** Pick the newer of a loaded title and one this tab saved. */
   titleFor(id: string, loaded: Title) {
     // Browser Back can reuse route data from before the last rename.
     const latest = this.acknowledged.get(id);
@@ -51,6 +62,7 @@ export class EditorWrites {
     this.snapshot = [...this.entries.values()];
     for (const listener of this.listeners) listener();
   }
+  /** Add a write or update its status. */
   track(entry: WriteStatus) {
     const previous = this.entries.get(entry.id);
     if (previous?.busy === entry.busy && previous.status === entry.status)
@@ -58,9 +70,11 @@ export class EditorWrites {
     this.entries.set(entry.id, entry);
     this.publish();
   }
+  /** Forget a write whose editor closed. Unsaved changes stay listed. */
   release(id: string) {
     if (!this.entries.get(id)?.busy && this.entries.delete(id)) this.publish();
   }
+  /** Follow a title until it is saved. */
   trackTitle(pageId: string, write: PageTitleWrite) {
     const id = `title:${pageId}`;
     const { state } = write.getSnapshot();
@@ -83,6 +97,7 @@ export class EditorWrites {
 const Root = createContext<Map<string, EditorWrites> | null>(null);
 const Owner = createContext<EditorWrites | null>(null);
 
+/** Holds the writes above all routes, so navigation does not interrupt them. */
 export function EditorWritesProvider({
   children,
 }: {
@@ -113,6 +128,7 @@ export function EditorWritesProvider({
   return <Root.Provider value={owners}>{children}</Root.Provider>;
 }
 
+/** Selects the writes of the signed-in user and drops those of anyone before. */
 export function EditorOwnerProvider({
   owner,
   children,

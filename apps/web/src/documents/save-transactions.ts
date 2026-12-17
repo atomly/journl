@@ -1,12 +1,12 @@
-import {
-  applyDocumentOperations,
-  type DocumentBlock,
-  type DocumentOperation,
-  documentRows,
-} from "@acme/document";
+import { type DocumentBlock, documentRows } from "@acme/document";
 import type { BlockTransaction } from "~/trpc";
 
-/** Existing database API deltas; editor positions and JSON never cross this seam. */
+/**
+ * List the row changes that turn one version of a document into another.
+ *
+ * Unchanged blocks are left out. The order matters: `saveBlocks` applies the
+ * list from top to bottom.
+ */
 export function documentSaveTransactions(
   before: readonly DocumentBlock[],
   after: readonly DocumentBlock[],
@@ -44,18 +44,4 @@ export function documentSaveTransactions(
       .filter((edge) => !previousEdges.has(edgeKey(edge)))
       .map((edge): BlockTransaction => ({ args: edge, type: "edge_insert" })),
   ];
-}
-
-/** Revalidate a committed proposal against the current domain draft atomically. */
-export function acceptedDocumentChange(
-  before: readonly DocumentBlock[],
-  blocks: readonly DocumentBlock[],
-  operations: readonly DocumentOperation[],
-) {
-  const next = applyDocumentOperations(before, operations);
-  if (
-    JSON.stringify(documentRows(next)) !== JSON.stringify(documentRows(blocks))
-  )
-    throw new Error("Committed editor operations do not match their document");
-  return next;
 }

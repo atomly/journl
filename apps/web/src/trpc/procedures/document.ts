@@ -1,12 +1,53 @@
 import { and, eq } from "@acme/db";
 import { Document, DocumentReference, zDocument } from "@acme/db/schema";
-import type { TRPCRouterRecord } from "@trpc/server";
+import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
+import { z } from "zod/v4";
+import {
+  commitDocument,
+  openDocument,
+  syncDocument,
+} from "~/documents/collaboration";
+import { documentProtocol } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { protectedProcedure } from "../trpc";
 import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
+const bytes = z
+  .base64()
+  .max(1_400_000)
+  .transform((value) => Buffer.from(value, "base64"));
+
+/** Input shared by every live editing procedure. Rejects outdated tabs. */
+const editInput = z.object({
+  documentId: z.uuid(),
+  protocol: z.number().int(),
+});
+
+const editProcedure = protectedProcedure
+  .input(editInput)
+  .use(({ input, next }) => {
+    if (input.protocol !== documentProtocol)
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Reload to update the editor.",
+      });
+    return next();
+  });
+
 export const documentRouter = {
+  /** Save one local edit. See `commitDocument` for how it is merged. */
+  commit: editProcedure
+    .input(
+      z.object({
+        base: z.number().int().nonnegative(),
+        id: z.uuid(),
+        update: bytes,
+      }),
+    )
+    .mutation(({ ctx, input: { protocol: _, ...write } }) =>
+      commitDocument(ctx, write),
+    ),
   delete: protectedProcedure
     .input(zDocument.pick({ id: true }))
     .mutation(async ({ ctx, input }) => {
@@ -51,4 +92,19 @@ export const documentRouter = {
       await dispatchExploreRefresh(ctx.session.user.id);
       return result;
     }),
+  /** Start editing a document. Returns its complete saved state. */
+  open: editProcedure.mutation(({ ctx, input }) =>
+    openDocument(ctx, input.documentId),
+  ),
+  /** Fetch the edits a tab is missing, for example after a reconnect. */
+  sync: editProcedure
+    .input(
+      z.object({
+        revision: z.number().int().min(-1),
+        vector: bytes.optional(),
+      }),
+    )
+    .query(({ ctx, input: { documentId, revision, vector } }) =>
+      syncDocument(ctx, documentId, { revision, vector }),
+    ),
 } satisfies TRPCRouterRecord;

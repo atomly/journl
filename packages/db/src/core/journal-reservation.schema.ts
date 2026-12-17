@@ -1,0 +1,27 @@
+import { pgTable, primaryKey } from "drizzle-orm/pg-core";
+import { user } from "../auth/user.schema.ts";
+import { Document } from "./document.schema.ts";
+
+/**
+ * The document that an empty journal date will use once something is written.
+ *
+ * Two tabs can open the same empty date, and both need one document to edit.
+ * Creating a JournalEntry that early would list dates with no writing in them.
+ * The first commit turns the reservation into a JournalEntry.
+ */
+export const JournalReservation = pgTable(
+  "journal_reservation",
+  (t) => ({
+    date: t.date({ mode: "string" }).notNull(),
+    document_id: t
+      .uuid()
+      .notNull()
+      .unique()
+      .references(() => Document.id, { onDelete: "cascade" }),
+    user_id: t
+      .text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  }),
+  (t) => [primaryKey({ columns: [t.user_id, t.date] })],
+).enableRLS();

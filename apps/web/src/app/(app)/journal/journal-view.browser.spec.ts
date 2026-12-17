@@ -1,4 +1,4 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -25,10 +25,9 @@ test("Journal keeps the shimmer until the session opens with editable content", 
   });
   let reads = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.includes("journalCollaboration.sync"))
-      reads++;
+    if (new URL(request.url()).pathname.includes("document.sync")) reads++;
   });
-  const pattern = "**/api/trpc/*journalCollaboration.open*";
+  const pattern = "**/api/trpc/*journal.open*";
   await page.route(pattern, async (route) => {
     await waiting;
     await route.continue();
@@ -54,9 +53,8 @@ test("Journal keeps the shimmer until the session opens with editable content", 
 test("Entries shows saved writing without a second shimmer while sessions open", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  const pattern = "**/api/trpc/*journalCollaboration.open*";
+  const errors = await observePageErrors(page);
+  const pattern = "**/api/trpc/*journal.open*";
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;

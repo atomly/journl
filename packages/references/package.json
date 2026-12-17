@@ -13,18 +13,18 @@
     "test:unit": "vitest run --maxWorkers=4"
   },
   "peerDependencies": {
-    "@types/react": "~19.3.0",
-    "react": "~19.3.0"
+    "@types/react": "catalog:",
+    "react": "catalog:"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
-    "@types/react": "~19.3.0",
-    "react": "~19.3.0",
-    "typescript": "~7.0.2",
-    "vitest": "^5.1.0"
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
-    "lucide-react": "~1.55.0"
+    "lucide-react": "catalog:"
   },
   "files": [
     "src",

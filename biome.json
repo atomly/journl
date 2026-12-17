@@ -13,6 +13,7 @@
     "includes": [
       "**/*",
       "!**/dist",
+      "!**/storybook-static",
       "!**/node_modules",
       "!**/.next",
       "!**/.turbo",

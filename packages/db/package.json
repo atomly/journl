@@ -23,21 +23,21 @@
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
-    "@t3-oss/env-nextjs": "~0.13.11",
-    "drizzle-orm": "~0.45.4",
+    "@t3-oss/env-nextjs": "catalog:",
+    "drizzle-orm": "catalog:",
     "drizzle-zod": "~0.8.3",
     "pg": "^8.23.1",
-    "postgres": "~3.4.9",
-    "zod": "~4.6.6"
+    "postgres": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
-    "@types/node": "~26.6.5",
+    "@types/node": "catalog:",
     "@types/pg": "^8.20.0",
-    "dotenv-cli": "~11.0.0",
-    "drizzle-kit": "~0.31.11",
-    "stripe": "~22.6.2",
-    "typescript": "~7.0.2",
-    "vitest": "^5.1.0"
+    "dotenv-cli": "catalog:",
+    "drizzle-kit": "catalog:",
+    "stripe": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

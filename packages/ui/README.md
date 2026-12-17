@@ -70,7 +70,10 @@ Stories tagged `forced-colors` run only with Windows high-contrast colors.
 Install Chromium with `mise exec -- pnpm exec playwright install --with-deps chromium`
 when needed.
 
-Storybook needs the TypeScript 6 compiler API for Controls and Docs, so
-`typescript` points to TypeScript 6 and `@typescript/native` is TypeScript 7,
-which runs `tsc`. Storybook is the 11.0 prerelease because the official
-project-level Storybook skills need version 11.
+`typescript` is TypeScript 7, as in every workspace. Storybook docgen, which
+fills Controls and Docs, still needs the TypeScript 6 compiler API, so
+`.storybook/main.ts` points it at `@typescript/typescript6` with
+`typescript.docgenSpecifier`. Remove that once TypeScript 7.1 is stable.
+
+`build:storybook` writes a static Storybook to `storybook-static`. The Storybook
+workflow publishes both Storybooks to GitHub Pages from `main`.

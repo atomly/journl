@@ -1,4 +1,4 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -53,8 +53,7 @@ test("Journal keeps the shimmer until the session opens with editable content", 
 test("Entries shows saved writing without a second shimmer while sessions open", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = await observePageErrors(page);
   const pattern = "**/api/trpc/*journal.open*";
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {

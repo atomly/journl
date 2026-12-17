@@ -68,13 +68,8 @@ runs:
         trap 'sudo rm -f "$config"' EXIT
         {
           echo 'Dir::Etc::sourceparts "-";'
-          # Drop a stalled download and retry it instead of waiting on it.
-          echo 'Acquire::Retries "3";'
-          echo 'Acquire::http::Timeout "30";'
-          echo 'Acquire::https::Timeout "30";'
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
             echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";'
           fi
         } | sudo tee "$config" >/dev/null
-        # Slow mirrors have needed more than 6 minutes for a successful install.
-        timeout 12m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"
+        timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"

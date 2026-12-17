@@ -48,14 +48,11 @@ export type SessionWrite = {
   resumes?: Uint8Array;
 };
 
-/** Everything needed to restore unsaved edits after a reload. */
-export type SessionDraft = {
+/** A saved revision of the document, without unsaved edits. */
+export type SessionSnapshot = {
   revision: number;
+  /** Yjs state of the document at `revision`. */
   snapshot: Uint8Array;
-  /** Sent to the server, but not confirmed. */
-  pending?: SessionWrite;
-  /** Typed after `pending` was sent. */
-  buffered?: { base: number; update: Uint8Array; resumes?: Uint8Array };
 };
 
 type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
@@ -89,23 +86,23 @@ const NAVIGATION_GRACE_MS = 2000;
  * step 2 is only needed after a gap, a reconnect, or a tab wake-up. After any of
  * those the editor is locked until it has caught up.
  *
- * The caller supplies the transport and the draft storage for one document.
+ * The caller supplies the transport for one document. Unsaved edits live only
+ * in this session, so closing it drops them.
  *
- * @param options.draft - Unsaved edits to restore.
+ * @param options.initial - Saved state to show until the first read confirms
+ *   it, such as a copy kept from an earlier session.
  * @param options.commit - Save a batch. Set `appliedAsSent` on the result only
  *   if the saved document is exactly `base` plus this update.
  * @param options.catchUp - Read what is missing after `revision`.
  * @param options.subscribe - Listen for changes saved by any writer.
  * @param options.classifyError - Decide whether a failure is worth retrying.
- * @param options.saveDraft - Store unsaved edits. Called with undefined when
- *   everything is saved.
  * @param options.onRevision - The local document reached a newer saved revision.
  * @param options.onBusy - Whether unsaved edits exist.
  * @param options.onDocument - The document is loaded and can be shown.
  * @param options.onError - Retries stopped because of this error.
  */
 export function openCollaborationSession(options: {
-  draft?: SessionDraft;
+  initial?: SessionSnapshot;
   commit(
     write: SessionWrite,
   ): Promise<{ revision: number; appliedAsSent?: boolean }>;
@@ -115,27 +112,26 @@ export function openCollaborationSession(options: {
   }): Promise<SessionUpdate>;
   subscribe(events: SessionEvents): () => void;
   classifyError?(error: unknown): "retry" | "blocked" | "reload";
-  saveDraft?(draft: SessionDraft | undefined): void;
   onRevision?(next: number, previous: number): void;
   onStatus?(status: SessionStatus): void;
   onBusy?(busy: boolean): void;
   onDocument?(doc: SharedDocument): void;
   onError?(error: unknown): void;
 }) {
-  const { draft } = options;
+  const { initial } = options;
   const doc = createCollaborativeDocument(
-    draft ? { update: draft.snapshot } : undefined,
+    initial ? { update: initial.snapshot } : undefined,
   );
 
   // Local edits move through two places: `buffered`, then `inflight`.
   /** Edits typed since the last batch was sent. */
-  let buffered = draft?.buffered ? [draft.buffered.update] : [];
+  let buffered: Uint8Array[] = [];
   /** Saved revision that the oldest buffered edit was typed on. */
-  let base = draft?.buffered?.base ?? draft?.revision ?? -1;
+  let base = initial?.revision ?? -1;
   /** Batch sent to the server and not confirmed yet. */
-  let inflight = draft?.pending;
+  let inflight: SessionWrite | undefined;
   /** Saved edits that `buffered` repeats. */
-  let resumes = draft?.buffered?.resumes;
+  let resumes: Uint8Array | undefined;
   /**
    * A saved batch whose surrounding revisions are still missing here. Typing
    * that follows must be sent with it, because it builds on that text.
@@ -144,7 +140,7 @@ export function openCollaborationSession(options: {
 
   // Saved revisions, from what is known to what is applied.
   /** Latest revision merged into the local document. */
-  let revision = draft?.revision ?? -1;
+  let revision = initial?.revision ?? -1;
   /** Latest revision that new typing can be based on. Includes our own receipts. */
   let localRevision = revision;
   /** Highest revision announced by the stream but not applied. */
@@ -193,26 +189,6 @@ export function openCollaborationSession(options: {
     if (!flight && buffered.length) scheduleWrite();
   }
 
-  function saveDraft() {
-    if (disposed) return;
-    options.saveDraft?.(
-      !hasUnsavedEdits()
-        ? undefined
-        : {
-            buffered: buffered.length
-              ? {
-                  base,
-                  resumes,
-                  update: mergeCollaborationUpdates(buffered),
-                }
-              : undefined,
-            pending: inflight,
-            revision,
-            snapshot: doc.snapshot(),
-          },
-    );
-  }
-
   /** Record that the local document now includes a saved revision. */
   function acceptRevision(next: number) {
     // Initial loads and reconnects can span old edits. During a write the
@@ -227,7 +203,7 @@ export function openCollaborationSession(options: {
 
   /** Whether saved changes can be applied without disturbing unsaved edits. */
   function canMerge(guardedRevision: number | undefined) {
-    // Keep the draft intact until the server checks local edits against a rewrite.
+    // Keep local edits intact until the server checks them against a rewrite.
     return (
       !hasUnsavedEdits() ||
       (guardedRevision !== undefined && guardedRevision <= revision)
@@ -261,7 +237,6 @@ export function openCollaborationSession(options: {
         };
         buffered = [];
         resumes = undefined;
-        saveDraft();
       }
       let caughtUp = false;
       if (inflight) {
@@ -293,7 +268,6 @@ export function openCollaborationSession(options: {
           } else unmerged = sent.update;
         }
         inflight = undefined;
-        saveDraft();
       }
       if (disposed) return;
       if (
@@ -319,7 +293,6 @@ export function openCollaborationSession(options: {
       if (result.revision >= revision) {
         if (result.update) doc.applyUpdate(result.update);
         acceptRevision(result.revision);
-        saveDraft();
       }
       if (checkGeneration !== syncGeneration || document.hidden) return;
       lastChecked = Date.now();
@@ -362,7 +335,6 @@ export function openCollaborationSession(options: {
           options.onError?.(error);
         }
         if (revision >= 0) options.onDocument?.(doc);
-        saveDraft();
       })
       .finally(() => {
         flight = undefined;
@@ -395,14 +367,12 @@ export function openCollaborationSession(options: {
     }
     buffered.push(update);
     options.onBusy?.(true);
-    saveDraft();
     if (!flight && first) scheduleWrite();
   });
   const resumed = () => {
     if (document.hidden) {
       if (visibleSinceSync) syncGeneration++;
       visibleSinceSync = false;
-      saveDraft();
     } else if (
       !visibleSinceSync ||
       waitingForSync ||
@@ -416,12 +386,10 @@ export function openCollaborationSession(options: {
     waitingForSync = true;
     options.onStatus?.("offline");
     syncGeneration++;
-    saveDraft();
   };
   const beforeUnload = (event: BeforeUnloadEvent) => {
     navigationStarted = Date.now();
     if (!hasUnsavedEdits()) return;
-    saveDraft();
     event.preventDefault();
   };
   unsubscribeEvents = options.subscribe({
@@ -450,7 +418,6 @@ export function openCollaborationSession(options: {
         try {
           doc.applyUpdate(update);
           acceptRevision(next);
-          saveDraft();
           lastChecked = Date.now();
           return;
         } catch {
@@ -468,7 +435,6 @@ export function openCollaborationSession(options: {
   const pageHide = () => {
     pageLeaving = true;
     clearTimeout(syncTimeoutId);
-    saveDraft();
   };
   const pageShow = () => {
     if (!pageLeaving) return;
@@ -482,10 +448,9 @@ export function openCollaborationSession(options: {
   options.onBusy?.(hasUnsavedEdits());
   sync();
   return {
-    /** Stop the session. Unsaved edits stay in the stored draft. */
+    /** Stop the session. Unsaved edits are dropped. */
     close() {
       if (disposed) return;
-      saveDraft();
       disposed = true;
       clearTimeout(syncTimeoutId);
       unsubscribe();

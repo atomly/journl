@@ -5,7 +5,6 @@ import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
 import {
   openCollaborationSession,
-  type SessionDraft,
   type SessionEvents,
   type SessionWrite,
 } from "./session";
@@ -261,14 +260,13 @@ test("a revision gap causes one read even when the server is behind, and disconn
   }
 });
 
-test("a peer deletion cannot erase pending text from a rejected draft", async () => {
+test("a peer deletion cannot erase unsaved text after a rejected write", async () => {
   const server = createCollaborativeDocument({
     blocks: ["first", "second"].map((id) =>
       parseBlock({ content: id, id, type: "paragraph" }),
     ),
   });
   let events!: SessionEvents;
-  let draft: SessionDraft | undefined;
   const session = openCollaborationSession({
     async catchUp() {
       return { revision: 0, update: server.snapshot() };
@@ -276,9 +274,6 @@ test("a peer deletion cannot erase pending text from a rejected draft", async ()
     classifyError: () => "blocked",
     async commit() {
       throw new Error("Block deleted");
-    },
-    saveDraft(value) {
-      draft = value;
     },
     subscribe(listener) {
       events = listener;
@@ -298,17 +293,10 @@ test("a peer deletion cannot erase pending text from a rejected draft", async ()
     if (!update) throw new Error("Missing deletion");
     events.revision({ guardedRevision: 1, revision: 1, update });
     await session.flush();
-    session.close();
-    if (!draft?.pending) throw new Error("Missing pending write");
-    const recovered = createCollaborativeDocument({ update: draft.snapshot });
-    try {
-      expect(recovered.blocks()[0]).toMatchObject({
-        content: [{ text: "Unsaved text" }],
-        id: "first",
-      });
-    } finally {
-      recovered.destroy();
-    }
+    expect(session.document.blocks()[0]).toMatchObject({
+      content: [{ text: "Unsaved text" }],
+      id: "first",
+    });
   } finally {
     session.close();
     server.destroy();

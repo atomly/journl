@@ -51,7 +51,6 @@ export class EditorWrites {
   private entries = new Map<string, WriteStatus>();
   private listeners = new Set<() => void>();
   private snapshot: WriteStatus[] = [];
-  constructor(readonly owner: string) {}
   getSnapshot = () => this.snapshot;
   hasFailedWrite = () => Boolean(failedWrite(this.snapshot));
   subscribe = (listener: () => void) => {
@@ -138,7 +137,7 @@ export function EditorOwnerProvider({
 }) {
   const owners = useContext(Root);
   const writes = useMemo(
-    () => owners?.get(owner) ?? new EditorWrites(owner),
+    () => owners?.get(owner) ?? new EditorWrites(),
     [owners, owner],
   );
   useEffect(() => {

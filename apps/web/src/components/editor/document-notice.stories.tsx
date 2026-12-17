@@ -42,7 +42,7 @@ export const ChangedTooMuch = meta.story({
   args: {
     canDiscard: true,
     issue:
-      "This document changed too much while you were away. Your draft is still available.",
+      "This document changed too much while you were away. Your unsaved edits are still in the editor.",
     status: "conflict",
   },
   play: async ({ args, canvasElement, userEvent }) => {
@@ -84,10 +84,6 @@ export const NoLongerAvailable = meta.story({
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(page.queryByRole("button", { name: /Discard/ })).toBeNull();
   },
-});
-
-export const StorageUnavailable = meta.story({
-  args: { issue: "Keep this tab open until your edits save." },
 });
 
 export const Editing = meta.story({

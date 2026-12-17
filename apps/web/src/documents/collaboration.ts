@@ -150,7 +150,7 @@ export async function syncDocument(
   const { state, ...cursor } = saved;
   if (since.revision > cursor.revision)
     throw conflict(
-      "The saved version is older than this tab. Keep a copy of your draft.",
+      "The saved version is older than this tab. Copy your unsaved edits before you reload.",
     );
   if (since.revision === cursor.revision) return { ...cursor, update: null };
   if (!since.vector) return { ...cursor, update: state };
@@ -285,7 +285,7 @@ export async function commitDocument(
  *
  * @throws CONFLICT when the write is too old to merge with newer edits, and
  *   BAD_REQUEST when it is not a valid update. Nothing has been saved in either
- *   case, so the writer keeps a draft.
+ *   case, so the writer still has its unsaved edits.
  */
 async function mergeWrite(
   tx: TRPCContext["db"],
@@ -309,10 +309,10 @@ async function mergeWrite(
       ? new TRPCError({
           code: "BAD_REQUEST",
           message:
-            "This edit could not be merged. Your draft is still available.",
+            "This edit could not be merged. Your unsaved edits are still in the editor.",
         })
       : conflict(
-          "This document changed too much while you were away. Your draft is still available.",
+          "This document changed too much while you were away. Your unsaved edits are still in the editor.",
         );
   }
   // A new document starts with a paragraph that only exists in the shared

@@ -6,7 +6,7 @@ const first = { title: "First", updated_at: "v1" };
 const second = { title: "Second", updated_at: "v2" };
 
 test("Back navigation uses the acknowledged title until a newer page arrives", async () => {
-  const writes = new EditorWrites("owner");
+  const writes = new EditorWrites();
   const title = new PageTitleWrite(
     first,
     async () => second,

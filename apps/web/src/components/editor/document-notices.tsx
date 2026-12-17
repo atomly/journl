@@ -61,7 +61,7 @@ function Notice({
 
 type DocumentNoticeProps = {
   status: SessionStatus;
-  /** Why editing stopped, or a warning about unsaved edits. */
+  /** Why editing stopped. */
   issue?: string;
   /** Unsaved edits are stuck. Offers to discard them. */
   canDiscard?: boolean;
@@ -111,14 +111,14 @@ export function DocumentNotice({
         />
       );
     default:
-      return issue ? <Notice icon={TriangleAlertIcon} title={issue} /> : null;
+      return null;
   }
 }
 
 /**
  * Edits from several people merge on their own. This is for the exceptions,
  * such as edits too old to merge, so it asks for attention. Closing it leaves
- * a short reminder, so the draft can be read and copied first.
+ * a short reminder, so the unsaved edits can be read and copied first.
  */
 function EditingPaused({
   issue,

@@ -119,8 +119,9 @@ try {
 For short plain text outside the document, such as a title, `mergeText` from
 `@acme/better-editor/collaboration/merge-text` merges two versions the same way.
 
-Consumers own authentication, persistence, error classification and draft
-storage. Use `saveDraft` to keep unsaved edits and pass them back as `draft`.
+Consumers own authentication, persistence and error classification. Unsaved
+edits live only in the session, so `close()` drops them. To reopen a document
+instantly, pass a saved copy as `initial`; the first read confirms it.
 The stream reconnects on its own. It expects an event as soon as it opens, and
 understands the named events `heartbeat` (still alive) and `rotate` (reconnect now).
 

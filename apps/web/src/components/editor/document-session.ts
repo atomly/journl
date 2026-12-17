@@ -1,6 +1,6 @@
 import {
   openCollaborationSession,
-  type SessionDraft,
+  type SessionSnapshot,
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
@@ -35,7 +35,7 @@ type OpenedDocument = {
  * describe it here and render `view.doc`.
  */
 export type DocumentSource = {
-  /** Stable and unique per place. Also names the unsaved draft. */
+  /** Stable and unique per place. */
   id: string;
   /** Where the save indicator links to when a save needs attention. */
   href: string;
@@ -46,7 +46,7 @@ export type DocumentSource = {
 /** What the UI shows for a document. */
 export type DocumentView = {
   status: SessionStatus;
-  /** Why editing stopped, or a warning about unsaved edits. */
+  /** Why editing stopped. */
   issue?: string;
   /** The shared document to mount. Absent until it has loaded. */
   doc?: ReturnType<typeof createCollaborativeDocument>;
@@ -71,7 +71,7 @@ export type DocumentSession = ReturnType<typeof createDocumentSession>;
 type RecentDocument = {
   documentId: string;
   persisted: boolean;
-  draft: Pick<SessionDraft, "snapshot" | "revision">;
+  saved: SessionSnapshot;
 };
 
 /** Sessions and recent documents of one signed-in user, by source ID. */
@@ -94,8 +94,6 @@ export const initialDocumentView: DocumentView = {
   persisted: false,
   status: "connecting",
 };
-
-const STORAGE_WARNING = "Keep this tab open until your edits save.";
 
 const registries = new WeakMap<EditorWrites, Registry>();
 
@@ -137,45 +135,6 @@ function describeError(error: unknown) {
     : "The server could not accept this edit.";
 }
 
-/** Unsaved edits survive a reload in this tab's session storage. */
-function createDraftStorage(key: string) {
-  return {
-    /** @throws If storage is unavailable. */
-    clear: () => sessionStorage.removeItem(key),
-    read() {
-      try {
-        return sessionStorage.getItem(key);
-      } catch {
-        // The edits still live in the open session.
-        return null;
-      }
-    },
-    /** @throws If storage is unavailable or full. */
-    write(documentId: string, draft: SessionDraft) {
-      sessionStorage.setItem(
-        key,
-        JSON.stringify({ ...draft, documentId }, (_key, value) =>
-          value instanceof Uint8Array ? { bytes: encodeUpdate(value) } : value,
-        ),
-      );
-    },
-  };
-}
-
-/** @throws If the stored text is not a draft. */
-function parseDraft(raw: string): SessionDraft & { documentId: string } {
-  const draft = JSON.parse(raw, (_key, value) =>
-    typeof value?.bytes === "string" ? decodeUpdate(value.bytes) : value,
-  );
-  if (
-    typeof draft?.documentId !== "string" ||
-    !(draft.snapshot instanceof Uint8Array) ||
-    !Number.isInteger(draft.revision)
-  )
-    throw new Error("Invalid draft");
-  return draft;
-}
-
 /**
  * Get the live session for a source, starting one if needed.
  *
@@ -206,7 +165,7 @@ export function documentSession(options: {
  * Connect one source to the editor, the server and the rest of the app.
  *
  * `openCollaborationSession` merges and saves edits once the document is known.
- * This adds what surrounds it: finding the document, restoring unsaved edits,
+ * This adds what surrounds it: finding the document, reusing a recent copy,
  * reporting save status, and starting over when the source gets another document.
  */
 function createDocumentSession(
@@ -214,9 +173,6 @@ function createDocumentSession(
   onClosed: () => void,
 ) {
   const { recent } = registryFor(writes);
-  const storage = createDraftStorage(
-    `journl:document:${writes.owner}:${source.id}`,
-  );
   const listeners = new Set<Listener>();
   let view = initialDocumentView;
   let session: ReturnType<typeof openCollaborationSession> | undefined;
@@ -305,8 +261,8 @@ function createDocumentSession(
     if (snapshot.byteLength > MAX_RECENT_BYTES) return;
     recent.set(source.id, {
       documentId,
-      draft: { revision: session.revision, snapshot },
       persisted,
+      saved: { revision: session.revision, snapshot },
     });
     const [oldest] = recent.keys();
     if (recent.size > MAX_RECENT_DOCUMENTS && oldest) recent.delete(oldest);
@@ -316,14 +272,12 @@ function createDocumentSession(
     const current = ++attempt;
     const isCurrent = () => !closed && current === attempt;
 
-    const unsaved = storage.read();
-    busy = unsaved !== null;
-    const cached = busy ? undefined : recent.get(source.id);
+    const cached = recent.get(source.id);
     recent.delete(source.id);
     publish({});
     if (cached) {
       // Show it read-only now. The first read below confirms that it is current.
-      run({ documentId: cached.documentId, draft: cached.draft, isCurrent });
+      run({ documentId: cached.documentId, initial: cached.saved, isCurrent });
       publish({ doc: session?.document, persisted: cached.persisted });
       return;
     }
@@ -351,51 +305,29 @@ function createDocumentSession(
     }
     if (!isCurrent()) return;
     failedOpens = 0;
-
-    let draft: SessionDraft | undefined;
-    try {
-      if (unsaved !== null) {
-        const { documentId, ...stored } = parseDraft(unsaved);
-        if (documentId !== opened.documentId) {
-          publish({
-            issue: "The unsaved edits in this tab belong to another document.",
-            status: "conflict",
-          });
-          return;
-        }
-        draft = stored;
-      }
-      run({ documentId: opened.documentId, draft, isCurrent, opened });
-      publish({ persisted: opened.persisted ?? true });
-    } catch {
-      publish({
-        issue: "This editor could not open the unsaved edits.",
-        status: "conflict",
-      });
-    }
+    run({ documentId: opened.documentId, isCurrent, opened });
+    publish({ persisted: opened.persisted ?? true });
   }
 
   /**
    * Start merging and saving edits.
    *
-   * @param options.draft - Local state to begin with, with or without unsaved edits.
+   * @param options.initial - A recent copy to show until the first read.
    * @param options.opened - Saved state, if it was just read.
    */
   function run({
     documentId,
-    draft,
+    initial,
     isCurrent,
     opened,
   }: {
     documentId: string;
-    draft?: SessionDraft;
+    initial?: SessionSnapshot;
     isCurrent: () => boolean;
     opened?: OpenedDocument;
   }) {
     const input = { documentId, protocol: documentProtocol };
-    // A draft may save its edits before the first read, so the state opened
-    // before that would already be old.
-    let firstRead = draft ? undefined : opened;
+    let firstRead = opened;
     /** A cached document still has to check that the source shows it. */
     let verified = Boolean(opened);
 
@@ -434,7 +366,7 @@ function createDocumentSession(
           resumes: resumes && encodeUpdate(resumes),
           update: encodeUpdate(update),
         }),
-      draft,
+      initial,
       onBusy(next) {
         if (!isCurrent()) return;
         busy = next;
@@ -464,16 +396,6 @@ function createDocumentSession(
       onStatus(status) {
         if (!isCurrent() || view.status === status) return;
         publish(status === "ready" ? { issue: undefined, status } : { status });
-      },
-      saveDraft(value) {
-        try {
-          if (value) storage.write(documentId, value);
-          else storage.clear();
-        } catch {
-          if (value && isCurrent()) publish({ issue: STORAGE_WARNING });
-        }
-        if (!value && view.issue === STORAGE_WARNING && isCurrent())
-          publish({ issue: undefined });
       },
       subscribe(events) {
         connect = () =>
@@ -522,13 +444,6 @@ function createDocumentSession(
   return {
     /** Drop unsaved edits and open the saved document. */
     discard() {
-      stop();
-      try {
-        storage.clear();
-      } catch {
-        publish({ issue: "This browser could not clear the unsaved edits." });
-        return;
-      }
       restart();
     },
     /**

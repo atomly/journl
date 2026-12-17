@@ -443,7 +443,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     }
     expect(await ownerBody.innerText()).toBe(await guestBody.innerText());
 
-    await queueOfflineEdit(" keep this draft");
+    await queueOfflineEdit(" kept while offline");
     await writeToDocument(guest.request, documentId, ([block]) => {
       if (!block) throw new Error("Missing paragraph");
       return [
@@ -463,7 +463,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await expect(guestBody).toHaveText("Replaced by an agent");
     await reconnect();
     for (const body of [ownerBody, guestBody]) {
-      await expect(body).toContainText("keep this draft");
+      await expect(body).toContainText("kept while offline");
       await expect(body).toContainText("Replaced by an agent");
     }
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
@@ -657,36 +657,6 @@ test("SSE applies committed updates and reconnect catches up without polling", a
   } finally {
     await peerContext.close();
   }
-});
-
-test("switching accounts in one tab keeps an unsaved draft with its author", async ({
-  page,
-}, info) => {
-  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
-    .origin;
-  // Both accounts use the same address, so only the owner separates the drafts.
-  const path = `/journal/${2071 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
-  await signIn(page, origin);
-  await page.goto(path);
-  const editor = page.getByRole("textbox", { name: "Document editor" });
-  await expect(editor).toBeEditable();
-  const commits = "**/api/trpc/*document.commit*";
-  await page.route(commits, (route) => route.abort());
-  await editor.fill("Private draft");
-  await expect(
-    page.getByRole("status").filter({ hasText: "Offline" }),
-  ).toBeVisible();
-
-  await signIn(page, origin, browserFixture.otherEmail);
-  await page.reload();
-  await expect(editor).toBeEditable();
-  await expect(editor).toHaveText("");
-  await page.unroute(commits);
-  await signIn(page, origin);
-  await page.reload();
-  await expect(editor).toBeEditable();
-  await expect(editor).toHaveText("Private draft");
-  await expectSaved(page);
 });
 
 test("typing in a removed block survives silently, and the block can still be removed", async ({

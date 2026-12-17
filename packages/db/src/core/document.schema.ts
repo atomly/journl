@@ -25,7 +25,7 @@ export const Document = pgTable(
     uniqueIndex("document_owner_id").on(t.user_id, t.id),
     index("document_owner_activity").on(t.user_id, t.updated_at.desc(), t.id),
   ],
-);
+).enableRLS();
 
 export type Document = typeof Document.$inferSelect;
 

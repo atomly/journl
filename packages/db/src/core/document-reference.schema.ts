@@ -81,7 +81,7 @@ export const DocumentReference = pgTable(
     ),
     index("document_reference_external_index").on(t.user_id, t.target_key),
   ],
-);
+).enableRLS();
 
 export const DocumentReferenceRelations = relations(
   DocumentReference,
@@ -123,4 +123,4 @@ export const BlockSearchText = pgTable(
     ),
     uniqueIndex("block_search_text_block_unique").on(t.block_id),
   ],
-);
+).enableRLS();

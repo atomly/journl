@@ -56,7 +56,7 @@ export const Subscription = pgTable(
     index("subscription_stripe_customer_id").on(t.stripeCustomerId),
     index("subscription_stripe_subscription_id").on(t.stripeSubscriptionId),
   ],
-);
+).enableRLS();
 
 export const SubscriptionRelations = relations(Subscription, ({ one }) => ({
   user: one(user, {

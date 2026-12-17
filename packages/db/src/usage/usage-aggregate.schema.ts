@@ -40,7 +40,7 @@ export const UsageAggregate = pgTable(
     // Optimize queries by user and period
     index("usage_aggregate_user_period").on(t.user_id, t.usage_period_id),
   ],
-);
+).enableRLS();
 
 export type UsageAggregate = typeof UsageAggregate.$inferSelect;
 

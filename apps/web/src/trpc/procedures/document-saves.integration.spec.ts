@@ -891,7 +891,7 @@ test("a terminated PostgreSQL listener reports the disconnect and can be reopene
     select pg_terminate_backend(pid) as terminated
     from pg_stat_activity
     where datname = current_database()
-      and application_name = 'journl_collaboration_listener'
+      and application_name = 'journl_notifications'
   `;
   try {
     const { listenForNotifications } = await import("@acme/db/client");

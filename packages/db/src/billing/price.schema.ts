@@ -43,7 +43,7 @@ export const Price = pgTable(
       .notNull(),
   },
   (t) => [unique("price_plan_id_active").on(t.planId, t.active)],
-);
+).enableRLS();
 
 export const PriceRelations = relations(Price, ({ one }) => ({
   plan: one(Plan, {

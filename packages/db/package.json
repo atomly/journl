@@ -18,7 +18,7 @@
     "prepush": "pnpm typecheck",
     "push": "pnpm with-env drizzle-kit push",
     "studio": "pnpm with-env drizzle-kit studio",
-    "test:unit": "node --test src/postgres-connections.spec.ts",
+    "test:unit": "vitest run",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
     "with-env": "dotenv -e ../../.env --"
   },
@@ -37,6 +37,7 @@
     "dotenv-cli": "~11.0.0",
     "drizzle-kit": "~0.31.11",
     "stripe": "~22.6.2",
-    "typescript": "~7.0.2"
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.3"
   }
 }

@@ -43,7 +43,7 @@ export const ModelPricing = pgTable(
     // Optimize queries by effective date for getting current pricing
     index("model_pricing_effective_date").on(t.effective_date),
   ],
-);
+).enableRLS();
 
 export type ModelPricing = typeof ModelPricing.$inferSelect;
 

@@ -1,5 +1,5 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
 
 async function responseBody() {
   return createUIMessageStreamResponse({
@@ -52,8 +52,7 @@ test("AI Elements render messages, reasoning, tools, markdown and sources in des
   page,
   context,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = await observePageErrors(page);
   await page.route("**/api/ai/journl-agent", async (route) =>
     route.fulfill({
       body: await responseBody(),

@@ -9,7 +9,7 @@ inputs:
     required: true
 
   save-cache:
-    description: Save downloaded binaries for this browser
+    description: Save the downloaded binaries and system packages for this browser
     default: "false"
 
 runs:
@@ -23,6 +23,8 @@ runs:
       run: |
         source /etc/os-release
         echo "os=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
+        # Changes about weekly, which is when the saved packages go out of date.
+        echo "image=${ImageVersion:-none}" >> "$GITHUB_OUTPUT"
         version="$(pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright --version)"
         echo "playwright=${version#Version }" >> "$GITHUB_OUTPUT"
 
@@ -49,27 +51,27 @@ runs:
         path: ~/.cache/ms-playwright
         key: ${{ steps.cache.outputs.cache-primary-key }}
 
+    - name: Restore system packages
+      id: packages
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.cache/playwright-packages
+        key: ${{ steps.versions.outputs.os }}-${{ runner.arch }}-packages-${{ inputs.browser }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.image }}
+        restore-keys: |
+          ${{ steps.versions.outputs.os }}-${{ runner.arch }}-packages-${{ inputs.browser }}-${{ steps.versions.outputs.playwright }}-
+
     - name: Install Playwright system libraries
       shell: bash
       env:
         PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
         PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
       run: |
-        # The hosted runner's EC2 mirror can keep a connection open while
-        # delivering packages slowly enough to exhaust the setup budget.
-        mirrors=/etc/apt/apt-mirrors.txt
-        if [[ -f "$mirrors" ]]; then
-          sudo sed -Ei 's|https?://[a-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' "$mirrors"
-        fi
-        # Playwright runs apt-get update under sudo. Only use Ubuntu's package
-        # indexes while installing browser libraries, so third-party feeds
-        # on the hosted runner cannot block the test suite.
-        config=$(sudo mktemp /etc/apt/apt.conf.d/99playwright-XXXXXXXX)
-        trap 'sudo rm -f "$config"' EXIT
-        {
-          echo 'Dir::Etc::sourceparts "-";'
-          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";'
-          fi
-        } | sudo tee "$config" >/dev/null
-        timeout 5m pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install-deps "$PLAYWRIGHT_BROWSER"
+        "$GITHUB_ACTION_PATH/install-libraries.sh" \
+          "$PLAYWRIGHT_PACKAGE" "$PLAYWRIGHT_BROWSER" "$HOME/.cache/playwright-packages"
+
+    - name: Save system packages
+      if: inputs.save-cache == 'true' && steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.cache/playwright-packages
+        key: ${{ steps.packages.outputs.cache-primary-key }}

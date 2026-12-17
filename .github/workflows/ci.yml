@@ -52,7 +52,8 @@ jobs:
 
   check:
     needs: stack-policy
-    if: always()
+    # Report a broken policy job, but not a run that a newer push replaced.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Validate CI policy decision
@@ -196,7 +197,7 @@ jobs:
 
   browser:
     needs: [stack-policy, browser-shards, component-tests]
-    if: always() && needs.stack-policy.outputs.run == 'true'
+    if: ${{ !cancelled() && needs.stack-policy.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Browser acceptance outcome

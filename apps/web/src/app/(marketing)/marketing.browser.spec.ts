@@ -149,3 +149,46 @@ publicTest(
     await expect(root).not.toHaveAttribute("data-theme-reveal", "");
   },
 );
+
+publicTest("a failed sign-in shows a message", async ({ page }) => {
+  await page.route("**/api/auth/sign-in/social", (route) =>
+    route.fulfill({
+      json: { message: "Google is not responding" },
+      status: 500,
+    }),
+  );
+  await page.goto("/auth/sign-in");
+  await page
+    .getByRole("button", { name: "Continue with Google" })
+    .click({ timeout: 60_000 });
+  await expect(page.locator('[data-slot="toast"]')).toContainText(
+    "Something went wrong",
+  );
+});
+
+publicTest(
+  "a wrong password is reported once, in the form",
+  async ({ page }) => {
+    await page.route("**/api/auth/sign-in/email", (route) =>
+      route.fulfill({
+        json: { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid" },
+        status: 401,
+      }),
+    );
+    await page.goto("/auth/sign-in");
+    // Text typed before the page is interactive is cleared, so try again.
+    await expect(async () => {
+      await page
+        .getByRole("textbox", { name: "Email" })
+        .fill("a@example.invalid");
+      await page
+        .getByRole("textbox", { name: "Password" })
+        .fill("wrong password");
+      await page.getByRole("button", { exact: true, name: "Sign in" }).click();
+      await expect(
+        page.getByText("Check your email and password and try again."),
+      ).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.locator('[data-slot="toast"]')).toHaveCount(0);
+  },
+);

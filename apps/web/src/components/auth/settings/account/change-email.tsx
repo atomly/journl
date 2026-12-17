@@ -4,11 +4,11 @@ import { Card, CardContent, CardFooter } from "@acme/ui/card";
 import { Field, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import { getViewURL, validateEmailAddress } from "@better-auth-ui/core";
 import { useAuth, useChangeEmail, useSession } from "@better-auth-ui/react";
 import { useEffect } from "react";
-import { toast } from "sonner";
 import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form";
 
 export type ChangeEmailProps = {
@@ -29,7 +29,11 @@ export function ChangeEmail({ className }: ChangeEmailProps) {
   const { data: session } = useSession(authClient);
 
   const { mutateAsync: changeEmail, isPending } = useChangeEmail(authClient, {
-    onSuccess: () => toast.success(localization.settings.changeEmailSuccess),
+    onSuccess: () =>
+      toast.add({
+        description: localization.settings.changeEmailSuccess,
+        type: "success",
+      }),
   });
 
   const form = useAuthForm({

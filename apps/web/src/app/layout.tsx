@@ -1,3 +1,4 @@
+import { Toaster } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
@@ -64,6 +65,8 @@ export default function RootLayout({
           inter.variable,
         )}
       >
+        {/* Before the page, so that messages sent while it loads are not lost. */}
+        <Toaster />
         <BetterAuthProvider
           passwordSignIn={
             env.VERCEL_ENV === "preview" || env.NODE_ENV === "development"

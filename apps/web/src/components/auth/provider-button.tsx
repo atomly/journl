@@ -2,6 +2,7 @@
 
 import { Button } from "@acme/ui/button";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   type AuthSocialProvider,
@@ -20,7 +21,6 @@ import {
 } from "@better-auth-ui/react";
 import { useIsMutating } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
-import { toast } from "sonner";
 import { LastUsedBadge } from "./last-login-method/last-used-badge";
 
 export type ProviderButtonProps = {
@@ -81,7 +81,11 @@ export function ProviderButton({
       .replace(/[\s-]+/g, "");
 
     if (view === "signUp" && !inviteCode) {
-      toast.error("An invite code is required to sign up.");
+      toast.add({
+        description: "An invite code is required to sign up.",
+        priority: "high",
+        type: "error",
+      });
       return;
     }
 

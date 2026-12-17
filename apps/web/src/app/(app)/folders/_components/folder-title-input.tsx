@@ -2,9 +2,9 @@
 
 import type { Folder } from "@acme/db/schema";
 import { Input } from "@acme/ui/input";
+import { toast } from "@acme/ui/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useDebouncedCallback } from "use-debounce";
 import { updateNode } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
@@ -33,7 +33,10 @@ export function FolderTitleInput({
 
   const debouncedRenameFolder = useDebouncedCallback((newTitle: string) => {
     if (!newTitle.trim()) {
-      toast.warning("Folder name cannot be empty");
+      toast.add({
+        description: "Folder name cannot be empty",
+        type: "warning",
+      });
       return;
     }
 

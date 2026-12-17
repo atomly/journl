@@ -1,4 +1,3 @@
-import { Toaster } from "@acme/ui/toast";
 import { withAuth } from "~/app/_guards/page-guards";
 import { getUser } from "~/auth/server";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -60,7 +59,6 @@ async function AppLayout({
           </AppLayoutProvider>
         </SidebarInset>
       </AppSidebarProvider>
-      <Toaster />
     </AppProviders>
   );
 }

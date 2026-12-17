@@ -4,6 +4,7 @@ import { Card, CardContent, CardFooter } from "@acme/ui/card";
 import { Field, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import {
   fieldsWithModelValues,
@@ -14,7 +15,6 @@ import {
 import type { UsernameAuthClient } from "@better-auth-ui/core/plugins/username";
 import { useAuth, useSession, useUpdateUser } from "@better-auth-ui/react";
 import { useEffect, useMemo } from "react";
-import { toast } from "sonner";
 import {
   getAuthAdditionalFieldValidators,
   isAuthFormFieldInvalid,
@@ -38,7 +38,11 @@ export function UserProfile({ className }: UserProfileProps) {
   const { data: session } = useSession(authClient);
 
   const { mutateAsync: updateUser, isPending } = useUpdateUser(authClient, {
-    onSuccess: () => toast.success(localization.settings.profileUpdatedSuccess),
+    onSuccess: () =>
+      toast.add({
+        description: localization.settings.profileUpdatedSuccess,
+        type: "success",
+      }),
   });
 
   const profileFields = useMemo(

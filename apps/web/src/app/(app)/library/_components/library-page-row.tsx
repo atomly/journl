@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import { Input } from "@acme/ui/input";
+import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +29,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import type { LibraryPage } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
@@ -76,7 +76,11 @@ export function LibraryPageRow({
   const { mutate: duplicatePage, isPending: isDuplicating } = useMutation(
     trpc.pages.duplicate.mutationOptions({
       onError: () =>
-        toast.error("Couldn't duplicate the page. Please try again."),
+        toast.add({
+          description: "Couldn't duplicate the page. Please try again.",
+          priority: "high",
+          type: "error",
+        }),
       onSettled: () => {
         void queryClient.invalidateQueries({
           queryKey: trpc.pages.getAll.pathKey(),

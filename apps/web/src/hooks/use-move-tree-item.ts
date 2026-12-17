@@ -1,12 +1,12 @@
 "use client";
 
+import { toast } from "@acme/ui/toast";
 import {
   useIsMutating,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { toast } from "sonner";
 import { getLoadedTreeItems, moveNode } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
@@ -29,7 +29,11 @@ export function useMoveTreeItem() {
   const mutation = useMutation(
     trpc.tree.moveItem.mutationOptions({
       onError: () =>
-        toast.error("Couldn't save the item order. Please try again."),
+        toast.add({
+          description: "Couldn't save the item order. Please try again.",
+          priority: "high",
+          type: "error",
+        }),
       onMutate: async (variables) => {
         await queryClient.cancelQueries(treeFilter);
         moveNode({

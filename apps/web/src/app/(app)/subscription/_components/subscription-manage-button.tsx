@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
+import { toast } from "@acme/ui/toast";
 import type { BaseUIEvent } from "@base-ui/react/types";
 import { useMutation } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
-import { toast } from "sonner";
 import type { Subscription } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 
@@ -24,7 +24,11 @@ export const SubscriptionManageButton = ({
   const { mutate: openBillingPortal, isPending } = useMutation(
     trpc.subscription.createBillingPortal.mutationOptions({
       onError: (error) => {
-        toast.error(error.message || "Failed to open billing portal");
+        toast.add({
+          description: error.message || "Failed to open billing portal",
+          priority: "high",
+          type: "error",
+        });
       },
       onSuccess: (res) => {
         router.push(res.url);

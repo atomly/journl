@@ -1,3 +1,6 @@
+"use client";
+
+import { toast } from "@acme/ui/toast";
 import {
   authMutationKeys,
   authQueryKeys,
@@ -14,8 +17,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { toast } from "sonner";
 
+/**
+ * Show a message when an auth request fails.
+ *
+ * It only hears requests made through the nearest `QueryClientProvider`, so
+ * each layout that has its own query client needs one. Where two of them watch
+ * the same client, the message ID keeps it to one message.
+ */
 export function ErrorToaster() {
   const { localization } = useAuth();
   const queryClient = useQueryClient();
@@ -34,7 +43,12 @@ export function ErrorToaster() {
       const message = getAuthErrorMessage(error, localization);
       if (message) {
         console.error("[Better Auth UI]", error);
-        toast.error(message);
+        toast.add({
+          description: message,
+          id: `auth:${message}`,
+          priority: "high",
+          type: "error",
+        });
       }
     };
 
@@ -77,7 +91,12 @@ export function ErrorToaster() {
       );
       if (message) {
         console.error("[Better Auth UI]", error);
-        toast.error(message);
+        toast.add({
+          description: message,
+          id: `auth:${message}`,
+          priority: "high",
+          type: "error",
+        });
       }
     };
 

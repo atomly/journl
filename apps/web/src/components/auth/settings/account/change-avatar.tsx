@@ -10,12 +10,12 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { Field, FieldLabel } from "@acme/ui/field";
 import { Spinner } from "@acme/ui/spinner";
+import { toast } from "@acme/ui/toast";
 import { fileToAvatarDataUrl } from "@better-auth-ui/core";
 import { useAuth, useSession, useUpdateUser } from "@better-auth-ui/react";
 import { cn } from "cn";
 import { Trash2, Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
-import { toast } from "sonner";
 import { UserAvatar } from "~/components/auth/user/user-avatar";
 
 export type ChangeAvatarProps = {
@@ -59,12 +59,19 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
         { image },
         {
           onSuccess: () =>
-            toast.success(localization.settings.avatarChangedSuccess),
+            toast.add({
+              description: localization.settings.avatarChangedSuccess,
+              type: "success",
+            }),
         },
       );
     } catch (error) {
       console.error("[Better Auth UI] Image operation failed", error);
-      toast.error(localization.errors.imageUploadFailed);
+      toast.add({
+        description: localization.errors.imageUploadFailed,
+        priority: "high",
+        type: "error",
+      });
     }
 
     setIsUploading(false);
@@ -89,7 +96,10 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
             }
           }
 
-          toast.success(localization.settings.avatarDeletedSuccess);
+          toast.add({
+            description: localization.settings.avatarDeletedSuccess,
+            type: "success",
+          });
         },
       },
     );

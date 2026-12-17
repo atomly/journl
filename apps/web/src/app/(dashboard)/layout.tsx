@@ -1,4 +1,3 @@
-import { Toaster } from "@acme/ui/toast";
 import { getSession } from "~/auth/server";
 import { DashboardHeader } from "./_components/dashboard-header";
 import { DashboardProviders } from "./_components/dashboard-providers";
@@ -17,7 +16,6 @@ async function UserLayout({ children }: AppLayoutProps) {
           {children}
         </main>
       </div>
-      <Toaster />
     </DashboardProviders>
   );
 }

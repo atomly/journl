@@ -3,6 +3,7 @@ import {
   expect,
   focusNewPageEditor,
   insertTableOnNewPage,
+  observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
 
@@ -83,17 +84,7 @@ test("selected lists convert together, typing dismisses handles and plain copy k
 test("converting a journal entry keeps its block identity and leaves an expandable page reference", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => {
-    // WebKit can cancel Next's dev-overlay symbolication during reload.
-    // Keep application errors; this endpoint and stack belong to devtools only.
-    if (
-      error.message.includes("/__nextjs_original-stack-frames") &&
-      error.stack?.includes("next-devtools")
-    )
-      return;
-    errors.push(error.message);
-  });
+  const errors = await observePageErrors(page);
   // Both projects use the same owner/database. Conversion consumes the entry,
   // so each browser needs its own source date.
   const day = info.project.name === "desktop-chromium" ? "24" : "25";

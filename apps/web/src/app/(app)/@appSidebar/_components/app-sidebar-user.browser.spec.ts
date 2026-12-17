@@ -227,8 +227,7 @@ test("shipped account dropdown works in the collapsed desktop sidebar", async ({
     info.project.name === "mobile-webkit",
     "Mobile uses the sidebar sheet rather than the desktop rail",
   );
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = await observePageErrors(page);
   await page.goto("/journal");
   const sidebar = page.locator('[data-slot="sidebar"][data-side="left"]');
   await expect(sidebar).toBeVisible();

@@ -1,11 +1,10 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
 
 test("Explore supports keyboard selection, search, thread navigation, and responsive context", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = await observePageErrors(page);
   await page.goto("/explore");
   await expect(
     page.getByRole("heading", { name: "Pick up a thread" }),

@@ -2,6 +2,7 @@ import {
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
+  observePageErrors,
   selectEditorText,
   test,
   typeParagraphs,
@@ -68,8 +69,7 @@ test("rich conversation HTML keeps sibling blocks and only authored list nesting
 test("HTTP editing and copy work, More actions has no formatting duplicates, and block choices scroll", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = await observePageErrors(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Alpha", "Beta"]);
   await expect(

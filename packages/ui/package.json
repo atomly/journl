@@ -7,6 +7,7 @@
     "./popover": "./src/popover.tsx",
     "./use-mobile": "./src/use-mobile.ts",
     "./tooltip": "./src/tooltip.tsx",
+    "./kbd": "./src/kbd.tsx",
     "./button": "./src/button.tsx",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./select": "./src/select.tsx",

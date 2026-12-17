@@ -67,8 +67,10 @@ import {
   Italic,
   MoreHorizontal,
   Paintbrush,
+  Redo2,
   Strikethrough,
   Underline,
+  Undo2,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { copyTextToClipboard } from "~/lib/clipboard";
@@ -78,19 +80,21 @@ import { DocumentTableMenu } from "./table-menu";
 
 function EditorTool({
   label,
+  shortcut,
   children,
   active,
   onClick,
   disabled = false,
 }: {
   label: string;
+  shortcut?: string;
   children: ReactNode;
   active?: boolean;
   onClick: () => void;
   disabled?: boolean;
 }) {
   return (
-    <EditorToolbarControl label={label} disabled={disabled}>
+    <EditorToolbarControl label={label} shortcut={shortcut} disabled={disabled}>
       <Button
         aria-label={label}
         aria-pressed={active}
@@ -269,6 +273,8 @@ export function EditorToolbarItems({
       formattable:
         instance.state.selection instanceof CellSelection ||
         instance.can().setMark("bold"),
+      redo: instance.isEditable && instance.can().redo(),
+      undo: instance.isEditable && instance.can().undo(),
     };
   }, editor);
   const [colorsOpen, setColorsOpen] = useState(false);
@@ -279,20 +285,43 @@ export function EditorToolbarItems({
     editor.view.focus();
   };
   const formattable = editable && (capabilities?.formattable ?? false);
+  const history = (command: "undo" | "redo") => {
+    if (editor.isDestroyed || !editor.isEditable) return;
+    editor.commands[command]();
+    editor.view.focus();
+  };
   return (
     <>
+      {/* Touch screens have no shortcut for these, so they come first. */}
+      <EditorTool
+        label="Undo"
+        shortcut="Mod-z"
+        disabled={!editable || !capabilities?.undo}
+        onClick={() => history("undo")}
+      >
+        <Undo2 />
+      </EditorTool>
+      <EditorTool
+        label="Redo"
+        shortcut="Mod-Shift-z"
+        disabled={!editable || !capabilities?.redo}
+        onClick={() => history("redo")}
+      >
+        <Redo2 />
+      </EditorTool>
       {(
         [
-          ["bold", Bold],
-          ["italic", Italic],
-          ["underline", Underline],
-          ["strike", Strikethrough],
-          ["code", Code],
+          ["bold", Bold, "Mod-b"],
+          ["italic", Italic, "Mod-i"],
+          ["underline", Underline, "Mod-u"],
+          ["strike", Strikethrough, "Mod-Shift-s"],
+          ["code", Code, "Mod-e"],
         ] as const
-      ).map(([mark, Icon]) => (
+      ).map(([mark, Icon, shortcut]) => (
         <EditorHint
           key={mark}
           label={mark.charAt(0).toUpperCase() + mark.slice(1)}
+          shortcut={shortcut}
         >
           <MarkButton
             editor={editor}
@@ -428,6 +457,7 @@ export function EditorToolbarItems({
       </DropdownMenu>
       <EditorTool
         label="Indent"
+        shortcut="Tab"
         disabled={!editable}
         onClick={() => dispatch((state) => indentBlock(state))}
       >
@@ -435,6 +465,7 @@ export function EditorToolbarItems({
       </EditorTool>
       <EditorTool
         label="Outdent"
+        shortcut="Shift-Tab"
         disabled={!editable}
         onClick={() => dispatch((state) => indentBlock(state, true))}
       >
@@ -500,7 +531,7 @@ export function EditorToolbarItems({
         onOpenChange={onLinkOpenChange}
         inputLabel="Reference URL"
         renderTrigger={
-          <EditorHint label="Insert link or reference">
+          <EditorHint label="Insert link or reference" shortcut="Mod-k">
             <Button variant="ghost" size="icon" aria-label="Insert link">
               <AtSign />
             </Button>

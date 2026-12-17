@@ -84,14 +84,16 @@ export function BlockActions({
       {includeFormatting && (
         <>
           <EditorMenuItem
-            hint="Indent (Tab)"
+            hint="Indent"
+            shortcut="Tab"
             disabled={!editable || !capabilities.indent}
             onClick={() => execute((state) => indentBlock(state))}
           >
             Indent
           </EditorMenuItem>
           <EditorMenuItem
-            hint="Outdent (Shift+Tab)"
+            hint="Outdent"
+            shortcut="Shift-Tab"
             disabled={!editable || !capabilities.outdent}
             onClick={() => execute((state) => indentBlock(state, true))}
           >
@@ -101,7 +103,8 @@ export function BlockActions({
         </>
       )}
       <EditorMenuItem
-        hint="Duplicate (⌘/Ctrl+D)"
+        hint="Duplicate"
+        shortcut="Mod-d"
         onClick={() =>
           execute((state) =>
             duplicateSelectedBlock(state, () => createEditorId()),
@@ -110,10 +113,18 @@ export function BlockActions({
       >
         Duplicate block
       </EditorMenuItem>
-      <EditorMenuItem hint="Move up (⌘/Ctrl+Shift+↑)" onClick={() => run(-1)}>
+      <EditorMenuItem
+        hint="Move up"
+        shortcut="Mod-Shift-ArrowUp"
+        onClick={() => run(-1)}
+      >
         Move block up
       </EditorMenuItem>
-      <EditorMenuItem hint="Move down (⌘/Ctrl+Shift+↓)" onClick={() => run(1)}>
+      <EditorMenuItem
+        hint="Move down"
+        shortcut="Mod-Shift-ArrowDown"
+        onClick={() => run(1)}
+      >
         Move block down
       </EditorMenuItem>
       {includeCopyLink && (
@@ -147,7 +158,8 @@ export function BlockActions({
       )}
       <DropdownMenuSeparator />
       <EditorMenuItem
-        hint="Undo (⌘/Ctrl+Z)"
+        hint="Undo"
+        shortcut="Mod-z"
         disabled={!editable || !capabilities.undo}
         onClick={() => {
           if (editor.isDestroyed || !editor.isEditable) return;
@@ -159,7 +171,8 @@ export function BlockActions({
         Undo
       </EditorMenuItem>
       <EditorMenuItem
-        hint="Redo (⌘/Ctrl+Shift+Z)"
+        hint="Redo"
+        shortcut="Mod-Shift-z"
         disabled={!editable || !capabilities.redo}
         onClick={() => {
           if (editor.isDestroyed || !editor.isEditable) return;

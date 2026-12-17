@@ -58,7 +58,7 @@ const subscribe = createSseTransport({
 
 // Open once per document. Let the user type when onStatus reports "ready".
 const session = openCollaborationSession({
-  commit: ({ id, base, update }) => transport.commit(documentId, { id, base, update }),
+  commit: (write) => transport.commit(documentId, write),
   catchUp: ({ revision, vector }) => transport.sync(documentId, { revision, vector }),
   subscribe: (events) =>
     subscribe(documentId, {
@@ -81,6 +81,43 @@ The server needs to do three things:
   applied exactly the sent update to its stated `base`. This saves a read.
 - Report `guardedRevision`: the latest revision that older pending edits have to
   be checked against before they can be merged. Use `0` if there is none.
+
+A server that merges an older write itself, instead of refusing it, also needs
+`resumes`. It is set when a write repeats edits that were already saved, because
+the tab kept typing before it read the merge. It contains the repeated edits, so
+they can be told apart from new ones.
+
+`mergeWrite` does that merge without asking anyone, like Google Docs: both
+people's typing stays, deletions apply, and text typed into a block that someone
+else removed is kept. Storage, locking and revisions stay with the server:
+
+```ts
+import {
+  mergeWrite,
+  WriteMergeError,
+} from "@acme/better-editor/collaboration/merge-write";
+
+try {
+  const merged = await mergeWrite({
+    state: saved.state,
+    update: write.update,
+    resumes: write.resumes,
+    // Other writes were saved after the one this write started from.
+    stale: write.base < saved.revision,
+    // One of those writes moved, removed or retyped blocks.
+    structureChanged: write.base < saved.structureRevision,
+    ancestor: () => stateAt(write.base),
+  });
+  // Save merged.state. If merged.repaired, the writer must read the result.
+} catch (error) {
+  // "too-old": the start state is gone. "invalid": not a change to this document.
+  if (error instanceof WriteMergeError) refuse(error.reason);
+  else throw error;
+}
+```
+
+For short plain text outside the document, such as a title, `mergeText` from
+`@acme/better-editor/collaboration/merge-text` merges two versions the same way.
 
 Consumers own authentication, persistence, error classification and draft
 storage. Use `saveDraft` to keep unsaved edits and pass them back as `draft`.

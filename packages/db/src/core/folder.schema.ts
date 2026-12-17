@@ -30,7 +30,7 @@ export const Folder = pgTable(
       t.id.desc(),
     ),
   ],
-);
+).enableRLS();
 
 export const FolderRelations = relations(Folder, () => ({}));
 

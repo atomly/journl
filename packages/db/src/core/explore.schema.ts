@@ -40,7 +40,7 @@ export const ExploreState = pgTable(
       foreignColumns: [ExploreSnapshot.user_id, ExploreSnapshot.id],
     }),
   ],
-);
+).enableRLS();
 
 export const ExploreSnapshot = pgTable(
   "explore_snapshot",
@@ -63,7 +63,7 @@ export const ExploreSnapshot = pgTable(
       t.algorithm_version,
     ),
   ],
-);
+).enableRLS();
 
 export const ExploreCluster = pgTable(
   "explore_cluster",
@@ -74,7 +74,7 @@ export const ExploreCluster = pgTable(
     retired_at: timestamp({ mode: "string", withTimezone: true }),
   },
   (t) => [uniqueIndex("explore_cluster_owner_id").on(t.user_id, t.id)],
-);
+).enableRLS();
 
 export const ExploreClusterSnapshot = pgTable(
   "explore_cluster_snapshot",
@@ -111,7 +111,7 @@ export const ExploreClusterSnapshot = pgTable(
       t.cluster_id,
     ),
   ],
-);
+).enableRLS();
 
 export const ExploreClusterMember = pgTable(
   "explore_cluster_member",
@@ -156,7 +156,7 @@ export const ExploreClusterMember = pgTable(
       t.document_id,
     ),
   ],
-);
+).enableRLS();
 
 export const ExploreClusterSource = pgTable(
   "explore_cluster_source",
@@ -179,7 +179,7 @@ export const ExploreClusterSource = pgTable(
       ],
     }).onDelete("cascade"),
   ],
-);
+).enableRLS();
 
 export const ExploreClusterLineage = pgTable(
   "explore_cluster_lineage",
@@ -213,11 +213,11 @@ export const ExploreClusterLineage = pgTable(
       foreignColumns: [ExploreCluster.user_id, ExploreCluster.id],
     }).onDelete("cascade"),
   ],
-);
+).enableRLS();
 
 export const ExploreRefreshOutbox = pgTable("explore_refresh_outbox", {
   user_id: owner().primaryKey(),
   revision: integer().notNull(),
   requested_at: time(),
   dispatched_at: timestamp({ mode: "string", withTimezone: true }),
-});
+}).enableRLS();

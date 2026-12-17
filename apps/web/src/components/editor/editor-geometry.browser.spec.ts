@@ -194,45 +194,61 @@ test("mobile toolbar does not move the editor heading during initialization", as
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar layout");
+  // Record the heading on every change, from the loading skeleton to the toolbar.
   await page.addInitScript(() => {
-    const samples: { top: number; ready: boolean }[] = [];
-    Object.assign(window, { editorLoadingSamples: samples });
-    // Observe real mount/hydration changes without removing or replacing controls.
-    const observer = new MutationObserver(() => {
-      const shell = document.querySelector(".journl-document-editor");
-      const heading = shell?.querySelector("[data-editor-heading]");
-      if (!shell || !heading || samples.length >= 100) return;
-      const ready = Boolean(shell.querySelector('[role="toolbar"]'));
-      const top =
-        heading.getBoundingClientRect().top - shell.getBoundingClientRect().top;
-      if (
-        !samples.some((sample) => sample.ready === ready && sample.top === top)
-      )
-        samples.push({ ready, top });
-      if (ready) observer.disconnect();
-    });
-    observer.observe(document, { childList: true, subtree: true });
+    const samples: { loading: boolean; top: number }[] = [];
+    Object.assign(window, { headingSamples: samples });
+    new MutationObserver(() => {
+      const heading = document.querySelector("[data-editor-heading]");
+      if (!heading) return;
+      const loading = !heading.closest(".journl-document-editor");
+      const { top } = heading.getBoundingClientRect();
+      const last = samples.at(-1);
+      if (last?.loading !== loading || last.top !== top)
+        samples.push({ loading, top });
+    }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto(`/pages/${fixtureId(980)}`);
+  const samples = () =>
+    page.evaluate(
+      () =>
+        (
+          window as typeof window & {
+            headingSamples: { loading: boolean; top: number }[];
+          }
+        ).headingSamples,
+    );
+  // Hold the document back so the loading skeleton is always on screen first.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/trpc/*pageCollaboration.enable*", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  let loadingTop: number | undefined;
+  try {
+    const opening = page.waitForRequest(
+      "**/api/trpc/*pageCollaboration.enable*",
+    );
+    await page.goto(`/pages/${fixtureId(980)}`);
+    await opening;
+    await expect(page.locator("[data-editor-skeleton-body]")).toBeVisible();
+    loadingTop = (await page.locator("[data-editor-heading]").boundingBox())?.y;
+  } finally {
+    release();
+  }
+  expect(loadingTop).toBeDefined();
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeVisible();
-  const samples = await page.evaluate(
-    () =>
-      (
-        window as typeof window & {
-          editorLoadingSamples: { top: number; ready: boolean }[];
-        }
-      ).editorLoadingSamples,
-  );
-  // Require both phases so a missed initialization cannot silently pass.
-  expect(samples.some((sample) => !sample.ready)).toBe(true);
-  expect(samples.some((sample) => sample.ready)).toBe(true);
-  const positions = samples.map((sample) => sample.top);
-  expect(
-    Math.max(...positions) - Math.min(...positions),
-    JSON.stringify(samples),
-  ).toBeLessThan(1);
+  const mounted = (await samples()).filter((sample) => !sample.loading);
+  expect(mounted.length).toBeGreaterThan(0);
+  for (const { top } of mounted)
+    expect(
+      Math.abs(top - Number(loadingTop)),
+      JSON.stringify(mounted),
+    ).toBeLessThan(1);
   await page
     .locator(".better-editor-tiptap > [data-block-id]")
     .last()

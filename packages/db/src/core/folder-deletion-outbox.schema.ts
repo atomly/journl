@@ -29,4 +29,4 @@ export const FolderDeletionOutbox = pgTable(
     dispatched_at: timestamp({ mode: "string", withTimezone: true }),
   },
   (t) => [index("folder_deletion_outbox_owner_idx").on(t.user_id)],
-);
+).enableRLS();

@@ -9,7 +9,7 @@ export const organization = pgTable("organization", {
   logo: varchar("logo", { length: TEXT_LIMITS.URL }),
   createdAt: timestamp("created_at").notNull(),
   metadata: varchar("metadata", { length: TEXT_LIMITS.URL }),
-});
+}).enableRLS();
 
 export const member = pgTable("member", {
   id: text("id").primaryKey(),
@@ -23,7 +23,7 @@ export const member = pgTable("member", {
     .default("member")
     .notNull(),
   createdAt: timestamp("created_at").notNull(),
-});
+}).enableRLS();
 
 export const invitation = pgTable("invitation", {
   id: text("id").primaryKey(),
@@ -42,4 +42,4 @@ export const invitation = pgTable("invitation", {
   // A SQL default lets schema push backfill existing invitations when adding
   // this required column, without dropping rows or assuming an empty table.
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}).enableRLS();

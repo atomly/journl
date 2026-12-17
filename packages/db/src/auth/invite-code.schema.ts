@@ -29,6 +29,6 @@ export const inviteCode = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [unique("invite_code_code_unique").on(table.code)],
-);
+).enableRLS();
 
 export type InviteCode = typeof inviteCode.$inferSelect;

@@ -14,7 +14,7 @@ import { cn } from "cn";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { revealTheme } from "~/components/theme/reveal-theme";
-import { themePlugin } from "~/lib/auth/theme-plugin";
+import { themePluginBase } from "~/lib/auth/theme-plugin-base";
 import { SystemThemePreview } from "./system-theme-preview";
 
 export type AppearanceProps = {
@@ -31,11 +31,14 @@ export type AppearanceProps = {
  * @returns A JSX element containing the theme selector card.
  */
 export function Appearance({ className }: AppearanceProps) {
-  const { useTheme, localization } = useAuthPlugin(themePlugin);
+  const { useTheme, localization } = useAuthPlugin(themePluginBase);
   const { theme, setTheme, themes = [] } = useTheme();
 
   const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+  const selectedTheme = isMounted ? theme : "";
 
   return (
     <div>
@@ -47,7 +50,7 @@ export function Appearance({ className }: AppearanceProps) {
             <FieldLabel>{localization.theme}</FieldLabel>
 
             <RadioGroup
-              value={isMounted ? theme : ""}
+              {...(selectedTheme !== undefined && { value: selectedTheme })}
               onValueChange={(value) => {
                 const radio = document.getElementById(value);
                 revealTheme(

@@ -26,7 +26,9 @@ export function SignOut({ className }: SignOutProps) {
       });
     },
     // Home may have been prefetched while the session was still active.
-    onSuccess: () => window.location.replace("/"),
+    onSuccess: () => {
+      window.location.replace("/");
+    },
   });
 
   const hasSignedOut = useRef(false);
@@ -38,5 +40,5 @@ export function SignOut({ className }: SignOutProps) {
     signOut();
   }, [signOut]);
 
-  return <Spinner className={cn("mx-auto my-auto", className)} />;
+  return <Spinner className={cn("m-auto", className)} />;
 }

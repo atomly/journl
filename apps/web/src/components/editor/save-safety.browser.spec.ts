@@ -1,5 +1,22 @@
+import type { Locator } from "@playwright/test";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
+
+/**
+ * Scroll down the journal until a row leaves the page.
+ *
+ * The journal shows two rows before it measures the rest, so for a moment it is
+ * too short to scroll this far, and the browser stops early. Scroll again until
+ * the row is gone.
+ */
+async function scrollUntilUnmounted(scroller: Locator, row: Locator) {
+  await expect(async () => {
+    await scroller.evaluate((element) => {
+      element.scrollTop = 3500;
+    });
+    await expect(row).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ intervals: [100], timeout: 15_000 });
+}
 
 test.describe("document editor", () => {
   const editorSelector = ".better-editor-tiptap";
@@ -210,10 +227,7 @@ test.describe("document editor", () => {
     await expect(page.locator("[data-save-status]")).toContainText(
       "Collaboration paused",
     );
-    await scroller.evaluate((element) => {
-      element.scrollTop = 3500;
-    });
-    await expect(today).toHaveCount(0);
+    await scrollUntilUnmounted(scroller, today);
     await expect(
       page
         .locator("header [data-save-status]")
@@ -455,10 +469,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
   const rowHeight = await today.evaluate(
     (row) => row.getBoundingClientRect().height,
   );
-  await scroller.evaluate((element) => {
-    element.scrollTop = 3500;
-  });
-  await expect(today).toHaveCount(0);
+  await scrollUntilUnmounted(scroller, today);
 
   const peer = await context.newPage();
   try {

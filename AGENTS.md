@@ -1,4 +1,4 @@
-Read [README.md](README.md) for setup and commands.
+Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRIBUTING.md) for scope, validation and pull requests.
 
 - Use mise and the pinned pnpm version. Use `virtualStoreType: project` with pnpm’s shared content store. Do not interpolate YAML enum values or relocate dependencies outside the checkout. Clear generated Next caches after layout changes.
 - Declare dependencies and peers in package manifests. Use explicit missing peer declarations instead of `addMissingPeerTypes` or `.pnpmfile.cjs`, hoisting exceptions, vendor patches, or readers of pnpm's internal metadata.

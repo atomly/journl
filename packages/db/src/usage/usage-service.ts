@@ -5,6 +5,7 @@ import {
   findActiveSubscription,
   getFreePeriodDates,
   getPaidPeriodDates,
+  PAID_STATUSES,
   type PeriodDates,
 } from "./usage-period.ts";
 import { getPeriodUsageQuota, type UsageQuota } from "./usage-policy.ts";
@@ -36,14 +37,21 @@ export class UsageLimitError extends Error {
 /** Find the recorded period that covers a date. Paid periods win over free ones. */
 function findPeriodAtDate(db: DbInstance, userId: string, date: Date) {
   const at = date.toISOString();
-  // Cancelling right away ends a paid period before its recorded end.
+  // Cancelling right away, or never paying, ends a paid period before its
+  // recorded end.
   const endedSubscriptions = db
     .select({ id: Subscription.id })
     .from(Subscription)
     .where(
       and(
         eq(Subscription.referenceId, userId),
-        lte(Subscription.endedAt, date),
+        or(
+          lte(Subscription.endedAt, date),
+          and(
+            isNull(Subscription.endedAt),
+            notInArray(Subscription.status, PAID_STATUSES),
+          ),
+        ),
       ),
     );
   return db.query.UsagePeriod.findFirst({

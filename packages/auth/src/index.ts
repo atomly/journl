@@ -8,6 +8,11 @@ import { oAuthProxy, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { enforceInviteCodeForSignUp } from "./invite-code";
+import {
+  findCustomersToSync,
+  syncCustomerSubscriptions,
+  syncUserSubscriptions,
+} from "./stripe/subscription-sync";
 import { stripeClient } from "./stripe-client";
 import { handleStripeWebhookEvent } from "./stripe-webhooks";
 
@@ -93,13 +98,17 @@ export function initAuth(options: {
               },
             });
 
-            return plans.map((plan) => ({
-              limits: {
-                quota: plan.quota,
-              },
-              name: plan.name,
-              priceId: plan.price.id,
-            }));
+            // Stripe reports a new plan before its price. Without a price, nobody
+            // can subscribe to it yet.
+            return plans
+              .filter(({ price }) => price)
+              .map((plan) => ({
+                limits: {
+                  quota: plan.quota,
+                },
+                name: plan.name,
+                priceId: plan.price.id,
+              }));
           },
         },
       }),
@@ -137,4 +146,9 @@ export function initAuth(options: {
 export type Auth = ReturnType<typeof initAuth>;
 export type Session = Auth["$Infer"]["Session"];
 
-export { handleStripeWebhookEvent };
+export {
+  findCustomersToSync,
+  handleStripeWebhookEvent,
+  syncCustomerSubscriptions,
+  syncUserSubscriptions,
+};

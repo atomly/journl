@@ -3,7 +3,7 @@
   "extends": "//",
   "overrides": [
     {
-      "includes": ["src/invite-code.ts", "src/stripe/subscription-handler.ts"],
+      "includes": ["src/invite-code.ts"],
       "linter": {
         "rules": {
           "nursery": {

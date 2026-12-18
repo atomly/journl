@@ -22,7 +22,7 @@ const secondRenewal = new Date("2026-12-20T15:30:00.000Z");
 
 const fixture = vi.hoisted(() => ({
   db: undefined as unknown,
-  retrieve: vi.fn(),
+  list: vi.fn(),
 }));
 vi.mock("@acme/db/client", () => ({
   get db() {
@@ -32,7 +32,8 @@ vi.mock("@acme/db/client", () => ({
 vi.mock("@acme/auth/env", () => ({ env: { STRIPE_SECRET_KEY: "unused" } }));
 vi.mock("stripe", () => ({
   default: class {
-    subscriptions = { retrieve: fixture.retrieve };
+    static errors = { StripeInvalidRequestError: Error };
+    subscriptions = { list: fixture.list };
   },
 }));
 
@@ -72,7 +73,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  fixture.retrieve.mockReset();
+  fixture.list.mockReset();
   await db.delete(UsagePeriod);
   await db.delete(Subscription);
   await db.delete(Price);
@@ -113,26 +114,29 @@ async function receiveWebhook({
   status?: string;
   type?: string;
 } = {}) {
-  fixture.retrieve.mockResolvedValue({
-    cancel_at: null,
-    cancel_at_period_end: false,
-    canceled_at: null,
-    ended_at: null,
-    id: STRIPE_ID,
-    items: {
-      data: [
-        {
-          current_period_end: seconds(end),
-          current_period_start: seconds(from),
-          price: { id: price },
-        },
-      ],
+  fixture.list.mockReturnValue([
+    {
+      cancel_at: null,
+      cancel_at_period_end: false,
+      canceled_at: null,
+      ended_at: null,
+      id: STRIPE_ID,
+      items: {
+        data: [
+          {
+            current_period_end: seconds(end),
+            current_period_start: seconds(from),
+            price: { id: price, recurring: { interval: "month" } },
+          },
+        ],
+      },
+      metadata: {},
+      status: "active",
+      trial_end: null,
+      trial_start: null,
+      ...current,
     },
-    status: "active",
-    trial_end: null,
-    trial_start: null,
-    ...current,
-  });
+  ]);
   await handleStripeWebhookEvent({
     data: { object: { customer: "cus", id: STRIPE_ID } },
     type,

@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DbTransaction } from "../client.ts";
 import { Subscription } from "../schema.ts";
 
@@ -6,6 +6,16 @@ type DbInstance = typeof import("../client.ts").db | DbTransaction;
 
 const DAY = 24 * 60 * 60 * 1000;
 const FREE_PERIOD = 30 * DAY;
+
+/**
+ * Someone keeps their paid plan while Stripe retries a failed payment
+ * (`past_due`). When Stripe gives up, the status becomes `unpaid` or `canceled`.
+ */
+export const PAID_STATUSES = ["active", "trialing", "past_due"];
+
+export function hasPaidAccess({ status }: Pick<Subscription, "status">) {
+  return PAID_STATUSES.includes(status ?? "");
+}
 
 /**
  * The time that one allowance covers: from `start` up to, but not including,
@@ -89,10 +99,7 @@ export function findActiveSubscription(
     ],
     where: and(
       eq(Subscription.referenceId, userId),
-      or(
-        eq(Subscription.status, "active"),
-        eq(Subscription.status, "trialing"),
-      ),
+      inArray(Subscription.status, PAID_STATUSES),
     ),
     with: { plan: { with: { price: true } } },
   });

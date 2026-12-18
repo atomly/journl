@@ -123,7 +123,13 @@ These operations are a proposal. Do not claim that changes were applied or saved
   tools: {},
 });
 
-/** Generate a validated proposal without changing or persisting the supplied blocks. */
+/**
+ * Generate validated document operations from the supplied blocks.
+ *
+ * @param commit - Saves the operations on the server and reports the result to
+ *   the browser. Without it, the operations are streamed back as a proposal and
+ *   nothing is saved.
+ */
 export async function streamDocumentWriter({
   commit,
   request,

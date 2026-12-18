@@ -1,7 +1,7 @@
 "use client";
 import type { Page } from "@acme/db/schema";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
 import {
   updateNode,
@@ -11,6 +11,10 @@ import { useTRPC, useTRPCClient } from "~/trpc/react";
 import { useEditorWrites } from "./editor-writes";
 import { PageTitleWrite } from "./page-title-write";
 
+/**
+ * Get the title editor of a page. It outlives the page view until the title is
+ * saved, and keeps the sidebar and reference previews in step with it.
+ */
 export function usePageTitle(page: Page) {
   const writes = useEditorWrites();
   const trpc = useTRPC();
@@ -82,5 +86,6 @@ export function usePageTitle(page: Page) {
       )
     );
   });
+  useEffect(() => () => void write.flush(), [write]);
   return write;
 }

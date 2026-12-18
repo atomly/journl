@@ -6,7 +6,7 @@ const first = { title: "First", updated_at: "v1" };
 const second = { title: "Second", updated_at: "v2" };
 
 test("Back navigation uses the acknowledged title until a newer page arrives", async () => {
-  const writes = new EditorWrites("owner");
+  const writes = new EditorWrites();
   const title = new PageTitleWrite(
     first,
     async () => second,
@@ -100,4 +100,26 @@ test("a retry recognizes a committed rename when the initial response was lost",
   await title.flush();
   await title.retry();
   expect(title.getSnapshot()).toEqual({ state: "saved", title: "Second" });
+});
+
+test("a rename from another tab is shown unless a local title is waiting", async () => {
+  const changed = vi.fn();
+  const title = new PageTitleWrite(
+    first,
+    async () => second,
+    async () => first,
+    changed,
+  );
+  title.receive(first);
+  expect(changed).not.toHaveBeenCalled();
+  title.receive(second);
+  expect(title.getSnapshot()).toEqual({ state: "saved", title: "Second" });
+  expect(title.acknowledged).toEqual(second);
+  // A repeated or delayed event cannot bring back an older title.
+  title.receive(first);
+  expect(title.getSnapshot().title).toBe("Second");
+
+  title.update("Mine", 60_000);
+  title.receive({ title: "Theirs", updated_at: "v3" });
+  expect(title.getSnapshot()).toEqual({ state: "saving", title: "Mine" });
 });

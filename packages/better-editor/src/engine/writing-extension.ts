@@ -1,5 +1,5 @@
 import { Extension, InputRule, markInputRule } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { indentBlock, selectedBlock, toggleTextMark } from "./commands";
 import { blockAt, type IdFactory, splitBlock } from "./identity";
 import { changeBlockType, moveSelectedBlock, turnInto } from "./writing";
@@ -81,9 +81,7 @@ export function writingExtension(createId: IdFactory) {
       ];
     },
     addKeyboardShortcuts() {
-      const run = (
-        command: () => import("@tiptap/pm/state").Transaction | null,
-      ) => {
+      const run = (command: () => Transaction | null) => {
         if (this.editor.view.composing) return false;
         const tr = command();
         if (!tr) return false;

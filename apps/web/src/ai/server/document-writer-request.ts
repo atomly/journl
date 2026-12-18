@@ -10,14 +10,6 @@ import {
 const requestSchema = z
   .strictObject({
     blocks: z.array(zDocumentBlock),
-    collaboration: z
-      .strictObject({
-        protocol: z.number().int(),
-        revision: z.number().int().nonnegative(),
-        runId: z.uuid(),
-        sessionId: z.uuid().optional(),
-      })
-      .optional(),
     conversation: z
       .array(
         z.strictObject({
@@ -34,6 +26,18 @@ const requestSchema = z
       .optional(),
     instruction: z.string().trim().min(1).max(20_000),
     reasoningEffort: zOpenAIReasoningEffort.optional(),
+    /**
+     * Present when the server should write to the saved document itself, instead
+     * of returning a proposal for the browser to apply.
+     */
+    saveTo: z
+      .strictObject({
+        documentId: z.uuid(),
+        protocol: z.number().int(),
+        /** ID of the commit, so a repeated request cannot write twice. */
+        runId: z.uuid(),
+      })
+      .optional(),
     scope: z.enum(["document", "blocks", "inline"]),
     targetEditor: zJournlEditorId.refine((target) =>
       target.startsWith("page:")
@@ -43,13 +47,8 @@ const requestSchema = z
   })
   .refine(({ scope, blocks }) => scope !== "inline" || blocks.length === 1)
   .refine(
-    ({ blocks, collaboration, scope, targetEditor }) =>
-      !collaboration ||
-      (scope === "document" &&
-        (targetEditor.startsWith("page:")
-          ? !collaboration.sessionId
-          : Boolean(collaboration.sessionId)) &&
-        blocks.length === 0),
+    ({ blocks, saveTo, scope }) =>
+      !saveTo || (scope === "document" && blocks.length === 0),
   );
 
 export type DocumentWriterRequest = z.infer<typeof requestSchema>;

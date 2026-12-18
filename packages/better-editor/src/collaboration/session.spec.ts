@@ -3,11 +3,7 @@ import { parseBlock } from "@acme/document";
 import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
-import {
-  openCollaborationSession,
-  type SessionDraft,
-  type SessionEvents,
-} from "./session";
+import { openCollaborationSession, type SessionEvents } from "./session";
 
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
   const server = createCollaborativeDocument({
@@ -24,7 +20,6 @@ test("independent consumers converge after concurrent writes and a missed notifi
         };
       },
       async commit(write) {
-        if (write.kind !== "update") throw new Error("Unexpected command");
         server.applyUpdate(write.update);
         return { revision: ++revision };
       },
@@ -92,7 +87,6 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
       };
     },
     async commit(write) {
-      if (write.kind !== "update") throw new Error("Unexpected command");
       bases.push(write.base);
       server.applyUpdate(write.update);
       const accepted = ++revision;
@@ -167,7 +161,6 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
       };
     },
     async commit(write) {
-      if (write.kind !== "update") throw new Error("Unexpected command");
       server.applyUpdate(write.update);
       events.revision({
         guardedRevision: 0,
@@ -263,24 +256,20 @@ test("a revision gap causes one read even when the server is behind, and disconn
   }
 });
 
-test("a peer deletion cannot erase pending text from a rejected draft", async () => {
+test("a peer deletion cannot erase unsaved text after a rejected write", async () => {
   const server = createCollaborativeDocument({
     blocks: ["first", "second"].map((id) =>
       parseBlock({ content: id, id, type: "paragraph" }),
     ),
   });
   let events!: SessionEvents;
-  let draft: SessionDraft | undefined;
   const session = openCollaborationSession({
     async catchUp() {
       return { revision: 0, update: server.snapshot() };
     },
-    classifyError: () => "conflict",
+    classifyError: () => "blocked",
     async commit() {
       throw new Error("Block deleted");
-    },
-    saveDraft(value) {
-      draft = value;
     },
     subscribe(listener) {
       events = listener;
@@ -300,17 +289,10 @@ test("a peer deletion cannot erase pending text from a rejected draft", async ()
     if (!update) throw new Error("Missing deletion");
     events.revision({ guardedRevision: 1, revision: 1, update });
     await session.flush();
-    session.close();
-    if (!draft?.pending) throw new Error("Missing pending write");
-    const recovered = createCollaborativeDocument({ update: draft.snapshot });
-    try {
-      expect(recovered.blocks()[0]).toMatchObject({
-        content: [{ text: "Unsaved text" }],
-        id: "first",
-      });
-    } finally {
-      recovered.destroy();
-    }
+    expect(session.document.blocks()[0]).toMatchObject({
+      content: [{ text: "Unsaved text" }],
+      id: "first",
+    });
   } finally {
     session.close();
     server.destroy();
@@ -336,9 +318,8 @@ test.each(["commit", "catch-up"])(
           update: vector ? server.updateSince(vector) : baseline,
         };
       },
-      classifyError: () => "conflict",
+      classifyError: () => "blocked",
       async commit(write) {
-        if (write.kind !== "update") throw new Error("Unexpected command");
         if (phase === "commit" && revision === 1) type("B12");
         // The server must be able to replay this edit on the pre-rewrite document.
         const check = createCollaborativeDocument({ update: baseline });

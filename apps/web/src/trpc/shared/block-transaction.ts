@@ -6,15 +6,13 @@ import {
   Document,
   DocumentReference,
   JournalEntry,
+  JournalReservation,
   Page,
-  zInsertBlockEdge,
-  zInsertBlockNode,
 } from "@acme/db/schema";
-import { zBlockData } from "@acme/document";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "../../env";
-import { lockExploreOwner, markExploreDirty } from "../../explore/refresh";
+import { markExploreDirty } from "../../explore/refresh";
 import {
   extractReferenceOccurrences,
   getTargetKey,
@@ -22,46 +20,21 @@ import {
 } from "../../references/reference-utils";
 import type { TRPCContext } from "../trpc";
 
-export const zBlockTransactions = z.object({
-  document_id: z.uuid(),
-  expected_updated_at: z.string().nullable(),
-  transactions: z.array(
-    z.discriminatedUnion("type", [
-      z.object({
-        args: zInsertBlockEdge.pick({
-          from_id: true,
-          to_id: true,
-        }),
-        type: z.literal("edge_remove"),
-      }),
-      z.object({
-        args: zInsertBlockEdge.omit({
-          document_id: true,
-          user_id: true,
-        }),
-        type: z.literal("edge_insert"),
-      }),
-      z.object({
-        args: zInsertBlockNode
-          .omit({
-            document_id: true,
-            user_id: true,
-          })
-          .extend({
-            data: zInsertBlockNode.shape.data.refine(
-              (value) => zBlockData.safeParse(value).success,
-              "Unsupported Journl block payload",
-            ),
-          }),
-        type: z.literal("block_upsert"),
-      }),
-      z.object({
-        args: zInsertBlockNode.pick({ id: true }),
-        type: z.literal("block_remove"),
-      }),
-    ]),
-  ),
-});
+type BlockInsert = typeof BlockNode.$inferInsert;
+type EdgeInsert = typeof BlockEdge.$inferInsert;
+
+/** One change to the stored rows of a document. */
+export type BlockTransaction =
+  | { type: "edge_remove"; args: Pick<EdgeInsert, "from_id" | "to_id"> }
+  | {
+      type: "edge_insert";
+      args: Pick<EdgeInsert, "from_id" | "to_id" | "type">;
+    }
+  | {
+      type: "block_upsert";
+      args: Required<Pick<BlockInsert, "id" | "parent_id" | "data">>;
+    }
+  | { type: "block_remove"; args: { id: string } };
 
 const APP_ORIGINS = (() => {
   try {
@@ -410,68 +383,64 @@ function validateReferenceProps(value: unknown) {
 }
 
 /**
- * Saves and projects a complete final block snapshot in the caller's transaction.
- * Callers must start a transaction before invoking this helper.
+ * Give an empty journal date its entry, now that something was written.
+ * Does nothing for a document that no date has reserved.
  */
-export async function saveTransactions(
-  ctx: Pick<TRPCContext, "db" | "session">,
-  input: z.infer<typeof zBlockTransactions>,
-  options?: { collaboration?: true; documentOwner?: string },
+async function createReservedEntry(
+  tx: TRPCContext["db"],
+  document: Pick<Document, "id" | "user_id">,
 ) {
-  const actorId = ctx.session?.user?.id;
-  if (!actorId) throw new TRPCError({ code: "UNAUTHORIZED" });
-  // The collaboration writer authorizes the actor and locks the page first.
-  const userId = options?.documentOwner ?? actorId;
+  const [reservation] = await tx
+    .delete(JournalReservation)
+    .where(eq(JournalReservation.document_id, document.id))
+    .returning({ date: JournalReservation.date });
+  if (!reservation) return;
+  const [entry] = await tx
+    .insert(JournalEntry)
+    .values({
+      date: reservation.date,
+      document_id: document.id,
+      user_id: document.user_id,
+    })
+    .returning();
+  return entry;
+}
 
-  await lockExploreOwner(ctx.db, userId);
-  const [source] = await ctx.db
-    .select({ id: Document.id })
-    .from(Document)
-    .where(
-      and(eq(Document.id, input.document_id), eq(Document.user_id, userId)),
-    )
-    .for("update");
-  if (!source)
-    throw new TRPCError({ code: "NOT_FOUND", message: "Document not found" });
-
-  const [page] = await ctx.db
+/**
+ * Write block changes to a document's rows, then update everything derived from
+ * them: references, search text, Explore, and the timestamps of the page or
+ * journal entry that shows the document.
+ *
+ * The caller must run this in a transaction and must already have checked
+ * access and locked the owner and the document, in that order.
+ */
+export async function saveBlocks(
+  db: TRPCContext["db"],
+  source: Pick<Document, "id" | "user_id">,
+  transactions: readonly BlockTransaction[],
+) {
+  const userId = source.user_id;
+  const [page] = await db
     .select()
     .from(Page)
-    .where(
-      and(eq(Page.document_id, input.document_id), eq(Page.user_id, userId)),
-    );
-  if (page?.collaboration_enabled && !options?.collaboration)
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "This page now uses collaboration. Your draft has been kept.",
-    });
-  const [entry] = await ctx.db
-    .select()
-    .from(JournalEntry)
-    .where(
-      and(
-        eq(JournalEntry.document_id, input.document_id),
-        eq(JournalEntry.user_id, userId),
-      ),
-    );
-  if (
-    (page?.updated_at ?? entry?.updated_at ?? null) !==
-    input.expected_updated_at
-  ) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "This document changed elsewhere. Your draft has been kept.",
-    });
-  }
+    .where(eq(Page.document_id, source.id));
+  const [existing] = page
+    ? []
+    : await db
+        .select()
+        .from(JournalEntry)
+        .where(eq(JournalEntry.document_id, source.id));
+  const entry =
+    existing ?? (page ? undefined : await createReservedEntry(db, source));
 
-  for (const change of input.transactions) {
+  for (const change of transactions) {
     if (change.type === "edge_remove") {
-      await ctx.db
+      await db
         .delete(BlockEdge)
         .where(
           and(
             eq(BlockEdge.user_id, userId),
-            eq(BlockEdge.document_id, input.document_id),
+            eq(BlockEdge.document_id, source.id),
             eq(BlockEdge.from_id, change.args.from_id),
             eq(BlockEdge.to_id, change.args.to_id),
           ),
@@ -480,13 +449,13 @@ export async function saveTransactions(
     }
 
     if (change.type === "block_remove") {
-      const documentBlocks = await ctx.db
+      const documentBlocks = await db
         .select({ id: BlockNode.id, parent_id: BlockNode.parent_id })
         .from(BlockNode)
         .where(
           and(
             eq(BlockNode.user_id, userId),
-            eq(BlockNode.document_id, input.document_id),
+            eq(BlockNode.document_id, source.id),
           ),
         );
       const removedIds = new Set([change.args.id]);
@@ -502,22 +471,22 @@ export async function saveTransactions(
           }
         }
       }
-      await ctx.db
+      await db
         .delete(DocumentReference)
         .where(
           and(
             eq(DocumentReference.user_id, userId),
-            eq(DocumentReference.target_document_id, input.document_id),
+            eq(DocumentReference.target_document_id, source.id),
             eq(DocumentReference.target_identity, "route"),
             inArray(DocumentReference.target_block_id, [...removedIds]),
           ),
         );
-      await ctx.db
+      await db
         .delete(BlockNode)
         .where(
           and(
             eq(BlockNode.user_id, userId),
-            eq(BlockNode.document_id, input.document_id),
+            eq(BlockNode.document_id, source.id),
             eq(BlockNode.id, change.args.id),
           ),
         );
@@ -525,51 +494,51 @@ export async function saveTransactions(
     }
 
     if (change.type === "block_upsert") {
-      const [existing] = await ctx.db
+      const [existing] = await db
         .select({ id: BlockNode.id })
         .from(BlockNode)
         .where(eq(BlockNode.id, change.args.id))
         .limit(1);
       if (existing) {
-        const [owned] = await ctx.db
+        const [owned] = await db
           .select({ id: BlockNode.id })
           .from(BlockNode)
           .where(
             and(
               eq(BlockNode.id, change.args.id),
               eq(BlockNode.user_id, userId),
-              eq(BlockNode.document_id, input.document_id),
+              eq(BlockNode.document_id, source.id),
             ),
           )
           .limit(1);
         if (!owned) throw new TRPCError({ code: "FORBIDDEN" });
       }
       if (change.args.parent_id) {
-        const [parent] = await ctx.db
+        const [parent] = await db
           .select({ id: BlockNode.id })
           .from(BlockNode)
           .where(
             and(
               eq(BlockNode.id, change.args.parent_id),
               eq(BlockNode.user_id, userId),
-              eq(BlockNode.document_id, input.document_id),
+              eq(BlockNode.document_id, source.id),
             ),
           )
           .limit(1);
         if (!parent) throw new TRPCError({ code: "BAD_REQUEST" });
       }
-      const [upserted] = await ctx.db
+      const [upserted] = await db
         .insert(BlockNode)
         .values({
           ...change.args,
-          document_id: input.document_id,
+          document_id: source.id,
           user_id: userId,
         })
         .onConflictDoUpdate({
           set: change.args,
           setWhere: and(
             eq(BlockNode.user_id, userId),
-            eq(BlockNode.document_id, input.document_id),
+            eq(BlockNode.document_id, source.id),
           ),
           target: BlockNode.id,
         })
@@ -579,19 +548,19 @@ export async function saveTransactions(
     }
 
     if (change.type === "edge_insert") {
-      const endpoints = await ctx.db
+      const endpoints = await db
         .select({ id: BlockNode.id })
         .from(BlockNode)
         .where(
           and(
             inArray(BlockNode.id, [change.args.from_id, change.args.to_id]),
             eq(BlockNode.user_id, userId),
-            eq(BlockNode.document_id, input.document_id),
+            eq(BlockNode.document_id, source.id),
           ),
         );
       if (endpoints.length !== 2) throw new TRPCError({ code: "BAD_REQUEST" });
-      await ctx.db.insert(BlockEdge).values({
-        document_id: input.document_id,
+      await db.insert(BlockEdge).values({
+        document_id: source.id,
         from_id: change.args.from_id,
         to_id: change.args.to_id,
         type: change.args.type,
@@ -600,30 +569,31 @@ export async function saveTransactions(
     }
   }
 
-  const [document] = await ctx.db
+  // Versions only move forward, even if the clock does not.
+  const [document] = await db
     .update(Document)
     .set({
-      updated_at: sql`greatest(clock_timestamp(), ${Document.updated_at} + interval '1 microsecond', ${input.expected_updated_at}::timestamptz + interval '1 microsecond')`,
+      updated_at: sql`greatest(clock_timestamp(), ${Document.updated_at} + interval '1 microsecond', ${page?.updated_at ?? entry?.updated_at ?? null}::timestamptz + interval '1 microsecond')`,
     })
-    .where(
-      and(eq(Document.id, input.document_id), eq(Document.user_id, userId)),
-    )
+    .where(and(eq(Document.id, source.id), eq(Document.user_id, userId)))
     .returning({ id: Document.id, updatedAt: Document.updated_at });
   if (!document)
     throw new TRPCError({ code: "NOT_FOUND", message: "Document not found" });
 
-  const blocks = await ctx.db
+  const blocks = await db
     .select()
     .from(BlockNode)
     .where(
-      and(
-        eq(BlockNode.user_id, userId),
-        eq(BlockNode.document_id, input.document_id),
-      ),
+      and(eq(BlockNode.user_id, userId), eq(BlockNode.document_id, source.id)),
     );
-  await rebuildReferenceProjection(ctx.db, userId, input.document_id, blocks);
+  await rebuildReferenceProjection(db, userId, source.id, blocks);
+  if (entry)
+    await db
+      .update(JournalEntry)
+      .set({ updated_at: document.updatedAt })
+      .where(eq(JournalEntry.id, entry.id));
   if (page) {
-    const [saved] = await ctx.db
+    const [saved] = await db
       .update(Page)
       .set({
         updated_at: document.updatedAt,

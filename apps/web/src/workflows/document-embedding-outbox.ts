@@ -1,57 +1,75 @@
-import { and, eq, isNull, lt, lte, or, sql } from "@acme/db";
+import { and, eq, isNull, lt, or, sql } from "@acme/db";
 import { db } from "@acme/db/client";
 import { Document, DocumentEmbeddingOutbox } from "@acme/db/schema";
-import { env } from "~/env";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
+import type { TRPCContext } from "~/trpc/trpc";
 import { startDocumentEmbedding } from "./document-embedding";
 
-const ready = and(
-  lte(DocumentEmbeddingOutbox.due_at, sql`now()`),
-  or(
-    isNull(DocumentEmbeddingOutbox.dispatched_at),
-    lt(
-      DocumentEmbeddingOutbox.dispatched_at,
-      sql`now() - interval '15 minutes'`,
-    ),
-  ),
+/**
+ * No workflow is handling the row: none was started, or it stopped reporting.
+ * A healthy run reports every 30 seconds while its document is being edited.
+ */
+const unhandled = or(
+  isNull(DocumentEmbeddingOutbox.dispatched_at),
+  lt(DocumentEmbeddingOutbox.dispatched_at, sql`now() - interval '15 minutes'`),
 );
 
-export async function dispatchDocumentEmbedding(
-  documentId: string,
-  userId: string,
-) {
-  // The disposable browser service only permits provider calls with an explicit key.
-  if (env.OPENAI_API_KEY === "fixture") return;
+/**
+ * Record that a document needs new embeddings, in the transaction that changed
+ * it. Each edit also postpones the work until the document has been quiet.
+ *
+ * @returns Whether the caller should call `dispatchDocumentEmbedding` after the
+ *   transaction commits. False means a running workflow will pick up the edit.
+ */
+export async function queueDocumentEmbedding(
+  tx: TRPCContext["db"],
+  document: { id: string; updatedAt: string },
+): Promise<boolean> {
+  const pending = {
+    document_updated_at: document.updatedAt,
+    due_at: sql`now() + interval '30 seconds'`,
+  };
+  const [row] = await tx
+    .insert(DocumentEmbeddingOutbox)
+    .values({ ...pending, document_id: document.id })
+    .onConflictDoUpdate({
+      set: pending,
+      target: DocumentEmbeddingOutbox.document_id,
+    })
+    .returning({ unhandled: sql<boolean>`${unhandled}` });
+  return Boolean(row?.unhandled);
+}
+
+/**
+ * Start the embedding workflow for a queued document, unless one is running.
+ *
+ * Never throws. The writing is already saved, and the row stays queued for the
+ * next edit or the recovery job to try again.
+ */
+export async function dispatchDocumentEmbedding(documentId: string) {
   try {
     const [claimed] = await db
       .update(DocumentEmbeddingOutbox)
       .set({ dispatched_at: sql`now()` })
-      .where(and(eq(DocumentEmbeddingOutbox.document_id, documentId), ready))
-      .returning();
+      .where(
+        and(eq(DocumentEmbeddingOutbox.document_id, documentId), unhandled),
+      )
+      .returning({ documentId: DocumentEmbeddingOutbox.document_id });
     if (!claimed) return;
     try {
-      await startDocumentEmbedding({
-        documentId,
-        documentUpdatedAt: claimed.document_updated_at,
-        outbox: true,
-        userId,
-      });
+      await startDocumentEmbedding({ documentId });
     } catch (error) {
       await db
         .update(DocumentEmbeddingOutbox)
         .set({ dispatched_at: null })
-        .where(
-          and(
-            eq(DocumentEmbeddingOutbox.document_id, documentId),
-            eq(
-              DocumentEmbeddingOutbox.document_updated_at,
-              claimed.document_updated_at,
-            ),
-          ),
-        );
+        .where(eq(DocumentEmbeddingOutbox.document_id, documentId));
       throw error;
     }
-    await dispatchExploreRefresh(userId);
+    const [document] = await db
+      .select({ ownerId: Document.user_id })
+      .from(Document)
+      .where(eq(Document.id, documentId));
+    if (document) await dispatchExploreRefresh(document.ownerId);
   } catch (error) {
     console.error("Document embedding dispatch deferred to outbox recovery", {
       error,
@@ -59,18 +77,14 @@ export async function dispatchDocumentEmbedding(
   }
 }
 
+/** Restart embeddings whose workflow never started or died. Runs from cron. */
 export async function recoverDocumentEmbeddings() {
-  if (env.OPENAI_API_KEY === "fixture") return;
-  const due = await db
-    .select({
-      documentId: Document.id,
-      userId: Document.user_id,
-    })
+  const abandoned = await db
+    .select({ documentId: DocumentEmbeddingOutbox.document_id })
     .from(DocumentEmbeddingOutbox)
-    .innerJoin(Document, eq(Document.id, DocumentEmbeddingOutbox.document_id))
-    .where(ready)
+    .where(unhandled)
     .orderBy(DocumentEmbeddingOutbox.due_at)
     .limit(50);
-  for (const request of due)
-    await dispatchDocumentEmbedding(request.documentId, request.userId);
+  for (const { documentId } of abandoned)
+    await dispatchDocumentEmbedding(documentId);
 }

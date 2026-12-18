@@ -27,15 +27,14 @@ import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { model } from "~/ai/providers/openai/embedding";
+import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
-import { startDocumentEmbedding } from "~/workflows/document-embedding";
 import {
-  rebuildReferenceProjection,
-  saveTransactions,
-  zBlockTransactions,
-} from "../shared/block-transaction";
-import { editablePage } from "../shared/page-access";
+  dispatchDocumentEmbedding,
+  queueDocumentEmbedding,
+} from "~/workflows/document-embedding-outbox";
+import { rebuildReferenceProjection } from "../shared/block-transaction";
 import { protectedProcedure, usageGuard } from "../trpc";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
@@ -230,6 +229,10 @@ export const pagesRouter = {
           }
         }
         await rebuildReferenceProjection(tx, userId, document.id, copiedBlocks);
+        await queueDocumentEmbedding(tx, {
+          id: document.id,
+          updatedAt: document.updated_at,
+        });
 
         return {
           document: { id: document.id, updated_at: document.updated_at },
@@ -245,18 +248,7 @@ export const pagesRouter = {
           parent_node_id: edge.parent_node_id,
         };
       });
-      try {
-        await startDocumentEmbedding({
-          documentId: result.document.id,
-          documentUpdatedAt: result.document.updated_at,
-          userId: ctx.session.user.id,
-        });
-      } catch (error) {
-        console.error("Failed to start document embedding workflow", {
-          documentId: result.document.id,
-          error,
-        });
-      }
+      await dispatchDocumentEmbedding(result.document.id);
       await dispatchExploreRefresh(ctx.session.user.id);
       return result;
     }),
@@ -390,7 +382,10 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: editablePage(input.id, ctx.session.user.id),
+        where: and(
+          eq(Page.id, input.id),
+          eq(Page.user_id, ctx.session.user.id),
+        ),
         with: {
           block_edges: true,
           block_nodes: true,
@@ -519,49 +514,6 @@ export const pagesRouter = {
         });
       }
     }),
-  saveTransactions: protectedProcedure
-    .input(zBlockTransactions.extend({ title: z.string().max(255).optional() }))
-    .mutation(async ({ ctx, input }) => {
-      const document = await ctx.db.transaction(async (tx) => {
-        const saved = await saveTransactions({ ...ctx, db: tx }, input);
-        if (input.title !== undefined)
-          await tx
-            .update(Page)
-            .set({ title: input.title, updated_at: saved.updatedAt })
-            .where(
-              and(
-                eq(Page.document_id, input.document_id),
-                eq(Page.user_id, ctx.session.user.id),
-              ),
-            );
-        const [page] = await tx
-          .select({ title: Page.title })
-          .from(Page)
-          .where(
-            and(
-              eq(Page.document_id, input.document_id),
-              eq(Page.user_id, ctx.session.user.id),
-            ),
-          );
-        if (!page)
-          throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
-        return { ...saved, title: page.title };
-      });
-      try {
-        await startDocumentEmbedding({
-          documentId: document.id,
-          documentUpdatedAt: document.updatedAt,
-          userId: ctx.session.user.id,
-        });
-      } catch (error) {
-        console.error("Failed to start document embedding workflow", {
-          documentId: document.id,
-          error,
-        });
-      }
-      await dispatchExploreRefresh(ctx.session.user.id);
-      return document;
-    }),
   updateTitle: protectedProcedure
     .input(
       z.object({
@@ -600,6 +552,10 @@ export const pagesRouter = {
         if (!page)
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
         await markExploreDirty(tx, ctx.session.user.id);
+        await publishDocumentEvent(tx, {
+          documentId: page.document_id,
+          type: "title",
+        });
         return page;
       });
       await dispatchExploreRefresh(ctx.session.user.id);

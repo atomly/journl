@@ -18,6 +18,7 @@ import { createPostgresFixture } from "~/testing/postgres";
 import type { TRPCContext } from "../trpc";
 import { notesRouter } from "./notes";
 
+vi.mock("~/env", () => ({ env: { OPENAI_API_KEY: "unused" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   return {

@@ -31,10 +31,15 @@ flowchart TD
 ```
 
 The guard is read-only. A first-time user can ask whether they have allowance
-without creating a billing period. With no current row, the service checks for
-an active subscription, then falls back to the free plan. An unknown plan is
-a configuration error. Treating it as an exhausted quota would give the user
+without creating a billing period. The guard and the accounting workflow follow
+the same order: the active subscription's period, then any recorded period,
+then the free plan. An unknown plan is a configuration error. Treating it as an exhausted quota would give the user
 the wrong remedy.
+
+A period covers the time from its start up to, but not including, its end. Paid
+periods use Stripe's dates. Free periods last 30 days and end early when a paid
+one starts. [`usage-period.ts`](../../packages/db/src/usage/usage-period.ts)
+holds these rules, including what happens between a renewal and its webhook.
 
 The accounting path can create a period. It groups quantities by unit and
 selects the latest applicable price for that model, provider and unit at the
@@ -67,3 +72,4 @@ available when semantic results were unavailable.
 - [#169](https://github.com/atomly/journl/pull/169) moved accounting to Workflow.
 - [#172](https://github.com/atomly/journl/pull/172) centralized quota checks.
 - See the [guard](../../apps/web/src/usage/guards.ts), [accounting workflow](../../apps/web/src/workflows/model-usage.ts) and [writer route tests](../../apps/web/src/app/api/ai/document-writer/route.spec.ts).
+- [Period tests](../../apps/web/src/usage/usage-periods.integration.spec.ts) cover renewals, cancellations, and late or duplicate webhooks.

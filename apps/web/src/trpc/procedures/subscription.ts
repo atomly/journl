@@ -1,6 +1,6 @@
+import { findActiveSubscription } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
-import { getActiveSubscription } from "../shared/subscription";
 import { protectedProcedure } from "../trpc";
 
 /**
@@ -66,7 +66,10 @@ export const subscriptionRouter = {
     });
   }),
   getSubscription: protectedProcedure.query(async ({ ctx }) => {
-    const subscription = await getActiveSubscription({ ctx }).catch((error) => {
+    const subscription = await findActiveSubscription(
+      ctx.db,
+      ctx.session.user.id,
+    ).catch((error) => {
       console.error("[getSubscription] Error:", error);
       return null;
     });

@@ -12,6 +12,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "../../env";
+import { urlEnv } from "../../env.server";
 import { markExploreDirty } from "../../explore/refresh";
 import {
   extractReferenceOccurrences,
@@ -35,14 +36,6 @@ export type BlockTransaction =
       args: Required<Pick<BlockInsert, "id" | "parent_id" | "data">>;
     }
   | { type: "block_remove"; args: { id: string } };
-
-const APP_ORIGINS = (() => {
-  try {
-    return [new URL(env.PUBLIC_WEB_URL).origin];
-  } catch {
-    return [];
-  }
-})();
 
 function invalidContent() {
   return new TRPCError({
@@ -111,7 +104,6 @@ export async function rebuildReferenceProjection(
   const occurrences: (typeof DocumentReference.$inferInsert)[] = [];
   let malformedCount = 0;
   let unresolvedRouteCount = 0;
-  const trustedOrigins = APP_ORIGINS;
   const extractedBlocks = blocks.map((block) => {
     const parsedData = z.record(z.string(), z.unknown()).safeParse(block.data);
     if (!parsedData.success) throw invalidContent();
@@ -124,7 +116,7 @@ export async function rebuildReferenceProjection(
       block,
       occurrences: extractReferenceOccurrences(parsedData.data, {
         baseUrl: env.PUBLIC_WEB_URL,
-        trustedOrigins,
+        trustedOrigins: urlEnv.REFERENCE_ORIGINS,
       }),
     };
   });

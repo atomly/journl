@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
-import { getPublicWebUrl } from "~/lib/public-web-url";
+import { urlEnv } from "~/env.server";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = getPublicWebUrl().replace(/\/$/, "");
+  const baseUrl = urlEnv.SITE_URL.replace(/\/$/, "");
   const now = new Date();
 
   return [

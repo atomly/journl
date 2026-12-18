@@ -6,7 +6,7 @@ import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { useState } from "react";
 import SuperJSON from "superjson";
-import { env } from "~/env";
+import { env, getServerApiOrigin } from "~/env";
 import type { ApiRouter } from "~/trpc";
 import { createQueryClient } from "./query-client";
 
@@ -56,7 +56,7 @@ export function TRPCReactProvider(props: {
             return headers;
           },
           transformer: SuperJSON,
-          url: `${getBaseUrl()}/api/trpc`,
+          url: `${typeof window === "undefined" ? getServerApiOrigin() : window.location.origin}/api/trpc`,
         }),
       ],
     }),
@@ -70,10 +70,3 @@ export function TRPCReactProvider(props: {
     </QueryClientProvider>
   );
 }
-
-const getBaseUrl = () => {
-  if (typeof window !== "undefined") return window.location.origin;
-  if (env.VERCEL_URL) return `https://${env.VERCEL_URL}`;
-  // biome-ignore lint/style/noProcessEnv: <process.env is good here for the dev server>
-  return `http://localhost:${process.env.PORT ?? 3000}`;
-};

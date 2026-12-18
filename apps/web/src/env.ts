@@ -15,6 +15,8 @@ export const env = createEnv({
     CRON_SECRET: z.string().min(16).optional(),
     OPENAI_API_KEY: z.string(),
     OPENAI_API_URL: z.string().url().default("https://api.openai.com/v1/"),
+    /** Port of the local server, set by Next.js. */
+    PORT: z.string().optional(),
     POSTGRES_URL: z.string().url(),
     PUBLIC_WEB_URL: z.string().url(),
     WORKFLOW_LOCAL_DATA_DIR: z.string().optional(),
@@ -28,6 +30,18 @@ export const env = createEnv({
   skipValidation:
     !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });
+
+/**
+ * Where this server reaches its own API while it renders.
+ *
+ * It is a function because browser code imports this module, and reading server
+ * settings there throws. Browsers use the address of the open page instead.
+ */
+export function getServerApiOrigin(): string {
+  return env.VERCEL_URL
+    ? `https://${env.VERCEL_URL}`
+    : `http://localhost:${env.PORT ?? 3000}`;
+}
 
 export function parseAuthDevOrigins(value?: string): Array<string> {
   if (!value) {

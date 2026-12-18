@@ -4,11 +4,9 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { withoutAuth } from "~/app/_guards/page-guards";
 import { Brand } from "~/components/brand";
-import { getPublicWebUrl } from "~/lib/public-web-url";
+import { urlEnv } from "~/env.server";
 import { MarketingHeroInk } from "./marketing-hero-ink";
 import { MarketingThemeToggle } from "./marketing-theme-toggle";
-
-const publicWebUrl = getPublicWebUrl();
 
 const title = "Journl · A notebook for everyday life";
 const description =
@@ -26,7 +24,7 @@ export const metadata: Metadata = {
     "project notes",
     "recipes and references",
   ],
-  metadataBase: new URL(publicWebUrl),
+  metadataBase: new URL(urlEnv.SITE_URL),
   openGraph: {
     description,
     images: [
@@ -40,7 +38,7 @@ export const metadata: Metadata = {
     siteName: "Journl",
     title,
     type: "website",
-    url: publicWebUrl,
+    url: urlEnv.SITE_URL,
   },
   robots: {
     follow: true,

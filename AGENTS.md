@@ -14,7 +14,7 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 - Keep one BetterEditor package with explicit leaf exports and no barrels. Keep document/reference dependencies for now; do not add a second stored-content schema or speculative AI/server abstractions.
 - Preserve draft/history, stored identities, selection, accessibility, read-only enforcement, and gesture cancellation. Resolve retained actions against current editor state.
 - Prefer narrow subscriptions, targeted transactions, bounded geometry work, and optional presentation/highlighting. Measure performance and bundle claims.
-- Follow the [documentation conventions](CONTRIBUTING.md#documentation). Record lasting architecture decisions in [docs/decisions](docs/decisions/README.md). Keep temporary logs outside tracked source.
+- Follow the [documentation conventions](CONTRIBUTING.md#documentation). Write lasting decisions as high-level designs in [docs/decisions](docs/decisions/README.md). Trace a concrete case and its failure modes, explain trade-offs and cite the evidence. Use Mermaid when it clarifies the design. Keep temporary logs outside tracked source.
 - Keep reusable UI primitives in `@acme/ui` and app compositions in Journl. Use native Base UI `render`, explicit non-native button semantics, and real styled links for navigation. Do not reintroduce owned `asChild` shims or Slot adapters. Verify shadcn install destinations with a dry run.
 
 - Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.

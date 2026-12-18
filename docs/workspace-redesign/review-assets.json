@@ -8,7 +8,7 @@
     },
     {
       "file": "behavior-and-menus.md",
-      "sha256": "17982ba4641632a1f302750fe356145d55b0416f5fadbb7d225e0d46cc3e08f8",
+      "sha256": "bfe808f2d4c2db34552753e877f27efe3bd085dbad0cf11ae2c069038ee64a0f",
       "sourceSha256": "573ba214b4ad2b13ec308b8d76305a25fefff24c2c6b33ec7649f60c3ad38a78",
       "source": "application/specs/behavior-and-menus.md"
     },
@@ -164,7 +164,8 @@
     },
     {
       "file": "foundations.md",
-      "sha256": "2369ed2ac92857d901933ff725a095141e17d2d9e097f65b2af2684fce700b68",
+      "sha256": "9be24e7e5dfa903d413a5847384513bf70884f8e0ff06c362f25bb43dcb2a998",
+      "sourceSha256": "2369ed2ac92857d901933ff725a095141e17d2d9e097f65b2af2684fce700b68",
       "source": "application/specs/foundations.md"
     },
     {

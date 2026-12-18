@@ -1,6 +1,10 @@
 # Journl foundations — approved application and logo
 
-The user accepted the full application handoff and the Shifted right logo. Revision v6 applies that exact logo throughout the canonical designs. Other component, typography, spacing and color values remain unchanged. Read approved-brand.md for brand artwork and placement. The package is design-only; production implementation remains unauthorized.
+These values describe the approved redesign with the Shifted right Gather
+logo. See [brand placement](approved-brand.md) for artwork and
+[ADR 0016](../decisions/0016-workspace-redesign.md) for changes made before
+release. Compare the [implemented theme](../../packages/ui/src/theme.css)
+when reviewing a difference.
 
 ## Semantic tokens
 

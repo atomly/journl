@@ -1,13 +1,23 @@
 # Architecture decision records
 
-These records explain why Journl works the way it does. Start with the
-[document contract](0005-document-contract.md) for stored notes or
-[document sessions](0014-document-sessions.md) for saving and live editing.
+Choose a path through the decisions.
+
+- **Workspace.** The [control migration](0007-shared-ui.md) made shared
+  primitives available to the [workspace redesign](0016-workspace-redesign.md).
+  See the [design reference](../workspace-redesign/README.md) for approved states.
+- **Stored notes.** Follow a [block](0001-block-storage.md) through
+  [serialization](0005-document-contract.md) and into
+  [backlinks and Explore](0004-reference-projections.md).
+- **Concurrent editing.** Start with [document sessions](0014-document-sessions.md),
+  then read about [event delivery](0010-document-events.md) and
+  [overlapping edits](0015-merge-overlapping-edits.md).
+- **AI.** Connect [chat and writing](0009-chat-and-writing.md) to
+  [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
 
 The retrospective records reconstruct decisions from merged pull requests and
-code. **Accepted** means the project adopted the choice in code. The date marks
-the merge that established the choice, even when later PRs refined it. Keep
-the original record number when a later decision replaces it.
+code. **Accepted** means the project adopted the choice in code. The date follows the
+merge commit’s local calendar date in Git (`%cs`). Later refinements appear
+in the record. Numbers stay fixed when a decision is superseded.
 
 | Decision | Adopted | Status |
 | --- | --- | --- |
@@ -26,6 +36,7 @@ the original record number when a later decision replaces it.
 | [0013 · Keep workspace dependencies explicit and align shared versions](0013-workspace-dependencies.md) | 2026-12-18 | Accepted |
 | [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Accepted |
 | [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
+| [0016 · Organize Journl around a responsive notebook workspace](0016-workspace-redesign.md) | 2026-12-01 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

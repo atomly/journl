@@ -6,7 +6,8 @@
 
 <!-- The changes that matter and the decisions behind them.
 Don't list files or restate the diff. For a large change, add a reading order.
-Link the ADR for a lasting architecture decision. See CONTRIBUTING.md#documentation. -->
+For a lasting architecture decision, link its ADR and call out the main trade-off.
+See CONTRIBUTING.md#documentation. -->
 
 ## Validation
 

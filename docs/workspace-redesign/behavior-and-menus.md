@@ -73,7 +73,7 @@ Chat retains empty/populated, context/source selection, streaming/thinking/stopp
 
 Explore retains list and graph views, filter/search/order, refresh/stale/loading/empty/error, paginated notes/sources/connections, thread rename, evidence excerpts, source context, selected nodes, traversal and preview states. Keep evidence attached to its original source. A graph is a real SVG in the design scene, not an empty container. Search, filters and pagination retain their state on return.
 
-Auth preserves provider configuration, invitation-only access, password component/configuration boundaries, intercepted dialogs, reset/verification/loading/validation/errors and redirect/return paths. Provider-hosted consent is external. Account preserves profile, avatar, email, password, provider links and session revocation states. Do not remove the last login method. Billing shows only configured account/plan actions. Hosted checkout and billing portal are external. The review cannot test payment, revoke a real session or mutate a real account.
+Auth preserves provider configuration, invitation-only access, password component/configuration boundaries, reset/verification/loading/validation/errors and redirect/return paths. Provider-hosted consent is external. Account preserves profile, avatar, email, password, provider links and session revocation states. Do not remove the last login method. Billing shows only configured account/plan actions. Hosted checkout and billing portal are external. The review cannot test payment, revoke a real session or mutate a real account.
 
 ## Overlay geometry and focus
 
@@ -81,6 +81,6 @@ Desktop row menus use a 288px popover. Editor popovers use up to 400px. Their an
 
 On mobile, menu sheets keep the document visible behind a scrim and use at most 65dvh. Their header and close control remain visible while their body scrolls. Modal dialogs stay within 12px of the mobile edges and 24px of desktop edges. The body scrolls independently of persistent form actions. Escape and the named close control restore focus to the trigger. Native modal focus containment and explicit menu focus cycling keep keyboard users inside the active surface.
 
-Auth and subscription intercepted routes are modals over their parent context; standalone routes remain full pages. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
+The approved scenes included intercepted auth and subscription dialogs. The [released workspace](../decisions/0016-workspace-redesign.md) uses standalone sign-in and invitation pages and shows subscriptions inside the signed-in layout. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
 
 The retained `block-action-delete` and `table-state-delete-confirm` inventory states show proposed bounded confirmation guards. Current BetterEditor commands delete directly; these guards are a design proposal, not a claim about a current production dialog. The underlying delete/undo capabilities remain unchanged. Destructive confirmation and menu labels use destructive text and explicit naming rather than mint primary styling.

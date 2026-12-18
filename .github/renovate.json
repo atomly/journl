@@ -2,6 +2,11 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "enabledManagers": ["npm", "github-actions", "mise"],
   "extends": ["config:recommended"],
+  "lockFileMaintenance": {
+    "description": "Refresh transitive dependencies weekly. Vulnerability alerts only cover direct ones.",
+    "enabled": true,
+    "schedule": ["* 9 * * 1"]
+  },
   "packageRules": [
     {
       "description": "Keep the existing weekly cross-ecosystem dependency group, including the mise toolchain.",

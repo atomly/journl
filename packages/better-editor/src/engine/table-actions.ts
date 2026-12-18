@@ -16,6 +16,7 @@ import {
   moveTableRow,
   TableMap,
 } from "@tiptap/pm/tables";
+import { blockId } from "./block-id";
 import { selectedBlock } from "./commands";
 import { blockAt } from "./identity";
 import { closeEditorHistory } from "./metadata";
@@ -38,7 +39,7 @@ export function tableContext(
   if (!block || table?.type.name !== "table" || !table.firstChild?.childCount)
     return null;
   return {
-    id: block.node.attrs.id as string,
+    id: blockId(block.node),
     map: TableMap.get(table),
     start: block.pos + 2,
     table,

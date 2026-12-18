@@ -1,4 +1,4 @@
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { DocumentNotice } from "./document-notices";
 
@@ -38,21 +38,38 @@ export const OutdatedTab = meta.story({
   },
 });
 
-export const UnsavedEditsRefused = meta.story({
+export const ChangedTooMuch = meta.story({
   args: {
     canDiscard: true,
     issue:
-      "Someone else changed the same block. Your unsaved edits are still in the editor.",
+      "This document changed too much while you were away. Your unsaved edits are still in the editor.",
     status: "conflict",
   },
-  play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByRole("alert")).toHaveTextContent(
-      "Someone else changed the same block",
-    );
+  play: async ({ args, canvasElement, userEvent }) => {
+    // The dialog opens in a portal, outside the story's canvas.
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole("alertdialog");
+    await expect(dialog).toHaveTextContent("changed too much");
     await userEvent.click(
-      canvas.getByRole("button", { name: "Discard unsaved edits and reopen" }),
+      page.getByRole("button", { name: "Discard unsaved edits and reopen" }),
     );
     await expect(args.onDiscard).toHaveBeenCalledOnce();
+  },
+});
+
+export const ReviewEditsFirst = meta.story({
+  args: ChangedTooMuch.input.args,
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await page.findByRole("button", { name: "Review my edits first" }),
+    );
+    // The choice stays one click away while the writer copies their edits.
+    await userEvent.click(canvas.getByRole("button", { name: "Show options" }));
+    const dialog = await page.findByRole("alertdialog");
+    // It fades in.
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(args.onDiscard).not.toHaveBeenCalled();
   },
 });
 
@@ -61,9 +78,11 @@ export const NoLongerAvailable = meta.story({
     issue: "This document is no longer available.",
     status: "conflict",
   },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("alert")).toBeVisible();
-    await expect(canvas.queryByRole("button")).toBeNull();
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(page.queryByRole("button", { name: /Discard/ })).toBeNull();
   },
 });
 
@@ -74,6 +93,6 @@ export const Editing = meta.story({
   },
 });
 
-export const DarkUnsavedEditsRefused = UnsavedEditsRefused.extend({
+export const DarkChangedTooMuch = ChangedTooMuch.extend({
   globals: { theme: "dark" },
 });

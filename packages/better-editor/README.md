@@ -87,6 +87,11 @@ A server that merges an older write itself, instead of refusing it, also needs
 the tab kept typing before it read the merge. It contains the repeated edits, so
 they can be told apart from new ones.
 
+The session runs the same merge itself when a read arrives while it still has
+unsent typing that `guardedRevision` holds back. Its edits then move onto the
+newest revision instead of growing older, so the server only needs to keep the
+start states of recent revisions, even while someone types without a pause.
+
 `mergeWrite` does that merge without asking anyone, like Google Docs: both
 people's typing stays, deletions apply, and text typed into a block that someone
 else removed is kept. Storage, locking and revisions stay with the server:

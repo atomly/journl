@@ -3,7 +3,12 @@ import { parseBlock } from "@acme/document";
 import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
-import { openCollaborationSession, type SessionEvents } from "./session";
+import { mergeWrite } from "./merge-write";
+import {
+  openCollaborationSession,
+  type SessionEvents,
+  type SessionWrite,
+} from "./session";
 
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
   const server = createCollaborativeDocument({
@@ -309,6 +314,9 @@ test.each(["commit", "catch-up"])(
     });
     const baseline = server.snapshot();
     let revision = 0;
+    /** Saved state at each revision, as the server keeps it. */
+    const states = new Map([[0, baseline]]);
+    const writes: SessionWrite[] = [];
     const session = openCollaborationSession({
       async catchUp({ vector }) {
         if (phase === "catch-up" && revision === 2) type("B12");
@@ -320,17 +328,20 @@ test.each(["commit", "catch-up"])(
       },
       classifyError: () => "blocked",
       async commit(write) {
+        writes.push(write);
         if (phase === "commit" && revision === 1) type("B12");
-        // The server must be able to replay this edit on the pre-rewrite document.
-        const check = createCollaborativeDocument({ update: baseline });
+        // Every edit must apply to the saved state it was typed on.
+        const start = states.get(write.base);
+        if (!start) throw new Error("Unknown base");
+        const check = createCollaborativeDocument({ update: start });
         try {
-          if (write.base !== 0) throw new Error("Skipped an unseen rewrite");
           check.applyUpdate(write.update);
         } finally {
           check.destroy();
         }
         server.applyUpdate(write.update);
-        return { revision: ++revision };
+        states.set(++revision, server.snapshot());
+        return { revision };
       },
       subscribe: () => () => {},
     });
@@ -348,7 +359,7 @@ test.each(["commit", "catch-up"])(
           type: "update",
         },
       ]);
-      revision++;
+      states.set(++revision, server.snapshot());
       type("B1");
       await session.flush();
       expect(server.blocks()).toMatchObject([
@@ -356,9 +367,126 @@ test.each(["commit", "catch-up"])(
         { content: [{ text: "B12" }] },
       ]);
       expect(session.document.blocks()).toEqual(server.blocks());
+      // The tab merged the rewrite with its unsent typing, so the second write
+      // starts from the newest saved revision and repeats nothing.
+      const [first, second] = writes;
+      expect(writes).toHaveLength(2);
+      expect(first).toMatchObject({ base: 0 });
+      expect(first?.resumes).toBeUndefined();
+      expect(second).toMatchObject({ base: 2 });
+      expect(second?.resumes).toBeUndefined();
     } finally {
       session.close();
       server.destroy();
     }
   },
 );
+
+test("steady typing in a block someone removed keeps saving past the server's retained history", async () => {
+  // Like Journl's server: writes merge with mergeWrite, and only the states of
+  // the most recent revisions are kept for merging late edits.
+  const retained = 4;
+  let state = createCollaborativeDocument({
+    blocks: [
+      parseBlock({ content: "Other", id: "other", type: "paragraph" }),
+      parseBlock({ content: "Shared", id: "kept", type: "paragraph" }),
+    ],
+  }).snapshot();
+  let revision = 0;
+  let structureRevision = 0;
+  const states = new Map([[0, state]]);
+  const save = (next: Uint8Array, structural: boolean) => {
+    state = next;
+    revision++;
+    if (structural) structureRevision = revision;
+    states.set(revision, state);
+    states.delete(revision - retained);
+  };
+  const keys = "typing on";
+  let typed = 0;
+  let type = () => {};
+  const failures: unknown[] = [];
+  const session = openCollaborationSession({
+    async catchUp({ revision: known, vector }) {
+      const saved = createCollaborativeDocument({ update: state });
+      try {
+        return {
+          guardedRevision: structureRevision,
+          revision,
+          update:
+            known === revision
+              ? undefined
+              : vector
+                ? saved.updateSince(vector)
+                : state,
+        };
+      } finally {
+        saved.destroy();
+      }
+    },
+    async commit(write) {
+      if (typed === 1 && revision === 0) {
+        // Someone removes the block while the first letter is on its way.
+        const other = createCollaborativeDocument({ update: state });
+        other.edit([{ id: "kept", type: "remove" }]);
+        save(other.snapshot(), true);
+        other.destroy();
+      }
+      const merged = await mergeWrite({
+        ancestor: () => states.get(write.base),
+        resumes: write.resumes,
+        stale: write.base < revision,
+        state,
+        structureChanged: write.base < structureRevision,
+        update: write.update,
+      });
+      const appliedAsSent = write.base === revision && !merged.repaired;
+      save(merged.state, merged.structural);
+      // The next letter is typed before this receipt arrives.
+      type();
+      return { appliedAsSent, revision };
+    },
+    onError: (error) => failures.push(error),
+    subscribe: () => () => {},
+  });
+  await session.flush();
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [session.document.extension],
+    initialBlocks: undefined,
+    resolveUrl: async () => ({ items: [] }),
+  });
+  try {
+    let end = 0;
+    editor.state.doc.descendants((node, position) => {
+      if (node.isText && node.text === "Shared") end = position + 6;
+    });
+    editor.commands.setTextSelection(end);
+    type = () => {
+      const key = keys[typed];
+      if (!key) return;
+      typed++;
+      editor.commands.insertContent(key);
+    };
+    type();
+    await vi.waitFor(
+      async () => {
+        expect(typed).toBe(keys.length);
+        expect(await session.flush()).toBe(revision);
+      },
+      { timeout: 5000 },
+    );
+    expect(failures).toEqual([]);
+    expect(revision).toBeGreaterThan(retained + 2);
+    const saved = createCollaborativeDocument({ update: state });
+    expect(saved.blocks()).toMatchObject([
+      { content: [{ text: "Other" }] },
+      { content: [{ text: keys }] },
+    ]);
+    saved.destroy();
+    expect(editor.state.doc.textContent).toBe(`Other${keys}`);
+  } finally {
+    editor.destroy();
+    session.close();
+  }
+});

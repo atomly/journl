@@ -1,8 +1,10 @@
 import {
   createCollaborativeDocument,
+  diffCollaborationSnapshots,
   mergeCollaborationUpdates,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
+import { mergeWrite } from "./merge-write";
 
 /**
  * - `connecting`: catching up with the server. Editing waits.
@@ -41,6 +43,11 @@ export type SessionWrite = {
   /** Saved revision the edits were typed on. */
   base: number;
   update: Uint8Array;
+  /**
+   * Edits that were saved together with someone else's, before this tab could
+   * read the result. Typing that follows builds on them, so they are sent again.
+   */
+  resumes?: Uint8Array;
 };
 
 /** A saved revision of the document, without unsaved edits. */
@@ -125,15 +132,24 @@ export function openCollaborationSession(options: {
   let base = initial?.revision ?? -1;
   /** Batch sent to the server and not confirmed yet. */
   let inflight: SessionWrite | undefined;
+  /** Saved edits that `buffered` repeats. */
+  let resumes: Uint8Array | undefined;
   /**
    * A saved batch whose surrounding revisions are still missing here. Typing
    * that follows must be sent with it, because it builds on that text.
    */
-  let unmergedUpdate: Uint8Array | undefined;
+  let unmerged: Uint8Array | undefined;
 
   // Saved revisions, from what is known to what is applied.
   /** Latest revision merged into the local document. */
   let revision = initial?.revision ?? -1;
+  /**
+   * The saved state at `revision`, without local edits, if it is known exactly.
+   * Lets this tab merge a newer saved state while the user keeps typing.
+   */
+  let saved: SharedDocument | undefined = initial
+    ? createCollaborativeDocument({ update: initial.snapshot })
+    : undefined;
   /** Latest revision that new typing can be based on. Includes our own receipts. */
   let localRevision = revision;
   /** Highest revision announced by the stream but not applied. */
@@ -190,8 +206,67 @@ export function openCollaborationSession(options: {
       notePeerActivity();
     if (next !== revision) options.onRevision?.(next, revision);
     revision = next;
-    if (next >= lastReceipt) unmergedUpdate = undefined;
+    if (next >= lastReceipt) unmerged = undefined;
     localRevision = Math.max(localRevision, next);
+  }
+
+  /** Apply a saved change to `saved`. Forgets `saved` if it cannot follow. */
+  function trackSaved(update: Uint8Array) {
+    try {
+      saved?.applyUpdate(update);
+    } catch {
+      saved?.destroy();
+      saved = undefined;
+    }
+  }
+
+  /**
+   * Merge a newer saved state while local edits wait to be sent, the way the
+   * server would merge them.
+   *
+   * The server keeps the state that late edits started from for a limited
+   * number of revisions. Someone who keeps typing after another writer moved or
+   * removed blocks never has a moment without unsent edits, so this tab could
+   * not read the merge and its edits would grow older until the server can no
+   * longer merge them. Merging here moves the edits onto the newest saved state.
+   *
+   * It runs without waiting for anything else, so no keystroke lands halfway.
+   *
+   * @returns Whether the editor now shows `result.revision`.
+   */
+  async function mergeSavedWhileTyping(result: {
+    revision: number;
+    update: Uint8Array;
+  }) {
+    if (!saved || base !== revision || inflight || !buffered.length)
+      return false;
+    const ancestor = saved.snapshot();
+    const next = createCollaborativeDocument({ update: ancestor });
+    try {
+      next.applyUpdate(result.update);
+      const merged = await mergeWrite({
+        ancestor: () => ancestor,
+        resumes,
+        stale: true,
+        state: next.snapshot(),
+        structureChanged: true,
+        update: mergeCollaborationUpdates(buffered),
+      });
+      // One update, so the editor keeps the cursor in a rebuilt block. The
+      // merged state already contains the newer saved state.
+      doc.applyUpdate(diffCollaborationSnapshots(doc.snapshot(), merged.state));
+    } catch {
+      next.destroy();
+      return false;
+    }
+    saved.destroy();
+    saved = next;
+    buffered = [doc.updateSince(saved.stateVector())];
+    resumes = undefined;
+    unmerged = undefined;
+    base = result.revision;
+    acceptRevision(result.revision);
+    return true;
   }
 
   /** Whether saved changes can be applied without disturbing unsaved edits. */
@@ -225,9 +300,11 @@ export function openCollaborationSession(options: {
         inflight = {
           base,
           id: createEditorId(),
+          resumes,
           update: mergeCollaborationUpdates(buffered),
         };
         buffered = [];
+        resumes = undefined;
       }
       let caughtUp = false;
       if (inflight) {
@@ -247,14 +324,18 @@ export function openCollaborationSession(options: {
           if (base === sent.base) base = accepted.revision;
           // Advance only across a contiguous, unchanged write or a delta
           // already merged from the stream. A receipt alone is insufficient.
-          if (!disposed && accepted.appliedAsSent && revision === sent.base)
+          if (!disposed && accepted.appliedAsSent && revision === sent.base) {
+            trackSaved(sent.update);
             acceptRevision(accepted.revision);
+          }
           caughtUp = revision >= accepted.revision;
         } else if (revision < accepted.revision) {
           // An intervening rewrite may still be unseen. Keep the old base and
           // include this write when replaying dependent typing against it.
-          if (buffered.length) buffered.unshift(sent.update);
-          else unmergedUpdate = sent.update;
+          if (buffered.length) {
+            buffered.unshift(sent.update);
+            resumes = sent.update;
+          } else unmerged = sent.update;
         }
         inflight = undefined;
       }
@@ -272,15 +353,33 @@ export function openCollaborationSession(options: {
       // A read consumes the notification even if the server returns an older revision.
       announcedRevision = -1;
       reading = true;
+      // Read from `saved`, so the answer also brings `saved` up to date.
+      const vector = saved?.stateVector();
       const result = await options.catchUp({
         revision,
-        ...(revision >= 0 ? { vector: doc.stateVector() } : {}),
+        ...(revision >= 0 && vector ? { vector } : {}),
       });
       reading = false;
-      if (disposed || pageLeaving || !canMerge(result.guardedRevision)) return;
-      // A streamed revision can arrive while this read is in flight.
-      if (result.revision >= revision) {
-        if (result.update) doc.applyUpdate(result.update);
+      if (disposed || pageLeaving) return;
+      if (!canMerge(result.guardedRevision)) {
+        if (
+          !result.update ||
+          result.revision <= revision ||
+          !(await mergeSavedWhileTyping({ ...result, update: result.update }))
+        )
+          return;
+        if (disposed || pageLeaving) return;
+      } else if (result.revision >= revision) {
+        // A streamed revision can arrive while this read is in flight.
+        if (result.update) {
+          doc.applyUpdate(result.update);
+          if (vector) trackSaved(result.update);
+          else {
+            // Without a vector the answer is the whole saved state.
+            saved?.destroy();
+            saved = createCollaborativeDocument({ update: result.update });
+          }
+        }
         acceptRevision(result.revision);
       }
       if (checkGeneration !== syncGeneration || document.hidden) return;
@@ -329,6 +428,7 @@ export function openCollaborationSession(options: {
         flight = undefined;
         if (disposed) {
           doc.destroy();
+          saved?.destroy();
           return;
         }
         options.onBusy?.(hasUnsavedEdits());
@@ -348,9 +448,10 @@ export function openCollaborationSession(options: {
     if (first) {
       base = localRevision;
       batchStarted = Date.now();
-      if (unmergedUpdate) {
-        buffered.push(unmergedUpdate);
-        unmergedUpdate = undefined;
+      if (unmerged) {
+        buffered.push(unmerged);
+        resumes = unmerged;
+        unmerged = undefined;
       }
     }
     buffered.push(update);
@@ -405,6 +506,7 @@ export function openCollaborationSession(options: {
       ) {
         try {
           doc.applyUpdate(update);
+          trackSaved(update);
           acceptRevision(next);
           lastChecked = Date.now();
           return;
@@ -451,7 +553,10 @@ export function openCollaborationSession(options: {
       window.removeEventListener("pageshow", pageShow);
       window.removeEventListener("beforeunload", beforeUnload);
 
-      if (!flight) doc.destroy();
+      if (!flight) {
+        doc.destroy();
+        saved?.destroy();
+      }
     },
     document: doc,
     /**

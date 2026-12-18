@@ -1,9 +1,6 @@
 import { applyDocumentOperations, type DocumentBlock } from "@acme/document";
 import { expect, test } from "vitest";
-import {
-  acceptedDocumentChange,
-  documentSaveTransactions,
-} from "./document-save-adapter";
+import { documentSaveTransactions } from "./save-transactions";
 
 test("surviving children move before a deleted ancestor cascades", () => {
   const before: DocumentBlock[] = [
@@ -18,9 +15,7 @@ test("surviving children move before a deleted ancestor cascades", () => {
     { id: "parent", type: "remove" as const },
   ];
   const after = applyDocumentOperations(before, operations);
-  const result = acceptedDocumentChange(before, after, operations);
-  expect(result).toEqual(after);
-  expect(documentSaveTransactions(before, result)).toEqual([
+  expect(documentSaveTransactions(before, after)).toEqual([
     expect.objectContaining({
       args: expect.objectContaining({ id: "child", parent_id: null }),
       type: "block_upsert",
@@ -28,10 +23,4 @@ test("surviving children move before a deleted ancestor cascades", () => {
     { args: { id: "parent" }, type: "block_remove" },
   ]);
   expect(documentSaveTransactions(after, after)).toEqual([]);
-});
-
-test("a proposal cannot commit a different document than its validated operations", () => {
-  expect(() =>
-    acceptedDocumentChange([], [{ id: "unexplained", type: "paragraph" }], []),
-  ).toThrow("do not match");
 });

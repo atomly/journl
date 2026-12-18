@@ -49,34 +49,86 @@ For a managed browser session, bind the transport callbacks to one document:
 import { openCollaborationSession } from "@acme/better-editor/collaboration/session";
 import { createSseTransport } from "@acme/better-editor/collaboration/sse";
 
-// Create once per tab. The consumer supplies its URL and wire format.
-const subscribe = createSseTransport({ url: buildEventsUrl, decode: decodeEvent });
+// Create once per tab. The consumer defines its URL and events.
+const subscribe = createSseTransport({
+  url: (documentIds) => buildEventsUrl(documentIds),
+  // Return { documentId, event }, or undefined to ignore a message.
+  decode: (data) => decodeEvent(data),
+});
 
-// Open once per editor. Mount the extension when onStatus reports "ready".
+// Open once per document. Let the user type when onStatus reports "ready".
 const session = openCollaborationSession({
-  subscribe: (listener) => subscribe(documentId, listener),
   commit: (write) => transport.commit(documentId, write),
-  catchUp: (request) => transport.catchUp(documentId, request),
+  catchUp: ({ revision, vector }) => transport.sync(documentId, { revision, vector }),
+  subscribe: (events) =>
+    subscribe(documentId, {
+      connection: events.connection,
+      event: (event) => {
+        if (event.type === "revision") events.revision(event);
+        // Other event types belong to the consumer.
+      },
+    }),
   onStatus: setStatus,
 });
 const extensions = [...presentationExtensions, session.document.extension];
 // Destroy the editor and call session.close() on unmount.
 ```
 
-The session normally batches changes for 100 ms. When another writer advances
-the document, it shortens the window to 25 ms for the next 10 seconds. This
-uses accepted revisions, so idle viewers do not increase the write rate.
-The session retries writes with the same ID and requests a state-vector diff
-after a revision gap. The server must deduplicate writes by ID.
-A commit may return `appliedAsSent: true` when the server applied exactly the
-submitted update to its stated base revision. This lets a connected writer skip
-a redundant read. Omit the flag after a repair, replay, or concurrent merge.
-Supply `guardedRevision: 0` for ordinary concurrent edits, or the revision of the
-latest write that requires server validation before merging with a pending draft.
-Consumers own authentication, persistence, error classification, and draft storage.
-Pass a saved `SessionDraft` at open and use `saveDraft` to retain outstanding edits.
-The SSE transport shares a connection across subscribed document IDs, accepts a
-revision baseline on connect, and recognizes named `heartbeat` and `rotate` events.
+The server needs to do three things:
+
+- Save each write ID once. The session retries with the same ID.
+- Return the new revision from `commit`. Add `appliedAsSent: true` only if it
+  applied exactly the sent update to its stated `base`. This saves a read.
+- Report `guardedRevision`: the latest revision that older pending edits have to
+  be checked against before they can be merged. Use `0` if there is none.
+
+A server that merges an older write itself, instead of refusing it, also needs
+`resumes`. It is set when a write repeats edits that were already saved, because
+the tab kept typing before it read the merge. It contains the repeated edits, so
+they can be told apart from new ones.
+
+The session runs the same merge itself when a read arrives while it still has
+unsent typing that `guardedRevision` holds back. Its edits then move onto the
+newest revision instead of growing older, so the server only needs to keep the
+start states of recent revisions, even while someone types without a pause.
+
+`mergeWrite` does that merge without asking anyone, like Google Docs: both
+people's typing stays, deletions apply, and text typed into a block that someone
+else removed is kept. Storage, locking and revisions stay with the server:
+
+```ts
+import {
+  mergeWrite,
+  WriteMergeError,
+} from "@acme/better-editor/collaboration/merge-write";
+
+try {
+  const merged = await mergeWrite({
+    state: saved.state,
+    update: write.update,
+    resumes: write.resumes,
+    // Other writes were saved after the one this write started from.
+    stale: write.base < saved.revision,
+    // One of those writes moved, removed or retyped blocks.
+    structureChanged: write.base < saved.structureRevision,
+    ancestor: () => stateAt(write.base),
+  });
+  // Save merged.state. If merged.repaired, the writer must read the result.
+} catch (error) {
+  // "too-old": the start state is gone. "invalid": not a change to this document.
+  if (error instanceof WriteMergeError) refuse(error.reason);
+  else throw error;
+}
+```
+
+For short plain text outside the document, such as a title, `mergeText` from
+`@acme/better-editor/collaboration/merge-text` merges two versions the same way.
+
+Consumers own authentication, persistence and error classification. Unsaved
+edits live only in the session, so `close()` drops them. To reopen a document
+instantly, pass a saved copy as `initial`; the first read confirms it.
+The stream reconnects on its own. It expects an event as soon as it opens, and
+understands the named events `heartbeat` (still alive) and `rotate` (reconnect now).
 
 ## Distribution
 

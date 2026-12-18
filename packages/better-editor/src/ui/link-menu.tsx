@@ -5,7 +5,7 @@ import { Input } from "@acme/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { Toolbar } from "@base-ui/react/toolbar";
 import type { Editor } from "@tiptap/core";
-import type { SelectionBookmark } from "@tiptap/pm/state";
+import type { SelectionBookmark, Transaction } from "@tiptap/pm/state";
 import {
   type ComponentProps,
   type ReactElement,
@@ -69,11 +69,7 @@ export function LinkMenu({
     bookmark.current = editor.state.selection.getBookmark();
     valid.current = true;
     setUrl(captureLink(editor.state)?.href ?? "");
-    const map = ({
-      transaction,
-    }: {
-      transaction: import("@tiptap/pm/state").Transaction;
-    }) => {
+    const map = ({ transaction }: { transaction: Transaction }) => {
       try {
         const selection = bookmark.current?.resolve(transaction.before);
         if (

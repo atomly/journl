@@ -5,7 +5,12 @@ import {
   documentRows,
 } from "@acme/document";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
+import {
+  EditorState,
+  Plugin,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import {
   initProseMirrorDoc,
   prosemirrorToYXmlFragment,
@@ -19,13 +24,20 @@ import {
   fromTiptapDocument,
   toTiptapDocument,
 } from "../serialization/tiptap";
+import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
+import { blockAt } from "./identity";
 import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
+// Yjs tags every change with an origin, so listeners can tell who made it.
+/** Changes that arrived from elsewhere. They are never sent back. */
 const remote = Symbol("remote collaboration update");
-const localAnchors = Symbol("local empty text anchors");
+/** Changes made in this copy, but not by typing in its editor. Sent and undoable. */
+const local = Symbol("local collaboration update");
+/** Name of the only shared type in a document. Part of the stored format. */
 const field = "body";
 
+/** Binary Yjs update. Applying the same one twice is harmless. */
 export type CollaborationUpdate = Uint8Array;
 
 /** Read-only preview locks must still let the binding reconcile remote edits. */
@@ -38,7 +50,95 @@ export function separateCollaborationUndo(state: EditorState) {
   yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
 }
 
+/** Each inline leaf, such as a reference, counts as one position. */
+const LEAF = "\uFFFC";
+
+/** The block that holds a collapsed text cursor, and the text around it. */
+function cursorBlock(state: EditorState) {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || !selection.empty) return;
+  const $pos = selection.$head;
+  if (!$pos.parent.isTextblock) return;
+  for (let depth = $pos.depth; depth > 0; depth--)
+    if ($pos.node(depth).type.name === "betterEditorBlock") {
+      const text = $pos.parent.content;
+      return {
+        after: text.textBetween($pos.parentOffset, text.size, "", LEAF),
+        before: text.textBetween(0, $pos.parentOffset, "", LEAF),
+        id: $pos.node(depth).attrs.id as string,
+      };
+    }
+}
+
+/** How many letters to compare. Enough to find a place, cheap to search. */
+const CONTEXT = 32;
+/** Letters on each side that show the cursor is still where it was. */
+const NEIGHBORS = 8;
+
+/**
+ * Where a cursor belongs in rebuilt text: right after the longest piece of the
+ * text that was before it, or else right before the text that was after it.
+ */
+function cursorOffset(text: string, before: string, after: string) {
+  for (let length = Math.min(before.length, CONTEXT); length > 0; length--) {
+    const at = text.lastIndexOf(before.slice(-length));
+    if (at >= 0) return at + length;
+  }
+  for (let length = Math.min(after.length, CONTEXT); length > 0; length--) {
+    const at = text.indexOf(after.slice(0, length));
+    if (at >= 0) return at;
+  }
+  return text.length;
+}
+
+/**
+ * A remote update can rebuild the block under the cursor, for example when
+ * someone removed it while this writer was typing and the merge kept the typed
+ * letters. Yjs then moves the cursor to the next block, or to the wrong place
+ * in the new one. Put it back after the letters that were before it, which are
+ * usually the writer's own typing.
+ */
+const keepCursorInRebuiltBlock = new Plugin({
+  appendTransaction(transactions, before, after) {
+    if (!transactions.some((tr) => tr.docChanged && isChangeOrigin(tr))) return;
+    const was = cursorBlock(before);
+    if (!was) return;
+    const now = cursorBlock(after);
+    // Typing next to the cursor changes one side of it. A rebuild changes both.
+    // An empty side, at the start or end of a line, proves nothing.
+    if (
+      now?.id === was.id &&
+      ((was.before !== "" &&
+        now.before.slice(-NEIGHBORS) === was.before.slice(-NEIGHBORS)) ||
+        (was.after !== "" &&
+          now.after.slice(0, NEIGHBORS) === was.after.slice(0, NEIGHBORS)))
+    )
+      return;
+    let block: ReturnType<typeof blockAt>;
+    try {
+      block = blockAt(after.doc, was.id);
+    } catch {
+      return; // The block is really gone.
+    }
+    // The block's own text comes first. Nested blocks follow it.
+    const text = block.node.firstChild;
+    if (!text?.isTextblock) return;
+    const offset = cursorOffset(
+      text.content.textBetween(0, text.content.size, "", LEAF),
+      was.before,
+      was.after,
+    );
+    const at = block.pos + 2 + offset;
+    if (at === after.selection.head) return;
+    return after.tr.setSelection(TextSelection.create(after.doc, at));
+  },
+});
+
+/** The Tiptap binding to Yjs, adjusted so that one drag is one undo step. */
 const editorCollaboration = Collaboration.extend({
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), keepCursorInRebuiltBlock];
+  },
   dispatchTransaction({ transaction, next }) {
     const manager = yUndoPluginKey.getState(this.editor.state)?.undoManager;
     if (!manager) return next(transaction);
@@ -58,12 +158,14 @@ const editorCollaboration = Collaboration.extend({
   },
 });
 
+/** Combine several updates into one that has the same effect. */
 export function mergeCollaborationUpdates(
   updates: readonly CollaborationUpdate[],
 ): CollaborationUpdate {
   return Y.mergeUpdates([...updates]);
 }
 
+/** Find the update that leads from an earlier snapshot to a later one. */
 export function diffCollaborationSnapshots(
   previous: CollaborationUpdate,
   current: CollaborationUpdate,
@@ -71,7 +173,20 @@ export function diffCollaborationSnapshots(
   return Y.diffUpdate(current, Y.encodeStateVectorFromUpdate(previous));
 }
 
-/** Owns the shared editor state. The consumer owns transport and persistence. */
+/**
+ * Create a document that several editors can change at the same time.
+ *
+ * It wraps a Yjs document, which merges concurrent edits without a server
+ * deciding on an order. Mount `extension` in an editor to edit it in a browser,
+ * or call `edit` to change it without one. Both produce updates that can be
+ * applied to any other copy. Sending and storing them is up to the consumer.
+ *
+ * Copies only merge if they share a history. Create the first one from blocks
+ * exactly once, and every other one from its `snapshot`.
+ *
+ * @param initial - Blocks for a new document, or the snapshot of an existing one.
+ * @throws If the snapshot is damaged or incomplete.
+ */
 export function createCollaborativeDocument(
   initial?:
     | { blocks: readonly DocumentBlock[] }
@@ -81,6 +196,7 @@ export function createCollaborativeDocument(
   const fragment = doc.getXmlFragment(field);
   const schema = documentSchema();
 
+  /** Give empty blocks in `root` a text node. Returns whether any needed one. */
   function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
     let added = false;
     function visit(element: Y.XmlElement) {
@@ -110,10 +226,11 @@ export function createCollaborativeDocument(
     if (transaction.origin !== ySyncPluginKey) return;
     for (const [node, keys] of transaction.changed) {
       if (node instanceof Y.XmlFragment && keys.has(null))
-        anchorEmptyText(node, localAnchors);
+        anchorEmptyText(node, local);
     }
   });
 
+  /** Reject updates that this document cannot fully represent. */
   const assertComplete = () => {
     if (doc.share.size !== 1) throw new Error("Unexpected collaboration field");
     if (doc.store.pendingStructs || doc.store.pendingDs)
@@ -136,7 +253,9 @@ export function createCollaborativeDocument(
     throw error;
   }
 
+  /** Read the content, refusing anything the editor would silently change. */
   function blocks() {
+    // Reading deletes nodes that do not fit the schema. Detect that instead.
     let repaired = false;
     const observeRepair = () => {
       repaired = true;
@@ -154,6 +273,35 @@ export function createCollaborativeDocument(
     }
   }
 
+  /** Keep only the first block with each ID. */
+  function removeRepeatedBlocks() {
+    const seen = new Set<string>();
+    function visit(parent: Y.XmlFragment) {
+      for (let index = 0; index < parent.length; ) {
+        const child = parent.get(index);
+        if (child instanceof Y.XmlElement) {
+          const id = child.getAttribute("id");
+          if (child.nodeName === "betterEditorBlock" && id) {
+            if (seen.has(id)) {
+              parent.delete(index, 1);
+              continue;
+            }
+            seen.add(id);
+          }
+          visit(child);
+        }
+        index++;
+      }
+    }
+    doc.transact(() => visit(fragment), local);
+  }
+
+  /**
+   * Identify the Yjs nodes behind each block.
+   *
+   * Moving or converting a block replaces its nodes, even though the block keeps
+   * its ID. Comparing identities before and after an update reveals that.
+   */
   function blockIdentities() {
     const identities = new Map<string, string>();
     function visit(element: Y.XmlElement) {
@@ -180,61 +328,92 @@ export function createCollaborativeDocument(
     return identities;
   }
 
+  /**
+   * Change the document without an editor, for example on a server. If an
+   * editor is mounted, it shows the change and can undo it.
+   *
+   * @returns The update to commit, or undefined if nothing changed.
+   * @throws If the result differs from applying the operations to the blocks.
+   */
+  function edit(operations: readonly DocumentOperation[]) {
+    const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
+    const expected = applyDocumentOperations(
+      fromTiptapDocument(before),
+      operations,
+    );
+    const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
+      ...operations,
+    ]);
+    transaction.doc.check();
+    const expectedRows = JSON.stringify(
+      documentRows(fromTiptapDocument(toTiptapDocument(expected, schema))),
+    );
+    if (
+      JSON.stringify(documentRows(fromTiptapDocument(transaction.doc))) !==
+      expectedRows
+    )
+      throw new Error("Collaborative edit did not match the block operations");
+    // The binding's low-level reconciliation keeps the existing Yjs identities.
+    // This API is version-pinned and covered by the collaboration tests.
+    let update: CollaborationUpdate | undefined;
+    const capture = (bytes: CollaborationUpdate) => {
+      update = bytes;
+    };
+    doc.on("update", capture);
+    try {
+      doc.transact(
+        () => updateYFragment(doc, fragment, transaction.doc, meta),
+        local,
+      );
+    } finally {
+      doc.off("update", capture);
+    }
+    if (JSON.stringify(documentRows(blocks())) !== expectedRows)
+      throw new Error("Shared document did not match the block operations");
+    return update;
+  }
+
   return {
+    /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
+    /** @throws If the update is damaged or depends on edits this copy lacks. */
     applyUpdate: (update: CollaborationUpdate) => {
       Y.applyUpdate(doc, update, remote);
       assertComplete();
     },
     blockIdentities,
+    /** @throws If the shared content is not a valid document. */
     blocks,
     destroy: () => doc.destroy(),
-    /** Apply block operations to an isolated document before the caller commits it. */
-    edit(operations: readonly DocumentOperation[]) {
-      const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
-      const expected = applyDocumentOperations(
-        fromTiptapDocument(before),
-        operations,
-      );
-      const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
-        ...operations,
-      ]);
-      transaction.doc.check();
-      const expectedRows = JSON.stringify(
-        documentRows(fromTiptapDocument(toTiptapDocument(expected, schema))),
-      );
-      if (
-        JSON.stringify(documentRows(fromTiptapDocument(transaction.doc))) !==
-        expectedRows
-      )
-        throw new Error(
-          "Collaborative edit did not match the block operations",
-        );
-      // The binding's low-level reconciliation keeps the existing Yjs identities.
-      // This API is version-pinned and covered by the collaboration tests.
-      let update: CollaborationUpdate | undefined;
-      const capture = (bytes: CollaborationUpdate) => {
-        update = bytes;
-      };
-      doc.on("update", capture);
-      try {
-        doc.transact(() =>
-          updateYFragment(doc, fragment, transaction.doc, meta),
-        );
-      } finally {
-        doc.off("update", capture);
-      }
-      if (JSON.stringify(documentRows(blocks())) !== expectedRows)
-        throw new Error("Shared document did not match the block operations");
-      return update;
-    },
+    edit,
+    /** Tiptap extension that shows and edits this document, with its own undo history. */
     extension: editorCollaboration.configure({
       fragment,
       // Undo must remove the empty text along with its paragraph.
-      yUndoOptions: { trackedOrigins: [localAnchors] },
+      yUndoOptions: { trackedOrigins: [local] },
     }),
+    /**
+     * Change the content to the blocks that `run` returns.
+     *
+     * Use it after merging, which can break a document: a block that two writers
+     * moved appears twice, and one that both converted has two bodies. The blocks
+     * passed to `run` contain such a block once, or not at all.
+     *
+     * @throws If the returned blocks are not a valid document.
+     */
+    rebuild(run: (blocks: DocumentBlock[]) => DocumentBlock[]) {
+      removeRepeatedBlocks();
+      // This deletes the nodes that do not fit the schema.
+      const { doc: readable } = initProseMirrorDoc(fragment, schema);
+      const current = fromTiptapDocument(readable);
+      const operations = diffDocumentSnapshots(current, run(current));
+      if (operations.length) edit(operations);
+    },
+    /** The complete document. Pass it to `createCollaborativeDocument` to copy it. */
     snapshot: () => Y.encodeStateAsUpdate(doc),
+    /** Compact summary of the edits this copy has. See `updateSince`. */
     stateVector: () => Y.encodeStateVector(doc),
+    /** Listen for edits made in this copy. Returns a function that stops listening. */
     subscribeLocal(listener: (update: CollaborationUpdate) => void) {
       const handle = (update: CollaborationUpdate, origin: unknown) => {
         if (origin !== remote) listener(update);
@@ -242,6 +421,7 @@ export function createCollaborativeDocument(
       doc.on("update", handle);
       return () => doc.off("update", handle);
     },
+    /** Everything that a copy with this state vector is missing. */
     updateSince: (vector: CollaborationUpdate) =>
       Y.encodeStateAsUpdate(doc, vector),
   };

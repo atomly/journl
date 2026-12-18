@@ -1,7 +1,7 @@
 import { type Editor, Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
-import type { NodeView } from "@tiptap/pm/view";
+import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 export type ReferenceView = {
   key: number;
@@ -32,7 +32,7 @@ export function referenceViewStore() {
           type,
           (
             node: PMNode,
-            _view: import("@tiptap/pm/view").EditorView,
+            _view: EditorView,
             getPos: () => number | undefined,
           ): NodeView => {
             const dom = document.createElement(

@@ -4,6 +4,7 @@ import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
+import { TitleNotice } from "~/components/editor/document-notices";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { ExpandingTextarea } from "~/components/ui/expanding-textarea";
 import { PageCreatedEvent } from "~/events/page-created-event";
@@ -23,6 +24,10 @@ type PageEditorTitleProps = {
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 } & Omit<React.ComponentProps<"textarea">, "value" | "onChange" | "onKeyDown">;
 
+/**
+ * Editable page title. Saves while typing, and explains itself when it cannot.
+ * Enter and Tab continue into the document, like in a word processor.
+ */
 export function PageTitleTextarea({
   page,
   write,
@@ -97,14 +102,7 @@ export function PageTitleTextarea({
         {...rest}
       />
       {snapshot.state === "failed" && (
-        <button type="button" onClick={() => void write.retry()}>
-          Retry title save
-        </button>
-      )}
-      {snapshot.state === "conflict" && (
-        <button type="button" onClick={() => void write.loadSavedTitle()}>
-          Use saved title
-        </button>
+        <TitleNotice onRetry={() => void write.retry()} />
       )}
     </>
   );

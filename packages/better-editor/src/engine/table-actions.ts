@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
@@ -259,10 +260,7 @@ export function resizeTableAxis(
 }
 
 /** One table menu/drag action is one undo event, separate from later typing. */
-export function applyTableEdit(
-  editor: import("@tiptap/core").Editor,
-  tr: Transaction,
-) {
+export function applyTableEdit(editor: Editor, tr: Transaction) {
   if (
     editor.isDestroyed ||
     !editor.isEditable ||

@@ -36,8 +36,10 @@ mise run dev
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open an issue or pull
 request. Read [AGENTS.md](AGENTS.md) for project conventions. Start in
 [apps/web](apps/web) for the application or [packages](packages) for shared
-code. The [UI package guide](packages/ui/README.md#stories) explains how to
-preview components in Storybook.
+code. Saving, live editing between tabs, and agent edits start in
+[apps/web/src/documents](apps/web/src/documents). The
+[UI package guide](packages/ui/README.md#stories) explains how to preview
+components in Storybook.
 
 Run unit tests with `mise exec -- pnpm test:unit`. The full suite requires
 Docker and Playwright browsers.

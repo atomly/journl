@@ -85,6 +85,60 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
   }
 });
 
+test("the cursor stays in a block that a remote update rebuilt", () => {
+  const server = createCollaborativeDocument({
+    blocks: [
+      parseBlock({
+        content: "Shared line typed",
+        id: "kept",
+        type: "paragraph",
+      }),
+      parseBlock({ content: "Other line", id: "other", type: "paragraph" }),
+    ],
+  });
+  const reader = createCollaborativeDocument({ update: server.snapshot() });
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [reader.extension],
+    initialBlocks: undefined,
+    onCommit: vi.fn(),
+    resolveUrl: async () => ({ items: [] }),
+  });
+  try {
+    const end = 2 + "Shared line typed".length;
+    // The end of the first line.
+    editor.commands.setTextSelection(end);
+    // Someone rewrote the line, and the merge kept the typed word after it.
+    // Two edits, so that Yjs makes a new node instead of changing the old one.
+    const rebuild = (content: string) => {
+      server.edit([{ id: "kept", type: "remove" }]);
+      server.edit([
+        {
+          afterId: null,
+          block: parseBlock({ content, id: "kept", type: "paragraph" }),
+          parentId: null,
+          type: "insert",
+        },
+      ]);
+    };
+    rebuild("A much longer rewritten line typed");
+    reader.applyUpdate(server.updateSince(reader.stateVector()));
+    editor.commands.insertContent("!");
+    // Someone removed it, and the merge kept only the typed letters.
+    rebuild(" typed!");
+    reader.applyUpdate(server.updateSince(reader.stateVector()));
+    editor.commands.insertContent("?");
+    expect(reader.blocks().map((block) => block.content)).toEqual([
+      [expect.objectContaining({ text: " typed!?" })],
+      [expect.objectContaining({ text: "Other line" })],
+    ]);
+  } finally {
+    editor.destroy();
+    reader.destroy();
+    server.destroy();
+  }
+});
+
 test("concurrent first keystrokes in an empty paragraph share one text node", () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "empty", type: "paragraph" })],

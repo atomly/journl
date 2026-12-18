@@ -26,7 +26,7 @@ const update = (content: string): DocumentOperation => ({
   type: "update",
 });
 function fixture(
-  collaboration?: ConstructorParameters<typeof DocumentEditSession>[3],
+  writer?: ConstructorParameters<typeof DocumentEditSession>[3],
 ) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
@@ -49,7 +49,7 @@ function fixture(
     editor,
     "page:00000000-0000-4000-8000-000000000001",
     transport,
-    collaboration,
+    writer,
   );
   disposables.push(() => editor.destroy());
   const select = (start = 7, end = 13) =>
@@ -481,20 +481,19 @@ test("failed draft initialization restores the source and leaves no draft host",
   expect(f.onCommit).not.toHaveBeenCalled();
 });
 
-test("a collaborative run uses the saved revision and never applies operations in the browser", async () => {
-  const committed = vi.fn();
-  const f = fixture({
-    committed,
-    prepare: async () => 5,
-    protocol: 1,
-    recover: async () => null,
-  });
+const documentId = "00000000-0000-4000-8000-000000000002";
+
+test("a server edit saves local writing first and is never applied in the browser", async () => {
+  const prepare = vi.fn(async () => {});
+  const f = fixture({ documentId, prepare });
   f.session.prepare();
   const run = f.session.run(instruction);
   await vi.waitFor(() => expect(f.transport).toHaveBeenCalled());
+  expect(prepare).toHaveBeenCalledOnce();
   expect(f.transport.mock.calls[0]?.[0]).toMatchObject({
     blocks: [],
-    collaboration: { protocol: 1, revision: 5, runId: expect.any(String) },
+    saveTo: { documentId, runId: expect.any(String) },
+    scope: "document",
   });
   f.stream().write({
     data: {
@@ -509,32 +508,32 @@ test("a collaborative run uses the saved revision and never applies operations i
   });
   f.stream().close();
   expect(await run).toMatchObject({ status: "applied" });
-  expect(committed).toHaveBeenCalledWith(expect.any(String), {
-    changed: true,
-    revision: 6,
-    status: "committed",
-  });
   expect(f.text()).toBe("Before target afterUnrelated");
   expect(f.onCommit).not.toHaveBeenCalled();
 });
 
-test("a collaborative run recovers a committed receipt after the response is lost", async () => {
-  const committed = vi.fn();
-  const recover = vi.fn(async () => ({ changed: true, revision: 6 }));
+test("a server edit does not start while local writing cannot be saved", async () => {
   const f = fixture({
-    committed,
-    prepare: async () => 5,
-    protocol: 1,
-    recover,
+    documentId,
+    prepare: async () => {
+      throw new Error("Wait for your edits to save.");
+    },
   });
+  expect(await f.session.run(instruction)).toEqual({
+    message: "Wait for your edits to save.",
+    status: "error",
+  });
+  expect(f.transport).not.toHaveBeenCalled();
+});
+
+test("a lost response does not claim that a server edit failed", async () => {
+  const f = fixture({ documentId, prepare: async () => {} });
   const result = f.session.run(instruction);
   await vi.waitFor(() => expect(f.transport).toHaveBeenCalledOnce());
   f.stream().close();
-  expect(await result).toMatchObject({ status: "applied" });
-  expect(recover).toHaveBeenCalledOnce();
-  expect(committed).toHaveBeenCalledWith(expect.any(String), {
-    changed: true,
-    revision: 6,
+  expect(await result).toEqual({
+    message:
+      "The connection closed. If the edit was saved, it will appear here.",
+    status: "error",
   });
-  expect(f.onCommit).not.toHaveBeenCalled();
 });

@@ -6,7 +6,7 @@ const first = { title: "First", updated_at: "v1" };
 const second = { title: "Second", updated_at: "v2" };
 
 test("Back navigation uses the acknowledged title until a newer page arrives", async () => {
-  const writes = new EditorWrites("owner");
+  const writes = new EditorWrites();
   const title = new PageTitleWrite(
     first,
     async () => second,
@@ -48,22 +48,61 @@ test("reverting while a rename is in flight drains the ambiguous write before re
   expect(title.getSnapshot()).toEqual({ state: "saved", title: "First" });
 });
 
-test("a title typed during a conflict read survives the response", async () => {
-  const send = vi.fn().mockRejectedValue({ data: { code: "CONFLICT" } });
+test("a competing rename is merged with the local one, without asking", async () => {
+  const base = { title: "Trip notes", updated_at: "v1" };
+  const renamed = { title: "Trip notes 2026", updated_at: "v2" };
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce({ data: { code: "CONFLICT" } })
+    .mockImplementation(async (title: string) => ({ title, updated_at: "v3" }));
   const title = new PageTitleWrite(
-    first,
+    base,
     send,
-    async () => second,
+    async () => renamed,
     () => {},
   );
-  title.update("My title", 60_000);
+  title.update("Paris trip notes", 60_000);
   await title.flush();
-  const loading = title.loadSavedTitle();
-  title.update("Later edit", 60_000);
-  await loading;
+  expect(send.mock.calls).toEqual([
+    ["Paris trip notes", base],
+    ["Paris trip notes 2026", renamed],
+  ]);
   expect(title.getSnapshot()).toEqual({
-    state: "conflict",
-    title: "Later edit",
+    state: "saved",
+    title: "Paris trip notes 2026",
+  });
+});
+
+test("typing during the merge is kept and saved next", async () => {
+  const base = { title: "Trip notes", updated_at: "v1" };
+  const renamed = { title: "Trip notes 2026", updated_at: "v2" };
+  let release = () => {};
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce({ data: { code: "CONFLICT" } })
+    .mockImplementation(async (title: string) => ({
+      title,
+      updated_at: title,
+    }));
+  const title = new PageTitleWrite(
+    base,
+    send,
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(renamed);
+      }),
+    () => {},
+  );
+  title.update("Paris trip notes", 60_000);
+  const saving = title.flush();
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  title.update("Paris trip notes!", 60_000);
+  release();
+  await saving;
+  expect(send.mock.calls.at(-1)?.[0]).toBe("Paris trip notes 2026!");
+  expect(title.getSnapshot()).toEqual({
+    state: "saved",
+    title: "Paris trip notes 2026!",
   });
 });
 
@@ -100,4 +139,26 @@ test("a retry recognizes a committed rename when the initial response was lost",
   await title.flush();
   await title.retry();
   expect(title.getSnapshot()).toEqual({ state: "saved", title: "Second" });
+});
+
+test("a rename from another tab is shown unless a local title is waiting", async () => {
+  const changed = vi.fn();
+  const title = new PageTitleWrite(
+    first,
+    async () => second,
+    async () => first,
+    changed,
+  );
+  title.receive(first);
+  expect(changed).not.toHaveBeenCalled();
+  title.receive(second);
+  expect(title.getSnapshot()).toEqual({ state: "saved", title: "Second" });
+  expect(title.acknowledged).toEqual(second);
+  // A repeated or delayed event cannot bring back an older title.
+  title.receive(first);
+  expect(title.getSnapshot().title).toBe("Second");
+
+  title.update("Mine", 60_000);
+  title.receive({ title: "Theirs", updated_at: "v3" });
+  expect(title.getSnapshot()).toEqual({ state: "saving", title: "Mine" });
 });

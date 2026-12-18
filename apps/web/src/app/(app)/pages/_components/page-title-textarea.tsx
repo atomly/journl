@@ -101,12 +101,8 @@ export function PageTitleTextarea({
         )}
         {...rest}
       />
-      {(snapshot.state === "failed" || snapshot.state === "conflict") && (
-        <TitleNotice
-          state={snapshot.state}
-          onRetry={() => void write.retry()}
-          onUseSaved={() => void write.loadSavedTitle()}
-        />
+      {snapshot.state === "failed" && (
+        <TitleNotice onRetry={() => void write.retry()} />
       )}
     </>
   );

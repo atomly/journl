@@ -321,11 +321,10 @@ test("an agent and a person editing different blocks both keep their work", asyn
 });
 
 test.each(["agent", "person"] as const)(
-  "removing a block that someone else just edited is refused for a late %s",
+  "when a late %s removes a block that someone just typed in, the typing stays",
   async (late) => {
-    const { documentId, first, opened, page } = await openPage();
+    const { documentId, first, opened, page, second, third } = await openPage();
     const agent = await openServerDraft(contextFor(owner), documentId);
-    const remove: DocumentOperation[] = [{ id: first, type: "remove" }];
     const write = {
       agent: (operations: DocumentOperation[]) =>
         agent.commit(randomUUID(), operations),
@@ -333,17 +332,94 @@ test.each(["agent", "person"] as const)(
         commitFrom(opened, operations),
     };
     await write[late === "agent" ? "person" : "agent"]([
-      rewrite(first, "Newer writing"),
+      rewrite(first, "First, and more"),
     ]);
-    await expect(write[late](remove)).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
-    expect((await savedBlocks(page.id))?.[0]).toMatchObject({
-      content: [{ text: "Newer writing" }],
-      id: first,
-    });
+    await write[late]([
+      { id: first, type: "remove" },
+      { id: second, type: "remove" },
+      rewrite(third, "Also saved"),
+    ]);
+    // Like Google Docs: the block's text goes, the new typing stays.
+    const expected = [
+      { content: [{ text: ", and more" }], id: first },
+      { content: [{ text: "Also saved" }], id: third },
+    ];
+    expect(await savedBlocks(page.id)).toMatchObject(expected);
+    expect(await savedBlocks(page.id)).toHaveLength(2);
   },
 );
+
+test("typing into a block that was just removed stays, however long it goes on", async () => {
+  const { documentId, first, opened, page, second, third } = await openPage();
+  const typist = createCollaborativeDocument({ update: bytes(opened.state) });
+  const start = typist.stateVector();
+  const type = (text: string, resumes?: string, id = randomUUID()) => {
+    typist.edit([rewrite(second, text)]);
+    const update = Buffer.from(typist.updateSince(start)).toString("base64");
+    const saved = caller.document.commit({
+      base: opened.revision,
+      documentId,
+      id,
+      protocol: documentProtocol,
+      resumes,
+      update,
+    });
+    return saved.then(() => update);
+  };
+  try {
+    await commitFrom(opened, [{ id: second, type: "remove" }]);
+    // Each write is sent before the tab has read what the last one became.
+    const one = await type("Second, on");
+    const two = await type("Second, once more", one);
+    await type("Second, once more, and done", two);
+  } finally {
+    typist.destroy();
+  }
+  const saved = await savedBlocks(page.id);
+  expect(saved).toMatchObject([
+    { id: first },
+    { content: [{ text: ", once more, and done" }], id: second },
+    { id: third },
+  ]);
+  expect(saved).toHaveLength(3);
+});
+
+test("two people changing one heading are merged letter by letter", async () => {
+  const { documentId, first, opened, page } = await openPage();
+  const title = (level: 2 | 3, content: string): DocumentOperation => ({
+    data: { content, props: { level }, type: "heading" },
+    id: first,
+    type: "update",
+  });
+  await commitFrom(opened, [title(2, "First draft")]);
+  await commitFrom(opened, [title(3, "First version")]);
+  // The newer level wins. Both additions stay, the saved one first.
+  const expected = {
+    content: [{ text: "First draft version" }],
+    id: first,
+    props: { level: 3 },
+  };
+  expect(await savedBlocks(page.id)).toMatchObject([expected, {}, {}]);
+  // Every tab ends up with the same document.
+  const reopened = createCollaborativeDocument({
+    update: bytes((await reopen(documentId)).state),
+  });
+  try {
+    expect(reopened.blocks()[0]).toMatchObject(expected);
+  } finally {
+    reopened.destroy();
+  }
+});
+
+test("removing the last blocks from two tabs at once still leaves a document", async () => {
+  const { first, opened, page, second, third } = await openPage();
+  await commitFrom(opened, [
+    { id: first, type: "remove" },
+    { id: second, type: "remove" },
+  ]);
+  await commitFrom(opened, [{ id: third, type: "remove" }]);
+  expect((await savedBlocks(page.id))?.length).toBe(1);
+});
 
 test("a slow agent still merges after more commits than the server keeps", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();

@@ -17,7 +17,7 @@ Source-backed menus:
 
 Move up/down are disabled without an adjacent sibling or while pending. The picker omits self/descendant destinations. Choosing a destination begins the move; it is not necessary to invent a second Move here step. Move state survives source-row unmount. Pending/error/focus live outside the row. A failed optimistic move restores the prior order. Folder rename is an inline folder-name action, not an item in the production folder menu. The inventory's old “Open” and “Rename” menu items are reconciled to their actual trigger locations without removing those capabilities.
 
-Deletion requires a named confirmation. Failed deletion restores the item and offers retry. Folder deletion includes contents and preserves its background cleanup contract. Page title and body share one save queue. Creation and rename retain entered values when validation or transport fails. Long names wrap in details and confirmations.
+Deletion requires a named confirmation. Failed deletion restores the item and offers retry. Folder deletion includes contents and preserves its background cleanup contract. Creation and rename retain entered values when validation or transport fails. Long names wrap in details and confirmations.
 
 On fine-pointer hover-capable desktop, row ellipses have opacity 0 at rest. Their buttons, accessible names, layout slots and tab order remain. Hover, focus-within, focus-visible and menu-open reveal them. Touch, coarse pointer and no-hover devices always show 44px targets. Do not use display:none or visibility:hidden for these triggers.
 
@@ -31,13 +31,18 @@ Content panel and navigation end at the same baseline: y=984 for a 1440×1000 vi
 
 ## Editor and references
 
-Preserve all 70 baseline editor states plus the added compatibility illustrations. Current implementation pointers are `apps/web/src/components/editor/document-editor{,-view}.tsx`, `document-toolbar.tsx`, `block-actions.tsx`, `table-menu.tsx`, and `packages/better-editor/src/{engine,ui}`. The older inventory's BlockNote paths describe compatibility history, not permission to restore that implementation.
+Preserve the baseline editor states and compatibility illustrations. See
+[Journl’s editor](../../../apps/web/src/components/editor) for the controls and
+[BetterEditor](../../../packages/better-editor/README.md) for the engine.
 
-Complete current block actions: Indent; Outdent; Duplicate block; Move block up; Move block down; Copy block link; Delete block; Undo; Redo. Table context substitutes table-specific deletion. Availability follows editability, target validity, selection shape, nesting and history. Duplicating generates fresh subtree IDs. Moving and undo retain existing IDs and order. ContextMenu/Shift+F10 opens block actions. Native link, selected-text, pen and touch menus are not replaced by the desktop custom menu. Touch block handles support a bounded move/cancel flow.
+Block actions at handoff include Indent; Outdent; Duplicate block; Move block up; Move block down; Copy block link; Delete block; Undo; Redo. Table context substitutes table-specific deletion. Availability follows editability, target validity, selection shape, nesting and history. Duplicating generates fresh subtree IDs. Moving and undo retain existing IDs and order. ContextMenu/Shift+F10 opens block actions. Native link, selected-text, pen and touch menus are not replaced by the desktop custom menu. Touch block handles support a bounded move/cancel flow.
 
 Block choices: Text, Heading 1–6, Bullet list, Numbered list, Checklist, Toggle list, Toggle heading, Quote, Code, Divider and Table. The complete list is illustrated, not a four-item representative slash menu. Filter, empty, loading, error and disabled states remain explicit.
 
-The accepted editor inventory also requires reference and legacy media/emoji/AI compatibility. Current `defaultSlashItems()` maps only block choices; it does not prove those other commands are currently configured. Reference insertion/display actions are available through the current toolbar and reference controls. The reference-slash illustration is a proposed compatibility restoration, not a claim of current configured behavior. Do not silently remove accepted content because a current command is absent. `docs/editor-inventory/README.md` is the preservation checklist for that discrepancy.
+Use the [editor inventory](../../editor-inventory/README.md) to check historical
+content support. A missing slash command does not make stored content obsolete.
+The reference slash menu illustration was a proposal. Check the app’s toolbar
+and reference controls for available actions.
 
 Formatting: bold, italic, underline, strike, inline code, text and highlight colors, type, alignment, indentation and links. Stored arbitrary supported colors and justify alignment remain data even if not all are exposed as default toolbar buttons. Named palette colors are Default, Gray, Brown, Red, Orange, Yellow, Green, Blue, Purple and Pink. Selection is retained through menu invocation and restored before applying a change.
 
@@ -51,9 +56,14 @@ Local undo/redo and input/clipboard behavior remain the editor engine's responsi
 
 ## Saving and AI review
 
-Pages and Journal use editing sessions. Pending writes survive navigation and virtualized row unmounts. The header shows save status, and reconnecting resumes pending writes. Titles save independently of the document body.
+Pages and Journal use [document sessions](../../decisions/0014-document-sessions.md).
+The header shows save status. Pending edits can survive navigation within the
+app and resume on reconnect. Reloading the tab can lose unsaved edits.
 
-When a change cannot merge safely, the editor keeps local text available to copy until the user explicitly discards the unsaved edits. A title conflict can be resolved without replacing the body.
+Titles save independently of the body. Both [merge overlapping edits](../../decisions/0015-merge-overlapping-edits.md)
+automatically when possible. If a document change needs a starting revision
+that is no longer available, pause editing and keep the unsaved text available
+to copy before discarding it.
 
 AI compatibility illustrations cover loading, proposal review, apply, reject, cancellation, retry/error, stale selection and missing target. Unaccepted proposals stay outside accepted saves, derived search and embedding content. Apply commits once and has one undo group. Reject/cancel preserves the original without silently replacing newer writing. The images do not establish backend/adapter acceptance for A01–A05 or make a live model call.
 
@@ -63,7 +73,7 @@ Chat retains empty/populated, context/source selection, streaming/thinking/stopp
 
 Explore retains list and graph views, filter/search/order, refresh/stale/loading/empty/error, paginated notes/sources/connections, thread rename, evidence excerpts, source context, selected nodes, traversal and preview states. Keep evidence attached to its original source. A graph is a real SVG in the design scene, not an empty container. Search, filters and pagination retain their state on return.
 
-Auth preserves provider configuration, invitation-only access, password component/configuration boundaries, intercepted dialogs, reset/verification/loading/validation/errors and redirect/return paths. Provider-hosted consent is external. Account preserves profile, avatar, email, password, provider links and session revocation states. Do not remove the last login method. Billing shows only configured account/plan actions. Hosted checkout and billing portal are external. The review cannot test payment, revoke a real session or mutate a real account.
+Auth preserves provider configuration, invitation-only access, password component/configuration boundaries, reset/verification/loading/validation/errors and redirect/return paths. Provider-hosted consent is external. Account preserves profile, avatar, email, password, provider links and session revocation states. Do not remove the last login method. Billing shows only configured account/plan actions. Hosted checkout and billing portal are external. The review cannot test payment, revoke a real session or mutate a real account.
 
 ## Overlay geometry and focus
 
@@ -71,6 +81,6 @@ Desktop row menus use a 288px popover. Editor popovers use up to 400px. Their an
 
 On mobile, menu sheets keep the document visible behind a scrim and use at most 65dvh. Their header and close control remain visible while their body scrolls. Modal dialogs stay within 12px of the mobile edges and 24px of desktop edges. The body scrolls independently of persistent form actions. Escape and the named close control restore focus to the trigger. Native modal focus containment and explicit menu focus cycling keep keyboard users inside the active surface.
 
-Auth and subscription intercepted routes are modals over their parent context; standalone routes remain full pages. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
+The approved scenes included intercepted auth and subscription dialogs. The [released workspace](../../decisions/0016-independent-workspace-panels.md) uses standalone sign-in and invitation pages and shows subscriptions inside the signed-in layout. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
 
 The retained `block-action-delete` and `table-state-delete-confirm` inventory states show proposed bounded confirmation guards. Current BetterEditor commands delete directly; these guards are a design proposal, not a claim about a current production dialog. The underlying delete/undo capabilities remain unchanged. Destructive confirmation and menu labels use destructive text and explicit naming rather than mint primary styling.

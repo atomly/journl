@@ -2,9 +2,11 @@
 
 `@acme/document` owns version 1 of Journl's block content: types, validation,
 row/edge reconstruction, headless operations, and lossy Markdown/HTML exports.
-It imports neither editor framework nor database/runtime code. Existing database
-Document/BlockNode/BlockEdge records remain authoritative; no storage migration
-or second writable representation is introduced.
+It imports neither editor framework nor database/runtime code. The app
+reads block rows and sibling edges to initialize a shared document. After
+that, the [document writer](../../apps/web/src/documents/collaboration.ts)
+updates the rows and shared state in one transaction. See
+[ADR 0014](../../docs/decisions/0014-document-sessions.md).
 
 - `documentBlocks` reads structural DB rows and linked sibling edges. Missing
   paragraph props/content are accepted explicitly. Unknown payload keys/types,
@@ -14,23 +16,21 @@ or second writable representation is introduced.
   This package does not implement a recovery UI or automatic repair.
 - `documentRows` encodes the same storage shape while preserving identity/order.
 - `applyDocumentOperations` edits a copy atomically; moving preserves IDs and
-  duplication requires injected new IDs. The server still checks ownership and
-  loaded versions inside its existing write transaction.
+  duplication requires injected new IDs. The server checks access and merges
+  the resulting update against the saved revision.
 - `zDocument` validates the versioned interchange envelope; legacy stored rows
   remain readable without adding a version column or rewriting content.
 - Markdown/HTML exports are explicitly lossy interchange: references become
   readable links, not live embeds. JSON remains the lossless representation.
-  Existing frontend clipboard/import behavior stays with the editor adapter;
-  no import/export screen or new parser API is introduced here.
+  Clipboard handling belongs to the editor adapter.
 
-The BetterEditor Tiptap adapter is implemented in `packages/better-editor/src/serialization`.
+The [BetterEditor adapter](../better-editor/src/serialization/tiptap.ts)
+converts between stored blocks and Tiptap.
 AI generation and search use this package's document operations and serialization.
 
-Run `pnpm --filter @acme/document test:unit` for codec, historical-content,
-operation, serialization, and raw-recovery checks. BetterEditor tests round-trip
-the same inventory through Tiptap and serialized storage. App database/browser
-suites check the guarded save path and real routes.
+Run `mise exec -- pnpm --filter @acme/document test:unit` for the codec and
+operation tests. The [editor inventory](../../docs/editor-inventory/README.md)
+links the fixtures and round-trip checks shared with BetterEditor.
 
-The `/fixtures` export contains synthetic compatibility examples shared by adapter,
-API, database and browser tests. It is separate from the runtime entry and has
-no editor-framework or database dependencies. The fixtures do not depend on an editor.
+Import synthetic examples from `@acme/document/fixtures`. This separate entry
+has no editor or database dependency.

@@ -77,18 +77,84 @@ own.
 
 ## Documentation
 
-- When behavior or conventions change, update the docs and agent instructions
-  that describe them in the same pull request.
-- Keep durable guidance in AGENTS.md, API examples in package READMEs, and
-  explanations of why in the code or pull request. Don't commit work logs,
-  status reports or one-off plans.
-- Don't document details that go stale quickly, such as counts, dates, single
-  test commands or lists of files.
-- Link to files, folders or packages, not to line numbers. Line links break
-  as soon as the code moves.
-- Keep notes about temporary workarounds, such as "until a dependency
-  releases a fix", in a code comment next to the workaround. Don't put them in
-  READMEs, where nobody removes them when the workaround goes.
+Update the relevant docs in the same pull request as the change. Use the
+[documentation index](docs/README.md) to find the existing home for a topic.
+Link to that page when another guide needs it.
+
+- Keep setup, commands and navigation in the root README. Put package APIs and
+  examples in the package README and durable project rules in [AGENTS.md](AGENTS.md).
+- Keep local rationale and temporary workarounds beside the code. Leave review
+  notes, validation results and one-off plans in issues or pull requests.
+- Keep a reference guide under `docs/<topic>/` when readers need material beyond
+  an API or decision, such as compatibility fixtures. Link it from the index.
+- Link to files or directories without line numbers. Check links and examples
+  against the checkout. Remove obsolete instructions and their incoming links.
+
+### Design references
+
+Keep each released design in `docs/design/YYYY-MM-<design-choice>/`. Use
+the first release month and name the change a reader would recognize, as in
+[the notebook with independent panels](docs/design/2026-12-notebook-with-independent-panels/README.md).
+Record approval separately if it happened earlier. Keep the date and name
+stable when correcting a guide.
+
+For a later redesign, add a directory and link it from the documentation
+index and the relevant ADR. Preserve the earlier reference, artwork and
+checksums so readers can compare releases.
+
+### Architecture decision records
+
+Write an ADR when a choice changes a lasting constraint, such as who owns
+stored data, how packages interact, or what happens when a write fails.
+Routine fixes and dependency bumps usually need only the PR explanation.
+
+Discuss proposals in an issue or PR. Include the record with the change that
+adopts the decision. Use the next unused four-digit number and a short
+kebab-case name in `docs/decisions/`. Add a row to the
+[decision index](docs/decisions/README.md). Start the record with the number,
+a title that states the choice, the status (`Accepted`) and adoption date
+(`YYYY-MM-DD`).
+
+#### Write a high-level design
+
+A reader should be able to predict how the system will behave in a new case
+without reconstructing the PR stack. Start with [the workspace redesign](docs/decisions/0016-independent-workspace-panels.md)
+for a product change or [document sessions](docs/decisions/0014-document-sessions.md)
+for a change to a data flow. Use headings that suit the problem.
+
+- **Context.** Walk through a user task or failure the old design struggled
+  with. Name the constraints and what must keep working.
+- **Decision.** State the choice and its scope early. Explain what the prior
+  approach or a credible alternative would cost under the same constraints.
+  Distinguish decisions made together from prerequisites and later changes.
+- **Design.** Trace one example across the relevant components. Explain who
+  owns state, what crosses each boundary and when a change becomes visible
+  or durable. Include the important failure or recovery path. For a UI change,
+  consider navigation, focus, accessibility and what survives a layout change.
+- **Consequences.** Give the benefit, the new costs and the limits of the
+  guarantee. Explain how to test the claim and what would warrant revisiting it.
+- **Evidence.** Link the original discussion or implementation and the code
+  or tests that support the account. Keep commands and API examples in their
+  existing guides.
+
+Use a Mermaid diagram when it helps the reader follow the design. A sequence
+diagram can explain a retry. A flowchart can show state ownership or a branch
+in a decision. Label the arrows, explain the important takeaway in prose and
+check that the diagram renders. A table can work better for independent
+choices, as in [workspace dependencies](docs/decisions/0013-workspace-dependencies.md).
+
+#### Preserve the history
+
+Label reconstructed records `Retrospective`. Use the date on the merge commit
+that established the choice (`git show -s --format=%cs <commit>`). Check the discussion against the code
+at the time and the current implementation. Make clear when a trade-off is
+your analysis. Only attribute a motive or rejected alternative to the team
+when the evidence supports it.
+
+Correct factual errors and broken links in place. When the choice changes,
+write a new ADR, link back to the old one and mark the old record and its
+index row `Superseded by` with a link to the replacement. Keep the original
+reasoning and number. See [the former save queue](docs/decisions/0006-save-queue.md).
 
 ## Agent contributions
 

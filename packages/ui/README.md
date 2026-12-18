@@ -7,8 +7,8 @@ a button primitive renders a non-button control. Navigation uses a real Link or
 anchor styled with `buttonVariants`.
 
 Both workspace `components.json` files select `base-nova`. From the repository
-root, inspect `pnpm dlx shadcn@latest info --cwd apps/web` and use
-`pnpm dlx shadcn@latest add <name> --cwd apps/web --dry-run` before installing.
+root, inspect `mise exec -- pnpm dlx shadcn@latest info --cwd apps/web` and use
+`mise exec -- pnpm dlx shadcn@latest add <name> --cwd apps/web --dry-run` before installing.
 Registry UI files resolve to `packages/ui/src`; application compositions resolve
 to `apps/web/src/components`. Add a leaf export when installing a new primitive.
 Review diffs before overwriting intentional theme classes, sizes or animations.
@@ -69,11 +69,6 @@ mise exec -- pnpm test:stories
 Stories tagged `forced-colors` run only with Windows high-contrast colors.
 Install Chromium with `mise exec -- pnpm exec playwright install --with-deps chromium`
 when needed.
-
-`typescript` is TypeScript 7, as in every workspace. Storybook docgen, which
-fills Controls and Docs, still needs the TypeScript 6 compiler API, so
-`.storybook/main.ts` points it at `@typescript/typescript6` with
-`typescript.docgenSpecifier`. Remove that once TypeScript 7.1 is stable.
 
 `build:storybook` writes a static Storybook to `storybook-static`. The Storybook
 workflow publishes both Storybooks to GitHub Pages from `main`.

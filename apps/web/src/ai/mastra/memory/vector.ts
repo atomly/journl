@@ -3,6 +3,7 @@ import "server-only";
 import { LibSQLVector } from "@mastra/libsql";
 import { PgVector } from "@mastra/pg";
 import { env } from "~/env";
+import { MASTRA_SCHEMA } from "./schema";
 
 type JournlVector = LibSQLVector | PgVector;
 
@@ -25,6 +26,7 @@ function createVector(): JournlVector {
   return new PgVector({
     connectionString,
     id: "journl-mastra-pg-vector",
+    schemaName: MASTRA_SCHEMA,
   });
 }
 

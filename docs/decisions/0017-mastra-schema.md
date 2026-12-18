@@ -74,7 +74,8 @@ older row is the one in `mastra`, so history isn't replaced.
 - Old chats look missing between the deploy and the script. They stay as
   exposed as before until it has run.
 - Rolling back past this change hides newer chats and creates public tables
-  again. Run the script again after rolling forward.
+  again. Run the script again after rolling forward. It brings back messages
+  from the rollback, but not changes to thread titles or working memory.
 - Adding `mastra` to Supabase's exposed schemas and granting access to it would
   undo the protection. The tests can't see production's settings.
 

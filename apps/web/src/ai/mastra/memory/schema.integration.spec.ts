@@ -246,8 +246,8 @@ test("memory saved after the deploy stays if there was none before", async () =>
   const before = await openChats("old");
   await say(before, "root", "Hello");
   await owner`
-    INSERT INTO public.mastra_resources (id, "createdAt", "updatedAt")
-    VALUES (${READER}, '2026-01-01', '2026-01-01')`;
+    INSERT INTO public.mastra_resources (id, "workingMemory", "createdAt", "updatedAt")
+    VALUES (${READER}, '', '2026-01-01', '2026-01-01')`;
   const after = await openChats("new");
   await say(after, "root", "Hello again");
   await remember(after, "root", "New memory");
@@ -262,7 +262,6 @@ test("the move changes nothing while a chat is being saved", async () => {
   const tables = await publicTables();
 
   await admin.begin(async (saving) => {
-    // Mastra writes the messages of a chat first, and then its thread.
     await saving`UPDATE public.mastra_messages SET role = role`;
     await expect(owner.unsafe(moveChats)).rejects.toThrow("lock timeout");
     await saving`UPDATE public.mastra_threads SET title = 'Still saved'`;

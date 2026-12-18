@@ -12,16 +12,19 @@
 --   1. Deploy the app and open a chat, so that Mastra creates its new tables.
 --   2. Wait until no server runs the previous version. Servers that do fail to
 --      save chats after this, and new ones create empty tables in `public`.
---   3. Run this whole file as the app's database role, at a quiet time. If it
---      stops with "lock timeout", nothing has changed. Run it again.
+--   3. Soon after, run this whole file as the app's database role, at a quiet
+--      time. If it stops with "lock timeout", nothing has changed. Run it again.
 --   4. Check that this returns no rows:
 --
 --        SELECT relname FROM pg_class
 --        WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')
 --          AND (relname LIKE 'mastra\_%' OR relname LIKE 'memory\_messages%');
 --
--- It deletes nothing. The old tables go to a schema named `mastra_old_<time>`,
--- which the API can't read either. Check some old chats in the app, then drop
+-- It keeps every message. If someone has working memory from before and after the
+-- deploy, the one from before replaces the newer one.
+--
+-- The old tables go to a schema named `mastra_old_<time>`, which the API can't
+-- read either. Check some old chats in the app, then drop
 -- that schema: chats that people delete from now on are still in there.
 --
 -- It is safe to run again, and has to be if the check finds tables later.
@@ -32,8 +35,12 @@ DECLARE
   old_table regclass;
   api_role text;
 BEGIN
-  IF to_regclass('public.mastra_threads') IS NULL THEN
-    RAISE NOTICE 'There are no chats in public, so there is nothing to move.';
+  IF NOT EXISTS (
+    SELECT FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')
+      AND (relname LIKE 'mastra\_%' OR relname LIKE 'memory\_messages%')
+  ) THEN
+    RAISE NOTICE 'Mastra has no tables in public, so there is nothing to move.';
     RETURN;
   END IF;
   IF to_regclass('mastra.mastra_messages') IS NULL
@@ -63,7 +70,7 @@ BEGIN
   SELECT id, "workingMemory", metadata::jsonb, "createdAt", "createdAtZ", "updatedAt", "updatedAtZ"
   FROM public.mastra_resources
   ON CONFLICT (id) DO UPDATE SET
-    "workingMemory" = coalesce(excluded."workingMemory", current."workingMemory"),
+    "workingMemory" = coalesce(nullif(excluded."workingMemory", ''), current."workingMemory"),
     metadata = coalesce(excluded.metadata, current.metadata),
     "createdAt" = excluded."createdAt",
     "createdAtZ" = excluded."createdAtZ"

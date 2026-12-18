@@ -60,7 +60,7 @@ packageExtensions:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-  '@better-auth-ui/react@1.7.27':
+  '@better-auth-ui/react@1.7.36':
     peerDependencies:
       '@types/react': '*'
     peerDependenciesMeta:

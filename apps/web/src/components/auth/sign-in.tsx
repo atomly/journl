@@ -18,6 +18,8 @@ import {
 import { cn } from "@acme/ui/utils";
 import {
   authMutationKeys,
+  getAuthErrorCode,
+  getAuthLinkURL,
   validateEmailAddress,
   validateStringLength,
 } from "@better-auth-ui/core";
@@ -61,6 +63,7 @@ export function SignIn({
   socialLayout,
   socialPosition = "bottom",
 }: SignInProps) {
+  const auth = useAuth();
   const {
     authClient,
     basePaths,
@@ -71,26 +74,20 @@ export function SignIn({
     viewPaths,
     navigate,
     Link,
-  } = useAuth();
+  } = auth;
 
   const { fetchOptions, resetFetchOptions } = useFetchOptions();
   const continueSignIn = useSignInContinuation();
 
   const { mutateAsync: signInEmail, isPending: signInEmailPending } =
     useSignInEmail(authClient, {
-      // The form shows its own error.
       meta: { errorPresentation: "inline" },
-      onError: (error, { email }) => {
-        if (error.error?.code === "EMAIL_NOT_VERIFIED") {
-          sessionStorage.setItem("better-auth-ui.verify-email", email);
-          navigate({
-            to: `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
-          });
-        }
-
+      onError: () => {
         resetFetchOptions();
       },
-      onSuccess: (data) => continueSignIn(data),
+      onSuccess: (data) => {
+        continueSignIn(data);
+      },
     });
 
   const signInMutating = useIsMutating({
@@ -101,8 +98,8 @@ export function SignIn({
   });
   const isPending = signInMutating + signUpMutating > 0;
 
-  const Captcha = plugins.find(
-    (plugin) => plugin.captchaComponent,
+  const Captcha = plugins.find((plugin) =>
+    Boolean(plugin.captchaComponent),
   )?.captchaComponent;
 
   const passkeyAutoFill = isPasskeyAutoFillEnabled(plugins);
@@ -111,23 +108,35 @@ export function SignIn({
   const form = useAuthForm({
     defaultValues: { email: "", password: "", rememberMe: false },
     onSubmit: async ({ value }) => {
+      const email = value.email.trim();
       try {
         await signInEmail({
-          email: value.email,
+          email,
           password: value.password,
-          ...(emailAndPassword?.rememberMe
+          ...(emailAndPassword.rememberMe
             ? { rememberMe: value.rememberMe }
             : {}),
           fetchOptions,
         });
       } catch (error) {
-        throw new Error(getSignInErrorMessage(error));
+        if (getAuthErrorCode(error) !== "EMAIL_NOT_VERIFIED")
+          throw new Error(getSignInErrorMessage(error));
+
+        sessionStorage.setItem("better-auth-ui.verify-email", email);
+        // Read `redirectTo` now. During the first render after a client
+        // navigation, it still comes from the previous address.
+        navigate({
+          to: getAuthLinkURL(
+            `${basePaths.auth}/${viewPaths.auth.verifyEmail}`,
+            auth.redirectTo,
+          ),
+        });
       }
     },
   });
 
   const showSeparator =
-    emailAndPassword?.enabled && socialProviders && socialProviders.length > 0;
+    emailAndPassword.enabled && socialProviders && socialProviders.length > 0;
 
   return (
     <Card className={cn("w-full max-w-sm bg-transparent ring-0", className)}>
@@ -155,9 +164,11 @@ export function SignIn({
             </>
           )}
 
-          {emailAndPassword?.enabled && (
+          {emailAndPassword.enabled && (
             <form.AppForm>
-              <form.AuthFormRoot>
+              <form.AuthFormRoot
+                serverErrorMessage={localization.errors.generic}
+              >
                 <FieldGroup>
                   <form.AppField
                     name="email"
@@ -192,9 +203,9 @@ export function SignIn({
                             disabled={isPending}
                             value={field.state.value}
                             onBlur={field.handleBlur}
-                            onChange={(event) =>
-                              field.handleChange(event.target.value)
-                            }
+                            onChange={(event) => {
+                              field.handleChange(event.target.value);
+                            }}
                             aria-invalid={isInvalid}
                           />
                           <field.AuthFormFieldError />
@@ -208,15 +219,15 @@ export function SignIn({
                     validators={{
                       onChange: ({ value }) =>
                         validateStringLength(value, {
-                          maxLength: emailAndPassword?.maxPasswordLength,
+                          maxLength: emailAndPassword.maxPasswordLength,
                           maxLengthMessage: localization.auth.tooLong.replace(
                             "{{max}}",
-                            String(emailAndPassword?.maxPasswordLength),
+                            String(emailAndPassword.maxPasswordLength),
                           ),
-                          minLength: emailAndPassword?.minPasswordLength,
+                          minLength: emailAndPassword.minPasswordLength,
                           minLengthMessage: localization.auth.tooShort.replace(
                             "{{min}}",
-                            String(emailAndPassword?.minPasswordLength),
+                            String(emailAndPassword.minPasswordLength),
                           ),
                           requiredMessage: localization.auth.fieldRequired,
                         }),
@@ -243,15 +254,15 @@ export function SignIn({
                               )}
                               value={field.state.value}
                               onBlur={field.handleBlur}
-                              onChange={(event) =>
-                                field.handleChange(event.target.value)
-                              }
+                              onChange={(event) => {
+                                field.handleChange(event.target.value);
+                              }}
                               placeholder={
                                 localization.auth.passwordPlaceholder
                               }
                               required
-                              minLength={emailAndPassword?.minPasswordLength}
-                              maxLength={emailAndPassword?.maxPasswordLength}
+                              minLength={emailAndPassword.minPasswordLength}
+                              maxLength={emailAndPassword.maxPasswordLength}
                               disabled={isPending}
                               aria-invalid={isInvalid}
                             />
@@ -294,9 +305,11 @@ export function SignIn({
                               name={field.name}
                               checked={field.state.value}
                               disabled={isPending}
-                              onCheckedChange={(checked) =>
-                                field.handleChange(checked === true)
-                              }
+                              onCheckedChange={(checked) => {
+                                field.handleChange(
+                                  typeof checked === "boolean" && checked,
+                                );
+                              }}
                             />
 
                             <FieldLabel
@@ -358,7 +371,7 @@ export function SignIn({
         </div>
 
         <div className="mt-4 flex w-full flex-col items-center gap-3">
-          {emailAndPassword?.enabled && emailAndPassword?.forgotPassword && (
+          {emailAndPassword.enabled && emailAndPassword.forgotPassword && (
             <Link
               href={`${basePaths.auth}/${viewPaths.auth.forgotPassword}`}
               className="self-center text-sm underline underline-offset-4 hover:underline"

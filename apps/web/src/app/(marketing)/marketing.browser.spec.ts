@@ -154,7 +154,7 @@ publicTest(
   },
 );
 
-publicTest("a failed sign-in shows a message", async ({ page }) => {
+publicTest("a failed sign-in shows the server's message", async ({ page }) => {
   await page.route("**/api/auth/sign-in/social", (route) =>
     route.fulfill({
       json: { message: "Google is not responding" },
@@ -166,7 +166,7 @@ publicTest("a failed sign-in shows a message", async ({ page }) => {
     .getByRole("button", { name: "Continue with Google" })
     .click({ timeout: 60_000 });
   await expect(page.locator('[data-slot="toast"]')).toContainText(
-    "Something went wrong",
+    "Google is not responding",
   );
 });
 

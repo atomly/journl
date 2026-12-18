@@ -126,6 +126,7 @@ try {
       name: "Pagination owner",
     },
   ]);
+  await db.insert(schema.inviteCode).values({ code: data.inviteCode });
   await db.insert(schema.Plan).values([
     {
       displayName: "Browser Pro",

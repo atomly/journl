@@ -1,0 +1,659 @@
+# 0018 · Compose document definitions and keep application behavior outside BetterEditor
+
+Accepted · 2026-12-18
+
+## Decision
+
+**Journl defines what a note can contain. BetterEditor uses that definition
+everywhere it edits, reads or merges the note.** A small specification inside
+BetterEditor describes how to define and combine content. BetterEditor supplies
+built-in content, editing operations, collaboration and optional React controls.
+Journl adds references, chooses the experience and decides what becomes durable.
+
+This supersedes [0008](0008-editor-composition.md). Keep direct composition and
+one package with explicit leaf exports. Avoid root barrels and application
+presets. Remove BetterEditor's dependency on Journl's document and
+reference packages. Preserve the stored format and
+recovery guarantees of [0005](0005-document-contract.md).
+
+The examples show the accepted design for implementation. The
+[BetterEditor guide](../../packages/better-editor/README.md) documents the
+available API. The snippets omit unrelated imports and application wiring.
+
+Jump to [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
+[editing and React](#from-a-paste-to-a-visible-reference),
+[collaboration](#when-another-tab-moves-the-paragraph),
+[compatibility](#compatibility-and-adoption) or
+[verification](#consequences-and-verification).
+
+## Why a reference crosses so many boundaries
+
+A writer pastes a page URL halfway through paragraph P. Another tab moves P
+under a heading before the first tab saves. The URL lookup finishes after
+the move. Both tabs should show one reference in P's new location. The next
+keystroke should land where the writer left the caret.
+
+At the time of this decision, the [mounted editor](../../packages/better-editor/src/engine/editor.ts)
+can choose extensions. The [adapter](../../packages/better-editor/src/serialization/tiptap.ts)
+constructs a separate schema that always includes tables and references.
+[Shared documents](../../packages/better-editor/src/engine/collaboration.ts)
+use that schema, including temporary copies made to replay concurrent edits.
+A custom node can therefore display correctly and still fail on the first
+server write. A React view alone cannot solve this problem.
+
+There is a second risk. The [text merge](../../packages/better-editor/src/collaboration/merge-text.ts)
+identifies inline atoms by their properties. A mention and a citation with
+identical properties could compare equal. The [block merge](../../packages/better-editor/src/collaboration/merge-blocks.ts)
+infers text from the presence of a content field and handles tables by name.
+Both algorithms need the same content rules as the editor.
+
+## Who owns each part
+
+```mermaid
+flowchart TD
+    Spec[BetterEditor specification] -->|Defines the contract for| Built[Built-in nodes and marks]
+    Spec -->|Defines the contract for| Custom[Journl reference nodes]
+    Built -->|Journl selects| Model[Journl document definition]
+    Custom -->|Journl adds| Model
+    Model -->|Configures| View[Browser editor and clipboard]
+    Model -->|Configures| Merge[Browser and server merge]
+    Model -->|Configures| Ops[Headless operations]
+```
+
+The arrows show how a definition is assembled and used. Each process loads
+the same trusted definitions locally. Clients send data and updates. They
+cannot supply executable rules or pick the server's schema.
+
+| Owner | Responsibility |
+| --- | --- |
+| BetterEditor `spec` | Framework-free definitions, composition, validation and inferred types. No React, DOM, Tiptap, ProseMirror or Yjs imports. |
+| BetterEditor `nodes` | Built-in paragraphs, headings, lists, quotes, code, dividers, media, tables and formatting. A heading declares its levels here. |
+| BetterEditor `engine` | Compile the schema, execute commands and transactions, track identity and selection. Turning a paragraph into a heading belongs here. |
+| BetterEditor `serialization` | Convert between defined content and editor state. Preserve rich clipboard slices and supply readable interchange formats. |
+| BetterEditor `collaboration` | Manage Yjs replicas, history, batching, retries, synchronization, shared event connections and reconciliation. |
+| BetterEditor `ui` | Mount the editor and offer node views, focus handling, controls and optional presentation. A heading picker belongs here. |
+| Journl | Compose the document, define reference behavior and choose available actions, layout, styling, routes, services and persistence. |
+| `@acme/ui` | Supply shared visual primitives with [native Base UI composition](0007-shared-ui.md). |
+
+### Avoid circular dependencies
+
+Journl's [document package](../../packages/document/README.md) owns the versioned
+Journl contract, historical decoding, row and edge codecs and public headless
+operations. It can delegate generic tree operations to framework-free
+BetterEditor modules. Keep the existing Journl entry points for readers such
+as search and AI. Reading rows must never initialize an editor. Conversely,
+the engine and merge code work on ordered trees of blocks. They should not
+call `documentRows` to discover parents or compare siblings.
+
+Keep the pure reference definitions beside the Journl contract. The application
+owns URL rules, insertion, conversion, navigation, provider requests and React
+views. [Reference previews](../../packages/references/README.md) provide transient
+metadata and reusable display parts. Neither previews nor provider credentials
+belong in the document.
+
+During adoption, pass Journl's existing validators and operations from the
+application into the generic paths. Keep current package dependencies explicit
+until their callers move. Remove BetterEditor's imports of `@acme/document` and
+`@acme/references` before adding any reverse dependency, including through
+fixtures. Put cross-package compatibility tests where both sides can be
+imported without a cycle. Move each shared validator once and reuse it from
+both the built-in definition and Journl's codec. Never maintain two writable
+schemas for the same notes.
+
+## A definition describes authored content
+
+Use plain definitions with typed helpers. The name is the serialized type.
+A block has an ID, a body and optional child blocks. An inline node sits
+inside a body. A mark describes formatting over a range of text. An atom is
+an indivisible node. A block with an atomic body can still have children.
+
+```ts
+import { defineBlock } from "@acme/better-editor/spec/block"
+import { defineInline } from "@acme/better-editor/spec/inline"
+import { compose } from "@acme/better-editor/spec/compose"
+
+function referenceFallback({ label, url }: ReferenceProps) {
+  return { text: label || url || "Reference", href: url }
+}
+
+const contentReference = defineInline("contentReference", {
+  props: zReferenceProps,
+  content: "none",
+  fallback: referenceFallback,
+})
+const referenceCard = defineBlock("referenceCard", {
+  props: zReferenceProps,
+  content: "none",
+  fallback: referenceFallback,
+})
+const contentEmbed = defineBlock("contentEmbed", {
+  props: zReferenceProps,
+  content: "none",
+  fallback: referenceFallback,
+})
+
+export const references = compose(contentReference, referenceCard, contentEmbed)
+```
+
+All three reuse [Journl's reference validator](../../packages/document/src/schema.ts).
+They differ in placement and display. Journl also checks target semantics.
+For example, only a document target can be embedded. Registering a type
+does not enable automatic URL conversion or network requests.
+
+Each custom atom supplies a pure fallback from validated properties to
+text and an optional URL. The plain editor, clipboard and exporters can
+then describe the atom without React or a lookup. The output adapter
+escapes the text for its format and checks the URL before emitting a link.
+An unsafe URL leaves readable text. The fallback never replaces the
+authored properties in JSON or rich clipboard data.
+
+### Validate synchronously and keep the output type
+
+Accept [Standard Schema V1](https://standardschema.dev/schema) validators.
+The validator may supply a default or transform a historical input. Commands
+and views receive its validated output. For example, an omitted
+`resolutionToken` becomes an empty string.
+
+```ts
+import type { StandardSchemaV1 } from "@standard-schema/spec"
+
+type PropsOf<D extends { props: StandardSchemaV1 }> =
+  StandardSchemaV1.InferOutput<D["props"]>
+
+function validateProps<T>(schema: StandardSchemaV1<unknown, T>, input: unknown) {
+  const result = schema["~standard"].validate(input)
+  if ("then" in result) {
+    // Handle a later rejection even though this edit fails immediately.
+    void result.catch(() => undefined)
+    throw new TypeError("Editor validation must be synchronous")
+  }
+  return result
+}
+```
+
+Document validators must be deterministic, synchronous and safe to run again
+on decoded content. Keep asynchronous lookups outside transactions. Treat a
+promise as a configuration error. On invalid content, retain the original
+input and report the node, location and validation issues. Reject unknown
+Journl properties before a validator can strip them. Defaults must never
+trigger a write simply because a note opened.
+
+After validation, require custom properties to round-trip through JSON
+without losing information. Check this before dispatch or save. For
+example, a validator that returns a `Map`, `Date` or `bigint` cannot rely on
+[clipboard serialization](../../packages/better-editor/src/engine/schema-attributes.ts)
+to preserve it. Use a stable JSON representation instead. Keep the
+interpretation of historical omissions and nulls in Journl's codec.
+
+Journl can keep Zod. Its [AI writer](../../apps/web/src/ai/server/document-writer-schema.ts)
+inspects Zod variants and builds a narrower provider schema for code and
+tables. Standard Schema's validation interface alone cannot enumerate those
+variants. Keep that conversion in Journl and validate generated operations
+against the same document before applying them.
+
+### Compose independent groups
+
+```ts
+import { paragraph } from "@acme/better-editor/nodes/paragraph"
+import type {
+  BlockOf, DocumentOf, InlineOf, OperationOf,
+} from "@acme/better-editor/spec/types"
+
+const lists = compose(
+  bulletListItem, numberedListItem, checkListItem, toggleListItem,
+)
+const formatting = compose(
+  bold, italic, underline, strike, inlineCode, link, textColor, backgroundColor,
+)
+
+export const journlDocument = compose(
+  paragraph, heading, quote, divider, codeBlock, table,
+  ...lists, ...media, ...formatting, ...references,
+)
+
+type JournlBlock = BlockOf<typeof journlDocument>
+type JournlInline = InlineOf<typeof journlDocument>
+type JournlDocument = DocumentOf<typeof journlDocument>
+type JournlOperation = OperationOf<typeof journlDocument>
+```
+
+Composition preserves literal names and the relationship between each type,
+its properties and allowed content. Reject duplicate names, incompatible
+marks and missing dependencies before mounting or creating a replica.
+Presentation can decorate a node without registering a second definition.
+
+A group such as `references` needs no default block. A complete editable
+document needs a block that can accept the first keystroke. The built-in
+`paragraph` supplies that default in these examples. Reject an editable
+configuration without a valid default. Use the default on initial creation,
+deletion of the last block and recovery from concurrent removals. Never
+use it to replace unreadable content.
+
+Another consumer can choose different content through the same public API.
+
+```ts
+const callout = defineBlock("callout", {
+  props: z.strictObject({ tone: z.enum(["note", "warning", "danger"]) }),
+  content: "inline",
+})
+const mention = defineInline("mention", {
+  props: z.strictObject({ userId: z.string(), label: z.string() }),
+  content: "none",
+  fallback: ({ label }) => ({ text: "@" + label }),
+})
+
+const handbook = compose(paragraph, heading, callout, mention, bold)
+const comments = compose(paragraph, mention, bold)
+```
+
+A callout is legal in `BlockOf<typeof handbook>`. Both TypeScript and the
+runtime reader must reject it in `comments`. Neither example requires a
+change to BetterEditor or expands the set of blocks Journl accepts.
+
+## From a paste to a visible reference
+
+BetterEditor compiles the definition into a Tiptap schema and uses it in
+both directions at the serialization boundary. Every replica, including a
+temporary replay, uses the same definition. A standalone editor can mount
+with a DOM element and no React. Headless operations need neither.
+
+```ts
+const doc = toTiptapDocument(journlDocument, blocks)
+const restored = fromTiptapDocument(journlDocument, doc)
+
+const editor = createDocumentEditor({
+  definition: journlDocument,
+  element,
+  initialBlocks: restored,
+  editable: true,
+  extensions: [],
+})
+```
+
+The example above mounts a plain editor. Journl opts into the paste
+behavior separately. The writer in paragraph P sees the following sequence.
+
+1. **Choose the action.** Journl installs a native Tiptap extension for
+   reference paste and drop. It checks the URL, selection and destination.
+   In P it inserts an inline reference. An empty top-level paragraph can
+   become a card with a new paragraph after it. Code stays plain text.
+   Table cells accept inline references and cannot contain cards.
+2. **Apply the edit.** BetterEditor validates the transaction, maps the
+   selection and records local history. A move preserves P's ID. A copy
+   gets fresh IDs throughout its subtree and keeps authored link targets.
+   Conversion to plain code must refuse a change that would erase an atom.
+3. **Resolve the target.** Journl starts the lookup outside the edit.
+   On completion, find the pending occurrence by token and URL in the
+   current document. Check the editor, permissions and target again. Follow
+   a move. Ignore a deleted, replaced or ambiguous target. A copied token
+   must never redirect a result to a different occurrence.
+4. **Separate resolution from preview.** Completing a target can update
+   authored properties without adding an extra undo step. If resolution
+   fails, retain a card's usable URL or restore the original styled alias
+   or plain URL inline. A preview failure leaves an established target
+   intact. Preview metadata never creates an edit.
+
+The library supplies targeting, selection, insertion and cancellation
+mechanics. Journl supplies the paste policy through a Tiptap extension.
+Run application paste and drop handlers before the
+[generic copy handler](../../packages/better-editor/src/engine/identity.ts).
+It consumes a paste to assign fresh block IDs. A handler that declines a
+paste must leave the original slice available to that fallback. A native
+move bypasses both reference insertion and copying.
+
+```ts
+const referencePaste = Extension.create({
+  name: "journlReferencePaste",
+  priority: 200, // Run before the default-priority copy handler.
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      props: {
+        handlePaste(view, event) {
+          if (!view.editable) return false
+          const url = getReferenceUrl(event, view.state.selection)
+          return url ? insertReference(view, url, resolveUrl) : false
+        },
+      },
+    })]
+  },
+})
+```
+
+Here `getReferenceUrl`, `insertReference` and the live `resolveUrl` callback
+belong to Journl. Keep application options such as `referenceBehavior` out
+of the generic engine. There is no second plugin registry.
+
+### React renders the optional view
+
+Generalize the [existing portal store](../../packages/better-editor/src/ui/reference-view-store.ts).
+BetterEditor owns the ProseMirror node view, DOM lifecycle, selection,
+event handling and subscriptions. Journl renders ordinary components in
+its existing React tree. Each portal retains the host's theme and services.
+The shared document carries the definition. Keep the two ways of supplying
+content mutually exclusive.
+
+```ts
+type EditorSource<D extends DocumentDefinition> =
+  | {
+      definition: D
+      initialBlocks: readonly BlockOf<D>[]
+      shared?: never
+    }
+  | {
+      shared: CollaborativeDocument<D>
+      definition?: never
+      initialBlocks?: never
+    }
+```
+
+The host mounts a shared view once the document is available. It enables
+editing only when the session is ready and the user can write. The view
+store and paste extension keep stable identities for the life of the editor.
+
+```tsx
+function DocumentEditor({ session, editable, referencePaste }: EditorProps) {
+  const views = useNodeViews(references)
+  const { editor, configurationError } = useBetterEditor({
+    shared: session.document,
+    editable,
+    extensions: [views.extension, referencePaste],
+  })
+
+  return (
+    <EditorRoot editor={editor}>
+      {configurationError && <p role="alert">{configurationError.message}</p>}
+      {editable && <DocumentToolbar />}
+      <EditorContent aria-label="Document" />
+      <NodeViews store={views}>
+        {node => {
+          switch (node.type) {
+            case "referenceCard":
+              return <ReferenceCard reference={node.props} />
+            case "contentEmbed":
+              return <ContentEmbed reference={node.props} />
+            case "contentReference":
+              return <InlineReference reference={node.props} />
+          }
+        }}
+      </NodeViews>
+    </EditorRoot>
+  )
+}
+```
+
+An atom can use a non-editable portal. A callout needs a stable editable
+`contentDOM` where ProseMirror owns the text and selection. React can
+render controls around it. A component factory or a provider that injects
+replacement controls would force the library to define product-specific
+slots. Instead, the host places menus, toolbar actions, notices and table
+controls directly. Destroying a view releases its subscriptions and DOM.
+Only the session owner can close a shared document.
+
+Without a rich view, a known reference still has a readable label and safe
+link. Without an embed renderer, offer the source link and skip the fetch.
+Guard against recursive embeds. A missing **definition** is a read error,
+even when a generic visual fallback could display some text.
+
+### What survives a change in the view
+
+| Event | Required behavior |
+| --- | --- |
+| Resize, switch toolbar layout or replace a callback | Keep the engine, selection, history and pending edits. Use current callbacks and services. Subscribe only to the state each control needs. |
+| Change the definition, shared document or mounted extensions | Report a configuration error and preserve the draft. Resolve pending writes before an explicit reset with `resetKey`. Never combine `shared` with a second definition or initial blocks. |
+| A menu outlives its block or the editor becomes read-only | Resolve the current target and editability before dispatch. Release stale presses, menus and drags. Canceling a gesture leaves order and selection intact. Continue to apply remote synchronization. |
+| A toolbar press or keyboard action changes focus | Preserve the caret on toolbar presses, including disabled controls and gaps. Let popup inputs receive focus. Keep keyboard traversal, accessible names, IME composition and focus restoration intact. |
+| A standalone `onCommit` throws | Keep the last delivered baseline and allow retry of the latest valid snapshot. The host owns later asynchronous save failures. |
+
+## When another tab moves the paragraph
+
+Keep [one document writer](0014-document-sessions.md) for Pages, Journal
+and server agents. Journl resolves a page or date to a document, shares the
+session across views of the source and keeps it alive while writes are
+pending. A cached **saved** snapshot can display read-only while the source
+and revision are verified. An unrelated chat request should never determine
+when editing becomes available.
+
+```ts
+const session = openCollaborationSession({
+  definition: journlDocument,
+  initial: savedSnapshot,
+  commit: write => transport.commit(documentId, write),
+  catchUp: request => transport.sync(documentId, request),
+  subscribe: events => transport.subscribe(documentId, events),
+  classifyError,
+  onStatus: setStatus,
+  onBusy: setBusy,
+})
+```
+
+BetterEditor batches local changes and sends one write at a time. Local
+Undo tracks the writer's own edits. Applying a remote update must neither
+echo it back nor add it to local history. The
+[server-sent events transport](../../packages/better-editor/src/collaboration/sse.ts)
+can share one connection across documents and reconnect after a gap.
+Journl owns URLs, event decoding, access checks, source changes, error
+classification and recovery UI. It saves page titles separately.
+
+```mermaid
+sequenceDiagram
+    participant A as Tab A
+    participant W as Journl writer
+    participant M as BetterEditor
+    participant B as Tab B
+    Note over A,B: Both start at revision 7
+    A->>A: Paste a reference into P
+    B->>W: Move P, then edit other blocks
+    W-->>B: Acknowledge through revision N
+    A->>W: Send paste with write ID and base 7
+    W->>M: Merge against N with the definition
+    M->>W: Request the common base
+    alt Revision 7 available
+        W-->>M: Saved state at 7
+        M-->>W: Moved P containing the reference
+        W->>W: Commit blocks, shared state and receipt
+        W-->>B: Announce revision N + 1
+        W-->>A: Return receipt for N + 1
+        A->>W: Read missing changes
+        W-->>A: Send update or saved state
+        A->>A: Restore caret and continue typing
+    else Required base unavailable
+        W-->>M: No saved base
+        M-->>W: Cannot reconcile safely
+        W-->>A: Pause and retain local edits
+    end
+```
+
+Here N is the latest saved revision when the paste arrives. Enough other
+edits can put revision 7 outside the retained history. The server checks
+access, locks the Explore owner before the document, rechecks access and
+looks up the write ID. For a new write it supplies the current state and
+a way to retrieve the base. BetterEditor can request that base only when
+needed. The paste remains visible locally while the write is pending.
+
+```ts
+const merged = await mergeWrite({
+  definition: journlDocument,
+  state: saved.state,
+  update: write.update,
+  resumes: write.resumes,
+  stale: write.base < saved.revision,
+  structureChanged: write.base < saved.structureRevision,
+  ancestor: () => write.baseState ?? stateAt(write.base),
+})
+```
+
+Only a trusted server writer can supply its retained `baseState`. The
+browser supplies a revision. The server selects the authorized document
+and reads its own history.
+
+### How concurrent edits combine
+
+Yjs handles ordinary typing. A move can replace the underlying Yjs text
+while retaining P's block ID. For a stale structural edit, replay both
+versions from the common base. If a replaced block overlaps the other
+writer's changes, reconcile by identity and validate the result. Preserve
+the [existing merge rules](0015-merge-overlapping-edits.md) for moves,
+joins, deletions, formatting and tables.
+
+| Defined content | Merge rule |
+| --- | --- |
+| `inline` | Merge text, links and marks. Keep each inline atom whole. Preserve both insertions at the same position, saved side first in the text reconciler. |
+| `text` | Merge plain text without introducing marks or embedded nodes. |
+| `table` | Reconcile table structure and cell content with the table rules. Keep spans, headers and widths valid. |
+| `none` | Treat an atomic body as a unit. Preserve independent child moves. Never splice fields from conflicting targets into a new destination. |
+
+```ts
+function inlineKey(node: InlineAtom) {
+  return canonicalEncode([node.type, node.props])
+}
+```
+
+Use a distinct comparison domain for text. Compare validated properties
+deterministically, ignoring object key order and preserving array order.
+This key compares content. Identical references in different places remain
+separate occurrences. During structural reconciliation, if both writers
+replace the target of the same card, take the incoming writer's complete
+replacement. This extends the field conflict rule to the whole target.
+One writer's change can lose, but the URL and block ID stay together.
+If the result cannot be validated, reject the write without changing saved
+state.
+
+If one writer deletes P while another adds text, preserve the added text
+without restoring the deleted prose. Prefer exact Yjs insertions where
+available. Comparing rewritten strings can only approximate intent. Restore
+a displaced caret by block ID and surrounding text. Local Undo cannot
+always remove typing reconstructed in a server-created node.
+
+### What the receipt guarantees
+
+Journl commits the validated shared state, revision and receipt together.
+It translates the before and after trees into [ordered row changes](../../apps/web/src/documents/save-transactions.ts).
+Move surviving children before deleting their old parent. On the first
+write to a reserved journal date, persist the shared starting paragraph
+with the edit and create the entry. Conversion to a page transfers the
+document so a tab with pending edits can still reach the same blocks.
+For a body change, the same transaction updates affected blocks and edges,
+[reference occurrences, backlinks and search](0004-reference-projections.md)
+and [pending embedding work](0002-app-workflows.md). A change confined to
+Yjs state can advance the revision without rewriting blocks or scheduling
+embeddings. Publish only committed changes and recheck access before
+delivering content to a subscriber.
+
+- **Lost response.** Retry the same write ID. Return its recorded revision
+  without applying it again. An event can arrive before the receipt. Skip
+  the read only when `appliedAsSent` confirms the exact update on its base.
+- **Continuous typing.** If a newer `guardedRevision` requires reconciliation,
+  run the same merge in the browser against the last saved snapshot. Advance
+  the base while keeping unsent typing. Use `resumes` to distinguish repeated
+  acknowledged edits from new edits.
+- **Missed events.** On reconnect, [catch up by revision](0010-document-events.md)
+  and optional Yjs state vector. Keep editing locked until synchronized.
+  A required but expired ancestor pauses the write for review. A malformed
+  update or future revision must never advance the saved state.
+- **Navigation or reload.** Keep pending edits in the open session even
+  after the last view unmounts. Closing the session drops them. Recovery
+  across a tab close or reload is [a separate decision](https://github.com/atomly/journl/issues/585).
+
+### Server agents use the same path
+
+```ts
+const replica = createCollaborativeDocument({
+  definition: journlDocument,
+  update: baseState,
+})
+try {
+  const update = replica.edit(operations)
+  if (update) {
+    await commitDocument(ctx, { documentId, id: runId, base, baseState, update })
+  }
+} finally {
+  replica.destroy()
+}
+```
+
+A server agent edits an authorized replica of the saved base. Apply the
+whole operation batch or leave the original intact. Keep the base across
+generation so a slow agent can still reconcile. Model calls stay outside
+the transaction. Journl owns authorization, quota, validation of intent,
+cancellation and [selection previews](0009-chat-and-writing.md). A preview
+stays local until accepted against a still-valid target.
+
+## Compatibility and adoption
+
+The refactor requires no rewrite of stored notes. Check three independent
+contracts before changing what a writer emits.
+
+| Boundary | What must survive |
+| --- | --- |
+| [Stored content](0005-document-contract.md) | The versioned JSON envelope, legacy rows and sibling edges, stable IDs, nesting, optional fields, both table cell encodings, historical code arrays, lists, media and exact reference targets. |
+| Shared state | The Yjs `body` field, block wrappers, node and mark names, attributes and shared identities. Initialize from rows once. Open subsequent replicas from the existing snapshot. Rebuilding from equivalent JSON loses shared history. |
+| [Editing protocol](../../apps/web/src/documents/protocol.ts) | Old tabs must either read and write safely or receive a reload requirement before incompatible writes. Version the protocol separately from the stored document. |
+
+```mermaid
+flowchart TD
+    Version{Protocol compatible?} -->|No| Reload[Block writes and request reload]
+    Version -->|Yes| Read{All content readable?}
+    Read -->|No| Recover[Keep original and diagnostics]
+    Read -->|Yes| View{Rich view available?}
+    View -->|Yes| Rich[Render component]
+    View -->|No| Basic[Render readable fallback]
+```
+
+A missing renderer changes presentation. Unknown types, malformed data,
+duplicate IDs, missing parents, cycles or ambiguous sibling order stop the
+read. Preserve an independent complete copy of the original input before
+normalization. Never save a partial document or silently accept a repaired
+Yjs read. Let the user recover unsaved work before reloading.
+
+Keep JSON lossless. Rich clipboard content preserves structure and authored
+targets between compatible editors. Plain text, Markdown and HTML exports
+can reduce references to readable labels and URLs. Keep those lossy formats
+out of storage and recovery.
+
+Introduce compatible readers before new writers. Compare old and new
+readers on the same fixtures and saved snapshots. Switch all paths for a
+document together, including browser catch-up and server replay. Retire old
+adapters only after consumers migrate. If a future change requires a new
+format, specify migration and rollback before emitting it. A protocol bump
+alone cannot make an unreadable saved snapshot recoverable.
+
+## Consequences and verification
+
+A consumer can add a node without modifying BetterEditor's selection,
+clipboard or merge code. It must describe what that node can contain and
+supply any product behavior. Adding a genuinely new content shape requires
+rules for editing, export and reconciliation before the library can support
+it. Do not expose arbitrary merge callbacks merely to anticipate that case.
+
+Keeping a fixed schema in the library would simplify setup but make every
+new application type a library release. Moving reconciliation into each
+application would duplicate the most failure-prone logic. One package
+allows the engine and adapters to evolve together, at the cost of installing
+editor dependencies even for some headless consumers. Revisit a separate
+specification package if measured installation cost or a runtime dependency
+prevents independent use.
+
+The following checks distinguish a working extension boundary from a
+successful render. Linked tests establish the existing behavior to preserve.
+The independent consumer and concurrent reference cases also need coverage
+as the design is implemented.
+
+| Exercise | Evidence to require |
+| --- | --- |
+| Build Journl references and an independent consumer through public exports | Exercise all three reference types and, separately, a callout and mention. Both consumers must support standalone editing, headless operations and collaborative replay. The second must need no Journl imports or private helpers. |
+| Validate the extension boundary | Reject invalid properties, duplicate names and unsupported nodes. Distinguish two inline types with equal properties. Race two card replacements and verify the saved destination matches one complete input. |
+| Run without React | Copy and export a reference and a mention. Check escaped labels, safe links and unsafe URLs. |
+| Check validator output | Reject values that lose information in JSON. Verify that both resolving and rejecting async validators fail synchronously without an unhandled rejection. |
+| Exercise competing paste and drop handlers | A recognized URL inserts one reference. A declined rich paste preserves formatting and refreshes nested IDs. A native move retains the originals. |
+| Round-trip the [historical inventory](../editor-inventory/README.md) | Compare stored rows, headless edits, [editor conversion](../../packages/better-editor/src/serialization/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
+| Paste the reference and move P in both commit orders | The [session](../../packages/better-editor/src/collaboration/session.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
+| Exercise real Pages and Journal routes | Verify a shared first paragraph for an empty date, conversion to a page, an agent edit, [access isolation](0012-database-access.md), reconnects and [save safety](../../apps/web/src/components/editor/save-safety.browser.spec.ts). |
+| Change presentation during editing | Check [lifetime and retries](../../packages/better-editor/src/ui/use-better-editor.spec.tsx), read-only mode, keyboard and touch focus, assistive technology, selection and remote deletion mid-drag. Check real devices and IME separately from automated browser tests. |
+| Compare performance before and after adoption | Preserve immutable snapshot reuse, targeted edits, bounded geometry work and narrow subscriptions. Measure [conversion and cached delivery](../../packages/better-editor/src/engine/changes.bench.ts), browser input latency and production bundle size separately. Keep highlighting and rich views optional. |
+
+## Evidence
+
+- [#431](https://github.com/atomly/journl/pull/431) established consumer composition. The [Journl editor](../../apps/web/src/components/editor/document-editor-view.tsx) shows how the application assembles controls and extensions.
+- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. Compare the [application session](../../apps/web/src/components/editor/document-session.ts) and [server writer](../../apps/web/src/documents/collaboration.ts).
+- [#556](https://github.com/atomly/journl/pull/556), [#557](https://github.com/atomly/journl/pull/557) and [#558](https://github.com/atomly/journl/pull/558) established the [shared merge](../../packages/better-editor/src/collaboration/merge-write.ts) and [structural replay](../../packages/better-editor/src/collaboration/reconcile.ts).
+- [Reference insertion tests](../../packages/better-editor/src/engine/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.

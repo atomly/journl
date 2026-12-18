@@ -8,6 +8,8 @@ Choose a path through the decisions.
 - **Stored notes.** Follow a [block](0001-block-storage.md) through
   [serialization](0005-document-contract.md) and into
   [backlinks and Explore](0004-reference-projections.md).
+- **Editor.** Follow a [custom reference](0018-better-editor-definitions.md)
+  from its definition through React, a concurrent move and a saved edit.
 - **Concurrent editing.** Start with [document sessions](0014-document-sessions.md),
   then read about [event delivery](0010-document-events.md) and
   [overlapping edits](0015-merge-overlapping-edits.md).
@@ -15,9 +17,10 @@ Choose a path through the decisions.
   [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
 
 The retrospective records reconstruct decisions from merged pull requests and
-code. **Accepted** means the project adopted the choice in code. The date follows the
-merge commit’s local calendar date in Git (`%cs`). Later refinements appear
-in the record. Numbers stay fixed when a decision is superseded.
+code. Their dates follow the merge commit’s local calendar date in Git (`%cs`).
+[0018](0018-better-editor-definitions.md) records the approved design ahead of
+implementation. Its date marks approval. Numbers stay fixed when a decision
+is superseded.
 
 | Decision | Adopted | Status |
 | --- | --- | --- |
@@ -28,7 +31,7 @@ in the record. Numbers stay fixed when a decision is superseded.
 | [0005 · Keep stored content independent of the editor](0005-document-contract.md) | 2026-10-24 | Accepted |
 | [0006 · Coalesce edits while a save is in flight](0006-save-queue.md) | 2026-10-24 | Superseded by [0014](0014-document-sessions.md) |
 | [0007 · Share Base UI primitives and compose screens in Journl](0007-shared-ui.md) | 2026-11-05 | Accepted |
-| [0008 · Let consumers assemble BetterEditor](0008-editor-composition.md) | 2026-11-05 | Accepted |
+| [0008 · Let consumers assemble BetterEditor](0008-editor-composition.md) | 2026-11-05 | Superseded by [0018](0018-better-editor-definitions.md) |
 | [0009 · Separate chat streams from validated document edits](0009-chat-and-writing.md) | 2026-11-11 | Accepted |
 | [0010 · Stream committed changes and recover gaps by revision](0010-document-events.md) | 2026-12-14 | Accepted |
 | [0011 · Run CI browser tests against one production build](0011-production-browser-tests.md) | 2026-12-18 | Accepted |
@@ -38,6 +41,7 @@ in the record. Numbers stay fixed when a decision is superseded.
 | [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
 | [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
+| [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

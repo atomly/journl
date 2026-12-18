@@ -29,6 +29,7 @@ import {
   ReferenceDisplayControl,
   ReferenceDisplayItems,
 } from "@acme/better-editor/ui/reference-display";
+import { EditorToolbarSeparator } from "@acme/better-editor/ui/toolbar-separator";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import { Button } from "@acme/ui/button";
 import {
@@ -273,8 +274,8 @@ export function EditorToolbarItems({
       formattable:
         instance.state.selection instanceof CellSelection ||
         instance.can().setMark("bold"),
-      redo: instance.isEditable && instance.can().redo(),
-      undo: instance.isEditable && instance.can().undo(),
+      redo: instance.can().redo(),
+      undo: instance.can().undo(),
     };
   }, editor);
   const [colorsOpen, setColorsOpen] = useState(false);
@@ -292,23 +293,30 @@ export function EditorToolbarItems({
   };
   return (
     <>
-      {/* Touch screens have no shortcut for these, so they come first. */}
-      <EditorTool
-        label="Undo"
-        shortcut="Mod-z"
-        disabled={!editable || !capabilities?.undo}
-        onClick={() => history("undo")}
-      >
-        <Undo2 />
-      </EditorTool>
-      <EditorTool
-        label="Redo"
-        shortcut="Mod-Shift-z"
-        disabled={!editable || !capabilities?.redo}
-        onClick={() => history("redo")}
-      >
-        <Redo2 />
-      </EditorTool>
+      {/* Touch screens have no shortcut for these, so they come first. They
+          show up together: if one left on its own, the other would slide under
+          the finger of someone who is tapping it. */}
+      {(capabilities?.undo || capabilities?.redo) && (
+        <>
+          <EditorTool
+            label="Undo"
+            shortcut="Mod-z"
+            disabled={!editable || !capabilities.undo}
+            onClick={() => history("undo")}
+          >
+            <Undo2 />
+          </EditorTool>
+          <EditorTool
+            label="Redo"
+            shortcut="Mod-Shift-z"
+            disabled={!editable || !capabilities.redo}
+            onClick={() => history("redo")}
+          >
+            <Redo2 />
+          </EditorTool>
+          <EditorToolbarSeparator />
+        </>
+      )}
       {(
         [
           ["bold", Bold, "Mod-b"],
@@ -409,6 +417,7 @@ export function EditorToolbarItems({
           ))}
         </PopoverContent>
       </Popover>
+      <EditorToolbarSeparator />
       <DropdownMenu modal={false}>
         <EditorToolbarControl
           label="Text alignment"
@@ -472,6 +481,7 @@ export function EditorToolbarItems({
         <IndentDecrease />
       </EditorTool>
       <BlockTypeSelector editor={editor} />
+      <EditorToolbarSeparator />
       <ReferenceDisplayControl
         editor={editor}
         insertReference={insertReference}

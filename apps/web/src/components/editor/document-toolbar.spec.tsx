@@ -79,6 +79,9 @@ vi.mock("@acme/ui/popover", () => ({
 }));
 vi.mock("@acme/ui/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@acme/better-editor/ui/link-menu", () => ({ LinkMenu: () => null }));
+vi.mock("@acme/better-editor/ui/toolbar-separator", () => ({
+  EditorToolbarSeparator: () => null,
+}));
 vi.mock("@acme/better-editor/ui/mark-button", () => ({
   MarkButton: () => null,
 }));
@@ -99,6 +102,8 @@ test.each(["readonly", "destroyed"])(
       initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
       resolveUrl: async () => ({ items: [] }),
     });
+    // Undo and Redo only show up once there is something to undo.
+    editor.commands.insertContentAt(2, "More ");
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
@@ -206,13 +211,17 @@ test("the toolbar can undo and redo, for touch screens without shortcuts", async
     host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   try {
     await act(async () => render());
-    expect(button("Undo")?.disabled).toBe(true);
+    expect(button("Undo")).toBeNull();
+    expect(button("Redo")).toBeNull();
     await act(async () => {
       editor.commands.insertContentAt(2, "More ");
     });
     expect(button("Undo")?.disabled).toBe(false);
+    expect(button("Redo")?.disabled).toBe(true);
     await act(async () => actions.get("Undo")?.(""));
     expect(editor.state.doc.textContent).toBe("Text");
+    // Undo stays, or Redo would slide under the finger that is tapping it.
+    expect(button("Undo")?.disabled).toBe(true);
     expect(button("Redo")?.disabled).toBe(false);
     await act(async () => actions.get("Redo")?.(""));
     expect(editor.state.doc.textContent).toBe("More Text");

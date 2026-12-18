@@ -1,14 +1,17 @@
-# Journl workspace redesign
+# A notebook with independent navigation and assistant panels
 
-The 2026 redesign brought navigation, the Library, daily writing and Ask Journl
-into one responsive workspace. The design had to account for the same note
-beside two desktop panels, behind a phone sheet and under the on-screen
-keyboard. It also covered the public site, sign-in, account settings, billing
-and the Gather identity.
+The December 2026 release let writers open navigation or Ask Journl without
+losing their place in a note. On a wide screen the panels sit beside the
+note. On a phone they open over it. The editor and assistant draft need to
+survive both layouts.
 
-Read [ADR 0016](../decisions/0016-workspace-redesign.md) for the layout,
+The team approved the design in November 2026 and shipped it in December.
+The reference also covers the Library, public site, sign-in, account settings,
+billing and the Gather identity.
+
+Read [ADR 0016](../../decisions/0016-independent-workspace-panels.md) for the layout,
 the route changes and the differences between design approval and release.
-[ADR 0007](../decisions/0007-shared-ui.md) explains the earlier migration from
+[ADR 0007](../../decisions/0007-shared-ui.md) explains the earlier migration from
 Radix wrappers to shared Base UI controls.
 
 ## Why keep these references?
@@ -33,7 +36,7 @@ Compare [Library in light mode](screenshots/library-light.png) with
 [dark mode](screenshots/library-dark.png), or compare the marketing page
 on [desktop](screenshots/marketing-light.png) and [mobile](screenshots/marketing-mobile.png).
 Match the content, viewport and theme. Use the full archive for other states.
-Check behavior against the [running app](../../CONTRIBUTING.md#validation).
+Check behavior against the [running app](../../../CONTRIBUTING.md#validation).
 
 ## Verify the source material
 
@@ -53,7 +56,7 @@ From the repository root, retrieve and verify it with:
 ```bash
 mkdir -p /tmp/journl-approved-design
 gh release download journl-design-handoff-v2 --repo atomly/journl --pattern journl-approved-handoff-v2.zip --dir /tmp/journl-approved-design
-handoff_checksum="$PWD/docs/workspace-redesign/archive.sha256"
+handoff_checksum="$PWD/docs/design/2026-12-notebook-with-independent-panels/archive.sha256"
 (cd /tmp/journl-approved-design && sha256sum --check "$handoff_checksum")
 unzip /tmp/journl-approved-design/journl-approved-handoff-v2.zip -d /tmp/journl-approved-design
 ```

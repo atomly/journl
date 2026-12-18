@@ -86,10 +86,21 @@ Link to that page when another guide needs it.
 - Keep local rationale and temporary workarounds beside the code. Leave review
   notes, validation results and one-off plans in issues or pull requests.
 - Keep a reference guide under `docs/<topic>/` when readers need material beyond
-  an API or decision, such as compatibility fixtures or an approved design.
-  Link it from the index. Preserve versioned design references and checksums together.
+  an API or decision, such as compatibility fixtures. Link it from the index.
 - Link to files or directories without line numbers. Check links and examples
   against the checkout. Remove obsolete instructions and their incoming links.
+
+### Design references
+
+Keep each released design in `docs/design/YYYY-MM-<design-choice>/`. Use
+the first release month and name the change a reader would recognize, as in
+[the notebook with independent panels](docs/design/2026-12-notebook-with-independent-panels/README.md).
+Record approval separately if it happened earlier. Keep the date and name
+stable when correcting a guide.
+
+For a later redesign, add a directory and link it from the documentation
+index and the relevant ADR. Preserve the earlier reference, artwork and
+checksums so readers can compare releases.
 
 ### Architecture decision records
 
@@ -107,7 +118,7 @@ a title that states the choice, the status (`Accepted`) and adoption date
 #### Write a high-level design
 
 A reader should be able to predict how the system will behave in a new case
-without reconstructing the PR stack. Start with [the workspace redesign](docs/decisions/0016-workspace-redesign.md)
+without reconstructing the PR stack. Start with [the workspace redesign](docs/decisions/0016-independent-workspace-panels.md)
 for a product change or [document sessions](docs/decisions/0014-document-sessions.md)
 for a change to a data flow. Use headings that suit the problem.
 

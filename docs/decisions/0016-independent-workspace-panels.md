@@ -1,4 +1,4 @@
-# 0016 · Organize Journl around a responsive notebook workspace
+# 0016 · Keep navigation and Ask Journl independent of the open note
 
 Accepted · 2026-12-01 · Retrospective
 
@@ -111,7 +111,7 @@ focus, the last editable line, assistant draft and reading position. A
 component story can isolate a control. Only a running app exercises the
 interaction between routes, preferences and document sessions.
 
-Keep the [workspace design reference](../workspace-redesign/README.md) for
+Keep the [workspace design reference](../design/2026-12-notebook-with-independent-panels/README.md) for
 visual comparisons. It records approved states, including proposals and gaps.
 It cannot establish which features shipped. When a later choice changes
 behavior, record the difference without rewriting the archived evidence. For

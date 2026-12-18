@@ -19,11 +19,11 @@ The archive’s `screen-state-index.json` and CSV map states to images.
 `coverage-matrix.json` and `evidence/current-source-index.json` describe
 the app at handoff. Source inspection alone does not establish browser coverage.
 
-For the current implementation, start with the [app routes](../../apps/web/src/app),
-[components](../../apps/web/src/components) and [shared UI guide](../../packages/ui/README.md).
-See [editor composition](../decisions/0008-editor-composition.md),
-[chat and writing](../decisions/0009-chat-and-writing.md) and
-[document sessions](../decisions/0014-document-sessions.md) for ownership.
+For the current implementation, start with the [app routes](../../../apps/web/src/app),
+[components](../../../apps/web/src/components) and [shared UI guide](../../../packages/ui/README.md).
+See [editor composition](../../decisions/0008-editor-composition.md),
+[chat and writing](../../decisions/0009-chat-and-writing.md) and
+[document sessions](../../decisions/0014-document-sessions.md) for ownership.
 
 ## Component contracts
 
@@ -47,7 +47,7 @@ Use the [handoff coverage gaps](current-access-gaps.md) to distinguish what
 the design review inspected from what it exercised. Check authenticated
 routes, save and undo behavior, agent edits and external provider returns
 in the running app. Report physical touch, keyboard, IME and screen-reader
-coverage separately. Follow the [project conventions](../../AGENTS.md).
+coverage separately. Follow the [project conventions](../../../AGENTS.md).
 
 ## Contextual surface correction
 

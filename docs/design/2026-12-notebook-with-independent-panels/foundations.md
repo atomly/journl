@@ -2,8 +2,8 @@
 
 These values describe the approved redesign with the Shifted right Gather
 logo. See [brand placement](approved-brand.md) for artwork and
-[ADR 0016](../decisions/0016-workspace-redesign.md) for changes made before
-release. Compare the [implemented theme](../../packages/ui/src/theme.css)
+[ADR 0016](../../decisions/0016-independent-workspace-panels.md) for changes made before
+release. Compare the [implemented theme](../../../packages/ui/src/theme.css)
 when reviewing a difference.
 
 ## Semantic tokens

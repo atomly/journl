@@ -31,7 +31,7 @@ as Vaul’s drawer trigger where those libraries still own the control.
 | October dependency upgrade, #299 | Replace compatible app-owned Radix wrappers while keeping styles and existing call sites | Some callers still relied on a compatibility prop |
 | October extraction, #409 | Move controls used by both editor and app into the UI package | Decide who owns custom behavior and the element a trigger renders |
 | November composition, #431 | Migrate callers to native composition and remove compatibility adapters | Consumers still choose navigation, menu contents and focus destinations |
-| December [workspace redesign](0016-workspace-redesign.md) | Apply shared theme tokens and materials across product surfaces | Routes still own panel state, data and responsive layout |
+| December [workspace redesign](0016-independent-workspace-panels.md) | Apply shared theme tokens and materials across product surfaces | Routes still own panel state, data and responsive layout |
 
 The first step reduced the number of callers that had to change during a
 dependency upgrade. Keeping the translation layer permanently would make

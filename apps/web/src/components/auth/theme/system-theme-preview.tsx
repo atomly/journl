@@ -4,7 +4,7 @@ import type { SVGProps } from "react";
 // white half, which reads as a rendering wedge on the pastel application card.
 // This preview keeps the library's 240x117 diagonal-split composition but
 // paints each half with the approved theme surfaces and boundaries from
-// docs/workspace-redesign/foundations.md, so the System tile reads as a composite
+// docs/design/2026-12-notebook-with-independent-panels/foundations.md, so the System tile reads as a composite
 // of the Light and Dark themes instead of a black wedge.
 const LIGHT_SURFACE = "#ffffff";
 const LIGHT_SECONDARY = "#f3f3f4";

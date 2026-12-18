@@ -3,8 +3,8 @@
 Choose a path through the decisions.
 
 - **Workspace.** The [control migration](0007-shared-ui.md) made shared
-  primitives available to the [workspace redesign](0016-workspace-redesign.md).
-  See the [design reference](../workspace-redesign/README.md) for approved states.
+  primitives available to the [workspace redesign](0016-independent-workspace-panels.md).
+  See the [design reference](../design/2026-12-notebook-with-independent-panels/README.md) for approved states.
 - **Stored notes.** Follow a [block](0001-block-storage.md) through
   [serialization](0005-document-contract.md) and into
   [backlinks and Explore](0004-reference-projections.md).
@@ -36,7 +36,7 @@ in the record. Numbers stay fixed when a decision is superseded.
 | [0013 · Keep workspace dependencies explicit and align shared versions](0013-workspace-dependencies.md) | 2026-12-18 | Accepted |
 | [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Accepted |
 | [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
-| [0016 · Organize Journl around a responsive notebook workspace](0016-workspace-redesign.md) | 2026-12-01 | Accepted |
+| [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

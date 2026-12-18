@@ -32,14 +32,14 @@ Content panel and navigation end at the same baseline: y=984 for a 1440×1000 vi
 ## Editor and references
 
 Preserve the baseline editor states and compatibility illustrations. See
-[Journl’s editor](../../apps/web/src/components/editor) for the controls and
-[BetterEditor](../../packages/better-editor/README.md) for the engine.
+[Journl’s editor](../../../apps/web/src/components/editor) for the controls and
+[BetterEditor](../../../packages/better-editor/README.md) for the engine.
 
 Block actions at handoff include Indent; Outdent; Duplicate block; Move block up; Move block down; Copy block link; Delete block; Undo; Redo. Table context substitutes table-specific deletion. Availability follows editability, target validity, selection shape, nesting and history. Duplicating generates fresh subtree IDs. Moving and undo retain existing IDs and order. ContextMenu/Shift+F10 opens block actions. Native link, selected-text, pen and touch menus are not replaced by the desktop custom menu. Touch block handles support a bounded move/cancel flow.
 
 Block choices: Text, Heading 1–6, Bullet list, Numbered list, Checklist, Toggle list, Toggle heading, Quote, Code, Divider and Table. The complete list is illustrated, not a four-item representative slash menu. Filter, empty, loading, error and disabled states remain explicit.
 
-Use the [editor inventory](../editor-inventory/README.md) to check historical
+Use the [editor inventory](../../editor-inventory/README.md) to check historical
 content support. A missing slash command does not make stored content obsolete.
 The reference slash menu illustration was a proposal. Check the app’s toolbar
 and reference controls for available actions.
@@ -56,11 +56,11 @@ Local undo/redo and input/clipboard behavior remain the editor engine's responsi
 
 ## Saving and AI review
 
-Pages and Journal use [document sessions](../decisions/0014-document-sessions.md).
+Pages and Journal use [document sessions](../../decisions/0014-document-sessions.md).
 The header shows save status. Pending edits can survive navigation within the
 app and resume on reconnect. Reloading the tab can lose unsaved edits.
 
-Titles save independently of the body. Both [merge overlapping edits](../decisions/0015-merge-overlapping-edits.md)
+Titles save independently of the body. Both [merge overlapping edits](../../decisions/0015-merge-overlapping-edits.md)
 automatically when possible. If a document change needs a starting revision
 that is no longer available, pause editing and keep the unsaved text available
 to copy before discarding it.
@@ -81,6 +81,6 @@ Desktop row menus use a 288px popover. Editor popovers use up to 400px. Their an
 
 On mobile, menu sheets keep the document visible behind a scrim and use at most 65dvh. Their header and close control remain visible while their body scrolls. Modal dialogs stay within 12px of the mobile edges and 24px of desktop edges. The body scrolls independently of persistent form actions. Escape and the named close control restore focus to the trigger. Native modal focus containment and explicit menu focus cycling keep keyboard users inside the active surface.
 
-The approved scenes included intercepted auth and subscription dialogs. The [released workspace](../decisions/0016-workspace-redesign.md) uses standalone sign-in and invitation pages and shows subscriptions inside the signed-in layout. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
+The approved scenes included intercepted auth and subscription dialogs. The [released workspace](../../decisions/0016-independent-workspace-panels.md) uses standalone sign-in and invitation pages and shows subscriptions inside the signed-in layout. Account session revocation and reauthentication are modal decisions, while ordinary profile/password fields remain account route content.
 
 The retained `block-action-delete` and `table-state-delete-confirm` inventory states show proposed bounded confirmation guards. Current BetterEditor commands delete directly; these guards are a design proposal, not a claim about a current production dialog. The underlying delete/undo capabilities remain unchanged. Destructive confirmation and menu labels use destructive text and explicit naming rather than mint primary styling.

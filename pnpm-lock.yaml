@@ -265,7 +265,7 @@ catalogs:
       version: 22.6.2
     tailwindcss:
       specifier: ~4.3.3
-      version: 4.3.3
+      version: 4.3.5
     tw-animate-css:
       specifier: ~1.4.0
       version: 1.4.0
@@ -301,6 +301,9 @@ importers:
       '@turbo/gen':
         specifier: ~2.11.7
         version: 2.11.7(@types/node@26.6.5)
+      skills:
+        specifier: ^1.11.0
+        version: 1.11.0
       supabase:
         specifier: ^2.120.0
         version: 2.121.0
@@ -7055,6 +7058,9 @@ packages:
     resolution: {integrity: sha512-JYc0DPlpGWB40kH5g07gGTrYuMqV653k3uBKY6uITPWds3M0ov3GaWGp9lbE3Bzngx8+XkfzgvASb9vk9JDFXQ==}
     engines: {node: '>=14.16'}
 
+  nostics@1.4.0:
+    resolution: {integrity: sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA==}
+
   npm-run-path@4.0.1:
     resolution: {integrity: sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw==}
     engines: {node: '>=8'}
@@ -7809,6 +7815,11 @@ packages:
     resolution: {integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==}
     engines: {node: '>=18'}
 
+  skills@1.11.0:
+    resolution: {integrity: sha512-vR7f/MGsM35UERuDF+puDh/7I4YtJEouYMnw1VplAeyvPLu9+sec4Cph6xsZbP0kUpQUEzczb1J5k1SUMFrfrw==}
+    engines: {node: '>=22.20.0'}
+    hasBin: true
+
   slash@3.0.0:
     resolution: {integrity: sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q==}
     engines: {node: '>=8'}
@@ -8064,6 +8075,10 @@ packages:
 
   tar-stream@3.2.2:
     resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
+
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+    engines: {node: '>=22'}
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
@@ -14532,6 +14547,8 @@ snapshots:
 
   normalize-url@8.1.1: {}
 
+  nostics@1.4.0: {}
+
   npm-run-path@4.0.1:
     dependencies:
       path-key: 3.1.1
@@ -15400,6 +15417,12 @@ snapshots:
       mrmime: 2.0.1
       totalist: 3.0.1
 
+  skills@1.11.0:
+    dependencies:
+      nostics: 1.4.0
+      tar: 8.1.9
+      yaml: 2.9.1
+
   slash@3.0.0: {}
 
   solid-js@1.9.15:
@@ -15682,6 +15705,8 @@ snapshots:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
+
+  tar@8.1.9: {}
 
   teex@1.0.1:
     dependencies:

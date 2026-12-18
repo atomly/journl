@@ -22,7 +22,7 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 
 - Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.
 
-- Manage project skills with `mise exec -- pnpm dlx skills@1.7.6 add <source> --skill <name> --agent codex --yes`. Let the CLI generate `skills-lock.json`; do not edit it manually. Version 1.7.6 preserves the current version 1 lockfile format.
+- Manage project skills with `mise exec -- pnpm skills add <source> --skill <name> --agent codex --copy --yes`. Let the CLI generate `skills-lock.json`; do not edit it manually.
 
 ## Component stories
 

@@ -181,6 +181,11 @@ Floating controls accept placement, offset, collision padding, and a portal
 container. Use a portal container within your theme scope when themes vary by
 editor. Controls support Base UI element/ref composition through `render`.
 
+An empty editor is one line tall. If the area around it looks like a page, pass
+its `onPointerDown` events to `focusEmptyEditor` from `ui/focus-empty-editor`, so
+pressing the blank space starts writing. Its `ignore` selector names your own
+content in that area.
+
 The default body size is `1rem`. Set `--better-editor-heading-1-size` through
 `--better-editor-heading-6-size` and `--better-editor-heading-line-height` on a
 parent element to customize the heading scale. Use the same variables for

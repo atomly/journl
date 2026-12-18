@@ -41,6 +41,7 @@
     "./ui/editor-root": "./src/ui/editor-root.tsx",
     "./ui/editor-toolbar": "./src/ui/editor-toolbar.tsx",
     "./ui/editor.css": "./src/ui/editor.css",
+    "./ui/focus-empty-editor": "./src/ui/focus-empty-editor.ts",
     "./ui/handle-visibility": "./src/ui/handle-visibility.ts",
     "./ui/link-menu": "./src/ui/link-menu.tsx",
     "./ui/mark-button": "./src/ui/mark-button.tsx",

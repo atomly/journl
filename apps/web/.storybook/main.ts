@@ -24,9 +24,8 @@ export default defineMain({
       },
     },
   },
-  staticDirs: [
-    { from: "../public/brand", to: "/brand" },
-    { from: "../src/app/fonts", to: "/fonts" },
-  ],
   stories: ["../src/**/*.stories.tsx"],
+  // Docgen needs the TypeScript compiler API, which TypeScript 7.0 does not
+  // have. Remove this once TypeScript 7.1 is stable.
+  typescript: { docgenSpecifier: "@typescript/typescript6" },
 });

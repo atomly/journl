@@ -21,9 +21,17 @@ async function AuthErrorPage({
       <p className="mt-3 text-muted-foreground">{description}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
-          href="/"
+          href="/auth/sign-in"
           className={cn(
             buttonVariants({ size: "default", variant: "default" }),
+          )}
+        >
+          Back to sign in
+        </Link>
+        <Link
+          href="/"
+          className={cn(
+            buttonVariants({ size: "default", variant: "outline" }),
           )}
         >
           Go home

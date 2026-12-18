@@ -34,10 +34,15 @@ jobs:
   # included PRs to satisfy required checks. This is not a concurrency cap.
   # Standalone PRs, main pushes, and merge groups run full CI normally.
   # A pull request run also defers when a newer run exists for the same branch.
+  #
+  # A pull request that only changes documentation skips full CI. Other files in
+  # docs/ still run it, because a test reads one of them. Higher stack layers
+  # never skip for this reason: their run also covers the layers that deferred.
   stack-policy:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      pull-requests: read
     outputs:
       run: ${{ steps.decision.outputs.run }}
     steps:
@@ -76,6 +81,26 @@ jobs:
               }
             }
             const lowestOpen = Boolean(stack?.base?.ref) && pr.base.ref === stack.base.ref;
+            if (pr && (!stack || stack.position === 1 || lowestOpen)) {
+              const documentation = [
+                /\.md$/,
+                /^docs\/.+\.(gif|jpe?g|png|svg|txt|webp)$/,
+                /^\.github\/(DISCUSSION|ISSUE)_TEMPLATE\//,
+                /^LICENSE$/,
+              ];
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, per_page: 100, pull_number: pr.number,
+              });
+              // GitHub lists at most 3000 files. Run full CI if any are missing.
+              const docsOnly = files.length > 0 && files.length === pr.changed_files &&
+                files.every((file) => [file.filename, file.previous_filename ?? file.filename]
+                  .every((name) => documentation.some((pattern) => pattern.test(name))));
+              if (docsOnly) {
+                core.setOutput('run', 'false');
+                core.notice('This pull request only changes documentation, so full CI is skipped.');
+                return;
+              }
+            }
             const run = !stack || stack.position === 1 || lowestOpen ||
               stack.position % 5 === 0 || stack.position === stack.size;
             core.setOutput('run', String(run));
@@ -98,7 +123,7 @@ jobs:
 
       - name: CI deferred
         if: needs.stack-policy.outputs.run == 'false'
-        run: echo "A newer run for this branch, or a stack checkpoint, runs full CI. The stack-policy notice says which."
+        run: echo "Full CI does not run here. The stack-policy notice says why."
 
       - uses: actions/checkout@v7
         if: needs.stack-policy.outputs.run == 'true'

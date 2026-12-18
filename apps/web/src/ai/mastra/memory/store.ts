@@ -1,10 +1,10 @@
 import "server-only";
 
 import { LibSQLStore } from "@mastra/libsql";
-import { PostgresStore } from "@mastra/pg";
 import { env } from "~/env";
+import { ProtectedPostgresStore } from "./protected-postgres";
 
-type JournlStore = LibSQLStore | PostgresStore;
+type JournlStore = LibSQLStore | ProtectedPostgresStore;
 
 function createStore(): JournlStore {
   const connectionString = env.POSTGRES_URL;
@@ -22,7 +22,7 @@ function createStore(): JournlStore {
     });
   }
 
-  return new PostgresStore({
+  return new ProtectedPostgresStore({
     connectionString,
     id: "journl-mastra-pg-storage",
   });

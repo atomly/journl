@@ -1,10 +1,10 @@
 import "server-only";
 
 import { LibSQLVector } from "@mastra/libsql";
-import { PgVector } from "@mastra/pg";
 import { env } from "~/env";
+import { ProtectedPgVector } from "./protected-postgres";
 
-type JournlVector = LibSQLVector | PgVector;
+type JournlVector = LibSQLVector | ProtectedPgVector;
 
 function createVector(): JournlVector {
   const connectionString = env.POSTGRES_URL;
@@ -22,7 +22,7 @@ function createVector(): JournlVector {
     });
   }
 
-  return new PgVector({
+  return new ProtectedPgVector({
     connectionString,
     id: "journl-mastra-pg-vector",
   });

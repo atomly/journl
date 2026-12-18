@@ -1,22 +1,80 @@
-import { authEnv } from "@acme/auth/env";
-import { createEnv } from "@t3-oss/env-nextjs";
-import { vercel } from "@t3-oss/env-nextjs/presets-zod";
+import { env as authEnv } from "@acme/auth/env";
+import { createEnv } from "@acme/env";
 import { z } from "zod";
 
 const DEFAULT_WORKFLOW_DATA_DIR = ".workflow-data";
 
+/** Choose the URLs of this environment. Nobody sets these by hand. */
+function resolveUrls() {
+  const {
+    AUTH_DEV_ORIGINS,
+    AUTH_DEV_PROXY_URL,
+    NODE_ENV,
+    PORT,
+    PUBLIC_WEB_URL,
+    VERCEL_BRANCH_URL,
+    VERCEL_ENV,
+    VERCEL_PROJECT_PRODUCTION_URL,
+    VERCEL_URL,
+  } = process.env;
+  const isDevelopment = NODE_ENV === "development";
+  const isPreview = VERCEL_ENV === "preview";
+
+  let host: string | undefined;
+  if (VERCEL_ENV === "production") host = VERCEL_PROJECT_PRODUCTION_URL;
+  if (isPreview) host = VERCEL_URL;
+  const baseUrl = host && !isDevelopment ? `https://${host}` : PUBLIC_WEB_URL;
+
+  let productionUrl = PUBLIC_WEB_URL;
+  if (VERCEL_PROJECT_PRODUCTION_URL)
+    productionUrl = `https://${VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (isDevelopment && AUTH_DEV_PROXY_URL)
+    productionUrl = new URL(AUTH_DEV_PROXY_URL).origin;
+
+  const trustedOrigins = [baseUrl, PUBLIC_WEB_URL];
+  // GitHub's preview links use the branch alias, not the unique VERCEL_URL.
+  if (isPreview && VERCEL_BRANCH_URL)
+    trustedOrigins.push(`https://${VERCEL_BRANCH_URL}`);
+  if (isDevelopment)
+    trustedOrigins.push(...parseAuthDevOrigins(AUTH_DEV_ORIGINS));
+
+  return {
+    AUTH_BASE_URL: baseUrl,
+    AUTH_PRODUCTION_URL: productionUrl,
+    AUTH_TRUSTED_ORIGINS: [...new Set(trustedOrigins)].join(","),
+    CORS_ORIGIN: isDevelopment ? "http://localhost:3000" : baseUrl,
+    SERVER_URL: VERCEL_URL
+      ? `https://${VERCEL_URL}`
+      : `http://localhost:${PORT ?? 3000}`,
+  };
+}
+
 export const env = createEnv({
-  client: {},
-  experimental__runtimeEnv: {
+  extends: [authEnv],
+  runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
+    ...resolveUrls(),
   },
-  extends: [authEnv(), vercel()],
   server: {
+    /** Where better-auth runs. Each preview signs in on its own deployment. */
+    AUTH_BASE_URL: z.url(),
+    /** Where Google and GitHub return after sign-in. They only accept registered URLs. */
+    AUTH_PRODUCTION_URL: z.url(),
+    /** Origins that may send sign-in requests, separated by commas. */
+    AUTH_TRUSTED_ORIGINS: z.string(),
+    /** Set by Vercel and GitHub while they build. */
+    CI: z.string().optional(),
+    /** The one origin that may call the API from another site. */
+    CORS_ORIGIN: z.url(),
     CRON_SECRET: z.string().min(16).optional(),
     OPENAI_API_KEY: z.string(),
     OPENAI_API_URL: z.string().url().default("https://api.openai.com/v1/"),
     POSTGRES_URL: z.string().url(),
     PUBLIC_WEB_URL: z.string().url(),
+    /** Where this server reaches its own API while it renders. */
+    SERVER_URL: z.url(),
+    VERCEL_DEPLOYMENT_ID: z.string().optional(),
+    VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
     WORKFLOW_LOCAL_DATA_DIR: z.string().optional(),
     WORKFLOW_TARGET_WORLD: z.string().optional(),
   },
@@ -25,8 +83,6 @@ export const env = createEnv({
       .enum(["development", "production", "test"])
       .default("development"),
   },
-  skipValidation:
-    !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });
 
 export function parseAuthDevOrigins(value?: string): Array<string> {

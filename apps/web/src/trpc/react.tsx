@@ -56,7 +56,7 @@ export function TRPCReactProvider(props: {
             return headers;
           },
           transformer: SuperJSON,
-          url: `${getBaseUrl()}/api/trpc`,
+          url: `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`,
         }),
       ],
     }),
@@ -70,10 +70,3 @@ export function TRPCReactProvider(props: {
     </QueryClientProvider>
   );
 }
-
-const getBaseUrl = () => {
-  if (typeof window !== "undefined") return window.location.origin;
-  if (env.VERCEL_URL) return `https://${env.VERCEL_URL}`;
-  // biome-ignore lint/style/noProcessEnv: <process.env is good here for the dev server>
-  return `http://localhost:${process.env.PORT ?? 3000}`;
-};

@@ -26,10 +26,10 @@
   },
   "dependencies": {
     "@acme/db": "workspace:*",
+    "@acme/env": "workspace:*",
     "@better-auth/core": "1.7.7",
     "@better-auth/stripe": "catalog:",
     "@better-auth/utils": "catalog:",
-    "@t3-oss/env-nextjs": "catalog:",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"
   },

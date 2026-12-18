@@ -111,7 +111,7 @@ type UnknownRecord = Record<string, unknown>;
 
 export function extractReferenceOccurrences(
   data: unknown,
-  options: { trustedOrigins?: string[]; baseUrl: string },
+  options: { baseUrl: string },
 ): RefOccurrence[] {
   const occurrences: RefOccurrence[] = [];
   const visit = (value: unknown, path: string): void => {
@@ -172,11 +172,7 @@ export function extractReferenceOccurrences(
     } else if (type === "link") {
       const href = typeof record.href === "string" ? record.href : null;
       if (href) {
-        const route = classifyInternalUrl(
-          href,
-          options.trustedOrigins ?? [],
-          options.baseUrl,
-        );
+        const route = classifyInternalUrl(href, [], options.baseUrl);
         if (route) {
           occurrences.push({
             identity: "route",
@@ -196,8 +192,7 @@ export function extractReferenceOccurrences(
             const parsedHref = new URL(absoluteHref);
             const baseOrigin = new URL(options.baseUrl).origin;
             const looksLikeInternalRoute =
-              (parsedHref.origin === baseOrigin ||
-                (options.trustedOrigins ?? []).includes(parsedHref.origin)) &&
+              parsedHref.origin === baseOrigin &&
               /^\/(pages|journal)\//.test(parsedHref.pathname);
             if (looksLikeInternalRoute) return;
           }

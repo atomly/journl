@@ -1,7 +1,8 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -84,4 +85,101 @@ test("Next development origins contain unique hostnames without ports", async ()
       "http://localhost:50000, https://localhost:50001, https://example.com/path, invalid",
     ),
   ).toEqual(["localhost", "example.com"]);
+});
+
+describe("URLs", () => {
+  const site = "https://journl.example";
+  const production = "https://journl-production.vercel.app";
+  const deployment = "https://journl-deployment123.vercel.app";
+  const branch = "https://journl-git-feature.vercel.app";
+
+  // Validation is skipped here, so these also prove that the values exist in CI.
+  beforeEach(() => {
+    vi.stubEnv("CI", "1");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PUBLIC_WEB_URL", site);
+    vi.stubEnv("PORT", undefined);
+    vi.stubEnv("AUTH_DEV_ORIGINS", undefined);
+    vi.stubEnv("AUTH_DEV_PROXY_URL", undefined);
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("VERCEL_URL", undefined);
+    vi.stubEnv("VERCEL_BRANCH_URL", undefined);
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+  });
+
+  function stubVercel(environment: "preview" | "production") {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("VERCEL_URL", new URL(deployment).host);
+    vi.stubEnv("VERCEL_BRANCH_URL", new URL(branch).host);
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", new URL(production).host);
+  }
+
+  const readEnv = async () => (await import("./env")).env;
+
+  test("development uses the public URL and trusts the listed origins", async () => {
+    const local = "http://localhost:50000";
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("PORT", "50000");
+    vi.stubEnv("PUBLIC_WEB_URL", local);
+    vi.stubEnv("AUTH_DEV_ORIGINS", "http://192.168.4.101:50000, invalid");
+    expect(await readEnv()).toMatchObject({
+      AUTH_BASE_URL: local,
+      AUTH_PRODUCTION_URL: local,
+      AUTH_TRUSTED_ORIGINS: `${local},http://192.168.4.101:50000`,
+      CORS_ORIGIN: "http://localhost:3000",
+      SERVER_URL: local,
+    });
+  });
+
+  test("the development proxy only changes where OAuth returns", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("AUTH_DEV_PROXY_URL", `${production}/path`);
+    expect(await readEnv()).toMatchObject({
+      AUTH_BASE_URL: site,
+      AUTH_PRODUCTION_URL: production,
+      AUTH_TRUSTED_ORIGINS: site,
+    });
+  });
+
+  test("a preview signs in on its own URLs and returns through production", async () => {
+    stubVercel("preview");
+    expect(await readEnv()).toMatchObject({
+      AUTH_BASE_URL: deployment,
+      AUTH_PRODUCTION_URL: production,
+      AUTH_TRUSTED_ORIGINS: `${deployment},${site},${branch}`,
+      CORS_ORIGIN: deployment,
+      SERVER_URL: deployment,
+    });
+  });
+
+  test("production ignores branch and development URLs", async () => {
+    stubVercel("production");
+    vi.stubEnv("AUTH_DEV_ORIGINS", "http://localhost:50000");
+    vi.stubEnv("AUTH_DEV_PROXY_URL", "https://proxy.example");
+    expect(await readEnv()).toMatchObject({
+      AUTH_BASE_URL: production,
+      AUTH_PRODUCTION_URL: production,
+      AUTH_TRUSTED_ORIGINS: `${production},${site}`,
+      CORS_ORIGIN: production,
+      SERVER_URL: deployment,
+    });
+  });
+
+  test("a server outside Vercel uses the public URL", async () => {
+    expect(await readEnv()).toMatchObject({
+      AUTH_BASE_URL: site,
+      AUTH_PRODUCTION_URL: site,
+      AUTH_TRUSTED_ORIGINS: site,
+      CORS_ORIGIN: site,
+      SERVER_URL: "http://localhost:3000",
+    });
+  });
+
+  test("the browser can import env but not read server URLs", async () => {
+    vi.stubEnv("CI", "");
+    vi.stubGlobal("window", {});
+    const { env } = await import("./env");
+    expect(env.NODE_ENV).toBe("production");
+    expect(() => env.SERVER_URL).toThrow("SERVER_URL is a server setting");
+  });
 });

@@ -2,11 +2,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { Client, escapeIdentifier } from "pg";
 import postgres from "postgres";
 
-import { dbEnv } from "./env.ts";
+import { env } from "./env.ts";
 import * as schema from "./schema.ts";
 
 function createPostgresClient() {
-  const env = dbEnv();
   return postgres(env.POSTGRES_URL, {
     connect_timeout: 10,
     idle_timeout: 20,
@@ -35,7 +34,6 @@ export async function listenForNotifications(
   receive: (payload: string) => void,
   disconnected: () => void,
 ) {
-  const env = dbEnv();
   const url = new URL(env.POSTGRES_LISTEN_URL);
   // Read `sslmode` in the URL as libpq and the write connection do: `require`
   // encrypts, and `verify-full` also checks the server certificate.

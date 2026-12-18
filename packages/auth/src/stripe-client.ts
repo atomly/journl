@@ -1,7 +1,7 @@
 import Stripe from "stripe";
-import { authEnv } from "./env";
+import { env } from "./env";
 
-export const stripeClient = new Stripe(authEnv().STRIPE_SECRET_KEY, {
+export const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
   apiVersion: "2026-08-26.dahlia",
   typescript: true,
 });

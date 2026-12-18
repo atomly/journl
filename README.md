@@ -1,5 +1,8 @@
 # Journl
 
+[![Open the app](https://img.shields.io/badge/app-open_Journl-c4ccff)](https://journl-snowy.vercel.app)
+[![View the component stories](https://img.shields.io/badge/Storybook-view_stories-FF4785?logo=storybook&logoColor=white)](https://atomly.github.io/journl/)
+
 Journl is an open-source app for keeping a daily journal and organizing notes.
 Use pages to collect related ideas, then ask the AI assistant to find connections
 across your writing.

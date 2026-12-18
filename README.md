@@ -33,7 +33,8 @@ mise run dev
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for project conventions. Start in
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open an issue or pull
+request. Read [AGENTS.md](AGENTS.md) for project conventions. Start in
 [apps/web](apps/web) for the application or [packages](packages) for shared
 code. The [component review guide](apps/component-review/README.md) explains
 how to preview UI components in isolation.

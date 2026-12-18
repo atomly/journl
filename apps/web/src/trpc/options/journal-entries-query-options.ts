@@ -7,7 +7,7 @@ export function journalTimelineOptions(trpc: TRPC) {
     { limit: 7 },
     {
       getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
-      initialCursor: Date.now(),
+      initialCursor: 0,
     },
   );
 }

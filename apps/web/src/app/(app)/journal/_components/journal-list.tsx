@@ -9,6 +9,7 @@ import { useAppLayout } from "~/app/_components/app-layout-provider";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { useToday } from "~/hooks/use-today";
 import type { JournalListEntry } from "~/trpc";
 import {
   journalEntriesOptions,
@@ -23,6 +24,7 @@ import {
 } from "./journal-entry-editor";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalListSkeleton } from "./journal-list-skeleton";
+import { listEntries } from "./list-entries";
 
 type JournalListProps = Omit<
   React.ComponentProps<typeof Virtuoso>,
@@ -175,21 +177,10 @@ function VirtualizedJournalList({
   const { scrollElement } = useAppLayout();
   const ready = useShellReady();
 
+  const today = useToday();
   const entries = useMemo(
-    () =>
-      data?.pages.reduce(
-        (acc, page, index) => {
-          for (const entry of page.timeline) {
-            if (new Date(`${entry.date}T00:00:00`) > new Date()) {
-              continue;
-            }
-            acc.push({ ...entry, pageIndex: index });
-          }
-          return acc;
-        },
-        [] as (JournalListEntry & { pageIndex: number })[],
-      ) ?? [],
-    [data],
+    () => listEntries(data?.pages ?? [], today),
+    [data, today],
   );
 
   useEffect(() => {

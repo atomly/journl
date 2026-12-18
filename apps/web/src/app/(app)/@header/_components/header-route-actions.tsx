@@ -33,6 +33,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { localDate } from "~/lib/local-date";
 import { useTRPC } from "~/trpc/react";
 
 function RouteDisclosure({
@@ -121,10 +122,6 @@ function RouteDisclosure({
       </PopoverContent>
     </Popover>
   );
-}
-
-function localDate(value: Date) {
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 }
 
 export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {

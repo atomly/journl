@@ -47,8 +47,16 @@ function formatDateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function getServerTodayKey() {
-  return formatDateKey(new Date());
+/** The furthest ahead of UTC that a time zone can be. */
+const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000;
+
+/**
+ * The newest date that is already today for someone. The server does not know
+ * the reader's time zone, so it sends up to this date and the journal feed
+ * leaves out a day that has not started for them.
+ */
+function getLatestTodayKey() {
+  return new Date(Date.now() + MAX_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /** Find or create the document that an empty date will use. */
@@ -299,8 +307,6 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const todayKey = getServerTodayKey();
-
         const results = await ctx.db.query.JournalEntry.findMany({
           limit: input.limit + 1,
           orderBy: desc(JournalEntry.date),
@@ -308,7 +314,7 @@ export const journalRouter = {
             eq(JournalEntry.user_id, ctx.session.user.id),
             input.cursor
               ? lt(JournalEntry.date, input.cursor)
-              : lte(JournalEntry.date, todayKey),
+              : lte(JournalEntry.date, getLatestTodayKey()),
           ),
           with: {
             block_edges: true,
@@ -321,13 +327,6 @@ export const journalRouter = {
 
         const timeline: JournalContentEntries =
           pageResults.map(readJournalContent);
-
-        if (!input.cursor && todayKey) {
-          const hasToday = timeline.some((entry) => entry.date === todayKey);
-          if (!hasToday) {
-            timeline.unshift({ date: todayKey });
-          }
-        }
 
         const nextPage = hasMore
           ? (pageResults[pageResults.length - 1]?.date ?? null)
@@ -406,7 +405,7 @@ export const journalRouter = {
         cursor: z
           .number()
           .default(0)
-          .describe("The cursor to start the search from, 0 is today"),
+          .describe("The cursor to start the search from, 0 is newest"),
         limit: z
           .number()
           .min(1)
@@ -417,7 +416,9 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const startDate = input.cursor ? new Date(input.cursor) : new Date();
+        const startDate = new Date(
+          input.cursor || `${getLatestTodayKey()}T00:00:00`,
+        );
         startDate.setHours(0, 0, 0, 0);
 
         // Given a limit of 7 days, 1 page will be equivalent to 7 days going backward from today

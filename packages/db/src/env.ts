@@ -1,4 +1,4 @@
-import { createEnv } from "@t3-oss/env-nextjs";
+import { createEnv } from "@acme/env";
 import { z } from "zod";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -9,10 +9,7 @@ function resolveSsl(url = "", mode = "auto") {
   return !(URL.canParse(url) && LOOPBACK_HOSTS.has(new URL(url).hostname));
 }
 
-/**
- * Settings worked out from others. They are passed as runtime values instead of
- * schema defaults because validation, and so every default, is skipped in CI.
- */
+/** Choose the connections. Only the two URLs and the SSL mode are set by hand. */
 function resolveConnections() {
   const { POSTGRES_LISTEN_URL, POSTGRES_SSL_MODE, POSTGRES_URL } = process.env;
   const listenUrl = POSTGRES_LISTEN_URL || POSTGRES_URL;
@@ -24,7 +21,7 @@ function resolveConnections() {
 }
 
 export const env = createEnv({
-  experimental__runtimeEnv: resolveConnections(),
+  runtimeEnv: resolveConnections(),
   server: {
     POSTGRES_LISTEN_SSL: z.boolean(),
     /**
@@ -36,6 +33,4 @@ export const env = createEnv({
     POSTGRES_SSL_MODE: z.enum(["auto", "require", "disable"]).default("auto"),
     POSTGRES_URL: z.url(),
   },
-  skipValidation:
-    !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });

@@ -180,6 +180,6 @@ describe("URLs", () => {
     vi.stubGlobal("window", {});
     const { env } = await import("./env");
     expect(env.NODE_ENV).toBe("production");
-    expect(() => env.SERVER_URL).toThrow("server-side environment variable");
+    expect(() => env.SERVER_URL).toThrow("SERVER_URL is a server setting");
   });
 });

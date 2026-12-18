@@ -1,8 +1,8 @@
-import { createEnv } from "@t3-oss/env-nextjs";
+import { createEnv } from "@acme/env";
 import { z } from "zod";
 
 export const env = createEnv({
-  experimental__runtimeEnv: {},
+  runtimeEnv: {},
   server: {
     AUTH_DEV_ORIGINS: z.string().optional(),
     AUTH_DEV_PROXY_URL: z.url().optional(),
@@ -24,6 +24,4 @@ export const env = createEnv({
     STRIPE_SECRET_KEY: z.string().min(1),
     STRIPE_WEBHOOK_SECRET: z.string().min(1),
   },
-  skipValidation:
-    !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });

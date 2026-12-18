@@ -31,7 +31,6 @@
     "NODE_ENV",
     "CI",
     "VERCEL",
-    "npm_lifecycle_event",
     "VERCEL_DEPLOYMENT_ID"
   ],
   "tasks": {

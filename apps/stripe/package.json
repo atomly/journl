@@ -11,8 +11,8 @@
     "with-env": "dotenv -e ../../.env --"
   },
   "devDependencies": {
+    "@acme/env": "workspace:*",
     "@acme/tsconfig": "workspace:*",
-    "@t3-oss/env-nextjs": "catalog:",
     "@types/node": "catalog:",
     "dotenv-cli": "catalog:",
     "typescript": "catalog:",

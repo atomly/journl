@@ -2,11 +2,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
-import {
-  createTRPCClient,
-  httpBatchStreamLink,
-  loggerLink,
-} from "@trpc/client";
+import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { useState } from "react";
 import SuperJSON from "superjson";
@@ -49,7 +45,11 @@ export function TRPCReactProvider(props: {
             env.NODE_ENV === "development" ||
             (op.direction === "down" && op.result instanceof Error),
         }),
-        httpBatchStreamLink({
+        // Read batches as plain JSON. The streaming link releases a stream
+        // reader for every result, and WebKit can deadlock the page when a
+        // garbage collection starts inside releaseLock():
+        // https://bugs.webkit.org/show_bug.cgi?id=326046
+        httpBatchLink({
           headers() {
             const headers = new Headers();
             headers.set("x-trpc-source", "nextjs-react");

@@ -417,8 +417,9 @@ export class DocumentEditSession {
     } finally {
       if (previewFrame !== undefined) cancelAnimationFrame(previewFrame);
       if (this.controller === controller) this.closeDraft();
+      // Cancelling ends the stream. Leave the reader locked: WebKit can
+      // deadlock the page inside releaseLock() (WebKit bug 326046).
       await reader?.cancel().catch(() => {});
-      reader?.releaseLock();
       if (this.controller === controller) {
         this.closeDraft();
         this.controller = undefined;
@@ -495,8 +496,8 @@ export class DocumentEditSession {
         error instanceof Error ? error.message : "The AI edit failed.",
       );
     } finally {
+      // Cancelling ends the stream. See the note in run().
       await reader?.cancel().catch(() => {});
-      reader?.releaseLock();
       if (this.controller === controller) this.controller = undefined;
     }
   }

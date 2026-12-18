@@ -27,7 +27,9 @@ env:
   STRIPE_WEBHOOK_SECRET: 'whsec_build_placeholder'
 
 jobs:
-  # Full CI runs on stack layers 1, 5, 10, ... and the current top.
+  # Full CI runs on stack layers 1, 5, 10, ... and the current top, and on the
+  # lowest open layer. GitHub keeps merged PRs in a stack's numbering, so after a
+  # partial merge the PR that now targets the stack's base can be layer 7 of 11.
   # Intermediate layers defer successfully: native batch merges require all
   # included PRs to satisfy required checks. This is not a concurrency cap.
   # Standalone PRs, main pushes, and merge groups run full CI normally.
@@ -73,11 +75,12 @@ jobs:
                 return;
               }
             }
-            const run = !stack || stack.position === 1 ||
+            const lowestOpen = Boolean(stack?.base?.ref) && pr.base.ref === stack.base.ref;
+            const run = !stack || stack.position === 1 || lowestOpen ||
               stack.position % 5 === 0 || stack.position === stack.size;
             core.setOutput('run', String(run));
             core.notice(!stack ? 'Full CI: standalone PR, push, or merge group.' :
-              `Stack layer ${stack.position}/${stack.size}: ${run ? 'run full CI' : 'defer CI to a checkpoint'}.`);
+              `Stack layer ${stack.position}/${stack.size}${lowestOpen ? ', lowest open' : ''}: ${run ? 'run full CI' : 'defer CI to a checkpoint'}.`);
 
   check:
     needs: stack-policy

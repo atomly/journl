@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "~/auth/server";
+import { env } from "~/env";
 
 export type PasswordActionState = {
   error?: string;
@@ -23,6 +24,11 @@ export async function savePasswordAction(
   _previousState: PasswordActionState,
   formData: FormData,
 ): Promise<PasswordActionState> {
+  // Anyone can call a server action directly, so hiding the card is not enough.
+  if (!env.PASSWORDS_ALLOWED) {
+    return { error: "Passwords aren’t available here." };
+  }
+
   const input = passwordSchema.safeParse({
     confirmPassword: formData.get("confirmPassword"),
     currentPassword: formData.get("currentPassword") ?? undefined,

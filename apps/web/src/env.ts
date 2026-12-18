@@ -49,10 +49,20 @@ function resolveUrls() {
   };
 }
 
+/**
+ * Passwords are for previews and local development, so you can sign in there
+ * without Google or GitHub. Production never offers them.
+ */
+function allowsPasswords() {
+  const { NODE_ENV, VERCEL_ENV } = process.env;
+  return VERCEL_ENV === "preview" || NODE_ENV === "development";
+}
+
 export const env = createEnv({
   extends: [authEnv],
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
+    PASSWORDS_ALLOWED: allowsPasswords(),
     ...resolveUrls(),
   },
   server: {
@@ -69,6 +79,8 @@ export const env = createEnv({
     CRON_SECRET: z.string().min(16).optional(),
     OPENAI_API_KEY: z.string(),
     OPENAI_API_URL: z.string().url().default("https://api.openai.com/v1/"),
+    /** Whether people can set a password and sign in with it. */
+    PASSWORDS_ALLOWED: z.boolean(),
     POSTGRES_URL: z.string().url(),
     PUBLIC_WEB_URL: z.string().url(),
     /** Where this server reaches its own API while it renders. */

@@ -64,11 +64,7 @@ export default function RootLayout({
       >
         {/* Before the page, so that messages sent while it loads are not lost. */}
         <Toaster />
-        <BetterAuthProvider
-          passwordSignIn={
-            env.VERCEL_ENV === "preview" || env.NODE_ENV === "development"
-          }
-        >
+        <BetterAuthProvider passwordSignIn={env.PASSWORDS_ALLOWED}>
           <EditorWritesProvider>{children}</EditorWritesProvider>
         </BetterAuthProvider>
       </body>

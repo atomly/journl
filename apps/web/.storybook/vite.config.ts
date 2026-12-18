@@ -41,6 +41,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "next/image": path.join(import.meta.dirname, "next-image.tsx"),
+      "next/link": path.join(import.meta.dirname, "next-link.tsx"),
     },
   },
   test: {

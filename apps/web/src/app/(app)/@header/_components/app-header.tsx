@@ -2,7 +2,7 @@
 
 import { cn } from "@acme/ui/utils";
 import { useEffect, useState } from "react";
-import { useHasFailedWrite } from "~/components/editor/editor-writes";
+import { useHasSaveProblem } from "~/components/editor/editor-writes";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useAppLayout } from "../../../_components/app-layout-provider";
 
@@ -16,8 +16,8 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
   const isMobile = useIsMobile();
   const { scrollElement } = useAppLayout();
   const [scrolledAway, setScrolledAway] = useState(false);
-  const hasFailedWrite = useHasFailedWrite();
-  const isHidden = scrolledAway && !hasFailedWrite;
+  const hasSaveProblem = useHasSaveProblem();
+  const isHidden = scrolledAway && !hasSaveProblem;
 
   useEffect(() => {
     if (!isMobile) {

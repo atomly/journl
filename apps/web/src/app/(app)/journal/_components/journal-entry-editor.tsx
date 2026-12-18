@@ -16,7 +16,6 @@ import {
   useRef,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import { DocumentNotice } from "~/components/editor/document-notices";
 import type { DocumentSource } from "~/components/editor/document-session";
 import { useDocumentSession } from "~/components/editor/use-document-session";
 
@@ -212,13 +211,6 @@ export function JournalEntryEditor({
       ) : (
         children
       )}
-      <DocumentNotice
-        status={live.status}
-        issue={live.issue}
-        canDiscard={live.canDiscard}
-        onDiscard={live.discard}
-        onReload={() => window.location.reload()}
-      />
       {live.persisted && live.documentId && (
         <div data-journal-backlinks>
           <ReferenceBacklinks documentId={live.documentId} />

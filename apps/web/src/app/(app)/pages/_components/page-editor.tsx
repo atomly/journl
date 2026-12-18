@@ -5,7 +5,6 @@ import type { Page } from "@acme/db/schema";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import { DocumentNotice } from "~/components/editor/document-notices";
 import type { DocumentSource } from "~/components/editor/document-session";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { useDocumentSession } from "~/components/editor/use-document-session";
@@ -58,13 +57,6 @@ export function PageEditor({ page }: { page: Page }) {
 
   return (
     <section className="flex min-w-0 flex-none flex-col gap-4">
-      <DocumentNotice
-        status={live.status}
-        issue={live.issue}
-        canDiscard={live.canDiscard}
-        onDiscard={live.discard}
-        onReload={() => window.location.reload()}
-      />
       {live.doc ? (
         <div
           className="flex flex-1 flex-col pb-52"

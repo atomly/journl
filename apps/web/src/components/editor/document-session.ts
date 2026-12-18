@@ -37,7 +37,7 @@ type OpenedDocument = {
 export type DocumentSource = {
   /** Stable and unique per place. */
   id: string;
-  /** Where the save indicator links to when a save needs attention. */
+  /** Where the header links to when a save needs attention. */
   href: string;
   /** Find the document and return its saved state. */
   open(api: Client): Promise<OpenedDocument>;
@@ -46,15 +46,11 @@ export type DocumentSource = {
 /** What the UI shows for a document. */
 export type DocumentView = {
   status: SessionStatus;
-  /** Why editing stopped. */
-  issue?: string;
   /** The shared document to mount. Absent until it has loaded. */
   doc?: ReturnType<typeof createCollaborativeDocument>;
   documentId?: string;
   /** Whether the document exists for the rest of the app, such as in lists. */
   persisted: boolean;
-  /** Unsaved edits are stuck, and discarding them is the way forward. */
-  canDiscard: boolean;
   /** Lets an agent save to this document. */
   writer?: DocumentWriter;
 };
@@ -90,7 +86,6 @@ const REOPEN_MS = 3000;
 const SAVED_NOTICE_MS = 1000;
 
 export const initialDocumentView: DocumentView = {
-  canDiscard: false,
   persisted: false,
   status: "connecting",
 };
@@ -178,6 +173,8 @@ function createDocumentSession(
   let session: ReturnType<typeof openCollaborationSession> | undefined;
   /** Unsaved edits exist. */
   let busy = false;
+  /** Why editing stopped. The header shows it. */
+  let issue: string | undefined;
   /** The source now shows another document. Reopen once edits are saved. */
   let moved = false;
   let closed = false;
@@ -191,7 +188,6 @@ function createDocumentSession(
 
   function publish(change: Partial<DocumentView>) {
     const next = { ...view, ...change };
-    next.canDiscard = next.status === "conflict" && busy;
     // Every keystroke gets here. Only render again if something is different.
     const keys = Object.keys(next) as (keyof DocumentView)[];
     if (keys.some((key) => next[key] !== view[key])) {
@@ -200,8 +196,10 @@ function createDocumentSession(
     }
     writes.track({
       busy,
+      discard,
       href: source.href,
       id: source.id,
+      issue,
       status: view.status,
     });
   }
@@ -234,6 +232,7 @@ function createDocumentSession(
     stop();
     moved = false;
     busy = false;
+    issue = undefined;
     failedOpens = 0;
     view = initialDocumentView;
     for (const listener of listeners) listener.view(view);
@@ -251,6 +250,14 @@ function createDocumentSession(
     }
     writes.release(source.id);
     onClosed();
+  }
+
+  /** Drop unsaved edits, and show what is saved if the document is on screen. */
+  function discard() {
+    if (listeners.size) return restart();
+    busy = false;
+    publish({});
+    closeIfUnused();
   }
 
   function remember() {
@@ -289,10 +296,8 @@ function createDocumentSession(
       if (!isCurrent()) return;
       const failure = classifyError(error);
       if (failure !== "retry") {
-        publish({
-          issue: describeError(error),
-          status: failure === "reload" ? "reload" : "conflict",
-        });
+        issue = describeError(error);
+        publish({ status: failure === "reload" ? "reload" : "conflict" });
         return;
       }
       // One failure is often a page change or a brief network drop.
@@ -386,7 +391,10 @@ function createDocumentSession(
         // Nothing to lose, so look again for what the source shows now.
         if (!busy && errorCode(error) === "NOT_FOUND")
           queueMicrotask(() => isCurrent() && restart());
-        else publish({ issue: describeError(error) });
+        else {
+          issue = describeError(error);
+          publish({});
+        }
       },
       onRevision(next, previous) {
         if (!isCurrent() || previous < 0) return;
@@ -395,7 +403,8 @@ function createDocumentSession(
       },
       onStatus(status) {
         if (!isCurrent() || view.status === status) return;
-        publish(status === "ready" ? { issue: undefined, status } : { status });
+        if (status === "ready") issue = undefined;
+        publish({ status });
       },
       subscribe(events) {
         connect = () =>
@@ -442,10 +451,6 @@ function createDocumentSession(
 
   void start();
   return {
-    /** Drop unsaved edits and open the saved document. */
-    discard() {
-      restart();
-    },
     /**
      * Save everything typed so far.
      *

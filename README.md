@@ -47,6 +47,13 @@ mise exec -- pnpm --filter @acme/web exec playwright install --with-deps chromiu
 mise exec -- pnpm test
 ```
 
+To run the browser tests against a production build, as CI does:
+
+```sh
+mise exec -- pnpm --filter @acme/web build
+BROWSER_TEST_SERVER=build mise exec -- pnpm --filter @acme/web test:browser
+```
+
 See [package.json](package.json) for all workspace commands and
 [mise.toml](mise.toml) for setup tasks.
 

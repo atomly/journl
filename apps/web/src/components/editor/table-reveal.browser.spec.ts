@@ -8,6 +8,24 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/**
+ * Wait until an added column has finished revealing itself. The reveal in
+ * BetterEditor's `table-reveal.ts` corrects the scroll for at most eight
+ * frames. It stops at real input, but not at Playwright's own scrolling, so a
+ * hover during the reveal can be scrolled away from under the pointer.
+ */
+function revealFinished(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let frames = 0;
+        const next = () =>
+          ++frames > 10 ? resolve() : requestAnimationFrame(next);
+        requestAnimationFrame(next);
+      }),
+  );
+}
+
 async function menuClosed(page: Page) {
   // A hidden popup can still be completing its final-focus transition.
   await expect(page.locator('[role="menu"][data-tiptap-owner]')).toHaveCount(0);
@@ -60,12 +78,7 @@ test("added columns reveal themselves without moving the document vertically", a
     else await add.click();
     await expect(cells).toHaveCount(count + 1);
     await visibleColumn(count);
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
+    await revealFinished(page);
     await visibleColumn(count);
   }
   await expect
@@ -83,6 +96,7 @@ test("added columns reveal themselves without moving the document vertically", a
   await page.keyboard.press("Enter");
   await expect(cells).toHaveCount(9);
   await visibleColumn(8);
+  await revealFinished(page);
   if (info.project.name === "mobile-webkit") await cells.first().tap();
   else {
     await cells.first().hover({ position: { x: 2, y: 2 } });

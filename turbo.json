@@ -7,6 +7,7 @@
     "AUTH_GOOGLE_SECRET",
     "AUTH_DEV_ORIGINS",
     "AUTH_DEV_PROXY_URL",
+    "AUTH_RATE_LIMIT",
     "AUTH_SECRET",
     "CRON_SECRET",
     "OPENAI_API_KEY",
@@ -79,7 +80,12 @@
     },
     "test:browser": {
       "cache": false,
-      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*", "PLAYWRIGHT_*"]
+      "passThroughEnv": [
+        "BROWSER_TEST_SERVER",
+        "DOCKER_*",
+        "TESTCONTAINERS_*",
+        "PLAYWRIGHT_*"
+      ]
     },
     "test:integration": {
       "cache": false,

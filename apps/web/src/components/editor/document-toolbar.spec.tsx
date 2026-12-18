@@ -121,6 +121,8 @@ test.each(["readonly", "destroyed"])(
         "Highlight blue",
         "Indent",
         "Outdent",
+        "Undo",
+        "Redo",
       ].map((label) => {
         const action = actions.get(label);
         expect(action, label).toBeTypeOf("function");
@@ -180,3 +182,44 @@ test.each(["readonly", "destroyed"])(
     }
   },
 );
+
+test("the toolbar can undo and redo, for touch screens without shortcuts", async () => {
+  const editor = createDocumentEditor({
+    element: document.createElement("div"),
+    extensions: [],
+    initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
+    resolveUrl: async () => ({ items: [] }),
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const render = () =>
+    root.render(
+      <EditorToolbarItems
+        editor={editor}
+        insertReference={vi.fn()}
+        linkOpen={false}
+        onLinkOpenChange={vi.fn()}
+      />,
+    );
+  const button = (label: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  try {
+    await act(async () => render());
+    expect(button("Undo")?.disabled).toBe(true);
+    await act(async () => {
+      editor.commands.insertContentAt(2, "More ");
+    });
+    expect(button("Undo")?.disabled).toBe(false);
+    await act(async () => actions.get("Undo")?.(""));
+    expect(editor.state.doc.textContent).toBe("Text");
+    expect(button("Redo")?.disabled).toBe(false);
+    await act(async () => actions.get("Redo")?.(""));
+    expect(editor.state.doc.textContent).toBe("More Text");
+  } finally {
+    await act(async () => root.unmount());
+    editor.destroy();
+    host.remove();
+    actions.clear();
+  }
+});

@@ -84,6 +84,11 @@ own.
   status reports or one-off plans.
 - Don't document details that go stale quickly, such as counts, dates, single
   test commands or lists of files.
+- Link to files, folders or packages, not to line numbers. Line links break
+  as soon as the code moves.
+- Keep notes about temporary workarounds, such as "until a dependency
+  releases a fix", in a code comment next to the workaround. Don't put them in
+  READMEs, where nobody removes them when the workaround goes.
 
 ## Agent contributions
 

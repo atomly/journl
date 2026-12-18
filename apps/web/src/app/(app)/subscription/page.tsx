@@ -2,8 +2,8 @@ import { Card, CardContent } from "@acme/ui/card";
 import { CreditCard, Shield } from "lucide-react";
 import { redirect } from "next/navigation";
 import { withAuth } from "~/app/_guards/page-guards";
-import { centsToDollars } from "~/lib/currency";
 import { api } from "~/trpc/server";
+import { describeSubscription } from "./_components/describe-subscription";
 import { SubscriptionView } from "./_components/subscription-view";
 
 export const dynamic = "force-dynamic";
@@ -15,24 +15,7 @@ async function SubscriptionPage() {
     redirect("/journal");
   }
 
-  const cancelDate =
-    subscription?.cancelAtPeriodEnd && subscription.periodEnd
-      ? new Date(subscription.periodEnd).toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : null;
-
-  const periodEnd = subscription.periodEnd;
-  const upcomingPeriodEnd = periodEnd && periodEnd.getTime() > Date.now();
-  const nextBillingDate = upcomingPeriodEnd
-    ? periodEnd.toLocaleDateString("en-US", { dateStyle: "long" })
-    : null;
-
-  const planPrice = centsToDollars(subscription.plan.price.unitAmount, {
-    decimals: 2,
-  });
+  const { date, detail, heading, status } = describeSubscription(subscription);
 
   return (
     <div data-workspace-section className="pt-8 pb-24 text-card-foreground">
@@ -52,20 +35,12 @@ async function SubscriptionPage() {
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                   <CreditCard className="size-5" />
                 </div>
-                <h3 className="font-semibold">
-                  {cancelDate ? "End date" : "Next payment"}
-                </h3>
+                <h3 className="font-semibold">{heading}</h3>
               </div>
               <p className="mb-1 font-bold text-2xl text-foreground">
-                {nextBillingDate || "Unavailable"}
+                {date ?? "Unavailable"}
               </p>
-              <p className="text-muted-foreground text-sm">
-                {cancelDate && nextBillingDate
-                  ? "Your subscription won’t renew."
-                  : nextBillingDate
-                    ? `We’ll charge ${planPrice} automatically.`
-                    : "Check your billing portal for the next charge."}
-              </p>
+              <p className="text-muted-foreground text-sm">{detail}</p>
             </CardContent>
           </Card>
 
@@ -78,11 +53,11 @@ async function SubscriptionPage() {
                 <h3 className="font-semibold">Account Status</h3>
               </div>
               <p className="mb-1 font-bold text-2xl text-foreground">
-                {cancelDate ? "Ending" : "Active"}
+                {status}
               </p>
-              {cancelDate && (
+              {status === "Ending" && date && (
                 <p className="text-muted-foreground text-sm">
-                  Your subscription ends on {cancelDate}.
+                  Your subscription ends on {date}.
                 </p>
               )}
             </CardContent>

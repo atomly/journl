@@ -1,9 +1,9 @@
 import { db } from "@acme/db/client";
-import { Subscription } from "@acme/db/schema";
-import { eq } from "drizzle-orm";
+import { Price, Subscription } from "@acme/db/schema";
+import { recordSubscriptionPeriod } from "@acme/db/usage";
+import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { stripeClient } from "../stripe-client";
-import { createUsagePeriodForSubscription } from "../usage/usage-period-lifecycle";
 
 export async function handleSubscriptionEvents(
   event: Stripe.Event,
@@ -36,30 +36,40 @@ export async function handleSubscriptionEvents(
   }
 
   const firstItem = stripeSubscription.items.data[0];
-  const currentPeriodStart = firstItem?.current_period_start;
-  const currentPeriodEnd = firstItem?.current_period_end;
+  const price =
+    firstItem &&
+    (await db.query.Price.findFirst({
+      where: eq(Price.id, firstItem.price.id),
+      with: { plan: true },
+    }));
 
-  const periodStart = currentPeriodStart
-    ? new Date(currentPeriodStart * 1000)
-    : undefined;
-  const periodEnd = currentPeriodEnd
-    ? new Date(currentPeriodEnd * 1000)
-    : undefined;
-
+  // The auth plugin stores what the event says, and events can arrive late or
+  // twice. Replace all of it with the subscription as it is now.
   const [updatedSubscription] = await db
     .update(Subscription)
     .set({
+      cancelAt: toDate(stripeSubscription.cancel_at),
       cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end,
-      periodEnd,
-      periodStart,
+      canceledAt: toDate(stripeSubscription.canceled_at),
+      endedAt: toDate(stripeSubscription.ended_at),
+      periodEnd: toDate(firstItem?.current_period_end) ?? undefined,
+      periodStart: toDate(firstItem?.current_period_start) ?? undefined,
+      planName: price?.plan.name,
       status: stripeSubscription.status,
+      trialEnd: toDate(stripeSubscription.trial_end),
+      trialStart: toDate(stripeSubscription.trial_start),
     })
     .where(eq(Subscription.stripeSubscriptionId, stripeSubscription.id))
     .returning();
 
   if (updatedSubscription && isPaidUsageStatus(updatedSubscription.status)) {
-    await createUsagePeriodForSubscription(updatedSubscription);
+    await recordSubscriptionPeriod(db, updatedSubscription);
   }
+}
+
+/** Stripe sends dates in seconds. */
+function toDate(seconds: number | null | undefined) {
+  return seconds ? new Date(seconds * 1000) : null;
 }
 
 function getCustomerIdFromEvent(event: Stripe.Event): string | null {
@@ -134,6 +144,7 @@ async function markSubscriptionsCanceledByCustomerId(customerId: string) {
     .update(Subscription)
     .set({
       cancelAtPeriodEnd: false,
+      endedAt: sql`coalesce(${Subscription.endedAt}, ${new Date().toISOString()})`,
       status: "canceled",
     })
     .where(eq(Subscription.stripeCustomerId, customerId));

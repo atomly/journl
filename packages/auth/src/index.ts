@@ -1,5 +1,6 @@
 import { db } from "@acme/db/client";
 import { Plan } from "@acme/db/schema";
+import { ensureUsagePeriod } from "@acme/db/usage";
 import { stripe } from "@better-auth/stripe";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -9,7 +10,6 @@ import type Stripe from "stripe";
 import { enforceInviteCodeForSignUp } from "./invite-code";
 import { stripeClient } from "./stripe-client";
 import { handleStripeWebhookEvent } from "./stripe-webhooks";
-import { createInitialUsagePeriodForUser } from "./usage/usage-period-lifecycle";
 
 export function initAuth(options: {
   appName: string;
@@ -59,7 +59,7 @@ export function initAuth(options: {
       stripe({
         createCustomerOnSignUp: true,
         onCustomerCreate: async ({ user }) => {
-          await createInitialUsagePeriodForUser(user.id);
+          await ensureUsagePeriod(db, user.id);
         },
         onEvent: async (event) => {
           if (options.onStripeEvent) {

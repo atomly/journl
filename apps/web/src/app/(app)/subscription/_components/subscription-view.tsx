@@ -11,8 +11,8 @@ import {
   SquareArrowUpRight,
   Zap,
 } from "lucide-react";
-import { centsToDollars } from "~/lib/currency";
 import type { Subscription } from "~/trpc";
+import { describeSubscription } from "./describe-subscription";
 import { SubscriptionManageButton } from "./subscription-manage-button";
 
 type SubscriptionInfoProps = {
@@ -24,31 +24,9 @@ export async function SubscriptionView({
   subscription,
   className,
 }: SubscriptionInfoProps) {
-  const cancelDate =
-    subscription?.cancelAtPeriodEnd && subscription.periodEnd
-      ? new Date(subscription.periodEnd).toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : null;
-
-  const periodStart = subscription?.periodStart?.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
-  const periodEnd = subscription?.periodEnd?.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
+  const { date, period, price, status } = describeSubscription(subscription);
+  const isEnding = status === "Ending";
   const planName = subscription.plan.displayName;
-  const planPrice = centsToDollars(subscription.plan.price.unitAmount, {
-    decimals: 2,
-  });
   const billingInterval = subscription.plan.price.recurring.interval;
 
   return (
@@ -61,20 +39,15 @@ export async function SubscriptionView({
       {/* Premium Badge */}
       <div className="absolute top-4 right-4">
         <Badge
-          variant={cancelDate ? "background" : "default"}
+          variant={isEnding ? "background" : "default"}
           className="border px-3 py-1 font-semibold"
         >
-          {cancelDate ? (
-            <>
-              <Ban className="mr-1 h-3 w-3" />
-              Ending
-            </>
+          {isEnding ? (
+            <Ban className="mr-1 h-3 w-3" />
           ) : (
-            <>
-              <Zap className="mr-1 h-3 w-3" />
-              Active
-            </>
+            <Zap className="mr-1 h-3 w-3" />
           )}
+          {status}
         </Badge>
       </div>
 
@@ -86,7 +59,7 @@ export async function SubscriptionView({
             </h2>
             <div className="flex items-baseline gap-2">
               <span className="font-semibold text-2xl text-foreground">
-                {planPrice}
+                {price}
               </span>
               <span className="text-lg text-muted-foreground">
                 per {billingInterval}
@@ -105,11 +78,11 @@ export async function SubscriptionView({
           <div className="flex-1">
             <p className="font-medium text-foreground">Billing Period</p>
             <p className="text-muted-foreground text-sm">
-              {periodStart && periodEnd ? (
+              {period ? (
                 <>
-                  <span className="whitespace-nowrap">{periodStart}</span>
+                  <span className="whitespace-nowrap">{period.start}</span>
                   {" – "}
-                  <span className="whitespace-nowrap">{periodEnd}</span>
+                  <span className="whitespace-nowrap">{period.end}</span>
                 </>
               ) : (
                 "Billing period unavailable"
@@ -120,7 +93,7 @@ export async function SubscriptionView({
         </div>
 
         {/* Cancellation Notice */}
-        {cancelDate && (
+        {isEnding && date && (
           <div className="flex items-center gap-3 rounded-[12px] border border-destructive/20 bg-destructive/10 p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
               <Info className="h-5 w-5 text-destructive" />
@@ -130,7 +103,7 @@ export async function SubscriptionView({
                 Subscription Ending
               </p>
               <p className="text-muted-foreground text-sm">
-                You can use your plan until {cancelDate}.
+                You can use your plan until {date}.
               </p>
             </div>
           </div>

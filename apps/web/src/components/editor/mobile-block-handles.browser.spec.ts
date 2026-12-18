@@ -141,3 +141,30 @@ test("mobile block handles follow taps and move nested blocks with stable identi
     "Beta",
   );
 });
+
+test("deleting a block from the keyboard while its menu is open keeps the other handles", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "mobile-webkit",
+    "On desktop the open menu takes the keyboard",
+  );
+  await page.goto("/explore");
+  await createPageFromSidebar(page);
+  const editor = page.locator(".better-editor-tiptap");
+  await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
+  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
+  const handle = page.getByRole("button", {
+    exact: true,
+    name: "Block actions",
+  });
+  await paragraphs.filter({ hasText: "Beta" }).tap();
+  await handle.tap();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Backspace");
+  await expect(paragraphs).toHaveText(["Alpha", "Gamma"]);
+  for (const text of ["Alpha", "Gamma"]) {
+    await paragraphs.filter({ hasText: text }).tap();
+    await expect(handle).toBeVisible();
+  }
+});

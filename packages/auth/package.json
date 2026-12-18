@@ -15,34 +15,34 @@
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
   "peerDependencies": {
-    "@types/react": "~19.3.0",
-    "@types/react-dom": "~19.3.0",
-    "better-auth": "1.7.7",
-    "better-call": "1.4.0",
-    "next": "~16.4.0",
-    "react": "~19.3.0",
-    "react-dom": "~19.3.0",
-    "stripe": "~22.6.2"
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "better-auth": "catalog:",
+    "better-call": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "stripe": "catalog:"
   },
   "dependencies": {
     "@acme/db": "workspace:*",
     "@better-auth/core": "1.7.7",
-    "@better-auth/stripe": "1.7.7",
-    "@better-auth/utils": "0.4.2",
-    "@t3-oss/env-nextjs": "~0.13.11",
-    "drizzle-orm": "~0.45.4",
-    "zod": "~4.6.6"
+    "@better-auth/stripe": "catalog:",
+    "@better-auth/utils": "catalog:",
+    "@t3-oss/env-nextjs": "catalog:",
+    "drizzle-orm": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
-    "@better-auth/utils": "0.4.2",
-    "@types/node": "~26.6.5",
-    "@types/react": "~19.3.0",
-    "@types/react-dom": "~19.3.0",
-    "better-auth": "1.7.7",
-    "better-call": "1.4.0",
-    "stripe": "~22.6.2",
-    "typescript": "~7.0.2"
+    "@better-auth/utils": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "better-auth": "catalog:",
+    "better-call": "catalog:",
+    "stripe": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependenciesMeta": {
     "@types/react": {

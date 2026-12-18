@@ -35,6 +35,9 @@ function storyProject(
 // Storybook and its story tests only. Next builds the app with Turbopack.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The app's public files, so that Vite resolves "/brand/..." in CSS and
+  // prefixes it with the base path when Storybook is published in a folder.
+  publicDir: path.join(import.meta.dirname, "../public"),
   resolve: {
     alias: {
       "next/image": path.join(import.meta.dirname, "next-image.tsx"),

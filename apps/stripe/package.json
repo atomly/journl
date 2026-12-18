@@ -12,10 +12,10 @@
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
-    "@t3-oss/env-nextjs": "~0.13.11",
-    "@types/node": "~26.6.5",
-    "dotenv-cli": "~11.0.0",
-    "typescript": "~7.0.2",
-    "zod": "~4.6.6"
+    "@t3-oss/env-nextjs": "catalog:",
+    "@types/node": "catalog:",
+    "dotenv-cli": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
   }
 }

@@ -20,6 +20,7 @@ import { useDocumentSession } from "~/components/editor/use-document-session";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { useToday } from "~/hooks/use-today";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
@@ -48,21 +49,16 @@ export function JournalEntryProvider({
   entry,
   ...rest
 }: JournalEntryProviderProps) {
-  const value = useMemo(() => {
-    const date = new Date(`${entry.date}T00:00:00`);
-    const now = new Date();
-    const isToday =
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth() &&
-      date.getDate() === now.getDate();
-    const formattedDate = formatDate(date);
-    return {
+  const today = useToday();
+  const value = useMemo(
+    () => ({
       date: entry.date,
       documentId: "document_id" in entry ? entry.document_id : null,
-      formattedDate,
-      isToday,
-    };
-  }, [entry]);
+      formattedDate: formatDate(new Date(`${entry.date}T00:00:00`)),
+      isToday: entry.date === today,
+    }),
+    [entry, today],
+  );
 
   return (
     <JournalEntryContext.Provider value={value}>

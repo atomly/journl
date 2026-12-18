@@ -304,6 +304,75 @@ test("a peer deletion cannot erase unsaved text after a rejected write", async (
   }
 });
 
+test("a paused session keeps its edits and sends the same write once resumed", async () => {
+  const server = createCollaborativeDocument({
+    blocks: [parseBlock({ content: "Saved", id: "body", type: "paragraph" })],
+  });
+  let revision = 0;
+  let refused = false;
+  let subscriptions = 0;
+  const writes: SessionWrite[] = [];
+  const statuses: string[] = [];
+  const onError = vi.fn();
+  const session = openCollaborationSession({
+    async catchUp({ vector }) {
+      return {
+        revision,
+        update: vector ? server.updateSince(vector) : server.snapshot(),
+      };
+    },
+    classifyError: () => "pause",
+    async commit(write) {
+      writes.push(write);
+      if (refused) throw new Error("Signed out");
+      server.applyUpdate(write.update);
+      return { revision: ++revision };
+    },
+    onError,
+    onStatus: (status) => statuses.push(status),
+    subscribe() {
+      subscriptions++;
+      return () => {
+        subscriptions--;
+      };
+    },
+  });
+  const type = (content: string) =>
+    session.document.edit([
+      { data: { content, type: "paragraph" }, id: "body", type: "update" },
+    ]);
+  try {
+    await session.flush();
+    refused = true;
+    type("Typed after the pause");
+    await session.flush();
+    expect(statuses.at(-1)).toBe("paused");
+    expect(subscriptions).toBe(0);
+
+    // Nothing but the caller ends the pause.
+    for (const event of ["focus", "offline", "online"])
+      window.dispatchEvent(new Event(event));
+    expect(await session.flush()).toBeUndefined();
+    expect(statuses.at(-1)).toBe("paused");
+    expect(writes).toHaveLength(1);
+
+    refused = false;
+    session.resume();
+    await session.flush();
+    expect(statuses.at(-1)).toBe("ready");
+    expect(subscriptions).toBe(1);
+    expect(writes).toHaveLength(2);
+    expect(writes[1]?.id).toBe(writes[0]?.id);
+    expect(server.blocks()).toMatchObject([
+      { content: [{ text: "Typed after the pause" }] },
+    ]);
+    expect(onError).not.toHaveBeenCalled();
+  } finally {
+    session.close();
+    server.destroy();
+  }
+});
+
 test.each(["commit", "catch-up"])(
   "typing during %s keeps the dependencies of a late edit across a guarded revision",
   async (phase) => {

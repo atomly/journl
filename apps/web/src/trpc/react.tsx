@@ -8,6 +8,7 @@ import { useState } from "react";
 import SuperJSON from "superjson";
 import { env } from "~/env";
 import type { ApiRouter } from "~/trpc";
+import { OWNER_HEADER } from "./owner-header";
 import { createQueryClient } from "./query-client";
 import { unauthorizedLink } from "./unauthorized-link";
 
@@ -33,6 +34,8 @@ export const { useTRPC, useTRPCClient, TRPCProvider } =
   createTRPCContext<ApiRouter>();
 
 /**
+ * @param props.owner - The user the page was rendered for. The server refuses
+ *   calls once someone else has signed in. Read once, like `onUnauthorized`.
  * @param props.onUnauthorized - A call failed because nobody is signed in.
  *   Read once, when the provider mounts.
  */
@@ -62,6 +65,7 @@ export function TRPCReactProvider(props: {
           headers() {
             const headers = new Headers();
             headers.set("x-trpc-source", "nextjs-react");
+            if (props.owner) headers.set(OWNER_HEADER, props.owner);
             return headers;
           },
           transformer: SuperJSON,

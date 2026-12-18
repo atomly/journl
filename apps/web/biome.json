@@ -35,7 +35,6 @@
         "src/components/auth/settings/settings.tsx",
         "src/components/auth/sign-in-error.ts",
         "src/components/editor/document-session.ts",
-        "src/components/editor/page-title-write.ts",
         "src/components/references/use-reference-client.ts",
         "src/components/ui/form.tsx",
         "src/components/ui/sidebar.tsx",

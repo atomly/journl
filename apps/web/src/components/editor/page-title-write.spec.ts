@@ -162,3 +162,28 @@ test("a rename from another tab is shown unless a local title is waiting", async
   title.receive({ title: "Theirs", updated_at: "v3" });
   expect(title.getSnapshot()).toEqual({ state: "saving", title: "Mine" });
 });
+
+test("a title waits while the user is signed out and is saved once writes resume", async () => {
+  const writes = new EditorWrites();
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce({ data: { code: "UNAUTHORIZED" } })
+    .mockResolvedValueOnce(second);
+  const title = new PageTitleWrite(
+    first,
+    send,
+    async () => first,
+    (current) => writes.trackTitle("page", current),
+  );
+  title.update("Second", 60_000);
+  await title.flush();
+  expect(writes.getSnapshot()).toMatchObject([
+    { busy: true, status: "paused" },
+  ]);
+  // The sign-in dialog explains it, so the header has nothing to add.
+  expect(writes.hasProblem()).toBe(false);
+
+  writes.resume();
+  await vi.waitFor(() => expect(title.getSnapshot().state).toBe("saved"));
+  expect(writes.titleFor("page", first)).toEqual(second);
+});

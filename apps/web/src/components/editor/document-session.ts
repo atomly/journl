@@ -7,6 +7,7 @@ import type { createCollaborativeDocument } from "@acme/better-editor/engine/col
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
 import { documentProtocol } from "~/documents/protocol";
+import { errorCode } from "~/trpc/error-code";
 import type { useTRPCClient } from "~/trpc/react";
 import {
   decodeUpdate,
@@ -101,10 +102,6 @@ function registryFor(writes: EditorWrites) {
   return registry;
 }
 
-function errorCode(error: unknown) {
-  return (error as { data?: { code?: string } } | undefined)?.data?.code;
-}
-
 /** Decide whether trying again can help. */
 function classifyError(error: unknown) {
   switch (errorCode(error)) {
@@ -115,8 +112,10 @@ function classifyError(error: unknown) {
     case "FORBIDDEN":
     case "NOT_FOUND":
     case "PAYLOAD_TOO_LARGE":
-    case "UNAUTHORIZED":
       return "blocked";
+    // Signing in again is enough. `SessionGuard` asks for that, then resumes.
+    case "UNAUTHORIZED":
+      return "pause";
     default:
       return "retry";
   }
@@ -200,6 +199,7 @@ function createDocumentSession(
       href: source.href,
       id: source.id,
       issue,
+      resume,
       status: view.status,
     });
   }
@@ -260,6 +260,14 @@ function createDocumentSession(
     closeIfUnused();
   }
 
+  /** Continue after the user signed in again. */
+  function resume() {
+    if (closed || view.status !== "paused") return;
+    if (session) return session.resume();
+    publish({ status: "connecting" });
+    void start();
+  }
+
   function remember() {
     const { doc, documentId, persisted, status } = view;
     if (!session || !doc || !documentId || moved) return;
@@ -295,6 +303,7 @@ function createDocumentSession(
     } catch (error) {
       if (!isCurrent()) return;
       const failure = classifyError(error);
+      if (failure === "pause") return publish({ status: "paused" });
       if (failure !== "retry") {
         issue = describeError(error);
         publish({ status: failure === "reload" ? "reload" : "conflict" });

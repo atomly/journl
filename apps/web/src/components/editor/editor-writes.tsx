@@ -29,6 +29,8 @@ export type WriteStatus = {
   discard?(): void;
   /** Try a failed save again. */
   retry?(): void;
+  /** Continue after `paused`, once the user has signed in again. */
+  resume?(): void;
 };
 
 /** What stops the user from writing or saving, for the header to show. */
@@ -114,6 +116,11 @@ export class EditorWrites {
     this.entries.set(id, { ...entry, minimized });
     this.publish();
   }
+  /** Save what waited for the user to sign in again. */
+  resume() {
+    for (const entry of this.snapshot)
+      if (entry.status === "paused") entry.resume?.();
+  }
   /** Forget a write whose editor closed. Unsaved changes stay listed. */
   release(id: string) {
     if (!this.entries.get(id)?.busy && this.entries.delete(id)) this.publish();
@@ -133,8 +140,9 @@ export class EditorWrites {
       busy: true,
       href: `/pages/${pageId}`,
       id,
+      resume: () => void write.retry(),
       retry: () => void write.retry(),
-      status: state === "saving" ? "ready" : "failed",
+      status: state === "saving" ? "ready" : state,
     });
   }
 }

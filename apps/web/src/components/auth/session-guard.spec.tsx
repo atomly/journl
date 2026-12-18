@@ -14,9 +14,15 @@ const getSession = vi.hoisted(() => {
   globalThis.fetch = fetch;
   return fetch;
 });
-const fixture = vi.hoisted(() => ({ busy: false, draft: "" }));
+const fixture = vi.hoisted(() => ({
+  busy: false,
+  draft: "",
+  resume: vi.fn(),
+  status: "ready",
+}));
 vi.mock("~/components/editor/editor-writes", () => ({
-  useWriteStatuses: () => [{ busy: fixture.busy }],
+  useEditorWrites: () => fixture,
+  useWriteStatuses: () => [{ busy: fixture.busy, status: fixture.status }],
 }));
 vi.mock("~/components/chat/chat-presentation", () => ({
   useComposerDraft: () => ({ draft: fixture.draft }),
@@ -36,7 +42,7 @@ const signedOut = async () => Response.json(null);
 
 async function render() {
   await act(async () => {
-    root.render(<SessionGuard owner="alice" />);
+    root.render(<SessionGuard email="alice@journl.test" owner="alice" />);
   });
 }
 
@@ -63,6 +69,7 @@ beforeEach(async () => {
   await recheck();
   expect(location.replace).not.toHaveBeenCalled();
   expect(location.reload).not.toHaveBeenCalled();
+  fixture.resume.mockClear();
 });
 
 afterEach(async () => {
@@ -123,20 +130,48 @@ test("another user's session reloads the page", async () => {
   expect(location.replace).not.toHaveBeenCalled();
 });
 
+const dialog = () => document.querySelector("[role=alertdialog]")?.textContent;
+
 test.each([
-  ["edits", { busy: true, draft: "" }],
-  ["a chat message", { busy: false, draft: "Unsent question" }],
+  ["edits", { busy: true, draft: "" }, "to save your latest edits"],
+  ["a chat message", { busy: false, draft: "Unsent" }, "to send your message"],
 ])(
-  "unsaved %s keep the page open until nothing is unsaved",
-  async (_name, unsaved) => {
+  "unsaved %s keep the page and ask the user to sign in",
+  async (_name, unsaved, text) => {
     Object.assign(fixture, unsaved);
     await render();
+    expect(dialog()).toBeUndefined();
     getSession.mockImplementation(signedOut);
     await recheck();
-    expect(location.replace).not.toHaveBeenCalled();
+    expect(dialog()).toContain("You’ve been signed out");
+    expect(dialog()).toContain(text);
 
-    Object.assign(fixture, { busy: false, draft: "" });
-    await render();
-    expect(location.replace).toHaveBeenCalledOnce();
+    // A check that fails says nothing new.
+    getSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await recheck();
+    expect(dialog()).toContain("You’ve been signed out");
+
+    getSession.mockImplementation(signedInAs("bob"));
+    await recheck();
+    expect(dialog()).toContain("Sign in as alice@journl.test");
+    expect(fixture.resume).not.toHaveBeenCalled();
+
+    getSession.mockImplementation(signedInAs("alice"));
+    await recheck();
+    expect(fixture.resume).toHaveBeenCalledOnce();
+    expect(dialog()).toBeUndefined();
+    expect(location.replace).not.toHaveBeenCalled();
+    expect(location.reload).not.toHaveBeenCalled();
   },
 );
+
+test("the page is left once nothing is unsaved anymore", async () => {
+  fixture.busy = true;
+  await render();
+  getSession.mockImplementation(signedOut);
+  await recheck();
+  expect(location.replace).not.toHaveBeenCalled();
+  fixture.busy = false;
+  await render();
+  expect(location.replace).toHaveBeenCalledOnce();
+});

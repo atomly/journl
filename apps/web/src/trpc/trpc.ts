@@ -14,6 +14,7 @@ import superjson from "superjson";
 import { ZodError, z } from "zod/v4";
 import { env } from "~/env";
 import { checkUsageQuota } from "~/usage/guards";
+import { OWNER_HEADER } from "./owner-header";
 
 /**
  * 1. CONTEXT
@@ -36,6 +37,11 @@ export type TRPCContext = {
   afterResponse?: (task: () => Promise<void>) => void;
 };
 
+/**
+ * A tab keeps showing one user's notes after someone else signs in from another
+ * tab. Such a tab counts as signed out, so it cannot read or save anything as
+ * the new user.
+ */
 export const createTRPCContext = async (opts: {
   headers: Headers;
   auth: Auth;
@@ -45,12 +51,14 @@ export const createTRPCContext = async (opts: {
   const session = await authApi.getSession({
     headers: opts.headers,
   });
+  const owner = opts.headers.get(OWNER_HEADER);
+  const isOtherUser = owner !== null && owner !== session?.user.id;
   return {
     afterResponse: opts.afterResponse,
     authApi,
     db,
     headers: opts.headers,
-    session,
+    session: isOtherUser ? null : session,
   };
 };
 /**

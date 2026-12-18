@@ -99,6 +99,7 @@ See [event delivery](0010-document-events.md) for reconnects,
 | Update is malformed or references a future revision | Refuse it without advancing stored state |
 | A client uses an incompatible editing protocol | Ask it to reload before accepting incompatible content |
 | The server exits after commit but before scheduling embeddings | Recover the pending work through the [outbox](0002-app-workflows.md) |
+| The user is signed out, or someone else signs in, with unsaved edits | Refuse the write, keep the edits in the tab, and send the same write once its user signs in again |
 | A network gap lasts longer than retained merge history | Pause only if reconciliation requires a missing starting state |
 
 The owner lock orders writers against graph publication. It also means two

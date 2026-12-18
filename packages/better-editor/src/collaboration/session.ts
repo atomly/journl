@@ -11,6 +11,8 @@ import { mergeWrite } from "./merge-write";
  * - `ready`: caught up. The editor can accept input.
  * - `offline`: the server cannot be reached. Retries continue.
  * - `conflict`: the server refused a write or a read. Retries have stopped.
+ * - `paused`: the server cannot accept anything for now. Unsaved edits wait for
+ *   `resume`.
  * - `reload`: this tab runs an outdated editor. Retries have stopped.
  */
 export type SessionStatus =
@@ -18,6 +20,7 @@ export type SessionStatus =
   | "ready"
   | "offline"
   | "conflict"
+  | "paused"
   | "reload";
 
 /** Saved state announced by the stream or returned by a read. */
@@ -97,11 +100,12 @@ const NAVIGATION_GRACE_MS = 2000;
  *   if the saved document is exactly `base` plus this update.
  * @param options.catchUp - Read what is missing after `revision`.
  * @param options.subscribe - Listen for changes saved by any writer.
- * @param options.classifyError - Decide whether a failure is worth retrying.
+ * @param options.classifyError - Decide what to do about a failure: `retry` on
+ *   a timer, `pause` until the caller calls `resume`, or stop for good.
  * @param options.onRevision - The local document reached a newer saved revision.
  * @param options.onBusy - Whether unsaved edits exist.
  * @param options.onDocument - The document is loaded and can be shown.
- * @param options.onError - Retries stopped because of this error.
+ * @param options.onError - Retries stopped for good because of this error.
  */
 export function openCollaborationSession(options: {
   initial?: SessionSnapshot;
@@ -113,7 +117,7 @@ export function openCollaborationSession(options: {
     vector?: Uint8Array;
   }): Promise<SessionUpdate>;
   subscribe(events: SessionEvents): () => void;
-  classifyError?(error: unknown): "retry" | "blocked" | "reload";
+  classifyError?(error: unknown): "retry" | "pause" | "blocked" | "reload";
   onRevision?(next: number, previous: number): void;
   onStatus?(status: SessionStatus): void;
   onBusy?(busy: boolean): void;
@@ -167,8 +171,10 @@ export function openCollaborationSession(options: {
   let syncGeneration = 0;
   let lastChecked = 0;
   let retryDelay = INITIAL_SYNC_RETRY_MS;
-  /** The server refused us. Nothing is sent or read again. */
+  /** The server refused us. Nothing is sent or read, unless `paused` ends. */
   let blocked = false;
+  /** Blocked only until the caller resumes. */
+  let paused = false;
   let disposed = false;
 
   // The tab and its connection.
@@ -394,6 +400,7 @@ export function openCollaborationSession(options: {
         if (disposed || pageLeaving) return;
         const failure = options.classifyError?.(error) ?? "retry";
         blocked = failure !== "retry";
+        paused = failure === "pause";
         waitingForSync = true;
         // WebKit may cancel several reads before a reload dispatches pagehide.
         const retryRead =
@@ -412,15 +419,17 @@ export function openCollaborationSession(options: {
         options.onStatus?.(
           failure === "reload"
             ? "reload"
-            : blocked
-              ? "conflict"
-              : retryRead
-                ? "connecting"
-                : "offline",
+            : paused
+              ? "paused"
+              : blocked
+                ? "conflict"
+                : retryRead
+                  ? "connecting"
+                  : "offline",
         );
         if (blocked) {
           unsubscribeEvents?.();
-          options.onError?.(error);
+          if (!paused) options.onError?.(error);
         }
         if (revision >= 0) options.onDocument?.(doc);
       })
@@ -472,6 +481,7 @@ export function openCollaborationSession(options: {
   };
   const online = () => sync(true);
   const offline = () => {
+    if (blocked) return;
     waitingForSync = true;
     options.onStatus?.("offline");
     syncGeneration++;
@@ -481,7 +491,7 @@ export function openCollaborationSession(options: {
     if (!hasUnsavedEdits()) return;
     event.preventDefault();
   };
-  unsubscribeEvents = options.subscribe({
+  const events: SessionEvents = {
     connection(connected) {
       const lostConnection = wasConnected && !connected;
       wasConnected = connected;
@@ -517,7 +527,8 @@ export function openCollaborationSession(options: {
       announcedRevision = Math.max(announcedRevision, next);
       if (!flight) sync();
     },
-  });
+  };
+  unsubscribeEvents = options.subscribe(events);
   document.addEventListener("visibilitychange", resumed);
   window.addEventListener("focus", resumed);
   window.addEventListener("online", online);
@@ -576,6 +587,18 @@ export function openCollaborationSession(options: {
           return revision;
       }
       return undefined;
+    },
+    /**
+     * Continue after `paused`: catch up, send the edits that waited and unlock
+     * the editor. A write that was already sent keeps its ID.
+     */
+    resume() {
+      if (!paused || disposed) return;
+      paused = false;
+      blocked = false;
+      wasConnected = false;
+      unsubscribeEvents = options.subscribe(events);
+      sync(true);
     },
     /** Latest saved revision included in `document`. */
     get revision() {

@@ -37,6 +37,20 @@ async function focusTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
+/** Sign in from the window that the dialog opens. */
+async function signInFromDialog(page: Page, origin: string) {
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Sign in" }).click();
+  const popup = await opened;
+  await expect(popup.getByRole("button", { name: "Google" })).toBeVisible();
+  // Google is not reachable from tests. Continue where it returns to.
+  await signIn(page, origin, browserFixture.email);
+  const closed = popup.waitForEvent("close");
+  // The window closes itself, so do not wait for this page to load.
+  await popup.evaluate(() => window.location.assign("/auth/signed-in"));
+  await closed;
+}
+
 const signInURL = (path: string) =>
   `/auth/sign-in?reauthenticate=true&redirectTo=${encodeURIComponent(path)}`;
 
@@ -113,25 +127,53 @@ test.describe("after the session ends on the server", () => {
     await expect(page).toHaveURL(signInURL(path));
   });
 
-  test("a tab with unsaved edits does not leave them behind", async ({
+  test("unsaved edits and title wait for the user to sign in again", async ({
     page,
+    baseURL,
   }) => {
-    const { path } = await openPage(page, "Saved.");
-    await page.route("**/api/trpc/document.commit*", (route) => route.abort());
-    await page.keyboard.insertText(" Not saved yet.");
-    await expect(page.locator("[data-save-status]")).not.toContainText("Saved");
+    const { editor, path } = await openPage(page, "Saved.");
+    const saves = "**/api/trpc/*{document.commit,pages.updateTitle}*";
+    await page.route(saves, (route) => route.abort());
+    await page.keyboard.insertText(" Typed before signing out.");
+    await page.getByPlaceholder("New page").fill("Renamed before signing out");
     await endSession(page);
-    const check = page.waitForResponse((response) =>
-      response.url().includes(GET_SESSION),
-    );
+    await page.unroute(saves);
     await focusTab(page);
-    expect(await (await check).json()).toBeNull();
-    await page.unroute("**/api/trpc/document.commit*");
-    await expect(
-      page.getByRole("alertdialog").filter({ hasText: "Editing paused" }),
-    ).toBeVisible();
+
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("You’ve been signed out");
+    // Signing in is the only way on.
+    await expect(dialog.getByRole("button")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+
+    await signInFromDialog(page, baseURL ?? "");
+    await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(path);
-    await expect(page.getByText("Saved. Not saved yet.")).toBeVisible();
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await expect(editor).toBeEditable();
+    await page.reload();
+    await expect(editor).toHaveText("Saved. Typed before signing out.");
+    await expect(page.getByPlaceholder("New page")).toHaveValue(
+      "Renamed before signing out",
+    );
+  });
+
+  test("typing after the session ended keeps the text", async ({
+    page,
+    baseURL,
+  }) => {
+    const { editor } = await openPage(page, "Saved.");
+    await endSession(page);
+    await page.keyboard.insertText(" Typed while signed out.");
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "You’ve been signed out",
+    );
+    await signInFromDialog(page, baseURL ?? "");
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.reload();
+    await expect(editor).toHaveText("Saved. Typed while signed out.");
   });
 });
 
@@ -157,4 +199,21 @@ test("another user's sign-in replaces the first user's page", async ({
   await focusTab(page);
   await reloaded;
   await expect(page.getByText("Only for the first user")).toHaveCount(0);
+});
+
+test("unsaved edits never reach another user who signed in", async ({
+  page,
+  baseURL,
+}) => {
+  const { editor } = await openPage(page, "Mine.");
+  await signIn(page, baseURL ?? "", browserFixture.otherEmail);
+  await page.keyboard.insertText(" Also mine.");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText(`Sign in as ${browserFixture.email}`);
+  await expect(dialog.getByRole("button")).toHaveCount(0);
+
+  await signInFromDialog(page, baseURL ?? "");
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await page.reload();
+  await expect(editor).toHaveText("Mine. Also mine.");
 });

@@ -1,7 +1,8 @@
 import { mergeText } from "@acme/better-editor/collaboration/merge-text";
+import { errorCode } from "~/trpc/error-code";
 
 export type Title = { title: string; updated_at: string };
-type State = "saved" | "saving" | "failed";
+type State = "saved" | "saving" | "failed" | "paused";
 
 /**
  * Saves one page title as the user types.
@@ -13,6 +14,7 @@ type State = "saved" | "saving" | "failed";
  * - `saved`: nothing is waiting. Renames from elsewhere are shown.
  * - `saving`: an edit is waiting or being sent.
  * - `failed`: the save did not go through. `retry` sends it again.
+ * - `paused`: the user has to sign in again first. Then `retry` sends it.
  */
 export class PageTitleWrite {
   private listeners = new Set<() => void>();
@@ -92,8 +94,8 @@ export class PageTitleWrite {
         this.sent = undefined;
       }
       this.publish("saved");
-    } catch {
-      this.publish("failed");
+    } catch (error) {
+      this.publish(errorCode(error) === "UNAUTHORIZED" ? "paused" : "failed");
     } finally {
       this.running = false;
     }
@@ -107,8 +109,7 @@ export class PageTitleWrite {
       try {
         return await this.send(title, expected);
       } catch (error) {
-        if ((error as { data?: { code?: string } })?.data?.code !== "CONFLICT")
-          throw error;
+        if (errorCode(error) !== "CONFLICT") throw error;
         // The page version advances for body edits too. A matching title
         // acknowledges a lost response.
         const current = await this.read();
@@ -127,9 +128,10 @@ export class PageTitleWrite {
     this.publish("failed");
   }
 
-  /** Send a title again after `failed`. */
+  /** Send a title again after `failed` or `paused`. */
   retry() {
-    if (this.snapshot.state !== "failed") return;
+    const { state } = this.snapshot;
+    if (state !== "failed" && state !== "paused") return;
     this.publish("saving");
     return this.flush();
   }

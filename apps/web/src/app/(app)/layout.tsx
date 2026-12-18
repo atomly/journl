@@ -33,7 +33,10 @@ async function AppLayout({
   ]);
 
   return (
-    <AppProviders initialPreferences={preferences} owner={owner.id}>
+    <AppProviders
+      initialPreferences={preferences}
+      owner={{ email: owner.email, id: owner.id }}
+    >
       <AppProgressBar className="fixed top-0 left-0 z-4 h-1 w-full" />
       <AppSidebarProvider>
         {appSidebar}

@@ -15,7 +15,7 @@ import { TRPCReactProvider } from "~/trpc/react";
 
 type AppProvidersProps = {
   children: React.ReactNode;
-  owner: string;
+  owner: { id: string; email: string };
   initialPreferences: AppPreferences;
 };
 
@@ -26,26 +26,26 @@ export function AppProviders({
 }: AppProvidersProps) {
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-      <EditorOwnerProvider owner={owner}>
+      <EditorOwnerProvider owner={owner.id}>
         <AppEventProvider>
           <TRPCReactProvider
-            key={owner}
+            key={owner.id}
             onUnauthorized={recheckSession}
-            owner={owner}
+            owner={owner.id}
           >
             <ErrorToaster />
             <AppPreferencesProvider initialPreferences={initialPreferences}>
               <DrawerProvider>
                 <JournlAgentProvider>
                   <JournlChatProvider
-                    owner={owner}
+                    owner={owner.id}
                     transport={{
                       api: "/api/ai/journl-agent",
                     }}
                     messages={[]}
                   >
                     <ChatPresentationProvider>
-                      <SessionGuard owner={owner} />
+                      <SessionGuard email={owner.email} owner={owner.id} />
                       {children}
                     </ChatPresentationProvider>
                   </JournlChatProvider>

@@ -3,6 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  draft: vi.fn(),
   page: vi.fn(),
   quota: vi.fn(),
   session: vi.fn(),
@@ -19,8 +20,13 @@ vi.mock("@acme/db/usage", async (original) => ({
 vi.mock("~/ai/server/document-writer", () => ({
   streamDocumentWriter: mocks.stream,
 }));
+vi.mock("~/documents/collaboration", () => ({
+  openServerDraft: mocks.draft,
+}));
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 
+import { TRPCError } from "@trpc/server";
+import { documentProtocol } from "~/documents/protocol";
 import { POST } from "./route";
 
 const owner = { id: "owner", name: "Owner" };
@@ -77,11 +83,7 @@ test("binds page edit access and usage to the authenticated user and forwards ca
   expect((await POST(req)).status).toBe(200);
   const where = mocks.page.mock.calls[0]?.[0].where;
   const query = new PgDialect().sqlToQuery(where);
-  expect(query.params).toEqual([
-    input.targetEditor.slice(5),
-    owner.id,
-    owner.id,
-  ]);
+  expect(query.params).toEqual([input.targetEditor.slice(5), owner.id]);
   expect(mocks.quota).toHaveBeenCalledWith(expect.anything(), owner.id);
   expect(mocks.stream).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -131,4 +133,32 @@ test("does not start generation for an aborted request", async () => {
   controller.abort();
   expect((await POST(request(input, controller.signal))).status).toBe(499);
   expect(mocks.stream).not.toHaveBeenCalled();
+});
+
+test("writes to the saved document through a server draft", async () => {
+  const saved = [{ content: "Saved", id: "a", type: "paragraph" }];
+  const commit = vi.fn();
+  mocks.draft.mockResolvedValue({ blocks: saved, commit });
+  const runId = "00000000-0000-4000-8000-000000000003";
+  const body = {
+    ...input,
+    blocks: [],
+    saveTo: {
+      documentId: "00000000-0000-4000-8000-000000000002",
+      protocol: documentProtocol,
+      runId,
+    },
+  };
+  const req = request(body);
+  expect((await POST(req)).status).toBe(200);
+  const options = mocks.stream.mock.calls[0]?.[0];
+  expect(options.request.blocks).toEqual(saved);
+  await options.commit([]);
+  expect(commit).toHaveBeenCalledWith(runId, [], req.signal);
+
+  mocks.draft.mockRejectedValue(new TRPCError({ code: "NOT_FOUND" }));
+  expect((await POST(request(body))).status).toBe(404);
+  const outdated = { ...body.saveTo, protocol: documentProtocol - 1 };
+  expect((await POST(request({ ...body, saveTo: outdated }))).status).toBe(412);
+  expect(mocks.stream).toHaveBeenCalledOnce();
 });

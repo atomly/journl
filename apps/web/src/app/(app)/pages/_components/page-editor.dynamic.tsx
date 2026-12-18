@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { PageSkeleton } from "./page-skeleton";
 
-export const DynamicCollaborativePage = dynamic(
-  () => import("./collaborative-page").then((mod) => mod.CollaborativePage),
+export const DynamicPageEditor = dynamic(
+  () => import("./page-editor").then((mod) => mod.PageEditor),
   { loading: PageSkeleton, ssr: false },
 );

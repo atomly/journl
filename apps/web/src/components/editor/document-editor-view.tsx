@@ -46,7 +46,7 @@ const codePresentation = createCodeBlockPresentation({
   languages: highlighting.languages,
 });
 
-/** Owns a mounted view, never the draft or its persistence queue. */
+/** Owns a mounted view, never the unsaved edits or their save queue. */
 type DocumentEditorProps = {
   initialBlocks: readonly DocumentBlock[] | undefined;
   onCommit?: EditorCommit;

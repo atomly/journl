@@ -1,3 +1,3 @@
-import { openai } from "@ai-sdk/openai";
+import { openai } from "~/ai/providers/openai/client";
 
 export const webSearch = openai.tools.webSearch();

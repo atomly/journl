@@ -1,4 +1,8 @@
 import { sleep } from "workflow";
+import { recoverExploreOutbox } from "~/explore/dispatch";
+import { refreshExploreSnapshot } from "~/explore/snapshots";
+import { recoverDocumentEmbeddings } from "./document-embedding-outbox";
+import { recoverFolderDeletionOutbox } from "./folder-deletion-outbox";
 
 export async function runExploreRefresh(userId: string) {
   "use workflow";
@@ -17,7 +21,6 @@ export async function runExploreRefresh(userId: string) {
 }
 async function refreshStep(userId: string) {
   "use step";
-  const { refreshExploreSnapshot } = await import("~/explore/snapshots");
   return refreshExploreSnapshot(userId);
 }
 export async function runExploreOutboxRecovery() {
@@ -26,13 +29,6 @@ export async function runExploreOutboxRecovery() {
 }
 async function recoverOutbox() {
   "use step";
-  const { recoverExploreOutbox } = await import("~/explore/dispatch");
-  const { recoverFolderDeletionOutbox } = await import(
-    "~/workflows/folder-deletion-outbox"
-  );
-  const { recoverDocumentEmbeddings } = await import(
-    "./document-embedding-outbox"
-  );
   await Promise.all([
     recoverExploreOutbox(),
     recoverFolderDeletionOutbox(),

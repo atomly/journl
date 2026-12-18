@@ -2,6 +2,7 @@
 
 import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   type ComponentProps,
@@ -9,24 +10,27 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { DocumentNotice } from "~/components/editor/document-notices";
+import type { DocumentSource } from "~/components/editor/document-session";
+import { useDocumentSession } from "~/components/editor/use-document-session";
 
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
+import { useTRPC } from "~/trpc/react";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
-import { useJournalSession } from "./use-journal-session";
 
 type JournalEntryContextValue = {
   documentId: string | null;
-  updatedAt: string | null;
   date: string;
   formattedDate: string;
-  flush?: () => Promise<string>;
+  flush?: () => Promise<void>;
   isToday: boolean;
 };
 
@@ -57,7 +61,6 @@ export function JournalEntryProvider({
       documentId: "document_id" in entry ? entry.document_id : null,
       formattedDate,
       isToday,
-      updatedAt: "updated_at" in entry ? entry.updated_at : null,
     };
   }, [entry]);
 
@@ -115,8 +118,7 @@ export function JournalEntryHeader({
   linkDate = false,
   ...rest
 }: JournalEntryHeaderProps) {
-  const { date, formattedDate, isToday, documentId, updatedAt, flush } =
-    useJournalEntry();
+  const { date, formattedDate, isToday, documentId, flush } = useJournalEntry();
   const label = isToday && !forceDate ? "Today" : formattedDate;
 
   return (
@@ -132,13 +134,12 @@ export function JournalEntryHeader({
       </h2>
       <div className="flex shrink-0 items-center gap-0">
         {documentId && <ExploreNoteLink documentId={documentId} />}
-        {documentId && updatedAt && (
+        {documentId && (
           <JournalEntryConvertToPage
             flush={flush}
             date={date}
             title={formattedDate}
             documentId={documentId}
-            updatedAt={updatedAt}
           />
         )}
       </div>
@@ -146,69 +147,134 @@ export function JournalEntryHeader({
   );
 }
 
-type JournalEntryEditorProps = Omit<
-  React.ComponentProps<typeof ConnectedDocumentEditor>,
-  "initialBlocks" | "onCommit"
+type JournalEntryEditorProps = Pick<
+  ComponentProps<typeof ConnectedDocumentEditor>,
+  "children" | "className"
 > & {
   previewBlocks?: readonly DocumentBlock[];
   onCreateAction?: (newEntry: JournalListEntry) => void;
 };
 
-export function JournalEntryEditor(props: JournalEntryEditorProps) {
+/**
+ * Edit the entry of one date.
+ *
+ * The feed already has the saved blocks, so they are shown read-only until the
+ * live document has loaded.
+ */
+export function JournalEntryEditor({
+  previewBlocks,
+  onCreateAction,
+  className,
+  children,
+}: JournalEntryEditorProps) {
   const entry = useJournalEntry();
-  const live = useJournalSession(
+  const live = useJournalDocument(entry.date);
+  useCreatedEntry(
     entry.date,
-    entry.documentId ? undefined : props.onCreateAction,
+    live.persisted,
+    entry.documentId ? undefined : onCreateAction,
   );
   const extensions = useMemo(
     () => (live.doc ? [live.doc.extension] : []),
     [live.doc],
   );
-  // The feed has already fetched the blocks. Keep them read-only while
-  // opening the session. Only its Yjs document can accept writes.
-  const preview = !live.doc && props.previewBlocks !== undefined;
+  const preview = !live.doc && previewBlocks !== undefined;
   if (!live.doc && !preview && live.status === "connecting")
     return <JournalEntrySkeleton />;
 
+  const documentId = (live.persisted && live.documentId) || entry.documentId;
   return (
     <JournalEntryContext.Provider
-      value={{
-        ...entry,
-        documentId: live.documentId ?? entry.documentId,
-        flush: live.flush,
-        updatedAt: live.updatedAt ?? entry.updatedAt,
-      }}
+      value={{ ...entry, documentId, flush: live.flush }}
     >
       {live.doc || preview ? (
         <ConnectedDocumentEditor
-          key={preview ? "preview" : "session"}
+          key={preview ? "preview" : "live"}
           agentEditorId={preview ? undefined : `journal-entry:${entry.date}`}
-          initialBlocks={preview ? props.previewBlocks : undefined}
+          initialBlocks={preview ? previewBlocks : undefined}
           extensions={extensions}
-          collaborativeWriter={live.writer}
+          writer={live.writer}
           showToolbar
           editable={!preview && live.status === "ready"}
-          className={props.className}
+          className={className}
         >
-          {props.children}
+          {children}
         </ConnectedDocumentEditor>
       ) : (
-        props.children
+        children
       )}
-      {live.status === "offline" && (
-        <p role="status">
-          {live.issue ?? "Offline. Your edits are kept in this tab."}
-        </p>
+      <DocumentNotice
+        status={live.status}
+        issue={live.issue}
+        canDiscard={live.canDiscard}
+        onDiscard={live.discard}
+        onReload={() => window.location.reload()}
+      />
+      {live.persisted && live.documentId && (
+        <ReferenceBacklinks documentId={live.documentId} />
       )}
-      {live.status === "conflict" && <p role="alert">{live.issue}</p>}
-      {live.status === "conflict" && (
-        <button type="button" onClick={live.discard}>
-          Discard unsaved edits and reopen
-        </button>
-      )}
-      {live.documentId && <ReferenceBacklinks documentId={live.documentId} />}
     </JournalEntryContext.Provider>
   );
+}
+
+/**
+ * Open the document of a journal date.
+ *
+ * An empty date already has a document to type in. It only becomes an entry,
+ * and shows up in the rest of the app, once something is written.
+ */
+function useJournalDocument(date: string) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const source = useMemo<DocumentSource>(
+    () => ({
+      href: `/journal/${date}`,
+      id: `journal-entry:${date}`,
+      open: (api) => api.journal.open.mutate({ date }),
+    }),
+    [date],
+  );
+  return useDocumentSession(source, {
+    saved() {
+      // Refresh on the next visit. The feed must not change while being edited.
+      for (const queryKey of [
+        trpc.journal.getByDate.queryKey({ date }),
+        trpc.journal.getEntries.infiniteQueryKey(),
+        trpc.journal.getTimeline.infiniteQueryKey(),
+      ])
+        void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+    },
+  });
+}
+
+/** Report the new entry once the first writing on an empty date is saved. */
+function useCreatedEntry(
+  date: string,
+  persisted: boolean,
+  onCreate: ((entry: JournalListEntry) => void) | undefined,
+) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const created = useRef(onCreate);
+  created.current = onCreate;
+  useEffect(() => {
+    if (!persisted || !created.current) return;
+    let active = true;
+    void queryClient
+      .fetchQuery({
+        ...trpc.journal.getByDate.queryOptions({ date }),
+        staleTime: 0,
+      })
+      .then((entry) => {
+        if (active) created.current?.(entry);
+      })
+      .catch(() => {
+        // The list still picks up the entry on its next refresh.
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, persisted, queryClient, trpc]);
 }
 
 export function JournalEntryAgentView() {

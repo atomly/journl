@@ -20,14 +20,13 @@ export function JournalEntryConvertToPage({
   date,
   title,
   documentId,
-  updatedAt,
   flush,
 }: {
   date: string;
   title: string;
   documentId: string;
-  updatedAt: string;
-  flush?: () => Promise<string>;
+  /** Saves pending edits first, so the new page has all of the writing. */
+  flush?: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(title);
@@ -86,10 +85,10 @@ export function JournalEntryConvertToPage({
               setBusy(true);
               setError("");
               try {
+                await flush?.();
                 const result = await convert.mutateAsync({
                   date,
                   documentId,
-                  expectedUpdatedAt: flush ? await flush() : updatedAt,
                   parentNodeId,
                   title: name,
                 });

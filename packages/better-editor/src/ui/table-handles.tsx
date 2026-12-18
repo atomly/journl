@@ -16,6 +16,7 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { cellAround } from "@tiptap/pm/tables";
 import { GripHorizontal, GripVertical, Plus } from "lucide-react";
 import {
@@ -694,11 +695,7 @@ function TableExtendRail({
     };
     // Undo, deletion, or a document replacement ends the gesture without undoing
     // that independent edit. Only transactions from this gesture may continue it.
-    const transaction = ({
-      transaction,
-    }: {
-      transaction: import("@tiptap/pm/state").Transaction;
-    }) => {
+    const transaction = ({ transaction }: { transaction: Transaction }) => {
       if (
         (transaction.docChanged || transaction.selectionSet) &&
         transaction.getMeta(TABLE_EXTENSION_META) !== gesture.current?.time

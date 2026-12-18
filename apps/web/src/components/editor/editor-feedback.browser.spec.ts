@@ -124,7 +124,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     const url = new URL(response.url());
     return (
       url.pathname === "/api/collaboration/events" &&
-      new URL(page.url()).pathname === `/pages/${url.searchParams.get("page")}`
+      new URL(page.url()).pathname.startsWith("/pages/")
     );
   });
   await page
@@ -148,6 +148,11 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await page
     .getByRole("button", { exact: true, name: "Reference actions" })
     .click();
+  // Links and previews refresh shortly after a save. WebKit reports an error if
+  // the reload below cancels that request.
+  const refreshed = page.waitForResponse((response) =>
+    response.url().includes("references.listBacklinks"),
+  );
   await page
     .getByRole("menuitem", { exact: true, name: "Embedded content" })
     .click();
@@ -156,6 +161,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     "Nested writing",
   );
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await refreshed;
   await page.reload();
   await expect(editor.locator(".content-embed")).toHaveCount(1);
   expect(errors).toEqual([]);

@@ -1,4 +1,5 @@
 import { type DocumentBlock, parseBlock } from "@acme/document";
+import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
   NodeSelection,
@@ -37,9 +38,7 @@ export function turnInto(
   type: DocumentBlock["type"],
   properties: Record<string, unknown> = {},
 ): Transaction | null {
-  let target:
-    | { pos: number; node: import("@tiptap/pm/model").Node }
-    | undefined;
+  let target: { pos: number; node: Node } | undefined;
   transaction.doc.descendants((node, pos) => {
     if (node.type.name === "betterEditorBlock" && node.attrs.id === id) {
       target = { node, pos };

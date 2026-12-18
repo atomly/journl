@@ -222,15 +222,13 @@ test("mobile toolbar does not move the editor heading during initialization", as
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/trpc/*pageCollaboration.enable*", async (route) => {
+  await page.route("**/api/trpc/*document.open*", async (route) => {
     await waiting;
     await route.continue();
   });
   let loadingTop: number | undefined;
   try {
-    const opening = page.waitForRequest(
-      "**/api/trpc/*pageCollaboration.enable*",
-    );
+    const opening = page.waitForRequest("**/api/trpc/*document.open*");
     await page.goto(`/pages/${fixtureId(980)}`);
     await opening;
     await expect(page.locator("[data-editor-skeleton-body]")).toBeVisible();

@@ -162,8 +162,7 @@ controller is absent, rather than falling back to an unsafe clipboard move.
 
 `useReferenceViews` returns a stable presentation store and its extension. Include
 that extension at mount, and render `ReferenceViews` with the store when opting
-into rich reference presentation. Reference services still use the existing
-reference package during the planned later decoupling.
+into rich reference presentation. Reference services use [`@acme/references`](../references/README.md).
 
 ### Slash commands
 

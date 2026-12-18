@@ -1,12 +1,12 @@
 # Approved Journl design handoff
 
-The user accepted the full application design and the **Shifted right** Gather logo. The complete handoff integrates that exact logo into every existing brand placement. This PR records the design reference; it does not implement the redesign or authorize production changes.
+The approved design uses the **Shifted right** Gather logo. This handoff records the design reference and does not authorize production changes.
 
 ## Complete source of truth
 
 The exact package contains **438 states, 1,830 canonical PNGs**, both themes, mobile/desktop layouts, selected tablet layouts, secondary surfaces, feature-parity mappings, editable rendering sources, and verification records. Every original baseline state has a mapping.
 
-The archive is attached to the **unpublished draft release** tagged `journl-design-handoff-v2` in `atomly/journl` ([artifact storage](https://github.com/atomly/journl/releases/tag/untagged-0ba611aeba6e3d7fc3a9)). Maintainer authentication is required. Historical captures remain in the authenticated archive; they are not copied into this public PR. Do not publish the release as part of implementation.
+The archive is attached to the **unpublished draft release** tagged `journl-design-handoff-v2` in `atomly/journl` ([artifact storage](https://github.com/atomly/journl/releases/tag/untagged-0ba611aeba6e3d7fc3a9)). Maintainer authentication is required. Historical captures remain in the authenticated archive; they are not copied into this repository. Do not publish the release as part of implementation.
 
 From the repository root, retrieve and verify it with:
 
@@ -22,13 +22,13 @@ If the draft release is inaccessible, ask a maintainer to provide the same check
 
 Start with `approved-handoff-v2/README.md` and `approval.json`. Open `application/index.html` through a static HTTP server to browse all views. `application/screen-state-index.json` and `.csv` map exact images to routes, surfaces, states, viewports, actions and hashes. `application/feature-parity.md` and `.csv` map existing capabilities. `manifest.json` lists packaged file hashes. The reviewed PNGs and approved logo files are the visual source of truth.
 
-## In this PR
+## Design references
 
 - [Foundations](foundations.md): typography, spacing, colors, materials and component sizing.
 - [Behavior and menus](behavior-and-menus.md): interactions, available actions, validation, loading and errors.
 - [Responsive and implementation guide](responsive-and-implementation.md).
 - [Brand placement](approved-brand.md) and [exact approved assets](brand/).
-- [Current application coverage gaps](current-access-gaps.md).
+- [Application coverage gaps at handoff](current-access-gaps.md).
 - [Light Library](screenshots/library-light.png), [dark Library](screenshots/library-dark.png), [desktop marketing](screenshots/marketing-light.png), and [mobile marketing](screenshots/marketing-mobile.png): exact canonical files copied from the complete archive, not recreations.
 
 ## Implementation agent brief

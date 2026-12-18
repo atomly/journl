@@ -23,9 +23,12 @@ export function initAuth(options: {
   githubClientSecret: string;
   stripeSecretKey: string;
   stripeWebhookSecret: string;
+  /** Turn off request rate limiting. See `AUTH_RATE_LIMIT`. */
+  disableRateLimit?: boolean;
   onStripeEvent?: (event: Stripe.Event) => Promise<void> | void;
 }) {
   const config = {
+    ...(options.disableRateLimit ? { rateLimit: { enabled: false } } : {}),
     account: {
       accountLinking: {
         enabled: true,

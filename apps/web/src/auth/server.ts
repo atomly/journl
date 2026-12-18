@@ -38,6 +38,7 @@ const trustedOrigins = Array.from(
 export const auth = initAuth({
   appName: "Journl",
   baseUrl,
+  disableRateLimit: env.AUTH_RATE_LIMIT === "off",
   githubClientId: env.AUTH_GITHUB_ID,
   githubClientSecret: env.AUTH_GITHUB_SECRET,
   googleClientId: env.AUTH_GOOGLE_ID,

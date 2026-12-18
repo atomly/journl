@@ -1,5 +1,10 @@
 import { fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  browserFolder,
+  expect,
+  scrollLibraryTo,
+  test,
+} from "~/testing/browser/fixtures";
 
 test("Library expansion reveals a paginated folder and keyboard actions remain available", async ({
   page,
@@ -21,6 +26,7 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
       drawer.getByRole("heading", { name: "Library" }),
     ).toBeVisible();
   }
+  await scrollLibraryTo(browserFolder(page));
   const folder = page.getByRole("button", {
     exact: true,
     name: "Expand Browser folder",
@@ -43,11 +49,19 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
       exact: true,
       name: "New page",
     });
-    await expect(create).toBeInViewport();
+    // Finding the folder may have scrolled the drawer. Start from the top.
     await scroller.evaluate((node) => {
-      node.scrollTop = node.scrollHeight;
+      node.scrollTop = 0;
     });
-    await expect(create).not.toBeInViewport();
+    await expect(create).toBeInViewport();
+    // The drawer can still be growing as the library renders, and a scroll
+    // before it overflows does nothing. Scroll again until it moves.
+    await expect(async () => {
+      await scroller.evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+      });
+      await expect(create).not.toBeInViewport({ timeout: 1000 });
+    }).toPass();
     await scroller.evaluate((node) => {
       node.scrollTop = 0;
     });
@@ -83,6 +97,7 @@ test("explicit expansion survives navigation and reload", async ({
   };
   await page.goto("/explore");
   await showSidebar();
+  await scrollLibraryTo(browserFolder(page));
   await page
     .getByRole("button", { exact: true, name: "Expand Browser folder" })
     .click();
@@ -91,6 +106,7 @@ test("explicit expansion survives navigation and reload", async ({
   ).toBeVisible();
   await page.reload();
   await showSidebar();
+  await scrollLibraryTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -102,6 +118,7 @@ test("explicit expansion survives navigation and reload", async ({
     .click();
   await expect(page).toHaveURL(/\/pages\//);
   await showSidebar();
+  await scrollLibraryTo(browserFolder(page));
   const library = page.getByRole("group", { exact: true, name: "Library" });
   const toggle = library.getByRole("button", { exact: true, name: "Library" });
   const note = library.getByRole("link", {
@@ -122,6 +139,7 @@ test("explicit expansion survives navigation and reload", async ({
     page.getByRole("link", { exact: true, name: "Journal" }),
   ).toBeVisible();
   await toggle.click();
+  await scrollLibraryTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -139,6 +157,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
   };
   await page.goto(`/pages/${fixtureId(1)}`);
   await showSidebar();
+  await scrollLibraryTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -150,6 +169,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
   ).toBeVisible();
   await page.goto(`/pages/${fixtureId(2)}`);
   await showSidebar();
+  await scrollLibraryTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -161,6 +181,7 @@ test("page actions appear on hover or focus and delete stays inside the menu", a
   await page.goto("/explore");
   if (info.project.name === "mobile-webkit")
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await scrollLibraryTo(browserFolder(page));
   await page
     .getByRole("button", { exact: true, name: "Expand Browser folder" })
     .click();
@@ -211,6 +232,7 @@ test.describe("wide touchscreens", () => {
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .tap();
+    await scrollLibraryTo(browserFolder(page));
     await page
       .getByRole("button", { exact: true, name: "Expand Browser folder" })
       .tap();
@@ -247,6 +269,7 @@ test.describe("native touch swipe", () => {
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .click();
+    await scrollLibraryTo(browserFolder(page));
     await page
       .getByRole("button", { exact: true, name: "Expand Browser folder" })
       .click();

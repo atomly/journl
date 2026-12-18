@@ -1,6 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 
+/** The app runs from a production build, without development-only tools. */
+// biome-ignore lint/style/noProcessEnv: Playwright reads the server mode chosen for this run.
+const productionBuild = process.env.BROWSER_TEST_SERVER === "build";
+
 // tRPC can batch the sync with other reads, in either order.
 const syncRoute = /\/api\/trpc\/(?:[^?]+,)?pageCollaboration\.sync(?:,|\?|$)/;
 
@@ -40,6 +44,10 @@ test("a second tab catches up in place and receives a guarded agent edit", async
   page,
   context,
 }, info) => {
+  test.skip(
+    productionBuild,
+    "Uses the development-only scripted agent, which a production build leaves out.",
+  );
   const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
     .origin;
   await signIn(page, origin);
@@ -368,6 +376,10 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
   browser,
   page,
 }, info) => {
+  test.skip(
+    productionBuild,
+    "Uses the development-only scripted agent, which a production build leaves out.",
+  );
   const guestContext = await browser.newContext({
     baseURL: info.project.use.baseURL,
   });

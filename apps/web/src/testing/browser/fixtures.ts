@@ -1,4 +1,5 @@
 import {
+  type BrowserContextOptions,
   test as base,
   expect,
   type Locator,
@@ -47,44 +48,131 @@ function warmSoftNavigationRoutes(page: Page) {
   return warmedSoftRoutes;
 }
 
-export const test = base.extend<{
-  workspaceReview: boolean;
-  otherOwner: boolean;
-  journalPagination: boolean;
-}>({
+type SessionState = Exclude<
+  BrowserContextOptions["storageState"],
+  string | undefined
+>;
+
+/** Signed-in sessions shared by the tests of one worker. */
+type Sessions = {
+  /** The saved session for an account. Signs it in on first use. */
+  get(email: string): Promise<SessionState>;
+  /** Sign the account in again next time if a test signed this session out. */
+  check(email: string, session: SessionState): Promise<void>;
+};
+
+/**
+ * Tests share one signed-in session per account, as Playwright recommends:
+ * each worker signs an account in once, and every test that uses it starts
+ * from the saved cookies. A test that signs out ends that session for
+ * everyone, so each test checks it afterwards and a signed-out session is
+ * replaced before the next test.
+ */
+export const test = base.extend<
+  {
+    workspaceReview: boolean;
+    otherOwner: boolean;
+    journalPagination: boolean;
+  },
+  { sessions: Sessions }
+>({
   journalPagination: [false, { option: true }],
   otherOwner: [false, { option: true }],
-  page: async (
-    { page, otherOwner, journalPagination, workspaceReview },
-    use,
-    testInfo,
-  ) => {
+  page: async ({ page }, use) => {
     await warmWorkflowDeliveryRoute(page);
-    // The origin must match the running server's trusted origins. Derive it
-    // from the configured base URL so worktree runners on other ports work.
-    const origin = new URL(
-      testInfo.project.use.baseURL ?? "http://127.0.0.1:3100",
-    ).origin;
-    const response = await page.request.post("/api/auth/sign-in/email", {
-      data: {
-        email: workspaceReview
-          ? browserFixture.workspaceEmail
-          : journalPagination
-            ? browserFixture.paginationEmail
-            : otherOwner
-              ? browserFixture.otherEmail
-              : browserFixture.email,
-        password: browserFixture.password,
-      },
-      headers: { Origin: origin },
-    });
-    expect(response.ok(), await response.text()).toBe(true);
     await warmSoftNavigationRoutes(page);
     await use(page);
+  },
+  sessions: [
+    async ({ playwright }, use, workerInfo) => {
+      // The origin must match the running server's trusted origins. Derive it
+      // from the configured base URL so worktree runners on other ports work.
+      const baseURL = workerInfo.project.use.baseURL ?? "http://127.0.0.1:3100";
+      const { origin } = new URL(baseURL);
+      const signedIn = new Map<string, Promise<SessionState>>();
+      async function signIn(email: string) {
+        const request = await playwright.request.newContext({ baseURL });
+        try {
+          const response = await request.post("/api/auth/sign-in/email", {
+            data: { email, password: browserFixture.password },
+            headers: { Origin: origin },
+          });
+          expect(response.ok(), await response.text()).toBe(true);
+          return await request.storageState();
+        } finally {
+          await request.dispose();
+        }
+      }
+      await use({
+        async check(email, session) {
+          const request = await playwright.request.newContext({
+            baseURL,
+            storageState: session,
+          });
+          try {
+            const response = await request.get("/api/auth/get-session");
+            if (!response.ok() || (await response.json()) === null)
+              signedIn.delete(email);
+          } finally {
+            await request.dispose();
+          }
+        },
+        get(email) {
+          let session = signedIn.get(email);
+          if (!session) {
+            session = signIn(email);
+            signedIn.set(email, session);
+          }
+          return session;
+        },
+      });
+    },
+    { scope: "worker" },
+  ],
+  storageState: async (
+    { sessions, otherOwner, journalPagination, workspaceReview },
+    use,
+  ) => {
+    const email = workspaceReview
+      ? browserFixture.workspaceEmail
+      : journalPagination
+        ? browserFixture.paginationEmail
+        : otherOwner
+          ? browserFixture.otherEmail
+          : browserFixture.email;
+    const session = await sessions.get(email);
+    await use(session);
+    await sessions.check(email, session);
   },
   workspaceReview: [false, { option: true }],
 });
 export { expect };
+
+/** The seeded "Browser folder" in the library, expanded or not. */
+export function browserFolder(page: Page) {
+  return page.getByRole("button", {
+    name: /^(Expand|Collapse) Browser folder$/,
+  });
+}
+
+/**
+ * Scroll the open library until `item` has loaded, as a person would. Other
+ * tests add pages above the seeded ones, and the library loads more of them
+ * only as it scrolls.
+ */
+export async function scrollLibraryTo(item: Locator) {
+  const library = item
+    .page()
+    .getByRole("region", { name: "Library content" })
+    .filter({ visible: true });
+  await expect(async () => {
+    if (await item.filter({ visible: true }).count()) return;
+    await library.locator("li").last().scrollIntoViewIfNeeded();
+    await expect(item.filter({ visible: true }).first()).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
+}
 
 /** The header toggle and the desktop navigation are mutually exclusive. */
 export async function createPageFromSidebar(page: Page) {

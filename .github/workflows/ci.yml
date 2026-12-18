@@ -131,20 +131,29 @@ jobs:
       - name: Setup
         uses: ./tooling/github/setup
 
+      # Next.js keeps compile work in .next/cache, so a restored cache starts the
+      # build warm. A source change falls back to the newest cache for the lockfile.
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: apps/web/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/next.config.ts', 'apps/web/src/**', 'apps/web/public/**', 'packages/*/src/**') }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Build
         run: pnpm build
 
-      # Reuse the real app build for local browser QA without recompiling it.
+      # Browser tests run against this build, and it can be downloaded for local QA.
+      # The build links packages it loads at runtime, such as shiki, from
+      # .next/node_modules into the pnpm store. A tar file keeps those links;
+      # a plain artifact upload would copy the packages without their dependencies.
+      - name: Pack the app build
+        run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev --exclude=.next/workflow-data .next
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'pull_request'
         with:
           name: web-preview-build
-          include-hidden-files: true
-          path: |
-            apps/web/.next/
-            !apps/web/.next/cache/
-            !apps/web/.next/dev/
-            !apps/web/.next/workflow-data/
+          path: web-build.tar
           retention-days: 1
 
   unit:
@@ -170,7 +179,7 @@ jobs:
         run: pnpm test:integration
 
   browser-shards:
-    needs: stack-policy
+    needs: [stack-policy, build]
     if: needs.stack-policy.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -191,7 +200,17 @@ jobs:
           browser: ${{ matrix.target.browser }}
           package: '@acme/web'
           save-cache: ${{ matrix.shard == 1 && 'true' || 'false' }}
+      # Test the production build instead of compiling pages during tests.
+      - name: Download the app build
+        uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      # The links into the pnpm store resolve because Setup installed the same lockfile.
+      - name: Unpack the app build
+        run: tar -C apps/web -xf web-build.tar && rm web-build.tar
       - name: Playwright functional tests
+        env:
+          BROWSER_TEST_SERVER: build
         run: pnpm --filter @acme/web test:browser --project=${{ matrix.target.project }} --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v7
         if: always()

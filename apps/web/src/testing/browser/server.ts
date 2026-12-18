@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,12 +20,36 @@ import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
 import { createTestTables } from "../postgres-schema";
 import { browserFixture as data, fixtureId } from "./data";
 
+/**
+ * How the app runs during browser tests, chosen with `BROWSER_TEST_SERVER`.
+ *
+ * - `dev`: `next dev`. Pages compile on first visit and edits apply at once.
+ *   The default, for local work.
+ * - `build`: `next start` on the production build already in `.next`. Closer
+ *   to what ships, with nothing compiled during a test. CI uses it.
+ */
+const SERVER_MODES = ["dev", "build"] as const;
+
 const { values: server } = parseArgs({
   options: {
     hostname: { default: "127.0.0.1", type: "string" },
     port: { default: "3100", type: "string" },
   },
 });
+
+// biome-ignore lint/style/noProcessEnv: The browser test runner chooses its server before the app configuration exists.
+const serverMode = process.env.BROWSER_TEST_SERVER ?? "dev";
+if (!SERVER_MODES.includes(serverMode as (typeof SERVER_MODES)[number]))
+  throw new Error(
+    `BROWSER_TEST_SERVER must be one of ${SERVER_MODES.join(", ")}, not "${serverMode}".`,
+  );
+// Never build here: a build started by the tests could hide a stale or failed one.
+if (serverMode === "build")
+  await access(join(process.cwd(), ".next", "BUILD_ID")).catch(() => {
+    throw new Error(
+      "BROWSER_TEST_SERVER=build needs a production build. Run `pnpm --filter @acme/web build` first.",
+    );
+  });
 
 // Preserve developer history before the child selects disposable test storage.
 prepareLocalWorkflowStorage(process.cwd(), ".workflow-data");
@@ -662,7 +686,7 @@ try {
     process.execPath,
     [
       require.resolve("next/dist/bin/next"),
-      "dev",
+      serverMode === "build" ? "start" : "dev",
       "--hostname",
       server.hostname,
       "--port",
@@ -678,11 +702,13 @@ try {
         AUTH_GITHUB_SECRET: "fixture",
         AUTH_GOOGLE_ID: "fixture",
         AUTH_GOOGLE_SECRET: "fixture",
+        // Tests sign in far more often than production's rate limit allows.
+        AUTH_RATE_LIMIT: "off",
         AUTH_SECRET: "disposable-browser-auth-secret-at-least-32-characters",
         CI: "1",
         CRON_SECRET: "disposable-browser-cron-secret",
         NEXT_TELEMETRY_DISABLED: "1",
-        NODE_ENV: "development",
+        NODE_ENV: serverMode === "build" ? "production" : "development",
         // biome-ignore lint/style/noProcessEnv: Paid provider calls require an explicit browser-test opt-in.
         OPENAI_API_KEY: process.env.BROWSER_TEST_OPENAI_API_KEY ?? "fixture",
         OPENAI_API_URL: "https://api.openai.com/v1/",
@@ -707,7 +733,7 @@ try {
   const [code, signal] = await once(child, "exit");
   if (!stopping) {
     process.stderr.write(
-      `Browser dev server exited unexpectedly (code: ${String(code)}, signal: ${String(signal)})\n`,
+      `Browser test server exited unexpectedly (code: ${String(code)}, signal: ${String(signal)})\n`,
     );
     process.exitCode = typeof code === "number" && code !== 0 ? code : 1;
   }

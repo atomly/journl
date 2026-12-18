@@ -1,6 +1,10 @@
 import { test as publicTest } from "@playwright/test";
 import { expect, test } from "~/testing/browser/fixtures";
 
+/** The app runs from a production build, which hides password sign-in. */
+// biome-ignore lint/style/noProcessEnv: Playwright reads the server mode chosen for this run.
+const productionBuild = process.env.BROWSER_TEST_SERVER === "build";
+
 test("signed-in visitors land in the journal", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/journal$/);
@@ -169,6 +173,10 @@ publicTest("a failed sign-in shows a message", async ({ page }) => {
 publicTest(
   "a wrong password is reported once, in the form",
   async ({ page }) => {
+    publicTest.skip(
+      productionBuild,
+      "Password sign-in shows only in development and preview deployments.",
+    );
     await page.route("**/api/auth/sign-in/email", (route) =>
       route.fulfill({
         json: { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid" },

@@ -23,7 +23,7 @@
     "with-env": "dotenv -e ../../.env --"
   },
   "dependencies": {
-    "@t3-oss/env-nextjs": "catalog:",
+    "@acme/env": "workspace:*",
     "drizzle-orm": "catalog:",
     "drizzle-zod": "~0.8.3",
     "pg": "^8.23.1",

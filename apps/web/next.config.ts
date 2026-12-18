@@ -23,6 +23,7 @@ const config: NextConfig = {
     "@acme/references",
     "@acme/auth",
     "@acme/db",
+    "@acme/env",
     "@acme/graph",
     "@acme/ui",
   ],

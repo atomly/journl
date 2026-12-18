@@ -14,7 +14,6 @@ catalog:
   '@storybook/addon-docs': '11.0.7'
   '@storybook/addon-vitest': '11.0.7'
   '@storybook/react-vite': '11.0.7'
-  '@t3-oss/env-nextjs': '~0.13.11'
   '@tailwindcss/vite': '4.3.5'
   '@tiptap/core': '3.31.4'
   '@tiptap/pm': '3.31.4'

@@ -1,16 +1,10 @@
 import { env as authEnv } from "@acme/auth/env";
-import { createEnv } from "@t3-oss/env-nextjs";
-import { vercel } from "@t3-oss/env-nextjs/presets-zod";
+import { createEnv } from "@acme/env";
 import { z } from "zod";
 
 const DEFAULT_WORKFLOW_DATA_DIR = ".workflow-data";
 
-/**
- * Choose the URLs of this environment. Nobody sets these by hand.
- *
- * They are passed to `createEnv` as runtime values instead of schema defaults
- * because validation, and so every default, is skipped in CI.
- */
+/** Choose the URLs of this environment. Nobody sets these by hand. */
 function resolveUrls() {
   const {
     AUTH_DEV_ORIGINS,
@@ -56,12 +50,11 @@ function resolveUrls() {
 }
 
 export const env = createEnv({
-  client: {},
-  experimental__runtimeEnv: {
+  extends: [authEnv],
+  runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     ...resolveUrls(),
   },
-  extends: [authEnv, vercel()],
   server: {
     /** Where better-auth runs. Each preview signs in on its own deployment. */
     AUTH_BASE_URL: z.url(),
@@ -69,6 +62,8 @@ export const env = createEnv({
     AUTH_PRODUCTION_URL: z.url(),
     /** Origins that may send sign-in requests, separated by commas. */
     AUTH_TRUSTED_ORIGINS: z.string(),
+    /** Set by Vercel and GitHub while they build. */
+    CI: z.string().optional(),
     /** The one origin that may call the API from another site. */
     CORS_ORIGIN: z.url(),
     CRON_SECRET: z.string().min(16).optional(),
@@ -78,6 +73,8 @@ export const env = createEnv({
     PUBLIC_WEB_URL: z.string().url(),
     /** Where this server reaches its own API while it renders. */
     SERVER_URL: z.url(),
+    VERCEL_DEPLOYMENT_ID: z.string().optional(),
+    VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
     WORKFLOW_LOCAL_DATA_DIR: z.string().optional(),
     WORKFLOW_TARGET_WORLD: z.string().optional(),
   },
@@ -86,8 +83,6 @@ export const env = createEnv({
       .enum(["development", "production", "test"])
       .default("development"),
   },
-  skipValidation:
-    !!process.env.CI || process.env.npm_lifecycle_event === "lint",
 });
 
 export function parseAuthDevOrigins(value?: string): Array<string> {

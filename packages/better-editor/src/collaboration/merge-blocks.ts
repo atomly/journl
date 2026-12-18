@@ -14,7 +14,19 @@ import {
   mergeTable,
 } from "./merge-text";
 
-type Entry = { id: string; parent: string | null; data: BlockData };
+type Content = InlineContent | TableContent | undefined;
+
+/**
+ * A block's data while it is merged. Merging can combine fields that do not fit
+ * together, so `Tree.blocks` validates the result.
+ */
+type Draft = {
+  type: BlockData["type"];
+  props?: Record<string, unknown>;
+  content?: Content;
+};
+
+type Entry = { id: string; parent: string | null; data: Draft };
 
 /** A block tree that is easy to look up and rearrange. */
 class Tree {
@@ -83,6 +95,7 @@ class Tree {
     this.entries.delete(id);
   }
 
+  /** @throws If a merged block is not valid. */
   blocks(parent: string | null = null): DocumentBlock[] {
     return this.children(parent).map((id) =>
       parseBlock({ ...this.data(id), children: this.blocks(id), id }),
@@ -118,106 +131,103 @@ function movedBlocks(from: Tree, to: Tree) {
 
 /** Indexes of one longest increasing subsequence. */
 function longestIncreasing(values: readonly number[]) {
-  const tails: number[] = [];
+  const tails: { index: number; value: number }[] = [];
   const previous: number[] = [];
   values.forEach((value, index) => {
     let low = 0;
     let high = tails.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if ((values[tails[middle] as number] as number) < value) low = middle + 1;
+      const tail = tails[middle];
+      if (tail && tail.value < value) low = middle + 1;
       else high = middle;
     }
-    previous[index] = tails[low - 1] ?? -1;
-    tails[low] = index;
+    previous[index] = tails[low - 1]?.index ?? -1;
+    tails[low] = { index, value };
   });
   const result = new Set<number>();
-  for (let at = tails.at(-1) ?? -1; at >= 0; at = previous[at] as number)
+  for (let at = tails.at(-1)?.index ?? -1; at >= 0; at = previous[at] ?? -1)
     result.add(at);
   return result;
 }
 
-type Content = InlineContent | TableContent | undefined;
+/** @throws For a table, so that its merge is rejected instead of losing cells. */
+function textOf(data: Draft | undefined): InlineContent | undefined {
+  const content = data?.content;
+  if (
+    content === undefined ||
+    typeof content === "string" ||
+    Array.isArray(content)
+  )
+    return content;
+  throw new Error("Expected text, but the block holds a table.");
+}
 
-const contentOf = (data: BlockData | undefined): Content =>
-  data && "content" in data ? (data.content as Content) : undefined;
+/** @throws If the block has no table content to merge. */
+function tableOf(data: Draft): TableContent {
+  const { content } = data;
+  if (
+    content === undefined ||
+    typeof content === "string" ||
+    Array.isArray(content)
+  )
+    throw new Error("Expected a table with content.");
+  return content;
+}
 
-const isTable = (data: BlockData) => data.type === "table";
+const isTable = (data: Draft) => data.type === "table";
 
-const isText = (data: BlockData | undefined): data is BlockData =>
+const isText = (data: Draft | undefined) =>
   data !== undefined && !isTable(data) && "content" in data;
 
 /** The saved value, unless the incoming side changed it from the base. */
 const pick = <T>(base: T, saved: T, incoming: T) =>
   same(incoming, base) ? saved : incoming;
 
-const recordOf = (value: unknown) =>
-  value === undefined
-    ? {}
-    : typeof value === "object" && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
-
 /**
  * Everything about a block except its text. Each side's change to a field
  * applies; when both changed the same field, the newer change wins.
  */
-function mergeShape(base: BlockData, saved: BlockData, incoming: BlockData) {
-  const shape = (data: BlockData) => {
-    const { content: _, ...rest } = data as BlockData & { content?: unknown };
-    return rest as Record<string, unknown>;
-  };
+function mergeShape(base: Draft, saved: Draft, incoming: Draft): Draft {
+  const shape = ({ content: _, ...rest }: Draft): Draft => rest;
   const [from, ours, theirs] = [shape(base), shape(saved), shape(incoming)];
   // Props only fit their own block type.
   if (ours.type !== theirs.type) return pick(from, ours, theirs);
-  const merged: Record<string, unknown> = { ...theirs };
-  for (const key of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
-    const [a, b, c] = [from[key], ours[key], theirs[key]];
-    const [pa, pb, pc] = [a, b, c].map(recordOf);
-    if (key === "props" && pa && pb && pc) {
-      const props: Record<string, unknown> = {};
-      for (const name of new Set([...Object.keys(pb), ...Object.keys(pc)]))
-        props[name] = pick(pa[name], pb[name], pc[name]);
-      merged[key] = props;
-    } else merged[key] = pick(a, b, c);
-  }
-  return merged;
+  if (!ours.props && !theirs.props) return theirs;
+  const [a, b, c] = [from.props ?? {}, ours.props ?? {}, theirs.props ?? {}];
+  const props: Record<string, unknown> = {};
+  for (const name of new Set([...Object.keys(b), ...Object.keys(c)]))
+    props[name] = pick(a[name], b[name], c[name]);
+  return { ...theirs, props };
 }
 
 /**
  * Combine two changed versions of a block. Text is merged letter by letter,
  * and everything else field by field, so both people's changes apply.
  */
-function mergeData(
-  base: BlockData,
-  saved: BlockData,
-  incoming: BlockData,
-): BlockData {
+function mergeData(base: Draft, saved: Draft, incoming: Draft): Draft {
   if (same(saved, base) || same(saved, incoming)) return incoming;
   if (same(incoming, base)) return saved;
   const shape = mergeShape(base, saved, incoming);
-  const [from, ours, theirs] = [base, saved, incoming].map(contentOf);
+  const versions = [base, saved, incoming];
   let content: Content;
-  if (same(ours, from)) content = theirs;
-  else if (same(theirs, from) || same(ours, theirs)) content = ours;
-  else if ([base, saved, incoming].every(isText))
-    content = mergeInline(
-      from as InlineContent,
-      ours as InlineContent,
-      theirs as InlineContent,
-    );
-  else if ([base, saved, incoming].every(isTable))
+  if (same(saved.content, base.content)) content = incoming.content;
+  else if (
+    same(incoming.content, base.content) ||
+    same(saved.content, incoming.content)
+  )
+    content = saved.content;
+  else if (versions.every(isText))
+    content = mergeInline(textOf(base), textOf(saved), textOf(incoming));
+  else if (versions.every(isTable))
     content =
-      mergeTable(
-        from as TableContent,
-        ours as TableContent,
-        theirs as TableContent,
-      ) ?? theirs;
-  else content = theirs;
+      mergeTable(tableOf(base), tableOf(saved), tableOf(incoming)) ??
+      incoming.content;
+  else content = incoming.content;
   return {
     ...shape,
     ...(content !== undefined && { content }),
-  } as BlockData;
+  };
 }
 
 /**
@@ -232,23 +242,22 @@ function joinedBlocks(base: Tree, side: Tree) {
     const siblings = base.children(base.parent(id));
     const before = siblings[siblings.indexOf(id) - 1];
     const target = before === undefined ? undefined : side.data(before);
-    const text = contentOf(data);
+    const text = textOf(data);
     if (
       before !== undefined &&
       isText(target) &&
       isText(base.data(before)) &&
       hasText(text) &&
-      !same(contentOf(base.data(before)), contentOf(target)) &&
-      endsWithInline(contentOf(target) as InlineContent, text as InlineContent)
+      !same(textOf(base.data(before)), textOf(target)) &&
+      endsWithInline(textOf(target), text)
     )
       joined.set(id, before);
   }
   return joined;
 }
 
-const hasText = (content: Content) =>
-  content !== undefined &&
-  joinInline(content as InlineContent, undefined).length > 0;
+const hasText = (content: InlineContent | undefined) =>
+  content !== undefined && joinInline(content, undefined).length > 0;
 
 /**
  * Merge two versions of a document that changed the same blocks, the way
@@ -298,7 +307,11 @@ export function mergeBlocks(
    * What is left of a block that `removedIn` deleted and `edited` typed in:
    * only the typed letters, or nothing.
    */
-  const remnant = (id: string, removedIn: Tree, edited: Tree) => {
+  const remnant = (
+    id: string,
+    removedIn: Tree,
+    edited: Tree,
+  ): Draft | undefined => {
     const original = base.data(id);
     const data = edited.data(id);
     if (!original || !data || removedIn.has(id) || joins.has(id)) return;
@@ -306,16 +319,13 @@ export function mergeBlocks(
     const typed = options.typedText?.(id);
     const added =
       typed === undefined
-        ? addedInline(
-            contentOf(original) as InlineContent,
-            contentOf(data) as InlineContent,
-          )
+        ? addedInline(textOf(original), textOf(data))
         : hasText(typed)
           ? typed
           : undefined;
-    return added && ({ ...data, content: added } as BlockData);
+    return added ? { ...data, content: added } : undefined;
   };
-  const remnants = new Map<string, BlockData>();
+  const remnants = new Map<string, Draft>();
   for (const id of base.entries.keys()) {
     const left = remnant(id, incoming, saved) ?? remnant(id, saved, incoming);
     if (left) remnants.set(id, left);
@@ -379,20 +389,17 @@ export function mergeBlocks(
     if (entry) entry.data = data;
   }
 
-  const versionOf = (tree: Tree, id: string) => {
+  const versionOf = (tree: Tree, id: string): Draft | undefined => {
     const data = tree.data(id);
     const joined = joinedInto.get(id);
     if (!data || !joined) return data;
     // Treat the joined paragraphs as already joined on both sides.
-    let content = contentOf(data) as InlineContent;
+    let content = textOf(data);
     for (const other of joined) {
       if (!tree.has(other)) continue;
-      content = joinInline(
-        content,
-        contentOf(tree.data(other)) as InlineContent,
-      );
+      content = joinInline(content, textOf(tree.data(other)));
     }
-    return { ...data, content } as BlockData;
+    return { ...data, content };
   };
 
   for (const [id, entry] of result.entries) {
@@ -406,10 +413,7 @@ export function mergeBlocks(
     entry.data =
       (bothChanged && !joinedInto.has(id) && options.mergedText(id)) ||
       (bothChanged && typed !== undefined
-        ? ({
-            ...mergeShape(original, current, data),
-            content: typed,
-          } as BlockData)
+        ? { ...mergeShape(original, current, data), content: typed }
         : mergeData(original, current, data));
   }
 

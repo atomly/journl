@@ -11,7 +11,6 @@ saved conversation could be read without signing in to Journl.
 
 [Decision 0012](0012-database-access.md) protects Drizzle's tables with RLS and
 a test. Neither covers Mastra's tables, and an upgrade of Mastra can add more.
-Existing conversations have to survive the fix.
 
 ## Decision
 
@@ -50,32 +49,26 @@ Supabase recommends keeping internal tables in
 
 Mastra [doesn't plan to support RLS](https://github.com/mastra-ai/mastra/issues/16991).
 
-## Moving existing chats
+## Starting over with empty chats
 
-A [script](../../packages/db/migrations/20261218_move_mastra_chats.sql) copies
-threads, messages and working memory once the new version has created its
-tables. Then it moves the old tables to another schema that isn't exposed.
+Existing chats are not kept. Mastra creates empty tables in `mastra`, and the
+next `db:push` drops the old ones, because Drizzle no longer makes an exception
+for Mastra's tables in `public`. Drizzle now owns everything in `public`.
 
-Moving the old tables into `mastra` looks simpler, but Mastra puts the schema
-in the names of its constraints. It doesn't recognize the old names, tries to
-add a second primary key, and fails to start.
+The push comes after the deploy. A server that still runs the old version stops
+saving chats once its tables are gone. One that starts later creates them in
+`public` again, and the next push drops them.
 
-Suppose someone chats after the deploy and before the script. They get a new
-first thread and empty working memory, with the same IDs as their old ones. The
-script adds the old messages to that thread and keeps the working memory from
-the older row. If a server with the old version later creates tables in
-`public` again, running the script again collects those chats too. By then the
-older row is the one in `mastra`, so history isn't replaced.
+Keeping the chats would have needed a script. Mastra puts the schema in the
+names of its constraints, so it doesn't recognize tables that were moved. It
+tries to add a second primary key and fails to start.
 
 ## Consequences
 
 - Nobody has to remember anything when Mastra adds a table.
+- Everyone's earlier chats and the assistant's saved preferences are gone.
 - The app's database role needs permission to create a schema.
-- Old chats look missing between the deploy and the script. They stay as
-  exposed as before until it has run.
-- Rolling back past this change hides newer chats and creates public tables
-  again. Run the script again after rolling forward. It brings back messages
-  from the rollback, but not changes to thread titles or working memory.
+- Old chats stay as exposed as before until the push has run.
 - Adding `mastra` to Supabase's exposed schemas and granting access to it would
   undo the protection. The tests can't see production's settings.
 
@@ -87,5 +80,5 @@ would need RLS with policies for each person.
 - [#578](https://github.com/atomly/journl/issues/578) describes the risk, and
   [#608](https://github.com/atomly/journl/pull/608) tried RLS from the app.
 - The [integration test](../../apps/web/src/ai/mastra/memory/schema.integration.spec.ts)
-  reads chats with a role like Supabase's, and runs the script on tables that
-  Mastra created.
+  saves a chat with Journl's storage and checks what a role like Supabase's can
+  read.

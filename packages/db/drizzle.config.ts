@@ -13,7 +13,4 @@ export default {
   dbCredentials: { url: dbUrl },
   dialect: "postgresql",
   schema: "./src/**/*.schema.ts",
-  // Mastra now has its own schema, which push ignores. Keep this until every
-  // database has run 20261218_move_mastra_chats.sql, or push drops old chats.
-  tablesFilter: ["!mastra_*", "!memory_messages"],
 } satisfies Config;

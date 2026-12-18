@@ -33,7 +33,7 @@ export const Plan = pgTable(
       .notNull(),
   },
   (t) => [index("plan_name_lower").on(sql`lower(${t.name})`)],
-);
+).enableRLS();
 
 export const PlanRelations = relations(Plan, ({ one }) => ({
   price: one(Price, {

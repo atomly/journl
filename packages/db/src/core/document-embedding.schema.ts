@@ -53,7 +53,7 @@ export const DocumentEmbedding = pgTable(
       sql`length(${t.chunk_raw_text}) <= ${sql.raw(String(JSONB_LIMITS.CHUNK_TEXT))}`,
     ),
   ],
-);
+).enableRLS();
 
 export type DocumentEmbedding = typeof DocumentEmbedding.$inferSelect;
 

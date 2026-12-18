@@ -57,7 +57,7 @@ export const TreeNode = pgTable(
     ),
     index("tree_node_user_node_type_idx").on(t.user_id, t.node_type),
   ],
-);
+).enableRLS();
 
 export const TreeNodeRelations = relations(TreeNode, ({ one }) => ({
   folder: one(Folder, {

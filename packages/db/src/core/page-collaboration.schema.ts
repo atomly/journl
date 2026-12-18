@@ -19,7 +19,7 @@ export const PageCollaboration = pgTable("page_collaboration", {
   agent_revision: integer().notNull().default(0),
   state: text().notNull(),
   structure_revision: integer().notNull().default(0),
-});
+}).enableRLS();
 
 export const PageCollaborationCommit = pgTable(
   "page_collaboration_commit",
@@ -37,7 +37,7 @@ export const PageCollaborationCommit = pgTable(
     primaryKey({ columns: [t.page_id, t.id] }),
     index().on(t.page_id, t.revision),
   ],
-);
+).enableRLS();
 
 export const PageCollaborator = pgTable(
   "page_collaborator",
@@ -50,4 +50,4 @@ export const PageCollaborator = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.page_id, t.user_id] })],
-);
+).enableRLS();

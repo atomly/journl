@@ -35,7 +35,7 @@ const cacheHeaders = { "Cache-Control": "private, no-store, no-transform" };
 
 type RevisionListener = (pageId: string) => void;
 const listeners = new Map<string, Set<RevisionListener>>();
-let listening: ReturnType<typeof listenForNotifications>;
+let listening: ReturnType<typeof listenForNotifications> | undefined;
 let listenerConnection = new AbortController();
 
 function startListener() {

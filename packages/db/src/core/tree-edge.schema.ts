@@ -61,7 +61,7 @@ export const TreeEdge = pgTable(
     check("tree_edge_not_self_prev", sql`${t.id} <> ${t.prev_edge_id}`),
     check("tree_edge_not_self_next", sql`${t.id} <> ${t.next_edge_id}`),
   ],
-);
+).enableRLS();
 
 export const TreeEdgeRelations = relations(TreeEdge, ({ one }) => ({
   node: one(TreeNode, {

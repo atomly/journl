@@ -14,5 +14,5 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at").$defaultFn(
     () => /* @__PURE__ */ new Date(),
   ),
-});
+}).enableRLS();
 export type Verification = typeof verification.$inferSelect;

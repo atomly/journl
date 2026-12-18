@@ -81,18 +81,9 @@ export function initAuth(options: {
         stripeClient,
         stripeWebhookSecret: options.stripeWebhookSecret,
         subscription: {
-          authorizeReference: async ({ user, referenceId, action }) => {
-            // Check if the user has permission to manage subscriptions for this reference
-            if (
-              action === "upgrade-subscription" ||
-              action === "cancel-subscription" ||
-              action === "restore-subscription"
-            ) {
-              return user.id === referenceId;
-            }
-
-            return true;
-          },
+          // Subscriptions belong to one person. Nobody else can see or change them.
+          authorizeReference: async ({ user, referenceId }) =>
+            user.id === referenceId,
           enabled: true,
           plans: async () => {
             const plans = await db.query.Plan.findMany({

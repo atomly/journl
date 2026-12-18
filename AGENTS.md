@@ -18,7 +18,7 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 - Follow the [documentation conventions](CONTRIBUTING.md#documentation). Write lasting decisions as high-level designs in [docs/decisions](docs/decisions/README.md). Trace a concrete case and its failure modes, explain trade-offs and cite the evidence. Use Mermaid when it clarifies the design. Keep temporary logs outside tracked source.
 - Keep reusable UI primitives in `@acme/ui` and app compositions in Journl. Use native Base UI `render`, explicit non-native button semantics, and real styled links for navigation. Do not reintroduce owned `asChild` shims or Slot adapters. Verify shadcn install destinations with a dry run.
 
-- Avoid type casts (`value as Type`). Narrow with `instanceof` or `in`, validate with Zod, annotate, or use `satisfies`. Biome reports casts as errors. The `biome.json` overrides list older files where they are still warnings: remove a file from its list once it has none, and don't add files.
+- Avoid type casts (`value as Type`). Narrow with `instanceof` or `in`, validate with Zod, annotate, or use `satisfies`. Biome reports casts as errors, except in tests and stories, where they are warnings. If a cast can't be avoided, add a `biome-ignore` comment that says why.
 
 - Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.
 

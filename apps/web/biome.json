@@ -17,68 +17,6 @@
           }
         }
       }
-    },
-    {
-      "includes": [
-        "src/ai/client/document-edit-session.ts",
-        "src/ai/server/document-writer-schema.ts",
-        "src/ai/server/document-writer.ts",
-        "src/app/(app)/@appSidebar/_components/app-sidebar-pages.tsx",
-        "src/app/(app)/@chatDrawer/_components/chat-drawer-frame.tsx",
-        "src/app/(app)/explore/_components/cluster-items.tsx",
-        "src/app/(app)/explore/_components/explore-state.ts",
-        "src/app/(app)/explore/_components/source-contexts.tsx",
-        "src/app/(app)/graph/_components/explore-preview.tsx",
-        "src/app/(marketing)/marketing-hero-ink.tsx",
-        "src/auth/guards.ts",
-        "src/components/auth/additional-field.tsx",
-        "src/components/auth/auth.tsx",
-        "src/components/auth/provider-button.tsx",
-        "src/components/auth/reset-password.tsx",
-        "src/components/auth/settings/account/user-profile.tsx",
-        "src/components/auth/settings/security/linked-account.tsx",
-        "src/components/auth/settings/settings.tsx",
-        "src/components/auth/sign-in-error.ts",
-        "src/components/auth/theme/theme-toggle-item.tsx",
-        "src/components/auth/user/user-view.tsx",
-        "src/components/editor/document-session.ts",
-        "src/components/editor/page-title-write.ts",
-        "src/components/references/use-reference-client.ts",
-        "src/components/ui/form.tsx",
-        "src/components/ui/sidebar.tsx",
-        "src/components/ui/swipe-action.tsx",
-        "src/events/app-event-buffer.ts",
-        "src/explore/discovery-service.ts",
-        "src/explore/map-service.ts",
-        "src/explore/members-service.ts",
-        "src/hooks/use-journl-agent.tsx",
-        "src/hooks/use-tree-children.ts",
-        "src/hooks/use-tree-controller.ts",
-        "src/lib/auth/two-factor-methods.ts",
-        "src/preferences/app-preferences.ts",
-        "src/references/github-provider.ts",
-        "src/references/reference-utils.ts",
-        "src/trpc/procedures/pages.ts",
-        "src/trpc/procedures/reference-api-helpers.ts",
-        "src/trpc/procedures/reference-backlinks-procedures.ts",
-        "src/trpc/procedures/reference-embed-procedures.ts",
-        "src/trpc/procedures/reference-graph-procedures.ts",
-        "src/trpc/procedures/reference-neighbors-procedures.ts",
-        "src/trpc/procedures/reference-search-procedures.ts",
-        "src/trpc/server.tsx",
-        "src/trpc/shared/block-transaction.ts",
-        "src/trpc/trpc.ts",
-        "src/usage/parsers.ts",
-        "src/usage/quota-payload-parser.ts",
-        "src/workflows/stripe-events.ts"
-      ],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noUnsafeTypeAssertion": "warn"
-          }
-        }
-      }
     }
   ],
   "root": false

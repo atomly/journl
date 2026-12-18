@@ -35,7 +35,42 @@ Message Scroller owns streaming follow and turn anchoring. Code grammars load on
 demand. Registry copies retain native Base UI composition and existing app themes.
 
 `Surface` from `@acme/ui/surface` supplies opt-in `paper`, `solid` and `glass`
-materials. Import `@acme/ui/materials.css` once in the consumer stylesheet and
-provide the semantic material variables there. The component supplies no layout,
-scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
+materials. Import `@acme/ui/materials.css` once in the consumer stylesheet. The
+component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
 uses the solid fallback; system transparency and contrast preferences do the same.
+
+## Theme
+
+`@acme/ui/theme.css` holds Journl's color, radius and font tokens for light and
+dark mode. Import it after Tailwind and `materials.css`:
+
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@acme/ui/materials.css";
+@import "@acme/ui/theme.css";
+```
+
+The consumer sets `--font-inter`; the theme uses it for `--font-sans`.
+
+## Stories
+
+Each primitive's stories sit next to it, such as `src/button.stories.tsx`.
+Journl's own components have a separate Storybook in `apps/web` that uses the
+same commands. Read the project-level Storybook skills before writing stories.
+From this directory:
+
+```sh
+mise exec -- pnpm storybook --host 0.0.0.0 --port <available-port> --ci
+mise exec -- pnpm test:stories
+```
+
+`test:stories` runs every story in Chromium, with blocking accessibility checks.
+Stories tagged `forced-colors` run only with Windows high-contrast colors.
+Install Chromium with `mise exec -- pnpm exec playwright install --with-deps chromium`
+when needed.
+
+Storybook needs the TypeScript 6 compiler API for Controls and Docs, so
+`typescript` points to TypeScript 6 and `@typescript/native` is TypeScript 7,
+which runs `tsc`. Storybook is the 11.0 prerelease because the official
+project-level Storybook skills need version 11.

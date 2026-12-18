@@ -1,6 +1,7 @@
-import { Button } from "@acme/ui/button";
-import { Surface } from "@acme/ui/surface";
+import { expect } from "storybook/test";
 import preview from "../.storybook/preview";
+import { Button } from "./button";
+import { Surface } from "./surface";
 
 const meta = preview.meta({
   args: {
@@ -20,7 +21,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          "Canonical states: transparency-reduced, focus-ring, forced-colors. Ambient background and values are imported from Journl's owned stylesheet. No copied palette.",
+          "Canonical states: transparency-reduced, focus-ring, forced-colors. Uses the theme from @acme/ui/theme.css. Journl's moving page background is app-owned, so glass sits on a plain background here.",
       },
     },
   },
@@ -32,6 +33,13 @@ export const Glass = meta.story({ args: { material: "glass" } });
 export const Opaque = meta.story({
   args: { material: "glass" },
   globals: { transparency: "opaque" },
+  play: async ({ canvasElement }) => {
+    const surface = canvasElement.querySelector('[data-slot="surface"]');
+    await expect(surface).not.toBeNull();
+    await expect(getComputedStyle(surface as Element).backdropFilter).toBe(
+      "none",
+    );
+  },
 });
 export const ReducedMotion = meta.story({
   args: { material: "glass" },

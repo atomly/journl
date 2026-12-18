@@ -1,6 +1,6 @@
-import { Textarea } from "@acme/ui/textarea";
 import { expect } from "storybook/test";
 import preview from "../.storybook/preview";
+import { Textarea } from "./textarea";
 
 const meta = preview.meta({
   args: { defaultValue: "Keep useful ideas together.", id: "review-textarea" },

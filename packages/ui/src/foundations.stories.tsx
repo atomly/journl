@@ -1,6 +1,6 @@
-import { Button } from "@acme/ui/button";
-import { Surface } from "@acme/ui/surface";
 import preview from "../.storybook/preview";
+import { Button } from "./button";
+import { Surface } from "./surface";
 
 const meta = preview.meta({
   component: Surface,
@@ -8,7 +8,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          "Role specimens from Journl's live theme, not an alternate application view. Canonical anchors: buttons, fields, focus-ring, transparency-reduced, forced-colors. Full route comparison belongs to later stack layers.",
+          "Role specimens from @acme/ui/theme.css, not an alternate application view. Canonical anchors: buttons, fields, focus-ring, transparency-reduced, forced-colors. Full route comparison belongs to later stack layers.",
       },
     },
   },
@@ -44,8 +44,7 @@ export const Typography = meta.story({
         A place to return to
       </h2>
       <p className="text-[18px] leading-[1.7]">
-        Reading text gives an idea room to breathe. Inter is served locally from
-        the approved source file.
+        Reading text gives an idea room to breathe.
       </p>
       <p className="font-medium text-[15px] leading-6">Control label · 500</p>
       <p className="text-[13px] text-muted-foreground leading-[1.6]">

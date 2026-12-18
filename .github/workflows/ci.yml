@@ -232,15 +232,17 @@ jobs:
         uses: ./tooling/github/playwright
         with:
           browser: chromium
-          package: '@acme/component-review'
-      - name: Storybook interaction and material tests
-        run: pnpm exec turbo run test:browser --filter=@acme/component-review
+          package: '@acme/ui'
+      - name: Storybook story tests
+        run: pnpm exec turbo run test:stories --filter=@acme/ui --filter=@acme/web
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: component-test-results
           if-no-files-found: ignore
-          path: apps/component-review/test-results/
+          path: |
+            packages/ui/**/__screenshots__/
+            apps/web/src/**/__screenshots__/
           retention-days: 7
 
   browser:

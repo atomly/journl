@@ -1,6 +1,6 @@
-import { Button, buttonVariants } from "@acme/ui/button";
 import { expect, fn } from "storybook/test";
 import preview from "../.storybook/preview";
+import { Button, buttonVariants } from "./button";
 
 const meta = preview.meta({
   args: { children: "Save", onClick: fn() },
@@ -9,7 +9,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          "Canonical states: buttons, focus-ring, forced-colors. Compare views/shared/<state>--<theme>--<device>.png. These are isolated controls, not shell acceptance.",
+          "Button variants, sizes and states, including keyboard focus and forced colors.",
       },
     },
   },
@@ -122,5 +122,22 @@ export const CssCheck = meta.story({
       "44px",
     );
   },
+});
+export const ForcedColorsSelected = meta.story({
+  args: { "aria-pressed": true, children: "selected", variant: "selected" },
+  play: async ({ canvas }) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "background:Highlight;color:HighlightText";
+    document.body.append(probe);
+    const expected = getComputedStyle(probe);
+    const actual = getComputedStyle(canvas.getByRole("button"));
+    try {
+      await expect(actual.backgroundColor).toBe(expected.backgroundColor);
+      await expect(actual.color).toBe(expected.color);
+    } finally {
+      probe.remove();
+    }
+  },
+  tags: ["forced-colors"],
 });
 export const DarkVariants = Variants.extend({ globals: { theme: "dark" } });

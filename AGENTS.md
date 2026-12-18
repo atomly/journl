@@ -16,16 +16,21 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 - Keep durable guidance here and API examples in package READMEs. Keep the root README to setup, commands, and where to look; do not describe how features work there, because it goes stale. Do not add audit diaries, historical validation Markdown, or duplicate plans. Keep temporary logs outside tracked source.
 - Keep reusable UI primitives in `@acme/ui` and app compositions in Journl. Use native Base UI `render`, explicit non-native button semantics, and real styled links for navigation. Do not reintroduce owned `asChild` shims or Slot adapters. Verify shadcn install destinations with a dry run.
 
+- Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.
+
 - Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.
 
 - Manage project skills with `mise exec -- pnpm dlx skills@1.7.6 add <source> --skill <name> --agent codex --yes`. Let the CLI generate `skills-lock.json`; do not edit it manually. Version 1.7.6 preserves the current version 1 lockfile format.
 
-## Isolated component review
+## Component stories
 
-Use `apps/component-review` for component stories and review. Keep application
-routes, providers and service credentials out of that workspace. Read its README
-and the official project-level Storybook skills before editing stories. Report
-foundation defects to the owning stack layer; do not mask them in stories.
+Keep stories next to the component they cover. Stories for `@acme/ui`
+primitives live in `packages/ui/src` and use its Storybook; stories for Journl
+components live in `apps/web/src` and use the app's Storybook. Stories render
+components only: keep routes, providers and service credentials out of them.
+Read `packages/ui/README.md` and the official project-level Storybook skills
+before editing stories. Fix component defects in the component; do not mask
+them in stories.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

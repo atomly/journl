@@ -1,4 +1,4 @@
-/* Opt-in material and accessibility rules. Theme values belong to the consumer. */
+/* Opt-in material and accessibility rules. Values come from theme.css. */
 [data-slot="surface"][data-material="paper"] {
   background: var(--card);
 }

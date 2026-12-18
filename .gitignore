@@ -54,6 +54,7 @@ mastra.db*
 **/test-results/
 **/playwright-report/
 **/playwright/.auth/
+**/__screenshots__/
 
 # Next-generated duplicate guidance; use the root AGENTS.md.
 apps/web/AGENTS.md

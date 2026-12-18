@@ -1,7 +1,9 @@
+import { syncUserSubscriptions } from "@acme/auth";
 import { Card, CardContent } from "@acme/ui/card";
 import { CreditCard, Shield } from "lucide-react";
 import { redirect } from "next/navigation";
 import { withAuth } from "~/app/_guards/page-guards";
+import { getUser } from "~/auth/server";
 import { api } from "~/trpc/server";
 import { describeSubscription } from "./_components/describe-subscription";
 import { SubscriptionView } from "./_components/subscription-view";
@@ -9,6 +11,12 @@ import { SubscriptionView } from "./_components/subscription-view";
 export const dynamic = "force-dynamic";
 
 async function SubscriptionPage() {
+  const { id } = await getUser();
+  // Also covers coming back from Stripe before its webhook arrives. If Stripe
+  // can't be reached, show what we stored last.
+  await syncUserSubscriptions(id).catch((error) => {
+    console.error("Failed to sync subscriptions with Stripe", error);
+  });
   const subscription = await api.subscription.getSubscription();
 
   if (!subscription) {

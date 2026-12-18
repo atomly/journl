@@ -1,5 +1,4 @@
 import type Stripe from "stripe";
-import { STRIPE_EVENTS } from "./stripe/events";
 import {
   handlePlanDeleteEvent,
   handlePlanUpsertEvent,
@@ -8,13 +7,9 @@ import {
   handlePriceDeleteEvent,
   handlePriceUpsertEvent,
 } from "./stripe/price-handler";
-import { handleSubscriptionEvents } from "./stripe/subscription-handler";
+import { syncCustomerSubscriptions } from "./stripe/subscription-sync";
 
 export async function handleStripeWebhookEvent(event: Stripe.Event) {
-  if (!STRIPE_EVENTS.has(event.type)) {
-    return;
-  }
-
   try {
     switch (event.type) {
       case "checkout.session.completed":
@@ -23,19 +18,17 @@ export async function handleStripeWebhookEvent(event: Stripe.Event) {
       case "customer.subscription.deleted":
       case "customer.subscription.paused":
       case "customer.subscription.resumed":
-      case "customer.subscription.pending_update_applied":
-      case "customer.subscription.pending_update_expired":
       case "invoice.paid":
       case "invoice.payment_failed":
       case "invoice.payment_action_required":
-      case "invoice.upcoming":
-      case "invoice.marked_uncollectible":
-      case "invoice.payment_succeeded":
-      case "payment_intent.succeeded":
-      case "payment_intent.payment_failed":
-      case "payment_intent.canceled":
-        await handleSubscriptionEvents(event);
+      case "invoice.marked_uncollectible": {
+        const { customer } = event.data.object;
+        if (customer)
+          await syncCustomerSubscriptions(
+            typeof customer === "string" ? customer : customer.id,
+          );
         break;
+      }
 
       case "product.created":
       case "product.updated":

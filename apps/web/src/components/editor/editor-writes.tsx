@@ -9,27 +9,61 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useOnline } from "~/hooks/use-online";
 import type { PageTitleWrite, Title } from "./page-title-write";
 
 /** Save status of one document or title. */
-type WriteStatus = {
+export type WriteStatus = {
   id: string;
-  /** Where the user can resolve a problem. */
+  /** The page or journal date that shows it. */
   href: string;
   /** Unsaved changes exist. */
   busy: boolean;
+  /** `failed` is only for titles. */
   status: SessionStatus | "failed";
+  /** Why editing stopped. */
+  issue?: string;
+  /** The user closed the dialog about this problem without resolving it. */
+  minimized?: boolean;
+  /** Drop the unsaved changes and show what is saved. */
+  discard?(): void;
+  /** Try a failed save again. */
+  retry?(): void;
 };
 
-/** The write that needs the user most, if any. */
-export function failedWrite(writes: WriteStatus[]) {
-  return (
-    writes.find((entry) => entry.status === "failed") ??
-    writes.find(
-      (entry) =>
-        entry.busy && ["offline", "conflict", "reload"].includes(entry.status),
-    )
-  );
+/** What stops the user from writing or saving, for the header to show. */
+export type SaveProblem = {
+  kind: (typeof PROBLEMS)[number];
+  /** The document or title with the problem. Absent if it is the connection. */
+  write?: WriteStatus;
+  /** Some changes are not saved yet. */
+  unsaved: boolean;
+};
+
+/** Most urgent first. */
+const PROBLEMS = ["reload", "conflict", "failed", "offline"] as const;
+
+/** The one problem to show, if any. Nothing else can be fixed while offline. */
+export function saveProblem(
+  writes: WriteStatus[],
+  online: boolean,
+): SaveProblem | undefined {
+  const unsaved = writes.some((entry) => entry.busy);
+  if (!online)
+    return {
+      kind: "offline",
+      unsaved,
+      write: writes.find((entry) => entry.busy),
+    };
+  for (const kind of PROBLEMS) {
+    const affected = writes.filter((entry) => entry.status === kind);
+    // Unsaved edits come first, then those the user has not seen a dialog for.
+    const write =
+      affected.find((entry) => entry.busy && !entry.minimized) ??
+      affected.find((entry) => entry.busy) ??
+      affected[0];
+    if (write) return { kind, unsaved, write };
+  }
 }
 
 /**
@@ -52,7 +86,7 @@ export class EditorWrites {
   private listeners = new Set<() => void>();
   private snapshot: WriteStatus[] = [];
   getSnapshot = () => this.snapshot;
-  hasFailedWrite = () => Boolean(failedWrite(this.snapshot));
+  hasProblem = () => Boolean(saveProblem(this.snapshot, true));
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -64,9 +98,20 @@ export class EditorWrites {
   /** Add a write or update its status. */
   track(entry: WriteStatus) {
     const previous = this.entries.get(entry.id);
-    if (previous?.busy === entry.busy && previous.status === entry.status)
+    if (
+      previous?.busy === entry.busy &&
+      previous.status === entry.status &&
+      previous.issue === entry.issue
+    )
       return;
     this.entries.set(entry.id, entry);
+    this.publish();
+  }
+  /** Close or reopen the dialog about a write. A new problem opens it again. */
+  minimize(id: string, minimized: boolean) {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    this.entries.set(id, { ...entry, minimized });
     this.publish();
   }
   /** Forget a write whose editor closed. Unsaved changes stay listed. */
@@ -88,6 +133,7 @@ export class EditorWrites {
       busy: true,
       href: `/pages/${pageId}`,
       id,
+      retry: () => void write.retry(),
       status: state === "saving" ? "ready" : "failed",
     });
   }
@@ -160,12 +206,20 @@ export function useWriteStatuses() {
   );
 }
 
-const noFailure = () => false;
-export function useHasFailedWrite() {
+/** The problem to show in the header, if any. */
+export function useSaveProblem() {
+  return saveProblem(useWriteStatuses(), useOnline());
+}
+
+const noProblem = () => false;
+/** Like `useSaveProblem`, but does not render again for every save. */
+export function useHasSaveProblem() {
   const writes = useEditorWrites();
-  return useSyncExternalStore(
+  const online = useOnline();
+  const blocked = useSyncExternalStore(
     writes?.subscribe ?? subscribeEmpty,
-    writes?.hasFailedWrite ?? noFailure,
-    noFailure,
+    writes?.hasProblem ?? noProblem,
+    noProblem,
   );
+  return blocked || !online;
 }

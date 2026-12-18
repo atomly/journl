@@ -39,7 +39,7 @@ test.describe("document editor", () => {
     const unsavedTitle = `Title kept after a network failure ${info.project.name}-document`;
     await title.fill(unsavedTitle);
     await expect(page.locator("[data-save-status]")).toContainText(
-      /Collaboration paused|Couldn’t save/,
+      /Offline|The title was not saved/,
     );
     await expect(editor).toContainText("Page edit kept");
     await title.blur();
@@ -51,13 +51,13 @@ test.describe("document editor", () => {
     await page.locator('a[href="/journal"]').first().click();
     await expect(page).toHaveURL(/\/journal$/);
     await expect(page.locator("[data-save-status]")).toContainText(
-      /Collaboration paused|Couldn’t save/,
+      /Offline|The title was not saved/,
     );
     await page.goBack();
     await expect(editor).toContainText("Page edit kept");
     await expect(title).toHaveValue(unsavedTitle);
     await expect(page.locator("[data-save-status]")).toContainText(
-      /Collaboration paused|Couldn’t save/,
+      /Offline|The title was not saved/,
     );
     if (
       await page
@@ -65,10 +65,8 @@ test.describe("document editor", () => {
         .isVisible()
     )
       await page.keyboard.press("Escape");
-    const retry = page.getByRole("button", {
-      exact: true,
-      name: "Retry title save",
-    });
+    await page.getByRole("button", { name: "Title not saved" }).click();
+    const retry = page.getByRole("button", { exact: true, name: "Try again" });
     await expect(retry).toBeVisible();
     await page.unroute("**/api/trpc/*document.commit**");
     await page.unroute("**/api/trpc/*pages.updateTitle**");
@@ -90,9 +88,7 @@ test.describe("document editor", () => {
     const editor = page.locator(editorSelector).first();
     const writing = `Across account layouts ${info.project.name}-document`;
     await editor.fill(writing);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
     const openAccountMenu = async () => {
       if (info.project.name === "mobile-webkit") {
         await editor.blur();
@@ -112,9 +108,7 @@ test.describe("document editor", () => {
     await openAccountMenu();
     await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
     await expect(page).toHaveURL(/\/account\/settings$/);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
     await page.goBack();
     await expect(editor).toContainText(writing);
     // The subscription link is an actual application navigation across layouts.
@@ -123,9 +117,7 @@ test.describe("document editor", () => {
       .getByRole("menuitem", { exact: true, name: "Subscription" })
       .click();
     await expect(page).toHaveURL(/\/subscription/);
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
     await page.goBack();
     await expect(editor).toContainText(writing);
     if (
@@ -224,15 +216,16 @@ test.describe("document editor", () => {
     const scroller = page
       .locator("div.overflow-auto")
       .filter({ has: page.locator("[data-viewport-type]") });
-    await expect(page.locator("[data-save-status]")).toContainText(
-      "Collaboration paused",
-    );
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
     await scrollUntilUnmounted(scroller, today);
+    await page
+      .locator("header")
+      .getByRole("button", { name: "Offline" })
+      .click();
     await expect(
-      page
-        .locator("header [data-save-status]")
-        .getByRole("link", { name: "Open document" }),
+      page.getByRole("link", { name: "Open document" }),
     ).toHaveAttribute("href", entryPath);
+    await page.keyboard.press("Escape");
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });

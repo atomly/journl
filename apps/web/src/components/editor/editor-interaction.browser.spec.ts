@@ -163,6 +163,78 @@ test("reference selection highlights its own frame and native handles still move
   ).not.toBe("none");
 });
 
+test("a menu opened while another menu closes stays open", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "Desktop clipboard acceptance",
+  );
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/journal");
+  await page.getByRole("button", { exact: true, name: "New page" }).click();
+  await expect(page).toHaveURL(/\/pages\//);
+  const targetUrl = page.url();
+  await page.getByRole("button", { exact: true, name: "New page" }).click();
+  await expect(page).not.toHaveURL(targetUrl);
+  await page.keyboard.press("Escape");
+  const editor = page.locator(".better-editor-tiptap");
+  await editor.click();
+  await page.evaluate((url) => navigator.clipboard.writeText(url), targetUrl);
+  await editor.press("ControlOrMeta+v");
+  const card = editor.locator(".content-reference-card");
+  await card.hover();
+  await page
+    .getByRole("button", { exact: true, name: "Block actions" })
+    .click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  // A closing menu returns focus when its exit animation ends. Make that
+  // animation long, so the next menu is already opening when it does.
+  await page.addStyleTag({
+    content:
+      "[role=menu][data-ending-style] { transition: opacity 400ms !important; opacity: 0 !important; }",
+  });
+  await page.keyboard.press("Escape");
+  // Taking focus back closes the new menu only some of the time, so record
+  // whether the editor takes focus after the user focuses the new menu's
+  // button. Returning focus before that, when Escape closes the first menu,
+  // is expected.
+  await editor.evaluate((element) => {
+    const focus = { armed: false, taken: false };
+    Object.assign(window, { editorFocus: focus });
+    element.ownerDocument.addEventListener("focusin", (event) => {
+      const target = event.target as Element;
+      if (target.matches("[aria-label='Reference actions']"))
+        focus.armed = true;
+      else if (target === element && focus.armed) focus.taken = true;
+    });
+  });
+  await card.getByRole("button", { name: "Reference actions" }).click();
+  const menu = page.getByRole("menu", {
+    exact: true,
+    name: "Reference actions",
+  });
+  await expect(menu).toHaveAttribute("data-open");
+  // Wait past the first menu's exit animation, when it returns focus.
+  await page.waitForTimeout(600);
+  // A closing menu stays visible while it fades, so check its state instead.
+  await expect(menu).toHaveAttribute("data-open", "", { timeout: 0 });
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as Window & {
+            editorFocus?: { armed: boolean; taken: boolean };
+          }
+        ).editorFocus,
+    ),
+  ).toEqual({ armed: true, taken: false });
+  expect(
+    await menu.evaluate((element) => element.contains(document.activeElement)),
+  ).toBe(true);
+});
+
 test("mobile handles stay compact and anchored through scroll and viewport resize", async ({
   page,
 }, info) => {

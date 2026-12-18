@@ -13,6 +13,9 @@ import { type Editor, isMacOS } from "@tiptap/core";
 import { cn } from "cn";
 import type { ComponentProps, ReactElement } from "react";
 
+/** Base UI popups: menus, popovers and lists. */
+const POPUP = "[role=menu], [role=dialog], [role=alertdialog], [role=listbox]";
+
 const keyNames: Record<string, [mac: string, other: string, aria: string]> = {
   Alt: ["⌥", "Alt", "Alt"],
   ArrowDown: ["↓", "↓", "ArrowDown"],
@@ -100,10 +103,26 @@ export function isPointerClick(event: {
 }
 
 /** Restore ProseMirror's selection as well as DOM focus. Bare element.focus()
- * can replace a multi-range cell selection with the browser's text range. */
+ * can replace a multi-range cell selection with the browser's text range.
+ *
+ * A popup calls this when it finishes closing, after its exit animation. By
+ * then the user may have moved focus to another control, such as a menu they
+ * opened meanwhile. Taking focus back would close that menu, so focus only
+ * returns to the editor when nothing else has it. */
 export function restoreEditorFocus(editor: Editor): false {
-  if (!editor.isDestroyed) editor.view.focus();
+  if (!editor.isDestroyed && !focusMovedOn(editor)) editor.view.focus();
   return false;
+}
+
+/** True when focus sits on a control the user chose, rather than on the
+ * editable text, the page body or a popup that is closing. Controls inside
+ * node views, such as a reference card's menu button, count as chosen. */
+function focusMovedOn(editor: Editor) {
+  const active = editor.view.dom.ownerDocument.activeElement;
+  if (!active || active === active.ownerDocument.body) return false;
+  if (active === editor.view.dom) return false;
+  const popup = active.closest(POPUP);
+  return !popup || popup.hasAttribute("data-open");
 }
 
 /** Toolbar.Button must own disabled state and wrap popup triggers so the

@@ -5,11 +5,13 @@ import { savePasswordAction } from "~/components/auth/password.actions";
 
 const fixture = vi.hoisted(() => ({
   database: {} as Record<string, Record<string, unknown>[]>,
+  env: { PASSWORDS_ALLOWED: true },
   headers: new Headers(),
   revalidatePath: vi.fn(),
   secret: "password-test-secret-at-least-thirty-two-characters",
 }));
 
+vi.mock("~/env", () => ({ env: fixture.env }));
 vi.mock("next/headers", () => ({ headers: async () => fixture.headers }));
 vi.mock("next/cache", () => ({ revalidatePath: fixture.revalidatePath }));
 vi.mock("~/auth/server", async () => {
@@ -33,6 +35,7 @@ let sessionToken: string;
 
 beforeEach(async () => {
   for (const key of Object.keys(fixture.database)) fixture.database[key] = [];
+  fixture.env.PASSWORDS_ALLOWED = true;
   fixture.revalidatePath.mockReset();
   const context = await auth.$context;
   const user = await context.internalAdapter.createUser(
@@ -84,6 +87,22 @@ test("adds a password to the existing OAuth user and signs into that same accoun
   ]);
   expect(fixture.database.user).toHaveLength(1);
   expect(fixture.revalidatePath).toHaveBeenCalledWith("/account/security");
+});
+
+test("refuses direct requests where passwords are not allowed", async () => {
+  const refused = { error: "Passwords aren’t available here." };
+  fixture.env.PASSWORDS_ALLOWED = false;
+  expect(await savePasswordAction({}, form())).toEqual(refused);
+  expect(fixture.database.account).toHaveLength(1);
+
+  fixture.env.PASSWORDS_ALLOWED = true;
+  await savePasswordAction({}, form());
+  fixture.env.PASSWORDS_ALLOWED = false;
+  expect(
+    await savePasswordAction({}, form(password, "replacement-password")),
+  ).toEqual(refused);
+  const result = await auth.api.signInEmail({ body: { email, password } });
+  expect(result.user.id).toBe(userId);
 });
 
 test("rejects password setup without an authenticated session", async () => {

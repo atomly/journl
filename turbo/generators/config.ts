@@ -38,7 +38,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
         path: "packages/{{ name }}/package.json",
         async transform(content, answers) {
           if ("deps" in answers && typeof answers.deps === "string") {
-            const pkg = JSON.parse(content) as PackageJson;
+            const pkg: PackageJson = JSON.parse(content);
             for (const dep of answers.deps.split(" ").filter(Boolean)) {
               const version = await fetch(
                 `https://registry.npmjs.org/-/package/${dep}/dist-tags`,

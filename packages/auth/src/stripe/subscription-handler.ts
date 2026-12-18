@@ -63,26 +63,24 @@ export async function handleSubscriptionEvents(
 }
 
 function getCustomerIdFromEvent(event: Stripe.Event): string | null {
-  const maybeCustomer = (event.data.object as { customer?: StripeId }).customer;
+  const { object } = event.data;
 
-  return getStripeId(maybeCustomer);
+  return "customer" in object ? getStripeId(object.customer) : null;
 }
 
 function getSubscriptionIdFromEvent(event: Stripe.Event): string | null {
-  if (event.type.startsWith("customer.subscription.")) {
-    return (event.data.object as Stripe.Subscription).id;
+  const { object } = event.data;
+
+  if (object.object === "subscription") {
+    return object.id;
   }
 
-  if (event.type.startsWith("invoice.")) {
-    const invoice = event.data.object as Stripe.Invoice;
-    return getStripeId(
-      invoice.parent?.subscription_details?.subscription as StripeId,
-    );
+  if (object.object === "invoice") {
+    return getStripeId(object.parent?.subscription_details?.subscription);
   }
 
   if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    return getStripeId(session.subscription as StripeId);
+    return getStripeId(event.data.object.subscription);
   }
 
   return null;
@@ -144,7 +142,7 @@ function isStripeNotFoundError(error: unknown) {
     typeof error === "object" &&
     error !== null &&
     "statusCode" in error &&
-    (error as { statusCode?: number }).statusCode === 404
+    error.statusCode === 404
   );
 }
 

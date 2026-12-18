@@ -39,7 +39,10 @@ export function ReauthenticationAction({
       `${auth.basePaths.auth}/${auth.viewPaths.auth.signIn}`,
     );
     signOut.mutate(undefined, {
-      onSuccess: () => auth.navigate({ to: signInURL }),
+      // Load the page instead of navigating. The sign-in buttons read where to
+      // return to from the address as they render, and during a client
+      // navigation that is still this page. It also drops private caches.
+      onSuccess: () => window.location.assign(signInURL),
     });
   };
 

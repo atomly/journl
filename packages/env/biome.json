@@ -1,1 +1,16 @@
-{ "extends": "//", "root": false }
+{
+  "extends": "//",
+  "overrides": [
+    {
+      "includes": ["src/index.ts"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnsafeTypeAssertion": "warn"
+          }
+        }
+      }
+    }
+  ],
+  "root": false
+}

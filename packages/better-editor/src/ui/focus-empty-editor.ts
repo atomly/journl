@@ -20,7 +20,8 @@ export function focusEmptyEditor(
   ignore?: string,
 ) {
   if (event.defaultPrevented || event.button !== 0 || !event.isPrimary) return;
-  const target = event.target as Element;
+  const { target } = event;
+  if (!(target instanceof Element)) return;
   if (target.closest(INTERACTIVE) || (ignore && target.closest(ignore))) return;
   if (!editor || editor.isDestroyed || !editor.isEditable || !editor.isEmpty)
     return;

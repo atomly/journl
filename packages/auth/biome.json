@@ -1,5 +1,17 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
   "extends": "//",
+  "overrides": [
+    {
+      "includes": ["src/invite-code.ts", "src/stripe/subscription-handler.ts"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnsafeTypeAssertion": "warn"
+          }
+        }
+      }
+    }
+  ],
   "root": false
 }

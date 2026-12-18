@@ -95,3 +95,17 @@ test("Entries shows saved writing without a second shimmer while sessions open",
   expect(await offset()).toBeCloseTo(top, 0);
   expect(errors).toEqual([]);
 });
+
+test("clicking the blank space of an empty day starts writing", async ({
+  page,
+}) => {
+  await page.goto("/journal/2019-06-15");
+  const entry = page.locator("[data-journal-entry]");
+  const editor = entry.locator(".better-editor-tiptap");
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  const box = await entry.boundingBox();
+  if (!box) throw new Error("The entry is not visible");
+  // Below the only line of the editor, in the padding of the entry.
+  await entry.click({ position: { x: 15, y: box.height - 15 } });
+  await expect(editor).toBeFocused();
+});

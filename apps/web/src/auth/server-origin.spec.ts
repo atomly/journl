@@ -1,10 +1,9 @@
 import { serializeSignedCookie } from "better-call";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
   env: {
     AUTH_SECRET: "preview-origin-test-secret-at-least-32-characters",
-    NODE_ENV: "production",
     PUBLIC_WEB_URL: "https://journl-snowy.vercel.app",
     VERCEL_BRANCH_URL:
       "journl-git-codex-preview-password-sign-in-atomly.vercel.app",
@@ -14,10 +13,6 @@ const fixture = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("~/env", () => ({
-  env: fixture.env,
-  parseAuthDevOrigins: () => [],
-}));
 vi.mock("~/workflows/stripe-events", () => ({ enqueueStripeEvent: vi.fn() }));
 vi.mock("@acme/auth", async () => {
   const { betterAuth } = await import("better-auth");
@@ -38,8 +33,12 @@ vi.mock("@acme/auth", async () => {
 
 beforeEach(() => {
   vi.resetModules();
-  fixture.env.VERCEL_ENV = "preview";
+  vi.stubEnv("CI", "1");
+  for (const [name, value] of Object.entries(fixture.env))
+    vi.stubEnv(name, value);
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 async function setup() {
   const { auth } = await import("~/auth/server");
@@ -121,7 +120,7 @@ test("unrelated Vercel projects remain untrusted", async () => {
 });
 
 test("production does not trust a preview branch origin", async () => {
-  fixture.env.VERCEL_ENV = "production";
+  vi.stubEnv("VERCEL_ENV", "production");
   const { auth } = await setup();
   const response = await auth.handler(
     loginRequest(`https://${fixture.env.VERCEL_BRANCH_URL}`),

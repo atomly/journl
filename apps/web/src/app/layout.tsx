@@ -4,13 +4,10 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { EditorWritesProvider } from "~/components/editor/editor-writes";
 import { env } from "~/env";
-import { getPublicWebUrl } from "~/lib/public-web-url";
 
 import "~/app/styles.css";
 
 import { BetterAuthProvider } from "../components/auth/better-auth-provider";
-
-const publicWebUrl = getPublicWebUrl();
 
 export const metadata: Metadata = {
   appleWebApp: {
@@ -21,13 +18,13 @@ export const metadata: Metadata = {
   applicationName: "Journl",
   description:
     "Keep a journal, organize pages in folders, and ask questions about your notes.",
-  metadataBase: new URL(publicWebUrl),
+  metadataBase: new URL(env.PUBLIC_WEB_URL),
   openGraph: {
     description:
       "Keep a journal, organize pages in folders, and ask questions about your notes.",
     siteName: "Journl",
     title: "Journl · Notes and journal",
-    url: publicWebUrl,
+    url: env.PUBLIC_WEB_URL,
   },
   title: "Journl · Notes and journal",
   twitter: {

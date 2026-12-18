@@ -1,15 +1,13 @@
 import type { MetadataRoute } from "next";
-import { getPublicWebUrl } from "~/lib/public-web-url";
+import { env } from "~/env";
 
 export default function robots(): MetadataRoute.Robots {
-  const publicWebUrl = getPublicWebUrl();
-
   return {
-    host: publicWebUrl,
+    host: env.PUBLIC_WEB_URL,
     rules: {
       allow: "/",
       userAgent: "*",
     },
-    sitemap: `${publicWebUrl}/sitemap.xml`,
+    sitemap: `${env.PUBLIC_WEB_URL}/sitemap.xml`,
   };
 }

@@ -171,6 +171,8 @@ jobs:
 
       - name: Build
         run: pnpm build
+        env:
+          PUBLIC_WEB_URL: http://localhost:3000
 
       # Browser tests run against this build, and it can be downloaded for local QA.
       # The build links packages it loads at runtime, such as shiki, from

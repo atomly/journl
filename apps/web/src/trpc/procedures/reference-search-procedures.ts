@@ -8,6 +8,12 @@ import { protectedProcedure } from "../trpc";
 
 import { truncate } from "./reference-api-helpers";
 
+/** The last result of one kind on a page of results. */
+const zSearchAfter = z.object({
+  documentId: z.uuid(),
+  updatedAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+});
+
 export const referenceSearchProcedures = {
   searchBlocks: protectedProcedure
     .input(
@@ -21,16 +27,13 @@ export const referenceSearchProcedures = {
       let after: { documentId: string; blockId: string } | undefined;
       if (input.cursor) {
         try {
-          const decoded = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as { documentId?: unknown; blockId?: unknown };
-          if (
-            typeof decoded.documentId !== "string" ||
-            typeof decoded.blockId !== "string"
-          ) {
-            throw new Error("Invalid cursor");
-          }
-          after = { blockId: decoded.blockId, documentId: decoded.documentId };
+          after = z
+            .object({ blockId: z.string(), documentId: z.string() })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",
@@ -159,37 +162,23 @@ export const referenceSearchProcedures = {
         query: input.query,
         userId: ctx.session.user.id,
       });
-      type SearchAfter = { documentId: string; updatedAt: string };
-      let pageAfter: SearchAfter | undefined;
-      let journalAfter: SearchAfter | undefined;
+      let pageAfter: z.infer<typeof zSearchAfter> | undefined;
+      let journalAfter: z.infer<typeof zSearchAfter> | undefined;
       if (input.cursor) {
         try {
-          const cursor = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as {
-            journalAfter?: unknown;
-            pageAfter?: unknown;
-            scope?: unknown;
-          };
-          const parseAfter = (value: unknown): SearchAfter | undefined => {
-            if (value === undefined) return undefined;
-            if (!value || typeof value !== "object") throw new Error();
-            const record = value as Record<string, unknown>;
-            if (
-              typeof record.documentId !== "string" ||
-              !z.uuid().safeParse(record.documentId).success ||
-              typeof record.updatedAt !== "string" ||
-              Number.isNaN(Date.parse(record.updatedAt))
-            )
-              throw new Error();
-            return {
-              documentId: record.documentId,
-              updatedAt: record.updatedAt,
-            };
-          };
-          if (cursor.scope !== cursorScope) throw new Error();
-          pageAfter = parseAfter(cursor.pageAfter);
-          journalAfter = parseAfter(cursor.journalAfter);
+          const cursor = z
+            .object({
+              journalAfter: zSearchAfter.optional(),
+              pageAfter: zSearchAfter.optional(),
+              scope: z.literal(cursorScope),
+            })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
+          pageAfter = cursor.pageAfter;
+          journalAfter = cursor.journalAfter;
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",

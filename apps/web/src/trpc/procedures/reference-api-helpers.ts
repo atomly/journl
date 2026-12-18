@@ -11,6 +11,7 @@ import { documentBlocks } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { isRecord } from "~/lib/is-record";
 import { externalPreviews } from "~/references/external-preview";
 
 import type { TRPCContext } from "../trpc";
@@ -34,22 +35,23 @@ export function truncate(text: string, max: number) {
 export function blockText(value: unknown, inCode = false): string {
   if (Array.isArray(value))
     return value.map((item) => blockText(item, inCode)).join(" ");
-  if (!value || typeof value !== "object") return "";
-  const record = value as Record<string, unknown>;
-  const code = inCode || record.type === "codeBlock";
+  if (!isRecord(value)) return "";
+  const code = inCode || value.type === "codeBlock";
   if (code) return "";
-  if (record.type === "text" && typeof record.text === "string")
-    return record.text;
+  if (value.type === "text" && typeof value.text === "string")
+    return value.text;
   if (
-    record.type === "contentReference" ||
-    record.type === "referenceCard" ||
-    record.type === "contentEmbed"
+    value.type === "contentReference" ||
+    value.type === "referenceCard" ||
+    value.type === "contentEmbed"
   ) {
-    const props = record.props as { label?: unknown } | undefined;
-    return typeof props?.label === "string" ? props.label : "";
+    const { props } = value;
+    return isRecord(props) && typeof props.label === "string"
+      ? props.label
+      : "";
   }
   return ["content", "rows", "cells", "children"]
-    .map((key) => blockText(record[key], code))
+    .map((key) => blockText(value[key], code))
     .filter(Boolean)
     .join(" ");
 }

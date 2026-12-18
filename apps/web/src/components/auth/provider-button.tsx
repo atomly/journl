@@ -44,7 +44,7 @@ export function ProviderButton({
   className,
   ...props
 }: ProviderButtonProps) {
-  const auth = useAuth();
+  const auth = useAuth<OAuthPopupAuthClient>();
   const { authClient, baseURL, localization, navigate, socialSignInMode } =
     auth;
   const { fetchOptions, resetFetchOptions } = useFetchOptions();
@@ -52,7 +52,7 @@ export function ProviderButton({
   const { mutate: signInSocial, isPending: signInSocialPending } =
     useSignInSocial(authClient, { onError: resetFetchOptions });
   const { mutate: signInPopup, isPending: signInPopupPending } =
-    useSignInOAuthPopup(authClient as OAuthPopupAuthClient, {
+    useSignInOAuthPopup(authClient, {
       onError: resetFetchOptions,
     });
 

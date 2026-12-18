@@ -79,11 +79,13 @@ export function Auth({
     );
   }
 
+  const isAuthView = (key: string): key is AuthView =>
+    Object.hasOwn(viewPaths.auth, key);
   const authView =
     view ||
-    (Object.keys(viewPaths.auth) as AuthView[]).find(
-      (key) => viewPaths.auth[key] === path,
-    );
+    Object.keys(viewPaths.auth)
+      .filter(isAuthView)
+      .find((key) => viewPaths.auth[key] === path);
 
   // When email + password auth is disabled, password-only views (signUp,
   // forgotPassword, resetPassword) have no meaning. Redirect them to signIn,

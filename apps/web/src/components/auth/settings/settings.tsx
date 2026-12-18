@@ -48,7 +48,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       .flatMap((source) => Object.entries(source ?? {}))
       .find(([, segment]) => segment === path);
 
-    return match?.[0] as SettingsView | undefined;
+    return match?.[0];
   }, [view, path, viewPaths.settings, plugins]);
 
   if (!currentView) {

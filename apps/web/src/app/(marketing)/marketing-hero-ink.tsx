@@ -83,7 +83,7 @@ function mountInk(
   const pointerSamples: PointerSample[] = [];
   const batches = Array.from(
     { length: COLOR_STEPS * OPACITY_STEPS },
-    () => [] as InkDot[],
+    (): InkDot[] => [],
   );
   let columns = 0;
   let rows = 0;

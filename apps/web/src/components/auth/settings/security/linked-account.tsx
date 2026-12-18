@@ -35,7 +35,17 @@ import {
 } from "@better-auth-ui/react";
 import type { Account } from "better-auth";
 import { Link2, Link2Off, Plug } from "lucide-react";
+import { isRecord } from "~/lib/is-record";
 import { ReauthenticationAction } from "../../reauthentication";
+
+/** Each provider names this field differently, or leaves it out. */
+function getUsername(profile: unknown) {
+  if (!isRecord(profile)) return undefined;
+
+  return [profile.login, profile.username].find(
+    (name): name is string => typeof name === "string" && name !== "",
+  );
+}
 
 export type LinkedAccountProps = {
   account?: Account;
@@ -89,13 +99,8 @@ export function LinkedAccount({
   const providerId = getProviderId(provider);
   const providerIcon = renderProviderIcon(provider);
   const providerName = getProviderName(provider);
-  const accountData = accountInfo?.data as
-    | { login?: string; username?: string }
-    | undefined;
-
   const displayName =
-    accountData?.login ||
-    accountData?.username ||
+    getUsername(accountInfo?.data) ||
     accountInfo?.user?.email ||
     accountInfo?.user?.name ||
     account?.accountId;

@@ -24,7 +24,8 @@ export function isTwoFactorRedirect(data: unknown): data is TwoFactorRedirect {
   return (
     typeof data === "object" &&
     data !== null &&
-    (data as { twoFactorRedirect?: unknown }).twoFactorRedirect === true
+    "twoFactorRedirect" in data &&
+    data.twoFactorRedirect === true
   );
 }
 

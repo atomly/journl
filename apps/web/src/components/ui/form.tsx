@@ -82,9 +82,9 @@ interface FormItemContextValue {
   id: string;
 }
 
-const FormItemContext = React.createContext<FormItemContextValue>(
-  {} as FormItemContextValue,
-);
+const FormItemContext = React.createContext<FormItemContextValue>({
+  id: "",
+});
 
 export function FormItem({ className, ...props }: React.ComponentProps<"div">) {
   const id = React.useId();

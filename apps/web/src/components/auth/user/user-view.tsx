@@ -62,7 +62,7 @@ export function UserView({
 
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
-      <UserAvatar user={resolvedUser as User | undefined} />
+      <UserAvatar user={resolvedUser} />
 
       <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium text-foreground">

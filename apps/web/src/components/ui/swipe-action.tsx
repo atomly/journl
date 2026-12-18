@@ -30,7 +30,7 @@ function setRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
   }
 
   if (ref && typeof ref === "object") {
-    (ref as React.MutableRefObject<T | null>).current = value;
+    ref.current = value;
   }
 }
 

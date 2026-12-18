@@ -1,10 +1,5 @@
 "use client";
-import type {
-  ReferenceClient,
-  ReferenceEmbedResult,
-  ReferencePreviewData,
-  ReferenceTarget,
-} from "@acme/references";
+import type { ReferenceClient, ReferenceTarget } from "@acme/references";
 import { QueryObserver, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
@@ -25,7 +20,7 @@ export function useReferenceClient(): ReferenceClient {
           }),
           staleTime: 30_000,
         });
-        const item = result.items[0] as ReferenceEmbedResult | undefined;
+        const item = result.items[0];
         if (item?.status !== "ready") return { status: "unavailable" };
         return {
           ...item,
@@ -38,7 +33,7 @@ export function useReferenceClient(): ReferenceClient {
           staleTime: 30_000,
         });
         return (
-          (items[0]?.preview as ReferencePreviewData | undefined) ?? {
+          items[0]?.preview ?? {
             status: "unavailable",
           }
         );
@@ -96,9 +91,7 @@ export function useReferenceClient(): ReferenceClient {
           result: ReturnType<typeof observer.getCurrentResult>,
         ) => {
           if (result.data) {
-            const item = result.data.items[0] as
-              | ReferenceEmbedResult
-              | undefined;
+            const item = result.data.items[0];
             listener(
               item?.status === "ready"
                 ? { ...item, nextCursor: result.data.nextCursor }

@@ -323,7 +323,10 @@ export function EditorToolbar({
         // A press on a disabled control or a gap lands here. Keep the focus in
         // the text, or a phone closes its keyboard. Portaled popups also bubble
         // here, and their inputs need the focus.
-        if (event.currentTarget.contains(event.target as Node))
+        if (
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        )
           event.preventDefault();
       }}
       onKeyDownCapture={(event) => {

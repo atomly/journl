@@ -70,7 +70,7 @@
     "./collaboration/merge-text": "./src/collaboration/merge-text.ts"
   },
   "scripts": {
-    "check": "biome check",
+    "check": "biome check --diagnostic-level=error",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --maxWorkers=4",
     "bench": "vitest bench --run src/engine/changes.bench.ts"

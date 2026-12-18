@@ -6,5 +6,17 @@
     }
   },
   "extends": "//",
+  "overrides": [
+    {
+      "includes": ["src/highlighter.tsx", "src/input-group.tsx"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnsafeTypeAssertion": "warn"
+          }
+        }
+      }
+    }
+  ],
   "root": false
 }

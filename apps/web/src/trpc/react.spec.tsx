@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { initTRPC } from "@trpc/server";
+import type { TRPCClient } from "@trpc/client";
+import { type AnyTRPCRouter, initTRPC } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -45,24 +46,21 @@ test("navigation keeps the owner's cache; account changes discard private cached
   }
 });
 
-test("queries never release a stream reader, which can deadlock WebKit pages", async () => {
-  // https://bugs.webkit.org/show_bug.cgi?id=326046
+const t = initTRPC.create({ transformer: SuperJSON });
+
+/** Run the app's tRPC client against a small router instead of the app's. */
+async function withClient<TRouter extends AnyTRPCRouter>(
+  router: TRouter,
+  run: (client: TRPCClient<TRouter>) => Promise<void>,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const t = initTRPC.create({ transformer: SuperJSON });
-  const router = t.router({
-    first: t.procedure.query(() => "one"),
-    second: t.procedure.query(() => "two"),
-  });
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     fetchRequestHandler({
+      createContext: () => ({}),
       endpoint: "/api/trpc",
       req: new Request(input, init),
       router,
     }),
-  );
-  const releaseLock = vi.spyOn(
-    ReadableStreamDefaultReader.prototype,
-    "releaseLock",
   );
   const root = createRoot(document.createElement("div"));
   let client!: ReturnType<typeof useTRPCClient>;
@@ -78,18 +76,48 @@ test("queries never release a stream reader, which can deadlock WebKit pages", a
         </TRPCReactProvider>,
       ),
     );
-    // The test router is not the app's router; call its paths untyped.
-    const untyped = client as unknown as Record<
-      string,
-      { query: () => Promise<unknown> }
-    >;
-    await expect(
-      Promise.all([untyped.first?.query(), untyped.second?.query()]),
-    ).resolves.toEqual(["one", "two"]);
-    expect(releaseLock).not.toHaveBeenCalled();
+    await run(client as unknown as TRPCClient<TRouter>);
   } finally {
     await act(() => root.unmount());
-    releaseLock.mockRestore();
     vi.unstubAllGlobals();
   }
+}
+
+test("queries never release a stream reader, which can freeze WebKit pages", async () => {
+  // https://github.com/atomly/journl/issues/594
+  const releaseLock = vi.spyOn(
+    ReadableStreamDefaultReader.prototype,
+    "releaseLock",
+  );
+  const router = t.router({
+    first: t.procedure.query(() => "one"),
+    second: t.procedure.query(() => "two"),
+  });
+  try {
+    await withClient(router, async (client) => {
+      await expect(
+        Promise.all([client.first.query(), client.second.query()]),
+      ).resolves.toEqual(["one", "two"]);
+    });
+    expect(releaseLock).not.toHaveBeenCalled();
+  } finally {
+    releaseLock.mockRestore();
+  }
+});
+
+test("a document opens without waiting for a chat that starts at the same time", async () => {
+  let finish!: (threadId: string) => void;
+  const thread = new Promise<string>((resolve) => {
+    finish = resolve;
+  });
+  const router = t.router({
+    chat: t.router({ create: t.procedure.mutation(() => thread) }),
+    journal: t.router({ open: t.procedure.mutation(() => "opened") }),
+  });
+  await withClient(router, async (client) => {
+    const chat = client.chat.create.mutate();
+    await expect(client.journal.open.mutate()).resolves.toBe("opened");
+    finish("thread");
+    await expect(chat).resolves.toBe("thread");
+  });
 });

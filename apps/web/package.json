@@ -93,7 +93,7 @@
     "superjson": "2.2.6",
     "tw-animate-css": "catalog:",
     "use-debounce": "~10.1.1",
-    "workflow": "5.2.3",
+    "workflow": "5.13.0",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -13,6 +13,9 @@ const FREE_PERIOD = 30 * DAY;
  */
 export const PAID_STATUSES = ["active", "trialing", "past_due"];
 
+/** Statuses of a subscription that its owner can still fix or cancel. */
+export const CURRENT_STATUSES = [...PAID_STATUSES, "unpaid", "paused"];
+
 export function hasPaidAccess({ status }: Pick<Subscription, "status">) {
   return PAID_STATUSES.includes(status ?? "");
 }
@@ -80,10 +83,20 @@ export function getPaidPeriodDates(
   return covers(next, date) ? next : null;
 }
 
-/** Find someone's subscription, with its plan and price, preferring one that covers the date. */
+/** Find the subscription that gives someone their paid plan, if any. */
 export function findActiveSubscription(
   db: DbInstance,
   userId: string,
+  date = new Date(),
+) {
+  return findSubscription(db, userId, PAID_STATUSES, date);
+}
+
+/** Find someone's subscription, with its plan and price, preferring one that covers the date. */
+export function findSubscription(
+  db: DbInstance,
+  userId: string,
+  statuses: string[],
   date = new Date(),
 ) {
   const at = date.toISOString();
@@ -99,7 +112,7 @@ export function findActiveSubscription(
     ],
     where: and(
       eq(Subscription.referenceId, userId),
-      inArray(Subscription.status, PAID_STATUSES),
+      inArray(Subscription.status, statuses),
     ),
     with: { plan: { with: { price: true } } },
   });

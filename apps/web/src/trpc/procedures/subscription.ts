@@ -1,4 +1,4 @@
-import { findActiveSubscription } from "@acme/db/usage";
+import { CURRENT_STATUSES, findSubscription } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { protectedProcedure } from "../trpc";
@@ -21,6 +21,7 @@ const zProPlan = z.object({
   description: z.string().nullable(),
   displayName: z.string(),
   id: z.string(),
+  interval: z.string(),
   name: z.string(),
   price: z.number(),
   quota: z.number(),
@@ -43,6 +44,13 @@ export const subscriptionRouter = {
         headers: getAuthHeaders(ctx.headers),
       });
     }),
+  /** The most recent subscription that ended, for people without a current one. */
+  getEndedSubscription: protectedProcedure.query(async ({ ctx }) => {
+    const subscription = await findSubscription(ctx.db, ctx.session.user.id, [
+      "canceled",
+    ]);
+    return subscription ?? null;
+  }),
   getProPlan: protectedProcedure.query(async ({ ctx }) => {
     const plan = await ctx.db.query.Plan.findFirst({
       where: (products, { and, ilike, eq }) =>
@@ -60,15 +68,17 @@ export const subscriptionRouter = {
       description: plan.description,
       displayName: plan.displayName,
       id: plan.id,
+      interval: plan.price.recurring.interval,
       name: plan.name,
       price: plan.price.unitAmount,
       quota: plan.quota,
     });
   }),
   getSubscription: protectedProcedure.query(async ({ ctx }) => {
-    const subscription = await findActiveSubscription(
+    const subscription = await findSubscription(
       ctx.db,
       ctx.session.user.id,
+      CURRENT_STATUSES,
     ).catch((error) => {
       console.error("[getSubscription] Error:", error);
       return null;

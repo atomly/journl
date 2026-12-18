@@ -4,10 +4,9 @@ Journl is an open-source app for keeping a daily journal and organizing notes.
 Use pages to collect related ideas, then ask the AI assistant to find connections
 across your writing.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/marketing/library-dark.webp">
-  <img src="apps/web/public/marketing/library-light.webp" alt="Journl’s All pages view showing a library of sample notes" width="960">
-</picture>
+<a href="https://journl-snowy.vercel.app/">
+  <img src="docs/images/website-preview.png" alt="Journl homepage showing A notebook for everyday life and a preview of the workspace" width="960">
+</a>
 
 ## Run locally
 

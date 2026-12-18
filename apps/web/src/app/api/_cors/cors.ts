@@ -1,12 +1,10 @@
-import { urlEnv } from "~/env.server";
+import { env } from "~/env";
 
 /**
  * Set the CORS headers for this environment.
  */
 export function setCorsHeaders(res: Response) {
-  if (urlEnv.CORS_ORIGIN) {
-    res.headers.set("Access-Control-Allow-Origin", urlEnv.CORS_ORIGIN);
-  }
+  res.headers.set("Access-Control-Allow-Origin", env.CORS_ORIGIN);
 
   // Only allow the methods this endpoint uses.
   res.headers.set("Access-Control-Allow-Methods", "OPTIONS, GET, POST");

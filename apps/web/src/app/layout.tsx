@@ -4,7 +4,6 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { EditorWritesProvider } from "~/components/editor/editor-writes";
 import { env } from "~/env";
-import { urlEnv } from "~/env.server";
 
 import "~/app/styles.css";
 
@@ -19,13 +18,13 @@ export const metadata: Metadata = {
   applicationName: "Journl",
   description:
     "Keep a journal, organize pages in folders, and ask questions about your notes.",
-  metadataBase: new URL(urlEnv.SITE_URL),
+  metadataBase: new URL(env.PUBLIC_WEB_URL),
   openGraph: {
     description:
       "Keep a journal, organize pages in folders, and ask questions about your notes.",
     siteName: "Journl",
     title: "Journl · Notes and journal",
-    url: urlEnv.SITE_URL,
+    url: env.PUBLIC_WEB_URL,
   },
   title: "Journl · Notes and journal",
   twitter: {

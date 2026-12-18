@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { withoutAuth } from "~/app/_guards/page-guards";
 import { Brand } from "~/components/brand";
-import { urlEnv } from "~/env.server";
+import { env } from "~/env";
 import { MarketingHeroInk } from "./marketing-hero-ink";
 import { MarketingThemeToggle } from "./marketing-theme-toggle";
 
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     "project notes",
     "recipes and references",
   ],
-  metadataBase: new URL(urlEnv.SITE_URL),
+  metadataBase: new URL(env.PUBLIC_WEB_URL),
   openGraph: {
     description,
     images: [
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     siteName: "Journl",
     title,
     type: "website",
-    url: urlEnv.SITE_URL,
+    url: env.PUBLIC_WEB_URL,
   },
   robots: {
     follow: true,

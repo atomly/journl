@@ -12,7 +12,6 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "../../env";
-import { urlEnv } from "../../env.server";
 import { markExploreDirty } from "../../explore/refresh";
 import {
   extractReferenceOccurrences,
@@ -116,7 +115,6 @@ export async function rebuildReferenceProjection(
       block,
       occurrences: extractReferenceOccurrences(parsedData.data, {
         baseUrl: env.PUBLIC_WEB_URL,
-        trustedOrigins: urlEnv.REFERENCE_ORIGINS,
       }),
     };
   });

@@ -6,7 +6,7 @@ import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { useState } from "react";
 import SuperJSON from "superjson";
-import { env, getServerApiOrigin } from "~/env";
+import { env } from "~/env";
 import type { ApiRouter } from "~/trpc";
 import { createQueryClient } from "./query-client";
 
@@ -56,7 +56,7 @@ export function TRPCReactProvider(props: {
             return headers;
           },
           transformer: SuperJSON,
-          url: `${typeof window === "undefined" ? getServerApiOrigin() : window.location.origin}/api/trpc`,
+          url: `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`,
         }),
       ],
     }),

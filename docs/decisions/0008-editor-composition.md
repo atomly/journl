@@ -1,6 +1,6 @@
 # 0008 · Let consumers assemble BetterEditor
 
-Accepted · 2026-11-05 · Retrospective
+Superseded by [0018](0018-better-editor-definitions.md) · 2026-11-05 · Retrospective
 
 ## Context
 

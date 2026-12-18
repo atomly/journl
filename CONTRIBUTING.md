@@ -77,18 +77,46 @@ own.
 
 ## Documentation
 
-- When behavior or conventions change, update the docs and agent instructions
-  that describe them in the same pull request.
-- Keep durable guidance in AGENTS.md, API examples in package READMEs, and
-  explanations of why in the code or pull request. Don't commit work logs,
-  status reports or one-off plans.
-- Don't document details that go stale quickly, such as counts, dates, single
-  test commands or lists of files.
-- Link to files, folders or packages, not to line numbers. Line links break
-  as soon as the code moves.
-- Keep notes about temporary workarounds, such as "until a dependency
-  releases a fix", in a code comment next to the workaround. Don't put them in
-  READMEs, where nobody removes them when the workaround goes.
+Update the relevant docs in the same pull request as the change. Use the
+[documentation index](docs/README.md) to find the existing home for a topic.
+Link to that page when another guide needs it.
+
+- Keep setup, commands and navigation in the root README. Put package APIs and
+  examples in the package README and durable project rules in [AGENTS.md](AGENTS.md).
+- Keep local rationale and temporary workarounds beside the code. Leave review
+  notes, validation results and one-off plans in issues or pull requests.
+- Keep a reference guide under `docs/<topic>/` when readers need material beyond
+  an API or decision, such as compatibility fixtures or an approved design.
+  Link it from the index. Preserve versioned handoff files and checksums together.
+- Link to files or directories without line numbers. Check links and examples
+  against the checkout. Remove obsolete instructions and their incoming links.
+
+### Architecture decision records
+
+Write an ADR when a choice changes a lasting constraint, such as who owns
+stored data, how packages interact, or what happens when a write fails.
+Routine fixes and dependency bumps usually need only the PR explanation.
+
+Discuss proposals in an issue or PR. Include the record with the change that
+adopts the decision. Use the next unused four-digit number and a short name
+under `docs/decisions/`. Follow the [document contract example](docs/decisions/0005-document-contract.md)
+and add a row to the [decision index](docs/decisions/README.md).
+
+Start with the number and a title that states the choice. Give the status
+(`Accepted`) and adoption date (`YYYY-MM-DD`). For a retrospective, label it
+`Retrospective` and use the merge date that established the choice. Use these
+sections in order.
+
+1. **Context** describes the problem, constraints and relevant prior approach.
+2. **Decision** says what changed and why. Include alternatives when the
+   discussion supports them. Flag uncertainty about historical intent.
+3. **Consequences** explains the benefit, cost and remaining failure modes.
+4. **Evidence** links to the PR or commit and relevant code or tests.
+
+Correct factual errors and broken links in place. When the choice changes,
+write a new ADR, link back to the old one and mark the old record and its
+index row `Superseded by` with a link to the replacement. Keep the original
+reasoning and number. See [the former save queue](docs/decisions/0006-save-queue.md).
 
 ## Agent contributions
 

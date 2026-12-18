@@ -1,6 +1,17 @@
 # Approved Journl design handoff
 
-The approved design uses the **Shifted right** Gather logo. This handoff records the design reference and does not authorize production changes.
+The approved **Shifted right** Gather design comes from
+[PR #449](https://github.com/atomly/journl/pull/449). The screenshots and
+access gaps describe the handoff at that point. The
+[workspace redesign](https://github.com/atomly/journl/pull/499) and
+[icon update](https://github.com/atomly/journl/pull/527) followed.
+
+The local behavior and implementation guides include later changes to saving
+and code organization. In the [review manifest](review-assets.json), `sha256`
+checks the local file. Where the guide differs from its archived source,
+`sourceSha256` preserves the original checksum. Use the archive for the
+exact handoff and the [decision records](../decisions/README.md) for the
+reasons behind later changes.
 
 ## Complete source of truth
 
@@ -31,16 +42,13 @@ Start with `approved-handoff-v2/README.md` and `approval.json`. Open `applicatio
 - [Application coverage gaps at handoff](current-access-gaps.md).
 - [Light Library](screenshots/library-light.png), [dark Library](screenshots/library-dark.png), [desktop marketing](screenshots/marketing-light.png), and [mobile marketing](screenshots/marketing-mobile.png): exact canonical files copied from the complete archive, not recreations.
 
-## Implementation agent brief
+## Using the reference
 
-Use the complete checksum-verified handoff. Read the repository's current AGENTS.md and README.md before implementation and inspect the current application source; the design audit is historical. Implement in reviewable slices, starting with shared foundations and the application shell. Preserve capabilities, stored content/identities, draft/history, selection, accessibility, read-only enforcement and gesture cancellation. Keep BetterEditor independent of Journl-specific styling, persistence and behavior. Keep reusable primitives in @acme/ui and app composition in Journl.
+Compare the same state, content, theme and viewport. The screenshots here
+are a subset. Use the full archive for other states and the approved logo
+files for brand work. Product ideas in the handoff describe possible future
+work. Check the scope of the current change before implementing them.
 
-Use the approved screenshots directly for visual comparisons with matching state/content and viewport. Preserve the floating, collapsible/resizable navigation and assistant surfaces, route-specific headers, pastel accents, blue glass surfaces, sans-serif typography and exact logo. Marketing describes organization and useful knowledge, not writing as the primary goal. Future connectors, public/invited pages, schedules and reminders describe product direction; they are not authorization to add features in this implementation.
-
-Resolve routine implementation choices independently. Escalate a decision that would remove a core capability or change data/privacy policy. Do not treat source inspection as browser acceptance. Run the repository's relevant checks and report actual failures/skips. Publishing or deploying requires separate authorization.
-
-## Verification and limits
-
-The design package passed integrity checks for all 1,830 images, 52 review pages at desktop and mobile widths, 3,918 embedded image instances, 3,203 local links and 27 design interaction checks. The brand integration preserves control geometry and identity. Verification records distinguish branding changes, minor raster rounding and text rasterization differences; they do not claim byte-identical non-brand pixels.
-
-These are authored design checks, not production-app acceptance. The historical current-app ledger remains 43 captured, 337 inspected, 38 inaccessible and four not applicable. Chromium/emulated-touch checks do not certify Safari/Firefox, physical keyboard/IME, screen readers or complete WCAG conformance. Known gaps must remain visible during implementation.
+The archive records checks of the design package. Those checks cannot establish
+browser, device or accessibility support in the running app. Follow the
+[current validation guidance](../../CONTRIBUTING.md#validation) for changes.

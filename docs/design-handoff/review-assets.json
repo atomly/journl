@@ -8,7 +8,8 @@
     },
     {
       "file": "behavior-and-menus.md",
-      "sha256": "573ba214b4ad2b13ec308b8d76305a25fefff24c2c6b33ec7649f60c3ad38a78",
+      "sha256": "17982ba4641632a1f302750fe356145d55b0416f5fadbb7d225e0d46cc3e08f8",
+      "sourceSha256": "573ba214b4ad2b13ec308b8d76305a25fefff24c2c6b33ec7649f60c3ad38a78",
       "source": "application/specs/behavior-and-menus.md"
     },
     {
@@ -168,7 +169,8 @@
     },
     {
       "file": "responsive-and-implementation.md",
-      "sha256": "75bbe1066e4dda0d74987d1217853b839cc16cdea947cd2def6adf4eabe54964",
+      "sha256": "6c32819fe1b686d1a7ea71c6f425490883ca9cc72ac28ac11a6000d84e6e4872",
+      "sourceSha256": "75bbe1066e4dda0d74987d1217853b839cc16cdea947cd2def6adf4eabe54964",
       "source": "application/specs/responsive-and-implementation.md"
     },
     {

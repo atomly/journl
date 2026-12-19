@@ -226,3 +226,53 @@ test("commit retry retains missed edits and clears the consumer error", async ()
     container.remove();
   }
 });
+
+import { createCollaborativeDocument } from "../engine/collaboration";
+import { handbook } from "../testing/handbook";
+
+test("changing the shared source requires a reset and unmount leaves ownership with the session", async () => {
+  const first = createCollaborativeDocument({
+    blocks: [{ content: "draft", id: "p", type: "paragraph" }],
+    definition: handbook,
+  });
+  const second = createCollaborativeDocument({
+    blocks: [{ content: "other", id: "q", type: "paragraph" }],
+    definition: handbook,
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  let current: ReturnType<typeof useBetterEditor> | undefined;
+  function View({
+    shared,
+    resetKey = 0,
+  }: {
+    shared: typeof first;
+    resetKey?: number;
+  }) {
+    current = useBetterEditor({ resetKey, shared });
+    return <div ref={current.host} />;
+  }
+  try {
+    await act(async () => root.render(<View shared={first} />));
+    const mounted = current?.editor;
+    expect(mounted?.state.doc.textContent).toBe("draft");
+    await act(async () => root.render(<View shared={second} />));
+    expect(current?.configurationError).toBeInstanceOf(Error);
+    expect(current?.editor).toBe(mounted);
+    await act(async () => root.render(<View shared={second} resetKey={1} />));
+    expect(current?.editor?.state.doc.textContent).toBe("other");
+    await act(async () => root.unmount());
+    expect(
+      second.edit([
+        {
+          data: { content: "after unmount", type: "paragraph" },
+          id: "q",
+          type: "update",
+        },
+      ]),
+    ).toBeDefined();
+  } finally {
+    first.destroy();
+    second.destroy();
+  }
+});

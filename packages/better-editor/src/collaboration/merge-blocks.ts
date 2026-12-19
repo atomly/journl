@@ -2,10 +2,9 @@ import {
   type BlockData,
   type DocumentBlock,
   documentRows,
-  type InlineContent,
   parseBlock,
-  type TableContent,
 } from "@acme/document";
+import type { InlineContent, TableContent } from "../spec/reader";
 import {
   addedInline,
   endsWithInline,

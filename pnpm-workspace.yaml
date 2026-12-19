@@ -213,10 +213,6 @@ overrides:
   '@tiptap/react': 3.31.4
   '@tiptap/extension-bubble-menu': 3.31.4
   '@tiptap/extension-floating-menu': 3.31.4
-  # Security fixes for packages that pin a vulnerable version.
-  # Remove one when its parent updates: "pnpm why <package>".
-  '@esbuild-kit/core-utils>esbuild': ^0.25.12
-  '@vercel/cli-config>zod': ^4.6.6
 peerDependencyRules:
   allowedVersions:
     zod: ^3.23.8 || ^4.0.0

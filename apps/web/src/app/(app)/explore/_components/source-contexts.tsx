@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
 import { ExploreError, PageButtons } from "./explore-overview";
-import { useExploreState } from "./explore-state";
+import { type ListPage, useExploreState } from "./explore-state";
 
 export function SourceContexts({
   clusterId,
@@ -17,10 +17,13 @@ export function SourceContexts({
   targetKey: string;
 }) {
   const trpc = useTRPC();
-  const [view, setView] = useExploreState(`source:${clusterId}:${targetKey}`, {
-    cursor: undefined as string | undefined,
-    history: [] as (string | undefined)[],
-  });
+  const [view, setView] = useExploreState<ListPage>(
+    `source:${clusterId}:${targetKey}`,
+    {
+      cursor: undefined,
+      history: [],
+    },
+  );
   const query = useQuery(
     trpc.explore.listSourceContexts.queryOptions({
       clusterId,

@@ -24,7 +24,7 @@ export class AppEventBuffer<T extends AppEventPayload = AppEventPayload> {
    * Note: this only operates on buffer storage. It does not notify
    * listeners. Use AppEventEmitter.drain() when you need fan-out delivery.
    */
-  flush<E extends AppEvent<T>>(eventType: string, id: string): E | null {
+  flush(eventType: string, id: string): AppEvent<T> | null {
     const events = this.buffer.get(eventType);
     if (!events) return null;
 
@@ -34,7 +34,7 @@ export class AppEventBuffer<T extends AppEventPayload = AppEventPayload> {
       if (events.size === 0) {
         this.buffer.delete(eventType);
       }
-      return event as E;
+      return event;
     }
     return null;
   }

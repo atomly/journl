@@ -1,9 +1,9 @@
-type UnknownRecord = Record<string, unknown>;
+import { isRecord } from "~/lib/is-record";
 
 export type ErrorEnvelope = {
   code: string | null;
   message: string | null;
-  payload: UnknownRecord | null;
+  payload: Record<string, unknown> | null;
 };
 
 export function parseErrorEnvelope(input: unknown): ErrorEnvelope {
@@ -19,14 +19,16 @@ export function parseErrorEnvelope(input: unknown): ErrorEnvelope {
   };
 }
 
-function extractPayload(input: unknown, depth = 0): UnknownRecord | null {
+function extractPayload(
+  input: unknown,
+  depth = 0,
+): Record<string, unknown> | null {
   if (!input || depth > 3) {
     return null;
   }
 
-  const record = asRecord(input);
-  if (record) {
-    return record;
+  if (isRecord(input)) {
+    return input;
   }
 
   if (typeof input === "string") {
@@ -42,10 +44,10 @@ function extractPayload(input: unknown, depth = 0): UnknownRecord | null {
   return null;
 }
 
-function parseJsonRecord(value: string): UnknownRecord | null {
+function parseJsonRecord(value: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(value);
-    return asRecord(parsed);
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -61,12 +63,6 @@ function readInputMessage(input: unknown): string | null {
   }
 
   return null;
-}
-
-function asRecord(value: unknown): UnknownRecord | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as UnknownRecord)
-    : null;
 }
 
 function asString(value: unknown): string | null {

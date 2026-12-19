@@ -30,7 +30,7 @@ export async function listClusters(
     return {
       ...metadata(context),
       items: [],
-      nextCursor: undefined as string | undefined,
+      nextCursor: undefined,
       total: 0,
     };
   const name = sql<string>`coalesce(${ExploreCluster.manual_name}, ${ExploreClusterSnapshot.generated_name})`;

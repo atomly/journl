@@ -44,15 +44,13 @@ export const referenceBacklinksProcedures = {
       let after: string | undefined;
       if (input.cursor) {
         try {
-          const cursor = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as { after?: unknown; scope?: unknown };
-          if (
-            cursor.scope !== cursorScope ||
-            typeof cursor.after !== "string" ||
-            !z.uuid().safeParse(cursor.after).success
-          )
-            throw new Error("Cursor scope mismatch");
+          const cursor = z
+            .object({ after: z.uuid(), scope: z.literal(cursorScope) })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
           after = cursor.after;
         } catch {
           throw new TRPCError({

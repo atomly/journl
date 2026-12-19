@@ -12,30 +12,24 @@ const zStripeEvent = z
   })
   .loose();
 
-type StripeWorkflowEvent = Stripe.Event & z.infer<typeof zStripeEvent>;
-
 export async function enqueueStripeEvent(event: Stripe.Event) {
-  const payload = zStripeEvent.parse(event) as StripeWorkflowEvent;
+  zStripeEvent.parse(event);
 
-  await start(processStripeEvent, [payload]);
+  await start(processStripeEvent, [event]);
 }
 
-export async function processStripeEvent(
-  event: StripeWorkflowEvent,
-): Promise<void> {
+export async function processStripeEvent(event: Stripe.Event): Promise<void> {
   "use workflow";
 
-  const payload = await validateStripeEvent(event);
-  await processStripeEventStep(payload);
+  await validateStripeEvent(event);
+  await processStripeEventStep(event);
 }
 
-async function validateStripeEvent(
-  event: StripeWorkflowEvent,
-): Promise<StripeWorkflowEvent> {
+async function validateStripeEvent(event: Stripe.Event): Promise<void> {
   "use step";
 
   try {
-    return zStripeEvent.parse(event) as StripeWorkflowEvent;
+    zStripeEvent.parse(event);
   } catch (error) {
     throw new FatalError(
       error instanceof Error
@@ -45,9 +39,7 @@ async function validateStripeEvent(
   }
 }
 
-async function processStripeEventStep(
-  event: StripeWorkflowEvent,
-): Promise<void> {
+async function processStripeEventStep(event: Stripe.Event): Promise<void> {
   "use step";
 
   await handleStripeWebhookEvent(event);

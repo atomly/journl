@@ -1,4 +1,5 @@
 import type { InlineContent, TableContent } from "@acme/document";
+import { required } from "../engine/required";
 
 /**
  * Letter-by-letter merging of text that two people changed at the same time,
@@ -19,7 +20,7 @@ import type { InlineContent, TableContent } from "@acme/document";
 type Format = { styles: Record<string, unknown>; href?: string };
 
 /** One letter, or one reference, which is never split. */
-type Atom = { key: string; format: Format; reference?: unknown };
+type Atom = { key: string; format: Format; reference?: Inline };
 
 type Inline = Exclude<InlineContent, string>[number];
 
@@ -61,7 +62,7 @@ function contentOf(atoms: readonly Atom[]): InlineContent {
   const parts: Inline[] = [];
   for (const atom of atoms) {
     if (atom.reference) {
-      parts.push(atom.reference as Inline);
+      parts.push(atom.reference);
       continue;
     }
     const { href, styles } = atom.format;
@@ -131,12 +132,15 @@ function changes(base: readonly Atom[], next: readonly Atom[]): Changes {
   let atNext = start;
   for (const [i, j] of [...pairs, [endBase, endNext] as const]) {
     // Everything between two matches was deleted from base or added in next.
-    (added[i] as Atom[]).push(...next.slice(atNext, j));
+    required(added[i]).push(...next.slice(atNext, j));
     if (i < endBase) kept[i] = next[j];
     atNext = j + 1;
   }
   return { added, kept };
 }
+
+/** A position in the base and the matching position in the next version. */
+type Pair = [number, number];
 
 /**
  * Pairs of matching positions in the changed middle, in order. Short matches
@@ -150,32 +154,27 @@ function matching(
   toBase: number,
   fromNext: number,
   toNext: number,
-): (readonly [number, number])[] {
+): Pair[] {
   const n = toBase - fromBase;
   const m = toNext - fromNext;
   if (!n || !m || n * m > MAX_COMPARISONS) return [];
-  // Longest common subsequence, filled from the end.
-  const table = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  // Longest common subsequence, filled from the end. One row after another.
+  const width = m + 1;
+  const table = new Uint32Array((n + 1) * width);
+  const longest = (i: number, j: number) => table[i * width + j] ?? 0;
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--)
-      (table[i] as Uint32Array)[j] =
+      table[i * width + j] =
         base[fromBase + i]?.key === next[fromNext + j]?.key
-          ? ((table[i + 1] as Uint32Array)[j + 1] as number) + 1
-          : Math.max(
-              (table[i + 1] as Uint32Array)[j] as number,
-              (table[i] as Uint32Array)[j + 1] as number,
-            );
-  const pairs: [number, number][] = [];
+          ? longest(i + 1, j + 1) + 1
+          : Math.max(longest(i + 1, j), longest(i, j + 1));
+  const pairs: Pair[] = [];
   for (let i = 0, j = 0; i < n && j < m; ) {
     if (base[fromBase + i]?.key === next[fromNext + j]?.key) {
       pairs.push([fromBase + i, fromNext + j]);
       i++;
       j++;
-    } else if (
-      ((table[i + 1] as Uint32Array)[j] as number) >=
-      ((table[i] as Uint32Array)[j + 1] as number)
-    )
-      i++;
+    } else if (longest(i + 1, j) >= longest(i, j + 1)) i++;
     else j++;
   }
   return withoutShortMatches(pairs, fromBase, toBase, fromNext, toNext);
@@ -186,7 +185,7 @@ function matching(
  * them, as diff-match-patch's semantic cleanup does.
  */
 function withoutShortMatches(
-  pairs: [number, number][],
+  pairs: Pair[],
   fromBase: number,
   toBase: number,
   fromNext: number,
@@ -195,7 +194,7 @@ function withoutShortMatches(
   let current = pairs;
   for (let changed = true; changed; ) {
     changed = false;
-    const runs: [number, number][][] = [];
+    const runs: [Pair, ...Pair[]][] = [];
     for (const pair of current) {
       const run = runs.at(-1);
       const last = run?.at(-1);
@@ -203,10 +202,10 @@ function withoutShortMatches(
         run.push(pair);
       else runs.push([pair]);
     }
-    const kept: [number, number][][] = [];
+    const kept: Pair[][] = [];
     runs.forEach((run, index) => {
-      const first = run[0] as [number, number];
-      const last = run.at(-1) as [number, number];
+      const first = run[0];
+      const last = run.at(-1) ?? first;
       const before = kept.at(-1)?.at(-1) ?? [fromBase - 1, fromNext - 1];
       const after = runs[index + 1]?.[0] ?? [toBase, toNext];
       const changeBefore = Math.max(
@@ -310,15 +309,28 @@ export function joinInline(
 type Row = TableContent["rows"][number];
 type Cell = Row["cells"][number];
 
-const cellText = (cell: Cell) =>
-  typeof cell === "object" && !Array.isArray(cell) && "type" in cell
-    ? cell.content
-    : (cell as InlineContent);
+type PlainCell = InlineContent;
+type RichCell = Exclude<Cell, PlainCell>;
 
-function withCellText(cell: Cell, content: InlineContent): Cell {
-  return typeof cell === "object" && !Array.isArray(cell) && "type" in cell
-    ? { ...cell, content }
-    : content;
+const isPlain = (cell: Cell): cell is PlainCell =>
+  typeof cell === "string" || Array.isArray(cell);
+
+const isRich = (cell: Cell): cell is RichCell => !isPlain(cell);
+
+const cellText = (cell: Cell) => (isPlain(cell) ? cell : cell.content);
+
+const withCellText = (cell: Cell, content: InlineContent): Cell =>
+  isPlain(cell) ? content : { ...cell, content };
+
+/**
+ * Cells of one row, which must all be stored the same way.
+ *
+ * @throws If plain and rich cells are mixed. Documents cannot store that.
+ */
+function cellsOfRow(cells: Cell[]): Row["cells"] {
+  if (cells.every(isPlain)) return cells;
+  if (cells.every(isRich)) return cells;
+  throw new Error("A table row mixes plain and rich cells.");
 }
 
 const sameJson = (a: unknown, b: unknown) =>
@@ -331,6 +343,7 @@ const shapeOf = (table: TableContent) =>
  * Merge two changed versions of a table cell by cell.
  *
  * @returns Undefined if both sides changed the rows or columns.
+ * @throws If the merged table cannot be stored.
  */
 export function mergeTable(
   base: TableContent,
@@ -377,7 +390,7 @@ export function mergeTable(
     ),
     headerCols: pick(base.headerCols, saved.headerCols, incoming.headerCols),
     headerRows: pick(base.headerRows, saved.headerRows, incoming.headerRows),
-    rows: rows as TableContent["rows"],
+    rows: rows.map((row) => ({ ...row, cells: cellsOfRow(row.cells) })),
   };
 }
 

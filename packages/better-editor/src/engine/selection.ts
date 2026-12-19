@@ -6,6 +6,7 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
+import { blockId } from "./block-id";
 import { blockAt } from "./identity";
 
 /** Native bookmark resolution validates the gap and rejects unsupported positions. */
@@ -47,7 +48,7 @@ export function restoreBlockSelection(before: EditorState, tr: Transaction) {
     for (let depth = $pos.depth; depth > 0; depth--)
       if ($pos.node(depth).type.name === "betterEditorBlock")
         return {
-          id: $pos.node(depth).attrs.id as string,
+          id: blockId($pos.node(depth)),
           offset: pos - $pos.before(depth),
         };
     return null;

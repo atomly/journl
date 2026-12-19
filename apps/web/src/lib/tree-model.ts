@@ -1,4 +1,5 @@
 import type { Folder, Page } from "@acme/db/schema";
+import { isRecord } from "./is-record";
 
 const ROOT_PARENT_KEY = "root";
 export type TreeFolder = Folder & {
@@ -42,6 +43,19 @@ export type TreeDragData = {
   label: string;
   parentNodeId: string | null;
 };
+
+/** Whether a dragged item carries tree data, which dnd-kit does not type. */
+export function isTreeDragData(data: unknown): data is TreeDragData {
+  return (
+    isRecord(data) &&
+    typeof data.edgeId === "string" &&
+    typeof data.label === "string" &&
+    (data.parentNodeId === null || typeof data.parentNodeId === "string") &&
+    isRecord(data.item) &&
+    (data.item.kind === "folder" || data.item.kind === "page") &&
+    typeof data.item.nodeId === "string"
+  );
+}
 
 export type DropTarget =
   | {

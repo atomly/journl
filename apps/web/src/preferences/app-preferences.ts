@@ -1,3 +1,5 @@
+import { isRecord } from "~/lib/is-record";
+
 export const APP_PREFERENCES_COOKIE_NAME = "journl:preferences";
 export const APP_PREFERENCES_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -29,13 +31,8 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   journalTimelineView: "entries",
 };
 
-const JOURNAL_TIMELINE_VIEWS = new Set<JournalTimelineView>([
-  "timeline",
-  "entries",
-]);
-
 function normalizeSidebarWidth(
-  value: number | string | null | undefined,
+  value: unknown,
   min: number,
   max: number,
   fallback: number,
@@ -54,8 +51,9 @@ function normalizeSidebarWidth(
   return Math.min(max, Math.max(min, resolved));
 }
 
+/** Replace each missing or invalid preference with its default. */
 export function normalizeAppPreferences(
-  input?: Partial<AppPreferences> | null,
+  input?: { [Name in keyof AppPreferences]?: unknown } | null,
 ): AppPreferences {
   const journalTimelineView = input?.journalTimelineView;
   const appSidebarOpen = input?.appSidebarOpen;
@@ -83,7 +81,7 @@ export function normalizeAppPreferences(
       DEFAULT_APP_PREFERENCES.chatSidebarWidthRem,
     ),
     journalTimelineView:
-      journalTimelineView && JOURNAL_TIMELINE_VIEWS.has(journalTimelineView)
+      journalTimelineView === "timeline" || journalTimelineView === "entries"
         ? journalTimelineView
         : DEFAULT_APP_PREFERENCES.journalTimelineView,
   };
@@ -96,8 +94,8 @@ export function parseAppPreferences(value?: string | null): AppPreferences {
 
   try {
     const decoded = decodeURIComponent(value);
-    const parsed = JSON.parse(decoded) as Partial<AppPreferences>;
-    return normalizeAppPreferences(parsed);
+    const parsed: unknown = JSON.parse(decoded);
+    return normalizeAppPreferences(isRecord(parsed) ? parsed : null);
   } catch {
     return DEFAULT_APP_PREFERENCES;
   }

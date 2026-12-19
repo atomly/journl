@@ -13,6 +13,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "../../env";
 import { markExploreDirty } from "../../explore/refresh";
+import { isRecord } from "../../lib/is-record";
 import {
   extractReferenceOccurrences,
   getTargetKey,
@@ -45,22 +46,21 @@ function invalidContent() {
 
 function authoredText(value: unknown): string {
   if (Array.isArray(value)) return value.map(authoredText).join(" ");
-  if (!value || typeof value !== "object") return "";
-  const record = value as Record<string, unknown>;
-  if (record.type === "codeBlock") return "";
+  if (!isRecord(value)) return "";
+  if (value.type === "codeBlock") return "";
   if (
-    record.type === "contentReference" ||
-    record.type === "referenceCard" ||
-    record.type === "contentEmbed"
+    value.type === "contentReference" ||
+    value.type === "referenceCard" ||
+    value.type === "contentEmbed"
   ) {
-    const props = zReferenceProps.safeParse(record.props);
+    const props = zReferenceProps.safeParse(value.props);
     return props.success ? props.data.label : "";
   }
-  if (record.type === "text" && typeof record.text === "string") {
-    return record.text;
+  if (value.type === "text" && typeof value.text === "string") {
+    return value.text;
   }
   return ["content", "rows", "cells"]
-    .map((key) => authoredText(record[key]))
+    .map((key) => authoredText(value[key]))
     .filter(Boolean)
     .join(" ");
 }
@@ -327,19 +327,18 @@ function countMalformedReferenceProps(value: unknown): number {
       0,
     );
   }
-  if (!value || typeof value !== "object") return 0;
-  const record = value as Record<string, unknown>;
-  if (record.type === "codeBlock") return 0;
+  if (!isRecord(value)) return 0;
+  if (value.type === "codeBlock") return 0;
   const customType =
-    record.type === "contentReference" ||
-    record.type === "referenceCard" ||
-    record.type === "contentEmbed";
+    value.type === "contentReference" ||
+    value.type === "referenceCard" ||
+    value.type === "contentEmbed";
   const invalidCustom =
-    customType && !zReferenceProps.safeParse(record.props).success ? 1 : 0;
+    customType && !zReferenceProps.safeParse(value.props).success ? 1 : 0;
   return (
     invalidCustom +
     ["content", "rows", "cells"].reduce(
-      (count, key) => count + countMalformedReferenceProps(record[key]),
+      (count, key) => count + countMalformedReferenceProps(value[key]),
       0,
     )
   );
@@ -350,25 +349,21 @@ function validateReferenceProps(value: unknown) {
     for (const item of value) validateReferenceProps(item);
     return;
   }
-  if (!value || typeof value !== "object") return;
-  const record = value as Record<string, unknown>;
+  if (!isRecord(value)) return;
   if (
-    record.type === "contentReference" ||
-    record.type === "referenceCard" ||
-    record.type === "contentEmbed"
+    value.type === "contentReference" ||
+    value.type === "referenceCard" ||
+    value.type === "contentEmbed"
   ) {
-    const props = zReferenceProps.safeParse(record.props);
+    const props = zReferenceProps.safeParse(value.props);
     if (!props.success) throw invalidContent();
-    if (
-      record.type === "contentEmbed" &&
-      props.data.targetKind !== "document"
-    ) {
+    if (value.type === "contentEmbed" && props.data.targetKind !== "document") {
       throw invalidContent();
     }
   }
-  if (record.type === "codeBlock") return;
+  if (value.type === "codeBlock") return;
   for (const key of ["content", "rows", "cells"]) {
-    if (key in record) validateReferenceProps(record[key]);
+    if (key in value) validateReferenceProps(value[key]);
   }
 }
 

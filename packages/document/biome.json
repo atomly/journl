@@ -1,17 +1,5 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
   "extends": "//",
-  "overrides": [
-    {
-      "includes": ["src/table.ts"],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noUnsafeTypeAssertion": "warn"
-          }
-        }
-      }
-    }
-  ],
   "root": false
 }

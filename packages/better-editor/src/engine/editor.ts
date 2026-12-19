@@ -72,7 +72,20 @@ export function createDocumentEditor<const D extends DocumentDefinition>(
   options: DefinedEditorOptions<D>,
 ): Editor;
 export function createDocumentEditor(options: DocumentEditorOptions): Editor;
-export function createDocumentEditor({
+export function createDocumentEditor(options: MountOptions): Editor {
+  return mountDocumentEditor(options);
+}
+
+export type MountOptions = Omit<
+  DocumentEditorOptions,
+  "resolveUrl" | "initialBlocks" | "onCommit"
+> & {
+  definition?: DocumentDefinition;
+  resolveUrl?: ReferenceResolver;
+  initialBlocks: readonly unknown[] | undefined;
+  onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
+};
+export function mountDocumentEditor({
   definition,
   element,
   initialBlocks,
@@ -87,12 +100,7 @@ export function createDocumentEditor({
   normalizeReferenceUrl,
   slashItems = [],
   referenceBehavior = false,
-}: Omit<DocumentEditorOptions, "resolveUrl" | "initialBlocks" | "onCommit"> & {
-  definition?: DocumentDefinition;
-  resolveUrl?: ReferenceResolver;
-  initialBlocks: readonly unknown[] | undefined;
-  onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
-}) {
+}: MountOptions) {
   const blocks = initialBlocks?.length
     ? initialBlocks
     : [firstBlock(definition, createEditorId())];

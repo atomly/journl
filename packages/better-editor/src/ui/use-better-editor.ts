@@ -2,11 +2,14 @@
 
 import type { AnyExtension, Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
+import type { CollaborativeDocument } from "../engine/collaboration";
 import {
-  createDocumentEditor,
   type DocumentEditorOptions,
+  type MountOptions,
+  mountDocumentEditor,
   retryEditorCommit,
 } from "../engine/editor";
+import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 
 export type UseBetterEditorOptions = Omit<
   DocumentEditorOptions,
@@ -25,13 +28,49 @@ const unresolved: DocumentEditorOptions["resolveUrl"] = async () => ({
   items: [],
 });
 
-export function useBetterEditor({
+type Source<D extends DocumentDefinition> =
+  | {
+      shared: CollaborativeDocument<D>;
+      definition?: never;
+      initialBlocks?: never;
+      onCommit?: never;
+    }
+  | {
+      definition: D;
+      initialBlocks: readonly BlockOf<NoInfer<D>>[];
+      shared?: never;
+      onCommit?: (blocks: BlockOf<D>[], operations: OperationOf<D>[]) => void;
+    };
+type Options<D extends DocumentDefinition> = Omit<
+  UseBetterEditorOptions,
+  "initialBlocks" | "onCommit"
+> &
+  Source<D>;
+type RuntimeOptions = Omit<
+  UseBetterEditorOptions,
+  "initialBlocks" | "onCommit"
+> & {
+  definition?: DocumentDefinition;
+  initialBlocks?: readonly unknown[];
+  shared?: { definition: DocumentDefinition; extension: AnyExtension };
+  onCommit?: MountOptions["onCommit"];
+};
+export function useBetterEditor<const D extends DocumentDefinition>(
+  options: Options<D>,
+): ReturnType<typeof useMountedEditor>;
+export function useBetterEditor(
+  options: UseBetterEditorOptions & { definition?: never; shared?: never },
+): ReturnType<typeof useMountedEditor>;
+export function useBetterEditor(options: RuntimeOptions) {
+  return useMountedEditor(options);
+}
+function useMountedEditor({
   extensions = emptyExtensions,
   resolveUrl = unresolved,
   referenceBehavior = false,
   slashItems = [],
   ...input
-}: UseBetterEditorOptions) {
+}: RuntimeOptions) {
   const options = {
     ...input,
     extensions,
@@ -40,9 +79,17 @@ export function useBetterEditor({
     slashItems,
   };
   const latest = useRef(options);
-  latest.current = options;
+
   const host = useRef<HTMLDivElement>(null);
-  const configured = useRef(options.extensions);
+  const configured = useRef(options);
+  // Reject a new source as a unit. In particular, a retry still belongs to
+  // the last accepted source until an explicit reset replaces the editor.
+  if (
+    configured.current.resetKey !== options.resetKey ||
+    (configured.current.definition === options.definition &&
+      configured.current.shared === options.shared)
+  )
+    latest.current = options;
   const [editor, setEditor] = useState<Editor>();
   const [error, setError] = useState(false);
   const [cause, setCause] = useState<unknown>();
@@ -54,14 +101,24 @@ export function useBetterEditor({
   // biome-ignore lint/correctness/useExhaustiveDependencies: resetKey deliberately owns engine lifetime; other options are live refs or mount-time configuration.
   useEffect(() => {
     const currentOptions = latest.current;
-    configured.current = currentOptions.extensions;
+    configured.current = currentOptions;
     setError(false);
     setCause(undefined);
     setCallbackError(undefined);
     setConfigurationError(undefined);
     let current: Editor | undefined;
     try {
-      current = createDocumentEditor({
+      const { shared, definition, initialBlocks, extensions } = currentOptions;
+      if (
+        shared &&
+        (definition !== undefined ||
+          initialBlocks !== undefined ||
+          currentOptions.onCommit)
+      )
+        throw new TypeError(
+          "A shared document owns its content and definition",
+        );
+      current = mountDocumentEditor({
         ...currentOptions,
         attributes: {
           "aria-label":
@@ -70,8 +127,11 @@ export function useBetterEditor({
               : "Document content",
           class: "better-editor-tiptap min-h-32 outline-none",
         },
+        definition: shared?.definition ?? definition,
         editable: currentOptions.editable ?? true,
         element: host.current ?? document.createElement("div"),
+        extensions: shared ? [...extensions, shared.extension] : extensions,
+        initialBlocks,
         normalizeReferenceUrl: (url) =>
           latest.current.normalizeReferenceUrl?.(url) ?? url,
         onCommit: (blocks, operations) => {
@@ -105,17 +165,21 @@ export function useBetterEditor({
   useEffect(() => {
     const initial = configured.current;
     const changed =
-      initial.length !== options.extensions.length ||
-      initial.some((item, index) => item !== options.extensions[index]);
+      initial.definition !== options.definition ||
+      initial.shared !== options.shared ||
+      initial.extensions.length !== options.extensions.length ||
+      initial.extensions.some(
+        (item, index) => item !== options.extensions[index],
+      );
     setConfigurationError((previous) =>
       changed
         ? (previous ??
           new Error(
-            "Editor extensions are mount-time configuration. Change resetKey to explicitly recreate the editor.",
+            "The editor source and extensions are mount-time configuration. Change resetKey to explicitly recreate the editor.",
           ))
         : undefined,
     );
-  }, [options.extensions]);
+  }, [options.extensions, options.definition, options.shared]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed || error) return;

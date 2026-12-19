@@ -1,5 +1,8 @@
 # Journl
 
+[![Open the app](https://img.shields.io/badge/app-open_Journl-c4ccff)](https://journl-snowy.vercel.app)
+[![View the component stories](https://img.shields.io/badge/Storybook-view_stories-FF4785?logo=storybook&logoColor=white)](https://atomly.github.io/journl/)
+
 Journl is an open-source app for keeping a daily journal and organizing notes.
 Use pages to collect related ideas, then ask the AI assistant to find connections
 across your writing.
@@ -19,8 +22,12 @@ mise run pnpm-install
 ```
 
 Copy [`.env.example`](.env.example) to `.env` if you don’t already have one.
-Set `POSTGRES_URL` to a development database and fill in the credentials for
-the services you use. To run Supabase locally, start Docker and run
+Set `POSTGRES_URL` to a development database. For a direct connection, remove
+the example `POSTGRES_LISTEN_URL` so it defaults to the same URL. If you use a
+transaction pool, set `POSTGRES_LISTEN_URL` to a direct or session-mode URL for
+the same database. Fill in credentials for the services you use.
+
+To run Supabase locally, start Docker and run
 `mise exec -- pnpm supabase:start`.
 
 Check that `POSTGRES_URL` points to the database you want to change, then
@@ -34,12 +41,14 @@ mise run dev
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open an issue or pull
-request. Read [AGENTS.md](AGENTS.md) for project conventions. Start in
-[apps/web](apps/web) for the application or [packages](packages) for shared
-code. Saving, live editing between tabs, and agent edits start in
-[apps/web/src/documents](apps/web/src/documents). The
-[UI package guide](packages/ui/README.md#stories) explains how to preview
-components in Storybook.
+request. Read [AGENTS.md](AGENTS.md) for project conventions. See the
+[documentation index](docs/README.md) for package guides, design references
+and [architecture decisions](docs/decisions/README.md).
+
+Start in [apps/web](apps/web) for the application or [packages](packages) for
+shared code. Saving, live editing between tabs and agent edits start in
+[apps/web/src/documents](apps/web/src/documents). See the
+[UI package guide](packages/ui/README.md#stories) for Storybook.
 
 Run unit tests with `mise exec -- pnpm test:unit`. The full suite requires
 Docker and Playwright browsers.

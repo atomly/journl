@@ -1,19 +1,21 @@
 "use client";
 
+import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/core";
 import Link from "next/link";
 import {
   type ComponentProps,
   createContext,
+  type RefObject,
   useContext,
   useEffect,
   useMemo,
   useRef,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import { DocumentNotice } from "~/components/editor/document-notices";
 import type { DocumentSource } from "~/components/editor/document-session";
 import { useDocumentSession } from "~/components/editor/use-document-session";
 
@@ -30,6 +32,8 @@ import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 type JournalEntryContextValue = {
   documentId: string | null;
   date: string;
+  /** The mounted editor, for the blank space around it. */
+  editor: RefObject<Editor | undefined>;
   formattedDate: string;
   flush?: () => Promise<void>;
   isToday: boolean;
@@ -49,11 +53,13 @@ export function JournalEntryProvider({
   entry,
   ...rest
 }: JournalEntryProviderProps) {
+  const editor = useRef<Editor>(undefined);
   const today = useToday();
   const value = useMemo(
     () => ({
       date: entry.date,
       documentId: "document_id" in entry ? entry.document_id : null,
+      editor,
       formattedDate: formatDate(new Date(`${entry.date}T00:00:00`)),
       isToday: entry.date === today,
     }),
@@ -89,12 +95,15 @@ export function JournalEntryWrapper({
   children,
   ...rest
 }: JournalEntryWrapperProps) {
-  const { isToday } = useJournalEntry();
+  const { editor, isToday } = useJournalEntry();
 
   return (
     <div
       data-reading-surface
       data-journal-entry
+      onPointerDown={(event) =>
+        focusEmptyEditor(event, editor.current, "[data-journal-backlinks]")
+      }
       className={cn(isToday && "min-h-96 md:min-h-124", className)}
       {...rest}
     >
@@ -193,21 +202,19 @@ export function JournalEntryEditor({
           showToolbar
           editable={!preview && live.status === "ready"}
           className={className}
+          onReady={(instance) => {
+            entry.editor.current = instance;
+          }}
         >
           {children}
         </ConnectedDocumentEditor>
       ) : (
         children
       )}
-      <DocumentNotice
-        status={live.status}
-        issue={live.issue}
-        canDiscard={live.canDiscard}
-        onDiscard={live.discard}
-        onReload={() => window.location.reload()}
-      />
       {live.persisted && live.documentId && (
-        <ReferenceBacklinks documentId={live.documentId} />
+        <div data-journal-backlinks>
+          <ReferenceBacklinks documentId={live.documentId} />
+        </div>
       )}
     </JournalEntryContext.Provider>
   );

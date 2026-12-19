@@ -40,7 +40,9 @@ export default defineConfig({
   publicDir: path.join(import.meta.dirname, "../public"),
   resolve: {
     alias: {
+      "~": path.join(import.meta.dirname, "../src"),
       "next/image": path.join(import.meta.dirname, "next-image.tsx"),
+      "next/link": path.join(import.meta.dirname, "next-link.tsx"),
     },
   },
   test: {

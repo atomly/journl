@@ -4,7 +4,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react";
 import { authClient } from "~/auth/client";
 import { AuthProvider } from "~/components/auth/auth-provider";
 import { themePlugin } from "~/lib/auth/theme-plugin";
@@ -27,6 +33,17 @@ function getQueryClient() {
 }
 
 const PasswordSignInContext = createContext(false);
+
+const SIGN_OUT_PATH = "/auth/sign-out";
+
+/** Signing out must leave the authenticated shell and its private caches. */
+function AuthLink({ href, ...props }: ComponentProps<typeof NextLink>) {
+  return href === SIGN_OUT_PATH ? (
+    <a href={href} {...props} />
+  ) : (
+    <NextLink href={href} {...props} />
+  );
+}
 
 export function BetterAuthProvider({
   children,
@@ -59,8 +76,7 @@ export function BetterAuthProvider({
             },
           }}
           navigate={({ to, replace }) => {
-            // Signing out must leave the authenticated shell and its private caches.
-            if (to === "/auth/sign-out") {
+            if (to === SIGN_OUT_PATH) {
               window.location.assign(to);
               return;
             }
@@ -70,7 +86,7 @@ export function BetterAuthProvider({
           socialProviders={["google", "github"]}
           socialSignInMode="redirect"
           viewPaths={{ settings: { account: "settings" } }}
-          Link={NextLink}
+          Link={AuthLink}
           queryClient={queryClient}
         >
           {children}

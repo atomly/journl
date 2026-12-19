@@ -6,6 +6,7 @@ import { FieldDescription } from "@acme/ui/field";
 import { Spinner } from "@acme/ui/spinner";
 import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
+import { getAuthCallbackURL } from "@better-auth-ui/core";
 import { useAuth, useSendVerificationEmail } from "@better-auth-ui/react";
 import { useEffect, useState } from "react";
 import { OpenEmailButton } from "./open-email-button";
@@ -52,13 +53,15 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
   }, []);
 
   useEffect(() => {
-    if (cooldown <= 0 || !email) return;
+    if (cooldown <= 0 || !email) return undefined;
 
     const interval = setInterval(() => {
       setCooldown((current) => (current > 0 ? current - 1 : 0));
     }, 1000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+    };
   }, [cooldown, email]);
 
   const { mutate: sendVerificationEmail, isPending } = useSendVerificationEmail(
@@ -98,12 +101,12 @@ export function VerifyEmail({ className }: VerifyEmailProps) {
                 type="button"
                 variant="outline"
                 disabled={!email || isCoolingDown || isPending}
-                onClick={() =>
+                onClick={() => {
                   sendVerificationEmail({
-                    callbackURL: `${baseURL}${redirectTo}`,
+                    callbackURL: getAuthCallbackURL(baseURL, redirectTo),
                     email,
-                  })
-                }
+                  });
+                }}
               >
                 {isPending && <Spinner />}
 

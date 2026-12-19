@@ -1,16 +1,10 @@
 "use client";
 
+import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { Page } from "@acme/db/schema";
 import type { Editor } from "@tiptap/core";
-import {
-  type PointerEvent,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import { DocumentNotice } from "~/components/editor/document-notices";
 import type { DocumentSource } from "~/components/editor/document-session";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { useDocumentSession } from "~/components/editor/use-document-session";
@@ -21,10 +15,6 @@ import { documentProtocol } from "~/documents/protocol";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { PageSkeleton } from "./page-skeleton";
 import { PageTitleTextarea } from "./page-title-textarea";
-
-/** Elements that handle their own clicks. */
-const INTERACTIVE =
-  'a,button,input,textarea,select,[contenteditable],[role="button"],[data-tiptap-controls],[data-page-backlinks]';
 
 /** A page: its title, its document and the notes that link to it. */
 export function PageEditor({ page }: { page: Page }) {
@@ -67,18 +57,13 @@ export function PageEditor({ page }: { page: Page }) {
 
   return (
     <section className="flex min-w-0 flex-none flex-col gap-4">
-      <DocumentNotice
-        status={live.status}
-        issue={live.issue}
-        canDiscard={live.canDiscard}
-        onDiscard={live.discard}
-        onReload={() => window.location.reload()}
-      />
       {live.doc ? (
         <div
           className="flex flex-1 flex-col pb-52"
           data-page-writing-canvas=""
-          onPointerDown={(event) => focusEmptyPage(event, editor.current)}
+          onPointerDown={(event) =>
+            focusEmptyEditor(event, editor.current, "[data-page-backlinks]")
+          }
         >
           <ConnectedDocumentEditor
             agentEditorId={`page:${id}`}
@@ -102,21 +87,6 @@ export function PageEditor({ page }: { page: Page }) {
       )}
     </section>
   );
-}
-
-/**
- * Start writing when someone clicks the blank space of an empty page.
- *
- * The editor of an empty page is one line tall, but the page looks like a full
- * sheet of paper. Clicking below that line should still put the cursor in it.
- * Once there is writing, the browser places the cursor on its own.
- */
-function focusEmptyPage(event: PointerEvent, editor: Editor | undefined) {
-  if (event.defaultPrevented || event.button !== 0 || !event.isPrimary) return;
-  if ((event.target as Element).closest(INTERACTIVE)) return;
-  if (!editor || editor.isDestroyed || !editor.isEditable || !editor.isEmpty)
-    return;
-  editor.commands.focus("start");
 }
 
 /** Tell the assistant which page is open, by its current title. */

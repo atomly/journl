@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "NODE_ENV=production pnpm with-env next build",
-    "check": "biome check",
+    "check": "biome check --diagnostic-level=error",
     "clean": "git clean -xdf -e .next/workflow-data/ .cache .next .turbo node_modules",
     "dev": "NODE_ENV=development pnpm with-env next dev --turbopack",
     "shadcn": "pnpm dlx shadcn@latest add",
@@ -33,8 +33,8 @@
     "@ai-sdk/provider-utils": "~5.0.74",
     "@ai-sdk/react": "~4.0.166",
     "@base-ui/react": "catalog:",
-    "@better-auth-ui/core": "^1.7.27",
-    "@better-auth-ui/react": "^1.7.27",
+    "@better-auth-ui/core": "^1.7.36",
+    "@better-auth-ui/react": "^1.7.36",
     "@better-auth/stripe": "catalog:",
     "@better-auth/utils": "catalog:",
     "@captchafox/react": "^1.13.0",
@@ -93,7 +93,7 @@
     "superjson": "2.2.6",
     "tw-animate-css": "catalog:",
     "use-debounce": "~10.1.1",
-    "workflow": "5.2.3",
+    "workflow": "5.13.0",
     "zod": "catalog:"
   },
   "devDependencies": {

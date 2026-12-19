@@ -10,7 +10,10 @@ import {
 } from "@acme/ui/item";
 import { Skeleton } from "@acme/ui/skeleton";
 import { cn } from "@acme/ui/utils";
-import { isReauthenticationRequiredError } from "@better-auth-ui/core";
+import {
+  getAuthErrorMessage,
+  isReauthenticationRequiredError,
+} from "@better-auth-ui/core";
 import { useAuth, useListSessions, useSession } from "@better-auth-ui/react";
 import { Fragment } from "react";
 import { ReauthenticationAction } from "../../reauthentication";
@@ -53,14 +56,17 @@ export function ActiveSessions({ className }: ActiveSessionsProps) {
           {isReauthenticationRequiredError(error) ? (
             <ReauthenticationAction />
           ) : error ? (
-            <div className="p-4 text-destructive text-sm">{error.message}</div>
+            <div role="alert" className="p-4 text-destructive text-sm">
+              {getAuthErrorMessage(error, localization) ??
+                localization.errors.generic}
+            </div>
           ) : isPending ? (
             <SessionRowSkeleton />
           ) : (
-            <ItemGroup className="gap-0!">
-              {activeSessions?.map((activeSession, index) => (
+            <ItemGroup className="gap-0">
+              {activeSessions.map((activeSession, index) => (
                 <Fragment key={activeSession.id}>
-                  {index > 0 && <ItemSeparator className="my-0!" />}
+                  {index > 0 && <ItemSeparator className="my-0" />}
                   <ActiveSession activeSession={activeSession} />
                 </Fragment>
               ))}

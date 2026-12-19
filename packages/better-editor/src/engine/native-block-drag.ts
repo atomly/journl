@@ -52,6 +52,13 @@ export function beginNativeBlockDrag(
   return true;
 }
 
+/** End this editor's drag session, if it has one. A later drop does nothing. */
+export function cancelNativeBlockDrag(editor: Editor): void {
+  if (!nativeBlockDragActive(editor)) return;
+  editor.view.dragging = null;
+  editor.view.dispatch(editor.state.tr.setMeta(key, null));
+}
+
 /**
  * Map the retained source through edits and validate it again at drop time.
  * Moves preserve block IDs; modifier-key copies receive fresh IDs. Owned stale

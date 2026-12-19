@@ -30,6 +30,7 @@ import { createEditorId } from "../engine/id";
 import { blockAt } from "../engine/identity";
 import {
   beginNativeBlockDrag,
+  cancelNativeBlockDrag,
   nativeBlockDragActive,
 } from "../engine/native-block-drag";
 import { slashKey } from "../engine/suggestions";
@@ -110,19 +111,23 @@ export function TiptapSideMenu({
   const [open, setOpen] = useState(false);
   const frozen = useRef(false);
   const [pressed, setPressed] = useState(false);
-  useEffect(() => {
-    if (editable) return;
+  /** Let go of the block. An unfinished press, menu or drag would otherwise
+   * stay active without it, and keep the handles of every other block hidden. */
+  const release = useCallback(() => {
     pressPoint.current = null;
     consumedClick.current = true;
     frozen.current = false;
     setPressed(false);
     setOpen(false);
     setId(undefined);
-  }, [editable, setId]);
+  }, [setId]);
+  useEffect(() => {
+    if (!editable) release();
+  }, [editable, release]);
   useEffect(() => {
     const owner = pressPoint.current?.pointerId;
     if (!pressed || owner === undefined) return;
-    const release = (event: PointerEvent) => {
+    const end = (event: PointerEvent) => {
       if (event.pointerId !== owner || pressPoint.current?.pointerId !== owner)
         return;
       pressPoint.current = null;
@@ -131,11 +136,11 @@ export function TiptapSideMenu({
     };
     // Bubble after the trigger's intentional release action. Other pointers
     // must not clear this press or consume its termination listener.
-    document.addEventListener("pointerup", release);
-    document.addEventListener("pointercancel", release);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
     return () => {
-      document.removeEventListener("pointerup", release);
-      document.removeEventListener("pointercancel", release);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
     };
   }, [pressed]);
   useEffect(() => {
@@ -243,7 +248,9 @@ export function TiptapSideMenu({
     try {
       target = blockAt(state?.doc ?? editor.state.doc, id);
     } catch {
-      setId(undefined);
+      // The block was deleted, perhaps while its menu was open or mid-drag.
+      cancelNativeBlockDrag(editor);
+      release();
       return;
     }
     const node = editor.view.nodeDOM(target.pos);
@@ -291,7 +298,7 @@ export function TiptapSideMenu({
         );
       },
     });
-  }, [editor, id, state, mobile, setId, floating.refs]);
+  }, [editor, id, state, mobile, release, floating.refs]);
   if (
     !editable ||
     !id ||

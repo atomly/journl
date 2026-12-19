@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/explore-refresh",
       "schedule": "10 6 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-sync",
+      "schedule": "20 6 * * *"
     }
   ]
 }

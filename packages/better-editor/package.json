@@ -41,6 +41,7 @@
     "./ui/editor-root": "./src/ui/editor-root.tsx",
     "./ui/editor-toolbar": "./src/ui/editor-toolbar.tsx",
     "./ui/editor.css": "./src/ui/editor.css",
+    "./ui/focus-empty-editor": "./src/ui/focus-empty-editor.ts",
     "./ui/handle-visibility": "./src/ui/handle-visibility.ts",
     "./ui/link-menu": "./src/ui/link-menu.tsx",
     "./ui/mark-button": "./src/ui/mark-button.tsx",
@@ -52,6 +53,7 @@
     "./ui/table-actions": "./src/ui/table-actions.ts",
     "./ui/table-controls": "./src/ui/table-controls.tsx",
     "./ui/table-controls-root": "./src/ui/table-controls-root.tsx",
+    "./ui/toolbar-separator": "./src/ui/toolbar-separator.tsx",
     "./ui/touch-block-drag": "./src/ui/touch-block-drag.tsx",
     "./ui/use-better-editor": "./src/ui/use-better-editor.ts",
     "./ui/use-editor-command": "./src/ui/use-editor-command.ts",
@@ -68,7 +70,7 @@
     "./collaboration/merge-text": "./src/collaboration/merge-text.ts"
   },
   "scripts": {
-    "check": "biome check",
+    "check": "biome check --diagnostic-level=error",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --maxWorkers=4",
     "bench": "vitest bench --run src/engine/changes.bench.ts"

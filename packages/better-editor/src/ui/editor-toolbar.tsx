@@ -61,6 +61,7 @@ export function EditorToolbar({
   className,
   style,
   onKeyDownCapture,
+  onMouseDown,
   ref,
   ...props
 }: EditorToolbarProps) {
@@ -316,6 +317,17 @@ export function EditorToolbar({
             ? { position: "sticky" }
             : {}),
         ...style,
+      }}
+      onMouseDown={(event) => {
+        onMouseDown?.(event);
+        // A press on a disabled control or a gap lands here. Keep the focus in
+        // the text, or a phone closes its keyboard. Portaled popups also bubble
+        // here, and their inputs need the focus.
+        if (
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        )
+          event.preventDefault();
       }}
       onKeyDownCapture={(event) => {
         onKeyDownCapture?.(event);

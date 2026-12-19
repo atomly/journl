@@ -8,6 +8,7 @@ import {
   type AuthSocialProvider,
   type AuthView,
   authMutationKeys,
+  getAuthCallbackURL,
   getProviderId,
   getProviderName,
   type OAuthPopupAuthClient,
@@ -43,22 +44,15 @@ export function ProviderButton({
   className,
   ...props
 }: ProviderButtonProps) {
-  const {
-    authClient,
-    baseURL,
-    localization,
-    navigate,
-    redirectTo,
-    socialSignInMode,
-  } = useAuth();
-
-  const callbackURL = `${baseURL}${redirectTo}`;
+  const auth = useAuth<OAuthPopupAuthClient>();
+  const { authClient, baseURL, localization, navigate, socialSignInMode } =
+    auth;
   const { fetchOptions, resetFetchOptions } = useFetchOptions();
 
   const { mutate: signInSocial, isPending: signInSocialPending } =
     useSignInSocial(authClient, { onError: resetFetchOptions });
   const { mutate: signInPopup, isPending: signInPopupPending } =
-    useSignInOAuthPopup(authClient as OAuthPopupAuthClient, {
+    useSignInOAuthPopup(authClient, {
       onError: resetFetchOptions,
     });
 
@@ -89,6 +83,11 @@ export function ProviderButton({
       return;
     }
 
+    // Better Auth UI reads this from the address each time. Read it on click:
+    // after a client navigation, the first render still sees the old address.
+    const { redirectTo } = auth;
+    const callbackURL = getAuthCallbackURL(baseURL, redirectTo);
+
     if (socialSignInMode === "popup") {
       signInPopup(
         {
@@ -96,7 +95,11 @@ export function ProviderButton({
           provider: providerId,
           requestSignUp: view === "signUp",
         },
-        { onSuccess: () => navigate({ to: redirectTo }) },
+        {
+          onSuccess: () => {
+            navigate({ to: redirectTo });
+          },
+        },
       );
       return;
     }

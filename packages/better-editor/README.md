@@ -1,13 +1,15 @@
 # BetterEditor
 
-A source-first editor built on Tiptap and ProseMirror. Engine, UI, and serialization sources live in one package. The document contract remains in
-`@acme/document`, reference contracts in `@acme/references`, and shared controls in
-`@acme/ui`.
+BetterEditor is built on Tiptap and ProseMirror. Its engine, UI, collaboration
+and serialization modules live in one package. It uses `@acme/document` for
+the document contract, `@acme/references` for previews and `@acme/ui` for
+shared controls.
 
 ## Source namespaces
 
 - `src/engine`: Tiptap extensions, ProseMirror plugins, commands, selection,
   tables, reference insertion, and editor orchestration. It has no React imports.
+- `src/collaboration`: session state, event transport and merge rules.
 - `src/ui`: React components, the mounting hook, node views, controls, and CSS.
 - `src/serialization`: Tiptap document conversion, clipboard, HTML, and Markdown.
 
@@ -20,8 +22,9 @@ import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 
 The consumer supplies stable presentation extensions to the engine.
 Extensions with the same name replace the default schema extension. The engine
-owns editing plugins, validation, clipboard handling, and commit delivery. The
-caller owns the draft and save queue. `createDocumentEditor` is also available at
+owns editing plugins, validation, clipboard handling, and commit delivery. For
+standalone editing, the caller owns the draft and handles persistence.
+`createDocumentEditor` is also available at
 `@acme/better-editor/engine/editor` for consumers that manage their own DOM lifecycle;
 call `destroy()` when the editor is no longer needed.
 
@@ -130,20 +133,6 @@ instantly, pass a saved copy as `initial`; the first read confirms it.
 The stream reconnects on its own. It expects an event as soon as it opens, and
 understands the named events `heartbeat` (still alive) and `rotate` (reconnect now).
 
-## Distribution
-
-Workspace consumers use package subpaths. The package metadata supports a future
-npm release; the scope and release version remain provisional. No packages are
-published by an application build.
-
-A future shadcn registry can distribute these sources for consumers to own and
-edit. The separate source namespaces, relative internal imports, explicit module
-exports, and consumer-owned composition preserve that option. This repository
-does not currently generate or host an editor registry. Installation manifests,
-source-copy import rewriting, and registry hosting are deferred until needed.
-
-Run `pnpm --filter @acme/better-editor test:unit` for engine and UI tests.
-
 ## Compose an experience
 
 The consumer application owns its editor component and chooses its extensions,
@@ -191,6 +180,11 @@ always, selection, or manual; manual visibility uses `open` and `onOpenChange`.
 Floating controls accept placement, offset, collision padding, and a portal
 container. Use a portal container within your theme scope when themes vary by
 editor. Controls support Base UI element/ref composition through `render`.
+
+An empty editor is one line tall. If the area around it looks like a page, pass
+its `onPointerDown` events to `focusEmptyEditor` from `ui/focus-empty-editor`, so
+pressing the blank space starts writing. Its `ignore` selector names your own
+content in that area.
 
 The default body size is `1rem`. Set `--better-editor-heading-1-size` through
 `--better-editor-heading-6-size` and `--better-editor-heading-line-height` on a
@@ -303,7 +297,7 @@ of removing its nodes. The serialization adapter retains the full document contr
 for storage compatibility, so these runtime choices do not yet prove bundle removal
 of all table/reference dependencies.
 
-Run `pnpm --filter @acme/better-editor bench` for repeatable 100/1,000/5,000-paragraph
+Run `mise exec -- pnpm --filter @acme/better-editor bench` for repeatable 100/1,000/5,000-paragraph
 benchmarks. The report separates full decoding from the cached engine-delivery
 path; neither measures browser input-to-paint latency. Benchmark sources and tests are development tools, separate from the public module
 exports.
@@ -337,6 +331,8 @@ Presentation factories may expose language lists or stores alongside extensions
 when the consumer needs to compose corresponding UI.
 
 ### Source conventions
+
+Run `mise exec -- pnpm --filter @acme/better-editor test:unit` for engine and UI tests.
 
 `*.spec.ts` and `*.spec.tsx` are executable correctness tests selected by Vitest.
 `*.bench.ts` measures performance through the separate `bench` command; benchmark

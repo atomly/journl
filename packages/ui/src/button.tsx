@@ -32,7 +32,7 @@ const buttonVariants = cva(
         destructive:
           "border-input bg-card text-destructive hover:bg-hover aria-expanded:bg-hover",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "hover:bg-muted hover:text-foreground disabled:bg-transparent disabled:text-muted-foreground/50 aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         link: "text-link underline-offset-4 hover:underline",
         outline:
           "border-input bg-card hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",

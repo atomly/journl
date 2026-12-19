@@ -5,12 +5,6 @@ body {
   scroll-behavior: smooth;
 }
 
-/*
- * Approved marketing plates (docs/design-handoff/screenshots/marketing-light.png,
- * marketing-mobile.png), translated from the handoff rendering sources onto the
- * application tokens: control boundaries use --input, surface boundaries --border,
- * pastel roles --primary/--accent/--reference/--assistant with --pastel-foreground ink.
- */
 /* flow-root contains the nav pill's top margin: without it the margin
  * collapses through <main> and <body>, pushing the body (and its ambient
  * gradient) below a flat strip of html background at the top of the page. */

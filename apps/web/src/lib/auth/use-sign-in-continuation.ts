@@ -28,7 +28,8 @@ import {
  * @returns A callback taking the resolved data of a sign-in mutation.
  */
 export function useSignInContinuation() {
-  const { basePaths, navigate, plugins, redirectTo } = useAuth();
+  const auth = useAuth();
+  const { basePaths, navigate, plugins } = auth;
 
   const twoFactorPath = plugins.find(
     (plugin) => plugin.id === TWO_FACTOR_PLUGIN_ID,
@@ -36,6 +37,9 @@ export function useSignInContinuation() {
 
   return useCallback(
     (data: unknown) => {
+      // Read this now. During the first render after a client navigation, it
+      // still comes from the previous address.
+      const { redirectTo } = auth;
       if (twoFactorPath && isTwoFactorRedirect(data)) {
         storeTwoFactorMethods(data.twoFactorMethods);
 
@@ -47,6 +51,6 @@ export function useSignInContinuation() {
 
       navigate({ to: redirectTo });
     },
-    [basePaths.auth, navigate, redirectTo, twoFactorPath],
+    [auth, basePaths.auth, navigate, twoFactorPath],
   );
 }

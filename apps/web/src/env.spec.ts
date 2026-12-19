@@ -116,6 +116,22 @@ describe("URLs", () => {
 
   const readEnv = async () => (await import("./env")).env;
 
+  test.each([
+    ["production", "preview", true],
+    ["production", "production", false],
+    ["production", undefined, false],
+    ["test", undefined, false],
+    ["development", undefined, true],
+    ["development", "development", true],
+  ])(
+    "NODE_ENV=%s and VERCEL_ENV=%s decide whether passwords are allowed",
+    async (nodeEnv, vercelEnv, allowed) => {
+      vi.stubEnv("NODE_ENV", nodeEnv);
+      vi.stubEnv("VERCEL_ENV", vercelEnv);
+      expect((await readEnv()).PASSWORDS_ALLOWED).toBe(allowed);
+    },
+  );
+
   test("development uses the public URL and trusts the listed origins", async () => {
     const local = "http://localhost:50000";
     vi.stubEnv("NODE_ENV", "development");

@@ -22,12 +22,12 @@ import { useEditorWrites } from "./editor-writes";
  * @param on.event - Reacts to events other than edits, such as a rename.
  * @param on.saved - Refreshes other views of the document. Links and previews
  *   are always refreshed.
- * @returns What to show, plus the actions a user can take.
+ * @returns What to show. The header explains problems, see `SaveStatus`.
  */
 export function useDocumentSession(
   source: DocumentSource,
   on: { event?(event: DocumentEvent): void; saved?(): void } = {},
-): DocumentView & { discard(): void; flush(): Promise<void> } {
+): DocumentView & { flush(): Promise<void> } {
   const api = useTRPCClient();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -57,7 +57,6 @@ export function useDocumentSession(
 
   return {
     ...view,
-    discard: () => session.current?.discard(),
     async flush() {
       if (!session.current)
         throw new Error("Wait for this document to finish loading.");

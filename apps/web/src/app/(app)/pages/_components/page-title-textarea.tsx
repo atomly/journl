@@ -4,7 +4,6 @@ import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
-import { TitleNotice } from "~/components/editor/document-notices";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { ExpandingTextarea } from "~/components/ui/expanding-textarea";
 import { PageCreatedEvent } from "~/events/page-created-event";
@@ -86,24 +85,19 @@ export function PageTitleTextarea({
   );
 
   return (
-    <>
-      <ExpandingTextarea
-        ref={ref}
-        value={snapshot.title}
-        rows={1}
-        maxLength={MAX_TITLE_LENGTH}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className={cn(
-          "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
-          className,
-        )}
-        {...rest}
-      />
-      {snapshot.state === "failed" && (
-        <TitleNotice onRetry={() => void write.retry()} />
+    <ExpandingTextarea
+      ref={ref}
+      value={snapshot.title}
+      rows={1}
+      maxLength={MAX_TITLE_LENGTH}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      placeholder={placeholder}
+      className={cn(
+        "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
+        className,
       )}
-    </>
+      {...rest}
+    />
   );
 }

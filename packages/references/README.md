@@ -6,8 +6,7 @@ Preview results do not change the Journl document storage contract.
 
 `describeExternal()` supplies labels and semantic icons without network access.
 Its ordered sources classify GitHub resources, then fall back to websites.
-`PreviewIcon`, `PreviewImage`, and `PreviewStatus` can be composed into either
-editor's existing surfaces. Unknown icons fall back to an external-link icon.
+`PreviewIcon`, `PreviewImage`, and `PreviewStatus` can be composed into editor and preview surfaces. Unknown icons fall back to an external-link icon.
 
 Server providers live in `apps/web/src/references`. A provider combines a source
 description with `resolve(url, context, signal)`. Register it before the website

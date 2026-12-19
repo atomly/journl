@@ -276,3 +276,38 @@ test("changing the shared source requires a reset and unmount leaves ownership w
     second.destroy();
   }
 });
+
+test("changing definition without a reset cannot route old edits or retries to a new owner", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const save = vi.fn().mockImplementationOnce(() => {
+    throw new Error("retry");
+  });
+  const other = vi.fn();
+  const second = Object.freeze([...handbook]);
+  let current: ReturnType<typeof useBetterEditor> | undefined;
+  function View({ swap = false }: { swap?: boolean }) {
+    current = useBetterEditor({
+      definition: swap ? second : handbook,
+      initialBlocks: [{ id: "a", type: "paragraph" }],
+      onCommit: swap ? other : save,
+    });
+    return <div ref={current.host} />;
+  }
+  try {
+    await act(async () => root.render(<View />));
+    await act(async () => {
+      current?.editor?.commands.insertContent("A");
+    });
+    await act(async () => root.render(<View swap />));
+    expect(current?.configurationError).toBeDefined();
+    await act(async () => {
+      current?.retryCommit();
+      current?.editor?.commands.insertContent("B");
+    });
+    expect(other).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

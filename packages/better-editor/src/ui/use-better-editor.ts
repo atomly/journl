@@ -79,9 +79,17 @@ function useMountedEditor({
     slashItems,
   };
   const latest = useRef(options);
-  latest.current = options;
+
   const host = useRef<HTMLDivElement>(null);
   const configured = useRef(options);
+  // Reject a new source as a unit. In particular, a retry still belongs to
+  // the last accepted source until an explicit reset replaces the editor.
+  if (
+    configured.current.resetKey !== options.resetKey ||
+    (configured.current.definition === options.definition &&
+      configured.current.shared === options.shared)
+  )
+    latest.current = options;
   const [editor, setEditor] = useState<Editor>();
   const [error, setError] = useState(false);
   const [cause, setCause] = useState<unknown>();

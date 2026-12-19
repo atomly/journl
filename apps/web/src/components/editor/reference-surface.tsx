@@ -1,5 +1,8 @@
 "use client";
 
+import { safeEditorUrl } from "@acme/better-editor/engine/schema";
+import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
+import type { MountedNode as ReferenceView } from "@acme/better-editor/ui/views";
 import {
   type DocumentBlock,
   parseBlock,
@@ -18,11 +21,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState } from "react";
-import { safeEditorUrl } from "../engine/schema";
 import { ReferenceClientContext } from "./reference-client";
-import type { ReferenceView } from "./reference-view-store";
 import type { ReferenceViewsOptions } from "./reference-views";
-import { useEditorEditable } from "./use-editor-editable";
 
 const EmbedPath = createContext<string[]>([]);
 type Target =

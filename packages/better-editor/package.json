@@ -18,7 +18,6 @@
     "./engine/metadata": "./src/engine/metadata.ts",
     "./engine/native-block-drag": "./src/engine/native-block-drag.ts",
     "./engine/reference-selection": "./src/engine/reference-selection.ts",
-    "./engine/references": "./src/engine/references.ts",
     "./engine/schema": "./src/engine/schema.ts",
     "./engine/selection": "./src/engine/selection.ts",
     "./engine/slash-items": "./src/engine/slash-items.ts",
@@ -46,10 +45,6 @@
     "./ui/handle-visibility": "./src/ui/handle-visibility.ts",
     "./ui/link-menu": "./src/ui/link-menu.tsx",
     "./ui/mark-button": "./src/ui/mark-button.tsx",
-    "./ui/reference-client": "./src/ui/reference-client.ts",
-    "./ui/reference-display": "./src/ui/reference-display.tsx",
-    "./ui/reference-views": "./src/ui/reference-views.tsx",
-    "./ui/reference.css": "./src/ui/reference.css",
     "./ui/slash-menu": "./src/ui/slash-menu.tsx",
     "./ui/table-actions": "./src/ui/table-actions.ts",
     "./ui/table-controls": "./src/ui/table-controls.tsx",
@@ -77,7 +72,8 @@
     "./spec/types": "./src/spec/types.ts",
     "./spec/tree": "./src/spec/tree.ts",
     "./spec/reader": "./src/spec/reader.ts",
-    "./spec/validate": "./src/spec/validate.ts"
+    "./spec/validate": "./src/spec/validate.ts",
+    "./engine/links": "./src/engine/links.ts"
   },
   "scripts": {
     "check": "biome check --diagnostic-level=error",

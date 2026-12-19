@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 import { setTextMark } from "../engine/commands";
-import { captureLink } from "../engine/references";
+import { captureLink } from "../engine/links";
 import { safeEditorUrl } from "../engine/schema";
 import { restoreEditorFocus } from "./controls";
 import { useEditorInstance, useEditorSelector } from "./editor-root";

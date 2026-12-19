@@ -1,10 +1,10 @@
 import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { createEditorId } from "@acme/better-editor/engine/id";
-import { convertReference } from "@acme/better-editor/engine/references";
 import type { ReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { convertReference } from "./references";
 
 export type ReferenceResolver = (url: string) => Promise<{
   items: {

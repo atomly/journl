@@ -1,8 +1,3 @@
-import {
-  type DocumentBlock as LegacyBlock,
-  type DocumentOperation as LegacyOperation,
-  parseBlock,
-} from "@acme/document";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
 import {
   EditorState,
@@ -20,7 +15,6 @@ import {
 import * as Y from "yjs";
 import {
   AdapterReadError,
-  documentSchema,
   encodeBlocks,
   fromTiptapDocument,
   toTiptapDocument,
@@ -216,10 +210,7 @@ export function createCollaborativeDocument<const D extends DocumentDefinition>(
   initial: { definition: D } & Initial<BlockOf<NoInfer<D>>>,
 ): CollaborativeDocument<D>;
 export function createCollaborativeDocument(
-  initial?: Initial<LegacyBlock>,
-): TypedReplica<LegacyBlock, LegacyOperation>;
-export function createCollaborativeDocument(
-  initial?: Initial<unknown> & { definition?: DocumentDefinition },
+  initial: Initial<unknown> & { definition: DocumentDefinition },
 ): unknown {
   return createLiveReplica(initial);
 }
@@ -227,22 +218,20 @@ export function createCollaborativeDocument(
 /** Validate a remote update away from mounted bindings. The Yjs reader can
  * delete unsupported nodes while reading them, which must never reach peers. */
 export function createLiveReplica(
-  initial?: Initial<unknown> & { definition?: DocumentDefinition },
+  initial: Initial<unknown> & { definition: DocumentDefinition },
 ) {
   const replica = createReplica(initial);
   return {
     ...replica,
     applyUpdate(update: CollaborationUpdate) {
-      if (replica.definition) {
-        try {
-          const preview = createReplica({
-            definition: replica.definition,
-            update: mergeCollaborationUpdates([replica.snapshot(), update]),
-          });
-          preview.destroy();
-        } catch (cause) {
-          throw new AdapterReadError(update, cause);
-        }
+      try {
+        const preview = createReplica({
+          definition: replica.definition,
+          update: mergeCollaborationUpdates([replica.snapshot(), update]),
+        });
+        preview.destroy();
+      } catch (cause) {
+        throw new AdapterReadError(update, cause);
       }
       replica.applyUpdate(update);
     },
@@ -251,12 +240,12 @@ export function createLiveReplica(
 
 /** Internal merge candidates may be temporarily invalid until rebuilt. */
 export function createReplica(
-  initial?: Initial<unknown> & { definition?: DocumentDefinition },
+  initial: Initial<unknown> & { definition: DocumentDefinition },
 ) {
-  const definition = initial?.definition;
+  const definition = initial.definition;
   const doc = new Y.Doc();
   const fragment = doc.getXmlFragment(field);
-  const schema = definition ? compileSchema(definition) : documentSchema();
+  const schema = compileSchema(definition);
 
   /** Give empty blocks in `root` a text node. Returns whether any needed one. */
   function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
@@ -299,11 +288,11 @@ export function createReplica(
       throw new Error("Collaboration update depends on missing edits");
   };
   try {
-    if (initial && "blocks" in initial) {
+    if ("blocks" in initial) {
       prosemirrorToYXmlFragment(encodeBlocks(initial.blocks, schema), fragment);
       anchorEmptyText();
     }
-    if (initial && "update" in initial) {
+    if ("update" in initial) {
       Y.applyUpdate(doc, initial.update, remote);
       assertComplete();
     }
@@ -332,7 +321,7 @@ export function createReplica(
     }
   }
 
-  if (definition && initial && "update" in initial) {
+  if ("update" in initial) {
     try {
       blocks();
     } catch (cause) {
@@ -405,11 +394,8 @@ export function createReplica(
    */
   function edit(operations: readonly DocumentOperation[]) {
     const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
-    const expected = editTree(
-      fromTiptapDocument(before),
-      operations,
-      (value) =>
-        definition ? readBlock(definition, value) : parseBlock(value),
+    const expected = editTree(fromTiptapDocument(before), operations, (value) =>
+      readBlock(definition, value),
     );
     const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
       ...operations,

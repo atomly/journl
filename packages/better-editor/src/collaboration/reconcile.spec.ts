@@ -1,14 +1,14 @@
-import {
-  type DocumentOperation,
-  documentRows,
-  parseBlock,
-} from "@acme/document";
 import { expect, test } from "vitest";
 import {
   createCollaborativeDocument,
   createReplica,
 } from "../engine/collaboration";
-import { reconcileConcurrentStructure } from "./reconcile";
+import {
+  type DocumentOperation,
+  parseBlock,
+  testDocument,
+} from "../testing/contract";
+import { ordered, reconcileConcurrentStructure } from "./reconcile";
 
 test("any two overlapping edits merge into a valid document with both writers' text", () => {
   let seed = 7;
@@ -28,16 +28,20 @@ test("any two overlapping edits merge into a valid document with both writers' t
         type: "paragraph",
       }),
     ),
+    definition: testDocument,
   });
   const ancestor = original.snapshot();
   original.destroy();
 
   /** Make a few random edits. Returns the update and the text it added. */
   function write(name: string) {
-    const replica = createCollaborativeDocument({ update: ancestor });
+    const replica = createCollaborativeDocument({
+      definition: testDocument,
+      update: ancestor,
+    });
     const before = replica.stateVector();
     for (let step = random(4); step >= 0; step--) {
-      const rows = documentRows(replica.blocks()).blocks;
+      const rows = ordered(replica.blocks());
       const { id } = rows[random(rows.length)] as (typeof rows)[number];
       // Upper case never shares letters with the lower-case original text.
       // See `mergeInline` for what happens when a rewrite does.
@@ -64,7 +68,7 @@ test("any two overlapping edits merge into a valid document with both writers' t
     }
     const text = JSON.stringify(replica.blocks());
     const update = replica.updateSince(before);
-    const ids = documentRows(replica.blocks()).blocks.map((row) => row.id);
+    const ids = ordered(replica.blocks()).map((row) => row.id);
     replica.destroy();
     return {
       added: text.match(new RegExp(`${name.toUpperCase()}\\d`, "g")) ?? [],
@@ -76,9 +80,13 @@ test("any two overlapping edits merge into a valid document with both writers' t
   for (let round = 0; round < 60; round++) {
     const first = write("saved");
     const second = write("incoming");
-    const current = createReplica({ update: ancestor });
+    const current = createReplica({
+      definition: testDocument,
+      update: ancestor,
+    });
     current.applyUpdate(first.update);
     const candidate = createReplica({
+      definition: testDocument,
       update: current.snapshot(),
     });
     candidate.applyUpdate(second.update);
@@ -121,11 +129,15 @@ test("typing in a block that the other side removed keeps exactly the typed lett
       parseBlock({ content: "nested", id: "n", type: "paragraph" }),
       parseBlock({ content: "other", id: "o", type: "paragraph" }),
     ],
+    definition: testDocument,
   });
   const ancestor = original.snapshot();
   original.destroy();
   const edit = (operations: DocumentOperation[]) => {
-    const replica = createCollaborativeDocument({ update: ancestor });
+    const replica = createCollaborativeDocument({
+      definition: testDocument,
+      update: ancestor,
+    });
     const update = replica.edit(operations) as Uint8Array;
     replica.destroy();
     return update;
@@ -144,9 +156,13 @@ test("typing in a block that the other side removed keeps exactly the typed lett
     [typed, removed],
     [removed, typed],
   ] as const) {
-    const current = createReplica({ update: ancestor });
+    const current = createReplica({
+      definition: testDocument,
+      update: ancestor,
+    });
     current.applyUpdate(first);
     const candidate = createReplica({
+      definition: testDocument,
       update: current.snapshot(),
     });
     candidate.applyUpdate(second);

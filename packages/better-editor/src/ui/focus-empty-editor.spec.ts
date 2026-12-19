@@ -1,9 +1,10 @@
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
 import type { PointerEvent } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { toTiptapDocument } from "../serialization/tiptap";
+
 import { testDocumentExtensions } from "../testing/extensions";
 import { focusEmptyEditor } from "./focus-empty-editor";
 

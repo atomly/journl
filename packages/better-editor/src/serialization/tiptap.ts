@@ -1,13 +1,7 @@
-import type { DocumentBlock as LegacyBlock } from "@acme/document";
-import { parseBlock } from "@acme/document";
-import { getSchema } from "@tiptap/core";
 import { Fragment, type Mark, type Node, type Schema } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { compileSchema, definitionOf } from "../engine/compile";
-import { referenceExtensions } from "../engine/reference-schema";
 import { required } from "../engine/required";
-import { documentExtensions } from "../engine/schema";
-import { tableExtensions } from "../engine/table-schema";
 import {
   type DocumentBlock,
   type InlineContent,
@@ -16,14 +10,6 @@ import {
 } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
 import type { BlockOf, DocumentDefinition } from "../spec/types";
-
-export function documentSchema(): Schema {
-  return getSchema([
-    ...documentExtensions(),
-    ...tableExtensions(),
-    ...referenceExtensions(),
-  ]);
-}
 
 /** Failed loads retain independent input; never return a partially normalized doc. */
 export class AdapterReadError extends Error {
@@ -98,11 +84,11 @@ export function toTiptapDocument<const D extends DocumentDefinition>(
 ): Node;
 export function toTiptapDocument(
   blocks: readonly DocumentBlock[],
-  schema?: Schema,
+  schema: Schema,
 ): Node;
 export function toTiptapDocument(
   first: readonly unknown[],
-  second: Schema | readonly unknown[] = documentSchema(),
+  second: Schema | readonly unknown[],
 ): Node {
   if ("nodes" in second) return encodeBlocks(first, second);
   if (!isDefinition(first)) throw new TypeError("Expected definition");
@@ -121,7 +107,7 @@ export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
   try {
     const definition = definitionOf(schema);
     const blocks: DocumentBlock[] = input.map((value) =>
-      definition ? readBlock(definition, value) : parseBlock(value),
+      readBlock(definition, value),
     );
     walkBlocks(blocks);
     const convert = (block: DocumentBlock): Node => {
@@ -350,9 +336,7 @@ function readTiptapDocument(
         wrapper.child(1).forEach((child) => {
           children.push(convert(child));
         });
-      const parsed: DocumentBlock = definition
-        ? readBlock(definition, data)
-        : parseBlock(data);
+      const parsed: DocumentBlock = readBlock(definition, data);
       if (wrapper.childCount === 2) parsed.children = children;
       if (cache) {
         const freeze = (value: unknown) => {
@@ -384,7 +368,7 @@ export function fromTiptapDocument<D extends DocumentDefinition>(
   definition: D,
   doc: Node,
 ): BlockOf<D>[];
-export function fromTiptapDocument(doc: Node): LegacyBlock[];
+export function fromTiptapDocument(doc: Node): DocumentBlock[];
 export function fromTiptapDocument(
   first: Node | DocumentDefinition,
   second?: Node,
@@ -396,7 +380,7 @@ export function fromTiptapDocument(
 }
 
 /** Immutable snapshots reuse validated payloads for unchanged ProseMirror nodes. */
-export function createDocumentReader(): (doc: Node) => readonly LegacyBlock[];
+export function createDocumentReader(): (doc: Node) => readonly DocumentBlock[];
 export function createDocumentReader<D extends DocumentDefinition>(
   definition: D,
 ): (doc: Node) => readonly BlockOf<D>[];

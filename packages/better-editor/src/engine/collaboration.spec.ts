@@ -1,8 +1,10 @@
+import { testDocument } from "../testing/contract";
+
 // @vitest-environment jsdom
 
-import { parseBlock } from "@acme/document";
 import { AllSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
+import { parseBlock } from "../testing/contract";
 import {
   createCollaborativeDocument,
   diffCollaborationSnapshots,
@@ -23,9 +25,13 @@ test("a snapshot delta carries deletions and can be applied twice", () => {
       parseBlock({ content: "Remove me", id: "removed", type: "paragraph" }),
       parseBlock({ content: "Keep me", id: "kept", type: "paragraph" }),
     ],
+    definition: testDocument,
   });
   const before = server.snapshot();
-  const reader = createCollaborativeDocument({ update: before });
+  const reader = createCollaborativeDocument({
+    definition: testDocument,
+    update: before,
+  });
   try {
     server.edit([{ id: "removed", type: "remove" }]);
     const update = diffCollaborationSnapshots(before, server.snapshot());
@@ -49,15 +55,25 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
     id: "paragraph",
     type: "paragraph",
   });
-  const server = createCollaborativeDocument({ blocks: [block] });
-  const a = createCollaborativeDocument({ update: server.snapshot() });
-  const b = createCollaborativeDocument({ update: server.snapshot() });
+  const server = createCollaborativeDocument({
+    blocks: [block],
+    definition: testDocument,
+  });
+  const a = createCollaborativeDocument({
+    definition: testDocument,
+    update: server.snapshot(),
+  });
+  const b = createCollaborativeDocument({
+    definition: testDocument,
+    update: server.snapshot(),
+  });
   const onCommit = vi.fn();
   const mount = (shared: typeof a) =>
     createDocumentEditor({
+      definition: testDocument,
       element: document.createElement("div"),
       extensions: [shared.extension],
-      initialBlocks: undefined,
+      initialBlocks: [],
       onCommit,
     });
   const first = mount(a);
@@ -94,12 +110,17 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
       }),
       parseBlock({ content: "Other line", id: "other", type: "paragraph" }),
     ],
+    definition: testDocument,
   });
-  const reader = createCollaborativeDocument({ update: server.snapshot() });
+  const reader = createCollaborativeDocument({
+    definition: testDocument,
+    update: server.snapshot(),
+  });
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [reader.extension],
-    initialBlocks: undefined,
+    initialBlocks: [],
     onCommit: vi.fn(),
   });
   try {
@@ -140,15 +161,23 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
 test("concurrent first keystrokes in an empty paragraph share one text node", () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "empty", type: "paragraph" })],
+    definition: testDocument,
   });
   const snapshot = server.snapshot();
-  const a = createCollaborativeDocument({ update: snapshot });
-  const b = createCollaborativeDocument({ update: snapshot });
+  const a = createCollaborativeDocument({
+    definition: testDocument,
+    update: snapshot,
+  });
+  const b = createCollaborativeDocument({
+    definition: testDocument,
+    update: snapshot,
+  });
   const mount = (shared: typeof a) =>
     createDocumentEditor({
+      definition: testDocument,
       element: document.createElement("div"),
       extensions: [shared.extension],
-      initialBlocks: undefined,
+      initialBlocks: [],
     });
   const first = mount(a);
   const second = mount(b);
@@ -188,18 +217,23 @@ function tableWriter() {
         type: "table",
       }),
     ],
+    definition: testDocument,
   });
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [...tableExtensions(), writer.extension],
-    initialBlocks: undefined,
+    initialBlocks: [],
   });
   return { editor, writer };
 }
 
 test("acknowledging new empty cells preserves the active table selection", () => {
   const { editor, writer } = tableWriter();
-  const server = createCollaborativeDocument({ update: writer.snapshot() });
+  const server = createCollaborativeDocument({
+    definition: testDocument,
+    update: writer.snapshot(),
+  });
   writer.subscribeLocal(server.applyUpdate);
   try {
     const grow = resizeTableAxis(editor.state, "table", "column", 3);

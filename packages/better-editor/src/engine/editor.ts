@@ -1,12 +1,11 @@
-import {
-  type DocumentBlock as LegacyBlock,
-  type DocumentOperation as LegacyOperation,
-  parseBlock,
-} from "@acme/document";
 import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
-import { createDocumentReader, encodeBlocks } from "../serialization/tiptap";
+import {
+  AdapterReadError,
+  createDocumentReader,
+  encodeBlocks,
+} from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 
 import { readBlock } from "../spec/reader";
@@ -20,21 +19,19 @@ import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
 import { nativeBlockDragExtension } from "./native-block-drag";
-import { documentExtensions, safeEditorUrl } from "./schema";
+import { safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
 import { type SlashMenuItem, setSlashItems } from "./slash-items";
 import { suggestionExtension } from "./suggestions";
 import { writingExtension } from "./writing-extension";
 
-export type EditorCommit = (
-  blocks: LegacyBlock[],
-  operations: LegacyOperation[],
+export type EditorCommit<D extends DocumentDefinition> = (
+  blocks: BlockOf<D>[],
+  operations: OperationOf<D>[],
 ) => void;
 
 export type DocumentEditorOptions = {
   element: HTMLElement;
-  initialBlocks: readonly LegacyBlock[] | undefined;
-  onCommit?: EditorCommit;
   extensions: readonly AnyExtension[];
   attributes?: Record<string, string>;
   onError?: (error: unknown) => void;
@@ -51,27 +48,21 @@ export function retryEditorCommit(editor: Editor): boolean {
 }
 
 /** Creates the Tiptap engine. The caller owns its presentation and destruction. */
-export type DefinedEditorOptions<D extends DocumentDefinition> = Omit<
-  DocumentEditorOptions,
-  "initialBlocks" | "onCommit"
-> & {
-  definition: D;
-  initialBlocks: readonly BlockOf<NoInfer<D>>[];
-  onCommit?: (blocks: BlockOf<D>[], operations: OperationOf<D>[]) => void;
-};
+export type DefinedEditorOptions<D extends DocumentDefinition> =
+  DocumentEditorOptions & {
+    definition: D;
+    initialBlocks: readonly BlockOf<NoInfer<D>>[];
+    onCommit?: EditorCommit<D>;
+  };
 export function createDocumentEditor<const D extends DocumentDefinition>(
   options: DefinedEditorOptions<D>,
 ): Editor;
-export function createDocumentEditor(options: DocumentEditorOptions): Editor;
 export function createDocumentEditor(options: MountOptions): Editor {
   return mountDocumentEditor(options);
 }
 
-export type MountOptions = Omit<
-  DocumentEditorOptions,
-  "initialBlocks" | "onCommit"
-> & {
-  definition?: DocumentDefinition;
+export type MountOptions = DocumentEditorOptions & {
+  definition: DocumentDefinition;
   initialBlocks: readonly unknown[] | undefined;
   onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
 };
@@ -91,9 +82,14 @@ export function mountDocumentEditor({
   const blocks = initialBlocks?.length
     ? initialBlocks
     : [firstBlock(definition, createEditorId())];
-  let previous: readonly DocumentBlock[] = (initialBlocks ?? []).map((value) =>
-    definition ? readBlock(definition, value) : parseBlock(value),
-  );
+  let previous: readonly DocumentBlock[];
+  try {
+    previous = (initialBlocks ?? []).map((value) =>
+      readBlock(definition, value),
+    );
+  } catch (cause) {
+    throw new AdapterReadError(initialBlocks, cause);
+  }
   const readDocument = createDocumentReader();
   let pending: readonly DocumentBlock[] | undefined;
   let delivering = false;
@@ -130,16 +126,23 @@ export function mountDocumentEditor({
       delivering = false;
     }
   };
-  // Later consumer extensions replace matching schema names, including optional
-  // feature schemas. Presentation overrides must not register duplicate nodes.
-  const schemaExtensions = [
-    ...new Map(
-      [
-        ...(definition ? compileExtensions(definition) : documentExtensions()),
-        ...extensions,
-      ].map((extension) => [extension.name, extension]),
-    ).values(),
-  ];
+  // A presentation extension can decorate a selected node, but must not add
+  // content that the shared and headless readers would reject.
+  const selected = new Map(
+    compileExtensions(definition).map((item) => [item.name, item]),
+  );
+  for (const extension of extensions) {
+    const original = selected.get(extension.name);
+    if (
+      original?.type !== extension.type &&
+      (original || extension.type !== "extension")
+    )
+      throw new TypeError(
+        `Extension outside the document definition: ${extension.name}`,
+      );
+    selected.set(extension.name, extension);
+  }
+  const schemaExtensions = [...selected.values()];
   const collaborative = schemaExtensions.some(
     ({ name }) => name === "collaboration",
   );

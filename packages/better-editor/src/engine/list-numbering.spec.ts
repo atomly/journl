@@ -1,11 +1,14 @@
-// @vitest-environment jsdom
-import { type DocumentBlock, parseBlock } from "@acme/document";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { clipboardText } from "../serialization/clipboard";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { fromTiptapDocument } from "../serialization/tiptap";
+// @vitest-environment jsdom
+import { type DocumentBlock, parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { blockAt } from "./identity";
 import { listNumberingKey } from "./list-numbering";
 import { changeBlockType } from "./writing";

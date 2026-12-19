@@ -1,7 +1,7 @@
+import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { expect, test } from "vitest";
-import { createCollaborativeDocument } from "../engine/collaboration";
 import { handbook } from "../testing/handbook";
-import { mergeWrite } from "./merge-write";
 
 test.each([true, false])(
   "a mention follows a moved callout, move first %s",

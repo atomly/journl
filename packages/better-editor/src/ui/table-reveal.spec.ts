@@ -1,9 +1,11 @@
-// @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
 import { Editor } from "@tiptap/core";
 import { expect, test, vi } from "vitest";
-import { toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+// @vitest-environment jsdom
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { revealTableColumn } from "./table-reveal";
 
 for (const unmergedRow of [true, false]) {

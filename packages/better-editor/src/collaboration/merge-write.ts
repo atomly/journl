@@ -1,4 +1,3 @@
-import type { DocumentBlock as LegacyBlock } from "@acme/document";
 import { createReplica } from "../engine/collaboration";
 import { firstBlock } from "../engine/compile";
 import { createEditorId } from "../engine/id";
@@ -67,9 +66,8 @@ type Merged<B> = {
 export function mergeWrite<const D extends DocumentDefinition>(
   options: MergeOptions & { definition: D },
 ): Promise<Merged<BlockOf<D>>>;
-export function mergeWrite(options: MergeOptions): Promise<Merged<LegacyBlock>>;
 export async function mergeWrite(
-  options: MergeOptions & { definition?: DocumentDefinition },
+  options: MergeOptions & { definition: DocumentDefinition },
 ): Promise<Merged<unknown>> {
   const { stale, definition } = options;
   const candidate = createReplica({ definition, update: options.state });

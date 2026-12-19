@@ -1,8 +1,3 @@
-import {
-  type DocumentBlock as LegacyBlock,
-  type DocumentOperation as LegacyOperation,
-  parseBlock,
-} from "@acme/document";
 import type { Node } from "@tiptap/pm/model";
 import { fromTiptapDocument } from "../serialization/tiptap";
 import {
@@ -39,36 +34,21 @@ const data = ({ id: _id, children: _children, ...value }: DocumentBlock) =>
 
 /** Translate a committed editor snapshot into domain edits, never PM positions. */
 export function documentChanges(
-  before: readonly LegacyBlock[],
-  doc: Node,
-): LegacyOperation[];
-export function documentChanges(
   before: readonly DocumentBlock[],
   doc: Node,
 ): DocumentOperation[] {
   const after = fromTiptapDocument(doc);
   const definition = definitionOf(doc.type.schema);
-  const validated = before.map((value) =>
-    definition ? readBlock(definition, value) : parseBlock(value),
-  );
+  const validated = before.map((value) => readBlock(definition, value));
   walkBlocks(validated);
   return diffDocumentSnapshots(validated, after, definitionOf(doc.type.schema));
 }
 
 /** Both snapshots must be immutable and already validated by the document reader. */
 export function diffDocumentSnapshots(
-  before: readonly LegacyBlock[],
-  after: readonly LegacyBlock[],
-): LegacyOperation[];
-export function diffDocumentSnapshots(
   before: readonly DocumentBlock[],
   after: readonly DocumentBlock[],
-  definition: DocumentDefinition | undefined,
-): DocumentOperation[];
-export function diffDocumentSnapshots(
-  before: readonly DocumentBlock[],
-  after: readonly DocumentBlock[],
-  definition?: DocumentDefinition,
+  definition: DocumentDefinition,
 ): DocumentOperation[] {
   const updates: DocumentOperation[] = [];
   // Unchanged immutable blocks skip their entire subtree. Ordinary typing builds
@@ -95,9 +75,9 @@ export function diffDocumentSnapshots(
   const operations: DocumentOperation[] = [];
   let index = locations(current);
   const apply = (operation: DocumentOperation) => {
-    current = definition
-      ? editTree(current, [operation], (value) => readBlock(definition, value))
-      : editTree(current, [operation], parseBlock);
+    current = editTree(current, [operation], (value) =>
+      readBlock(definition, value),
+    );
     index = locations(current);
     operations.push(operation);
   };

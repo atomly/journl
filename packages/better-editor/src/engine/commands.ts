@@ -1,4 +1,3 @@
-import { parseBlock } from "@acme/document";
 import { type Command, type Editor, Extension } from "@tiptap/core";
 import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
@@ -597,7 +596,7 @@ export function applyAcceptedOperations(
   const definition = definitionOf(before.schema);
   const expected = toTiptapDocument(
     editTree(fromTiptapDocument(before.doc), operations, (value) =>
-      definition ? readBlock(definition, value) : parseBlock(value),
+      readBlock(definition, value),
     ),
     before.schema,
   );

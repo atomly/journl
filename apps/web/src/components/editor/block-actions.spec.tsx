@@ -3,6 +3,7 @@ import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { journlDocument } from "~/documents/definition";
 import { BlockActions } from "./block-actions";
 
 const callbacks = vi.hoisted(() => new Map<string, () => void>());
@@ -38,6 +39,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 test("retained history actions cannot mutate an editor after it becomes read-only", async () => {
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],

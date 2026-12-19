@@ -1,12 +1,31 @@
+import { codeBlock } from "@acme/better-editor/nodes/code-block";
+import { divider } from "@acme/better-editor/nodes/divider";
+import {
+  backgroundColor,
+  bold,
+  code,
+  italic,
+  link,
+  strike,
+  textColor,
+  underline,
+} from "@acme/better-editor/nodes/formatting";
+import { heading } from "@acme/better-editor/nodes/heading";
+import {
+  bulletListItem,
+  checkListItem,
+  numberedListItem,
+  toggleListItem,
+} from "@acme/better-editor/nodes/lists";
+import { audio, file, image, video } from "@acme/better-editor/nodes/media";
+import { paragraph } from "@acme/better-editor/nodes/paragraph";
+import { quote } from "@acme/better-editor/nodes/quote";
+import { table } from "@acme/better-editor/nodes/table";
 import { defineBlock } from "@acme/better-editor/spec/block";
 import { compose } from "@acme/better-editor/spec/compose";
 import { defineInline } from "@acme/better-editor/spec/inline";
-import { defineMark } from "@acme/better-editor/spec/mark";
-import {
-  blockProps,
-  type ReferenceProps,
-  zReferenceProps,
-} from "@acme/document";
+
+import { type ReferenceProps, zReferenceProps } from "@acme/document";
 
 function referenceFallback({ label, url }: ReferenceProps) {
   return { href: url, text: label || url || "Reference" };
@@ -27,103 +46,15 @@ export const references = compose(
     ),
   }),
 );
-const paragraph = defineBlock("paragraph", {
-  content: "inline",
-  default: true,
-  optionalProps: true,
-  props: blockProps.paragraph,
-});
-const heading = defineBlock("heading", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.heading,
-});
-const quote = defineBlock("quote", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.quote,
-});
-const bulletListItem = defineBlock("bulletListItem", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.bulletListItem,
-});
-const toggleListItem = defineBlock("toggleListItem", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.toggleListItem,
-});
-const numberedListItem = defineBlock("numberedListItem", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.numberedListItem,
-});
-const checkListItem = defineBlock("checkListItem", {
-  content: "inline",
-  optionalProps: true,
-  props: blockProps.checkListItem,
-});
-const codeBlock = defineBlock("codeBlock", {
-  content: "text",
-  optionalProps: true,
-  props: blockProps.codeBlock,
-});
-const table = defineBlock("table", {
-  content: "table",
-  optionalProps: true,
-  props: blockProps.table,
-});
-const divider = defineBlock("divider", {
-  content: "none",
-  fallback: () => ({ text: "---" }),
-  optionalProps: true,
-  props: blockProps.divider,
-});
-const image = defineBlock("image", {
-  content: "none",
-  fallback: (p) => ({
-    href: p.url,
-    text: p.caption || p.name || p.url || "image",
-  }),
-  optionalProps: true,
-  props: blockProps.image,
-});
-const video = defineBlock("video", {
-  content: "none",
-  fallback: (p) => ({
-    href: p.url,
-    text: p.caption || p.name || p.url || "video",
-  }),
-  optionalProps: true,
-  props: blockProps.video,
-});
-const audio = defineBlock("audio", {
-  content: "none",
-  fallback: (p) => ({
-    href: p.url,
-    text: p.caption || p.name || p.url || "audio",
-  }),
-  optionalProps: true,
-  props: blockProps.audio,
-});
-const file = defineBlock("file", {
-  content: "none",
-  fallback: (p) => ({
-    href: p.url,
-    text: p.caption || p.name || p.url || "file",
-  }),
-  optionalProps: true,
-  props: blockProps.file,
-});
 const formatting = compose(
-  defineMark("bold", "boolean"),
-  defineMark("italic", "boolean"),
-  defineMark("underline", "boolean"),
-  defineMark("strike", "boolean"),
-  defineMark("code", "boolean"),
-  defineMark("textColor", "string"),
-  defineMark("backgroundColor", "string"),
-  defineMark("link", "link"),
+  bold,
+  italic,
+  underline,
+  strike,
+  code,
+  textColor,
+  backgroundColor,
+  link,
 );
 const lists = compose(
   bulletListItem,

@@ -1,7 +1,8 @@
+import { journlDocument } from "~/documents/definition";
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
-import { tableExtensions } from "@acme/better-editor/engine/table-schema";
+
 import type { DocumentBlock } from "@acme/document";
 import { afterEach, expect, test, vi } from "vitest";
 import { InlineDocumentDraft } from "./inline-document-draft";
@@ -35,6 +36,7 @@ test("centers the changed line, coalesces frames, and respects manual scrolling"
     new DOMRect(0, 100, 800, 600),
   );
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: mount,
     extensions: [],
     initialBlocks: [{ content: "Original", id: "a", type: "paragraph" }],
@@ -124,8 +126,9 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
     },
   ];
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: tableExtensions(),
+    extensions: [],
     initialBlocks: blocks,
     onCommit: vi.fn(),
   });

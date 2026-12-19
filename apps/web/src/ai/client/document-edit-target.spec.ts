@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { blockAt } from "@acme/better-editor/engine/identity";
-import { tableExtensions } from "@acme/better-editor/engine/table-schema";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import {
   type DocumentBlock,
@@ -11,6 +10,7 @@ import {
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { afterEach, expect, test, vi } from "vitest";
+import { journlDocument } from "~/documents/definition";
 import { captureDocumentEditTarget } from "./document-edit-target";
 
 const disposables: Array<() => void> = [];
@@ -29,8 +29,9 @@ function fixture(
 ) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: tableExtensions(),
+    extensions: [],
     initialBlocks: blocks,
     onCommit,
   });
@@ -53,7 +54,7 @@ function fixture(
     return { mapped, target };
   };
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => fromTiptapDocument(journlDocument, editor.state.doc),
     capture,
     editor,
     onCommit,

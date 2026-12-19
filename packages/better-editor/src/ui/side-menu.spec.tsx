@@ -1,3 +1,4 @@
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
@@ -8,7 +9,7 @@ import {
   beginNativeBlockDrag,
   nativeBlockDragExtension,
 } from "../engine/native-block-drag";
-import { toTiptapDocument } from "../serialization/tiptap";
+
 import { testDocumentExtensions } from "../testing/extensions";
 import { TiptapSideMenu } from "./side-menu";
 

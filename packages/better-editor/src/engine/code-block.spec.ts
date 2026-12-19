@@ -2,8 +2,11 @@
 import { Editor } from "@tiptap/core";
 import javascript from "highlight.js/lib/languages/javascript";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { fromTiptapDocument } from "../serialization/tiptap";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { createSyntaxHighlighting } from "./code-block";
 import { setBlockProperties } from "./writing";
 

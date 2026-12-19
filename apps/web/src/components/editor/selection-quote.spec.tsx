@@ -1,3 +1,4 @@
+import { journlDocument } from "~/documents/definition";
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
@@ -29,6 +30,7 @@ beforeEach(() => {
   fixture.draft = "";
   fixture.setDraft.mockClear();
   editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],

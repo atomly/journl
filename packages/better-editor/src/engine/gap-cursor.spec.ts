@@ -1,10 +1,10 @@
-// @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { fromTiptapDocument } from "../serialization/tiptap";
+// @vitest-environment jsdom
+import { parseBlock, testDocument } from "../testing/contract";
 import { applyAcceptedOperations } from "./commands";
 import { createDocumentEditor } from "./editor";
 
@@ -18,6 +18,7 @@ const atoms = [divider, image];
 function fixture(initialBlocks = atoms) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks,

@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
 import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
+// @vitest-environment jsdom
+import { parseBlock, testDocument } from "../testing/contract";
 import { mergeWrite } from "./merge-write";
 import {
   openCollaborationSession,
@@ -13,6 +13,7 @@ import {
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
+    definition: testDocument,
   });
   let revision = 0;
   const listeners = new Set<SessionEvents>();
@@ -28,6 +29,7 @@ test("independent consumers converge after concurrent writes and a missed notifi
         server.applyUpdate(write.update);
         return { revision: ++revision };
       },
+      definition: testDocument,
       subscribe(events) {
         listeners.add(events);
         return () => listeners.delete(events);
@@ -38,9 +40,10 @@ test("independent consumers converge after concurrent writes and a missed notifi
   const b = open();
   const mount = (session: typeof a) =>
     createDocumentEditor({
+      definition: testDocument,
       element: document.createElement("div"),
       extensions: [session.document.extension],
-      initialBlocks: undefined,
+      initialBlocks: [],
     });
   await Promise.all([a.flush(), b.flush()]);
   const first = mount(a);
@@ -77,6 +80,7 @@ test("independent consumers converge after concurrent writes and a missed notifi
 test("a follow-up edit uses its committed parent even if SSE beats the receipt", async () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
+    definition: testDocument,
   });
   let revision = 0;
   let events!: SessionEvents;
@@ -118,6 +122,7 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
       }
       return { appliedAsSent: accepted === 2, revision: accepted };
     },
+    definition: testDocument,
     subscribe(listener) {
       events = listener;
       events.connection(true);
@@ -126,9 +131,10 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
   });
   await session.flush();
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [session.document.extension],
-    initialBlocks: undefined,
+    initialBlocks: [],
   });
   try {
     editor.commands.insertContentAt(2, "A");
@@ -153,6 +159,7 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
 test("a remote edit speeds up a queued write, but local echoes and old edits do not", async () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
+    definition: testDocument,
   });
   let revision = 0;
   let events!: SessionEvents;
@@ -172,6 +179,7 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
       });
       return { revision };
     },
+    definition: testDocument,
     subscribe(listener) {
       events = listener;
       return () => {};
@@ -179,9 +187,10 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
   });
   await session.flush();
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [session.document.extension],
-    initialBlocks: undefined,
+    initialBlocks: [],
   });
   vi.useFakeTimers();
   try {
@@ -223,6 +232,7 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
 test("a revision gap causes one read even when the server is behind, and disconnects do not start polling", async () => {
   const server = createCollaborativeDocument({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
+    definition: testDocument,
   });
   let events!: SessionEvents;
   const reads: number[] = [];
@@ -235,6 +245,7 @@ test("a revision gap causes one read even when the server is behind, and disconn
     async commit() {
       throw new Error("Unexpected write");
     },
+    definition: testDocument,
     subscribe(listener) {
       events = listener;
       return () => {};
@@ -263,6 +274,7 @@ test("a peer deletion cannot erase unsaved text after a rejected write", async (
     blocks: ["first", "second"].map((id) =>
       parseBlock({ content: id, id, type: "paragraph" }),
     ),
+    definition: testDocument,
   });
   let events!: SessionEvents;
   const session = openCollaborationSession({
@@ -273,6 +285,7 @@ test("a peer deletion cannot erase unsaved text after a rejected write", async (
     async commit() {
       throw new Error("Block deleted");
     },
+    definition: testDocument,
     subscribe(listener) {
       events = listener;
       return () => {};
@@ -308,6 +321,7 @@ test.each(["commit", "catch-up"])(
       blocks: ["A", "B"].map((id) =>
         parseBlock({ content: id, id, type: "paragraph" }),
       ),
+      definition: testDocument,
     });
     const baseline = server.snapshot();
     let revision = 0;
@@ -330,7 +344,10 @@ test.each(["commit", "catch-up"])(
         // Every edit must apply to the saved state it was typed on.
         const start = states.get(write.base);
         if (!start) throw new Error("Unknown base");
-        const check = createCollaborativeDocument({ update: start });
+        const check = createCollaborativeDocument({
+          definition: testDocument,
+          update: start,
+        });
         try {
           check.applyUpdate(write.update);
         } finally {
@@ -340,6 +357,7 @@ test.each(["commit", "catch-up"])(
         states.set(++revision, server.snapshot());
         return { revision };
       },
+      definition: testDocument,
       subscribe: () => () => {},
     });
     function type(content: string) {
@@ -388,6 +406,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
       parseBlock({ content: "Other", id: "other", type: "paragraph" }),
       parseBlock({ content: "Shared", id: "kept", type: "paragraph" }),
     ],
+    definition: testDocument,
   }).snapshot();
   let revision = 0;
   let structureRevision = 0;
@@ -405,7 +424,10 @@ test("steady typing in a block someone removed keeps saving past the server's re
   const failures: unknown[] = [];
   const session = openCollaborationSession({
     async catchUp({ revision: known, vector }) {
-      const saved = createCollaborativeDocument({ update: state });
+      const saved = createCollaborativeDocument({
+        definition: testDocument,
+        update: state,
+      });
       try {
         return {
           guardedRevision: structureRevision,
@@ -424,13 +446,17 @@ test("steady typing in a block someone removed keeps saving past the server's re
     async commit(write) {
       if (typed === 1 && revision === 0) {
         // Someone removes the block while the first letter is on its way.
-        const other = createCollaborativeDocument({ update: state });
+        const other = createCollaborativeDocument({
+          definition: testDocument,
+          update: state,
+        });
         other.edit([{ id: "kept", type: "remove" }]);
         save(other.snapshot(), true);
         other.destroy();
       }
       const merged = await mergeWrite({
         ancestor: () => states.get(write.base),
+        definition: testDocument,
         resumes: write.resumes,
         stale: write.base < revision,
         state,
@@ -443,14 +469,16 @@ test("steady typing in a block someone removed keeps saving past the server's re
       type();
       return { appliedAsSent, revision };
     },
+    definition: testDocument,
     onError: (error) => failures.push(error),
     subscribe: () => () => {},
   });
   await session.flush();
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: [session.document.extension],
-    initialBlocks: undefined,
+    initialBlocks: [],
   });
   try {
     let end = 0;
@@ -474,7 +502,10 @@ test("steady typing in a block someone removed keeps saving past the server's re
     );
     expect(failures).toEqual([]);
     expect(revision).toBeGreaterThan(retained + 2);
-    const saved = createCollaborativeDocument({ update: state });
+    const saved = createCollaborativeDocument({
+      definition: testDocument,
+      update: state,
+    });
     expect(saved.blocks()).toMatchObject([
       { content: [{ text: "Other" }] },
       { content: [{ text: keys }] },

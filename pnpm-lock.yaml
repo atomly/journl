@@ -228,10 +228,10 @@ catalogs:
       specifier: ~11.0.0
       version: 11.0.0
     drizzle-kit:
-      specifier: 1.0.0-rc.6
+      specifier: ~1.0.0-rc.6
       version: 1.0.0-rc.6
     drizzle-orm:
-      specifier: 1.0.0-rc.6
+      specifier: ~1.0.0-rc.6
       version: 1.0.0-rc.6
     jsdom:
       specifier: 30.1.2

@@ -1,7 +1,7 @@
+import { readBlock } from "@acme/better-editor/spec/reader";
+import { applyOperations, duplicateBlock } from "@acme/better-editor/spec/tree";
 import { expect, test } from "vitest";
 import { comments, handbook } from "../testing/handbook";
-import { readBlock } from "./reader";
-import { applyOperations, duplicateBlock } from "./tree";
 
 const block = readBlock(handbook, {
   content: [{ props: { label: "Ada", userId: "u" }, type: "mention" }],

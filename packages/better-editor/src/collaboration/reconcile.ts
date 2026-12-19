@@ -1,15 +1,9 @@
-import {
-  type BlockData,
-  type DocumentBlock,
-  type InlineContent,
-  parseBlock,
-  zBlockData,
-} from "@acme/document";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import { createReplica } from "../engine/collaboration";
+import type { BlockData, DocumentBlock, InlineContent } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
-import { mergeBlocks } from "./merge-blocks";
+import { contentKind, mergeBlocks } from "./merge-blocks";
 
-type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
+type SharedDocument = ReturnType<typeof createReplica>;
 function ordered(blocks: readonly DocumentBlock[]) {
   const entries: { id: string; parent: string | null; data: BlockData }[] = [];
   walkBlocks(blocks, ({ id, children: _, ...data }, parent) =>
@@ -45,7 +39,8 @@ function changesSince(
       old.parent !== row.parent ||
       old.data.type !== row.data.type ||
       baseIdentities.get(old.id) !== identities.get(old.id) ||
-      (old.data.type === "table" && changed)
+      (changed &&
+        ["table", "none"].includes(contentKind(old.data, next.definition)))
     )
       replaced.add(old.id);
     if (changed || replaced.has(old.id)) touched.add(old.id);
@@ -82,7 +77,10 @@ export function reconcileConcurrentStructure(options: {
 }): boolean {
   const { ancestor, candidate, current, resumes, update } = options;
   if (!ancestor) return false;
-  const replay = createCollaborativeDocument({ update: ancestor });
+  const definition = current.definition;
+  if (candidate.definition !== definition)
+    throw new Error("Cannot reconcile distinct definitions");
+  const replay = createReplica({ definition, update: ancestor });
   try {
     const original = replay.blocks();
     const originalRows = ordered(original);
@@ -115,6 +113,7 @@ export function reconcileConcurrentStructure(options: {
       return mergeBlocks(
         { base, incoming, saved },
         {
+          definition,
           // Yjs merges typing in one block, unless its nodes were replaced.
           mergedText: (id) =>
             identities.has(id) &&
@@ -124,7 +123,7 @@ export function reconcileConcurrentStructure(options: {
               : undefined,
           typedText: (id) => typed.get(id),
         },
-      ).blocks.map(parseBlock);
+      ).blocks;
     });
     return true;
   } catch {
@@ -138,7 +137,9 @@ export function reconcileConcurrentStructure(options: {
 type Changes = ReturnType<typeof changesSince>;
 
 const textOf = (data: BlockData | undefined): InlineContent | undefined =>
-  data && data.type !== "table" ? data.content : undefined;
+  typeof data?.content === "string" || Array.isArray(data?.content)
+    ? data.content
+    : undefined;
 
 /**
  * Text of blocks that one side typed in while the other side moved, retyped,
@@ -161,7 +162,8 @@ function typedText(options: {
     new Map(ordered(list).map((row) => [row.id, row.data]));
   const savedRows = rows(blocks.saved);
   const incomingRows = rows(blocks.incoming);
-  const original = createCollaborativeDocument({ update: start });
+  const definition = docs.saved.definition;
+  const original = createReplica({ definition, update: start });
   const baseRows = rows(original.blocks());
   original.destroy();
 
@@ -177,15 +179,15 @@ function typedText(options: {
       : [docs.saved, savedRows, incomingRows, remote.touched];
     if (!touched.has(id) || textOf(typistRows.get(id)) === undefined) continue;
     const replaced = replacer.get(id);
-    const change = createCollaborativeDocument({ update: start });
-    const merged = createCollaborativeDocument({ update: typist.snapshot() });
+    const change = createReplica({ definition, update: start });
+    const merged = createReplica({ definition, update: typist.snapshot() });
     try {
       const update = change.edit([
         {
-          data: zBlockData.parse({
+          data: {
             ...data,
             content: textOf(replaced) ?? [],
-          }),
+          },
           id,
           type: "update",
         },

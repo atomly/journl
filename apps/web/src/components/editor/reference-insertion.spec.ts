@@ -212,3 +212,97 @@ test.each(["read-only", "copied"])(
     }
   },
 );
+
+test("a pending inline reference replaces marked text without inheriting its marks", async () => {
+  const save = vi.fn();
+  const editor = createDocumentEditor({
+    definition: journlDocument,
+    element: document.createElement("div"),
+    extensions: [],
+    initialBlocks: [
+      {
+        content: [{ styles: { bold: true }, text: "Alias", type: "text" }],
+        id: "p",
+        type: "paragraph",
+      },
+    ],
+    onCommit: save,
+  });
+  let fail: ((error: Error) => void) | undefined;
+  const delayed = new Promise<Result>((_, reject) => {
+    fail = reject;
+  });
+  try {
+    editor.commands.setTextSelection({ from: 2, to: 7 });
+    expect(
+      insertTiptapReference(
+        editor.view,
+        url,
+        () => delayed,
+        "Alias",
+        "contentReference",
+      ),
+    ).toBe(true);
+    expect(editor.isEditable).toBe(true);
+    expect(save.mock.calls[0]?.[0]).toMatchObject([
+      { content: [{ props: { label: "Alias" }, type: "contentReference" }] },
+    ]);
+    fail?.(new Error("Lookup failed"));
+    await vi.waitFor(() => expect(editor.state.doc.textContent).toBe("Alias"));
+    expect(editor.state.doc.nodeAt(2)?.marks[0]?.type.name).toBe("bold");
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("a lookup cannot follow a copy into the same paragraph after the original is deleted", async () => {
+  let finish: ((result: Result) => void) | undefined;
+  const delayed = new Promise<Result>((resolve) => {
+    finish = resolve;
+  });
+  const editor = createDocumentEditor({
+    definition: journlDocument,
+    element: document.createElement("div"),
+    extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],
+    initialBlocks: [{ content: "ab", id: "p", type: "paragraph" }],
+  });
+  try {
+    editor.commands.setTextSelection(3);
+    expect(
+      insertTiptapReference(
+        editor.view,
+        url,
+        () => delayed,
+        "Alias",
+        "contentReference",
+      ),
+    ).toBe(true);
+    const { dom } = editor.view.serializeForClipboard(
+      editor.state.doc.slice(3, 4),
+    );
+    editor.commands.setTextSelection(5);
+    editor.view.pasteHTML(
+      dom.innerHTML,
+      Object.assign(new Event("paste"), { clipboardData: null }),
+    );
+    editor.view.dispatch(editor.state.tr.delete(3, 4));
+    const copy = editor.state.doc.nodeAt(4);
+    expect(copy?.type.name).toBe("contentReference");
+    finish?.({
+      items: [
+        {
+          preview: { status: "ready" },
+          target: { documentId: "resolved", kind: "document" },
+        },
+      ],
+    });
+    await delayed;
+    expect(editor.state.doc.nodeAt(4)?.attrs.props).toMatchObject({
+      documentId: "",
+      label: "Alias",
+      resolutionToken: "",
+    });
+  } finally {
+    editor.destroy();
+  }
+});

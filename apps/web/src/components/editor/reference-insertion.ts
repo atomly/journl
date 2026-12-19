@@ -88,7 +88,7 @@ export function insertTiptapReference(
     );
   } else {
     const from = transaction.selection.from;
-    transaction.replaceSelectionWith(type.create({ props }));
+    transaction.replaceSelectionWith(type.create({ props }), false);
     if (display === "referenceCard")
       transaction.setSelection(NodeSelection.create(transaction.doc, from));
   }

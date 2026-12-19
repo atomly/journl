@@ -1,10 +1,39 @@
 import { getPlainUrlForAutomaticReference } from "@acme/references";
 import { Extension } from "@tiptap/core";
+import { Fragment, type Node, Slice } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import {
   insertTiptapReference,
   type ReferenceResolver,
 } from "./reference-insertion";
+
+// A copied URL is usable as-is. Only the original owns the pending lookup.
+function detachLookups(fragment: Fragment): Fragment {
+  const children: Node[] = [];
+  fragment.forEach((node) => {
+    if (
+      ["contentReference", "referenceCard", "contentEmbed"].includes(
+        node.type.name,
+      ) &&
+      node.attrs.props?.resolutionToken
+    ) {
+      children.push(
+        node.type.create(
+          {
+            ...node.attrs,
+            props: { ...node.attrs.props, resolutionToken: "" },
+          },
+          node.content,
+          node.marks,
+        ),
+      );
+    } else
+      children.push(
+        node.isLeaf ? node : node.copy(detachLookups(node.content)),
+      );
+  });
+  return Fragment.fromArray(children);
+}
 
 /** Run before the identity plugin. Declining leaves the original rich slice intact. */
 export function referencePaste(
@@ -66,6 +95,14 @@ export function referencePaste(
                     undefined,
                     services().normalizeUrl,
                   ),
+              );
+            },
+            transformPasted(slice, view) {
+              if (view.dragging?.move) return slice;
+              return new Slice(
+                detachLookups(slice.content),
+                slice.openStart,
+                slice.openEnd,
               );
             },
           },

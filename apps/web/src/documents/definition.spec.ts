@@ -65,3 +65,25 @@ test("the old and selected readers agree on every inventory block", () => {
     fromTiptapDocument(existing),
   );
 });
+
+import { interchange } from "@acme/better-editor/serialization/interchange";
+import { documentHtml, documentMarkdown } from "@acme/document";
+
+test("interchange keeps existing output and only emits safe reference links", () => {
+  const output = interchange(journlDocument);
+  expect(output.html(parityBlocks)).toBe(documentHtml(parityBlocks));
+  expect(output.markdown(parityBlocks)).toBe(documentMarkdown(parityBlocks));
+  const unsafe = [
+    {
+      id: "a",
+      props: {
+        ...inventoryReference,
+        label: "<unsafe>",
+        url: "javascript:alert(1)",
+      },
+      type: "referenceCard",
+    },
+  ];
+  expect(output.html(unsafe)).toBe("<p>&lt;unsafe&gt;</p>");
+  expect(output.markdown(unsafe)).not.toContain("javascript:");
+});

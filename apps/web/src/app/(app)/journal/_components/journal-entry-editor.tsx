@@ -179,10 +179,6 @@ export function JournalEntryEditor({
     live.persisted,
     entry.documentId ? undefined : onCreateAction,
   );
-  const extensions = useMemo(
-    () => (live.doc ? [live.doc.extension] : []),
-    [live.doc],
-  );
   const preview = !live.doc && previewBlocks !== undefined;
   if (!live.doc && !preview && live.status === "connecting")
     return <JournalEntrySkeleton />;
@@ -197,7 +193,7 @@ export function JournalEntryEditor({
           key={preview ? "preview" : "live"}
           agentEditorId={preview ? undefined : `journal-entry:${entry.date}`}
           initialBlocks={preview ? previewBlocks : undefined}
-          extensions={extensions}
+          shared={live.doc}
           writer={live.writer}
           showToolbar
           editable={!preview && live.status === "ready"}

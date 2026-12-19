@@ -73,6 +73,8 @@
     "./spec/mark": "./src/spec/mark.ts",
     "./spec/compose": "./src/spec/compose.ts",
     "./spec/types": "./src/spec/types.ts",
+    "./spec/tree": "./src/spec/tree.ts",
+    "./spec/reader": "./src/spec/reader.ts",
     "./spec/validate": "./src/spec/validate.ts"
   },
   "scripts": {

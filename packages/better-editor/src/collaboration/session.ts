@@ -1,9 +1,12 @@
 import {
-  createCollaborativeDocument,
+  type CollaborativeDocument,
+  type createCollaborativeDocument,
+  createLiveReplica,
   diffCollaborationSnapshots,
   mergeCollaborationUpdates,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
+import type { DocumentDefinition } from "../spec/types";
 import { mergeWrite } from "./merge-write";
 
 /**
@@ -73,6 +76,30 @@ const PEER_ACTIVITY_MS = 10_000;
 /** Browsers cancel requests while leaving a page. Ignore failures this soon after. */
 const NAVIGATION_GRACE_MS = 2000;
 
+type SessionOptions<Doc> = {
+  initial?: SessionSnapshot;
+  commit(
+    write: SessionWrite,
+  ): Promise<{ revision: number; appliedAsSent?: boolean }>;
+  catchUp(request: {
+    revision: number;
+    vector?: Uint8Array;
+  }): Promise<SessionUpdate>;
+  subscribe(events: SessionEvents): () => void;
+  classifyError?(error: unknown): "retry" | "blocked" | "reload";
+  onRevision?(next: number, previous: number): void;
+  onStatus?(status: SessionStatus): void;
+  onBusy?(busy: boolean): void;
+  onDocument?(doc: Doc): void;
+  onError?(error: unknown): void;
+};
+type Session<Doc> = {
+  document: Doc;
+  close(): void;
+  flush(): Promise<number | undefined>;
+  readonly revision: number;
+};
+
 /**
  * Keep one browser editor in sync with a saved document.
  *
@@ -103,28 +130,21 @@ const NAVIGATION_GRACE_MS = 2000;
  * @param options.onDocument - The document is loaded and can be shown.
  * @param options.onError - Retries stopped because of this error.
  */
-export function openCollaborationSession(options: {
-  initial?: SessionSnapshot;
-  commit(
-    write: SessionWrite,
-  ): Promise<{ revision: number; appliedAsSent?: boolean }>;
-  catchUp(request: {
-    revision: number;
-    vector?: Uint8Array;
-  }): Promise<SessionUpdate>;
-  subscribe(events: SessionEvents): () => void;
-  classifyError?(error: unknown): "retry" | "blocked" | "reload";
-  onRevision?(next: number, previous: number): void;
-  onStatus?(status: SessionStatus): void;
-  onBusy?(busy: boolean): void;
-  onDocument?(doc: SharedDocument): void;
-  onError?(error: unknown): void;
-}) {
-  const { initial } = options;
-  const doc = createCollaborativeDocument(
-    initial ? { update: initial.snapshot } : undefined,
-  );
-
+export function openCollaborationSession<const D extends DocumentDefinition>(
+  options: SessionOptions<CollaborativeDocument<D>> & { definition: D },
+): Session<CollaborativeDocument<D>>;
+export function openCollaborationSession(
+  options: SessionOptions<SharedDocument>,
+): Session<SharedDocument>;
+export function openCollaborationSession(
+  options: SessionOptions<unknown> & { definition?: DocumentDefinition },
+): unknown {
+  const { initial, definition } = options;
+  const reopen = (update: Uint8Array) =>
+    createLiveReplica({ definition, update });
+  const doc = initial
+    ? reopen(initial.snapshot)
+    : createLiveReplica({ blocks: [], definition });
   // Local edits move through two places: `buffered`, then `inflight`.
   /** Edits typed since the last batch was sent. */
   let buffered: Uint8Array[] = [];
@@ -147,9 +167,7 @@ export function openCollaborationSession(options: {
    * The saved state at `revision`, without local edits, if it is known exactly.
    * Lets this tab merge a newer saved state while the user keeps typing.
    */
-  let saved: SharedDocument | undefined = initial
-    ? createCollaborativeDocument({ update: initial.snapshot })
-    : undefined;
+  let saved = initial ? reopen(initial.snapshot) : undefined;
   /** Latest revision that new typing can be based on. Includes our own receipts. */
   let localRevision = revision;
   /** Highest revision announced by the stream but not applied. */
@@ -241,10 +259,11 @@ export function openCollaborationSession(options: {
     if (!saved || base !== revision || inflight || !buffered.length)
       return false;
     const ancestor = saved.snapshot();
-    const next = createCollaborativeDocument({ update: ancestor });
+    const next = reopen(ancestor);
     try {
       next.applyUpdate(result.update);
       const merged = await mergeWrite({
+        ...(definition ? { definition } : {}),
         ancestor: () => ancestor,
         resumes,
         stale: true,
@@ -372,12 +391,20 @@ export function openCollaborationSession(options: {
       } else if (result.revision >= revision) {
         // A streamed revision can arrive while this read is in flight.
         if (result.update) {
-          doc.applyUpdate(result.update);
-          if (vector) trackSaved(result.update);
-          else {
+          if (vector) {
+            doc.applyUpdate(result.update);
+            trackSaved(result.update);
+          } else {
             // Without a vector the answer is the whole saved state.
+            const replacement = reopen(result.update);
+            try {
+              doc.applyUpdate(result.update);
+            } catch (error) {
+              replacement.destroy();
+              throw error;
+            }
             saved?.destroy();
-            saved = createCollaborativeDocument({ update: result.update });
+            saved = replacement;
           }
         }
         acceptRevision(result.revision);

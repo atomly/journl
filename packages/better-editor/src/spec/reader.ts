@@ -170,7 +170,7 @@ function readBody(
 export function readBlock<const D extends DocumentDefinition>(
   definition: D,
   value: unknown,
-): BlockOf<D>;
+): DocumentDefinition extends D ? DocumentBlock : BlockOf<D>;
 export function readBlock(
   definition: DocumentDefinition,
   value: unknown,

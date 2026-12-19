@@ -40,7 +40,9 @@ function setup(
     editorProps: { handleScrollToSelection: () => true },
     element,
     extensions: [
-      ...testDocumentExtensions(),
+      ...testDocumentExtensions().filter(
+        (item) => item.name !== "betterEditorBlock",
+      ),
       ...blockPresentationExtensions(),
       editingExtension(createId),
       identityExtension(createId),

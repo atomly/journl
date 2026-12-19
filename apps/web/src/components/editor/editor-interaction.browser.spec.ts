@@ -144,7 +144,7 @@ test("reference selection highlights its own frame and native handles still move
   await expect(card).toBeVisible();
   await card.hover();
   await handle.click();
-  await expect(editor.locator("[data-reference-selected]")).toHaveCount(1);
+  await expect(editor.locator("[data-atom-selected]")).toHaveCount(1);
   expect(
     await card.evaluate((element) => getComputedStyle(element).boxShadow),
   ).not.toBe("none");

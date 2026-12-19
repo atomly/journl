@@ -12,6 +12,7 @@ import type {
   MarkDefinition,
   NodeDefinition,
 } from "../spec/types";
+import { validateProps } from "../spec/validate";
 import { documentExtensions, inlineBlockTypes, safeEditorUrl } from "./schema";
 import { htmlAttrs, parseAttrs, propsAttribute } from "./schema-attributes";
 import { tableExtensions } from "./table-schema";
@@ -151,4 +152,26 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
 
 export function compileSchema(definition: DocumentDefinition) {
   return getSchema(compileExtensions(definition));
+}
+
+export function defaultName(schema: Schema) {
+  const definition = definitionOf(schema);
+  return definition ? defaultBlock(definition).name : "paragraph";
+}
+
+export function firstBlock(
+  definition: DocumentDefinition | undefined,
+  id: string,
+) {
+  if (!definition) return { id, type: "paragraph" };
+  const first = defaultBlock(definition);
+  return {
+    id,
+    type: first.name,
+    ...(first.optionalProps ? {} : { props: validateProps(first.props, {}) }),
+  };
+}
+export function defaultBody(schema: Schema) {
+  const block = firstBlock(definitionOf(schema), "");
+  return schema.nodes[block.type]?.create({ props: block.props ?? null });
 }

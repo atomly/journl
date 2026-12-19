@@ -1,7 +1,7 @@
 import {
   type CollaborativeDocument,
   type createCollaborativeDocument,
-  createReplica,
+  createLiveReplica,
   diffCollaborationSnapshots,
   mergeCollaborationUpdates,
 } from "../engine/collaboration";
@@ -140,10 +140,11 @@ export function openCollaborationSession(
   options: SessionOptions<unknown> & { definition?: DocumentDefinition },
 ): unknown {
   const { initial, definition } = options;
-  const reopen = (update: Uint8Array) => createReplica({ definition, update });
+  const reopen = (update: Uint8Array) =>
+    createLiveReplica({ definition, update });
   const doc = initial
     ? reopen(initial.snapshot)
-    : createReplica({ blocks: [], definition });
+    : createLiveReplica({ blocks: [], definition });
   // Local edits move through two places: `buffered`, then `inflight`.
   /** Edits typed since the last batch was sent. */
   let buffered: Uint8Array[] = [];

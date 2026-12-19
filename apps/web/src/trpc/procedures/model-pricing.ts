@@ -1,5 +1,4 @@
-import { and, desc, eq, lte } from "@acme/db";
-import { ModelPricing, zInsertModelPricing } from "@acme/db/schema";
+import { zInsertModelPricing } from "@acme/db/schema";
 import { zUsageUnit } from "@acme/db/usage";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
@@ -16,12 +15,12 @@ export const modelPricingRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const pricing = await ctx.db.query.ModelPricing.findMany({
-          orderBy: [desc(ModelPricing.effective_date)],
-          where: and(
-            eq(ModelPricing.model_id, input.model_id),
-            eq(ModelPricing.model_provider, input.model_provider),
-            lte(ModelPricing.effective_date, new Date().toISOString()),
-          ),
+          orderBy: { effective_date: "desc" },
+          where: {
+            effective_date: { lte: new Date().toISOString() },
+            model_id: input.model_id,
+            model_provider: input.model_provider,
+          },
         });
 
         return pricing;
@@ -47,13 +46,13 @@ export const modelPricingRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const pricing = await ctx.db.query.ModelPricing.findFirst({
-          orderBy: [desc(ModelPricing.effective_date)],
-          where: and(
-            eq(ModelPricing.model_id, input.model_id),
-            eq(ModelPricing.model_provider, input.model_provider),
-            eq(ModelPricing.unit_type, input.unit_type),
-            lte(ModelPricing.effective_date, new Date().toISOString()),
-          ),
+          orderBy: { effective_date: "desc" },
+          where: {
+            effective_date: { lte: new Date().toISOString() },
+            model_id: input.model_id,
+            model_provider: input.model_provider,
+            unit_type: input.unit_type,
+          },
         });
 
         return pricing;

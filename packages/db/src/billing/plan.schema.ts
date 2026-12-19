@@ -1,18 +1,17 @@
-import { relations, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
   jsonb,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
-import { Price } from "./price.schema.ts";
 
-export const Plan = pgTable(
+export const Plan = snakeCase.table.withRLS(
   "plan",
   {
     id: text("id").primaryKey(),
@@ -33,14 +32,7 @@ export const Plan = pgTable(
       .notNull(),
   },
   (t) => [index("plan_name_lower").on(sql`lower(${t.name})`)],
-).enableRLS();
-
-export const PlanRelations = relations(Plan, ({ one }) => ({
-  price: one(Price, {
-    fields: [Plan.id],
-    references: [Price.planId],
-  }),
-}));
+);
 
 export type Plan = typeof Plan.$inferSelect;
 

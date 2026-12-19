@@ -1,13 +1,13 @@
 import {
   boolean,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 
-export const user = pgTable("user", {
+export const user = snakeCase.table.withRLS("user", {
   id: text("id").primaryKey(),
   name: varchar("name", { length: TEXT_LIMITS.NAME }).notNull(),
   email: varchar("email", { length: TEXT_LIMITS.EMAIL }).notNull().unique(),
@@ -24,5 +24,5 @@ export const user = pgTable("user", {
   updatedAt: timestamp("updated_at")
     .$defaultFn(() => /* @__PURE__ */ new Date())
     .notNull(),
-}).enableRLS();
+});
 export type User = typeof user.$inferSelect;

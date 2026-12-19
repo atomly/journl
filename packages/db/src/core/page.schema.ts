@@ -1,13 +1,12 @@
-import { relations, sql } from "drizzle-orm";
-import { index, pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
+import { index, snakeCase, text, varchar } from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
-import { BlockEdge, BlockNode } from "./block-node.schema.ts";
 import { Document } from "./document.schema.ts";
 
-export const Page = pgTable(
+export const Page = snakeCase.table.withRLS(
   "page",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -35,12 +34,7 @@ export const Page = pgTable(
       t.updated_at.desc(),
     ),
   ],
-).enableRLS();
-
-export const PageRelations = relations(Page, ({ many }) => ({
-  block_nodes: many(BlockNode),
-  block_edges: many(BlockEdge),
-}));
+);
 
 type PageRow = typeof Page.$inferSelect;
 export type Page = PageRow & {

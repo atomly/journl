@@ -120,18 +120,11 @@ export const pagesRouter = {
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
 
         const sourceNode = await tx.query.TreeNode.findFirst({
-          where: and(
-            eq(TreeNode.user_id, userId),
-            eq(TreeNode.node_type, "page"),
-            eq(TreeNode.page_id, source.id),
-          ),
+          where: { node_type: "page", page_id: source.id, user_id: userId },
         });
         const sourceEdge = sourceNode
           ? await tx.query.TreeEdge.findFirst({
-              where: and(
-                eq(TreeEdge.user_id, userId),
-                eq(TreeEdge.node_id, sourceNode.id),
-              ),
+              where: { node_id: sourceNode.id, user_id: userId },
             })
           : null;
 
@@ -382,10 +375,7 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: and(
-          eq(Page.id, input.id),
-          eq(Page.user_id, ctx.session.user.id),
-        ),
+        where: { id: input.id, user_id: ctx.session.user.id },
         with: {
           block_edges: true,
           block_nodes: true,
@@ -397,18 +387,15 @@ export const pagesRouter = {
       }
 
       const node = await ctx.db.query.TreeNode.findFirst({
-        where: and(
-          eq(TreeNode.user_id, ctx.session.user.id),
-          eq(TreeNode.node_type, "page"),
-          eq(TreeNode.page_id, result.id),
-        ),
+        where: {
+          node_type: "page",
+          page_id: result.id,
+          user_id: ctx.session.user.id,
+        },
       });
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
-            where: and(
-              eq(TreeEdge.user_id, ctx.session.user.id),
-              eq(TreeEdge.node_id, node.id),
-            ),
+            where: { node_id: node.id, user_id: ctx.session.user.id },
           })
         : null;
 

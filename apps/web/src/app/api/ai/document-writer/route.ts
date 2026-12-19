@@ -1,6 +1,4 @@
-import { and, eq } from "@acme/db";
 import { db } from "@acme/db/client";
-import { Page } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
 import { after } from "next/server";
 import { streamDocumentWriter } from "~/ai/server/document-writer";
@@ -51,10 +49,10 @@ const handler = withAuthGuard(
         if (request.targetEditor.startsWith("page:")) {
           const page = await db.query.Page.findFirst({
             columns: { id: true },
-            where: and(
-              eq(Page.id, request.targetEditor.slice("page:".length)),
-              eq(Page.user_id, user.id),
-            ),
+            where: {
+              id: request.targetEditor.slice("page:".length),
+              user_id: user.id,
+            },
           });
           if (!page)
             return Response.json({ error: "Page not found" }, { status: 404 });

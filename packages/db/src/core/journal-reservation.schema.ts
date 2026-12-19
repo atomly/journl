@@ -1,4 +1,4 @@
-import { pgTable, primaryKey } from "drizzle-orm/pg-core";
+import { primaryKey, snakeCase } from "drizzle-orm/pg-core";
 import { user } from "../auth/user.schema.ts";
 import { Document } from "./document.schema.ts";
 
@@ -9,7 +9,7 @@ import { Document } from "./document.schema.ts";
  * Creating a JournalEntry that early would list dates with no writing in them.
  * The first commit turns the reservation into a JournalEntry.
  */
-export const JournalReservation = pgTable(
+export const JournalReservation = snakeCase.table.withRLS(
   "journal_reservation",
   (t) => ({
     date: t.date({ mode: "string" }).notNull(),
@@ -24,4 +24,4 @@ export const JournalReservation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
   }),
   (t) => [primaryKey({ columns: [t.user_id, t.date] })],
-).enableRLS();
+);

@@ -1,7 +1,7 @@
 import {
   index,
   jsonb,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   uuid,
@@ -15,7 +15,7 @@ export type FolderDeletionPayload = {
 };
 
 /** Retained until cleanup finishes; enqueue failures and crashes are recoverable. */
-export const FolderDeletionOutbox = pgTable(
+export const FolderDeletionOutbox = snakeCase.table.withRLS(
   "folder_deletion_outbox",
   {
     id: uuid().primaryKey().defaultRandom(),
@@ -29,4 +29,4 @@ export const FolderDeletionOutbox = pgTable(
     dispatched_at: timestamp({ mode: "string", withTimezone: true }),
   },
   (t) => [index("folder_deletion_outbox_owner_idx").on(t.user_id)],
-).enableRLS();
+);

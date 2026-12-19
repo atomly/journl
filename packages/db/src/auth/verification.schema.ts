@@ -1,7 +1,7 @@
-import { pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { snakeCase, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 
-export const verification = pgTable("verification", {
+export const verification = snakeCase.table.withRLS("verification", {
   id: text("id").primaryKey(),
   identifier: varchar("identifier", {
     length: TEXT_LIMITS.VERIFICATION_ID,
@@ -14,5 +14,5 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at").$defaultFn(
     () => /* @__PURE__ */ new Date(),
   ),
-}).enableRLS();
+});
 export type Verification = typeof verification.$inferSelect;

@@ -8,7 +8,6 @@ import {
   user,
 } from "@acme/db/schema";
 import { ensureUsagePeriodAtDate, getUsageQuota } from "@acme/db/usage";
-import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
 
@@ -316,7 +315,7 @@ test("a free period ends where a paid one starts", async () => {
     subscriptionType: "pro",
   });
   const trimmed = await db.query.UsagePeriod.findFirst({
-    where: eq(UsagePeriod.id, free.id),
+    where: { id: free.id },
   });
   expect(new Date(trimmed?.period_end ?? "")).toEqual(start);
 });

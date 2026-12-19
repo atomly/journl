@@ -1,5 +1,4 @@
 import { UsageLimitError } from "@acme/db/usage";
-import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -81,9 +80,10 @@ test("enforces quota before running the model", async () => {
 test("binds page edit access and usage to the authenticated user and forwards cancellation", async () => {
   const req = request();
   expect((await POST(req)).status).toBe(200);
-  const where = mocks.page.mock.calls[0]?.[0].where;
-  const query = new PgDialect().sqlToQuery(where);
-  expect(query.params).toEqual([input.targetEditor.slice(5), owner.id]);
+  expect(mocks.page.mock.calls[0]?.[0].where).toEqual({
+    id: input.targetEditor.slice(5),
+    user_id: owner.id,
+  });
   expect(mocks.quota).toHaveBeenCalledWith(expect.anything(), owner.id);
   expect(mocks.stream).toHaveBeenCalledWith(
     expect.objectContaining({

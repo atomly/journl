@@ -28,8 +28,8 @@ catalog:
   class-variance-authority: '~0.7.1'
   cn: '^0.4.0'
   dotenv-cli: '~11.0.0'
-  drizzle-kit: '~0.31.11'
-  drizzle-orm: '~0.45.4'
+  drizzle-kit: '1.0.0-rc.6'
+  drizzle-orm: '1.0.0-rc.6'
   jsdom: '30.1.2'
   lowlight: '^3.3.0'
   lucide-react: '~1.55.0'
@@ -47,9 +47,6 @@ catalog:
   vitest: '^5.1.0'
   zod: '~4.6.6'
 packageExtensions:
-  drizzle-kit@0.31.11:
-    peerDependencies:
-      drizzle-orm: ~0.45.4
   ngraph.leiden@0.3.0:
     dependencies:
       ngraph.graph: 20.1.2

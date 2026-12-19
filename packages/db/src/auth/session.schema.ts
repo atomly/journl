@@ -1,8 +1,8 @@
-import { pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { snakeCase, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { user } from "./user.schema.ts";
 
-export const session = pgTable("session", {
+export const session = snakeCase.table.withRLS("session", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expires_at").notNull(),
   token: text("token").notNull().unique(),
@@ -16,6 +16,6 @@ export const session = pgTable("session", {
   activeOrganizationId: varchar("active_organization_id", {
     length: TEXT_LIMITS.EMAIL,
   }),
-}).enableRLS();
+});
 
 export type Session = typeof session.$inferSelect;

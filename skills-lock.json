@@ -15,6 +15,15 @@
       "source": "storybookjs/skills",
       "sourceType": "github"
     },
+    "drizzle": {
+      "commit": "f163324decffcc67b47c6f3dda43ca7bb5aaec49",
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9",
+      "installMode": "copy",
+      "ref": "v1.0.0-rc.6",
+      "skillPath": "drizzle-kit/skills/drizzle/SKILL.md",
+      "source": "drizzle-team/drizzle-orm",
+      "sourceType": "github"
+    },
     "gh-stack": {
       "computedHash": "4ff26e30a0103af77552e5eebbabfbf80734fd23b1485f0c513a0b35a3126613",
       "ref": "80b6d6e910cc1b7eaa26b961d7721ade21084fed",

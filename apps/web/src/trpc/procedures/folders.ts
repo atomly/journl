@@ -16,11 +16,7 @@ async function getFolderNode({
   userId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: and(
-      eq(TreeNode.user_id, userId),
-      eq(TreeNode.node_type, "folder"),
-      eq(TreeNode.folder_id, folderId),
-    ),
+    where: { folder_id: folderId, node_type: "folder", user_id: userId },
   });
 }
 
@@ -84,10 +80,7 @@ export const foldersRouter = {
     )
     .query(async ({ ctx, input }) => {
       const folder = await ctx.db.query.Folder.findFirst({
-        where: and(
-          eq(Folder.id, input.id),
-          eq(Folder.user_id, ctx.session.user.id),
-        ),
+        where: { id: input.id, user_id: ctx.session.user.id },
       });
 
       if (!folder) {
@@ -101,10 +94,7 @@ export const foldersRouter = {
       });
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
-            where: and(
-              eq(TreeEdge.user_id, ctx.session.user.id),
-              eq(TreeEdge.node_id, node.id),
-            ),
+            where: { node_id: node.id, user_id: ctx.session.user.id },
           })
         : null;
 

@@ -1,11 +1,10 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
-import { revealTheme } from "~/components/theme/reveal-theme";
+import { useRevealTheme } from "~/components/theme/use-reveal-theme";
 
 export function MarketingThemeToggle() {
-  const { setTheme } = useTheme();
+  const { setTheme } = useRevealTheme();
 
   return (
     <button
@@ -16,7 +15,7 @@ export function MarketingThemeToggle() {
         const next = document.documentElement.classList.contains("dark")
           ? "light"
           : "dark";
-        revealTheme(() => setTheme(next), event.currentTarget);
+        setTheme(next, event.currentTarget);
       }}
     >
       <Moon aria-hidden="true" className="size-4 dark:hidden" />

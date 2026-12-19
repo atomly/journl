@@ -142,6 +142,12 @@ export class EditorWrites {
 const Root = createContext<Map<string, EditorWrites> | null>(null);
 const Owner = createContext<EditorWrites | null>(null);
 
+function hasUnsavedWrites(owners: Map<string, EditorWrites>) {
+  return [...owners.values()].some((writes) =>
+    writes.getSnapshot().some((entry) => entry.busy),
+  );
+}
+
 /** Holds the writes above all routes, so navigation does not interrupt them. */
 export function EditorWritesProvider({
   children,
@@ -151,13 +157,9 @@ export function EditorWritesProvider({
   const [owners] = useState(() => new Map<string, EditorWrites>());
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      for (const writes of owners.values()) {
-        if (writes.getSnapshot().some((entry) => entry.busy)) {
-          event.preventDefault();
-          event.returnValue = "";
-          return;
-        }
-      }
+      if (!hasUnsavedWrites(owners)) return;
+      event.preventDefault();
+      event.returnValue = "";
     };
     const online = () => {
       for (const writes of owners.values())
@@ -191,6 +193,12 @@ export function EditorOwnerProvider({
     owners?.set(owner, writes);
   }, [owner, owners, writes]);
   return <Owner.Provider value={writes}>{children}</Owner.Provider>;
+}
+
+/** Check whether this tab still has edits to save, on any page. */
+export function useUnsavedWrites() {
+  const owners = useContext(Root);
+  return () => Boolean(owners && hasUnsavedWrites(owners));
 }
 
 export const useEditorWrites = () => useContext(Owner);

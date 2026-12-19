@@ -64,9 +64,12 @@ export default function RootLayout({
       >
         {/* Before the page, so that messages sent while it loads are not lost. */}
         <Toaster />
-        <BetterAuthProvider passwordSignIn={env.PASSWORDS_ALLOWED}>
-          <EditorWritesProvider>{children}</EditorWritesProvider>
-        </BetterAuthProvider>
+        {/* Outermost, so that signing out can check for unsaved edits. */}
+        <EditorWritesProvider>
+          <BetterAuthProvider passwordSignIn={env.PASSWORDS_ALLOWED}>
+            {children}
+          </BetterAuthProvider>
+        </EditorWritesProvider>
       </body>
     </html>
   );

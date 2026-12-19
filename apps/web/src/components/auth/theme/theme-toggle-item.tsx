@@ -10,7 +10,6 @@ import { Tabs, TabsList, TabsTrigger } from "@acme/ui/tabs";
 import { useAuthPlugin } from "@better-auth-ui/react";
 import { Monitor, Moon, PaletteIcon, Sun } from "lucide-react";
 import { useRef } from "react";
-import { revealTheme } from "~/components/theme/reveal-theme";
 import { themePluginBase } from "~/lib/auth/theme-plugin-base";
 
 // Up/Down on a TabsTrigger escapes back to the previous/next sibling
@@ -91,7 +90,7 @@ export function ThemeToggleItem() {
               event.target instanceof Element
                 ? event.target.closest('[role="tab"]')
                 : null;
-            revealTheme(() => setTheme(value), tab ?? tabsListRef.current);
+            setTheme(value, tab ?? tabsListRef.current);
           }}
           onKeyDown={handleTabsKeyDown}
         >

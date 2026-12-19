@@ -1,17 +1,21 @@
-import {
-  type DocumentBlock,
-  documentRows,
-  type InlineContent,
-  parseBlock,
-  type TableContent,
-} from "@acme/document";
+import type { DocumentBlock as LegacyBlock } from "@acme/document";
+import { parseBlock } from "@acme/document";
 import { getSchema } from "@tiptap/core";
 import { Fragment, type Mark, type Node, type Schema } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
+import { compileSchema, definitionOf } from "../engine/compile";
 import { referenceExtensions } from "../engine/reference-schema";
 import { required } from "../engine/required";
 import { documentExtensions } from "../engine/schema";
 import { tableExtensions } from "../engine/table-schema";
+import {
+  type DocumentBlock,
+  type InlineContent,
+  readBlock,
+  type TableContent,
+} from "../spec/reader";
+import { walkBlocks } from "../spec/tree";
+import type { BlockOf, DocumentDefinition } from "../spec/types";
 
 export function documentSchema(): Schema {
   return getSchema([
@@ -31,6 +35,9 @@ export class AdapterReadError extends Error {
   }
 }
 
+function invalidCode(): never {
+  throw new Error("Expected plain code");
+}
 function textMarks(styles: Record<string, unknown>, schema: Schema): Mark[] {
   return Object.entries(styles).flatMap(([key, value]) => {
     if (!value) return [];
@@ -47,14 +54,12 @@ function inlineNodes(
   if (typeof content === "string") return content ? [schema.text(content)] : [];
   return content.flatMap((item): Node[] => {
     if (typeof item === "string") return inlineNodes(item, schema);
-    if (item.type === "text")
+    if ("text" in item)
       return item.text
         ? [schema.text(item.text, textMarks(item.styles, schema))]
         : [];
-    if (item.type === "contentReference")
-      return [
-        required(schema.nodes.contentReference).create({ props: item.props }),
-      ];
+    if ("props" in item)
+      return [required(schema.nodes[item.type]).create({ props: item.props })];
     const link = required(schema.marks.link).create({ href: item.href });
     return inlineNodes(item.content, schema).map((node) =>
       node.mark([...node.marks, link]),
@@ -87,28 +92,56 @@ function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
   });
 }
 
+export function toTiptapDocument<const D extends DocumentDefinition>(
+  definition: D,
+  blocks: readonly BlockOf<NoInfer<D>>[],
+): Node;
 export function toTiptapDocument(
-  input: readonly DocumentBlock[],
-  schema = documentSchema(),
+  blocks: readonly DocumentBlock[],
+  schema?: Schema,
+): Node;
+export function toTiptapDocument(
+  first: readonly unknown[],
+  second: Schema | readonly unknown[] = documentSchema(),
 ): Node {
+  if ("nodes" in second) return encodeBlocks(first, second);
+  if (!isDefinition(first)) throw new TypeError("Expected definition");
+  return encodeBlocks(second, compileSchema(first));
+}
+function isDefinition(value: readonly unknown[]): value is DocumentDefinition {
+  return value.every(
+    (item) =>
+      typeof item === "object" &&
+      item !== null &&
+      "kind" in item &&
+      "name" in item,
+  );
+}
+export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
   try {
-    const blocks = input.map(parseBlock);
-    documentRows(blocks);
+    const definition = definitionOf(schema);
+    const blocks: DocumentBlock[] = input.map((value) =>
+      definition ? readBlock(definition, value) : parseBlock(value),
+    );
+    walkBlocks(blocks);
     const convert = (block: DocumentBlock): Node => {
       let body: Node;
       const attrs = { props: block.props ?? null };
+      const content = block.content;
+      const kind = definition?.find((node) => node.name === block.type);
       if (block.type === "table") {
+        if (typeof content === "string" || Array.isArray(content))
+          throw new TypeError("Expected table content");
         body = required(schema.nodes.table).createChecked(
           {
             ...attrs,
             columnWidths:
-              block.content?.columnWidths?.map((width) => width ?? null) ??
-              null,
+              content?.columnWidths?.map((width) => width ?? null) ?? null,
             contentPresent: block.content !== undefined,
-            headerCols: block.content?.headerCols ?? null,
-            headerRows: block.content?.headerRows ?? null,
+            headerCols: content?.headerCols ?? null,
+            headerRows: content?.headerRows ?? null,
           },
-          tableRows(block.content, schema),
+          tableRows(content, schema),
         );
         const map = TableMap.get(body);
         const rows: Node[] = [];
@@ -118,7 +151,7 @@ export function toTiptapDocument(
             const left = map.findCell(rowOffset + 1 + cellOffset).left;
             const widths = Array.from(
               { length: cell.attrs.colspan },
-              (_, i) => block.content?.columnWidths?.[left + i] ?? 0,
+              (_, i) => content?.columnWidths?.[left + i] ?? 0,
             );
             cells.push(
               cell.type.create(
@@ -133,24 +166,34 @@ export function toTiptapDocument(
           rows.push(row.copy(Fragment.fromArray(cells)));
         });
         body = body.copy(Fragment.fromArray(rows));
-      } else if (block.type === "codeBlock") {
+      } else if (
+        block.type === "codeBlock" ||
+        (kind?.kind === "block" && kind.content === "text")
+      ) {
+        if (typeof content === "object" && !Array.isArray(content))
+          throw new TypeError("Expected plain text");
         const text =
-          typeof block.content === "string"
-            ? block.content
-            : (block.content ?? [])
-                .map((item) => (typeof item === "string" ? item : item.text))
+          typeof content === "string"
+            ? content
+            : (content ?? [])
+                .map((item) =>
+                  typeof item === "string"
+                    ? item
+                    : "text" in item
+                      ? item.text
+                      : invalidCode(),
+                )
                 .join("");
-        body = required(schema.nodes.codeBlock).createChecked(
+        body = required(schema.nodes[block.type]).createChecked(
           attrs,
           text ? schema.text(text) : undefined,
         );
       } else {
+        if (typeof content === "object" && !Array.isArray(content))
+          throw new TypeError("Unexpected table content");
         const type = schema.nodes[block.type];
         if (!type) throw new Error(`Unsupported block: ${block.type}`);
-        body = type.createChecked(
-          attrs,
-          "content" in block ? inlineNodes(block.content, schema) : undefined,
-        );
+        body = type.createChecked(attrs, inlineNodes(content, schema));
       }
       return required(schema.nodes.betterEditorBlock).createChecked(
         { id: block.id },
@@ -178,14 +221,14 @@ export function toTiptapDocument(
 function readInline(node: Node): Exclude<InlineContent, string> {
   const result: Exclude<InlineContent, string> = [];
   node.forEach((child) => {
-    if (child.type.name === "contentReference") {
+    if (child.isInline && child.isAtom && !child.isText) {
       if (child.marks.length)
         throw new Error(
           "Reference marks are not supported by the document contract",
         );
       result.push({
         props: structuredClone(child.attrs.props),
-        type: "contentReference",
+        type: child.type.name,
       });
       return;
     }
@@ -202,7 +245,7 @@ function readInline(node: Node): Exclude<InlineContent, string> {
       const previous = result.at(-1);
       if (
         typeof previous === "object" &&
-        previous.type === "link" &&
+        "href" in previous &&
         previous.href === link.attrs.href &&
         Array.isArray(previous.content)
       )
@@ -219,6 +262,7 @@ function readTiptapDocument(
   cache?: WeakMap<Node, DocumentBlock>,
 ): DocumentBlock[] {
   try {
+    const definition = definitionOf(doc.type.schema);
     doc.check();
     if (doc.type.name !== "doc") throw new Error("Expected document root");
     const convert = (wrapper: Node): DocumentBlock => {
@@ -299,14 +343,16 @@ function readTiptapDocument(
             ...(widthsChanged ? { columnWidths } : {}),
           };
         }
-      } else if (type === "codeBlock") data.content = body.textContent;
+      } else if (body.type.spec.code) data.content = body.textContent;
       else if (body.isTextblock) data.content = readInline(body);
       const children: DocumentBlock[] = [];
       if (wrapper.childCount === 2)
         wrapper.child(1).forEach((child) => {
           children.push(convert(child));
         });
-      const parsed = parseBlock(data);
+      const parsed: DocumentBlock = definition
+        ? readBlock(definition, data)
+        : parseBlock(data);
       if (wrapper.childCount === 2) parsed.children = children;
       if (cache) {
         const freeze = (value: unknown) => {
@@ -326,16 +372,7 @@ function readTiptapDocument(
     });
     // Payloads were validated as each node was converted. Check cross-block
     // invariants without parsing every unchanged payload a second time.
-    const ids = new Set<string>();
-    const validate = (blocks: readonly DocumentBlock[], depth = 0) => {
-      if (depth > 128) throw new Error("Nesting exceeds document limit");
-      for (const block of blocks) {
-        if (ids.has(block.id)) throw new Error("Duplicate block ID");
-        ids.add(block.id);
-        validate(block.children ?? [], depth + 1);
-      }
-    };
-    validate(result);
+    walkBlocks(result);
     if (cache) Object.freeze(result);
     return result;
   } catch (cause) {
@@ -343,13 +380,31 @@ function readTiptapDocument(
   }
 }
 
-export function fromTiptapDocument(doc: Node): DocumentBlock[] {
-  return readTiptapDocument(doc);
+export function fromTiptapDocument<D extends DocumentDefinition>(
+  definition: D,
+  doc: Node,
+): BlockOf<D>[];
+export function fromTiptapDocument(doc: Node): LegacyBlock[];
+export function fromTiptapDocument(
+  first: Node | DocumentDefinition,
+  second?: Node,
+): unknown[] {
+  if ("type" in first) return readTiptapDocument(first);
+  if (!second || definitionOf(second.type.schema) !== first)
+    throw new Error("Document definition mismatch");
+  return readTiptapDocument(second);
 }
 
 /** Immutable snapshots reuse validated payloads for unchanged ProseMirror nodes. */
-export function createDocumentReader() {
+export function createDocumentReader(): (doc: Node) => readonly LegacyBlock[];
+export function createDocumentReader<D extends DocumentDefinition>(
+  definition: D,
+): (doc: Node) => readonly BlockOf<D>[];
+export function createDocumentReader(definition?: DocumentDefinition) {
   const cache = new WeakMap<Node, DocumentBlock>();
-  return (doc: Node): readonly DocumentBlock[] =>
-    readTiptapDocument(doc, cache);
+  return (doc: Node): readonly unknown[] => {
+    if (definition && definitionOf(doc.type.schema) !== definition)
+      throw new Error("Document definition mismatch");
+    return readTiptapDocument(doc, cache);
+  };
 }

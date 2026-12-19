@@ -37,7 +37,15 @@ const cell = object({
   type: z.literal("tableCell"),
 });
 const table = object({
-  columnWidths: z.array(z.number().nonnegative().optional()).optional(),
+  columnWidths: z
+    .array(
+      z
+        .number()
+        .nonnegative()
+        .nullish()
+        .transform((value) => value ?? undefined),
+    )
+    .optional(),
   headerCols: z.number().int().nonnegative().optional(),
   headerRows: z.number().int().nonnegative().optional(),
   rows: z.array(object({ cells: z.union([z.array(inline), z.array(cell)]) })),

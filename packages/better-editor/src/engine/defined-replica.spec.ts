@@ -47,3 +47,35 @@ test("shared replicas preserve authored atoms, validate batches and never echo r
     peer.destroy();
   }
 });
+
+test("reject an incompatible delta before the live binding can repair or echo it", () => {
+  const source = createCollaborativeDocument({
+    blocks: [{ id: "p", type: "paragraph" }],
+    definition: handbook,
+  });
+  const target = createCollaborativeDocument({
+    definition: comments,
+    update: source.snapshot(),
+  });
+  try {
+    const echo = vi.fn();
+    target.subscribeLocal(echo);
+    const before = target.snapshot();
+    const update = source.edit([
+      {
+        afterId: "p",
+        block: { id: "q", props: { tone: "note" }, type: "callout" },
+        parentId: null,
+        type: "insert",
+      },
+    ]);
+    if (!update) throw new Error("Expected an insertion");
+    expect(() => target.applyUpdate(update)).toThrow();
+    expect(target.snapshot()).toEqual(before);
+    expect(target.blocks()).toMatchObject([{ id: "p" }]);
+    expect(echo).not.toHaveBeenCalled();
+  } finally {
+    source.destroy();
+    target.destroy();
+  }
+});

@@ -221,9 +221,35 @@ export function createCollaborativeDocument(
 export function createCollaborativeDocument(
   initial?: Initial<unknown> & { definition?: DocumentDefinition },
 ): unknown {
-  return createReplica(initial);
+  return createLiveReplica(initial);
 }
 
+/** Validate a remote update away from mounted bindings. The Yjs reader can
+ * delete unsupported nodes while reading them, which must never reach peers. */
+export function createLiveReplica(
+  initial?: Initial<unknown> & { definition?: DocumentDefinition },
+) {
+  const replica = createReplica(initial);
+  return {
+    ...replica,
+    applyUpdate(update: CollaborationUpdate) {
+      if (replica.definition) {
+        try {
+          const preview = createReplica({
+            definition: replica.definition,
+            update: mergeCollaborationUpdates([replica.snapshot(), update]),
+          });
+          preview.destroy();
+        } catch (cause) {
+          throw new AdapterReadError(update, cause);
+        }
+      }
+      replica.applyUpdate(update);
+    },
+  };
+}
+
+/** Internal merge candidates may be temporarily invalid until rebuilt. */
 export function createReplica(
   initial?: Initial<unknown> & { definition?: DocumentDefinition },
 ) {

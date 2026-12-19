@@ -1,14 +1,10 @@
-import {
-  type DocumentBlock,
-  type InlineContent,
-  parseBlock,
-} from "@acme/document";
 import { Fragment, type ResolvedPos, Slice } from "@tiptap/pm/model";
 import type { PhrasingContent, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { IdFactory } from "../engine/identity";
 import { safeEditorUrl } from "../engine/schema";
-import { toTiptapDocument } from "./tiptap";
+import type { DocumentBlock, InlineContent } from "../spec/reader";
+import { AdapterReadError, toTiptapDocument } from "./tiptap";
 
 type Text = {
   type: "text";
@@ -67,7 +63,7 @@ export function markdownClipboard(
         case "link": {
           const content = inlines(node.children, styles).flatMap(
             (item): Text[] =>
-              typeof item === "object" && item.type === "text" ? [item] : [],
+              typeof item === "object" && "text" in item ? [item] : [],
           );
           return safeEditorUrl(node.url)
             ? [{ content, href: node.url, type: "link" }]
@@ -77,8 +73,10 @@ export function markdownClipboard(
           return [{ styles, text: raw(node), type: "text" }];
       }
     });
-  const block = (data: Omit<DocumentBlock, "id">) =>
-    parseBlock({ ...data, id: createId() });
+  const block = (data: Omit<DocumentBlock, "id">) => ({
+    ...data,
+    id: createId(),
+  });
   const blocks = (nodes: RootContent[]): DocumentBlock[] =>
     nodes.flatMap((node): DocumentBlock[] => {
       switch (node.type) {
@@ -106,9 +104,7 @@ export function markdownClipboard(
           return [block({ type: "divider" })];
         case "blockquote":
           return blocks(node.children).map((item) =>
-            item.type === "paragraph"
-              ? parseBlock({ ...item, type: "quote" })
-              : item,
+            item.type === "paragraph" ? { ...item, type: "quote" } : item,
           );
         case "list":
           return node.children.map((item, index) => {
@@ -132,5 +128,11 @@ export function markdownClipboard(
       }
     });
   const result = blocks(fromMarkdown(text).children);
-  return new Slice(toTiptapDocument(result, schema).content, 0, 0);
+  try {
+    return new Slice(toTiptapDocument(result, schema).content, 0, 0);
+  } catch (error) {
+    if (!(error instanceof AdapterReadError)) throw error;
+    // Unsupported Markdown remains editable as the original source.
+    return new Slice(Fragment.from(schema.text(text, context.marks())), 0, 0);
+  }
 }

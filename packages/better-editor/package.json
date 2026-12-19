@@ -29,6 +29,7 @@
     "./engine/writing": "./src/engine/writing.ts",
     "./engine/writing-extension": "./src/engine/writing-extension.ts",
     "./serialization/clipboard": "./src/serialization/clipboard.ts",
+    "./serialization/interchange": "./src/serialization/interchange.ts",
     "./serialization/html-paste": "./src/serialization/html-paste.ts",
     "./serialization/markdown-paste": "./src/serialization/markdown-paste.ts",
     "./serialization/tiptap": "./src/serialization/tiptap.ts",

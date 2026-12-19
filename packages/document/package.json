@@ -13,6 +13,7 @@
     "test:unit": "vitest run --maxWorkers=4"
   },
   "dependencies": {
+    "@acme/better-editor": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -14,7 +14,7 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 - Use Turbopack. Do not add Webpack overrides or loader/watch-path patches to conceal unsupported dependency layouts. Verify production builds after toolchain changes.
 - Report actual failures and skips; never imply browser acceptance passed from unit tests or static checks.
 - Keep BetterEditor independent of Journl behavior, routes, persistence policy, menu choices, and styling. Consumers compose the experience. Do not add library presets or component-injection providers.
-- Keep one BetterEditor package with explicit leaf exports and no barrels. Keep document/reference dependencies for now; do not add a second stored-content schema or speculative AI/server abstractions.
+- Keep one BetterEditor package with explicit leaf exports and no barrels. Keep Journl document and reference packages out of BetterEditor, including tests. The document contract can import framework-free BetterEditor leaves. Do not add a second stored-content schema or speculative AI/server abstractions.
 - Preserve draft/history, stored identities, selection, accessibility, read-only enforcement, and gesture cancellation. Resolve retained actions against current editor state.
 - Prefer narrow subscriptions, targeted transactions, bounded geometry work, and optional presentation/highlighting. Measure performance and bundle claims.
 - Follow the [documentation conventions](CONTRIBUTING.md#documentation). Write lasting decisions as high-level designs in [docs/decisions](docs/decisions/README.md). Trace a concrete case and its failure modes, explain trade-offs and cite the evidence. Use Mermaid when it clarifies the design. Keep temporary logs outside tracked source.

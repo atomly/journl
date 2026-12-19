@@ -205,22 +205,11 @@ export function identityPlugin(createId: IdFactory): Plugin {
           )
             return false;
           const body = event.target.closest("[data-better-editor-body]");
-          if (
-            !body ||
-            ![
-              "referenceCard",
-              "contentEmbed",
-              "image",
-              "video",
-              "audio",
-              "file",
-              "divider",
-            ].includes(body.getAttribute("data-better-editor-body") ?? "")
-          )
-            return false;
+          if (!body) return false;
           const wrapper = body.closest<HTMLElement>("[data-block-id]");
           if (!wrapper?.dataset.blockId) return false;
           const target = blockAt(view.state.doc, wrapper.dataset.blockId);
+          if (!target.node.firstChild?.isAtom) return false;
           view.dispatch(
             view.state.tr.setSelection(
               NodeSelection.create(view.state.doc, target.pos),

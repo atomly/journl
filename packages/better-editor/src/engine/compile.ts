@@ -18,7 +18,9 @@ import { htmlAttrs, parseAttrs, propsAttribute } from "./schema-attributes";
 import { tableExtensions } from "./table-schema";
 
 /** Keep the local definition on the root spec, outside document JSON and updates. */
-export function definitionOf(schema: Schema): DocumentDefinition | undefined {
+export function definitionOf(schema: Schema): DocumentDefinition {
+  if (!schema.topNodeType.spec.betterEditorDefinition)
+    throw new Error("Missing document definition");
   return schema.topNodeType.spec.betterEditorDefinition;
 }
 
@@ -156,14 +158,10 @@ export function compileSchema(definition: DocumentDefinition) {
 
 export function defaultName(schema: Schema) {
   const definition = definitionOf(schema);
-  return definition ? defaultBlock(definition).name : "paragraph";
+  return defaultBlock(definition).name;
 }
 
-export function firstBlock(
-  definition: DocumentDefinition | undefined,
-  id: string,
-) {
-  if (!definition) return { id, type: "paragraph" };
+export function firstBlock(definition: DocumentDefinition, id: string) {
   const first = defaultBlock(definition);
   return {
     id,

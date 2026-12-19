@@ -1,10 +1,13 @@
-// @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { fromTiptapDocument } from "../serialization/tiptap";
+// @vitest-environment jsdom
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import {
   applyAcceptedOperations,
   blockDragSelection,

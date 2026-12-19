@@ -1,6 +1,6 @@
-import { parseBlock } from "@acme/document";
 import { expect, test } from "vitest";
 import type { DocumentBlock } from "../spec/reader";
+import { parseBlock, testDocument } from "../testing/contract";
 import { mergeBlocks } from "./merge-blocks";
 
 const p = (id: string, content = id, children: DocumentBlock[] = []) =>
@@ -34,7 +34,7 @@ function merge(
 ) {
   const result = mergeBlocks(
     { base, incoming, saved },
-    { mergedText: () => undefined },
+    { definition: testDocument, mergedText: () => undefined },
   );
   return { ...result, outline: outline(result.blocks) };
 }
@@ -250,7 +250,7 @@ test("two replacements never assemble a card target from different edits", () =>
         url: `/pages/${documentId}`,
         version: 1,
       },
-      type: "referenceCard",
+      type: "bookmark",
     });
   const incoming = card("third", "");
   const result = merge(

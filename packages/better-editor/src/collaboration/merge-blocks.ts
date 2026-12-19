@@ -1,5 +1,3 @@
-import { parseBlock } from "@acme/document";
-import { inlineBlockTypes } from "../engine/schema";
 import {
   type BlockData,
   type DocumentBlock,
@@ -35,7 +33,7 @@ class Tree {
 
   constructor(
     blocks: readonly DocumentBlock[],
-    readonly definition?: DocumentDefinition,
+    readonly definition: DocumentDefinition,
   ) {
     walkBlocks(blocks, ({ id, children: _, ...data }, parent) => {
       this.entries.set(id, { data, id, parent });
@@ -102,9 +100,7 @@ class Tree {
   blocks(parent: string | null = null): DocumentBlock[] {
     return this.children(parent).map((id) => {
       const block = { ...this.data(id), children: this.blocks(id), id };
-      return this.definition
-        ? readBlock(this.definition, block)
-        : parseBlock(block);
+      return readBlock(this.definition, block);
     });
   }
 }
@@ -181,15 +177,10 @@ function tableOf(data: Draft): TableContent {
   return content;
 }
 
-export function contentKind(data: BlockData, definition?: DocumentDefinition) {
-  if (definition) return nodeDefinition(definition, data.type, "block").content;
-  if (data.type === "table") return "table";
-  if (data.type === "codeBlock") return "text";
-  return inlineBlockTypes.some((type) => type === data.type)
-    ? "inline"
-    : "none";
+export function contentKind(data: BlockData, definition: DocumentDefinition) {
+  return nodeDefinition(definition, data.type, "block").content;
 }
-function textPredicate(definition?: DocumentDefinition) {
+function textPredicate(definition: DocumentDefinition) {
   return (data: Draft | undefined) =>
     !!data && ["inline", "text"].includes(contentKind(data, definition));
 }
@@ -232,7 +223,7 @@ function mergeData(
   base: Draft,
   saved: Draft,
   incoming: Draft,
-  definition?: DocumentDefinition,
+  definition: DocumentDefinition,
 ): Draft {
   // Equal insertions from independent writers are distinct occurrences.
   // Replayed edits have already been included in the base by reconciliation.
@@ -311,7 +302,7 @@ const hasText = (content: InlineContent | undefined) =>
 export function mergeBlocks(
   versions: Record<"base" | "saved" | "incoming", readonly DocumentBlock[]>,
   options: {
-    definition?: DocumentDefinition;
+    definition: DocumentDefinition;
     mergedText(id: string): BlockData | undefined;
     typedText?(id: string): InlineContent | undefined;
   },

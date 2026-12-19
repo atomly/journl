@@ -1,13 +1,18 @@
-// @vitest-environment jsdom
-import { type DocumentBlock, parseBlock } from "@acme/document";
 import { redo, undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection, Transaction } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
+import { paragraph } from "../nodes/paragraph";
 import { fromTiptapDocument } from "../serialization/tiptap";
+import { compose } from "../spec/compose";
+// @vitest-environment jsdom
+import {
+  type DocumentBlock,
+  parseBlock,
+  testDocument,
+} from "../testing/contract";
 import { applyAcceptedOperations } from "./commands";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
-import { tableExtensions } from "./table-schema";
 
 const p = (id: string, text = id) =>
   parseBlock({ content: text, id, type: "paragraph" });
@@ -18,12 +23,12 @@ const update = (id: string, content: string) => ({
 });
 function setup(
   initialBlocks: DocumentBlock[] = [p("a", "Alpha"), p("b", "Beta")],
-  extensions: ReturnType<typeof tableExtensions> = [],
 ) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
-    extensions,
+    extensions: [],
     initialBlocks,
     onCommit,
   });
@@ -84,18 +89,15 @@ test.each([
 ])(
   "Rust edits preserve untouched tables with width metadata $widths",
   ({ widths }) => {
-    const { editor, blocks, onCommit } = setup(
-      [
-        table("table", widths),
-        parseBlock({
-          content: 'console.log("ready");',
-          id: "code",
-          props: { language: "javascript" },
-          type: "codeBlock",
-        }),
-      ],
-      tableExtensions(),
-    );
+    const { editor, blocks, onCommit } = setup([
+      table("table", widths),
+      parseBlock({
+        content: 'console.log("ready");',
+        id: "code",
+        props: { language: "javascript" },
+        type: "codeBlock",
+      }),
+    ]);
     try {
       const before = editor.state.doc;
       const untouched = blockAt(before, "table").node;
@@ -132,10 +134,10 @@ test.each([
 );
 
 test("a table edit preserves an unrelated table with native resized cell widths", () => {
-  const { editor, blocks, onCommit } = setup(
-    [table("resized", [100, 200]), table("edited", [100, 200])],
-    tableExtensions(),
-  );
+  const { editor, blocks, onCommit } = setup([
+    table("resized", [100, 200]),
+    table("edited", [100, 200]),
+  ]);
   try {
     const resized = blockAt(editor.state.doc, "resized");
     const tr = editor.state.tr;
@@ -195,10 +197,7 @@ test("a table edit preserves an unrelated table with native resized cell widths"
 });
 
 test("canonical comparison still rejects a transaction with different writing before dispatch", () => {
-  const { editor, onCommit } = setup(
-    [p("a"), table("table", [])],
-    tableExtensions(),
-  );
+  const { editor, onCommit } = setup([p("a"), table("table", [])]);
   const replace = Transaction.prototype.replaceWith;
   // Inject a valid but incorrect step to exercise the final content check.
   const corrupted = vi
@@ -277,7 +276,17 @@ test("a late invalid operation leaves content, history and commits untouched", (
 });
 
 test("an absent optional schema is rejected before any edit is dispatched", () => {
-  const { editor, onCommit } = setup();
+  const onCommit = vi.fn();
+  const editor = createDocumentEditor({
+    definition: compose(paragraph),
+    element: document.createElement("div"),
+    extensions: [],
+    initialBlocks: [
+      { id: "a", type: "paragraph" },
+      { id: "b", type: "paragraph" },
+    ],
+    onCommit,
+  });
   try {
     const before = editor.state;
     expect(() =>

@@ -1,10 +1,15 @@
-import { applyDocumentOperations, type DocumentBlock } from "@acme/document";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import { fromTiptapDocument } from "../serialization/tiptap";
+import {
+  applyDocumentOperations,
+  type DocumentBlock,
+  testDocument,
+} from "../testing/contract";
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { documentChanges } from "./changes";
 
 const canonical = (blocks: readonly DocumentBlock[]) =>
-  fromTiptapDocument(toTiptapDocument(blocks));
+  fromTiptapDocument(testDocument, toTiptapDocument(blocks));
 
 test("data-only changes produce minimal operations and preserve nested structure", () => {
   const before = canonical([
@@ -86,9 +91,9 @@ test("targeted block edits preserve untouched ProseMirror nodes", async () => {
         step.toJSON().from === 0 && step.toJSON().to === original.content.size,
     ),
   ).toBe(false);
-  expect(fromTiptapDocument(transaction.doc)[0]?.content).toEqual([
-    { styles: {}, text: "Changed", type: "text" },
-  ]);
+  expect(fromTiptapDocument(testDocument, transaction.doc)[0]?.content).toEqual(
+    [{ styles: {}, text: "Changed", type: "text" }],
+  );
 });
 
 test("a late invalid structural operation leaves the caller transaction untouched", async () => {
@@ -131,8 +136,8 @@ test("targeted mixed structural batches match the document operation contract", 
   let accepted = 0;
   const kinds = new Set<string>();
   for (let batch = 0; batch < 40; batch++) {
-    let expected = fromTiptapDocument(state.doc);
-    const operations: import("@acme/document").DocumentOperation[] = [];
+    let expected = fromTiptapDocument(testDocument, state.doc);
+    const operations: import("../testing/contract").DocumentOperation[] = [];
     for (let offset = 0; offset < 3; offset++) {
       const all: DocumentBlock[] = [];
       const visit = (blocks: readonly DocumentBlock[]) => {
@@ -148,7 +153,7 @@ test("targeted mixed structural batches match the document operation contract", 
       const afterId = siblings[pick(siblings.length + 1)]?.id ?? null;
       const parentId = parent?.id ?? null;
       const type = target ? pick(4) : 0;
-      const operation: import("@acme/document").DocumentOperation =
+      const operation: import("../testing/contract").DocumentOperation =
         type === 0 || !target
           ? {
               afterId,
@@ -179,7 +184,9 @@ test("targeted mixed structural batches match the document operation contract", 
       }
     }
     state = state.apply(editBlocks(state.tr, operations));
-    expect(fromTiptapDocument(state.doc)).toEqual(canonical(expected));
+    expect(fromTiptapDocument(testDocument, state.doc)).toEqual(
+      canonical(expected),
+    );
   }
   expect(accepted).toBeGreaterThan(60);
   expect([...kinds].sort()).toEqual(["insert", "move", "remove", "update"]);

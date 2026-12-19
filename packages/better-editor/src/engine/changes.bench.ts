@@ -3,8 +3,9 @@ import { test } from "vitest";
 import {
   createDocumentReader,
   fromTiptapDocument,
-  toTiptapDocument,
 } from "../serialization/tiptap";
+import { testDocument } from "../testing/contract";
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { diffDocumentSnapshots, documentChanges } from "./changes";
 
 for (const count of [100, 1000, 5000]) {
@@ -30,7 +31,7 @@ for (const count of [100, 1000, 5000]) {
       `${count} paragraphs, cached engine delivery`,
       () => {
         const next = read(doc);
-        const operations = diffDocumentSnapshots(previous, next);
+        const operations = diffDocumentSnapshots(previous, next, testDocument);
         structuredClone(next);
         structuredClone(operations);
       },

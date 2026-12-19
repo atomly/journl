@@ -1,10 +1,11 @@
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { toTiptapDocument } from "../serialization/tiptap";
+
 import { testDocumentExtensions } from "../testing/extensions";
 import { useHandleVisibility } from "./handle-visibility";
 

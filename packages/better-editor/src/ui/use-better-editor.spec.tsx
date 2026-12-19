@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { EditorCommit } from "../engine/editor";
+import { testDocument } from "../testing/contract";
 import { useBetterEditor } from "./use-better-editor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -16,8 +17,9 @@ test("core commits to the current callback, preserves mounted state on save, and
   const second = vi.fn();
   const extensions = [Extension.create({ name: "testPresentation" })];
   let mounted: Editor | undefined;
-  function View({ onCommit }: { onCommit: EditorCommit }) {
+  function View({ onCommit }: { onCommit: EditorCommit<typeof testDocument> }) {
     const { editor, error, host } = useBetterEditor({
+      definition: testDocument,
       extensions,
       initialBlocks: [{ id: "paragraph", type: "paragraph" }],
       onCommit,
@@ -74,6 +76,7 @@ test("array identities and live editability preserve content; reset is deliberat
     resetKey?: number;
   }) {
     current = useBetterEditor({
+      definition: testDocument,
       editable,
       extensions: [extension],
       initialBlocks: [{ content: "Initial", id: "initial", type: "paragraph" }],
@@ -110,6 +113,7 @@ test("consumer callback failure does not invalidate or disable the editor", asyn
   let current: ReturnType<typeof useBetterEditor> | undefined;
   function View() {
     current = useBetterEditor({
+      definition: testDocument,
       editable: true,
       extensions: [],
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -141,6 +145,7 @@ test("consumer mutation cannot corrupt cached snapshots or future operation IDs"
   const ids: string[] = [];
   function View() {
     current = useBetterEditor({
+      definition: testDocument,
       editable: true,
       extensions: [],
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -181,6 +186,7 @@ test("commit retry retains missed edits and clears the consumer error", async ()
   const received: unknown[] = [];
   function View() {
     current = useBetterEditor({
+      definition: testDocument,
       editable: true,
       extensions: [],
       initialBlocks: [{ id: "p", type: "paragraph" }],

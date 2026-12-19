@@ -9,11 +9,13 @@ import {
   type DocumentBlock,
   type DocumentOperation,
   documentRows,
+  zDocumentOperation,
 } from "@acme/document";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
+import { journlDocument } from "~/documents/definition";
 
 type Range = { from: number; to: number };
 type Kind = "document" | "inline" | "blocks";
@@ -41,7 +43,7 @@ function ancestry(position: ResolvedPos) {
 }
 
 function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
-  if (kind === "document") return fromTiptapDocument(doc);
+  if (kind === "document") return fromTiptapDocument(journlDocument, doc);
   if (kind === "blocks") {
     const slice = doc.slice(range.from, range.to);
     let wrappersOnly = slice.openStart === 0 && slice.openEnd === 0;
@@ -49,7 +51,10 @@ function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
       wrappersOnly &&= node.type.name === "betterEditorBlock";
     });
     if (!wrappersOnly || !slice.content.size) throw selectionError();
-    return fromTiptapDocument(doc.type.createChecked(null, slice.content));
+    return fromTiptapDocument(
+      journlDocument,
+      doc.type.createChecked(null, slice.content),
+    );
   }
   const from = doc.resolve(range.from);
   const to = doc.resolve(range.to);
@@ -68,6 +73,7 @@ function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
       ? paragraph.createChecked(null, content)
       : from.parent.copy(content);
   return fromTiptapDocument(
+    journlDocument,
     doc.type.createChecked(
       null,
       wrapper.type.createChecked(wrapper.attrs, body),
@@ -193,7 +199,7 @@ export class DocumentEditTarget {
     if (this.kind === "blocks") {
       if (!this.firstId || !this.lastId) throw targetError();
       const combined = replaceScope(
-        fromTiptapDocument(this.trackedDoc),
+        fromTiptapDocument(journlDocument, this.trackedDoc),
         this.firstId,
         this.lastId,
         after,
@@ -277,12 +283,14 @@ export class DocumentEditTarget {
     let accepted = [...operations];
     if (this.kind === "blocks") {
       if (!this.firstId || !this.lastId) return false;
-      const before = fromTiptapDocument(this.editor.state.doc);
+      const before = fromTiptapDocument(journlDocument, this.editor.state.doc);
       const combined = replaceScope(before, this.firstId, this.lastId, after);
       // A fresh scoped ID may already belong to an unselected block. The diff
       // requires unique IDs and must never reinterpret that collision as a move.
       documentRows(combined);
-      accepted = diffDocumentSnapshots(before, combined);
+      accepted = diffDocumentSnapshots(before, combined, journlDocument).map(
+        (op) => zDocumentOperation.parse(op),
+      );
     }
     this.consumed = true;
     if (!accepted.length) return true;

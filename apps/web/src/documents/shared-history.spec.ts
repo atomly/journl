@@ -28,6 +28,7 @@ const original: DocumentBlock[] = [
 const move = { afterId: null, id: "p", parentId: "h", type: "move" as const };
 test("an existing tab can move a reference after the server reopens its saved history", () => {
   const replica = createCollaborativeDocument({
+    definition: journlDocument,
     update: Buffer.from(history.base, "base64"),
   });
   try {
@@ -47,9 +48,15 @@ test("an existing tab can move a reference after the server reopens its saved hi
   }
 });
 test("reopening the full inventory preserves the body and its shared identities", () => {
-  const writer = createCollaborativeDocument({ blocks: parityBlocks });
+  const writer = createCollaborativeDocument({
+    blocks: parityBlocks,
+    definition: journlDocument,
+  });
   try {
-    const reader = createCollaborativeDocument({ update: writer.snapshot() });
+    const reader = createCollaborativeDocument({
+      definition: journlDocument,
+      update: writer.snapshot(),
+    });
     try {
       expect(documentRows(reader.blocks())).toEqual(
         documentRows(writer.blocks()),
@@ -64,8 +71,9 @@ test("reopening the full inventory preserves the body and its shared identities"
   }
 });
 
-test("the new replica exchanges updates with tabs using the previous schema", () => {
+test("replicas exchange updates starting from an old saved snapshot", () => {
   const old = createCollaborativeDocument({
+    definition: journlDocument,
     update: Buffer.from(history.base, "base64"),
   });
   const next = createCollaborativeDocument({

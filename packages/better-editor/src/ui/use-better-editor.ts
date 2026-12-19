@@ -53,9 +53,6 @@ type RuntimeOptions = Omit<
 export function useBetterEditor<const D extends DocumentDefinition>(
   options: Options<D>,
 ): ReturnType<typeof useMountedEditor>;
-export function useBetterEditor(
-  options: UseBetterEditorOptions & { definition?: never; shared?: never },
-): ReturnType<typeof useMountedEditor>;
 export function useBetterEditor(options: RuntimeOptions) {
   return useMountedEditor(options);
 }
@@ -109,6 +106,8 @@ function useMountedEditor({
         throw new TypeError(
           "A shared document owns its content and definition",
         );
+      const source = shared?.definition ?? definition;
+      if (!source) throw new Error("Missing document definition");
       current = mountDocumentEditor({
         ...currentOptions,
         attributes: {
@@ -118,7 +117,7 @@ function useMountedEditor({
               : "Document content",
           class: "better-editor-tiptap min-h-32 outline-none",
         },
-        definition: shared?.definition ?? definition,
+        definition: source,
         editable: currentOptions.editable ?? true,
         element: host.current ?? document.createElement("div"),
         extensions: shared ? [...extensions, shared.extension] : extensions,

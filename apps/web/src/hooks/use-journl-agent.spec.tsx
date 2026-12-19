@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { journlDocument } from "~/documents/definition";
 import { JournlAgentProvider, useJournlAgent } from "./use-journl-agent";
 
 const route = vi.hoisted(() => ({ pathname: "/pages/first" }));
@@ -27,6 +28,7 @@ async function render(pathname = route.pathname) {
 }
 function editor() {
   const instance = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Original", id: "block", type: "paragraph" }],

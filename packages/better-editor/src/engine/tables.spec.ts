@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import {
@@ -11,8 +9,13 @@ import {
   TableMap,
 } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { fromTiptapDocument } from "../serialization/tiptap";
+// @vitest-environment jsdom
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { editingExtension } from "./commands";
 import { blockAt, identityExtension } from "./identity";
 

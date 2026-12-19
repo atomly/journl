@@ -1,17 +1,17 @@
 # BetterEditor
 
 BetterEditor is built on Tiptap and ProseMirror. Its engine, UI, collaboration
-and serialization modules live in one package. It uses `@acme/document` for
-the document contract, `@acme/references` for previews and `@acme/ui` for
-shared controls.
+and serialization modules live in one package. The consumer selects the document definition, supplies
+application behavior and chooses which controls to show.
 
 ## Source namespaces
 
-- `src/engine`: Tiptap extensions, ProseMirror plugins, commands, selection,
-  tables, reference insertion, and editor orchestration. It has no React imports.
-- `src/collaboration`: session state, event transport and merge rules.
-- `src/ui`: React components, the mounting hook, node views, controls, and CSS.
-- `src/serialization`: Tiptap document conversion, clipboard, HTML, and Markdown.
+- `src/spec` defines content, validates properties and edits ordered trees.
+- `src/nodes` supplies built-in definitions and their validators.
+- `src/engine` compiles the definition for Tiptap and handles editing and selection.
+- `src/collaboration` handles shared state, transport and reconciliation.
+- `src/ui` provides optional React components, node views and styles.
+- `src/serialization` converts documents and handles clipboard and text exports.
 
 Each public module has an explicit export in `package.json`. There is no root
 barrel. Import the module you use:
@@ -19,6 +19,29 @@ barrel. Import the module you use:
 ```tsx
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 ```
+
+## Define content
+
+Use the framework-free specification with synchronous Standard Schema V1
+validators. Commands consume validated output. Properties must survive JSON
+without coercion. Groups can be spread into a larger definition. An editable
+document needs a default inline block whose properties accept an empty object.
+
+```ts
+import { defineBlock } from "@acme/better-editor/spec/block"
+import { compose } from "@acme/better-editor/spec/compose"
+import type { BlockOf } from "@acme/better-editor/spec/types"
+import { z } from "zod/v4"
+
+import { paragraph } from "@acme/better-editor/nodes/paragraph"
+const callout = defineBlock("callout", {
+  content: "inline", props: z.strictObject({ tone: z.enum(["note", "warning"]) }),
+})
+const definition = compose(paragraph, callout)
+type HandbookBlock = BlockOf<typeof definition>
+```
+
+## Mount an editor
 
 The consumer supplies stable presentation extensions to the engine.
 Extensions with the same name replace the default schema extension. The engine
@@ -28,18 +51,16 @@ standalone editing, the caller owns the draft and handles persistence.
 `@acme/better-editor/engine/editor` for consumers that manage their own DOM lifecycle;
 call `destroy()` when the editor is no longer needed.
 
-For shared editing, compose the extension from
-`@acme/better-editor/engine/collaboration`. The caller loads the shared state
-before mounting the editor and supplies its own transport.
+For shared editing, open the saved snapshot once and pass the same replica
+to each mounted view. The replica owns the content and its definition.
 
 ```ts
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 
-const shared = createCollaborativeDocument({ update: savedUpdate });
-const extensions = [...presentationExtensions, shared.extension];
-// Pass these extensions to useBetterEditor with initialBlocks: undefined.
+const shared = createCollaborativeDocument({ definition, update: savedUpdate });
 const unsubscribe = shared.subscribeLocal(sendUpdate);
-// Pass incoming updates to shared.applyUpdate. Read blocks with shared.blocks().
+// Inside the component
+const { editor, host } = useBetterEditor({ shared, extensions: presentationExtensions });
 ```
 
 Destroy the editor, unsubscribe, and destroy the shared document when the
@@ -61,6 +82,7 @@ const subscribe = createSseTransport({
 
 // Open once per document. Let the user type when onStatus reports "ready".
 const session = openCollaborationSession({
+  definition,
   commit: (write) => transport.commit(documentId, write),
   catchUp: ({ revision, vector }) => transport.sync(documentId, { revision, vector }),
   subscribe: (events) =>
@@ -73,7 +95,7 @@ const session = openCollaborationSession({
     }),
   onStatus: setStatus,
 });
-const extensions = [...presentationExtensions, session.document.extension];
+// Mount with useBetterEditor({ shared: session.document }).
 // Destroy the editor and call session.close() on unmount.
 ```
 
@@ -107,6 +129,7 @@ import {
 
 try {
   const merged = await mergeWrite({
+    definition,
     state: saved.state,
     update: write.update,
     resumes: write.resumes,
@@ -151,6 +174,7 @@ import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 
 const { editor, configurationError } = useBetterEditor({
+  definition,
   initialBlocks,
   editable: true,
   onCommit: saveAcceptedChange,
@@ -206,9 +230,11 @@ native block-drag controller. When constructing your own Tiptap engine for
 alongside the required block schema. A handle cancels native drag start if that
 controller is absent, rather than falling back to an unsafe clipboard move.
 
-`useReferenceViews` returns a stable presentation store and its extension. Include
-that extension at mount, and render `ReferenceViews` with the store when opting
-into rich reference presentation. Reference services use [`@acme/references`](../references/README.md).
+`useNodeViews(group)` from `ui/views` returns a store with an extension.
+Include `store.extension` at mount and render `<NodeViews store={store}>`
+with a child function that returns the presentation for each node. The
+component stays in the host React tree. ProseMirror owns editable content.
+Supply a readable fallback on each atomic definition for use without React.
 
 ### Slash commands
 
@@ -286,16 +312,10 @@ Highlighting is opt-in. `createSyntaxHighlighting(grammars)` from
 to `createCodeBlockPresentation({ languages })` from `ui/code-block`. The code UI
 has no import of a highlighter or grammar catalog. Unknown stored languages remain
 selectable and fall back to plain text if their grammar is unavailable.
-A basic hook import does not include menus, drag UI, reference views, or grammars.
-`documentExtensions()` supplies the base schema. Tables and references are opt-in
-through `tableExtensions()` (`engine/table-schema`) and `referenceExtensions()`
-(`engine/reference-schema`). Table DOM layout is separately enabled with
-`tablePresentationExtensions()` (`ui/table-presentation`). Consumers install each
-feature explicitly. Features are mount-time configuration, like other extensions.
-Opening content whose feature is absent reports a preserved-content error instead
-of removing its nodes. The serialization adapter retains the full document contract
-for storage compatibility, so these runtime choices do not yet prove bundle removal
-of all table/reference dependencies.
+Choose tables by including `table` from `nodes/table` in the definition.
+Add `tablePresentationExtensions()` from `ui/table-presentation` for table
+layout. Opening unknown content reports an error and retains the input.
+Keep the original saved data available for recovery.
 
 Run `mise exec -- pnpm --filter @acme/better-editor bench` for repeatable 100/1,000/5,000-paragraph
 benchmarks. The report separates full decoding from the cached engine-delivery
@@ -316,12 +336,12 @@ const highlighting = createSyntaxHighlighting({ javascript });
 const codeView = createCodeBlockPresentation({ languages: highlighting.languages });
 const extensions = [
   highlighting.extension,
-  ...documentExtensions()
+  ...compileExtensions(definition)
     .filter((extension) => extension.name === "codeBlock")
     .map((extension) => extension.extend(codeView)),
 ];
 // Inside a React component:
-const { editor } = useBetterEditor({ initialBlocks, extensions });
+const { editor } = useBetterEditor({ definition, initialBlocks, extensions });
 ```
 
 Choose unique Tiptap names for additional behaviors. Schema replacements use the
@@ -357,26 +377,3 @@ is not interchangeable with a selection-anchored toolbar.
 Numbered-list items without `props.start` continue the preceding numbered sibling.
 A different block type starts a new run at 1. An explicit `start`, including 0,
 overrides that item’s ordinal. Display numbering does not rewrite stored props.
-
-## Define content
-
-Use the framework-free specification with synchronous Standard Schema V1
-validators. Commands consume validated output. Properties must survive JSON
-without coercion. Groups can be spread into a larger definition. An editable
-document needs a default inline block whose properties accept an empty object.
-
-```ts
-import { defineBlock } from "@acme/better-editor/spec/block"
-import { compose } from "@acme/better-editor/spec/compose"
-import type { BlockOf } from "@acme/better-editor/spec/types"
-import { z } from "zod/v4"
-
-const paragraph = defineBlock("paragraph", {
-  content: "inline", default: true, optionalProps: true, props: z.strictObject({}),
-})
-const callout = defineBlock("callout", {
-  content: "inline", props: z.strictObject({ tone: z.enum(["note", "warning"]) }),
-})
-const handbook = compose(paragraph, callout)
-type HandbookBlock = BlockOf<typeof handbook>
-```

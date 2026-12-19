@@ -1,6 +1,5 @@
 import {
   type CollaborativeDocument,
-  type createCollaborativeDocument,
   createLiveReplica,
   diffCollaborationSnapshots,
   mergeCollaborationUpdates,
@@ -60,7 +59,6 @@ export type SessionSnapshot = {
   snapshot: Uint8Array;
 };
 
-type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
 type TimeoutId = ReturnType<typeof setTimeout>;
 
 const INITIAL_SYNC_RETRY_MS = 1250;
@@ -134,10 +132,7 @@ export function openCollaborationSession<const D extends DocumentDefinition>(
   options: SessionOptions<CollaborativeDocument<D>> & { definition: D },
 ): Session<CollaborativeDocument<D>>;
 export function openCollaborationSession(
-  options: SessionOptions<SharedDocument>,
-): Session<SharedDocument>;
-export function openCollaborationSession(
-  options: SessionOptions<unknown> & { definition?: DocumentDefinition },
+  options: SessionOptions<unknown> & { definition: DocumentDefinition },
 ): unknown {
   const { initial, definition } = options;
   const reopen = (update: Uint8Array) =>
@@ -263,8 +258,8 @@ export function openCollaborationSession(
     try {
       next.applyUpdate(result.update);
       const merged = await mergeWrite({
-        ...(definition ? { definition } : {}),
         ancestor: () => ancestor,
+        definition,
         resumes,
         stale: true,
         state: next.snapshot(),

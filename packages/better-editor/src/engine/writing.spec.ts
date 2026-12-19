@@ -1,11 +1,18 @@
-// @vitest-environment jsdom
-import { type DocumentBlock, parseBlock } from "@acme/document";
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { clipboardText } from "../serialization/clipboard";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { fromTiptapDocument } from "../serialization/tiptap";
+// @vitest-environment jsdom
+import {
+  type DocumentBlock,
+  parseBlock,
+  testDocument,
+} from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { blockPresentationExtensions } from "../ui/block-presentation";
 import { editingExtension, selectedBlock } from "./commands";
 import { blockAt, identityExtension } from "./identity";
@@ -63,7 +70,7 @@ function setup(
       if (!handled) editor.view.dispatch(editor.state.tr.insertText(char));
     }
   };
-  const blocksNow = () => fromTiptapDocument(editor.state.doc);
+  const blocksNow = () => fromTiptapDocument(testDocument, editor.state.doc);
   return { blocks: blocksNow, createId, editor, key, text };
 }
 
@@ -185,7 +192,7 @@ test("block changes, colors, and moves preserve descendants and reference target
       children: [{ content: "Keep child", id: "child", type: "paragraph" }],
       content: [
         { styles: { bold: true }, text: "Writing", type: "text" },
-        { props: reference, type: "contentReference" },
+        { props: reference, type: "citation" },
       ],
       id: "a",
       props: { backgroundColor: "yellow" },
@@ -216,7 +223,7 @@ test("block changes, colors, and moves preserve descendants and reference target
       children: [{ id: "child" }],
       content: [
         { styles: { bold: true, textColor: "purple" } },
-        { props: reference, type: "contentReference" },
+        { props: reference, type: "citation" },
       ],
       id: "a",
       props: { backgroundColor: "yellow", level: 6, textAlignment: "justify" },
@@ -789,7 +796,10 @@ test.each([
     const { editor, key } = setup([
       parseBlock({ children: [child], content: "abcdef", id: "parent", type }),
     ]);
-    const originalChildren = fromTiptapDocument(editor.state.doc)[0]?.children;
+    const originalChildren = fromTiptapDocument(
+      testDocument,
+      editor.state.doc,
+    )[0]?.children;
     try {
       editor.view.dispatch(
         editor.state.tr.setSelection(
@@ -797,7 +807,7 @@ test.each([
         ),
       );
       key("Enter");
-      const blocks = fromTiptapDocument(editor.state.doc);
+      const blocks = fromTiptapDocument(testDocument, editor.state.doc);
       expect(blocks.map((block) => block.id)).toEqual(["parent", "fresh-1"]);
       expect(blocks[0]?.children).toBeUndefined();
       expect(blocks[1]?.children).toEqual(originalChildren);

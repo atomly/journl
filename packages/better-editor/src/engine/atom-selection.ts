@@ -2,7 +2,7 @@ import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 /** Shared by both frontends; depends only on semantic node names and selections. */
-export function referenceSelectionPlugin(): Plugin {
+export function atomSelectionPlugin(): Plugin {
   return new Plugin({
     appendTransaction(transactions, _previous, state) {
       if (!transactions.some((transaction) => transaction.selectionSet))
@@ -13,7 +13,8 @@ export function referenceSelectionPlugin(): Plugin {
         selection.to - selection.from !== 1
       )
         return null;
-      if (doc.nodeAt(selection.from)?.type.name !== "contentReference")
+      const selected = doc.nodeAt(selection.from);
+      if (!selected?.isAtom || !selected.isInline || selected.isText)
         return null;
       return state.tr.setSelection(NodeSelection.create(doc, selection.from));
     },
@@ -23,15 +24,14 @@ export function referenceSelectionPlugin(): Plugin {
         const decorations: Decoration[] = [];
         doc.nodesBetween(selection.from, selection.to, (node, pos) => {
           if (
-            ["referenceCard", "contentEmbed", "contentReference"].includes(
-              node.type.name,
-            ) &&
+            node.isAtom &&
+            !node.isText &&
             pos >= selection.from &&
             pos + node.nodeSize <= selection.to
           ) {
             decorations.push(
               Decoration.node(pos, pos + node.nodeSize, {
-                "data-reference-selected": "true",
+                "data-atom-selected": "true",
               }),
             );
           }

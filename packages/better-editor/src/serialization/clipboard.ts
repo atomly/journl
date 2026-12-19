@@ -1,4 +1,3 @@
-import { documentMarkdown } from "@acme/document";
 import type { Fragment, Node } from "@tiptap/pm/model";
 import { definitionOf } from "../engine/compile";
 import { nodeDefinition } from "../spec/reader";
@@ -8,11 +7,9 @@ import { fromTiptapDocument } from "./tiptap";
 /** Only the copied slice is serialized. Rich HTML stays untouched; plain text
  * keeps familiar list markers, nesting and link labels for ordinary inputs. */
 export function clipboardText(content: Fragment): string {
-  const definition =
-    content.firstChild && definitionOf(content.firstChild.type.schema);
-  const markdown = definition
-    ? interchange(definition).markdown
-    : documentMarkdown;
+  if (!content.firstChild) return "";
+  const definition = definitionOf(content.firstChild.type.schema);
+  const markdown = interchange(definition).markdown;
   if (
     content.firstChild &&
     content.content.every((node) => node.type.name === "betterEditorBlock")
@@ -37,10 +34,6 @@ export function clipboardText(content: Fragment): string {
         "inline",
       ).fallback;
       if (fallback) parts.push(fallback(node.attrs.props).text);
-    } else if (node.type.name === "contentReference") {
-      parts.push(
-        node.attrs.props?.label || node.attrs.props?.url || "Reference",
-      );
     } else if (node.type.name === "tableRow") {
       const cells: string[] = [];
       node.forEach((cell) => {

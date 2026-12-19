@@ -1,11 +1,19 @@
-import { parseBlock } from "@acme/document";
 import type { Schema } from "@tiptap/pm/model";
-import { readBlock } from "../spec/reader";
+import { type DocumentBlock, readBlock } from "../spec/reader";
 import { definitionOf, firstBlock } from "./compile";
 
-function validate(schema: Schema, block: unknown) {
+function updateProps(previous: unknown, changes: Record<string, unknown>) {
+  const props = {
+    ...(previous && typeof previous === "object" ? previous : {}),
+    ...changes,
+  };
+  for (const name of Object.keys(changes))
+    if (changes[name] === undefined) delete props[name];
+  return props;
+}
+function validate(schema: Schema, block: unknown): DocumentBlock {
   const definition = definitionOf(schema);
-  return definition ? readBlock(definition, block) : parseBlock(block);
+  return readBlock(definition, block);
 }
 
 import type { Node } from "@tiptap/pm/model";
@@ -83,14 +91,13 @@ export function turnInto(
     ...(content !== undefined ? { content } : {}),
     props:
       type === source.type
-        ? { ...source.props, ...properties }
+        ? updateProps(source.props, properties)
         : ordinary
-          ? {
-              ...props,
-              ...(type === "heading" ? { level: 2 } : {}),
-              ...properties,
-            }
-          : properties,
+          ? updateProps(
+              { ...props, ...(type === "heading" ? { level: 2 } : {}) },
+              properties,
+            )
+          : updateProps({}, properties),
   });
   const replacement = toTiptapDocument([candidate], transaction.doc.type.schema)
     .firstChild?.firstChild;
@@ -191,7 +198,7 @@ export function setBlockProperties(
   if (!source) return null;
   const updated = validate(state.schema, {
     ...source,
-    props: { ...source.props, ...properties },
+    props: updateProps(source.props, properties),
   });
   return state.tr.setNodeMarkup(target.pos + 1, undefined, {
     ...body.attrs,

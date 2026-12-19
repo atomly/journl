@@ -1,5 +1,5 @@
-import type { InlineContent, TableContent } from "@acme/document";
 import { expect, test } from "vitest";
+import type { InlineContent, TableContent } from "../spec/reader";
 import { addedInline, mergeInline, mergeTable, mergeText } from "./merge-text";
 
 const text = (value: string, styles = {}) => ({
@@ -39,7 +39,7 @@ test("links and references stay whole", () => {
       url: "/pages/d",
       version: 1,
     },
-    type: "contentReference",
+    type: "citation",
   } as const;
   const base: InlineContent = [
     { content: [text("site")], href: "https://example.invalid", type: "link" },

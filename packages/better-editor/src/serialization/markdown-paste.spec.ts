@@ -1,12 +1,18 @@
+import { testDocument } from "../testing/contract";
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 // @vitest-environment jsdom
-import { documentHtml, documentMarkdown } from "@acme/document";
+import { interchange } from "./interchange";
+
+const { html: documentHtml, markdown: documentMarkdown } =
+  interchange(testDocument);
+
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { clipboardPasteExtension } from "../engine/clipboard-paste";
 import { identityExtension } from "../engine/identity";
 import { testDocumentExtensions } from "../testing/extensions";
-import { fromTiptapDocument, toTiptapDocument } from "./tiptap";
+import { fromTiptapDocument } from "./tiptap";
 
 function setup() {
   let id = 0;

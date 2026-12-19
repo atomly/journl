@@ -37,18 +37,23 @@ test("references use the strict stored props with a document-only embed", () => 
 });
 
 import { compileSchema } from "@acme/better-editor/engine/compile";
-import { documentSchema } from "@acme/better-editor/serialization/tiptap";
+// Captured with the pre-adoption documentSchema() at 78273968.
+import previous from "./legacy-editor.json";
 
 test("the selected schema keeps the saved wrapper, node and mark attributes", () => {
   const next = compileSchema(journlDocument);
-  const previous = documentSchema();
+
   expect(Object.keys(next.nodes).sort()).toEqual(
     Object.keys(previous.nodes).sort(),
   );
-  expect(Object.keys(next.marks)).toEqual(Object.keys(previous.marks));
+  expect(Object.keys(next.marks)).toEqual(previous.marks);
   for (const [name, node] of Object.entries(previous.nodes)) {
-    expect(next.nodes[name]?.spec.attrs).toEqual(node.spec.attrs);
-    expect(next.nodes[name]?.spec.content).toBe(node.spec.content);
+    expect(next.nodes[name]?.spec.attrs).toEqual(
+      "attrs" in node ? node.attrs : undefined,
+    );
+    expect(next.nodes[name]?.spec.content).toBe(
+      "content" in node ? node.content : undefined,
+    );
   }
 });
 
@@ -57,12 +62,11 @@ import {
   toTiptapDocument,
 } from "@acme/better-editor/serialization/tiptap";
 
-test("the old and selected readers agree on every inventory block", () => {
-  const existing = toTiptapDocument(parityBlocks);
+test("every inventory block round-trips through the selected schema", () => {
   const selected = toTiptapDocument(journlDocument, parityBlocks);
-  expect(selected.toJSON()).toEqual(existing.toJSON());
-  expect(fromTiptapDocument(journlDocument, selected)).toEqual(
-    fromTiptapDocument(existing),
+  const decoded = fromTiptapDocument(journlDocument, selected);
+  expect(toTiptapDocument(journlDocument, decoded).toJSON()).toEqual(
+    selected.toJSON(),
   );
 });
 

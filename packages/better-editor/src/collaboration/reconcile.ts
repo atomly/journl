@@ -4,7 +4,7 @@ import { walkBlocks } from "../spec/tree";
 import { contentKind, mergeBlocks } from "./merge-blocks";
 
 type SharedDocument = ReturnType<typeof createReplica>;
-function ordered(blocks: readonly DocumentBlock[]) {
+export function ordered(blocks: readonly DocumentBlock[]) {
   const entries: { id: string; parent: string | null; data: BlockData }[] = [];
   walkBlocks(blocks, ({ id, children: _, ...data }, parent) =>
     entries.push({ data, id, parent }),

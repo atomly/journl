@@ -35,10 +35,6 @@ export function PageEditor({ page }: { page: Page }) {
         title.receive({ title: event.title, updated_at: event.updatedAt });
     },
   });
-  const extensions = useMemo(
-    () => (live.doc ? [live.doc.extension] : []),
-    [live.doc],
-  );
   const editor = useRef<Editor>(undefined);
   useAgentPageView(id, title);
 
@@ -70,7 +66,7 @@ export function PageEditor({ page }: { page: Page }) {
             writer={live.writer}
             showToolbar
             editable={live.status === "ready"}
-            extensions={extensions}
+            shared={live.doc}
             initialBlocks={undefined}
             onReady={(instance) => {
               editor.current = instance;

@@ -12,6 +12,7 @@ import { pagesRouter } from "~/trpc/procedures/pages";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
 import { openServerDraft } from "./collaboration";
+import { journlDocument } from "./definition";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
 import { documentProtocol } from "./protocol";
@@ -178,7 +179,10 @@ function commitFrom(
   operations: DocumentOperation[],
   id = randomUUID(),
 ) {
-  const replica = createCollaborativeDocument({ update: bytes(opened.state) });
+  const replica = createCollaborativeDocument({
+    definition: journlDocument,
+    update: bytes(opened.state),
+  });
   try {
     const update = replica.edit(operations);
     if (!update) throw new Error("Missing local edit");
@@ -258,7 +262,10 @@ test.each(["move first", "text first"] as const)(
       { id: third },
     ];
     expect(await savedBlocks(page.id)).toMatchObject(expected);
-    const tab = createCollaborativeDocument({ update: bytes(opened.state) });
+    const tab = createCollaborativeDocument({
+      definition: journlDocument,
+      update: bytes(opened.state),
+    });
     try {
       const missing = await caller.document.sync({
         documentId: opened.documentId,
@@ -351,7 +358,10 @@ test.each(["agent", "person"] as const)(
 
 test("typing into a block that was just removed stays, however long it goes on", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
-  const typist = createCollaborativeDocument({ update: bytes(opened.state) });
+  const typist = createCollaborativeDocument({
+    definition: journlDocument,
+    update: bytes(opened.state),
+  });
   const start = typist.stateVector();
   const type = (text: string, resumes?: string, id = randomUUID()) => {
     typist.edit([rewrite(second, text)]);
@@ -402,6 +412,7 @@ test("two people changing one heading are merged letter by letter", async () => 
   expect(await savedBlocks(page.id)).toMatchObject([expected, {}, {}]);
   // Every tab ends up with the same document.
   const reopened = createCollaborativeDocument({
+    definition: journlDocument,
     update: bytes((await reopen(documentId)).state),
   });
   try {
@@ -642,6 +653,7 @@ test("one stream carries edits, renames and moves, starting with the current sta
     if (edit?.type !== "revision" || !edit.update)
       throw new Error("The edit was not streamed");
     const replica = createCollaborativeDocument({
+      definition: journlDocument,
       update: bytes(opened.state),
     });
     try {
@@ -727,3 +739,73 @@ test("a lost database connection closes streams, and new ones reconnect", async 
     await next.close();
   }
 });
+
+test.each(["move first", "paste first"])(
+  "a pasted reference follows its paragraph through a move and a lost receipt (%s)",
+  async (order) => {
+    const { opened, first, second, documentId, page } = await openPage();
+    const target = await openPage();
+    const props = {
+      blockId: target.first,
+      documentId: target.documentId,
+      label: "Destination",
+      resolutionToken: "",
+      targetKind: "document" as const,
+      url: `/pages/${target.page.id}#block=${target.first}`,
+      version: 1 as const,
+    };
+    const paste: DocumentOperation = {
+      data: {
+        content: ["First ", { props, type: "contentReference" }],
+        type: "paragraph",
+      },
+      id: first,
+      type: "update",
+    };
+    const move: DocumentOperation = {
+      afterId: null,
+      id: first,
+      parentId: second,
+      type: "move",
+    };
+    const [early, late] =
+      order === "move first"
+        ? ([move, paste] as const)
+        : ([paste, move] as const);
+    await commitFrom(opened, [early]);
+    const receiptId = randomUUID();
+    const receipt = await commitFrom(opened, [late], receiptId);
+    expect(await commitFrom(opened, [late], receiptId)).toEqual(receipt);
+    const reopened = await reopen(documentId);
+    expect(reopened.revision).toBe(opened.revision + 2);
+    const replica = createCollaborativeDocument({
+      definition: journlDocument,
+      update: bytes(reopened.state),
+    });
+    try {
+      const expected = {
+        children: [
+          {
+            content: [{ text: "First " }, { props, type: "contentReference" }],
+            id: first,
+          },
+        ],
+        id: second,
+      };
+      expect(replica.blocks()[0]).toMatchObject(expected);
+      expect((await savedBlocks(page.id))?.[0]).toMatchObject(expected);
+      const occurrences = await db
+        .select()
+        .from(schema.DocumentReference)
+        .where(eq(schema.DocumentReference.source_block_id, first));
+      expect(occurrences).toMatchObject([
+        {
+          target_block_id: target.first,
+          target_document_id: target.documentId,
+        },
+      ]);
+    } finally {
+      replica.destroy();
+    }
+  },
+);

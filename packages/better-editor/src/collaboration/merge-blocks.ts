@@ -1,10 +1,15 @@
+import { parseBlock } from "@acme/document";
+import { inlineBlockTypes } from "../engine/schema";
 import {
   type BlockData,
   type DocumentBlock,
-  documentRows,
-  parseBlock,
-} from "@acme/document";
-import type { InlineContent, TableContent } from "../spec/reader";
+  type InlineContent,
+  nodeDefinition,
+  readBlock,
+  type TableContent,
+} from "../spec/reader";
+import { walkBlocks } from "../spec/tree";
+import type { DocumentDefinition } from "../spec/types";
 import {
   addedInline,
   endsWithInline,
@@ -19,11 +24,7 @@ type Content = InlineContent | TableContent | undefined;
  * A block's data while it is merged. Merging can combine fields that do not fit
  * together, so `Tree.blocks` validates the result.
  */
-type Draft = {
-  type: BlockData["type"];
-  props?: Record<string, unknown>;
-  content?: Content;
-};
+type Draft = BlockData;
 
 type Entry = { id: string; parent: string | null; data: Draft };
 
@@ -32,11 +33,14 @@ class Tree {
   readonly entries = new Map<string, Entry>();
   private readonly lists = new Map<string | null, string[]>();
 
-  constructor(blocks: readonly DocumentBlock[]) {
-    for (const { id, parent_id: parent, data } of documentRows(blocks).blocks) {
+  constructor(
+    blocks: readonly DocumentBlock[],
+    readonly definition?: DocumentDefinition,
+  ) {
+    walkBlocks(blocks, ({ id, children: _, ...data }, parent) => {
       this.entries.set(id, { data, id, parent });
       this.children(parent).push(id);
-    }
+    });
   }
 
   has(id: string) {
@@ -96,9 +100,12 @@ class Tree {
 
   /** @throws If a merged block is not valid. */
   blocks(parent: string | null = null): DocumentBlock[] {
-    return this.children(parent).map((id) =>
-      parseBlock({ ...this.data(id), children: this.blocks(id), id }),
-    );
+    return this.children(parent).map((id) => {
+      const block = { ...this.data(id), children: this.blocks(id), id };
+      return this.definition
+        ? readBlock(this.definition, block)
+        : parseBlock(block);
+    });
   }
 }
 
@@ -174,10 +181,23 @@ function tableOf(data: Draft): TableContent {
   return content;
 }
 
-const isTable = (data: Draft) => data.type === "table";
-
-const isText = (data: Draft | undefined) =>
-  data !== undefined && !isTable(data) && "content" in data;
+export function contentKind(data: BlockData, definition?: DocumentDefinition) {
+  if (definition) return nodeDefinition(definition, data.type, "block").content;
+  if (data.type === "table") return "table";
+  if (data.type === "codeBlock") return "text";
+  return inlineBlockTypes.some((type) => type === data.type)
+    ? "inline"
+    : "none";
+}
+function textPredicate(definition?: DocumentDefinition) {
+  return (data: Draft | undefined) =>
+    !!data && ["inline", "text"].includes(contentKind(data, definition));
+}
+function fields(props: unknown): Record<string, unknown> {
+  return typeof props === "object" && props !== null
+    ? Object.fromEntries(Object.entries(props))
+    : {};
+}
 
 /** The saved value, unless the incoming side changed it from the base. */
 const pick = <T>(base: T, saved: T, incoming: T) =>
@@ -193,10 +213,14 @@ function mergeShape(base: Draft, saved: Draft, incoming: Draft): Draft {
   // Props only fit their own block type.
   if (ours.type !== theirs.type) return pick(from, ours, theirs);
   if (!ours.props && !theirs.props) return theirs;
-  const [a, b, c] = [from.props ?? {}, ours.props ?? {}, theirs.props ?? {}];
+  const a = fields(from.props),
+    b = fields(ours.props),
+    c = fields(theirs.props);
   const props: Record<string, unknown> = {};
-  for (const name of new Set([...Object.keys(b), ...Object.keys(c)]))
-    props[name] = pick(a[name], b[name], c[name]);
+  for (const name of new Set([...Object.keys(b), ...Object.keys(c)])) {
+    const value = pick(a[name], b[name], c[name]);
+    if (value !== undefined) props[name] = value;
+  }
   return { ...theirs, props };
 }
 
@@ -204,9 +228,15 @@ function mergeShape(base: Draft, saved: Draft, incoming: Draft): Draft {
  * Combine two changed versions of a block. Text is merged letter by letter,
  * and everything else field by field, so both people's changes apply.
  */
-function mergeData(base: Draft, saved: Draft, incoming: Draft): Draft {
+function mergeData(
+  base: Draft,
+  saved: Draft,
+  incoming: Draft,
+  definition?: DocumentDefinition,
+): Draft {
   if (same(saved, base) || same(saved, incoming)) return incoming;
   if (same(incoming, base)) return saved;
+  if (contentKind(incoming, definition) === "none") return incoming;
   const shape = mergeShape(base, saved, incoming);
   const versions = [base, saved, incoming];
   let content: Content;
@@ -216,9 +246,9 @@ function mergeData(base: Draft, saved: Draft, incoming: Draft): Draft {
     same(saved.content, incoming.content)
   )
     content = saved.content;
-  else if (versions.every(isText))
+  else if (versions.every(textPredicate(definition)))
     content = mergeInline(textOf(base), textOf(saved), textOf(incoming));
-  else if (versions.every(isTable))
+  else if (versions.every((data) => contentKind(data, definition) === "table"))
     content =
       mergeTable(tableOf(base), tableOf(saved), tableOf(incoming)) ??
       incoming.content;
@@ -235,6 +265,7 @@ function mergeData(base: Draft, saved: Draft, incoming: Draft): Draft {
  * block it went into.
  */
 function joinedBlocks(base: Tree, side: Tree) {
+  const isText = textPredicate(base.definition);
   const joined = new Map<string, string>();
   for (const [id, { data }] of base.entries) {
     if (side.has(id) || !isText(data)) continue;
@@ -282,14 +313,16 @@ const hasText = (content: InlineContent | undefined) =>
 export function mergeBlocks(
   versions: Record<"base" | "saved" | "incoming", readonly DocumentBlock[]>,
   options: {
+    definition?: DocumentDefinition;
     mergedText(id: string): BlockData | undefined;
     typedText?(id: string): InlineContent | undefined;
   },
 ): { blocks: DocumentBlock[] } {
-  const base = new Tree(versions.base);
-  const saved = new Tree(versions.saved);
-  const incoming = new Tree(versions.incoming);
-  const result = new Tree(versions.saved);
+  const base = new Tree(versions.base, options.definition);
+  const saved = new Tree(versions.saved, options.definition);
+  const incoming = new Tree(versions.incoming, options.definition);
+  const result = new Tree(versions.saved, options.definition);
+  const isText = textPredicate(options.definition);
   const movedHere = movedBlocks(base, incoming);
   const movedThere = movedBlocks(base, saved);
 
@@ -407,13 +440,18 @@ export function mergeBlocks(
     const current = versionOf(saved, id);
     const data = versionOf(incoming, id);
     if (!original || !current || !data) continue;
+    if (contentKind(data, options.definition) === "none") {
+      // Targets are indivisible, even when Yjs merged individual attributes.
+      entry.data = pick(original, current, data);
+      continue;
+    }
     const bothChanged = !same(current, original) && !same(data, original);
     const typed = joinedInto.has(id) ? undefined : options.typedText?.(id);
     entry.data =
       (bothChanged && !joinedInto.has(id) && options.mergedText(id)) ||
       (bothChanged && typed !== undefined
         ? { ...mergeShape(original, current, data), content: typed }
-        : mergeData(original, current, data));
+        : mergeData(original, current, data, options.definition));
   }
 
   return { blocks: result.blocks() };

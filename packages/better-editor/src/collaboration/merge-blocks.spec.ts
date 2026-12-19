@@ -1,5 +1,6 @@
-import { type DocumentBlock, parseBlock } from "@acme/document";
+import { parseBlock } from "@acme/document";
 import { expect, test } from "vitest";
+import type { DocumentBlock } from "../spec/reader";
 import { mergeBlocks } from "./merge-blocks";
 
 const p = (id: string, content = id, children: DocumentBlock[] = []) =>
@@ -236,3 +237,26 @@ function inOrder(text: string, word: string) {
   for (const letter of text) if (letter === word[at]) at++;
   return at === word.length;
 }
+
+test("two replacements never assemble a card target from different edits", () => {
+  const card = (documentId: string, blockId: string) =>
+    parseBlock({
+      id: "card",
+      props: {
+        blockId,
+        documentId,
+        label: "Target",
+        targetKind: "document",
+        url: `/pages/${documentId}`,
+        version: 1,
+      },
+      type: "referenceCard",
+    });
+  const incoming = card("third", "");
+  const result = merge(
+    [card("first", "")],
+    [card("second", "old-block")],
+    [incoming],
+  );
+  expect(result.blocks[0]?.props).toEqual(incoming.props);
+});

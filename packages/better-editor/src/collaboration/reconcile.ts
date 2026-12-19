@@ -1,15 +1,23 @@
 import {
   type BlockData,
   type DocumentBlock,
-  documentRows,
   type InlineContent,
+  parseBlock,
   zBlockData,
 } from "@acme/document";
 import { createCollaborativeDocument } from "../engine/collaboration";
+import { walkBlocks } from "../spec/tree";
 import { mergeBlocks } from "./merge-blocks";
 
 type SharedDocument = ReturnType<typeof createCollaborativeDocument>;
-type BlockRows = ReturnType<typeof documentRows>["blocks"];
+function ordered(blocks: readonly DocumentBlock[]) {
+  const entries: { id: string; parent: string | null; data: BlockData }[] = [];
+  walkBlocks(blocks, ({ id, children: _, ...data }, parent) =>
+    entries.push({ data, id, parent }),
+  );
+  return entries;
+}
+type BlockRows = ReturnType<typeof ordered>;
 
 /**
  * Compare a document with an earlier version of itself.
@@ -25,7 +33,7 @@ function changesSince(
   next: SharedDocument,
   blocks: readonly DocumentBlock[],
 ) {
-  const rows = new Map(documentRows(blocks).blocks.map((row) => [row.id, row]));
+  const rows = new Map(ordered(blocks).map((row) => [row.id, row]));
   const identities = next.blockIdentities();
   const touched = new Set<string>();
   const replaced = new Set<string>();
@@ -34,7 +42,7 @@ function changesSince(
     const changed = JSON.stringify(old.data) !== JSON.stringify(row?.data);
     if (
       !row ||
-      old.parent_id !== row.parent_id ||
+      old.parent !== row.parent ||
       old.data.type !== row.data.type ||
       baseIdentities.get(old.id) !== identities.get(old.id) ||
       (old.data.type === "table" && changed)
@@ -46,7 +54,7 @@ function changesSince(
 }
 
 function blockOrder(rows: BlockRows) {
-  return JSON.stringify(rows.map(({ id, parent_id }) => [id, parent_id]));
+  return JSON.stringify(rows.map(({ id, parent }) => [id, parent]));
 }
 
 /**
@@ -77,7 +85,7 @@ export function reconcileConcurrentStructure(options: {
   const replay = createCollaborativeDocument({ update: ancestor });
   try {
     const original = replay.blocks();
-    const originalRows = documentRows(original).blocks;
+    const originalRows = ordered(original);
     const identities = replay.blockIdentities();
     const saved = current.blocks();
     const remote = changesSince(originalRows, identities, current, saved);
@@ -102,7 +110,7 @@ export function reconcileConcurrentStructure(options: {
     });
     candidate.rebuild((merged) => {
       const mergedData = new Map(
-        documentRows(merged).blocks.map(({ id, data }) => [id, data]),
+        ordered(merged).map(({ id, data }) => [id, data]),
       );
       return mergeBlocks(
         { base, incoming, saved },
@@ -116,7 +124,7 @@ export function reconcileConcurrentStructure(options: {
               : undefined,
           typedText: (id) => typed.get(id),
         },
-      ).blocks;
+      ).blocks.map(parseBlock);
     });
     return true;
   } catch {
@@ -150,7 +158,7 @@ function typedText(options: {
 }) {
   const { start, blocks, docs, local, remote } = options;
   const rows = (list: readonly DocumentBlock[]) =>
-    new Map(documentRows(list).blocks.map((row) => [row.id, row.data]));
+    new Map(ordered(list).map((row) => [row.id, row.data]));
   const savedRows = rows(blocks.saved);
   const incomingRows = rows(blocks.incoming);
   const original = createCollaborativeDocument({ update: start });
@@ -206,12 +214,10 @@ export function changedStructure(
   candidate: SharedDocument,
   after: readonly DocumentBlock[],
 ) {
-  const previousRows = documentRows(before).blocks;
+  const previousRows = ordered(before);
   if (changesSince(previousRows, identities, candidate, after).replaced.size)
     return true;
   const previousIds = new Set(previousRows.map((row) => row.id));
-  const surviving = documentRows(after).blocks.filter((row) =>
-    previousIds.has(row.id),
-  );
+  const surviving = ordered(after).filter((row) => previousIds.has(row.id));
   return blockOrder(previousRows) !== blockOrder(surviving);
 }

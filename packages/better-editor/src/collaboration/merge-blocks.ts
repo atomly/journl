@@ -243,8 +243,7 @@ function mergeData(
   const versions = [base, saved, incoming];
   let content: Content;
   if (same(saved.content, base.content)) content = incoming.content;
-  else if (same(incoming.content, base.content))
-    content = saved.content;
+  else if (same(incoming.content, base.content)) content = saved.content;
   else if (versions.every(textPredicate(definition)))
     content = mergeInline(textOf(base), textOf(saved), textOf(incoming));
   else if (versions.every((data) => contentKind(data, definition) === "table"))

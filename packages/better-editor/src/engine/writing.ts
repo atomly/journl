@@ -1,4 +1,13 @@
-import { type DocumentBlock, parseBlock } from "@acme/document";
+import { parseBlock } from "@acme/document";
+import type { Schema } from "@tiptap/pm/model";
+import { readBlock } from "../spec/reader";
+import { definitionOf, firstBlock } from "./compile";
+
+function validate(schema: Schema, block: unknown) {
+  const definition = definitionOf(schema);
+  return definition ? readBlock(definition, block) : parseBlock(block);
+}
+
 import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
@@ -16,15 +25,6 @@ import {
 import type { IdFactory } from "./identity";
 import { restoreBlockSelection } from "./selection";
 
-const inlineTypes = new Set([
-  "paragraph",
-  "heading",
-  "bulletListItem",
-  "numberedListItem",
-  "checkListItem",
-  "toggleListItem",
-  "quote",
-]);
 const textProperties = new Set([
   "textColor",
   "backgroundColor",
@@ -35,7 +35,7 @@ const textProperties = new Set([
 export function turnInto(
   transaction: Transaction,
   id: string,
-  type: DocumentBlock["type"],
+  type: string,
   properties: Record<string, unknown> = {},
 ): Transaction | null {
   let target: { pos: number; node: Node } | undefined;
@@ -53,9 +53,11 @@ export function turnInto(
   if (!source || (!body.isTextblock && body.type.name !== type)) return null;
   let reference = false;
   body.descendants((node) => {
-    if (node.type.name === "contentReference") reference = true;
+    if (node.isInline && node.isAtom && !node.isText) reference = true;
   });
-  if (type === "codeBlock" && reference) return null;
+  const destination = transaction.doc.type.schema.nodes[type];
+  if (!destination) return null;
+  if (destination.spec.code && reference) return null;
   const props = Object.fromEntries(
     Object.entries(source.props ?? {}).filter(
       ([key]) =>
@@ -63,10 +65,10 @@ export function turnInto(
         (type !== "quote" || key !== "textAlignment"),
     ),
   );
-  const ordinary = inlineTypes.has(type);
+  const ordinary = destination.isTextblock && !destination.spec.code;
   const content = ordinary
     ? source.content
-    : type === "codeBlock"
+    : destination.spec.code
       ? body.textContent
       : type === "table"
         ? {
@@ -74,8 +76,8 @@ export function turnInto(
             type: "tableContent",
           }
         : undefined;
-  if (!ordinary && type !== "codeBlock" && body.content.size) return null;
-  const candidate = parseBlock({
+  if (!ordinary && !destination.spec.code && body.content.size) return null;
+  const candidate = validate(transaction.doc.type.schema, {
     id,
     type,
     ...(content !== undefined ? { content } : {}),
@@ -114,7 +116,7 @@ export function turnInto(
 /** Inspect selected bodies only; never allocate a transaction or decode a document. */
 export function canChangeBlockType(
   state: EditorState,
-  type: DocumentBlock["type"],
+  type: string,
   properties: Record<string, unknown> = {},
 ): boolean {
   const targets = selectedBlocks(state);
@@ -122,17 +124,17 @@ export function canChangeBlockType(
   return targets.every(({ node, id }) => {
     const body = node.firstChild;
     if (!body || (!body.isTextblock && body.type.name !== type)) return false;
-    if (!inlineTypes.has(type) && type !== "codeBlock" && body.content.size)
+    if (!state.schema.nodes[type]?.isTextblock && body.content.size)
       return false;
-    if (type === "codeBlock") {
+    if (state.schema.nodes[type]?.spec.code) {
       let reference = false;
       body.descendants((child) => {
-        if (child.type.name === "contentReference") reference = true;
+        if (child.isInline && child.isAtom && !child.isText) reference = true;
       });
       if (reference) return false;
     }
     try {
-      parseBlock({
+      validate(state.schema, {
         id,
         props: {
           ...(body.type.name === type ? body.attrs.props : {}),
@@ -149,7 +151,7 @@ export function canChangeBlockType(
 
 export function changeBlockType(
   state: EditorState,
-  type: DocumentBlock["type"],
+  type: string,
   properties?: Record<string, unknown>,
 ) {
   const targets = selectedBlocks(state);
@@ -187,7 +189,7 @@ export function setBlockProperties(
   if (!target || !body) return null;
   const [source] = fromTiptapDocument(state.doc.type.create(null, target.node));
   if (!source) return null;
-  const updated = parseBlock({
+  const updated = validate(state.schema, {
     ...source,
     props: { ...source.props, ...properties },
   });
@@ -241,8 +243,10 @@ export function removeSelectedBlock(state: EditorState, createId: IdFactory) {
   if (!tr.doc.childCount)
     tr.insert(
       0,
-      toTiptapDocument([{ id: createId(), type: "paragraph" }], state.schema)
-        .content,
+      toTiptapDocument(
+        [firstBlock(definitionOf(state.schema), createId())],
+        state.schema,
+      ).content,
     );
   tr.setSelection(
     TextSelection.near(

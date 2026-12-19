@@ -1,12 +1,14 @@
 import {
-  applyDocumentOperations,
   type DocumentBlock,
   type DocumentOperation,
-  documentRows,
   parseBlock,
 } from "@acme/document";
 import type { Node } from "@tiptap/pm/model";
 import { fromTiptapDocument } from "../serialization/tiptap";
+import { readBlock } from "../spec/reader";
+import { editTree, walkBlocks } from "../spec/tree";
+import type { DocumentDefinition } from "../spec/types";
+import { definitionOf } from "./compile";
 
 type BlockLocation = {
   block: DocumentBlock;
@@ -38,14 +40,15 @@ export function documentChanges(
 ): DocumentOperation[] {
   const after = fromTiptapDocument(doc);
   const validated = before.map(parseBlock);
-  documentRows(validated);
-  return diffDocumentSnapshots(validated, after);
+  walkBlocks(validated);
+  return diffDocumentSnapshots(validated, after, definitionOf(doc.type.schema));
 }
 
 /** Both snapshots must be immutable and already validated by the document reader. */
 export function diffDocumentSnapshots(
   before: readonly DocumentBlock[],
   after: readonly DocumentBlock[],
+  definition?: DocumentDefinition,
 ): DocumentOperation[] {
   const updates: DocumentOperation[] = [];
   // Unchanged immutable blocks skip their entire subtree. Ordinary typing builds
@@ -72,7 +75,11 @@ export function diffDocumentSnapshots(
   const operations: DocumentOperation[] = [];
   let index = locations(current);
   const apply = (operation: DocumentOperation) => {
-    current = applyDocumentOperations(current, [operation]);
+    current = definition
+      ? editTree(current, [operation], (value) =>
+          readBlock(definition, value),
+        ).map((value) => readBlock(definition, value))
+      : editTree(current, [operation], parseBlock).map(parseBlock);
     index = locations(current);
     operations.push(operation);
   };

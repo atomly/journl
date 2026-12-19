@@ -29,12 +29,12 @@ export type AuthProps = {
  * When it's disabled, the `<Auth>` router redirects these to `signIn` so a
  * plugin's `fallbackViews.auth.signIn` (e.g. magic link) takes over.
  */
-const PASSWORD_ONLY_VIEWS = [
+const PASSWORD_ONLY_VIEWS = new Set([
   "signUp",
   "forgotPassword",
   "resetPassword",
   "resetLinkSent",
-];
+]);
 
 const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthProps>>> = {
   callback: AuthCallback,
@@ -79,12 +79,10 @@ export function Auth({
     );
   }
 
-  const isAuthView = (key: string): key is AuthView =>
-    Object.hasOwn(viewPaths.auth, key);
   const authView =
     view ||
     Object.keys(viewPaths.auth)
-      .filter(isAuthView)
+      .filter((key): key is AuthView => key in viewPaths.auth)
       .find((key) => viewPaths.auth[key] === path);
 
   // When email + password auth is disabled, password-only views (signUp,
@@ -92,9 +90,7 @@ export function Auth({
   // where a plugin's `fallbackViews.auth.signIn` (e.g. magic link) takes
   // over as the primary entry point.
   const shouldRedirectToSignIn =
-    !emailAndPassword?.enabled &&
-    authView &&
-    PASSWORD_ONLY_VIEWS.includes(authView);
+    !emailAndPassword.enabled && authView && PASSWORD_ONLY_VIEWS.has(authView);
 
   useEffect(() => {
     if (shouldRedirectToSignIn) {
@@ -108,6 +104,13 @@ export function Auth({
   if (shouldRedirectToSignIn) {
     return null;
   }
+
+  // Plugin views take optional props that reject an explicit undefined.
+  const viewProps = {
+    ...(className !== undefined && { className }),
+    ...(socialLayout !== undefined && { socialLayout }),
+    ...(socialPosition !== undefined && { socialPosition }),
+  };
 
   // 1. Plugin overrides (`views.auth[currentView]`) — first plugin wins,
   //    including over built-in views. Resolves the view key from `view`,
@@ -128,31 +131,19 @@ export function Auth({
     const PluginView = plugin.views?.auth?.[pluginView];
     if (!PluginView) continue;
 
-    return (
-      <PluginView
-        className={className}
-        socialLayout={socialLayout}
-        socialPosition={socialPosition}
-      />
-    );
+    return <PluginView {...viewProps} />;
   }
 
   // 2. Plugin fallbacks — only when the built-in `signIn` isn't viable
   //    (password auth is off). Used by `magicLinkPlugin` to render the
   //    magic-link form as the primary passwordless sign-in surface.
-  if (authView === "signIn" && !emailAndPassword?.enabled) {
+  if (authView === "signIn" && !emailAndPassword.enabled) {
     const Fallback = plugins.find(
       (plugin) => plugin.fallbackViews?.auth?.signIn,
     )?.fallbackViews?.auth?.signIn;
 
     if (Fallback) {
-      return (
-        <Fallback
-          className={className}
-          socialLayout={socialLayout}
-          socialPosition={socialPosition}
-        />
-      );
+      return <Fallback {...viewProps} />;
     }
   }
 
@@ -164,11 +155,5 @@ export function Auth({
     );
   }
 
-  return (
-    <AuthView
-      className={className}
-      socialLayout={socialLayout}
-      socialPosition={socialPosition}
-    />
-  );
+  return <AuthView {...viewProps} />;
 }

@@ -412,11 +412,15 @@ test.describe("document editor", () => {
   test("offline writing survives reconnect and protects navigation until saved", async ({
     page,
     context,
-  }, info) => {
+  }) => {
     await page.goto(`/pages/${fixtureId(27)}`);
     const editor = page.locator(editorSelector).first();
     await expect(editor).toBeVisible();
-    const writing = `Writing before disconnection ${info.project.name}-document`;
+    const writing = `Writing before disconnection ${crypto.randomUUID()}`;
+    // Otherwise a fast save leaves nothing unsaved before the connection drops.
+    await page.route("**/api/trpc/*document.commit**", (route) =>
+      route.abort(),
+    );
     await editor.fill(writing);
     await context.setOffline(true);
     await expect(editor).toHaveAttribute("contenteditable", "false");
@@ -431,6 +435,7 @@ test.describe("document editor", () => {
       });
     expect(await unloadPrevented()).toBe(true);
     await expect(editor).toContainText(writing);
+    await page.unroute("**/api/trpc/*document.commit**");
     await context.setOffline(false);
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(await unloadPrevented()).toBe(false);

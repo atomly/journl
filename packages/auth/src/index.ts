@@ -1,5 +1,6 @@
 import { db } from "@acme/db/client";
 import { Plan } from "@acme/db/schema";
+import { ensureUsagePeriod } from "@acme/db/usage";
 import { stripe } from "@better-auth/stripe";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -7,9 +8,13 @@ import { oAuthProxy, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { enforceInviteCodeForSignUp } from "./invite-code";
+import {
+  findCustomersToSync,
+  syncCustomerSubscriptions,
+  syncUserSubscriptions,
+} from "./stripe/subscription-sync";
 import { stripeClient } from "./stripe-client";
 import { handleStripeWebhookEvent } from "./stripe-webhooks";
-import { createInitialUsagePeriodForUser } from "./usage/usage-period-lifecycle";
 
 export function initAuth(options: {
   appName: string;
@@ -59,7 +64,7 @@ export function initAuth(options: {
       stripe({
         createCustomerOnSignUp: true,
         onCustomerCreate: async ({ user }) => {
-          await createInitialUsagePeriodForUser(user.id);
+          await ensureUsagePeriod(db, user.id);
         },
         onEvent: async (event) => {
           if (options.onStripeEvent) {
@@ -81,18 +86,9 @@ export function initAuth(options: {
         stripeClient,
         stripeWebhookSecret: options.stripeWebhookSecret,
         subscription: {
-          authorizeReference: async ({ user, referenceId, action }) => {
-            // Check if the user has permission to manage subscriptions for this reference
-            if (
-              action === "upgrade-subscription" ||
-              action === "cancel-subscription" ||
-              action === "restore-subscription"
-            ) {
-              return user.id === referenceId;
-            }
-
-            return true;
-          },
+          // Subscriptions belong to one person. Nobody else can see or change them.
+          authorizeReference: async ({ user, referenceId }) =>
+            user.id === referenceId,
           enabled: true,
           plans: async () => {
             const plans = await db.query.Plan.findMany({
@@ -102,13 +98,17 @@ export function initAuth(options: {
               },
             });
 
-            return plans.map((plan) => ({
-              limits: {
-                quota: plan.quota,
-              },
-              name: plan.name,
-              priceId: plan.price.id,
-            }));
+            // Stripe reports a new plan before its price. Without a price, nobody
+            // can subscribe to it yet.
+            return plans
+              .filter(({ price }) => price)
+              .map((plan) => ({
+                limits: {
+                  quota: plan.quota,
+                },
+                name: plan.name,
+                priceId: plan.price.id,
+              }));
           },
         },
       }),
@@ -146,4 +146,9 @@ export function initAuth(options: {
 export type Auth = ReturnType<typeof initAuth>;
 export type Session = Auth["$Infer"]["Session"];
 
-export { handleStripeWebhookEvent };
+export {
+  findCustomersToSync,
+  handleStripeWebhookEvent,
+  syncCustomerSubscriptions,
+  syncUserSubscriptions,
+};

@@ -3,6 +3,7 @@ import "server-only";
 import { LibSQLStore } from "@mastra/libsql";
 import { PostgresStore } from "@mastra/pg";
 import { env } from "~/env";
+import { MASTRA_SCHEMA } from "./schema";
 
 type JournlStore = LibSQLStore | PostgresStore;
 
@@ -25,6 +26,7 @@ function createStore(): JournlStore {
   return new PostgresStore({
     connectionString,
     id: "journl-mastra-pg-storage",
+    schemaName: MASTRA_SCHEMA,
   });
 }
 

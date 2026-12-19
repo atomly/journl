@@ -48,8 +48,7 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
     setIsUploading(true);
 
     try {
-      const resized =
-        (await avatar.resize?.(file, avatar.size, avatar.extension)) || file;
+      const resized = await avatar.resize(file, avatar.size, avatar.extension);
 
       const image =
         (await avatar.upload?.(resized)) ||
@@ -58,11 +57,12 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
       updateUser(
         { image },
         {
-          onSuccess: () =>
+          onSuccess: () => {
             toast.add({
               description: localization.settings.avatarChangedSuccess,
               type: "success",
-            }),
+            });
+          },
         },
       );
     } catch (error) {
@@ -80,26 +80,36 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
   /**
    * Removes the avatar on request; uploading a replacement does not call this.
    */
-  async function handleDelete() {
+  function handleDelete() {
     const currentImage = session?.user.image;
 
     updateUser(
       { image: null },
       {
-        onSuccess: async () => {
-          if (currentImage) {
-            setIsDeleting(true);
-            try {
-              await avatar.delete?.(currentImage);
-            } finally {
-              setIsDeleting(false);
+        onSuccess: () => {
+          void (async () => {
+            if (currentImage) {
+              setIsDeleting(true);
+              try {
+                await avatar.delete?.(currentImage);
+              } catch (error) {
+                console.error("[Better Auth UI] Image operation failed", error);
+                toast.add({
+                  description: localization.errors.imageDeleteFailed,
+                  priority: "high",
+                  type: "error",
+                });
+                return;
+              } finally {
+                setIsDeleting(false);
+              }
             }
-          }
 
-          toast.add({
-            description: localization.settings.avatarDeletedSuccess,
-            type: "success",
-          });
+            toast.add({
+              description: localization.settings.avatarDeletedSuccess,
+              type: "success",
+            });
+          })();
         },
       },
     );
@@ -114,14 +124,14 @@ export function ChangeAvatar({ className }: ChangeAvatarProps) {
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={handleFileChange}
+        onChange={(e) => void handleFileChange(e)}
       />
 
       <div className="flex items-center gap-4">
         <Button
           type="button"
           variant="ghost"
-          className="h-auto w-auto rounded-full p-0"
+          className="size-auto rounded-full p-0"
           disabled={isPending}
           onClick={() => fileInputRef.current?.click()}
         >

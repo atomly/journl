@@ -95,7 +95,11 @@ export function ProviderButton({
           provider: providerId,
           requestSignUp: view === "signUp",
         },
-        { onSuccess: () => navigate({ to: redirectTo }) },
+        {
+          onSuccess: () => {
+            navigate({ to: redirectTo });
+          },
+        },
       );
       return;
     }

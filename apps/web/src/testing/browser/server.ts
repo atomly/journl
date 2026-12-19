@@ -15,6 +15,7 @@ import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { MASTRA_SCHEMA } from "../../ai/mastra/memory/schema";
 import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
 import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
 import { createTestTables } from "../postgres-schema";
@@ -126,6 +127,7 @@ try {
       name: "Pagination owner",
     },
   ]);
+  await db.insert(schema.inviteCode).values({ code: data.inviteCode });
   await db.insert(schema.Plan).values([
     {
       displayName: "Browser Pro",
@@ -655,6 +657,7 @@ try {
   const chatStore = new PostgresStore({
     connectionString: container.getConnectionUri(),
     id: "browser-chat-history",
+    schemaName: MASTRA_SCHEMA,
   });
   try {
     const memory = new Memory({

@@ -14,6 +14,9 @@ Enable RLS on every Drizzle table and test the schema for omissions. Apply the
 same owner predicate to live document reads, writes and event delivery. Derive
 the user ID from the authenticated session.
 
+Mastra creates its own tables, which are not part of the Drizzle schema.
+[Decision 0017](0017-mastra-schema.md) covers them.
+
 ## Two access paths
 
 ```mermaid

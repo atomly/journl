@@ -46,15 +46,15 @@ import { PasswordStrengthMeter } from "./password-strength-meter";
 import { ProviderButtons, type SocialLayout } from "./provider-buttons";
 
 export type SignUpProps = {
-  className?: string;
-  socialLayout?: SocialLayout;
-  socialPosition?: "top" | "bottom";
+  className?: string | undefined;
+  socialLayout?: SocialLayout | undefined;
+  socialPosition?: "top" | "bottom" | undefined;
   /**
    * Runs instead of the post-sign-up redirect, but only when the sign-up
    * created an immediately usable session. Email verification still takes
    * priority, and social sign-ups are unaffected.
    */
-  onSignUpSuccess?: () => void;
+  onSignUpSuccess?: (() => void) | undefined;
 };
 
 /**
@@ -99,16 +99,12 @@ export function SignUp({
     onError: (error) => {
       // The haveIBeenPwned plugin rejects on the password itself,
       // so it belongs against the field rather than in a toast.
-      if (isPasswordCompromisedError(error)) {
-        setIsCompromised(true);
-      }
+      setIsCompromised(isPasswordCompromisedError(error));
 
-      form.setFieldValue("password", "");
-      form.setFieldValue("confirmPassword", "");
       resetFetchOptions();
     },
     onSuccess: (_data, { email }) => {
-      if (emailAndPassword?.requireEmailVerification) {
+      if (emailAndPassword.requireEmailVerification) {
         sessionStorage.setItem("better-auth-ui.verify-email", email);
         navigate({
           to: getAuthLinkURL(
@@ -132,8 +128,8 @@ export function SignUp({
   });
   const isPending = signInMutating + signUpMutating > 0;
 
-  const Captcha = plugins.find(
-    (plugin) => plugin.captchaComponent,
+  const Captcha = plugins.find((plugin) =>
+    Boolean(plugin.captchaComponent),
   )?.captchaComponent;
 
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -157,7 +153,7 @@ export function SignUp({
       try {
         await signUpEmail({
           email: value.email.trim(),
-          name: emailAndPassword?.name === false ? "" : value.name,
+          name: emailAndPassword.name === false ? "" : value.name,
           password: value.password,
           ...getAdditionalFieldSubmitValues(
             signUpFields,
@@ -173,7 +169,7 @@ export function SignUp({
   });
 
   const showSeparator =
-    emailAndPassword?.enabled && socialProviders && socialProviders.length > 0;
+    emailAndPassword.enabled && socialProviders && socialProviders.length > 0;
 
   return (
     <Card className={cn("w-full max-w-sm bg-transparent ring-0", className)}>
@@ -200,7 +196,7 @@ export function SignUp({
             </>
           )}
 
-          {emailAndPassword?.enabled && (
+          {emailAndPassword.enabled && (
             <form.AppForm>
               <form.AuthFormRoot>
                 <FieldGroup>
@@ -236,9 +232,9 @@ export function SignUp({
                               disabled={isPending}
                               value={field.state.value}
                               onBlur={field.handleBlur}
-                              onChange={(event) =>
-                                field.handleChange(event.target.value)
-                              }
+                              onChange={(event) => {
+                                field.handleChange(event.target.value);
+                              }}
                               aria-invalid={isInvalid}
                             />
 
@@ -280,9 +276,9 @@ export function SignUp({
                             disabled={isPending}
                             value={field.state.value}
                             onBlur={field.handleBlur}
-                            onChange={(event) =>
-                              field.handleChange(event.target.value)
-                            }
+                            onChange={(event) => {
+                              field.handleChange(event.target.value);
+                            }}
                             aria-invalid={isInvalid}
                           />
 
@@ -319,15 +315,15 @@ export function SignUp({
                     validators={{
                       onChange: ({ value }) =>
                         validateStringLength(value, {
-                          maxLength: emailAndPassword?.maxPasswordLength,
+                          maxLength: emailAndPassword.maxPasswordLength,
                           maxLengthMessage: localization.auth.tooLong.replace(
                             "{{max}}",
-                            String(emailAndPassword?.maxPasswordLength),
+                            String(emailAndPassword.maxPasswordLength),
                           ),
-                          minLength: emailAndPassword?.minPasswordLength,
+                          minLength: emailAndPassword.minPasswordLength,
                           minLengthMessage: localization.auth.tooShort.replace(
                             "{{min}}",
-                            String(emailAndPassword?.minPasswordLength),
+                            String(emailAndPassword.minPasswordLength),
                           ),
                           requiredMessage: localization.auth.fieldRequired,
                         }),
@@ -360,8 +356,8 @@ export function SignUp({
                                 localization.auth.passwordPlaceholder
                               }
                               required
-                              minLength={emailAndPassword?.minPasswordLength}
-                              maxLength={emailAndPassword?.maxPasswordLength}
+                              minLength={emailAndPassword.minPasswordLength}
+                              maxLength={emailAndPassword.maxPasswordLength}
                               disabled={isPending}
                               aria-invalid={isInvalid}
                             />
@@ -402,22 +398,22 @@ export function SignUp({
                     }}
                   </form.AppField>
 
-                  {emailAndPassword?.confirmPassword && (
+                  {emailAndPassword.confirmPassword && (
                     <form.AppField
                       name="confirmPassword"
                       validators={{
                         onChange: ({ fieldApi, value }) =>
                           validateStringLength(value, {
-                            maxLength: emailAndPassword?.maxPasswordLength,
+                            maxLength: emailAndPassword.maxPasswordLength,
                             maxLengthMessage: localization.auth.tooLong.replace(
                               "{{max}}",
-                              String(emailAndPassword?.maxPasswordLength),
+                              String(emailAndPassword.maxPasswordLength),
                             ),
-                            minLength: emailAndPassword?.minPasswordLength,
+                            minLength: emailAndPassword.minPasswordLength,
                             minLengthMessage:
                               localization.auth.tooShort.replace(
                                 "{{min}}",
-                                String(emailAndPassword?.minPasswordLength),
+                                String(emailAndPassword.minPasswordLength),
                               ),
                             requiredMessage: localization.auth.fieldRequired,
                           }) ??
@@ -450,15 +446,15 @@ export function SignUp({
                                 autoComplete="new-password"
                                 value={field.state.value}
                                 onBlur={field.handleBlur}
-                                onChange={(e) =>
-                                  field.handleChange(e.target.value)
-                                }
+                                onChange={(e) => {
+                                  field.handleChange(e.target.value);
+                                }}
                                 placeholder={
                                   localization.auth.confirmPasswordPlaceholder
                                 }
                                 required
-                                minLength={emailAndPassword?.minPasswordLength}
-                                maxLength={emailAndPassword?.maxPasswordLength}
+                                minLength={emailAndPassword.minPasswordLength}
+                                maxLength={emailAndPassword.maxPasswordLength}
                                 disabled={isPending}
                                 aria-invalid={isInvalid}
                               />
@@ -476,11 +472,11 @@ export function SignUp({
                                       ? localization.auth.hidePassword
                                       : localization.auth.showPassword
                                   }
-                                  onClick={() =>
+                                  onClick={() => {
                                     setIsConfirmPasswordVisible(
                                       (visible) => !visible,
-                                    )
-                                  }
+                                    );
+                                  }}
                                 >
                                   {isConfirmPasswordVisible ? (
                                     <EyeOff />
@@ -558,7 +554,7 @@ export function SignUp({
           )}
         </div>
 
-        {emailAndPassword?.enabled && (
+        {emailAndPassword.enabled && (
           <div className="mt-4 flex w-full flex-col items-center gap-3">
             <FieldDescription className="text-center">
               {localization.auth.alreadyHaveAnAccount}{" "}

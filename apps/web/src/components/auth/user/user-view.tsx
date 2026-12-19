@@ -10,18 +10,20 @@ import { cn } from "cn";
 import { UserAvatar } from "./user-avatar";
 
 export type UserViewProps = {
-  className?: string;
-  isPending?: boolean;
+  className?: string | undefined;
+  isPending?: boolean | undefined;
   /**
    * When true, the subtitle line (email when name/username is shown) is hidden.
    * @default false
    */
-  hideSubtitle?: boolean;
+  hideSubtitle?: boolean | undefined;
   /** @remarks `User` */
-  user?: Partial<User> & {
-    username?: string | null;
-    displayUsername?: string | null;
-  };
+  user?:
+    | (Partial<User> & {
+        username?: string | null | undefined;
+        displayUsername?: string | null | undefined;
+      })
+    | undefined;
 };
 
 /**
@@ -64,7 +66,7 @@ export function UserView({
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       <UserAvatar user={resolvedUser} />
 
-      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+      <div className="grid min-w-0 flex-1 text-left text-sm/tight">
         <span className="truncate font-medium text-foreground">
           {resolvedUser?.displayUsername ||
             resolvedUser?.name ||
@@ -74,7 +76,7 @@ export function UserView({
         {!hideSubtitle &&
           (resolvedUser?.displayUsername || resolvedUser?.name) && (
             <span className="truncate text-muted-foreground text-xs">
-              {resolvedUser?.email}
+              {resolvedUser.email}
             </span>
           )}
       </div>

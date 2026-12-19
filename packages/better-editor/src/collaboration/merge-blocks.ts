@@ -213,9 +213,9 @@ function mergeShape(base: Draft, saved: Draft, incoming: Draft): Draft {
   // Props only fit their own block type.
   if (ours.type !== theirs.type) return pick(from, ours, theirs);
   if (!ours.props && !theirs.props) return theirs;
-  const a = fields(from.props),
-    b = fields(ours.props),
-    c = fields(theirs.props);
+  const a = fields(from.props);
+  const b = fields(ours.props);
+  const c = fields(theirs.props);
   const props: Record<string, unknown> = {};
   for (const name of new Set([...Object.keys(b), ...Object.keys(c)])) {
     const value = pick(a[name], b[name], c[name]);

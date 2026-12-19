@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { index, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { user } from "../auth/user.schema.ts";
 import { BlockEdge, BlockNode } from "./block-node.schema.ts";
@@ -21,10 +21,7 @@ export const Document = pgTable(
       .notNull()
       .$onUpdateFn(() => sql`now()`),
   }),
-  (t) => [
-    uniqueIndex("document_owner_id").on(t.user_id, t.id),
-    index("document_owner_activity").on(t.user_id, t.updated_at.desc(), t.id),
-  ],
+  (t) => [uniqueIndex("document_owner_id").on(t.user_id, t.id)],
 ).enableRLS();
 
 export type Document = typeof Document.$inferSelect;

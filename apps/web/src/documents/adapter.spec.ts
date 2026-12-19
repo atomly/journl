@@ -8,7 +8,7 @@ import {
   joinBlocks,
   splitBlock,
 } from "@acme/better-editor/engine/identity";
-import { journlDocument } from "./definition";
+import { journlDocument } from "@acme/document/definition";
 
 // @vitest-environment jsdom
 

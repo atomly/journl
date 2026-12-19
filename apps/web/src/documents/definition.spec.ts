@@ -2,9 +2,9 @@ import { defaultBlock } from "@acme/better-editor/spec/compose";
 import type { BlockOf } from "@acme/better-editor/spec/types";
 import { validateProps } from "@acme/better-editor/spec/validate";
 import { type DocumentBlock, zBlockData } from "@acme/document";
+import { journlDocument, references } from "@acme/document/definition";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, expectTypeOf, test } from "vitest";
-import { journlDocument, references } from "./definition";
 
 test("the editor and the writer accept the same block variants", () => {
   expectTypeOf<BlockOf<typeof journlDocument>>().toExtend<DocumentBlock>();
@@ -72,11 +72,13 @@ test("every inventory block round-trips through the selected schema", () => {
 
 import { interchange } from "@acme/better-editor/serialization/interchange";
 import { documentHtml, documentMarkdown } from "@acme/document";
+// Rendered with the pre-adoption document serializer on 1966189a.
+import legacyExports from "./legacy-exports.json";
 
 test("interchange keeps existing output and only emits safe reference links", () => {
   const output = interchange(journlDocument);
-  expect(output.html(parityBlocks)).toBe(documentHtml(parityBlocks));
-  expect(output.markdown(parityBlocks)).toBe(documentMarkdown(parityBlocks));
+  expect(documentHtml(parityBlocks)).toBe(legacyExports.html);
+  expect(documentMarkdown(parityBlocks)).toBe(legacyExports.markdown);
   const unsafe = [
     {
       id: "a",

@@ -7,10 +7,10 @@ import {
   fromTiptapDocument,
   toTiptapDocument,
 } from "@acme/better-editor/serialization/tiptap";
+import { journlDocument } from "@acme/document/definition";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import type { ReferenceResolver } from "./reference-insertion";
 import { insertTiptapReference } from "./reference-insertion";
 

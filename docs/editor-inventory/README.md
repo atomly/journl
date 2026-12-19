@@ -12,7 +12,7 @@ row shapes. These examples contain no production content.
 
 [Document checks](../../packages/document/src/historical-content.spec.ts) retain
 coverage, storage round trips, readable lossy exports, and raw recovery evidence.
-[BetterEditor adapter checks](../../packages/better-editor/src/serialization/adapter.spec.ts)
+[BetterEditor adapter checks](../../apps/web/src/documents/adapter.spec.ts)
 exercise the current Tiptap schema and serialized storage with the same fixtures.
 
 See the [test commands](../../README.md#contributing) for unit and browser checks.

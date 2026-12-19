@@ -4,8 +4,8 @@ import {
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { journlDocument } from "@acme/document/definition";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
-import { journlDocument } from "~/documents/definition";
 import type { DocumentEvent } from "~/documents/events";
 import { documentProtocol } from "~/documents/protocol";
 import type { useTRPCClient } from "~/trpc/react";

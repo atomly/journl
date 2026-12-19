@@ -3,6 +3,7 @@ import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { blockAt } from "@acme/better-editor/engine/identity";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import type { DocumentOperation } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { undo } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import {
@@ -11,7 +12,6 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { afterEach, expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import {
   DocumentEditSession,
   type EditTransport,

@@ -5,9 +5,9 @@ import {
   documentRows,
   zDocument,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, test } from "vitest";
-import { journlDocument } from "./definition";
 import history from "./shared-history.json";
 
 // Captured on 78273968. Create a replica from these blocks, save snapshot(),

@@ -3,6 +3,7 @@ import { createCollaborativeDocument } from "@acme/better-editor/engine/collabor
 import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import type { DocumentOperation } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { initTRPC } from "@trpc/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
@@ -12,7 +13,6 @@ import { pagesRouter } from "~/trpc/procedures/pages";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
 import { openServerDraft } from "./collaboration";
-import { journlDocument } from "./definition";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
 import { documentProtocol } from "./protocol";

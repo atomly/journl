@@ -63,3 +63,57 @@ test.each([true, false])(
     }
   },
 );
+
+test.each(["b", "c"])(
+  "concurrent moves keep equal mentions from both authors when %s saves first",
+  async (first) => {
+    const source = createCollaborativeDocument({
+      blocks: [
+        { id: "a", props: { tone: "note" }, type: "callout" },
+        { id: "b", type: "paragraph" },
+        { id: "c", type: "paragraph" },
+      ],
+      definition: handbook,
+    });
+    const ancestor = source.snapshot();
+    source.destroy();
+    const mention = {
+      props: { label: "Ada", userId: "1" },
+      type: "mention" as const,
+    };
+    function write(parentId: string) {
+      const peer = createCollaborativeDocument({
+        definition: handbook,
+        update: ancestor,
+      });
+      try {
+        peer.edit([
+          {
+            data: {
+              content: [mention],
+              props: { tone: "note" },
+              type: "callout",
+            },
+            id: "a",
+            type: "update",
+          },
+        ]);
+        peer.edit([{ afterId: null, id: "a", parentId, type: "move" }]);
+        return peer.snapshot();
+      } finally {
+        peer.destroy();
+      }
+    }
+    const result = await mergeWrite({
+      ancestor: () => ancestor,
+      definition: handbook,
+      stale: true,
+      state: write(first),
+      structureChanged: true,
+      update: write(first === "b" ? "c" : "b"),
+    });
+    expect(result.after.flatMap((block) => block.children ?? [])).toMatchObject(
+      [{ content: [mention, mention], id: "a" }],
+    );
+  },
+);

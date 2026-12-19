@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { type Editor, Extension } from "@tiptap/core";
-import { act } from "react";
+import { act, startTransition, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { EditorCommit } from "../engine/editor";
@@ -311,3 +311,43 @@ test("changing definition without a reset cannot route old edits or retries to a
     await act(async () => root.unmount());
   }
 });
+
+test.each(["suspended", "committing"])(
+  "a %s reset leaves the mounted document with its own save callback",
+  async (stage) => {
+    const root = createRoot(document.createElement("div"));
+    const save = vi.fn();
+    const other = vi.fn();
+    const waiting = new Promise<never>(() => {});
+    let mounted: Editor | undefined;
+    function View({ swap = false }: { swap?: boolean }) {
+      const { editor, host } = useBetterEditor({
+        definition: handbook,
+        initialBlocks: [{ id: swap ? "b" : "a", type: "paragraph" }],
+        onCommit: swap ? other : save,
+        resetKey: swap ? 1 : 0,
+      });
+      useLayoutEffect(() => {
+        if (!swap) mounted = editor;
+        else if (stage === "committing" && editor === mounted)
+          editor?.commands.insertContent("edit");
+      }, [editor, swap]);
+      if (swap && stage === "suspended") throw waiting;
+      return <div ref={host} />;
+    }
+    try {
+      await act(async () => root.render(<View />));
+      await act(async () => startTransition(() => root.render(<View swap />)));
+      if (stage === "suspended")
+        await act(async () => {
+          mounted?.commands.insertContent("edit");
+        });
+      expect(other).not.toHaveBeenCalled();
+      expect(save.mock.calls[0]?.[0]).toMatchObject([
+        { content: [{ text: "edit" }], id: "a" },
+      ]);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);

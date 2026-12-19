@@ -39,10 +39,10 @@ export function ChatDrawerFrame({ children }: { children: React.ReactNode }) {
       className="journl-agent-sheet inset-x-0! overflow-hidden rounded-t-[18px] rounded-b-none border border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)] motion-reduce:transition-none"
       style={
         viewport
-          ? ({
+          ? {
               "--sheet-bottom": `${viewport.bottom}px`,
               "--sheet-visible-height": `${viewport.height}px`,
-            } as React.CSSProperties)
+            }
           : undefined
       }
     >

@@ -1,5 +1,3 @@
-import { eq } from "@acme/db";
-import { Document } from "@acme/db/schema";
 import { documentBlocks } from "@acme/document";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import z from "zod/v4";
@@ -11,7 +9,7 @@ export const documentRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const document = await ctx.db.query.Document.findFirst({
-          where: eq(Document.id, input.id),
+          where: { id: input.id },
           with: {
             block_edges: true,
             block_nodes: true,

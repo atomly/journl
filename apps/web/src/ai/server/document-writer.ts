@@ -1,3 +1,4 @@
+import { isRecord } from "~/lib/is-record";
 import "server-only";
 
 import { isDeepStrictEqual } from "node:util";
@@ -407,9 +408,9 @@ Regenerate the complete operation batch against the original supplied document. 
               !aborted &&
               !correcting
             ) {
-              if (!chunk.object || typeof chunk.object !== "object") continue;
-              const partial = chunk.object as { operations?: unknown };
-              if (!Array.isArray(partial.operations)) continue;
+              const partial: unknown = chunk.object;
+              if (!isRecord(partial) || !Array.isArray(partial.operations))
+                continue;
               const last = partial.operations.at(-1);
               if (last && typeof last === "object") {
                 const content =

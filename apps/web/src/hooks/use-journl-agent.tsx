@@ -41,6 +41,17 @@ type Awareness = {
   setReasoning: (reasoning: AgentState["reasoning"]) => void;
   setView: (view: AgentState["view"]) => void;
 };
+type State = {
+  editors: Map<EditorId, RegisteredEditor>;
+  editTarget: RegisteredEditor | undefined;
+  focused: EditorId | undefined;
+  listeners: Set<() => void>;
+  pathname: string | null;
+  reasoning: AgentState["reasoning"];
+  revision: number;
+  view: AgentState["view"];
+  writeClaimed: boolean;
+};
 const JournlAgentContext = createContext<Awareness | null>(null);
 
 export function JournlAgentProvider({
@@ -49,15 +60,15 @@ export function JournlAgentProvider({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const state = useRef({
-    editors: new Map<EditorId, RegisteredEditor>(),
-    editTarget: undefined as RegisteredEditor | undefined,
-    focused: undefined as EditorId | undefined,
-    listeners: new Set<() => void>(),
+  const state = useRef<State>({
+    editors: new Map(),
+    editTarget: undefined,
+    focused: undefined,
+    listeners: new Set(),
     pathname,
-    reasoning: "instant" as AgentState["reasoning"],
+    reasoning: "instant",
     revision: 0,
-    view: { name: "other" } as AgentState["view"],
+    view: { name: "other" },
     writeClaimed: true,
   });
   const getView = useCallback((): AgentState["view"] => {

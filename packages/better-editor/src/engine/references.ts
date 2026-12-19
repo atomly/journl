@@ -81,7 +81,7 @@ export function convertReference(
     )
   )
     return null;
-  const props = selected.attrs.props as ReferenceProps;
+  const props: ReferenceProps = selected.attrs.props;
   const body = required(target.node.firstChild);
   if (
     !referenceDisplayAllowed(

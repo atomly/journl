@@ -97,10 +97,7 @@ export function createDocumentEditor({
         }
         if (operations.length) {
           try {
-            onCommit?.(
-              structuredClone(next) as DocumentBlock[],
-              structuredClone(operations),
-            );
+            onCommit?.(structuredClone([...next]), structuredClone(operations));
           } catch (error) {
             // Keep the last delivered baseline so the next attempt includes any
             // missed edits. Reentrant updates may have supplied a newer snapshot.

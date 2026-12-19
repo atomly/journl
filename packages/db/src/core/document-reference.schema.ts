@@ -1,9 +1,9 @@
-import { relations, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
   index,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   uniqueIndex,
@@ -14,7 +14,7 @@ import { user } from "../auth/user.schema.ts";
 import { BlockNode } from "./block-node.schema.ts";
 import { Document } from "./document.schema.ts";
 
-export const DocumentReference = pgTable(
+export const DocumentReference = snakeCase.table.withRLS(
   "document_reference",
   () => ({
     id: uuid().notNull().primaryKey().defaultRandom(),
@@ -81,23 +81,9 @@ export const DocumentReference = pgTable(
     ),
     index("document_reference_external_index").on(t.user_id, t.target_key),
   ],
-).enableRLS();
-
-export const DocumentReferenceRelations = relations(
-  DocumentReference,
-  ({ one }) => ({
-    source_document: one(Document, {
-      fields: [DocumentReference.source_document_id],
-      references: [Document.id],
-    }),
-    source_block: one(BlockNode, {
-      fields: [DocumentReference.source_block_id],
-      references: [BlockNode.id],
-    }),
-  }),
 );
 
-export const BlockSearchText = pgTable(
+export const BlockSearchText = snakeCase.table.withRLS(
   "block_search_text",
   () => ({
     user_id: text()
@@ -123,4 +109,4 @@ export const BlockSearchText = pgTable(
     ),
     uniqueIndex("block_search_text_block_unique").on(t.block_id),
   ],
-).enableRLS();
+);

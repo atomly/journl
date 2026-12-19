@@ -4,6 +4,16 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export const ExploreOwnerContext = createContext<string | undefined>(undefined);
 
+function isUpdater<T>(update: SetStateAction<T>): update is (state: T) => T {
+  return typeof update === "function";
+}
+
+/** Which page of a list is open, and the cursors of the pages before it. */
+export type ListPage = {
+  cursor: string | undefined;
+  history: (string | undefined)[];
+};
+
 /** Owner- and route-scoped state. Never expose a previous owner's state during hydration. */
 export function useExploreState<T>(
   key: string,
@@ -41,12 +51,11 @@ export function useExploreState<T>(
   const setValue: Dispatch<SetStateAction<T>> = (update) =>
     setRecord((previous) => ({
       key: storageKey,
-      value:
-        typeof update === "function"
-          ? (update as (state: T) => T)(
-              previous.key === storageKey ? previous.value : initialRef.current,
-            )
-          : update,
+      value: isUpdater(update)
+        ? update(
+            previous.key === storageKey ? previous.value : initialRef.current,
+          )
+        : update,
     }));
   // The setter must remain stable for consumers' effects.
   const setterRef = useRef(setValue);

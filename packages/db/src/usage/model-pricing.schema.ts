@@ -1,9 +1,15 @@
 import { sql } from "drizzle-orm";
-import { decimal, index, pgTable, unique, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import {
+  decimal,
+  index,
+  snakeCase,
+  unique,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 
-export const ModelPricing = pgTable(
+export const ModelPricing = snakeCase.table.withRLS(
   "model_pricing",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -43,7 +49,7 @@ export const ModelPricing = pgTable(
     // Optimize queries by effective date for getting current pricing
     index("model_pricing_effective_date").on(t.effective_date),
   ],
-).enableRLS();
+);
 
 export type ModelPricing = typeof ModelPricing.$inferSelect;
 

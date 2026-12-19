@@ -1,4 +1,5 @@
 import { githubSource } from "@acme/references";
+import { isRecord } from "~/lib/is-record";
 import type { PreviewProvider } from "./preview-pipeline";
 import { readPublicJson } from "./public-web-fetch";
 import { websiteProvider } from "./website-provider";
@@ -12,13 +13,11 @@ export const githubProvider: PreviewProvider = {
         ? `/repos/${parts[0]}/${parts[1]}`
         : `/repos/${parts[0]}/${parts[1]}/issues/${parts[3]}`;
     try {
-      const data = await readPublicJson(
+      const json = await readPublicJson(
         `https://api.github.com${apiPath}`,
         signal,
       );
-      if (!data || typeof data !== "object")
-        throw new Error("Invalid GitHub metadata");
-      const json = data as Record<string, unknown>;
+      if (!isRecord(json)) throw new Error("Invalid GitHub metadata");
       const title =
         typeof json.title === "string"
           ? json.title

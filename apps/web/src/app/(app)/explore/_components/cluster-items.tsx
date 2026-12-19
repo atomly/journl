@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
 import { ExploreError, PageButtons } from "./explore-overview";
-import { useExploreState } from "./explore-state";
+import { type ListPage, useExploreState } from "./explore-state";
 
 export function ThreadItems({
   clusterId,
@@ -19,14 +19,13 @@ export function ThreadItems({
 }) {
   const trpc = useTRPC();
   const [why, setWhy] = useState<string>();
-  const [view, setView] = useExploreState(
-    `items:${clusterId}:${snapshotId ?? "pending"}`,
-    {
-      cursor: undefined as string | undefined,
-      history: [] as (string | undefined)[],
-      tab: "notes" as "notes" | "related" | "sources",
-    },
-  );
+  const [view, setView] = useExploreState<
+    ListPage & { tab: "notes" | "related" | "sources" }
+  >(`items:${clusterId}:${snapshotId ?? "pending"}`, {
+    cursor: undefined,
+    history: [],
+    tab: "notes",
+  });
   const notes = useQuery(
     trpc.explore.listClusterMembers.queryOptions(
       {
@@ -235,11 +234,11 @@ export function RelatedThreads({
 }) {
   const trpc = useTRPC();
   const cache = useQueryClient();
-  const [page, setPage] = useExploreState(
+  const [page, setPage] = useExploreState<ListPage>(
     `connections:${clusterId}:${snapshotId ?? "pending"}`,
     {
-      cursor: undefined as string | undefined,
-      history: [] as (string | undefined)[],
+      cursor: undefined,
+      history: [],
     },
   );
   const query = useQuery(

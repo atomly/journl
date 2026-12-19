@@ -120,18 +120,11 @@ export const pagesRouter = {
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
 
         const sourceNode = await tx.query.TreeNode.findFirst({
-          where: and(
-            eq(TreeNode.user_id, userId),
-            eq(TreeNode.node_type, "page"),
-            eq(TreeNode.page_id, source.id),
-          ),
+          where: { node_type: "page", page_id: source.id, user_id: userId },
         });
         const sourceEdge = sourceNode
           ? await tx.query.TreeEdge.findFirst({
-              where: and(
-                eq(TreeEdge.user_id, userId),
-                eq(TreeEdge.node_id, sourceNode.id),
-              ),
+              where: { node_id: sourceNode.id, user_id: userId },
             })
           : null;
 
@@ -197,12 +190,17 @@ export const pagesRouter = {
         const copyIdBySourceId = new Map(
           sourceBlocks.map((block) => [block.id, crypto.randomUUID()]),
         );
+        const getCopyId = (sourceId: string) => {
+          const copyId = copyIdBySourceId.get(sourceId);
+          if (!copyId) throw new Error(`Block ${sourceId} was not copied.`);
+          return copyId;
+        };
         const copiedBlocks = sourceBlocks.map((block) => ({
           ...block,
           document_id: document.id,
-          id: copyIdBySourceId.get(block.id) as string,
+          id: getCopyId(block.id),
           parent_id: block.parent_id
-            ? (copyIdBySourceId.get(block.parent_id) as string)
+            ? (copyIdBySourceId.get(block.parent_id) ?? null)
             : null,
         }));
         if (copiedBlocks.length > 0) {
@@ -222,8 +220,8 @@ export const pagesRouter = {
               sourceEdges.map((blockEdge) => ({
                 ...blockEdge,
                 document_id: document.id,
-                from_id: copyIdBySourceId.get(blockEdge.from_id) as string,
-                to_id: copyIdBySourceId.get(blockEdge.to_id) as string,
+                from_id: getCopyId(blockEdge.from_id),
+                to_id: getCopyId(blockEdge.to_id),
               })),
             );
           }
@@ -382,10 +380,7 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: and(
-          eq(Page.id, input.id),
-          eq(Page.user_id, ctx.session.user.id),
-        ),
+        where: { id: input.id, user_id: ctx.session.user.id },
         with: {
           block_edges: true,
           block_nodes: true,
@@ -397,18 +392,15 @@ export const pagesRouter = {
       }
 
       const node = await ctx.db.query.TreeNode.findFirst({
-        where: and(
-          eq(TreeNode.user_id, ctx.session.user.id),
-          eq(TreeNode.node_type, "page"),
-          eq(TreeNode.page_id, result.id),
-        ),
+        where: {
+          node_type: "page",
+          page_id: result.id,
+          user_id: ctx.session.user.id,
+        },
       });
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
-            where: and(
-              eq(TreeEdge.user_id, ctx.session.user.id),
-              eq(TreeEdge.node_id, node.id),
-            ),
+            where: { node_id: node.id, user_id: ctx.session.user.id },
           })
         : null;
 

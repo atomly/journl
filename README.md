@@ -38,6 +38,10 @@ mise exec -- pnpm db:push
 mise run dev
 ```
 
+To see what `db:push` would change without changing it, run
+`mise exec -- pnpm --filter @acme/db push --explain`. Make every change to the
+database this way, not with SQL by hand.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open an issue or pull

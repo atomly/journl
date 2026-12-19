@@ -1,11 +1,11 @@
-import { relations, sql } from "drizzle-orm";
-import { index, pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
+import { index, snakeCase, text, varchar } from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 
-export const Folder = pgTable(
+export const Folder = snakeCase.table.withRLS(
   "folder",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -30,9 +30,7 @@ export const Folder = pgTable(
       t.id.desc(),
     ),
   ],
-).enableRLS();
-
-export const FolderRelations = relations(Folder, () => ({}));
+);
 
 type FolderRow = typeof Folder.$inferSelect;
 export type Folder = FolderRow & {

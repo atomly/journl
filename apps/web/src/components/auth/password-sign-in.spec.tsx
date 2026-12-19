@@ -3,11 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { BetterAuthProvider } from "~/components/auth/better-auth-provider";
 
-const fixture = vi.hoisted(() => ({ pathname: "/auth/sign-in" }));
+const fixture = vi.hoisted(() => ({
+  navigate: (_options: { replace?: boolean; to: string }) => {},
+  pathname: "/auth/sign-in",
+  push: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => fixture.pathname,
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: fixture.push, refresh: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("~/auth/client", () => ({
   authClient: { signIn: { social: vi.fn() } },
@@ -16,17 +20,22 @@ vi.mock("~/components/auth/auth-provider", () => ({
   AuthProvider: ({
     children,
     emailAndPassword,
+    navigate,
   }: {
     children: ReactNode;
     emailAndPassword: { enabled: boolean; forgotPassword: boolean };
-  }) => (
-    <div
-      data-password={emailAndPassword.enabled}
-      data-forgot-password={emailAndPassword.forgotPassword}
-    >
-      {children}
-    </div>
-  ),
+    navigate: typeof fixture.navigate;
+  }) => {
+    fixture.navigate = navigate;
+    return (
+      <div
+        data-password={emailAndPassword.enabled}
+        data-forgot-password={emailAndPassword.forgotPassword}
+      >
+        {children}
+      </div>
+    );
+  },
 }));
 
 beforeEach(() => {
@@ -62,3 +71,47 @@ test.each(["/auth/sign-up", "/account/security", "/invite"])(
     expect(html).not.toContain('data-password="true"');
   },
 );
+
+test.each([
+  ["/pages/abc?view=full#line", "/pages/abc?view=full#line"],
+  ["https://journl.test/journal", "/journal"],
+  ["https://evil.test/journal", "/"],
+  ["//evil.test", "/"],
+  ["/\\\\evil.test", "/"],
+  ["javascript:alert(1)", "/"],
+])("signing in with the return address %s opens %s", (to, expected) => {
+  renderToStaticMarkup(
+    <BetterAuthProvider passwordSignIn>Sign in</BetterAuthProvider>,
+  );
+  vi.stubGlobal("window", { location: { origin: "https://journl.test" } });
+  try {
+    fixture.navigate({ to });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(fixture.push).toHaveBeenLastCalledWith(expected);
+});
+
+test.each([
+  ["/auth/sign-out", false, "assign"],
+  ["/auth/sign-in?reauthenticate=true&redirectTo=%2Fjournal", false, "assign"],
+  ["/auth/sign-in", true, "replace"],
+] as const)("opening %s loads the page in full", (to, replace, method) => {
+  renderToStaticMarkup(
+    <BetterAuthProvider passwordSignIn>Sign in</BetterAuthProvider>,
+  );
+  const location = {
+    assign: vi.fn(),
+    origin: "https://journl.test",
+    replace: vi.fn(),
+  };
+  vi.stubGlobal("window", { location });
+  fixture.push.mockClear();
+  try {
+    fixture.navigate({ replace, to });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(location[method]).toHaveBeenCalledExactlyOnceWith(to);
+  expect(fixture.push).not.toHaveBeenCalled();
+});

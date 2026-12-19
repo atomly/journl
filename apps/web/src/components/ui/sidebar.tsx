@@ -213,12 +213,10 @@ function SidebarProvider({
       <TooltipProvider delay={0}>
         <div
           data-slot="sidebar-wrapper"
-          style={
-            {
-              "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-              ...style,
-            } as React.CSSProperties
-          }
+          style={{
+            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+            ...style,
+          }}
           className={cn(
             "group/sidebar-wrapper flex min-h-svh w-full max-w-full overflow-hidden has-data-[variant=inset]:bg-sidebar",
             className,
@@ -396,11 +394,9 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
-        style={
-          {
-            "--sidebar-width": `${widthRem}rem`,
-          } as React.CSSProperties
-        }
+        style={{
+          "--sidebar-width": `${widthRem}rem`,
+        }}
         className={cn(
           "h-full w-(--sidebar-width) text-sidebar-foreground",
           variant === "floating" && "p-2",
@@ -458,11 +454,9 @@ function Sidebar({
             'header [data-sidebar="trigger"]',
           )
         }
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-          } as React.CSSProperties
-        }
+        style={{
+          "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+        }}
         side="bottom"
       >
         <Surface
@@ -516,11 +510,9 @@ function Sidebar({
         data-slot="sidebar"
         data-dragging={isDraggingRail}
         ref={ref}
-        style={
-          {
-            "--sidebar-width": `${widthRem}rem`,
-          } as React.CSSProperties
-        }
+        style={{
+          "--sidebar-width": `${widthRem}rem`,
+        }}
       >
         {/* This is what handles the sidebar gap on desktop */}
         <div
@@ -1163,11 +1155,9 @@ function SidebarMenuSkeleton({
       <Skeleton
         className="h-4 max-w-(--skeleton-width) flex-1"
         data-sidebar="menu-skeleton-text"
-        style={
-          {
-            "--skeleton-width": width,
-          } as React.CSSProperties
-        }
+        style={{
+          "--skeleton-width": width,
+        }}
       />
     </div>
   );

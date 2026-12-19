@@ -39,8 +39,8 @@ export function useTreeChildren({
       );
     }
   }, [data, normalized, queryClient, queryOptions.queryKey]);
-  const items = (normalized?.pages.flatMap((page) => page.items) ??
-    []) as TreeItem[];
+  const items: TreeItem[] =
+    normalized?.pages.flatMap((page) => page.items) ?? [];
   const shouldShowInitialSkeleton = items.length === 0 && isPending;
   useEffect(() => {
     if (

@@ -42,8 +42,16 @@ import {
 import { useAuth, useCopyToClipboard } from "@better-auth-ui/react";
 import { format } from "date-fns";
 import { CalendarIcon, Check, ChevronDownIcon, Copy } from "lucide-react";
-import { type ComponentType, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { AuthInputGroup } from "./auth-input-group";
+
+declare module "@better-auth-ui/core" {
+  /** Custom field renderers are React components with the props below. */
+  interface AdditionalFieldRegister {
+    renderProps: AdditionalFieldProps;
+    renderResult: ReactNode;
+  }
+}
 
 export type AdditionalFieldProps = {
   name: string;
@@ -161,7 +169,7 @@ export function AdditionalField({
   const isFieldDisabled = isPending || field.readOnly;
 
   if (field.render) {
-    const FieldRenderer = field.render as ComponentType<AdditionalFieldProps>;
+    const FieldRenderer = field.render;
     return (
       <FieldRenderer
         name={name}

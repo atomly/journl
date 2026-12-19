@@ -59,25 +59,19 @@ export const referenceGraphProcedures = {
       let referenceAfter: string | undefined;
       if (input.cursor) {
         try {
-          const cursor = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as {
-            documentAfter?: unknown;
-            referenceAfter?: unknown;
-            scope?: unknown;
-          };
-          if (
-            cursor.scope !== scope ||
-            (cursor.documentAfter !== undefined &&
-              (typeof cursor.documentAfter !== "string" ||
-                !z.uuid().safeParse(cursor.documentAfter).success)) ||
-            (cursor.referenceAfter !== undefined &&
-              (typeof cursor.referenceAfter !== "string" ||
-                !z.uuid().safeParse(cursor.referenceAfter).success))
-          )
-            throw new Error();
-          documentAfter = cursor.documentAfter as string | undefined;
-          referenceAfter = cursor.referenceAfter as string | undefined;
+          const cursor = z
+            .object({
+              documentAfter: z.uuid().optional(),
+              referenceAfter: z.uuid().optional(),
+              scope: z.literal(scope),
+            })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
+          documentAfter = cursor.documentAfter;
+          referenceAfter = cursor.referenceAfter;
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",

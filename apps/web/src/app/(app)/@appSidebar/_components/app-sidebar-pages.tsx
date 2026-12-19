@@ -19,7 +19,6 @@ import {
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import {
-  type CSSProperties,
   createContext,
   useCallback,
   useContext,
@@ -398,11 +397,7 @@ function DraggableFolderRow({
               <TreeDepth value={depth + 1}>
                 <SidebarMenuSub
                   className="mx-0 mr-0 gap-0 border-none px-0"
-                  style={
-                    {
-                      "--tree-indent": `${(depth + 1) * 12}px`,
-                    } as CSSProperties
-                  }
+                  style={{ "--tree-indent": `${(depth + 1) * 12}px` }}
                 >
                   <SidebarTreeRows
                     activeDragId={activeDragId}
@@ -598,7 +593,7 @@ export const AppSidebarPages = ({
     // Fetch only the active path's first pages. Four in flight avoids a depth waterfall
     // without warming unrelated saved folders or downloading subsequent pages.
     let cancelled = false;
-    const parents = [null, ...ancestorIds] as (string | null)[];
+    const parents: (string | null)[] = [null, ...ancestorIds];
     async function prefetchPath() {
       for (let offset = 0; offset < parents.length && !cancelled; offset += 4) {
         await Promise.all(

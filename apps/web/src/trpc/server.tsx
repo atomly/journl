@@ -1,5 +1,6 @@
 import {
   dehydrate,
+  type FetchInfiniteQueryOptions,
   HydrationBoundary,
   type QueryKey,
 } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { auth } from "~/auth/server";
+import { isRecord } from "~/lib/is-record";
 import type { ApiRouter } from "~/trpc";
 import { apiRouter, createTRPCContext, embedderRouter } from "~/trpc";
 import { createQueryClient } from "./query-client";
@@ -53,13 +55,20 @@ export function HydrateClient(props: {
   return <HydrationBoundary state={state}>{props.children}</HydrationBoundary>;
 }
 
-export function prefetch<T extends ReturnType<TRPCQueryOptions<ResolverDef>>>(
-  queryOptions: T,
-) {
+type QueryOptions = ReturnType<TRPCQueryOptions<ResolverDef>>;
+
+/** tRPC marks the key of an infinite query, but not the type of its options. */
+function isInfiniteQuery(
+  options: QueryOptions | FetchInfiniteQueryOptions,
+): options is FetchInfiniteQueryOptions {
+  const details = options.queryKey[1];
+  return isRecord(details) && details.type === "infinite";
+}
+
+export function prefetch<T extends QueryOptions>(queryOptions: T) {
   const queryClient = getQueryClient();
-  if (queryOptions.queryKey[1]?.type === "infinite") {
-    // biome-ignore lint/suspicious/noExplicitAny: <any is good here>
-    void queryClient.prefetchInfiniteQuery(queryOptions as any);
+  if (isInfiniteQuery(queryOptions)) {
+    void queryClient.prefetchInfiniteQuery<unknown>(queryOptions);
   } else {
     void queryClient.prefetchQuery(queryOptions);
   }

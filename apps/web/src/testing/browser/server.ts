@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { relations } from "@acme/db/relations";
 import * as schema from "@acme/db/schema";
 import { documentRows } from "@acme/document";
 import { parityBlocks } from "@acme/document/fixtures";
@@ -99,7 +100,7 @@ try {
   workflowDataDir = await mkdtemp(join(tmpdir(), "journl-browser-workflows-"));
   await client.unsafe("CREATE EXTENSION IF NOT EXISTS vector");
   await createTestTables(client, schema);
-  const db = drizzle(client, { casing: "snake_case", schema });
+  const db = drizzle({ client, relations });
   const password = await hashPassword(data.password);
   await db.insert(schema.user).values([
     {

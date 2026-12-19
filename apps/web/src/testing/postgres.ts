@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import * as schema from "@acme/db/schema";
+import { relations } from "@acme/db/relations";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, inject } from "vitest";
@@ -32,10 +32,10 @@ export function createPostgresFixture(tables: Record<string, unknown>) {
     prepare: false,
   });
   const queries: string[] = [];
-  const db = drizzle(client, {
-    casing: "snake_case",
+  const db = drizzle({
+    client,
     logger: { logQuery: (query) => queries.push(query) },
-    schema,
+    relations,
   });
   let created = false;
   beforeAll(async () => {

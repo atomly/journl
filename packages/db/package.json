@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./env": "./src/env.ts",
+    "./relations": "./src/relations.ts",
     "./schema": "./src/schema.ts",
     "./utils": "./src/utils/index.ts",
     "./usage": "./src/usage/index.ts"
@@ -25,7 +26,6 @@
   "dependencies": {
     "@acme/env": "workspace:*",
     "drizzle-orm": "catalog:",
-    "drizzle-zod": "~0.8.3",
     "pg": "^8.23.1",
     "postgres": "catalog:",
     "zod": "catalog:"

@@ -84,5 +84,6 @@ export function createEnv<
     throw new Error(`Invalid environment variables:\n${problems.join("\n")}`);
 
   type Own = Values<TServer> & Values<TShared>;
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: The settings are defined by name above, which TypeScript cannot follow.
   return env as Omit<Combined<TExtends>, keyof Own> & Own;
 }

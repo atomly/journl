@@ -18,8 +18,8 @@ import {
   documentBlocks,
   parseBlock,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { TRPCError } from "@trpc/server";
-import { journlDocument } from "~/documents/definition";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";

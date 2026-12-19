@@ -3,10 +3,10 @@
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { journlDocument } from "@acme/document/definition";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 test("reference views fetch and render embedded content only through consumer composition", async () => {

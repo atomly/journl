@@ -25,7 +25,7 @@ import { defineBlock } from "@acme/better-editor/spec/block";
 import { compose } from "@acme/better-editor/spec/compose";
 import { defineInline } from "@acme/better-editor/spec/inline";
 
-import { type ReferenceProps, zReferenceProps } from "@acme/document";
+import { type ReferenceProps, zReferenceProps } from "./schema";
 
 function referenceFallback({ label, url }: ReferenceProps) {
   return { href: url, text: label || url || "Reference" };

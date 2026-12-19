@@ -5,8 +5,8 @@ import {
   useNodeViews,
 } from "@acme/better-editor/ui/views";
 import type { DocumentBlock, ReferenceProps } from "@acme/document";
+import { references } from "@acme/document/definition";
 import type { ReactNode } from "react";
-import { references } from "~/documents/definition";
 import { ReferenceSurface } from "./reference-surface";
 export type ReferenceActionTarget = Pick<
   ReferenceView,

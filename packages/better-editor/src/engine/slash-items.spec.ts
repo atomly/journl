@@ -11,7 +11,6 @@ test("a retained slash activation cannot invoke consumer code after destruction"
     element,
     extensions: [],
     initialBlocks: [{ id: "p", type: "paragraph" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   const run = vi.fn(({ transaction }) => transaction.insertText("Changed"));
   try {

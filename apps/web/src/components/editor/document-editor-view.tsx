@@ -3,7 +3,6 @@
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import type { EditorCommit } from "@acme/better-editor/engine/editor";
-import { insertTiptapReference } from "@acme/better-editor/engine/reference-insertion";
 import { referenceExtensions } from "@acme/better-editor/engine/reference-schema";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
@@ -34,11 +33,13 @@ import { useIsMobile } from "@acme/ui/use-mobile";
 import type { AnyExtension, Editor } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useRef } from "react";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
 import { ReferenceActions } from "./reference-actions";
+import { insertTiptapReference } from "./reference-insertion";
+import { referencePaste } from "./reference-paste";
 import { DocumentTableMenu } from "./table-menu";
 
 const highlighting = createSyntaxHighlighting(common);
@@ -90,11 +91,20 @@ function EditorView({
   const references = useContext(ReferenceClientContext);
   const resolveUrl: ReferenceClient["resolveUrl"] =
     references?.resolveUrl ?? (async () => ({ items: [] }));
+  const lookup = useRef({
+    normalizeUrl: services?.normalizeReferenceUrl,
+    resolveUrl,
+  });
+  lookup.current = {
+    normalizeUrl: services?.normalizeReferenceUrl,
+    resolveUrl,
+  };
   const referenceViews = useReferenceViews();
   const extensions = useMemo(
     () => [
       ...tableExtensions(),
       ...referenceExtensions(),
+      referencePaste(() => lookup.current),
       ...tablePresentationExtensions(),
       highlighting.extension,
       ...blockPresentationExtensions(),
@@ -111,13 +121,10 @@ function EditorView({
     editable,
     extensions,
     initialBlocks,
-    normalizeReferenceUrl: services?.normalizeReferenceUrl,
     onCommit,
     onReady,
     openLink: services?.openLink,
-    referenceBehavior: true,
     resetKey,
-    resolveUrl,
     slashItems: [],
   });
   const handlesVisible = useHandleVisibility(editor);

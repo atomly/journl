@@ -59,7 +59,6 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
       extensions: [shared.extension],
       initialBlocks: undefined,
       onCommit,
-      resolveUrl: async () => ({ items: [] }),
     });
   const first = mount(a);
   const second = mount(b);
@@ -102,7 +101,6 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
     extensions: [reader.extension],
     initialBlocks: undefined,
     onCommit: vi.fn(),
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     const end = 2 + "Shared line typed".length;
@@ -151,7 +149,6 @@ test("concurrent first keystrokes in an empty paragraph share one text node", ()
       element: document.createElement("div"),
       extensions: [shared.extension],
       initialBlocks: undefined,
-      resolveUrl: async () => ({ items: [] }),
     });
   const first = mount(a);
   const second = mount(b);
@@ -196,7 +193,6 @@ function tableWriter() {
     element: document.createElement("div"),
     extensions: [...tableExtensions(), writer.extension],
     initialBlocks: undefined,
-    resolveUrl: async () => ({ items: [] }),
   });
   return { editor, writer };
 }

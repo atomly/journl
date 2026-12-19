@@ -26,7 +26,6 @@ function setup(
     extensions,
     initialBlocks,
     onCommit,
-    resolveUrl: async () => ({ items: [] }),
   });
   return {
     blocks: () => fromTiptapDocument(editor.state.doc),

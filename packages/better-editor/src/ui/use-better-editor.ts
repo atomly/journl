@@ -13,10 +13,9 @@ import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 
 export type UseBetterEditorOptions = Omit<
   DocumentEditorOptions,
-  "element" | "attributes" | "resolveUrl" | "extensions"
+  "element" | "attributes" | "extensions"
 > & {
   extensions?: readonly AnyExtension[];
-  resolveUrl?: DocumentEditorOptions["resolveUrl"];
   /** Changing this key deliberately loads current initialBlocks and clears history. */
   resetKey?: string | number;
   onReady?: (editor: Editor) => void;
@@ -24,10 +23,6 @@ export type UseBetterEditorOptions = Omit<
 
 /** Owns one engine until unmount or an explicit reset, independently of UI layout. */
 const emptyExtensions: readonly AnyExtension[] = [];
-const unresolved: DocumentEditorOptions["resolveUrl"] = async () => ({
-  items: [],
-});
-
 type Source<D extends DocumentDefinition> =
   | {
       shared: CollaborativeDocument<D>;
@@ -66,16 +61,12 @@ export function useBetterEditor(options: RuntimeOptions) {
 }
 function useMountedEditor({
   extensions = emptyExtensions,
-  resolveUrl = unresolved,
-  referenceBehavior = false,
   slashItems = [],
   ...input
 }: RuntimeOptions) {
   const options = {
     ...input,
     extensions,
-    referenceBehavior,
-    resolveUrl,
     slashItems,
   };
   const latest = useRef(options);
@@ -132,8 +123,6 @@ function useMountedEditor({
         element: host.current ?? document.createElement("div"),
         extensions: shared ? [...extensions, shared.extension] : extensions,
         initialBlocks,
-        normalizeReferenceUrl: (url) =>
-          latest.current.normalizeReferenceUrl?.(url) ?? url,
         onCommit: (blocks, operations) => {
           latest.current.onCommit?.(blocks, operations);
           setCallbackError((previous: unknown) =>
@@ -150,7 +139,6 @@ function useMountedEditor({
           latest.current.onError?.(failure);
         },
         openLink: (href) => latest.current.openLink?.(href),
-        resolveUrl: (url) => latest.current.resolveUrl(url),
       });
       setEditor(current);
     } catch (failure) {

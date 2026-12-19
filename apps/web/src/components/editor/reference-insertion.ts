@@ -1,10 +1,10 @@
+import { selectedBlock } from "@acme/better-editor/engine/commands";
+import { createEditorId } from "@acme/better-editor/engine/id";
+import { convertReference } from "@acme/better-editor/engine/references";
 import type { ReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { selectedBlock } from "./commands";
-import { createEditorId } from "./id";
-import { convertReference } from "./references";
 
 export type ReferenceResolver = (url: string) => Promise<{
   items: {
@@ -88,7 +88,7 @@ export function insertTiptapReference(
     );
   } else {
     const from = transaction.selection.from;
-    transaction.replaceSelectionWith(type.create({ props }));
+    transaction.replaceSelectionWith(type.create({ props }), false);
     if (display === "referenceCard")
       transaction.setSelection(NodeSelection.create(transaction.doc, from));
   }
@@ -110,19 +110,36 @@ export function insertTiptapReference(
       }
     }
   }
-  const settle = (resolved?: Partial<ReferenceProps>, failed = false) => {
-    if (view.isDestroyed) return;
-    let found:
-      | { pos: number; node: ReturnType<typeof view.state.doc.nodeAt> }
-      | undefined;
+  // A card conversion can split the original block. Capture its post-edit
+  // owner so copying the card and deleting the original cannot retarget a lookup.
+  function pending() {
+    const matches: {
+      pos: number;
+      node: import("@tiptap/pm/model").Node;
+      owner: string;
+    }[] = [];
     view.state.doc.descendants((node, pos) => {
       if (
-        node.attrs.props?.resolutionToken === token &&
-        node.attrs.props?.url === parsed.href
+        node.attrs.props?.resolutionToken !== token ||
+        node.attrs.props?.url !== props.url
       )
-        found = { node, pos };
+        return;
+      const here = view.state.doc.resolve(pos);
+      for (let depth = here.depth; depth > 0; depth--) {
+        const ancestor = here.node(depth);
+        if (ancestor.type.name === "betterEditorBlock") {
+          matches.push({ node, owner: ancestor.attrs.id, pos });
+          break;
+        }
+      }
     });
-    if (!found?.node) return;
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  const occurrence = pending()?.owner;
+  const settle = (resolved?: Partial<ReferenceProps>, failed = false) => {
+    if (view.isDestroyed || !view.editable) return;
+    const found = pending();
+    if (!found || found.owner !== occurrence) return;
     const { node, pos } = found;
     const tr = view.state.tr;
     // A card already holds a usable URL. An interrupted lookup during reload

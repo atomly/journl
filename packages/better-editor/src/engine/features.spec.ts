@@ -37,7 +37,6 @@ const create = (
     element: document.createElement("div"),
     extensions,
     initialBlocks,
-    resolveUrl: async () => ({ items: [] }),
   });
 
 test("plain editors do not install table or reference schemas", () => {
@@ -63,13 +62,11 @@ test("table and reference features can be installed independently", () => {
     element: document.createElement("div"),
     extensions: tableExtensions(),
     initialBlocks: [table],
-    resolveUrl: async () => ({ items: [] }),
   });
   const references = createDocumentEditor({
     element: document.createElement("div"),
     extensions: referenceExtensions(),
     initialBlocks: [reference],
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     expect(tables.schema.nodes.contentReference).toBeUndefined();
@@ -94,7 +91,6 @@ test("omitting a feature fails with preserved content instead of silently removi
         element: document.createElement("div"),
         extensions: [],
         initialBlocks: [block],
-        resolveUrl: async () => ({ items: [] }),
       });
     } catch (error) {
       failure = error;
@@ -109,7 +105,6 @@ test("consumer presentation replaces an optional feature schema exactly once", (
     element: document.createElement("div"),
     extensions: [...tableExtensions(), ...tablePresentationExtensions()],
     initialBlocks: [table],
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     expect(
@@ -135,7 +130,6 @@ test("editability notifications do not normalize unchanged content into a save",
     extensions: [],
     initialBlocks: [{ content: "Existing", id: "a", type: "paragraph" }],
     onCommit,
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     editor.setEditable(false);

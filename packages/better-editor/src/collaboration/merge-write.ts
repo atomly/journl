@@ -1,6 +1,9 @@
-import { type DocumentBlock, parseBlock } from "@acme/document";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import type { DocumentBlock as LegacyBlock } from "@acme/document";
+import { createReplica } from "../engine/collaboration";
+import { firstBlock } from "../engine/compile";
 import { createEditorId } from "../engine/id";
+import type { DocumentBlock } from "../spec/reader";
+import type { BlockOf, DocumentDefinition } from "../spec/types";
 import { changedStructure, reconcileConcurrentStructure } from "./reconcile";
 
 /**
@@ -20,6 +23,21 @@ export class WriteMergeError extends Error {
   }
 }
 
+type MergeOptions = {
+  state: Uint8Array;
+  update: Uint8Array;
+  stale: boolean;
+  structureChanged: boolean;
+  ancestor(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
+  resumes?: Uint8Array;
+};
+type Merged<B> = {
+  state: Uint8Array;
+  before: B[];
+  after: B[];
+  structural: boolean;
+  repaired: boolean;
+};
 /**
  * Merge one write into the saved state of a document, the way Google Docs
  * does: concurrent edits are combined without asking anyone.
@@ -46,22 +64,15 @@ export class WriteMergeError extends Error {
  *   writer needs to read the result.
  * @throws {WriteMergeError} If the write cannot be merged.
  */
-export async function mergeWrite(options: {
-  state: Uint8Array;
-  update: Uint8Array;
-  stale: boolean;
-  structureChanged: boolean;
-  ancestor(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
-  resumes?: Uint8Array;
-}): Promise<{
-  state: Uint8Array;
-  before: DocumentBlock[];
-  after: DocumentBlock[];
-  structural: boolean;
-  repaired: boolean;
-}> {
-  const { stale } = options;
-  const candidate = createCollaborativeDocument({ update: options.state });
+export function mergeWrite<const D extends DocumentDefinition>(
+  options: MergeOptions & { definition: D },
+): Promise<Merged<BlockOf<D>>>;
+export function mergeWrite(options: MergeOptions): Promise<Merged<LegacyBlock>>;
+export async function mergeWrite(
+  options: MergeOptions & { definition?: DocumentDefinition },
+): Promise<Merged<unknown>> {
+  const { stale, definition } = options;
+  const candidate = createReplica({ definition, update: options.state });
   try {
     const before = candidate.blocks();
     const identities = candidate.blockIdentities();
@@ -82,7 +93,7 @@ export async function mergeWrite(options: {
     let structural =
       !after || changedStructure(before, identities, candidate, after);
     if (stale && (structural || options.structureChanged)) {
-      const current = createCollaborativeDocument({ update: options.state });
+      const current = createReplica({ definition, update: options.state });
       try {
         const merged = reconcileConcurrentStructure({
           ancestor: await options.ancestor(),
@@ -106,7 +117,7 @@ export async function mergeWrite(options: {
       candidate.edit([
         {
           afterId: null,
-          block: parseBlock({ id: createEditorId(), type: "paragraph" }),
+          block: firstBlock(definition, createEditorId()),
           parentId: null,
           type: "insert",
         },

@@ -313,7 +313,7 @@ export function createReplica(
   }
 
   /** Read the content, refusing anything the editor would silently change. */
-  function blocks() {
+  function blocks(): DocumentBlock[] {
     // Reading deletes nodes that do not fit the schema. Detect that instead.
     let repaired = false;
     const observeRepair = () => {

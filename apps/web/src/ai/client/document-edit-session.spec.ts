@@ -37,7 +37,6 @@ function fixture(
       { content: "Unrelated", id: "b", type: "paragraph" },
     ],
     onCommit,
-    resolveUrl: async () => ({ items: [] }),
   });
   const streams: ReturnType<typeof controlledStream>[] = [];
   const transport = vi.fn<EditTransport>(async () => {

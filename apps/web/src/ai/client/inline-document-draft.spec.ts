@@ -39,7 +39,6 @@ test("centers the changed line, coalesces frames, and respects manual scrolling"
     extensions: [],
     initialBlocks: [{ content: "Original", id: "a", type: "paragraph" }],
     onCommit: vi.fn(),
-    resolveUrl: async () => ({ items: [] }),
   });
   const following = vi.fn();
   const draft = new InlineDocumentDraft(editor, following);
@@ -129,7 +128,6 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
     extensions: tableExtensions(),
     initialBlocks: blocks,
     onCommit: vi.fn(),
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     const before = editor.state.doc;

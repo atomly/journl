@@ -1,25 +1,29 @@
 // @vitest-environment jsdom
 
-import type { ReferenceClient } from "@acme/references";
+import { editingExtension } from "@acme/better-editor/engine/commands";
+import { compileExtensions } from "@acme/better-editor/engine/compile";
+import { identityExtension } from "@acme/better-editor/engine/identity";
+import {
+  fromTiptapDocument,
+  toTiptapDocument,
+} from "@acme/better-editor/serialization/tiptap";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
-import { editingExtension } from "./commands";
-import { identityExtension } from "./identity";
+import { journlDocument } from "~/documents/definition";
+import type { ReferenceResolver } from "./reference-insertion";
 import { insertTiptapReference } from "./reference-insertion";
 
 const url = "https://example.invalid/source";
-type Result = Awaited<ReturnType<ReferenceClient["resolveUrl"]>>;
+type Result = Awaited<ReturnType<ReferenceResolver>>;
 function setup(text = "") {
   return new Editor({
-    content: toTiptapDocument([
+    content: toTiptapDocument(journlDocument, [
       { content: text, id: "source", type: "paragraph" },
     ]).toJSON(),
     element: document.createElement("div"),
     extensions: [
-      ...testDocumentExtensions(),
+      ...compileExtensions(journlDocument),
       editingExtension(() => crypto.randomUUID()),
       identityExtension(() => crypto.randomUUID()),
     ],
@@ -44,10 +48,9 @@ test("a pending URL follows its token while human typing moves the caret", async
         {
           preview: { href: "/pages/target#block=block", status: "ready" },
           target: { blockId: "block", documentId: "target", kind: "document" },
-          url,
         },
       ],
-    } as Result);
+    });
     await vi.waitFor(() =>
       expect(fromTiptapDocument(editor.state.doc)[0]).toMatchObject({
         id: "source",
@@ -146,6 +149,64 @@ test.each(["success", "interruption"])(
       });
       editor.state.doc.check();
       expect(editor.isEditable).toBe(true);
+    } finally {
+      editor.destroy();
+    }
+  },
+);
+
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { referencePaste } from "./reference-paste";
+
+test("Journl handles a plain URL before generic rich copy", () => {
+  const resolveUrl = vi.fn(async () => ({ items: [] }));
+  const editor = createDocumentEditor({
+    definition: journlDocument,
+    element: document.createElement("div"),
+    extensions: [referencePaste(() => ({ resolveUrl }))],
+    initialBlocks: [{ id: "a", type: "paragraph" }],
+  });
+  try {
+    const paste = Object.assign(
+      new Event("paste", { bubbles: true, cancelable: true }),
+      {
+        clipboardData: {
+          files: [],
+          getData: (kind: string) => (kind === "text/plain" ? url : ""),
+        },
+      },
+    );
+    editor.view.dom.dispatchEvent(paste);
+    expect(resolveUrl).toHaveBeenCalledOnce();
+    expect(editor.state.doc.firstChild?.firstChild?.type.name).toBe(
+      "referenceCard",
+    );
+  } finally {
+    editor.destroy();
+  }
+});
+test.each(["read-only", "copied"])(
+  "a late result cannot update a %s target",
+  async (scenario) => {
+    const editor = setup();
+    try {
+      let finish: ((r: Result) => void) | undefined;
+      const promise = new Promise<Result>((resolve) => {
+        finish = resolve;
+      });
+      insertTiptapReference(editor.view, url, () => promise);
+      if (scenario === "read-only") editor.setEditable(false);
+      else {
+        const card = editor.state.doc.firstChild;
+        if (!card) throw new Error("Missing card");
+        editor.view.dispatch(
+          editor.state.tr.setNodeMarkup(0, undefined, { id: "copy" }),
+        );
+      }
+      const before = editor.state.doc.toJSON();
+      finish?.({ items: [] });
+      await promise;
+      expect(editor.state.doc.toJSON()).toEqual(before);
     } finally {
       editor.destroy();
     }

@@ -33,7 +33,6 @@ function fixture(
     extensions: tableExtensions(),
     initialBlocks: blocks,
     onCommit,
-    resolveUrl: async () => ({ items: [] }),
   });
   disposables.push(() => editor.destroy());
   const textSelection = (id: string, from: number, to: number) => {

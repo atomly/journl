@@ -13,10 +13,9 @@ import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 
 export type UseBetterEditorOptions = Omit<
   DocumentEditorOptions,
-  "element" | "attributes" | "resolveUrl" | "extensions"
+  "element" | "attributes" | "extensions"
 > & {
   extensions?: readonly AnyExtension[];
-  resolveUrl?: DocumentEditorOptions["resolveUrl"];
   /** Changing this key deliberately loads current initialBlocks and clears history. */
   resetKey?: string | number;
   onReady?: (editor: Editor) => void;
@@ -24,10 +23,6 @@ export type UseBetterEditorOptions = Omit<
 
 /** Owns one engine until unmount or an explicit reset, independently of UI layout. */
 const emptyExtensions: readonly AnyExtension[] = [];
-const unresolved: DocumentEditorOptions["resolveUrl"] = async () => ({
-  items: [],
-});
-
 type Source<D extends DocumentDefinition> =
   | {
       shared: CollaborativeDocument<D>;
@@ -66,16 +61,12 @@ export function useBetterEditor(options: RuntimeOptions) {
 }
 function useMountedEditor({
   extensions = emptyExtensions,
-  resolveUrl = unresolved,
-  referenceBehavior = false,
   slashItems = [],
   ...input
 }: RuntimeOptions) {
   const options = {
     ...input,
     extensions,
-    referenceBehavior,
-    resolveUrl,
     slashItems,
   };
   const host = useRef<HTMLDivElement>(null);
@@ -102,8 +93,8 @@ function useMountedEditor({
   // biome-ignore lint/correctness/useExhaustiveDependencies: resetKey deliberately owns engine lifetime; other options are live refs or mount-time configuration.
   useEffect(() => {
     const currentOptions = options;
-    const source = { callbacks: currentOptions, initial: currentOptions };
-    active.current = source;
+    const binding = { callbacks: currentOptions, initial: currentOptions };
+    active.current = binding;
     setError(false);
     setCause(undefined);
     setCallbackError(undefined);
@@ -134,32 +125,29 @@ function useMountedEditor({
         element: host.current ?? document.createElement("div"),
         extensions: shared ? [...extensions, shared.extension] : extensions,
         initialBlocks,
-        normalizeReferenceUrl: (url) =>
-          source.callbacks.normalizeReferenceUrl?.(url) ?? url,
         onCommit: (blocks, operations) => {
-          source.callbacks.onCommit?.(blocks, operations);
+          binding.callbacks.onCommit?.(blocks, operations);
           setCallbackError((previous: unknown) =>
             previous === undefined ? previous : undefined,
           );
         },
         onCommitError: (failure) => {
           setCallbackError(failure);
-          source.callbacks.onCommitError?.(failure);
+          binding.callbacks.onCommitError?.(failure);
         },
         onError: (failure) => {
           setError(true);
           setCause(failure);
-          source.callbacks.onError?.(failure);
+          binding.callbacks.onError?.(failure);
         },
-        openLink: (href) => source.callbacks.openLink?.(href),
-        resolveUrl: (url) => source.callbacks.resolveUrl(url),
+        openLink: (href) => binding.callbacks.openLink?.(href),
       });
       setEditor(current);
     } catch (failure) {
       setEditor(undefined);
       setError(true);
       setCause(failure);
-      source.callbacks.onError?.(failure);
+      binding.callbacks.onError?.(failure);
     }
     return () => current?.destroy();
   }, [resetKey]);

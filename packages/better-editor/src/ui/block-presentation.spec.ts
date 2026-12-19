@@ -12,7 +12,6 @@ test("engine DOM omits presentation controls until the consumer installs them", 
       element: document.createElement("div"),
       extensions: presentation ? blockPresentationExtensions() : [],
       initialBlocks,
-      resolveUrl: async () => ({ items: [] }),
     });
   const engine = create(false);
   const presented = create(true);
@@ -34,7 +33,6 @@ test("checkbox disabled state follows option changes without changing stored con
     element: document.createElement("div"),
     extensions: blockPresentationExtensions(),
     initialBlocks: [{ content: "Task", id: "task", type: "checkListItem" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     const checkbox = editor.view.dom.querySelector<HTMLInputElement>(

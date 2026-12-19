@@ -22,7 +22,6 @@ function fixture(initialBlocks = atoms) {
     extensions: [],
     initialBlocks,
     onCommit,
-    resolveUrl: async () => ({ items: [] }),
   });
   return {
     blocks: () => fromTiptapDocument(editor.state.doc),

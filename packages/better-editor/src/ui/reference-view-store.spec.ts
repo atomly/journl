@@ -25,7 +25,6 @@ test("updating one reference only notifies that reference and preserves membersh
     element: document.createElement("div"),
     extensions: [...referenceExtensions(), store.extension],
     initialBlocks,
-    resolveUrl: async () => ({ items: [] }),
   });
   const keys = store.getSnapshot();
   expect(keys).toHaveLength(2);

@@ -30,7 +30,6 @@ function editor() {
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Original", id: "block", type: "paragraph" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   editors.push(instance);
   return instance;

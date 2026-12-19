@@ -7,13 +7,15 @@ import { getPlainUrlForAutomaticReference } from "@acme/references";
 import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
-import {
-  createDocumentReader,
-  toTiptapDocument,
-} from "../serialization/tiptap";
+import { createDocumentReader, encodeBlocks } from "../serialization/tiptap";
+
+import { readBlock } from "../spec/reader";
+import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
+
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";
+import { compileExtensions, firstBlock } from "./compile";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
@@ -56,11 +58,25 @@ export function retryEditorCommit(editor: Editor): boolean {
 }
 
 /** Creates the Tiptap engine. The caller owns its presentation and destruction. */
+export type DefinedEditorOptions<D extends DocumentDefinition> = Omit<
+  DocumentEditorOptions,
+  "initialBlocks" | "onCommit" | "resolveUrl"
+> & {
+  definition: D;
+  initialBlocks: readonly BlockOf<NoInfer<D>>[];
+  onCommit?: (blocks: BlockOf<D>[], operations: OperationOf<D>[]) => void;
+  resolveUrl?: ReferenceResolver;
+};
+export function createDocumentEditor<const D extends DocumentDefinition>(
+  options: DefinedEditorOptions<D>,
+): Editor;
+export function createDocumentEditor(options: DocumentEditorOptions): Editor;
 export function createDocumentEditor({
+  definition,
   element,
   initialBlocks,
   onCommit,
-  resolveUrl,
+  resolveUrl = async () => ({ items: [] }),
   extensions,
   attributes = {},
   onError,
@@ -70,12 +86,17 @@ export function createDocumentEditor({
   normalizeReferenceUrl,
   slashItems = [],
   referenceBehavior = false,
-}: DocumentEditorOptions) {
+}: Omit<DocumentEditorOptions, "resolveUrl" | "initialBlocks" | "onCommit"> & {
+  definition?: DocumentDefinition;
+  resolveUrl?: ReferenceResolver;
+  initialBlocks: readonly unknown[] | undefined;
+  onCommit?: EditorCommit;
+}) {
   const blocks = initialBlocks?.length
     ? initialBlocks
-    : [{ id: createEditorId(), type: "paragraph" as const }];
-  let previous: readonly DocumentBlock[] = (initialBlocks ?? []).map(
-    parseBlock,
+    : [firstBlock(definition, createEditorId())];
+  let previous: readonly DocumentBlock[] = (initialBlocks ?? []).map((value) =>
+    definition ? readBlock(definition, value) : parseBlock(value),
   );
   const readDocument = createDocumentReader();
   let pending: readonly DocumentBlock[] | undefined;
@@ -89,7 +110,7 @@ export function createDocumentEditor({
         pending = undefined;
         let operations: DocumentOperation[];
         try {
-          operations = diffDocumentSnapshots(previous, next);
+          operations = diffDocumentSnapshots(previous, next, definition);
         } catch (error) {
           updated.setEditable(false, false);
           onError?.(error);
@@ -117,10 +138,10 @@ export function createDocumentEditor({
   // feature schemas. Presentation overrides must not register duplicate nodes.
   const schemaExtensions = [
     ...new Map(
-      [...documentExtensions(), ...extensions].map((extension) => [
-        extension.name,
-        extension,
-      ]),
+      [
+        ...(definition ? compileExtensions(definition) : documentExtensions()),
+        ...extensions,
+      ].map((extension) => [extension.name, extension]),
     ).values(),
   ];
   const collaborative = schemaExtensions.some(
@@ -130,10 +151,7 @@ export function createDocumentEditor({
     ...(collaborative
       ? {}
       : {
-          content: toTiptapDocument(
-            blocks,
-            getSchema(schemaExtensions),
-          ).toJSON(),
+          content: encodeBlocks(blocks, getSchema(schemaExtensions)).toJSON(),
         }),
     editable,
     editorProps: {

@@ -13,6 +13,7 @@ import {
   RemoveMarkStep,
   ReplaceStep,
 } from "@tiptap/pm/transform";
+import { defaultBody } from "./compile";
 import { required } from "./required";
 
 export type IdFactory = () => string;
@@ -121,11 +122,11 @@ export function identityPlugin(createId: IdFactory): Plugin {
       // ProseMirror permits an empty root; the writing surface still needs a caret.
       if (!state.doc.childCount) {
         const wrapper = state.schema.nodes.betterEditorBlock;
-        const paragraph = state.schema.nodes.paragraph;
+        const paragraph = defaultBody(state.schema);
         if (!wrapper || !paragraph) return null;
         const tr = state.tr.insert(
           0,
-          wrapper.createChecked({ id: createId() }, paragraph.create()),
+          wrapper.createChecked({ id: createId() }, paragraph),
         );
         return tr.setSelection(TextSelection.create(tr.doc, 2));
       }

@@ -1,8 +1,4 @@
-import {
-  applyDocumentOperations,
-  type DocumentOperation,
-  duplicateBlock,
-} from "@acme/document";
+import { parseBlock } from "@acme/document";
 import { type Command, type Editor, Extension } from "@tiptap/core";
 import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
@@ -15,7 +11,11 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import type { DocumentOperation } from "../spec/reader";
+import { readBlock } from "../spec/reader";
+import { duplicateBlock, editTree } from "../spec/tree";
 import { blockId } from "./block-id";
+import { defaultBody, definitionOf } from "./compile";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
 import { closeEditorHistory, TOGGLE_BLOCK_META } from "./metadata";
 import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
@@ -412,12 +412,12 @@ export function editingExtension(
         if (view.composing || !this.editor.isEditable) return false;
         if (state.selection instanceof GapCursor) {
           const wrapper = state.schema.nodes.betterEditorBlock;
-          const paragraph = state.schema.nodes.paragraph;
+          const paragraph = defaultBody(state.schema);
           if (!wrapper || !paragraph) return false;
           const pos = state.selection.from;
           const tr = state.tr.insert(
             pos,
-            wrapper.createChecked({ id: createId() }, paragraph.create()),
+            wrapper.createChecked({ id: createId() }, paragraph),
           );
           view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)));
           return true;
@@ -437,12 +437,12 @@ export function editingExtension(
         }
         if (!state.selection.$from.parent.isTextblock) {
           const wrapper = state.schema.nodes.betterEditorBlock;
-          const paragraph = state.schema.nodes.paragraph;
+          const paragraph = defaultBody(state.schema);
           if (!wrapper || !paragraph) return false;
           const pos = target.pos + target.node.nodeSize;
           const tr = state.tr.insert(
             pos,
-            wrapper.createChecked({ id: createId() }, paragraph.create()),
+            wrapper.createChecked({ id: createId() }, paragraph),
           );
           view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)));
           return true;
@@ -594,8 +594,11 @@ export function applyAcceptedOperations(
   const before = editor.state;
   // Validate the entire domain batch and the installed feature schema before
   // dispatching any steps. A late invalid edit must not commit an earlier one.
+  const definition = definitionOf(before.schema);
   const expected = toTiptapDocument(
-    applyDocumentOperations(fromTiptapDocument(before.doc), operations),
+    editTree(fromTiptapDocument(before.doc), operations, (value) =>
+      definition ? readBlock(definition, value) : parseBlock(value),
+    ),
     before.schema,
   );
   const transaction = editBlocks(before.tr, [...operations]);

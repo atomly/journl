@@ -10,6 +10,7 @@ import type Stripe from "stripe";
 import { enforceInviteCodeForSignUp } from "./invite-code";
 import {
   findCustomersToSync,
+  prepareCheckout,
   syncCustomerSubscriptions,
   syncUserSubscriptions,
 } from "./stripe/subscription-sync";
@@ -149,6 +150,7 @@ export type Session = Auth["$Infer"]["Session"];
 export {
   findCustomersToSync,
   handleStripeWebhookEvent,
+  prepareCheckout,
   syncCustomerSubscriptions,
   syncUserSubscriptions,
 };

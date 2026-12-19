@@ -1,3 +1,4 @@
+import { prepareCheckout } from "@acme/auth";
 import { CURRENT_STATUSES, findSubscription } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
@@ -109,6 +110,7 @@ export const subscriptionRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await prepareCheckout(ctx.session.user.id);
       return ctx.authApi.upgradeSubscription({
         body: {
           annual: input.annual,

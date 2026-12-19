@@ -1,5 +1,6 @@
 import {
   findCustomersToSync,
+  prepareCheckout,
   syncCustomerSubscriptions,
   syncUserSubscriptions,
 } from "@acme/auth";
@@ -26,7 +27,12 @@ const stripe = vi.hoisted(() => {
   class StripeInvalidRequestError extends Error {
     code = "resource_missing";
   }
-  return { db: undefined as unknown, list: vi.fn(), StripeInvalidRequestError };
+  return {
+    db: undefined as unknown,
+    list: vi.fn(),
+    retrieveCustomer: vi.fn(),
+    StripeInvalidRequestError,
+  };
 });
 vi.mock("@acme/db/client", () => ({
   get db() {
@@ -39,6 +45,7 @@ vi.mock("stripe", () => ({
     static errors = {
       StripeInvalidRequestError: stripe.StripeInvalidRequestError,
     };
+    customers = { retrieve: stripe.retrieveCustomer };
     subscriptions = { list: stripe.list };
   },
 }));
@@ -76,6 +83,7 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   stripe.list.mockReset();
+  stripe.retrieveCustomer.mockReset();
   await db.delete(UsagePeriod);
   await db.delete(Subscription);
   await db.delete(Price);
@@ -235,11 +243,11 @@ test("the paid plan lasts while Stripe retries a payment, and stops after that",
 test("the daily check covers every subscription that can still change", async () => {
   const checkout = { status: "incomplete", stripeSubscriptionId: null };
   const cases = {
-    abandoned: { ...checkout, createdAt: daysFromNow(-3) },
+    abandoned: { ...checkout, updatedAt: daysFromNow(-3) },
     active: {},
     canceled: { status: "canceled" },
     expired: { status: "incomplete_expired" },
-    "new checkout": { ...checkout, createdAt: daysFromNow(-1) },
+    "new checkout": { ...checkout, updatedAt: daysFromNow(-1) },
     unpaid: { status: "unpaid" },
   };
   for (const [name, values] of Object.entries(cases))
@@ -249,4 +257,47 @@ test("the daily check covers every subscription that can still change", async ()
     "new checkout",
     "unpaid",
   ]);
+});
+
+const missing = () => {
+  throw new stripe.StripeInvalidRequestError("No such customer");
+};
+
+test.each([
+  ["never had", missing],
+  ["deleted", async () => ({ deleted: true, id: CUSTOMER })],
+])("checkout starts over for a customer that Stripe %s", async (_, answer) => {
+  vi.spyOn(console, "error").mockReturnValue();
+  await db.update(user).set({ stripeCustomerId: CUSTOMER });
+  await store({ id: "old" });
+  await store({
+    id: "unfinished",
+    status: "incomplete",
+    stripeSubscriptionId: null,
+  });
+  stripe.list.mockImplementation(missing);
+  stripe.retrieveCustomer.mockImplementation(answer);
+  await prepareCheckout(OWNER);
+
+  expect(await db.query.user.findFirst()).toMatchObject({
+    stripeCustomerId: null,
+  });
+  const statuses = (await db.query.Subscription.findMany()).map(
+    ({ id, status }) => [id, status],
+  );
+  expect(Object.fromEntries(statuses)).toEqual({
+    old: "canceled",
+    unfinished: "incomplete_expired",
+  });
+});
+
+test("checkout keeps the customer when Stripe has it or can't be reached", async () => {
+  await db.update(user).set({ stripeCustomerId: CUSTOMER });
+  stripe.retrieveCustomer.mockResolvedValue({ id: CUSTOMER });
+  await prepareCheckout(OWNER);
+  stripe.retrieveCustomer.mockRejectedValue(new Error("Stripe is down"));
+  await expect(prepareCheckout(OWNER)).rejects.toThrow("Stripe is down");
+  expect(await db.query.user.findFirst()).toMatchObject({
+    stripeCustomerId: CUSTOMER,
+  });
 });

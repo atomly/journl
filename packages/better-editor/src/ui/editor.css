@@ -359,7 +359,11 @@
   [data-better-editor-body="heading"] {
   font-size: 1.15rem;
 }
-.better-editor-tiptap [data-better-editor-reference] {
+.better-editor-tiptap
+  :is(
+    [data-better-editor-reference],
+    [data-better-editor-inline="contentReference"]
+  ) {
   display: inline-flex;
   max-width: 100%;
   vertical-align: baseline;
@@ -376,7 +380,11 @@
   background: var(--muted);
 }
 
-.better-editor-tiptap [data-better-editor-reference][data-reference-selected] {
+.better-editor-tiptap
+  :is(
+    [data-better-editor-reference],
+    [data-better-editor-inline="contentReference"]
+  )[data-reference-selected] {
   border-radius: 6px;
   outline: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
   outline-offset: 2px;

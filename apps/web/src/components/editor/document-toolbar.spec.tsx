@@ -85,7 +85,7 @@ vi.mock("@acme/better-editor/ui/toolbar-separator", () => ({
 vi.mock("@acme/better-editor/ui/mark-button", () => ({
   MarkButton: () => null,
 }));
-vi.mock("@acme/better-editor/ui/reference-display", () => ({
+vi.mock("./reference-display", () => ({
   ReferenceDisplayControl: () => null,
   ReferenceDisplayItems: () => null,
 }));

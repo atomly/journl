@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
+
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
-import { createDocumentEditor } from "../engine/editor";
-import { referenceExtensions } from "../engine/reference-schema";
-import { ReferenceSurface } from "./node-views";
+import { journlDocument } from "~/documents/definition";
+import { ReferenceSurface } from "./reference-surface";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 test("reference actions and surfaces follow readonly changes and destruction", async () => {
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: referenceExtensions(),
+    extensions: [],
     initialBlocks: [
       {
         id: "ref",

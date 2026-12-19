@@ -12,6 +12,8 @@ import type { DocumentDefinition, NodeDefinition } from "../spec/types";
 import { validateProps } from "../spec/validate";
 import { type MountedNode, nodeViewStore } from "./node-view-store";
 
+export type { MountedNode } from "./node-view-store";
+
 type ViewOf<N> = N extends NodeDefinition
   ? MountedNode & {
       type: N["name"];

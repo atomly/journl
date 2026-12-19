@@ -2,16 +2,10 @@
 
 import { createEditorId } from "@acme/better-editor/engine/id";
 import {
-  convertReference,
-  referenceDisplayAllowed,
-} from "@acme/better-editor/engine/references";
-import {
   EditorHint,
   EditorMenuItem,
   restoreEditorFocus,
 } from "@acme/better-editor/ui/controls";
-import { referenceDisplays } from "@acme/better-editor/ui/reference-display";
-import type { ReferenceActionTarget } from "@acme/better-editor/ui/reference-views";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +16,9 @@ import {
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import { NodeSelection } from "@tiptap/pm/state";
 import { MoreHorizontal } from "lucide-react";
+import { referenceDisplays } from "./reference-display";
+import type { ReferenceActionTarget } from "./reference-views";
+import { convertReference, referenceDisplayAllowed } from "./references";
 
 export function ReferenceActions({
   editor,

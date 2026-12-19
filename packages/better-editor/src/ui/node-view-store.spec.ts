@@ -2,28 +2,21 @@
 import { expect, test, vi } from "vitest";
 import { createDocumentEditor } from "../engine/editor";
 import { blockAt } from "../engine/identity";
-import { referenceExtensions } from "../engine/reference-schema";
 import { required } from "../engine/required";
-import { referenceViewStore } from "./reference-view-store";
+import { handbook } from "../testing/handbook";
+import { nodeViewStore } from "./node-view-store";
 
-test("updating one reference only notifies that reference and preserves membership", () => {
-  const store = referenceViewStore();
+test("updating one callout only notifies that callout and preserves membership", () => {
+  const store = nodeViewStore(["callout"]);
   const initialBlocks = ["a", "b"].map((id) => ({
     id,
-    props: {
-      blockId: "",
-      documentId: "source",
-      label: id,
-      resolutionToken: "",
-      targetKind: "document" as const,
-      url: "https://example.com",
-      version: 1 as const,
-    },
-    type: "referenceCard" as const,
+    props: { tone: "note" as const },
+    type: "callout" as const,
   }));
   const editor = createDocumentEditor({
+    definition: handbook,
     element: document.createElement("div"),
-    extensions: [...referenceExtensions(), store.extension],
+    extensions: [store.extension],
     initialBlocks,
   });
   const keys = store.getSnapshot();
@@ -42,15 +35,15 @@ test("updating one reference only notifies that reference and preserves membersh
     editor.view.dispatch(
       editor.state.tr.setNodeMarkup(pos, undefined, {
         ...node.attrs,
-        props: { ...node.attrs.props, label: "Updated" },
+        props: { ...node.attrs.props, tone: "warning" },
       }),
     );
     expect(store.getSnapshot()).toBe(keys);
     expect(membership).not.toHaveBeenCalled();
     expect(a).toHaveBeenCalledOnce();
     expect(b).not.toHaveBeenCalled();
-    expect(store.getView(required(keys[0]))?.node.attrs.props.label).toBe(
-      "Updated",
+    expect(store.getView(required(keys[0]))?.node.attrs.props.tone).toBe(
+      "warning",
     );
     editor.view.dispatch(editor.state.tr.setMeta("unrelated", true));
     expect(a).toHaveBeenCalledOnce();

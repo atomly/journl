@@ -1,11 +1,15 @@
 import {
-  type DocumentBlock,
-  type DocumentOperation,
+  type DocumentBlock as LegacyBlock,
+  type DocumentOperation as LegacyOperation,
   parseBlock,
 } from "@acme/document";
 import type { Node } from "@tiptap/pm/model";
 import { fromTiptapDocument } from "../serialization/tiptap";
-import { readBlock } from "../spec/reader";
+import {
+  type DocumentBlock,
+  type DocumentOperation,
+  readBlock,
+} from "../spec/reader";
 import { editTree, walkBlocks } from "../spec/tree";
 import type { DocumentDefinition } from "../spec/types";
 import { definitionOf } from "./compile";
@@ -35,16 +39,32 @@ const data = ({ id: _id, children: _children, ...value }: DocumentBlock) =>
 
 /** Translate a committed editor snapshot into domain edits, never PM positions. */
 export function documentChanges(
+  before: readonly LegacyBlock[],
+  doc: Node,
+): LegacyOperation[];
+export function documentChanges(
   before: readonly DocumentBlock[],
   doc: Node,
 ): DocumentOperation[] {
   const after = fromTiptapDocument(doc);
-  const validated = before.map(parseBlock);
+  const definition = definitionOf(doc.type.schema);
+  const validated = before.map((value) =>
+    definition ? readBlock(definition, value) : parseBlock(value),
+  );
   walkBlocks(validated);
   return diffDocumentSnapshots(validated, after, definitionOf(doc.type.schema));
 }
 
 /** Both snapshots must be immutable and already validated by the document reader. */
+export function diffDocumentSnapshots(
+  before: readonly LegacyBlock[],
+  after: readonly LegacyBlock[],
+): LegacyOperation[];
+export function diffDocumentSnapshots(
+  before: readonly DocumentBlock[],
+  after: readonly DocumentBlock[],
+  definition: DocumentDefinition | undefined,
+): DocumentOperation[];
 export function diffDocumentSnapshots(
   before: readonly DocumentBlock[],
   after: readonly DocumentBlock[],
@@ -76,10 +96,8 @@ export function diffDocumentSnapshots(
   let index = locations(current);
   const apply = (operation: DocumentOperation) => {
     current = definition
-      ? editTree(current, [operation], (value) =>
-          readBlock(definition, value),
-        ).map((value) => readBlock(definition, value))
-      : editTree(current, [operation], parseBlock).map(parseBlock);
+      ? editTree(current, [operation], (value) => readBlock(definition, value))
+      : editTree(current, [operation], parseBlock);
     index = locations(current);
     operations.push(operation);
   };

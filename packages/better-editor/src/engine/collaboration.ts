@@ -1,8 +1,7 @@
 import {
-  applyDocumentOperations,
-  type DocumentBlock,
-  type DocumentOperation,
-  documentRows,
+  type DocumentBlock as LegacyBlock,
+  type DocumentOperation as LegacyOperation,
+  parseBlock,
 } from "@acme/document";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
 import {
@@ -20,13 +19,23 @@ import {
 } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import {
+  AdapterReadError,
   documentSchema,
+  encodeBlocks,
   fromTiptapDocument,
   toTiptapDocument,
 } from "../serialization/tiptap";
+import {
+  type DocumentBlock,
+  type DocumentOperation,
+  readBlock,
+} from "../spec/reader";
+import { editTree, walkBlocks } from "../spec/tree";
+import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { blockId } from "./block-id";
 import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
+import { compileSchema } from "./compile";
 import { blockAt } from "./identity";
 import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
@@ -188,14 +197,40 @@ export function diffCollaborationSnapshots(
  * @param initial - Blocks for a new document, or the snapshot of an existing one.
  * @throws If the snapshot is damaged or incomplete.
  */
+export type CollaborativeDocument<D extends DocumentDefinition> = TypedReplica<
+  BlockOf<D>,
+  OperationOf<D>
+> & { definition: D };
+type TypedReplica<Block, Operation> = Omit<
+  ReturnType<typeof createReplica>,
+  "blocks" | "edit" | "rebuild"
+> & {
+  blocks(): Block[];
+  edit(operations: readonly Operation[]): CollaborationUpdate | undefined;
+  rebuild(run: (blocks: Block[]) => Block[]): void;
+};
+type Initial<Block> =
+  | { blocks: readonly Block[] }
+  | { update: CollaborationUpdate };
+export function createCollaborativeDocument<const D extends DocumentDefinition>(
+  initial: { definition: D } & Initial<BlockOf<NoInfer<D>>>,
+): CollaborativeDocument<D>;
 export function createCollaborativeDocument(
-  initial?:
-    | { blocks: readonly DocumentBlock[] }
-    | { update: CollaborationUpdate },
+  initial?: Initial<LegacyBlock>,
+): TypedReplica<LegacyBlock, LegacyOperation>;
+export function createCollaborativeDocument(
+  initial?: Initial<unknown> & { definition?: DocumentDefinition },
+): unknown {
+  return createReplica(initial);
+}
+
+export function createReplica(
+  initial?: Initial<unknown> & { definition?: DocumentDefinition },
 ) {
+  const definition = initial?.definition;
   const doc = new Y.Doc();
   const fragment = doc.getXmlFragment(field);
-  const schema = documentSchema();
+  const schema = definition ? compileSchema(definition) : documentSchema();
 
   /** Give empty blocks in `root` a text node. Returns whether any needed one. */
   function anchorEmptyText(root: Y.XmlFragment = fragment, origin = remote) {
@@ -239,10 +274,7 @@ export function createCollaborativeDocument(
   };
   try {
     if (initial && "blocks" in initial) {
-      prosemirrorToYXmlFragment(
-        toTiptapDocument(initial.blocks, schema),
-        fragment,
-      );
+      prosemirrorToYXmlFragment(encodeBlocks(initial.blocks, schema), fragment);
       anchorEmptyText();
     }
     if (initial && "update" in initial) {
@@ -267,10 +299,19 @@ export function createCollaborativeDocument(
       if (repaired) throw new Error("Invalid shared document");
       content.check();
       const result = fromTiptapDocument(content);
-      documentRows(result);
+      walkBlocks(result);
       return result;
     } finally {
       doc.off("update", observeRepair);
+    }
+  }
+
+  if (definition && initial && "update" in initial) {
+    try {
+      blocks();
+    } catch (cause) {
+      doc.destroy();
+      throw new AdapterReadError(initial.update, cause);
     }
   }
 
@@ -338,21 +379,20 @@ export function createCollaborativeDocument(
    */
   function edit(operations: readonly DocumentOperation[]) {
     const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
-    const expected = applyDocumentOperations(
+    const expected = editTree(
       fromTiptapDocument(before),
       operations,
+      (value) =>
+        definition ? readBlock(definition, value) : parseBlock(value),
     );
     const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
       ...operations,
     ]);
     transaction.doc.check();
-    const expectedRows = JSON.stringify(
-      documentRows(fromTiptapDocument(toTiptapDocument(expected, schema))),
+    const expectedTree = JSON.stringify(
+      fromTiptapDocument(toTiptapDocument(expected, schema)),
     );
-    if (
-      JSON.stringify(documentRows(fromTiptapDocument(transaction.doc))) !==
-      expectedRows
-    )
+    if (JSON.stringify(fromTiptapDocument(transaction.doc)) !== expectedTree)
       throw new Error("Collaborative edit did not match the block operations");
     // The binding's low-level reconciliation keeps the existing Yjs identities.
     // This API is version-pinned and covered by the collaboration tests.
@@ -369,7 +409,7 @@ export function createCollaborativeDocument(
     } finally {
       doc.off("update", capture);
     }
-    if (JSON.stringify(documentRows(blocks())) !== expectedRows)
+    if (JSON.stringify(blocks()) !== expectedTree)
       throw new Error("Shared document did not match the block operations");
     return update;
   }
@@ -385,6 +425,7 @@ export function createCollaborativeDocument(
     blockIdentities,
     /** @throws If the shared content is not a valid document. */
     blocks,
+    definition,
     destroy: () => doc.destroy(),
     edit,
     /** Tiptap extension that shows and edits this document, with its own undo history. */
@@ -407,7 +448,11 @@ export function createCollaborativeDocument(
       // This deletes the nodes that do not fit the schema.
       const { doc: readable } = initProseMirrorDoc(fragment, schema);
       const current = fromTiptapDocument(readable);
-      const operations = diffDocumentSnapshots(current, run(current));
+      const operations = diffDocumentSnapshots(
+        current,
+        run(current),
+        definition,
+      );
       if (operations.length) edit(operations);
     },
     /** The complete document. Pass it to `createCollaborativeDocument` to copy it. */

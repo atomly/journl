@@ -1,5 +1,5 @@
 import { db } from "@acme/db/client";
-import { Subscription } from "@acme/db/schema";
+import { Subscription, user } from "@acme/db/schema";
 import { hasPaidAccess, recordSubscriptionPeriod } from "@acme/db/usage";
 import {
   and,
@@ -56,6 +56,41 @@ export async function syncUserSubscriptions(userId: string) {
     await syncCustomerSubscriptions(customerId);
 }
 
+/**
+ * Get someone's records ready for checkout.
+ *
+ * Checkout always fails for a customer that Stripe doesn't have, for example
+ * after moving from a sandbox to live payments. Forget that customer, so that
+ * checkout finds or creates the right one.
+ */
+export async function prepareCheckout(userId: string) {
+  await syncUserSubscriptions(userId);
+
+  const account = await db.query.user.findFirst({
+    columns: { stripeCustomerId: true },
+    where: { id: userId },
+  });
+  const customerId = account?.stripeCustomerId;
+  if (!customerId || (await hasStripeCustomer(customerId))) return;
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(user)
+      .set({ stripeCustomerId: null })
+      .where(eq(user.id, userId));
+    // Checkout continues an unfinished attempt, with its old customer.
+    await tx
+      .update(Subscription)
+      .set({ status: "incomplete_expired", updatedAt: new Date() })
+      .where(
+        and(
+          eq(Subscription.stripeCustomerId, customerId),
+          eq(Subscription.status, "incomplete"),
+        ),
+      );
+  });
+}
+
 /** Find the customers whose subscriptions can still change. */
 export function findCustomersToSync() {
   return findCustomers(
@@ -63,7 +98,7 @@ export function findCustomersToSync() {
       notInArray(Subscription.status, ENDED_STATUSES),
       or(
         isNotNull(Subscription.stripeSubscriptionId),
-        gt(Subscription.createdAt, new Date(Date.now() - CHECKOUT_WINDOW)),
+        gt(Subscription.updatedAt, new Date(Date.now() - CHECKOUT_WINDOW)),
       ),
     ),
   );
@@ -86,13 +121,31 @@ async function listStripeSubscriptions(customerId: string) {
     ))
       subscriptions.push(subscription);
   } catch (error) {
-    const isMissing =
-      error instanceof Stripe.errors.StripeInvalidRequestError &&
-      error.code === "resource_missing";
-    if (!isMissing) throw error;
+    if (!isMissingInStripe(error)) throw error;
     console.error("Stripe doesn't know this customer", { customerId });
   }
   return subscriptions;
+}
+
+async function hasStripeCustomer(customerId: string) {
+  try {
+    const customer = await stripeClient.customers.retrieve(
+      customerId,
+      undefined,
+      REQUEST_OPTIONS,
+    );
+    return !customer.deleted;
+  } catch (error) {
+    if (!isMissingInStripe(error)) throw error;
+    return false;
+  }
+}
+
+function isMissingInStripe(error: unknown) {
+  return (
+    error instanceof Stripe.errors.StripeInvalidRequestError &&
+    error.code === "resource_missing"
+  );
 }
 
 async function saveSubscription(

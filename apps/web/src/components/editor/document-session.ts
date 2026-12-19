@@ -5,6 +5,7 @@ import {
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
+import { journlDocument } from "~/documents/definition";
 import type { DocumentEvent } from "~/documents/events";
 import { documentProtocol } from "~/documents/protocol";
 import type { useTRPCClient } from "~/trpc/react";
@@ -48,7 +49,7 @@ export type DocumentSource = {
 export type DocumentView = {
   status: SessionStatus;
   /** The shared document to mount. Absent until it has loaded. */
-  doc?: ReturnType<typeof createCollaborativeDocument>;
+  doc?: ReturnType<typeof createCollaborativeDocument<typeof journlDocument>>;
   documentId?: string;
   /** Whether the document exists for the rest of the app, such as in lists. */
   persisted: boolean;
@@ -167,7 +168,9 @@ function createDocumentSession(
   const { recent } = registryFor(writes);
   const listeners = new Set<Listener>();
   let view = initialDocumentView;
-  let session: ReturnType<typeof openCollaborationSession> | undefined;
+  let session:
+    | ReturnType<typeof openCollaborationSession<typeof journlDocument>>
+    | undefined;
   /** Unsaved edits exist. */
   let busy = false;
   /** Why editing stopped. The header shows it. */
@@ -368,6 +371,7 @@ function createDocumentSession(
           resumes: resumes && encodeUpdate(resumes),
           update: encodeUpdate(update),
         }),
+      definition: journlDocument,
       initial,
       onBusy(next) {
         if (!isCurrent()) return;

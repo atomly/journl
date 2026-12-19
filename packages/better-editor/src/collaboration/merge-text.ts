@@ -1,5 +1,5 @@
-import type { InlineContent, TableContent } from "@acme/document";
 import { required } from "../engine/required";
+import type { InlineContent, TableContent } from "../spec/reader";
 
 /**
  * Letter-by-letter merging of text that two people changed at the same time,
@@ -17,21 +17,32 @@ import { required } from "../engine/required";
  */
 
 /** Formatting of one letter. */
-type Format = { styles: Record<string, unknown>; href?: string };
+type Format = { styles: Record<string, string | boolean>; href?: string };
 
-/** One letter, or one reference, which is never split. */
-type Atom = { key: string; format: Format; reference?: Inline };
+/** One letter, or one inline atom, which is never split. */
+type Atom = { key: string; format: Format; node?: Inline };
 
 type Inline = Exclude<InlineContent, string>[number];
+
+// Text keys are a single Unicode code point. A JSON tuple is always longer.
+// Only object keys are sorted. Positions and array order remain significant.
+function atomKey(type: string, props: unknown) {
+  return JSON.stringify([type, props], (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return value;
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+  });
+}
 
 function atomsOf(content: InlineContent | undefined): Atom[] {
   if (content === undefined) return [];
   if (typeof content === "string") return letters(content, { styles: {} });
   return content.flatMap((part: Inline): Atom[] => {
     if (typeof part === "string") return letters(part, { styles: {} });
-    if (part.type === "text")
-      return letters(part.text, { styles: part.styles });
-    if (part.type === "link") {
+    if ("text" in part) return letters(part.text, { styles: part.styles });
+    if ("href" in part) {
       const inner =
         typeof part.content === "string"
           ? [{ styles: {}, text: part.content }]
@@ -43,8 +54,8 @@ function atomsOf(content: InlineContent | undefined): Atom[] {
     return [
       {
         format: { styles: {} },
-        key: `\u0000${JSON.stringify(part.props)}`,
-        reference: part,
+        key: atomKey(part.type, part.props),
+        node: part,
       },
     ];
   });
@@ -61,8 +72,8 @@ const sameFormat = (a: Format, b: Format) =>
 function contentOf(atoms: readonly Atom[]): InlineContent {
   const parts: Inline[] = [];
   for (const atom of atoms) {
-    if (atom.reference) {
-      parts.push(atom.reference);
+    if (atom.node) {
+      parts.push(atom.node);
       continue;
     }
     const { href, styles } = atom.format;
@@ -71,7 +82,7 @@ function contentOf(atoms: readonly Atom[]): InlineContent {
       const text = { styles, text: atom.key, type: "text" as const };
       if (
         typeof last === "object" &&
-        last.type === "link" &&
+        "href" in last &&
         last.href === href &&
         Array.isArray(last.content)
       ) {
@@ -84,7 +95,7 @@ function contentOf(atoms: readonly Atom[]): InlineContent {
     }
     if (
       typeof last === "object" &&
-      last.type === "text" &&
+      "text" in last &&
       sameFormat({ styles: last.styles }, { styles })
     )
       last.text += atom.key;

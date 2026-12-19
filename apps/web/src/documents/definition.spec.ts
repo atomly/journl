@@ -35,3 +35,19 @@ test("references use the strict stored props with a document-only embed", () => 
     validateProps(references[2].props, { ...legacy, targetKind: "external" }),
   ).toThrow();
 });
+
+import { compileSchema } from "@acme/better-editor/engine/compile";
+import { documentSchema } from "@acme/better-editor/serialization/tiptap";
+
+test("the selected schema keeps the saved wrapper, node and mark attributes", () => {
+  const next = compileSchema(journlDocument);
+  const previous = documentSchema();
+  expect(Object.keys(next.nodes).sort()).toEqual(
+    Object.keys(previous.nodes).sort(),
+  );
+  expect(Object.keys(next.marks)).toEqual(Object.keys(previous.marks));
+  for (const [name, node] of Object.entries(previous.nodes)) {
+    expect(next.nodes[name]?.spec.attrs).toEqual(node.spec.attrs);
+    expect(next.nodes[name]?.spec.content).toBe(node.spec.content);
+  }
+});

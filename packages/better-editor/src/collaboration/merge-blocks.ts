@@ -234,17 +234,16 @@ function mergeData(
   incoming: Draft,
   definition?: DocumentDefinition,
 ): Draft {
-  if (same(saved, base) || same(saved, incoming)) return incoming;
+  // Equal insertions from independent writers are distinct occurrences.
+  // Replayed edits have already been included in the base by reconciliation.
+  if (same(saved, base)) return incoming;
   if (same(incoming, base)) return saved;
   if (contentKind(incoming, definition) === "none") return incoming;
   const shape = mergeShape(base, saved, incoming);
   const versions = [base, saved, incoming];
   let content: Content;
   if (same(saved.content, base.content)) content = incoming.content;
-  else if (
-    same(incoming.content, base.content) ||
-    same(saved.content, incoming.content)
-  )
+  else if (same(incoming.content, base.content))
     content = saved.content;
   else if (versions.every(textPredicate(definition)))
     content = mergeInline(textOf(base), textOf(saved), textOf(incoming));

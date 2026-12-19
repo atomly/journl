@@ -7,6 +7,7 @@ import {
 } from "@acme/document";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, test } from "vitest";
+import { journlDocument } from "./definition";
 import history from "./shared-history.json";
 
 // Captured on 78273968. Create a replica from these blocks, save snapshot(),
@@ -60,5 +61,34 @@ test("reopening the full inventory preserves the body and its shared identities"
     }
   } finally {
     writer.destroy();
+  }
+});
+
+test("the new replica exchanges updates with tabs using the previous schema", () => {
+  const old = createCollaborativeDocument({
+    update: Buffer.from(history.base, "base64"),
+  });
+  const next = createCollaborativeDocument({
+    definition: journlDocument,
+    update: old.snapshot(),
+  });
+  try {
+    next.applyUpdate(Buffer.from(history.move, "base64"));
+    old.applyUpdate(next.updateSince(old.stateVector()));
+    expect(next.blockIdentities()).toEqual(old.blockIdentities());
+    expect(next.blocks()).toEqual(old.blocks());
+    const update = next.edit([
+      {
+        data: { content: "New title", type: "heading" },
+        id: "h",
+        type: "update",
+      },
+    ]);
+    if (!update) throw new Error("Expected edit");
+    old.applyUpdate(update);
+    expect(next.blocks()).toEqual(old.blocks());
+  } finally {
+    next.destroy();
+    old.destroy();
   }
 });

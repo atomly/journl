@@ -1,6 +1,6 @@
 import {
-  type DocumentBlock,
-  type DocumentOperation,
+  type DocumentBlock as LegacyBlock,
+  type DocumentOperation as LegacyOperation,
   parseBlock,
 } from "@acme/document";
 import { getPlainUrlForAutomaticReference } from "@acme/references";
@@ -8,6 +8,7 @@ import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { createDocumentReader, encodeBlocks } from "../serialization/tiptap";
+import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
@@ -31,13 +32,13 @@ import { suggestionExtension } from "./suggestions";
 import { writingExtension } from "./writing-extension";
 
 export type EditorCommit = (
-  blocks: DocumentBlock[],
-  operations: DocumentOperation[],
+  blocks: LegacyBlock[],
+  operations: LegacyOperation[],
 ) => void;
 
 export type DocumentEditorOptions = {
   element: HTMLElement;
-  initialBlocks: readonly DocumentBlock[] | undefined;
+  initialBlocks: readonly LegacyBlock[] | undefined;
   onCommit?: EditorCommit;
   resolveUrl: ReferenceResolver;
   extensions: readonly AnyExtension[];
@@ -90,7 +91,7 @@ export function createDocumentEditor({
   definition?: DocumentDefinition;
   resolveUrl?: ReferenceResolver;
   initialBlocks: readonly unknown[] | undefined;
-  onCommit?: EditorCommit;
+  onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
 }) {
   const blocks = initialBlocks?.length
     ? initialBlocks

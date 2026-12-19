@@ -38,6 +38,7 @@ in the record. Numbers stay fixed when a decision is superseded.
 | [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
 | [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
+| [0018 · Change the database with committed migrations](0018-database-migrations.md) | 2026-12-19 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

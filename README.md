@@ -31,12 +31,15 @@ To run Supabase locally, start Docker and run
 `mise exec -- pnpm supabase:start`.
 
 Check that `POSTGRES_URL` points to the database you want to change, then
-apply the schema and start development.
+apply the migrations and start development.
 
 ```sh
-mise exec -- pnpm db:push
+mise exec -- pnpm db:migrate
 mise run dev
 ```
+
+After you change a Drizzle schema, run `mise exec -- pnpm db:generate` and
+commit the migration it creates.
 
 ## Contributing
 

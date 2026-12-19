@@ -24,7 +24,7 @@ flowchart LR
     API -.->|Not exposed, no grant| Mastra[mastra schema<br>Mastra tables]
     App[Journl server] --> Public
     App --> Mastra
-    Push[drizzle-kit push] --> Public
+    Migrations[Drizzle migrations] --> Public
 ```
 
 Two separate things keep the API out. Supabase only exposes `public` unless
@@ -36,7 +36,8 @@ Each tool does this by design. Mastra added `schemaName` after
 [a request about this risk](https://github.com/mastra-ai/mastra/issues/3189).
 Supabase recommends keeping internal tables in
 [a schema that isn't exposed](https://supabase.com/docs/guides/api/hardening-data-api).
-`drizzle-kit push` only manages `public` by default, so it leaves Mastra alone.
+Drizzle only manages the tables in its own schema files, so it leaves Mastra
+alone.
 
 ### Alternatives
 
@@ -52,12 +53,12 @@ Mastra [doesn't plan to support RLS](https://github.com/mastra-ai/mastra/issues/
 ## Starting over with empty chats
 
 Existing chats are not kept. Mastra creates empty tables in `mastra`, and the
-next `db:push` drops the old ones, because Drizzle no longer makes an exception
-for Mastra's tables in `public`. Drizzle now owns everything in `public`.
+old ones in `public` have to be dropped by hand. `db:push` was meant to do it,
+but [it can't update this database](0018-database-migrations.md).
 
-The push comes after the deploy. A server that still runs the old version stops
+Drop them after the deploy. A server that still runs the old version stops
 saving chats once its tables are gone. One that starts later creates them in
-`public` again, and the next push drops them.
+`public` again, so check once more when no old servers are left.
 
 Keeping the chats would have needed a script. Mastra puts the schema in the
 names of its constraints, so it doesn't recognize tables that were moved. It
@@ -68,7 +69,7 @@ tries to add a second primary key and fails to start.
 - Nobody has to remember anything when Mastra adds a table.
 - Everyone's earlier chats and the assistant's saved preferences are gone.
 - The app's database role needs permission to create a schema.
-- Old chats stay as exposed as before until the push has run.
+- Old chats stay as exposed as before until their tables are dropped.
 - Adding `mastra` to Supabase's exposed schemas and granting access to it would
   undo the protection. The tests can't see production's settings.
 

@@ -2,7 +2,7 @@ import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import type { TestProject } from "vitest/node";
 
 export default async function setup({ provide }: Pick<TestProject, "provide">) {
-  const container = await new PostgreSqlContainer("postgres:17")
+  const container = await new PostgreSqlContainer("pgvector/pgvector:pg17")
     .withDatabase("journl")
     .withStartupTimeout(120000)
     .start();

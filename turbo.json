@@ -52,10 +52,6 @@
       "cache": false,
       "persistent": true
     },
-    "push": {
-      "cache": false,
-      "interactive": true
-    },
     "shadcn": {
       "cache": false,
       "interactive": true

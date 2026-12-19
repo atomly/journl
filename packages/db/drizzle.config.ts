@@ -12,5 +12,6 @@ export default {
   casing: "snake_case",
   dbCredentials: { url: dbUrl },
   dialect: "postgresql",
+  out: "./migrations",
   schema: "./src/**/*.schema.ts",
 } satisfies Config;

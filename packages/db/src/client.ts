@@ -3,7 +3,7 @@ import { Client, escapeIdentifier } from "pg";
 import postgres from "postgres";
 
 import { env } from "./env.ts";
-import * as schema from "./schema.ts";
+import { relations } from "./relations.ts";
 
 function createPostgresClient() {
   return postgres(env.POSTGRES_URL, {
@@ -74,9 +74,6 @@ export async function listenForNotifications(
   }
 }
 
-export const db = drizzle(client, {
-  casing: "snake_case",
-  schema,
-});
+export const db = drizzle({ client, relations });
 
 export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];

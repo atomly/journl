@@ -52,9 +52,11 @@ export function EditorContextMenu({
         : target.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
       if (!id) return;
       const block = blockAt(editor.state.doc, id);
-      const rect = (
-        editor.view.nodeDOM(block.pos) as HTMLElement | null
-      )?.getBoundingClientRect();
+      const element = editor.view.nodeDOM(block.pos);
+      const rect =
+        element instanceof Element
+          ? element.getBoundingClientRect()
+          : undefined;
       event.preventDefault();
       setContext({
         id,

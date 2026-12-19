@@ -36,7 +36,9 @@ Each tool does this by design. Mastra added `schemaName` after
 [a request about this risk](https://github.com/mastra-ai/mastra/issues/3189).
 Supabase recommends keeping internal tables in
 [a schema that isn't exposed](https://supabase.com/docs/guides/api/hardening-data-api).
-`drizzle-kit push` only manages `public` by default, so it leaves Mastra alone.
+`drizzle-kit push` is limited to `public` with `schemaFilter`, so it leaves
+Mastra alone. Since Drizzle 1.0 that setting is required: without it, push
+manages every schema and offers to drop this one.
 
 ### Alternatives
 

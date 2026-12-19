@@ -1,4 +1,5 @@
 import type { UsageQuota } from "@acme/db/usage";
+import { isRecord } from "~/lib/is-record";
 
 export const USAGE_QUOTA_EXCEEDED_CODE = "USAGE_QUOTA_EXCEEDED" as const;
 export const USAGE_QUOTA_EXCEEDED_ERROR = "Usage quota exceeded";
@@ -178,10 +179,6 @@ function humanizeErrorMessage(value: string): string {
   }
 
   return normalized;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function parseUsageQuota(value: unknown): UsageQuota | null {

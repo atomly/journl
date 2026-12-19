@@ -9,8 +9,10 @@ if (process.env.DRIZZLE_STUDIO) {
 }
 
 export default {
-  casing: "snake_case",
   dbCredentials: { url: dbUrl },
   dialect: "postgresql",
   schema: "./src/**/*.schema.ts",
+  // Without this, push would manage every schema and offer to drop the ones it
+  // doesn't know, such as Mastra's chats and Supabase's own.
+  schemaFilter: ["public"],
 } satisfies Config;

@@ -1,4 +1,5 @@
 import type { UsageQuota } from "@acme/db/usage";
+import { isRecord } from "~/lib/is-record";
 import { type ErrorEnvelope, parseErrorEnvelope } from "./parsers";
 import {
   USAGE_QUOTA_EXCEEDED_CODE,
@@ -6,8 +7,6 @@ import {
   USAGE_QUOTA_EXCEEDED_MESSAGE,
   type UsageQuotaExceededPayload,
 } from "./quota-payload";
-
-type UnknownRecord = Record<string, unknown>;
 
 export function parseUsageQuotaExceededPayload(
   input: unknown,
@@ -38,18 +37,17 @@ export function parseUsageQuotaExceededPayloadFromEnvelope(
 }
 
 function parseUsageQuota(value: unknown): UsageQuota | null {
-  const record = asRecord(value);
-  if (!record) {
+  if (!isRecord(value)) {
     return null;
   }
 
-  const canUse = getBoolean(record.canUse);
-  const currentUsageUsd = getNumber(record.currentUsageUsd);
-  const quotaUsd = getNumber(record.quotaUsd);
-  const remainingQuotaUsd = getNumber(record.remainingQuotaUsd);
-  const subscriptionType = getString(record.subscriptionType);
-  const usagePeriodId = record.usagePeriodId;
-  const periodEnd = record.periodEnd;
+  const canUse = getBoolean(value.canUse);
+  const currentUsageUsd = getNumber(value.currentUsageUsd);
+  const quotaUsd = getNumber(value.quotaUsd);
+  const remainingQuotaUsd = getNumber(value.remainingQuotaUsd);
+  const subscriptionType = getString(value.subscriptionType);
+  const usagePeriodId = value.usagePeriodId;
+  const periodEnd = value.periodEnd;
 
   if (
     canUse === null ||
@@ -80,12 +78,6 @@ function isQuotaExceededCode(code: string | null): boolean {
   return (
     code === USAGE_QUOTA_EXCEEDED_CODE || code === USAGE_QUOTA_EXCEEDED_ERROR
   );
-}
-
-function asRecord(value: unknown): UnknownRecord | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as UnknownRecord)
-    : null;
 }
 
 function getString(value: unknown): string | null {

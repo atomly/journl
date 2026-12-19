@@ -48,11 +48,13 @@ export const referenceNeighborsProcedures = {
       let cursorKey: string | undefined;
       if (input.cursor) {
         try {
-          const cursor = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as { key?: unknown; scope?: unknown };
-          if (cursor.scope !== cursorScope || typeof cursor.key !== "string")
-            throw new Error();
+          const cursor = z
+            .object({ key: z.string(), scope: z.literal(cursorScope) })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
           cursorKey = cursor.key;
         } catch {
           throw new TRPCError({

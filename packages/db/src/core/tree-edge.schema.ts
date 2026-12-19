@@ -1,17 +1,17 @@
-import { relations, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
   index,
-  pgTable,
+  snakeCase,
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { user } from "../auth/user.schema.ts";
 import { TreeNode } from "./tree-node.schema.ts";
 
-export const TreeEdge = pgTable(
+export const TreeEdge = snakeCase.table.withRLS(
   "tree_edge",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -61,28 +61,7 @@ export const TreeEdge = pgTable(
     check("tree_edge_not_self_prev", sql`${t.id} <> ${t.prev_edge_id}`),
     check("tree_edge_not_self_next", sql`${t.id} <> ${t.next_edge_id}`),
   ],
-).enableRLS();
-
-export const TreeEdgeRelations = relations(TreeEdge, ({ one }) => ({
-  node: one(TreeNode, {
-    fields: [TreeEdge.node_id],
-    references: [TreeNode.id],
-  }),
-  parent_node: one(TreeNode, {
-    fields: [TreeEdge.parent_node_id],
-    references: [TreeNode.id],
-  }),
-  prev_edge: one(TreeEdge, {
-    fields: [TreeEdge.prev_edge_id],
-    references: [TreeEdge.id],
-    relationName: "tree_edge_prev_next",
-  }),
-  next_edge: one(TreeEdge, {
-    fields: [TreeEdge.next_edge_id],
-    references: [TreeEdge.id],
-    relationName: "tree_edge_prev_next",
-  }),
-}));
+);
 
 export type TreeEdge = typeof TreeEdge.$inferSelect;
 

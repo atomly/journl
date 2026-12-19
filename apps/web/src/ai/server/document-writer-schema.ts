@@ -113,6 +113,7 @@ const inputSchema = z.toJSONSchema(described, {
   reused: "inline",
   target: "draft-7",
   unrepresentable: "any",
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: Zod has one type for every draft, and this is draft 7.
 }) as JSONSchema7;
 
 // OpenAI requires optional properties to be present as null. Use Mastra's
@@ -168,7 +169,10 @@ export const writerModelSchema = jsonSchema<z.infer<typeof writerOutputSchema>>(
       try {
         return { success: true, value: await decodeWriterOutput(value) };
       } catch (error) {
-        return { error: error as Error, success: false };
+        return {
+          error: error instanceof Error ? error : new Error(String(error)),
+          success: false,
+        };
       }
     },
   },

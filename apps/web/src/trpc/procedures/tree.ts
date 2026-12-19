@@ -66,11 +66,7 @@ async function getFolderNodeByFolderId({
   userId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: and(
-      eq(TreeNode.user_id, userId),
-      eq(TreeNode.node_type, "folder"),
-      eq(TreeNode.folder_id, folderId),
-    ),
+    where: { folder_id: folderId, node_type: "folder", user_id: userId },
   });
 }
 
@@ -420,11 +416,7 @@ export const treeRouter = {
 
       if (!startNodeId && input.page_id) {
         const pageNode = await ctx.db.query.TreeNode.findFirst({
-          where: and(
-            eq(TreeNode.user_id, userId),
-            eq(TreeNode.node_type, "page"),
-            eq(TreeNode.page_id, input.page_id),
-          ),
+          where: { node_type: "page", page_id: input.page_id, user_id: userId },
         });
         startNodeId = pageNode?.id ?? null;
       }

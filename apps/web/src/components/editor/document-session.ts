@@ -14,6 +14,7 @@ import {
   subscribeToDocumentEvents,
 } from "./document-events";
 import type { EditorWrites } from "./editor-writes";
+import { errorCode } from "./error-code";
 
 type Client = ReturnType<typeof useTRPCClient>;
 type TimeoutId = ReturnType<typeof setTimeout>;
@@ -101,10 +102,6 @@ function registryFor(writes: EditorWrites) {
   return registry;
 }
 
-function errorCode(error: unknown) {
-  return (error as { data?: { code?: string } } | undefined)?.data?.code;
-}
-
 /** Decide whether trying again can help. */
 function classifyError(error: unknown) {
   switch (errorCode(error)) {
@@ -189,8 +186,8 @@ function createDocumentSession(
   function publish(change: Partial<DocumentView>) {
     const next = { ...view, ...change };
     // Every keystroke gets here. Only render again if something is different.
-    const keys = Object.keys(next) as (keyof DocumentView)[];
-    if (keys.some((key) => next[key] !== view[key])) {
+    const shown: Record<string, unknown> = view;
+    if (Object.entries(next).some(([key, value]) => value !== shown[key])) {
       view = next;
       for (const listener of listeners) listener.view(view);
     }

@@ -62,6 +62,11 @@ const committedSchema = z.object({
 });
 const STOPPED_WAITING =
   "Stopped waiting for the assistant. If the edit was saved, it will appear here.";
+/** Why an edit was stopped, which is what its signal is aborted with. */
+const stoppedSchema = z.object({
+  message: z.string(),
+  status: z.enum(["cancelled", "conflict"]),
+});
 const operationsSchema = z.array(zDocumentWriterOperation);
 const finalSchema = z.object({
   operations: operationsSchema,
@@ -300,10 +305,7 @@ export class DocumentEditSession {
       while (true) {
         const { value, done } = await reader.read();
         if (controller.signal.aborted)
-          return controller.signal.reason as {
-            status: Status;
-            message: string;
-          };
+          return stoppedSchema.parse(controller.signal.reason);
         if (this.destroyed)
           return { message: "The editor was closed.", status: "cancelled" };
         if (done) break;
@@ -426,7 +428,7 @@ export class DocumentEditSession {
       }
     }
     if (controller.signal.aborted)
-      return controller.signal.reason as { status: Status; message: string };
+      return stoppedSchema.parse(controller.signal.reason);
     return { message: this.snapshot.message, status: this.snapshot.status };
   }
   /**

@@ -1,5 +1,5 @@
 import { db } from "@acme/db/client";
-import { Price, Subscription } from "@acme/db/schema";
+import { Subscription } from "@acme/db/schema";
 import { hasPaidAccess, recordSubscriptionPeriod } from "@acme/db/usage";
 import {
   and,
@@ -32,7 +32,7 @@ const REQUEST_OPTIONS = { maxNetworkRetries: 0, timeout: 5000 };
 export async function syncCustomerSubscriptions(customerId: string) {
   // Read our copy first. A subscription that starts after this is not missing.
   const stored = await db.query.Subscription.findMany({
-    where: eq(Subscription.stripeCustomerId, customerId),
+    where: { stripeCustomerId: customerId },
   });
   const current = await listStripeSubscriptions(customerId);
   for (const subscription of current)
@@ -103,7 +103,7 @@ async function saveSubscription(
   const price =
     item &&
     (await db.query.Price.findFirst({
-      where: eq(Price.id, item.price.id),
+      where: { id: item.price.id },
       with: { plan: true },
     }));
   // Checkout creates the row before the subscription exists, and puts the row's

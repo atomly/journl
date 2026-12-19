@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { zReferenceProps as zDocumentReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
+import { isRecord } from "~/lib/is-record";
 
 // Storage validation and reference projection share Journl's reference contract.
 // The short-lived resolution token is consumed separately, not persisted in projections.
@@ -107,8 +108,6 @@ type RefOccurrence = {
   route?: CanonicalRoute;
 };
 
-type UnknownRecord = Record<string, unknown>;
-
 export function extractReferenceOccurrences(
   data: unknown,
   options: { baseUrl: string },
@@ -121,16 +120,15 @@ export function extractReferenceOccurrences(
       });
       return;
     }
-    if (value === null || typeof value !== "object") return;
-    const record = value as UnknownRecord;
-    const type = record.type;
+    if (!isRecord(value)) return;
+    const type = value.type;
 
     if (
       type === "contentReference" ||
       type === "referenceCard" ||
       type === "contentEmbed"
     ) {
-      const parsed = zReferenceProps.safeParse(record.props);
+      const parsed = zReferenceProps.safeParse(value.props);
       if (parsed.success) {
         const props = parsed.data;
         let target: ReferenceTarget | null = null;
@@ -170,7 +168,7 @@ export function extractReferenceOccurrences(
         }
       }
     } else if (type === "link") {
-      const href = typeof record.href === "string" ? record.href : null;
+      const href = typeof value.href === "string" ? value.href : null;
       if (href) {
         const route = classifyInternalUrl(href, [], options.baseUrl);
         if (route) {
@@ -213,9 +211,9 @@ export function extractReferenceOccurrences(
 
     // Follow authored content containers only. Props and unrelated metadata
     // are intentionally excluded, as are code block strings and attributes.
-    if (record.type === "codeBlock") return;
+    if (value.type === "codeBlock") return;
     for (const key of ["content", "rows", "cells"]) {
-      if (key in record) visit(record[key], `${path}/${key}`);
+      if (key in value) visit(value[key], `${path}/${key}`);
     }
   };
 

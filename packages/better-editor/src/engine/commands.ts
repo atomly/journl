@@ -15,6 +15,7 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import { blockId } from "./block-id";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
 import { closeEditorHistory, TOGGLE_BLOCK_META } from "./metadata";
 import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
@@ -38,12 +39,10 @@ export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
     selected?.type.name === "betterEditorBlock"
   )
     return {
-      id: selected.attrs.id as string,
+      id: blockId(selected),
       index: $from.index(),
       node: selected,
-      parentId: $from.depth
-        ? ($from.node($from.depth - 1).attrs.id as string)
-        : null,
+      parentId: $from.depth ? blockId($from.node($from.depth - 1)) : null,
       pos: state.selection.from,
       siblings: $from.parent,
     };
@@ -51,10 +50,10 @@ export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
     const node = $from.node(depth);
     if (node.type.name === "betterEditorBlock")
       return {
-        id: node.attrs.id as string,
+        id: blockId(node),
         index: $from.index(depth - 1),
         node,
-        parentId: depth > 2 ? ($from.node(depth - 2).attrs.id as string) : null,
+        parentId: depth > 2 ? blockId($from.node(depth - 2)) : null,
         pos: $from.before(depth),
         siblings: $from.node(depth - 1),
       };
@@ -62,7 +61,7 @@ export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
   const node = state.doc.nodeAt(state.selection.from);
   if (node?.type.name === "betterEditorBlock")
     return {
-      id: node.attrs.id as string,
+      id: blockId(node),
       index: $from.index(),
       node,
       parentId: null,
@@ -234,10 +233,10 @@ export function selectedBlocks(state: EditorState) {
       const pos = start + offset;
       if (pos < selection.to && pos + node.nodeSize > selection.from)
         result.push({
-          id: node.attrs.id as string,
+          id: blockId(node),
           index,
           node,
-          parentId: depth ? ($from.node(depth - 1).attrs.id as string) : null,
+          parentId: depth ? blockId($from.node(depth - 1)) : null,
           pos,
           siblings: group,
         });

@@ -1,13 +1,20 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, vector } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { check, index, snakeCase, text, vector } from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
+import { z } from "zod";
 import { user } from "../auth/user.schema.ts";
 import { JSONB_LIMITS } from "../constants/resource-limits.ts";
 import { Document } from "./document.schema.ts";
 
 const VECTOR_DIMENSIONS = 1536;
 
-export const DocumentEmbedding = pgTable(
+const zMetadata = z.object({
+  documentTitle: z.string(),
+  excerptKeywords: z.string(),
+  sectionSummary: z.string(),
+});
+
+export const DocumentEmbedding = snakeCase.table.withRLS(
   "document_embedding",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -22,11 +29,7 @@ export const DocumentEmbedding = pgTable(
     chunk_id: t.integer().notNull(),
     chunk_markdown_text: text("chunk_markdown_text").notNull(),
     chunk_raw_text: text("chunk_raw_text").notNull(),
-    metadata: t.jsonb().notNull().$type<{
-      sectionSummary: string;
-      excerptKeywords: string;
-      documentTitle: string;
-    }>(),
+    metadata: t.jsonb().notNull().$type<z.infer<typeof zMetadata>>(),
     created_at: t
       .timestamp({ mode: "string", withTimezone: true })
       .defaultNow()
@@ -53,13 +56,13 @@ export const DocumentEmbedding = pgTable(
       sql`length(${t.chunk_raw_text}) <= ${sql.raw(String(JSONB_LIMITS.CHUNK_TEXT))}`,
     ),
   ],
-).enableRLS();
+);
 
 export type DocumentEmbedding = typeof DocumentEmbedding.$inferSelect;
 
-export const zInsertDocumentEmbedding = createInsertSchema(
-  DocumentEmbedding,
-).pick({
+export const zInsertDocumentEmbedding = createInsertSchema(DocumentEmbedding, {
+  metadata: zMetadata,
+}).pick({
   user_id: true,
   document_id: true,
   vector: true,

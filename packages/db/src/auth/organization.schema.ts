@@ -1,17 +1,17 @@
-import { pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { snakeCase, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { user } from "./user.schema.ts";
 
-export const organization = pgTable("organization", {
+export const organization = snakeCase.table.withRLS("organization", {
   id: text("id").primaryKey(),
   name: varchar("name", { length: TEXT_LIMITS.NAME }).notNull(),
   slug: varchar("slug", { length: TEXT_LIMITS.SLUG }).unique(),
   logo: varchar("logo", { length: TEXT_LIMITS.URL }),
   createdAt: timestamp("created_at").notNull(),
   metadata: varchar("metadata", { length: TEXT_LIMITS.URL }),
-}).enableRLS();
+});
 
-export const member = pgTable("member", {
+export const member = snakeCase.table.withRLS("member", {
   id: text("id").primaryKey(),
   organizationId: text("organization_id")
     .notNull()
@@ -23,9 +23,9 @@ export const member = pgTable("member", {
     .default("member")
     .notNull(),
   createdAt: timestamp("created_at").notNull(),
-}).enableRLS();
+});
 
-export const invitation = pgTable("invitation", {
+export const invitation = snakeCase.table.withRLS("invitation", {
   id: text("id").primaryKey(),
   organizationId: text("organization_id")
     .notNull()
@@ -42,4 +42,4 @@ export const invitation = pgTable("invitation", {
   // A SQL default lets schema push backfill existing invitations when adding
   // this required column, without dropping rows or assuming an empty table.
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}).enableRLS();
+});

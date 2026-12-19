@@ -63,21 +63,18 @@ export function ExplorePreview({
         Number(`${b.fromKey}|${b.toKey}` === selectedEdge) -
         Number(`${a.fromKey}|${a.toKey}` === selectedEdge),
     );
+  const isNoteKey = (key: string) => {
+    const item = byKey.get(key);
+    return item !== undefined && isNote(item);
+  };
   const outgoing = connections.filter(
-    (edge) =>
-      edge.fromKey === node.key &&
-      Boolean(
-        byKey.get(edge.toKey) && isNote(byKey.get(edge.toKey) as ExploreNode),
-      ),
+    (edge) => edge.fromKey === node.key && isNoteKey(edge.toKey),
   );
   const incoming = connections.filter(
     (edge) =>
       edge.toKey === node.key &&
       edge.fromKey !== node.key &&
-      Boolean(
-        byKey.get(edge.fromKey) &&
-          isNote(byKey.get(edge.fromKey) as ExploreNode),
-      ),
+      isNoteKey(edge.fromKey),
   );
   const external = connections.filter(
     (edge) =>

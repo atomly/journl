@@ -1,5 +1,6 @@
 "use client";
 
+import { getSafeRedirectTo } from "@better-auth-ui/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -87,12 +88,20 @@ export function BetterAuthProvider({
             },
           }}
           navigate={({ to, replace }) => {
-            if (to === SIGN_OUT_PATH && hasUnsavedWrites()) {
-              // The browser asks before it drops them, as in `AuthLink`.
-              window.location.assign(to);
-              return;
-            }
-            replace ? router.replace(to) : router.push(to);
+            // The destination can come from the address, so keep it on this site.
+            const path = getSafeRedirectTo(to, window.location.origin);
+            // Load sign-in in full, to drop the private caches. Signing out
+            // drops them itself, but with unsaved edits it loads in full too,
+            // so that the browser asks first, as in `AuthLink`.
+            const loadsInFull =
+              path === SIGN_OUT_PATH
+                ? hasUnsavedWrites()
+                : path.startsWith("/auth/sign-");
+            if (loadsInFull)
+              replace
+                ? window.location.replace(path)
+                : window.location.assign(path);
+            else replace ? router.replace(path) : router.push(path);
           }}
           redirectTo="/journal"
           socialProviders={["google", "github"]}

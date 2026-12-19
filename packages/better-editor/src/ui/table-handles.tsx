@@ -267,15 +267,17 @@ export function TiptapTableHandles({
     root.addEventListener("pointerup", tap);
     editor.on("selectionUpdate", selection);
     editor.on("focus", selection);
-    const pointerSurface = hasActive ? document : editor.view.dom;
+    const pointerSurface: GlobalEventHandlers = hasActive
+      ? document
+      : editor.view.dom;
     if (hasActive) document.addEventListener("pointerdown", outside);
-    pointerSurface.addEventListener("pointermove", move as EventListener);
+    pointerSurface.addEventListener("pointermove", move);
     return () => {
       root.removeEventListener("pointerup", tap);
       editor.off("selectionUpdate", selection);
       editor.off("focus", selection);
       document.removeEventListener("pointerdown", outside);
-      pointerSurface.removeEventListener("pointermove", move as EventListener);
+      pointerSurface.removeEventListener("pointermove", move);
       cancelAnimationFrame(frame);
     };
   }, [editor, locked, hasActive]);

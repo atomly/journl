@@ -1,7 +1,11 @@
 import { and, eq } from "@acme/db";
 import { BlockEdge, BlockNode, JournalEntry, Page } from "@acme/db/schema";
 import { documentBlocks } from "@acme/document";
-import type { ReferenceTarget } from "@acme/references";
+import type {
+  ReferenceEmbedBlock,
+  ReferenceEmbedResult,
+  ReferenceTarget,
+} from "@acme/references";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
@@ -19,6 +23,12 @@ import {
   resolveInternal,
   zTarget,
 } from "./reference-api-helpers";
+
+/** How many blocks of each target were already sent, and of which version. */
+const zOffsets = z.record(
+  z.string(),
+  z.object({ offset: z.number(), version: z.string() }),
+);
 
 export const referenceEmbedProcedures = {
   getEmbedContent: protectedProcedure
@@ -39,17 +49,17 @@ export const referenceEmbedProcedures = {
         ...target,
       }));
       const signature = targets.map((target) => getTargetKey(target)).join("|");
-      let cursorData: {
-        signature?: string;
-        offsets?: Record<string, { offset: number; version: string }>;
-      } = {};
+      let savedOffsets: z.infer<typeof zOffsets> = {};
       if (input.cursor) {
         try {
-          cursorData = JSON.parse(
-            Buffer.from(input.cursor, "base64url").toString("utf8"),
-          ) as typeof cursorData;
-          if (cursorData.signature !== signature)
-            throw new Error("Cursor scope mismatch");
+          const cursor = z
+            .object({ offsets: zOffsets, signature: z.literal(signature) })
+            .parse(
+              JSON.parse(
+                Buffer.from(input.cursor, "base64url").toString("utf8"),
+              ),
+            );
+          savedOffsets = cursor.offsets;
         } catch {
           throw new TRPCError({
             code: "BAD_REQUEST",
@@ -57,8 +67,9 @@ export const referenceEmbedProcedures = {
           });
         }
       }
-      const results: unknown[] = [];
-      const offsets: Record<string, { offset: number; version: string }> = {};
+      const results: (ReferenceEmbedResult & { target: ReferenceTarget })[] =
+        [];
+      const offsets: z.infer<typeof zOffsets> = {};
       let totalBlocks = 0;
       let totalBytes = 0;
       let truncated = false;
@@ -96,13 +107,13 @@ export const referenceEmbedProcedures = {
         ]);
         const tree = documentBlocks(blocks, edges);
         const content = collectBlock(tree, target.blockId);
-        const savedOffset = cursorData.offsets?.[key];
+        const savedOffset = savedOffsets[key];
         const offset =
           savedOffset?.version === preview.contentUpdatedAt
             ? savedOffset.offset
             : 0;
         const selected = content.slice(offset);
-        const pageBlocks: unknown[] = [];
+        const pageBlocks: ReferenceEmbedBlock[] = [];
         for (const block of selected) {
           if (pageBlocks.length >= 200 || totalBlocks >= 500) {
             truncated = true;

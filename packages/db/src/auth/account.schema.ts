@@ -1,8 +1,8 @@
-import { pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { snakeCase, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { user } from "./user.schema.ts";
 
-export const account = pgTable("account", {
+export const account = snakeCase.table.withRLS("account", {
   id: text("id").primaryKey(),
   accountId: text("account_id").notNull(),
   providerId: text("provider_id").notNull(),
@@ -18,5 +18,5 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
-}).enableRLS();
+});
 export type Account = typeof account.$inferSelect;

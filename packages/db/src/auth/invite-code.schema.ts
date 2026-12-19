@@ -1,7 +1,7 @@
 import {
   boolean,
   integer,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   unique,
@@ -11,7 +11,7 @@ import {
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { user } from "./user.schema.ts";
 
-export const inviteCode = pgTable(
+export const inviteCode = snakeCase.table.withRLS(
   "invite_code",
   {
     id: uuid("id").defaultRandom().notNull().primaryKey(),
@@ -29,6 +29,6 @@ export const inviteCode = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [unique("invite_code_code_unique").on(table.code)],
-).enableRLS();
+);
 
 export type InviteCode = typeof inviteCode.$inferSelect;

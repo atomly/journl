@@ -50,6 +50,10 @@ function getHighlighter() {
   return highlighter;
 }
 
+function isListed(name: string): name is keyof typeof languages {
+  return name in languages;
+}
+
 function getLanguage(language: string) {
   const name = language.toLowerCase();
 
@@ -57,11 +61,28 @@ function getLanguage(language: string) {
     return name;
   }
 
-  if (name in languages) {
-    return name as keyof typeof languages;
+  if (isListed(name)) {
+    return name;
   }
 
   return aliases[name] ?? null;
+}
+
+// Shiki sets one CSS variable per theme when it has no default color.
+function getVariables(style: Record<string, string> = {}) {
+  const variables: React.CSSProperties & Record<`--${string}`, string> = {};
+
+  for (const [name, value] of Object.entries(style)) {
+    if (isVariable(name)) {
+      variables[name] = value;
+    }
+  }
+
+  return variables;
+}
+
+function isVariable(name: string): name is `--${string}` {
+  return name.startsWith("--");
 }
 
 // Loads a language and returns a highlighter for it, or null for a language
@@ -103,7 +124,7 @@ export async function loadHighlighter(language: string) {
           line.map((token) => (
             <span
               key={token.offset}
-              style={token.htmlStyle as React.CSSProperties}
+              style={getVariables(token.htmlStyle)}
               className="text-(--shiki-light) dark:text-(--shiki-dark)"
             >
               {token.content}

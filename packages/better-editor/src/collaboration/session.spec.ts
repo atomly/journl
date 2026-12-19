@@ -41,7 +41,6 @@ test("independent consumers converge after concurrent writes and a missed notifi
       element: document.createElement("div"),
       extensions: [session.document.extension],
       initialBlocks: undefined,
-      resolveUrl: async () => ({ items: [] }),
     });
   await Promise.all([a.flush(), b.flush()]);
   const first = mount(a);
@@ -130,7 +129,6 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
     element: document.createElement("div"),
     extensions: [session.document.extension],
     initialBlocks: undefined,
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     editor.commands.insertContentAt(2, "A");
@@ -184,7 +182,6 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
     element: document.createElement("div"),
     extensions: [session.document.extension],
     initialBlocks: undefined,
-    resolveUrl: async () => ({ items: [] }),
   });
   vi.useFakeTimers();
   try {
@@ -454,7 +451,6 @@ test("steady typing in a block someone removed keeps saving past the server's re
     element: document.createElement("div"),
     extensions: [session.document.extension],
     initialBlocks: undefined,
-    resolveUrl: async () => ({ items: [] }),
   });
   try {
     let end = 0;

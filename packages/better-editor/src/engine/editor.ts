@@ -3,9 +3,8 @@ import {
   type DocumentOperation as LegacyOperation,
   parseBlock,
 } from "@acme/document";
-import { getPlainUrlForAutomaticReference } from "@acme/references";
 import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
-import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { createDocumentReader, encodeBlocks } from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
@@ -21,10 +20,6 @@ import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
 import { nativeBlockDragExtension } from "./native-block-drag";
-import {
-  insertTiptapReference,
-  type ReferenceResolver,
-} from "./reference-insertion";
 import { documentExtensions, safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
 import { type SlashMenuItem, setSlashItems } from "./slash-items";
@@ -40,16 +35,13 @@ export type DocumentEditorOptions = {
   element: HTMLElement;
   initialBlocks: readonly LegacyBlock[] | undefined;
   onCommit?: EditorCommit;
-  resolveUrl: ReferenceResolver;
   extensions: readonly AnyExtension[];
   attributes?: Record<string, string>;
   onError?: (error: unknown) => void;
   onCommitError?: (error: unknown) => void;
   editable?: boolean;
   slashItems?: readonly SlashMenuItem[];
-  referenceBehavior?: boolean;
   openLink?: (href: string) => void;
-  normalizeReferenceUrl?: (url: string) => string;
 };
 
 const commitRetries = new WeakMap<Editor, () => boolean>();
@@ -61,12 +53,11 @@ export function retryEditorCommit(editor: Editor): boolean {
 /** Creates the Tiptap engine. The caller owns its presentation and destruction. */
 export type DefinedEditorOptions<D extends DocumentDefinition> = Omit<
   DocumentEditorOptions,
-  "initialBlocks" | "onCommit" | "resolveUrl"
+  "initialBlocks" | "onCommit"
 > & {
   definition: D;
   initialBlocks: readonly BlockOf<NoInfer<D>>[];
   onCommit?: (blocks: BlockOf<D>[], operations: OperationOf<D>[]) => void;
-  resolveUrl?: ReferenceResolver;
 };
 export function createDocumentEditor<const D extends DocumentDefinition>(
   options: DefinedEditorOptions<D>,
@@ -78,10 +69,9 @@ export function createDocumentEditor(options: MountOptions): Editor {
 
 export type MountOptions = Omit<
   DocumentEditorOptions,
-  "resolveUrl" | "initialBlocks" | "onCommit"
+  "initialBlocks" | "onCommit"
 > & {
   definition?: DocumentDefinition;
-  resolveUrl?: ReferenceResolver;
   initialBlocks: readonly unknown[] | undefined;
   onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
 };
@@ -90,16 +80,13 @@ export function mountDocumentEditor({
   element,
   initialBlocks,
   onCommit,
-  resolveUrl = async () => ({ items: [] }),
   extensions,
   attributes = {},
   onError,
   onCommitError,
   editable = true,
   openLink,
-  normalizeReferenceUrl,
   slashItems = [],
-  referenceBehavior = false,
 }: MountOptions) {
   const blocks = initialBlocks?.length
     ? initialBlocks
@@ -197,7 +184,7 @@ export function mountDocumentEditor({
         keydown: (view, event) =>
           view.composing || event.isComposing || event.keyCode === 229,
       },
-      handleDrop: (view, event, _slice, moved) => {
+      handleDrop: (_view, event) => {
         // A stale table-axis gesture must not become a clipboard copy.
         if (
           event.dataTransfer?.types.includes(
@@ -205,50 +192,7 @@ export function mountDocumentEditor({
           )
         )
           return true;
-        if (moved || !referenceBehavior) return false;
-        const url = getPlainUrlForAutomaticReference({
-          html: event.dataTransfer?.getData("text/html") ?? "",
-          selectionEmpty: true,
-          text: event.dataTransfer?.getData("text/plain") ?? "",
-        });
-        if (!url) return false;
-        const target = view.posAtCoords({
-          left: event.clientX,
-          top: event.clientY,
-        });
-        if (target)
-          view.dispatch(
-            view.state.tr.setSelection(
-              TextSelection.near(view.state.doc.resolve(target.pos)),
-            ),
-          );
-        return insertTiptapReference(
-          view,
-          url,
-          (value) => resolveUrl(value),
-          "",
-          undefined,
-          normalizeReferenceUrl,
-        );
-      },
-      handlePaste: (view, event) => {
-        if (!referenceBehavior) return false;
-        const url = getPlainUrlForAutomaticReference({
-          html: event.clipboardData?.getData("text/html") ?? "",
-          selectionEmpty: view.state.selection.empty,
-          text: event.clipboardData?.getData("text/plain") ?? "",
-        });
-        return Boolean(
-          url &&
-            insertTiptapReference(
-              view,
-              url,
-              (value) => resolveUrl(value),
-              "",
-              undefined,
-              normalizeReferenceUrl,
-            ),
-        );
+        return false;
       },
     },
     element,

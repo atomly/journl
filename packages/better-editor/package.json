@@ -17,7 +17,6 @@
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
     "./engine/metadata": "./src/engine/metadata.ts",
     "./engine/native-block-drag": "./src/engine/native-block-drag.ts",
-    "./engine/reference-insertion": "./src/engine/reference-insertion.ts",
     "./engine/reference-selection": "./src/engine/reference-selection.ts",
     "./engine/references": "./src/engine/references.ts",
     "./engine/schema": "./src/engine/schema.ts",

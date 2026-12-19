@@ -26,7 +26,6 @@ test("reference actions and surfaces follow readonly changes and destruction", a
         type: "referenceCard",
       },
     ],
-    resolveUrl: async () => ({ items: [] }),
   });
   const node = editor.state.doc.firstChild?.firstChild;
   if (!node) throw new Error("Missing reference");

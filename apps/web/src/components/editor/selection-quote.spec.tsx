@@ -32,7 +32,6 @@ beforeEach(() => {
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   document.body.append(editor.view.dom);
   editor.view.focus();

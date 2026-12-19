@@ -3,6 +3,7 @@
 import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
 import { ErrorToaster } from "~/components/auth/error-toaster";
+import { recheckSession, SessionGuard } from "~/components/auth/session-guard";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
 import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { AppEventProvider } from "~/components/events/app-event-context";
@@ -27,7 +28,11 @@ export function AppProviders({
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <EditorOwnerProvider owner={owner}>
         <AppEventProvider>
-          <TRPCReactProvider key={owner} owner={owner}>
+          <TRPCReactProvider
+            key={owner}
+            onUnauthorized={recheckSession}
+            owner={owner}
+          >
             <ErrorToaster />
             <AppPreferencesProvider initialPreferences={initialPreferences}>
               <DrawerProvider>
@@ -40,6 +45,7 @@ export function AppProviders({
                     messages={[]}
                   >
                     <ChatPresentationProvider>
+                      <SessionGuard owner={owner} />
                       {children}
                     </ChatPresentationProvider>
                   </JournlChatProvider>

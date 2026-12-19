@@ -650,9 +650,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     );
     await page.keyboard.insertText(" private edit");
     expect((await afterSignOut).ok()).toBe(true);
-    await expect(
-      peer.getByRole("alertdialog").filter({ hasText: "Editing paused" }),
-    ).toBeVisible();
+    await expect(peer).toHaveURL(/\/auth\/sign-in\?/);
     expect(revisions.some(({ revision }) => revision === 3)).toBe(false);
   } finally {
     await peerContext.close();

@@ -1,5 +1,6 @@
 "use client";
 
+import { getSafeRedirectTo } from "@better-auth-ui/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -76,11 +77,14 @@ export function BetterAuthProvider({
             },
           }}
           navigate={({ to, replace }) => {
-            if (to === SIGN_OUT_PATH) {
-              window.location.assign(to);
-              return;
-            }
-            replace ? router.replace(to) : router.push(to);
+            // The destination can come from the address, so keep it on this site.
+            const path = getSafeRedirectTo(to, window.location.origin);
+            // Load sign-in and sign-out in full, to drop the private caches.
+            if (path.startsWith("/auth/sign-"))
+              replace
+                ? window.location.replace(path)
+                : window.location.assign(path);
+            else replace ? router.replace(path) : router.push(path);
           }}
           redirectTo="/journal"
           socialProviders={["google", "github"]}

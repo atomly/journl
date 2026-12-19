@@ -306,3 +306,44 @@ test("a lookup cannot follow a copy into the same paragraph after the original i
     editor.destroy();
   }
 });
+
+test("rich copies preserve inline targets in both directions across the schema change", () => {
+  const editor = createDocumentEditor({
+    definition: journlDocument,
+    element: document.createElement("div"),
+    extensions: [
+      referencePaste(() => ({ resolveUrl: async () => ({ items: [] }) })),
+    ],
+    initialBlocks: [{ content: "ab", id: "p", type: "paragraph" }],
+  });
+  try {
+    const props = {
+      blockId: "original",
+      documentId: "target",
+      label: "Alias",
+      resolutionToken: "",
+      targetKind: "document",
+      url,
+      version: 1,
+    };
+    const span = document.createElement("span");
+    span.setAttribute("data-better-editor-reference", "");
+    span.setAttribute("data-better-editor-attrs", JSON.stringify({ props }));
+    span.textContent = "Alias";
+    editor.commands.setTextSelection(3);
+    editor.view.pasteHTML(
+      span.outerHTML,
+      Object.assign(new Event("paste"), { clipboardData: null }),
+    );
+    expect(editor.state.doc.nodeAt(3)?.attrs.props).toEqual(props);
+    const { dom } = editor.view.serializeForClipboard(
+      editor.state.doc.slice(3, 4),
+    );
+    const copy = dom.querySelector("span[data-better-editor-reference]");
+    expect(copy?.getAttribute("data-better-editor-attrs")).toBe(
+      JSON.stringify({ props }),
+    );
+  } finally {
+    editor.destroy();
+  }
+});

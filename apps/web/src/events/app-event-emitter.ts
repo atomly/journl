@@ -40,8 +40,8 @@ export class AppEventEmitter<T extends AppEventPayload = AppEventPayload> {
    *
    * Returns the drained event if found, otherwise null.
    */
-  drain<E extends AppEvent<T>>(eventType: string, id: string): E | null {
-    const bufferedEvent = this.eventBuffer.flush<E>(eventType, id);
+  drain(eventType: string, id: string): AppEvent<T> | null {
+    const bufferedEvent = this.eventBuffer.flush(eventType, id);
     if (!bufferedEvent) {
       return null;
     }
@@ -58,8 +58,8 @@ export class AppEventEmitter<T extends AppEventPayload = AppEventPayload> {
    * Retrieves and removes a buffered event from storage.
    * Returns null if no matching event is found.
    */
-  flush<E extends AppEvent<T>>(eventType: string, id: string): E | null {
-    return this.eventBuffer.flush<E>(eventType, id);
+  flush(eventType: string, id: string): AppEvent<T> | null {
+    return this.eventBuffer.flush(eventType, id);
   }
 
   /**

@@ -232,7 +232,7 @@ async function replaceEmbeddings(
 
 async function getDocumentEmbeddingRecord(documentId: string) {
   return await db.query.Document.findFirst({
-    where: eq(Document.id, documentId),
+    where: { id: documentId },
     with: {
       block_edges: true,
       block_nodes: true,

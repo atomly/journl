@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   type ComponentProps,
+  type ComponentType,
   type ReactNode,
   useEffect,
   useState,
@@ -19,7 +20,7 @@ import type {
   ReferenceTarget,
 } from "./index";
 
-const icons = {
+const icons: Record<string, ComponentType<ComponentProps<"svg">>> = {
   document: FileText,
   issue: CircleDot,
   "pull-request": GitPullRequest,
@@ -31,9 +32,7 @@ export function PreviewIcon({
   ...props
 }: ComponentProps<"svg"> & { icon?: string }) {
   const Icon =
-    icon && Object.hasOwn(icons, icon)
-      ? icons[icon as keyof typeof icons]
-      : ExternalLink;
+    (icon && Object.hasOwn(icons, icon) && icons[icon]) || ExternalLink;
   return <Icon {...props} aria-hidden="true" />;
 }
 /** Decorative, public thumbnails only. Failed images disappear without hiding the link. */

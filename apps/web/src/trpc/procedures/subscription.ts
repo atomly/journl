@@ -54,8 +54,7 @@ export const subscriptionRouter = {
   }),
   getProPlan: protectedProcedure.query(async ({ ctx }) => {
     const plan = await ctx.db.query.Plan.findFirst({
-      where: (products, { and, ilike, eq }) =>
-        and(eq(products.active, true), ilike(products.name, "%pro%")),
+      where: { active: true, name: { ilike: "%pro%" } },
       with: {
         price: true,
       },

@@ -3,6 +3,7 @@ import {
   type DocumentBlock,
   documentRows,
   type InlineContent,
+  zBlockData,
 } from "@acme/document";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { mergeBlocks } from "./merge-blocks";
@@ -128,10 +129,8 @@ export function reconcileConcurrentStructure(options: {
 
 type Changes = ReturnType<typeof changesSince>;
 
-const textOf = (data: BlockData | undefined) =>
-  data && data.type !== "table" && "content" in data
-    ? (data.content as InlineContent | undefined)
-    : undefined;
+const textOf = (data: BlockData | undefined): InlineContent | undefined =>
+  data && data.type !== "table" ? data.content : undefined;
 
 /**
  * Text of blocks that one side typed in while the other side moved, retyped,
@@ -175,7 +174,10 @@ function typedText(options: {
     try {
       const update = change.edit([
         {
-          data: { ...data, content: textOf(replaced) ?? [] } as BlockData,
+          data: zBlockData.parse({
+            ...data,
+            content: textOf(replaced) ?? [],
+          }),
           id,
           type: "update",
         },

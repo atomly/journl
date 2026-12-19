@@ -30,7 +30,7 @@ export async function listClusterMembers(
     return {
       ...metadata(context),
       items: [],
-      nextCursor: undefined as string | undefined,
+      nextCursor: undefined,
       total: 0,
     };
   const condition = and(
@@ -183,7 +183,7 @@ export async function listClusterSources(
     return {
       ...metadata(context),
       items: [],
-      nextCursor: undefined as string | undefined,
+      nextCursor: undefined,
       total: 0,
     };
   const condition = and(
@@ -242,7 +242,7 @@ export async function listSourceContexts(
     return {
       ...metadata(context),
       items: [],
-      nextCursor: undefined as string | undefined,
+      nextCursor: undefined,
     };
   const rows = await database
     .selectDistinctOn([DocumentReference.source_block_id], {

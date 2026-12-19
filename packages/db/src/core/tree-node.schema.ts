@@ -1,13 +1,13 @@
-import { relations, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   check,
   index,
   pgEnum,
-  pgTable,
+  snakeCase,
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { Folder } from "./folder.schema.ts";
@@ -15,7 +15,7 @@ import { Page } from "./page.schema.ts";
 
 export const TreeNodeType = pgEnum("tree_node_type", ["folder", "page"]);
 
-export const TreeNode = pgTable(
+export const TreeNode = snakeCase.table.withRLS(
   "tree_node",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -57,18 +57,7 @@ export const TreeNode = pgTable(
     ),
     index("tree_node_user_node_type_idx").on(t.user_id, t.node_type),
   ],
-).enableRLS();
-
-export const TreeNodeRelations = relations(TreeNode, ({ one }) => ({
-  folder: one(Folder, {
-    fields: [TreeNode.folder_id],
-    references: [Folder.id],
-  }),
-  page: one(Page, {
-    fields: [TreeNode.page_id],
-    references: [Page.id],
-  }),
-}));
+);
 
 export type TreeNode = typeof TreeNode.$inferSelect;
 

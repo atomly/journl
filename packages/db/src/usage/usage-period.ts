@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { DbTransaction } from "../client.ts";
-import { Subscription } from "../schema.ts";
+import type { Subscription } from "../schema.ts";
 
 type DbInstance = typeof import("../client.ts").db | DbTransaction;
 
@@ -110,10 +110,7 @@ export function findSubscription(
       desc(fields.periodEnd),
       desc(fields.updatedAt),
     ],
-    where: and(
-      eq(Subscription.referenceId, userId),
-      inArray(Subscription.status, statuses),
-    ),
+    where: { referenceId: userId, status: { in: statuses } },
     with: { plan: { with: { price: true } } },
   });
 }

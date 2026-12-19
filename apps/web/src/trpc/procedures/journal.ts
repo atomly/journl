@@ -1,14 +1,4 @@
-import {
-  and,
-  between,
-  cosineDistance,
-  desc,
-  eq,
-  gt,
-  lt,
-  lte,
-  sql,
-} from "@acme/db";
+import { and, cosineDistance, desc, eq, gt, sql } from "@acme/db";
 import {
   Document,
   DocumentEmbedding,
@@ -106,10 +96,7 @@ export const journalRouter = {
         await lockTreeOwner(tx, owner);
         await lockExploreOwner(tx, owner);
         const current = await tx.query.JournalEntry.findFirst({
-          where: and(
-            eq(JournalEntry.user_id, owner),
-            eq(JournalEntry.date, input.date),
-          ),
+          where: { date: input.date, user_id: owner },
         });
         if (current?.document_id !== input.documentId)
           throw new TRPCError({
@@ -203,7 +190,7 @@ export const journalRouter = {
           },
         ]);
         const entry = await tx.query.JournalEntry.findFirst({
-          where: eq(JournalEntry.id, current.id),
+          where: { id: current.id },
         });
         if (!entry)
           throw new TRPCError({
@@ -232,10 +219,10 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       const entries = await ctx.db.query.JournalEntry.findMany({
-        where: and(
-          eq(JournalEntry.user_id, ctx.session.user.id),
-          between(JournalEntry.date, input.from, input.to),
-        ),
+        where: {
+          date: { gte: input.from, lte: input.to },
+          user_id: ctx.session.user.id,
+        },
         with: {
           block_edges: true,
           block_nodes: true,
@@ -256,10 +243,7 @@ export const journalRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const result = await ctx.db.query.JournalEntry.findFirst({
-          where: and(
-            eq(JournalEntry.date, input.date),
-            eq(JournalEntry.user_id, ctx.session.user.id),
-          ),
+          where: { date: input.date, user_id: ctx.session.user.id },
           with: {
             block_edges: true,
             block_nodes: true,
@@ -309,13 +293,13 @@ export const journalRouter = {
       try {
         const results = await ctx.db.query.JournalEntry.findMany({
           limit: input.limit + 1,
-          orderBy: desc(JournalEntry.date),
-          where: and(
-            eq(JournalEntry.user_id, ctx.session.user.id),
-            input.cursor
-              ? lt(JournalEntry.date, input.cursor)
-              : lte(JournalEntry.date, getLatestTodayKey()),
-          ),
+          orderBy: { date: "desc" },
+          where: {
+            date: input.cursor
+              ? { lt: input.cursor }
+              : { lte: getLatestTodayKey() },
+            user_id: ctx.session.user.id,
+          },
           with: {
             block_edges: true,
             block_nodes: true,
@@ -430,11 +414,11 @@ export const journalRouter = {
         const toKey = formatDateKey(to);
 
         const results = await ctx.db.query.JournalEntry.findMany({
-          orderBy: JournalEntry.date,
-          where: and(
-            eq(JournalEntry.user_id, ctx.session.user.id),
-            between(JournalEntry.date, toKey, fromKey),
-          ),
+          orderBy: { date: "asc" },
+          where: {
+            date: { gte: toKey, lte: fromKey },
+            user_id: ctx.session.user.id,
+          },
           with: {
             block_edges: true,
             block_nodes: true,
@@ -504,10 +488,7 @@ export const journalRouter = {
       const findEntry = (db: TRPCContext["db"]) =>
         db.query.JournalEntry.findFirst({
           columns: { document_id: true },
-          where: and(
-            eq(JournalEntry.user_id, owner),
-            eq(JournalEntry.date, date),
-          ),
+          where: { date, user_id: owner },
         });
       const entry = await findEntry(ctx.db);
       if (entry)

@@ -1,12 +1,11 @@
-import { relations, sql } from "drizzle-orm";
-import { index, pgTable, text, unique } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
+import { index, snakeCase, text, unique } from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { user } from "../auth/user.schema.ts";
 import { Plan } from "../billing/plan.schema.ts";
 import { Subscription } from "../billing/subscription.schema.ts";
-import { UsageAggregate } from "./usage-aggregate.schema.ts";
 
-export const UsagePeriod = pgTable(
+export const UsagePeriod = snakeCase.table.withRLS(
   "usage_period",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
@@ -43,26 +42,7 @@ export const UsagePeriod = pgTable(
     // Optimize subscription-based queries
     index("usage_period_subscription").on(t.subscription_id),
   ],
-).enableRLS();
-
-export const UsagePeriodRelations = relations(UsagePeriod, ({ one }) => ({
-  plan: one(Plan, {
-    fields: [UsagePeriod.plan_id],
-    references: [Plan.id],
-  }),
-  subscription: one(Subscription, {
-    fields: [UsagePeriod.subscription_id],
-    references: [Subscription.id],
-  }),
-  user: one(user, {
-    fields: [UsagePeriod.user_id],
-    references: [user.id],
-  }),
-  usageAggregate: one(UsageAggregate, {
-    fields: [UsagePeriod.id, UsagePeriod.user_id],
-    references: [UsageAggregate.usage_period_id, UsageAggregate.user_id],
-  }),
-}));
+);
 
 export type UsagePeriod = typeof UsagePeriod.$inferSelect;
 

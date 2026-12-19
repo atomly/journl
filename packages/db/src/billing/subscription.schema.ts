@@ -1,9 +1,8 @@
-import { relations } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   varchar,
@@ -12,7 +11,7 @@ import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { user } from "../schema.ts";
 import { Plan } from "./plan.schema.ts";
 
-export const Subscription = pgTable(
+export const Subscription = snakeCase.table.withRLS(
   "subscription",
   {
     id: text("id").primaryKey(),
@@ -56,18 +55,7 @@ export const Subscription = pgTable(
     index("subscription_stripe_customer_id").on(t.stripeCustomerId),
     index("subscription_stripe_subscription_id").on(t.stripeSubscriptionId),
   ],
-).enableRLS();
-
-export const SubscriptionRelations = relations(Subscription, ({ one }) => ({
-  user: one(user, {
-    fields: [Subscription.referenceId],
-    references: [user.id],
-  }),
-  plan: one(Plan, {
-    fields: [Subscription.planName],
-    references: [Plan.name],
-  }),
-}));
+);
 
 export type Subscription = typeof Subscription.$inferSelect;
 

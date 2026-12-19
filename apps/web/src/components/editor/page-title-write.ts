@@ -1,4 +1,5 @@
 import { mergeText } from "@acme/better-editor/collaboration/merge-text";
+import { errorCode } from "./error-code";
 
 export type Title = { title: string; updated_at: string };
 type State = "saved" | "saving" | "failed";
@@ -107,8 +108,7 @@ export class PageTitleWrite {
       try {
         return await this.send(title, expected);
       } catch (error) {
-        if ((error as { data?: { code?: string } })?.data?.code !== "CONFLICT")
-          throw error;
+        if (errorCode(error) !== "CONFLICT") throw error;
         // The page version advances for body edits too. A matching title
         // acknowledges a lost response.
         const current = await this.read();

@@ -28,20 +28,18 @@ function normalizeInviteCode(value: unknown): string | null {
   return normalized;
 }
 
+function getInviteCodeFromData(data: unknown): string | null {
+  return data && typeof data === "object" && "inviteCode" in data
+    ? normalizeInviteCode(data.inviteCode)
+    : null;
+}
+
 function getInviteCodeFromBody(body: unknown): string | null {
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || !("additionalData" in body)) {
     return null;
   }
 
-  const additionalData = (body as Record<string, unknown>).additionalData;
-
-  if (!additionalData || typeof additionalData !== "object") {
-    return null;
-  }
-
-  return normalizeInviteCode(
-    (additionalData as Record<string, unknown>).inviteCode,
-  );
+  return getInviteCodeFromData(body.additionalData);
 }
 
 function getContextPath(context: HookContext): string | null {
@@ -50,15 +48,7 @@ function getContextPath(context: HookContext): string | null {
 
 async function getInviteCodeFromOAuthState(): Promise<string | null> {
   try {
-    const oauthState = await getOAuthState();
-
-    if (!oauthState || typeof oauthState !== "object") {
-      return null;
-    }
-
-    return normalizeInviteCode(
-      (oauthState as Record<string, unknown>).inviteCode,
-    );
+    return getInviteCodeFromData(await getOAuthState());
   } catch {
     return null;
   }

@@ -5,8 +5,8 @@ import {
   index,
   integer,
   jsonb,
-  pgTable,
   primaryKey,
+  snakeCase,
   text,
   timestamp,
   uniqueIndex,
@@ -22,7 +22,7 @@ const owner = () =>
 const time = () =>
   timestamp({ mode: "string", withTimezone: true }).notNull().defaultNow();
 
-export const ExploreState = pgTable(
+export const ExploreState = snakeCase.table.withRLS(
   "explore_state",
   {
     user_id: owner().primaryKey(),
@@ -40,9 +40,9 @@ export const ExploreState = pgTable(
       foreignColumns: [ExploreSnapshot.user_id, ExploreSnapshot.id],
     }),
   ],
-).enableRLS();
+);
 
-export const ExploreSnapshot = pgTable(
+export const ExploreSnapshot = snakeCase.table.withRLS(
   "explore_snapshot",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
@@ -63,9 +63,9 @@ export const ExploreSnapshot = pgTable(
       t.algorithm_version,
     ),
   ],
-).enableRLS();
+);
 
-export const ExploreCluster = pgTable(
+export const ExploreCluster = snakeCase.table.withRLS(
   "explore_cluster",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
@@ -74,9 +74,9 @@ export const ExploreCluster = pgTable(
     retired_at: timestamp({ mode: "string", withTimezone: true }),
   },
   (t) => [uniqueIndex("explore_cluster_owner_id").on(t.user_id, t.id)],
-).enableRLS();
+);
 
-export const ExploreClusterSnapshot = pgTable(
+export const ExploreClusterSnapshot = snakeCase.table.withRLS(
   "explore_cluster_snapshot",
   {
     user_id: owner(),
@@ -111,9 +111,9 @@ export const ExploreClusterSnapshot = pgTable(
       t.cluster_id,
     ),
   ],
-).enableRLS();
+);
 
-export const ExploreClusterMember = pgTable(
+export const ExploreClusterMember = snakeCase.table.withRLS(
   "explore_cluster_member",
   {
     user_id: owner(),
@@ -156,9 +156,9 @@ export const ExploreClusterMember = pgTable(
       t.document_id,
     ),
   ],
-).enableRLS();
+);
 
-export const ExploreClusterSource = pgTable(
+export const ExploreClusterSource = snakeCase.table.withRLS(
   "explore_cluster_source",
   {
     user_id: owner(),
@@ -179,9 +179,9 @@ export const ExploreClusterSource = pgTable(
       ],
     }).onDelete("cascade"),
   ],
-).enableRLS();
+);
 
-export const ExploreClusterLineage = pgTable(
+export const ExploreClusterLineage = snakeCase.table.withRLS(
   "explore_cluster_lineage",
   {
     user_id: owner(),
@@ -213,11 +213,14 @@ export const ExploreClusterLineage = pgTable(
       foreignColumns: [ExploreCluster.user_id, ExploreCluster.id],
     }).onDelete("cascade"),
   ],
-).enableRLS();
+);
 
-export const ExploreRefreshOutbox = pgTable("explore_refresh_outbox", {
-  user_id: owner().primaryKey(),
-  revision: integer().notNull(),
-  requested_at: time(),
-  dispatched_at: timestamp({ mode: "string", withTimezone: true }),
-}).enableRLS();
+export const ExploreRefreshOutbox = snakeCase.table.withRLS(
+  "explore_refresh_outbox",
+  {
+    user_id: owner().primaryKey(),
+    revision: integer().notNull(),
+    requested_at: time(),
+    dispatched_at: timestamp({ mode: "string", withTimezone: true }),
+  },
+);

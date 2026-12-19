@@ -112,23 +112,7 @@
         "**/*.spec.ts",
         "**/*.spec.tsx",
         "**/*.stories.tsx",
-        "**/testing/**",
-        "packages/better-editor/src/collaboration/merge-blocks.ts",
-        "packages/better-editor/src/collaboration/merge-text.ts",
-        "packages/better-editor/src/collaboration/reconcile.ts",
-        "packages/better-editor/src/engine/collaboration.ts",
-        "packages/better-editor/src/engine/commands.ts",
-        "packages/better-editor/src/engine/editor.ts",
-        "packages/better-editor/src/engine/references.ts",
-        "packages/better-editor/src/engine/selection.ts",
-        "packages/better-editor/src/engine/table-actions.ts",
-        "packages/better-editor/src/engine/tables.ts",
-        "packages/better-editor/src/serialization/tiptap.ts",
-        "packages/better-editor/src/ui/context-menu.tsx",
-        "packages/better-editor/src/ui/table-handles.tsx",
-        "packages/better-editor/src/ui/touch-block-drag.tsx",
-        "packages/references/src/presentation.tsx",
-        "turbo/generators/config.ts"
+        "**/testing/**"
       ],
       "linter": {
         "rules": {

@@ -28,7 +28,6 @@ const stripe = vi.hoisted(() => {
     code = "resource_missing";
   }
   return {
-    db: undefined as unknown,
     list: vi.fn(),
     retrieveCustomer: vi.fn(),
     StripeInvalidRequestError,
@@ -36,7 +35,7 @@ const stripe = vi.hoisted(() => {
 });
 vi.mock("@acme/db/client", () => ({
   get db() {
-    return stripe.db;
+    return db;
   },
 }));
 vi.mock("@acme/auth/env", () => ({ env: { STRIPE_SECRET_KEY: "unused" } }));
@@ -58,7 +57,6 @@ const { db } = createPostgresFixture({
   UsagePeriod,
   user,
 });
-stripe.db = db;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now, toFake: ["Date"] });

@@ -105,7 +105,7 @@ export function appendTableColumns(
     rows: content.rows.map((row, index) => ({
       cells: [
         ...row.cells.map(richCell),
-        ...additions.map((column) => column.cells[index] as Cell),
+        ...additions.flatMap((column) => column.cells.slice(index, index + 1)),
       ],
     })),
   };

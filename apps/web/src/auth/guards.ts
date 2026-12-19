@@ -18,7 +18,7 @@ export function withAuthGuard<TArgs extends unknown[], TResult>(
 
     const auth = session?.user
       ? ({
-          session: session as Session,
+          session,
           user: session.user,
         } satisfies AuthGuardContext)
       : null;

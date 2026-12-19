@@ -9,6 +9,7 @@ import SuperJSON from "superjson";
 import { env } from "~/env";
 import type { ApiRouter } from "~/trpc";
 import { createQueryClient } from "./query-client";
+import { unauthorizedLink } from "./unauthorized-link";
 
 let clientQueryClientSingleton:
   | { owner?: string; client: QueryClient }
@@ -31,8 +32,13 @@ const getQueryClient = (owner?: string) => {
 export const { useTRPC, useTRPCClient, TRPCProvider } =
   createTRPCContext<ApiRouter>();
 
+/**
+ * @param props.onUnauthorized - A call failed because nobody is signed in.
+ *   Read once, when the provider mounts.
+ */
 export function TRPCReactProvider(props: {
   children: React.ReactNode;
+  onUnauthorized?: () => void;
   owner?: string;
 }) {
   const queryClient = getQueryClient(props.owner);
@@ -45,6 +51,9 @@ export function TRPCReactProvider(props: {
             env.NODE_ENV === "development" ||
             (op.direction === "down" && op.result instanceof Error),
         }),
+        ...(props.onUnauthorized
+          ? [unauthorizedLink(props.onUnauthorized)]
+          : []),
         // Read batches as plain JSON. The streaming link releases a stream
         // reader for every result, and WebKit can deadlock the page when a
         // garbage collection starts inside releaseLock():

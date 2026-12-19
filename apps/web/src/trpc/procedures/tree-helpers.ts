@@ -125,7 +125,7 @@ async function getNodeById({
   userId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: and(eq(TreeNode.id, nodeId), eq(TreeNode.user_id, userId)),
+    where: { id: nodeId, user_id: userId },
   });
 }
 
@@ -139,7 +139,7 @@ async function getEdgeById({
   userId: string;
 }) {
   return await db.query.TreeEdge.findFirst({
-    where: and(eq(TreeEdge.id, edgeId), eq(TreeEdge.user_id, userId)),
+    where: { id: edgeId, user_id: userId },
   });
 }
 
@@ -158,14 +158,12 @@ async function findHeadEdge({
     columns: {
       id: true,
     },
-    where: and(
-      eq(TreeEdge.user_id, userId),
-      isNull(TreeEdge.prev_edge_id),
-      parentNodeId === null
-        ? isNull(TreeEdge.parent_node_id)
-        : eq(TreeEdge.parent_node_id, parentNodeId),
-      excludeEdgeId ? ne(TreeEdge.id, excludeEdgeId) : undefined,
-    ),
+    where: {
+      parent_node_id: parentNodeId ?? { isNull: true },
+      prev_edge_id: { isNull: true },
+      user_id: userId,
+      ...(excludeEdgeId ? { id: { ne: excludeEdgeId } } : {}),
+    },
   });
 }
 
@@ -328,14 +326,12 @@ async function insertPreparedEdge({
       position === "after"
         ? await db.query.TreeEdge.findFirst({
             columns: { id: true },
-            where: and(
-              eq(TreeEdge.user_id, userId),
-              isNull(TreeEdge.next_edge_id),
-              parentNodeId === null
-                ? isNull(TreeEdge.parent_node_id)
-                : eq(TreeEdge.parent_node_id, parentNodeId),
-              ne(TreeEdge.id, placingEdgeId),
-            ),
+            where: {
+              id: { ne: placingEdgeId },
+              next_edge_id: { isNull: true },
+              parent_node_id: parentNodeId ?? { isNull: true },
+              user_id: userId,
+            },
           })
         : await findHeadEdge({
             db,
@@ -586,10 +582,7 @@ async function isNodeDescendantOf({
       columns: {
         parent_node_id: true,
       },
-      where: and(
-        eq(TreeEdge.user_id, userId),
-        eq(TreeEdge.node_id, currentNodeId),
-      ),
+      where: { node_id: currentNodeId, user_id: userId },
     });
 
     currentNodeId = parentEdge?.parent_node_id ?? null;
@@ -624,7 +617,7 @@ export async function moveNode({
   }
 
   let existingEdge = await db.query.TreeEdge.findFirst({
-    where: and(eq(TreeEdge.user_id, userId), eq(TreeEdge.node_id, nodeId)),
+    where: { node_id: nodeId, user_id: userId },
   });
 
   if (!existingEdge) {

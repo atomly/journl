@@ -15,6 +15,12 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 export const TABLE_MIN_COLUMN_WIDTH = 35;
 export const TABLE_DEFAULT_COLUMN_WIDTH = 120;
 
+const TABLE_ROLES: Record<string, string> = {
+  table: "table",
+  tableCell: "cell",
+  tableRow: "row",
+};
+
 export const tableHeadersKey = new PluginKey<DecorationSet>(
   "better-editor-table-headers",
 );
@@ -114,12 +120,7 @@ export function tableExtension() {
     ],
     extendNodeSchema(extension) {
       return {
-        tableRole: (
-          { table: "table", tableCell: "cell", tableRow: "row" } as Record<
-            string,
-            string
-          >
-        )[extension.name],
+        tableRole: TABLE_ROLES[extension.name],
       };
     },
     name: "better-editor-tables",

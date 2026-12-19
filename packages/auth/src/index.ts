@@ -1,11 +1,9 @@
 import { db } from "@acme/db/client";
-import { Plan } from "@acme/db/schema";
 import { ensureUsagePeriod } from "@acme/db/usage";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { stripe } from "@better-auth/stripe";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { oAuthProxy, organization } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { enforceInviteCodeForSignUp } from "./invite-code";
 import {
@@ -93,7 +91,7 @@ export function initAuth(options: {
           enabled: true,
           plans: async () => {
             const plans = await db.query.Plan.findMany({
-              where: eq(Plan.active, true),
+              where: { active: true },
               with: {
                 price: true,
               },

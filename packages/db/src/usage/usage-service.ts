@@ -1,6 +1,6 @@
 import { and, eq, gt, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import type { DbTransaction } from "../client.ts";
-import { Plan, Subscription, UsagePeriod, user } from "../schema.ts";
+import { Subscription, UsagePeriod, user } from "../schema.ts";
 import {
   findActiveSubscription,
   getFreePeriodDates,
@@ -60,15 +60,18 @@ function findPeriodAtDate(db: DbInstance, userId: string, date: Date) {
       desc(fields.period_start),
       desc(fields.created_at),
     ],
-    where: and(
-      eq(UsagePeriod.user_id, userId),
-      lte(UsagePeriod.period_start, at),
-      gt(UsagePeriod.period_end, at),
-      or(
-        isNull(UsagePeriod.subscription_id),
-        notInArray(UsagePeriod.subscription_id, endedSubscriptions),
-      ),
-    ),
+    where: {
+      OR: [
+        { subscription_id: { isNull: true } },
+        {
+          RAW: (period) =>
+            notInArray(period.subscription_id, endedSubscriptions),
+        },
+      ],
+      period_end: { gt: at },
+      period_start: { lte: at },
+      user_id: userId,
+    },
     with: PERIOD_WITH_RELATIONS,
   });
 }
@@ -84,10 +87,10 @@ function findPaidPeriod(
       desc(eq(fields.period_end, end.toISOString())),
       desc(fields.created_at),
     ],
-    where: and(
-      eq(UsagePeriod.subscription_id, subscriptionId),
-      eq(UsagePeriod.period_start, start.toISOString()),
-    ),
+    where: {
+      period_start: start.toISOString(),
+      subscription_id: subscriptionId,
+    },
     with: PERIOD_WITH_RELATIONS,
   });
 }
@@ -106,10 +109,7 @@ async function createFreePeriod(tx: DbTransaction, userId: string, date: Date) {
   const previous = await tx.query.UsagePeriod.findFirst({
     columns: { period_end: true },
     orderBy: (fields, { desc }) => desc(fields.period_end),
-    where: and(
-      eq(UsagePeriod.user_id, userId),
-      lte(UsagePeriod.period_end, date.toISOString()),
-    ),
+    where: { period_end: { lte: date.toISOString() }, user_id: userId },
   });
   const { end, start } = getFreePeriodDates(
     date,
@@ -230,9 +230,7 @@ export async function ensureUsagePeriod(db: DbInstance, userId: string) {
 }
 
 async function getPlanByName(db: DbInstance, planName: string) {
-  const plan = await db.query.Plan.findFirst({
-    where: eq(Plan.name, planName),
-  });
+  const plan = await db.query.Plan.findFirst({ where: { name: planName } });
   if (!plan) throw new Error(`Plan ${planName} not found`);
   return plan;
 }

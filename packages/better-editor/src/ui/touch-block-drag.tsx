@@ -10,6 +10,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { blockId } from "../engine/block-id";
 import { editBlocks, selectedBlock, selectedBlocks } from "../engine/commands";
 import { blockAt } from "../engine/identity";
 import { closeEditorHistory } from "../engine/metadata";
@@ -86,7 +87,7 @@ function destination(
   let afterId: string | null = after ? block.id : null;
   if (!after) {
     for (let i = block.index - 1; i >= 0; i--) {
-      const previous = block.siblings.child(i).attrs.id as string;
+      const previous = blockId(block.siblings.child(i));
       if (!ids.includes(previous)) {
         afterId = previous;
         break;
@@ -153,11 +154,14 @@ export function TouchBlockDrag({
       activationConstraint: { distance: BLOCK_DRAG_DISTANCE },
       onActivation({ event }) {
         stopTracking.current?.();
-        const start = (event as TouchEvent).touches[0];
+        if (!(event instanceof TouchEvent)) return;
+        const start = event.touches[0];
         if (!start) return;
         cancelled.current = false;
         point.current = { x: start.clientX, y: start.clientY };
-        const doc = (event.target as Node).ownerDocument ?? document;
+        const doc =
+          (event.target instanceof Node && event.target.ownerDocument) ||
+          document;
         const track = (event: TouchEvent) => {
           // TouchSensor ends on any finger's release. Once another contact joins,
           // this single-finger gesture must stay cancelled through that end.

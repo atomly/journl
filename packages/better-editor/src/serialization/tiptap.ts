@@ -301,17 +301,13 @@ function readTiptapDocument(
         }
       } else if (type === "codeBlock") data.content = body.textContent;
       else if (body.isTextblock) data.content = readInline(body);
-      if (wrapper.childCount === 2) {
-        const children: DocumentBlock[] = [];
+      const children: DocumentBlock[] = [];
+      if (wrapper.childCount === 2)
         wrapper.child(1).forEach((child) => {
           children.push(convert(child));
         });
-        data.children = children;
-      }
-      const children = data.children as DocumentBlock[] | undefined;
-      delete data.children;
       const parsed = parseBlock(data);
-      if (children) parsed.children = children;
+      if (wrapper.childCount === 2) parsed.children = children;
       if (cache) {
         const freeze = (value: unknown) => {
           if (!value || typeof value !== "object" || Object.isFrozen(value))

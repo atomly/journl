@@ -24,6 +24,7 @@ import {
   fromTiptapDocument,
   toTiptapDocument,
 } from "../serialization/tiptap";
+import { blockId } from "./block-id";
 import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
 import { blockAt } from "./identity";
@@ -65,7 +66,7 @@ function cursorBlock(state: EditorState) {
       return {
         after: text.textBetween($pos.parentOffset, text.size, "", LEAF),
         before: text.textBetween(0, $pos.parentOffset, "", LEAF),
-        id: $pos.node(depth).attrs.id as string,
+        id: blockId($pos.node(depth)),
       };
     }
 }

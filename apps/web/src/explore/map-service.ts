@@ -178,7 +178,7 @@ export async function listThreadConnections(
     return {
       ...metadata(context),
       items: [],
-      nextCursor: undefined as string | undefined,
+      nextCursor: undefined,
       total: 0,
     };
   const bridges = sql`

@@ -16,9 +16,9 @@ import {
   TreeTouchSensor,
 } from "~/lib/tree-dnd";
 import {
+  isTreeDragData,
   isValidTreeDestination,
   parseDropTarget,
-  type TreeDragData,
 } from "~/lib/tree-model";
 
 const DRAG_CLICK_SUPPRESSION_MS = 200;
@@ -105,8 +105,8 @@ export function useTreeController(expansion?: {
       navigator.vibrate?.(50);
       markRecentDrag();
       setActiveDragId(String(event.active.id));
-      const dragData = event.active.data.current as TreeDragData | undefined;
-      setActiveDragLabel(dragData?.label ?? null);
+      const dragData = event.active.data.current;
+      setActiveDragLabel(isTreeDragData(dragData) ? dragData.label : null);
     },
     [markRecentDrag],
   );
@@ -178,8 +178,8 @@ export function useTreeController(expansion?: {
         return;
       }
 
-      const activeData = event.active.data.current as TreeDragData | undefined;
-      if (!activeData?.item) {
+      const activeData = event.active.data.current;
+      if (!isTreeDragData(activeData)) {
         return;
       }
 

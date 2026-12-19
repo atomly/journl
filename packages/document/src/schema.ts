@@ -76,15 +76,6 @@ export const zTableContent = object({
   ),
 });
 export type TableContent = z.infer<typeof zTableContent>;
-const inlineBlock = <T extends string, P extends z.ZodRawShape>(
-  type: T,
-  props: P,
-) =>
-  object({
-    type: z.literal(type),
-    props: object(props).optional(),
-    content: zInlineContent.optional(),
-  });
 const media = {
   backgroundColor: z.string().optional(),
   name: z.string().optional(),
@@ -97,12 +88,12 @@ const visualMedia = {
   showPreview: z.boolean().optional(),
   previewWidth: z.number().optional(),
 };
-export const zBlockData = z.discriminatedUnion("type", [
-  inlineBlock("paragraph", textProps),
-  inlineBlock("bulletListItem", textProps),
-  inlineBlock("toggleListItem", textProps),
-  inlineBlock("quote", colors),
-  inlineBlock("numberedListItem", {
+export const blockProps = {
+  paragraph: object(textProps),
+  bulletListItem: object(textProps),
+  toggleListItem: object(textProps),
+  quote: object(colors),
+  numberedListItem: object({
     ...textProps,
     restart: z
       .boolean()
@@ -115,11 +106,11 @@ export const zBlockData = z.discriminatedUnion("type", [
       .optional()
       .describe("Starting ordinal of a numbered run, defaulting to 1."),
   }),
-  inlineBlock("checkListItem", {
+  checkListItem: object({
     ...textProps,
     checked: z.boolean().optional(),
   }),
-  inlineBlock("heading", {
+  heading: object({
     ...textProps,
     level: z
       .union([
@@ -133,10 +124,35 @@ export const zBlockData = z.discriminatedUnion("type", [
       .optional(),
     isToggleable: z.boolean().optional(),
   }),
+  codeBlock: object({ language: z.string().optional() }),
+  table: object({ textColor: z.string().optional() }),
+  divider: object({}),
+  image: object(visualMedia),
+  video: object(visualMedia),
+  audio: object({ ...media, showPreview: z.boolean().optional() }),
+  file: object(media),
+};
+const inlineBlock = <T extends string, P extends z.ZodType>(
+  type: T,
+  props: P,
+) =>
+  object({
+    type: z.literal(type),
+    props: props.optional(),
+    content: zInlineContent.optional(),
+  });
+export const zBlockData = z.discriminatedUnion("type", [
+  inlineBlock("paragraph", blockProps.paragraph),
+  inlineBlock("bulletListItem", blockProps.bulletListItem),
+  inlineBlock("toggleListItem", blockProps.toggleListItem),
+  inlineBlock("quote", blockProps.quote),
+  inlineBlock("numberedListItem", blockProps.numberedListItem),
+  inlineBlock("checkListItem", blockProps.checkListItem),
+  inlineBlock("heading", blockProps.heading),
   // Plain code accepts the historical text-array encoding as well as strings.
   object({
     type: z.literal("codeBlock"),
-    props: object({ language: z.string().optional() }).optional(),
+    props: blockProps.codeBlock.optional(),
     content: z
       .union([
         z.string(),
@@ -155,32 +171,32 @@ export const zBlockData = z.discriminatedUnion("type", [
   }),
   object({
     type: z.literal("table"),
-    props: object({ textColor: z.string().optional() }).optional(),
+    props: blockProps.table.optional(),
     content: zTableContent.optional(),
   }),
   object({
     type: z.literal("divider"),
-    props: object({}).optional(),
+    props: blockProps.divider.optional(),
     content: z.undefined().optional(),
   }),
   object({
     type: z.literal("image"),
-    props: object(visualMedia).optional(),
+    props: blockProps.image.optional(),
     content: z.undefined().optional(),
   }),
   object({
     type: z.literal("video"),
-    props: object(visualMedia).optional(),
+    props: blockProps.video.optional(),
     content: z.undefined().optional(),
   }),
   object({
     type: z.literal("audio"),
-    props: object({ ...media, showPreview: z.boolean().optional() }).optional(),
+    props: blockProps.audio.optional(),
     content: z.undefined().optional(),
   }),
   object({
     type: z.literal("file"),
-    props: object(media).optional(),
+    props: blockProps.file.optional(),
     content: z.undefined().optional(),
   }),
   object({

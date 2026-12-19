@@ -13,7 +13,6 @@ import {
 import { cn } from "cn";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
-import { revealTheme } from "~/components/theme/reveal-theme";
 import { themePluginBase } from "~/lib/auth/theme-plugin-base";
 import { SystemThemePreview } from "./system-theme-preview";
 
@@ -53,10 +52,7 @@ export function Appearance({ className }: AppearanceProps) {
               {...(selectedTheme !== undefined && { value: selectedTheme })}
               onValueChange={(value) => {
                 const radio = document.getElementById(value);
-                revealTheme(
-                  () => setTheme(value),
-                  radio?.closest("label") ?? radio,
-                );
+                setTheme(value, radio?.closest("label") ?? radio);
               }}
               className="grid grid-cols-2 gap-3 sm:grid-cols-3"
               disabled={!isMounted || !theme}

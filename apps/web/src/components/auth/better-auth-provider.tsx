@@ -3,7 +3,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import {
   type ComponentProps,
   createContext,
@@ -13,6 +12,7 @@ import {
 } from "react";
 import { authClient } from "~/auth/client";
 import { AuthProvider } from "~/components/auth/auth-provider";
+import { useUnsavedWrites } from "~/components/editor/editor-writes";
 import { themePlugin } from "~/lib/auth/theme-plugin";
 import { createQueryClient } from "~/trpc/query-client";
 
@@ -36,12 +36,22 @@ const PasswordSignInContext = createContext(false);
 
 const SIGN_OUT_PATH = "/auth/sign-out";
 
-/** Signing out must leave the authenticated shell and its private caches. */
-function AuthLink({ href, ...props }: ComponentProps<typeof NextLink>) {
-  return href === SIGN_OUT_PATH ? (
-    <a href={href} {...props} />
-  ) : (
-    <NextLink href={href} {...props} />
+/** The theme setter comes from a hook, so one plugin serves every render. */
+const plugins = [themePlugin()];
+
+function AuthLink(props: ComponentProps<typeof NextLink>) {
+  const hasUnsavedWrites = useUnsavedWrites();
+  return (
+    <NextLink
+      {...props}
+      onNavigate={(event) => {
+        if (props.href !== SIGN_OUT_PATH || !hasUnsavedWrites()) return;
+        // Signing out would drop these edits. Loading the page makes the
+        // browser ask first.
+        event.preventDefault();
+        window.location.assign(SIGN_OUT_PATH);
+      }}
+    />
   );
 }
 
@@ -54,6 +64,7 @@ export function BetterAuthProvider({
   const pathname = usePathname();
   const router = useRouter();
   const [queryClient] = useState(getQueryClient);
+  const hasUnsavedWrites = useUnsavedWrites();
 
   // Avatars are embedded in user.image; replacements leave no stored file.
   return (
@@ -61,7 +72,7 @@ export function BetterAuthProvider({
       <PasswordSignInContext value={allowPasswordSignIn}>
         <AuthProvider
           authClient={authClient}
-          plugins={[themePlugin({ useTheme })]}
+          plugins={plugins}
           avatar={{ enabled: true, extension: "webp", size: 256 }}
           basePaths={{ auth: "/auth", settings: "/account" }}
           emailAndPassword={{
@@ -76,7 +87,8 @@ export function BetterAuthProvider({
             },
           }}
           navigate={({ to, replace }) => {
-            if (to === SIGN_OUT_PATH) {
+            if (to === SIGN_OUT_PATH && hasUnsavedWrites()) {
+              // The browser asks before it drops them, as in `AuthLink`.
               window.location.assign(to);
               return;
             }

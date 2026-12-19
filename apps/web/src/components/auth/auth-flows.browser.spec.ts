@@ -1,4 +1,5 @@
-import { browserFixture } from "~/testing/browser/data";
+import type { Page } from "@playwright/test";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
 const SOCIAL_SIGN_IN = "**/api/auth/sign-in/social";
@@ -40,19 +41,98 @@ test.describe("signed out", () => {
   });
 });
 
-test("account menu items are links", async ({ page }, info) => {
-  await page.goto("/journal");
-  if (info.project.name === "mobile-webkit")
+async function openAccountMenu(page: Page, project: string) {
+  if (project === "mobile-webkit")
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
   await page
     .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
     .click();
+}
+
+test("account menu items are links", async ({ page }, info) => {
+  await page.goto("/journal");
+  await openAccountMenu(page, info.project.name);
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Settings" }),
   ).toHaveAttribute("href", "/account/settings");
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Sign Out" }),
   ).toHaveAttribute("href", "/auth/sign-out");
+});
+
+test("signing out keeps the page loaded but drops private pages", async ({
+  page,
+}, info) => {
+  await page.goto("/account/settings");
+  await page.goto("/journal");
+  // A document load would remove this.
+  await page.evaluate(() => {
+    document.documentElement.dataset.sameDocument = "true";
+  });
+  await openAccountMenu(page, info.project.name);
+  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(
+    page.getByRole("navigation", { name: "Public navigation" }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-same-document",
+    "true",
+  );
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/auth\/sign-in/);
+  await expect(page.locator('[data-sidebar="footer"]')).toHaveCount(0);
+});
+
+test("signing out still drops private pages when the cache cannot be cleared", async ({
+  page,
+}, info) => {
+  await page.goto("/journal");
+  await page.evaluate(() => {
+    document.documentElement.dataset.sameDocument = "true";
+  });
+  await openAccountMenu(page, info.project.name);
+  // Server actions are the only requests that post to this page.
+  await page.route("**/auth/sign-out", (route) =>
+    route.request().method() === "POST" &&
+    !route.request().url().includes("/api/")
+      ? route.abort()
+      : route.fallback(),
+  );
+  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+  await expect(page).toHaveURL("/");
+  // It loaded the page instead.
+  await expect(page.locator("html")).not.toHaveAttribute("data-same-document");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/auth\/sign-in/);
+});
+
+test("signing out asks before it drops unsaved edits", async ({
+  page,
+}, info) => {
+  await page.goto(`/pages/${fixtureId(25)}`);
+  await page.route("**/api/trpc/*document.commit**", (route) => route.abort());
+  const writing = `Not saved yet ${crypto.randomUUID()}`;
+  const editor = page.locator(".better-editor-tiptap").first();
+  await editor.fill(writing);
+  await expect(page.locator("[data-save-status]")).toContainText("Offline");
+
+  await openAccountMenu(page, info.project.name);
+  const asked = page.waitForEvent("dialog");
+  // The click waits for a navigation that the dialog below cancels.
+  const click = page
+    .getByRole("menuitem", { exact: true, name: "Sign Out" })
+    .click({ noWaitAfter: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await click;
+
+  await expect(page).toHaveURL(`/pages/${fixtureId(25)}`);
+  await expect(editor).toContainText(writing);
+  const session = await page.request.get("/api/auth/get-session");
+  expect(await session.json()).not.toBeNull();
 });
 
 test("linking an account returns to account security", async ({ page }) => {

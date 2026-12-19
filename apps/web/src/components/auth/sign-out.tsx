@@ -4,6 +4,7 @@ import { Spinner } from "@acme/ui/spinner";
 import { cn } from "@acme/ui/utils";
 import { useAuth, useSignOut } from "@better-auth-ui/react";
 import { useEffect, useRef } from "react";
+import { clearPageCacheAction } from "~/app/_actions/clear-page-cache.action";
 
 export type SignOutProps = {
   className?: string;
@@ -25,9 +26,15 @@ export function SignOut({ className }: SignOutProps) {
         to: `${basePaths.auth}/${viewPaths.auth.signIn}`,
       });
     },
-    // Home may have been prefetched while the session was still active.
-    onSuccess: () => {
-      window.location.replace("/");
+    onSuccess: async () => {
+      try {
+        // Otherwise, going back could still show private pages.
+        await clearPageCacheAction();
+        navigate({ replace: true, to: "/" });
+      } catch {
+        // Loading the page clears them too.
+        window.location.replace("/");
+      }
     },
   });
 

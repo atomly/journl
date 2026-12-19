@@ -347,3 +347,65 @@ test("rich copies preserve inline targets in both directions across the schema c
     editor.destroy();
   }
 });
+
+test.each([true, false])(
+  "only a final drop copy detaches the pending lookup (copy at drop %s)",
+  async (copy) => {
+    let finish: ((result: Result) => void) | undefined;
+    const delayed = new Promise<Result>((resolve) => {
+      finish = resolve;
+    });
+    const editor = createDocumentEditor({
+      definition: journlDocument,
+      element: document.createElement("div"),
+      extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],
+      initialBlocks: [{ content: "ab", id: "p", type: "paragraph" }],
+    });
+    try {
+      editor.commands.setTextSelection(3);
+      insertTiptapReference(
+        editor.view,
+        url,
+        () => delayed,
+        "Alias",
+        "contentReference",
+      );
+      editor.commands.setNodeSelection(3);
+      const { view } = editor;
+      // The user changes the modifier after dragstart. ProseMirror recomputes
+      // whether to move from the final Ctrl (Option on macOS) key state.
+      view.dragging = { move: copy, slice: view.state.selection.content() };
+      vi.spyOn(view, "posAtCoords").mockReturnValue({ inside: 2, pos: 5 });
+      view.dom.dispatchEvent(
+        Object.assign(
+          new MouseEvent("drop", {
+            altKey: copy,
+            bubbles: true,
+            cancelable: true,
+            ctrlKey: copy,
+          }),
+          { dataTransfer: { files: [], getData: () => "", types: [] } },
+        ),
+      );
+      if (copy) {
+        expect(view.state.doc.nodeAt(5)?.type.name).toBe("contentReference");
+        view.dispatch(view.state.tr.delete(3, 4));
+      }
+      finish?.({
+        items: [
+          {
+            preview: { status: "ready" },
+            target: { documentId: "resolved", kind: "document" },
+          },
+        ],
+      });
+      await delayed;
+      expect(view.state.doc.nodeAt(4)?.attrs.props).toMatchObject({
+        documentId: copy ? "" : "resolved",
+        resolutionToken: "",
+      });
+    } finally {
+      editor.destroy();
+    }
+  },
+);

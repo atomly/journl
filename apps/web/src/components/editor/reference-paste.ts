@@ -1,3 +1,5 @@
+import { createEditorId } from "@acme/better-editor/engine/id";
+import { dropCopy } from "@acme/better-editor/engine/identity";
 import { getPlainUrlForAutomaticReference } from "@acme/references";
 import { Extension } from "@tiptap/core";
 import { DOMSerializer, Fragment, type Node, Slice } from "@tiptap/pm/model";
@@ -35,6 +37,14 @@ function detachLookups(fragment: Fragment): Fragment {
   return Fragment.fromArray(children);
 }
 
+function detachSlice(slice: Slice) {
+  return new Slice(
+    detachLookups(slice.content),
+    slice.openStart,
+    slice.openEnd,
+  );
+}
+
 /** Run before the identity plugin. Declining leaves the original rich slice intact. */
 export function referencePaste(
   services: () => {
@@ -69,8 +79,17 @@ export function referencePaste(
         new Plugin({
           props: {
             clipboardSerializer,
-            handleDrop: (view, event, _slice, moved) => {
+            handleDrop: (view, event, slice, moved) => {
               if (moved || !view.editable) return false;
+              // Only the final drop event knows the current copy modifier.
+              if (view.dragging)
+                return dropCopy(
+                  view,
+                  event,
+                  detachSlice(slice),
+                  createEditorId,
+                );
+
               const url = getPlainUrlForAutomaticReference({
                 html: event.dataTransfer?.getData("text/html") ?? "",
                 selectionEmpty: true,
@@ -120,12 +139,7 @@ export function referencePaste(
               );
             },
             transformPasted(slice, view) {
-              if (view.dragging?.move) return slice;
-              return new Slice(
-                detachLookups(slice.content),
-                slice.openStart,
-                slice.openEnd,
-              );
+              return view.dragging ? slice : detachSlice(slice);
             },
             transformPastedHTML(html) {
               if (!html.includes("data-better-editor-reference")) return html;

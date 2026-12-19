@@ -5,7 +5,7 @@ import {
   selectedBlock,
   selectedBlocks,
 } from "@acme/better-editor/engine/commands";
-import { captureLink } from "@acme/better-editor/engine/references";
+import { captureLink } from "@acme/better-editor/engine/links";
 import { safeEditorUrl } from "@acme/better-editor/engine/schema";
 import { blockChoices } from "@acme/better-editor/engine/suggestions";
 import {
@@ -24,11 +24,6 @@ import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { EditorToolbar } from "@acme/better-editor/ui/editor-toolbar";
 import { LinkMenu } from "@acme/better-editor/ui/link-menu";
 import { MarkButton } from "@acme/better-editor/ui/mark-button";
-import {
-  type InsertReference,
-  ReferenceDisplayControl,
-  ReferenceDisplayItems,
-} from "@acme/better-editor/ui/reference-display";
 import { EditorToolbarSeparator } from "@acme/better-editor/ui/toolbar-separator";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import { Button } from "@acme/ui/button";
@@ -77,6 +72,11 @@ import { type ReactNode, useState } from "react";
 import { copyTextToClipboard } from "~/lib/clipboard";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
+import {
+  type InsertReference,
+  ReferenceDisplayControl,
+  ReferenceDisplayItems,
+} from "./reference-display";
 import { DocumentTableMenu } from "./table-menu";
 
 function EditorTool({

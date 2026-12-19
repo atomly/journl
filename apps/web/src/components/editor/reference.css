@@ -266,3 +266,52 @@
     object-fit: cover;
   }
 }
+
+.better-editor-tiptap [data-better-editor-body="referenceCard"],
+.better-editor-tiptap [data-better-editor-body="contentEmbed"] {
+  white-space: normal;
+}
+
+.better-editor-tiptap .content-reference,
+.better-editor-tiptap .content-reference-card,
+.better-editor-tiptap .content-embed {
+  white-space: normal;
+}
+
+.content-embed-content .better-editor-tiptap {
+  padding: 0;
+  font-size: 0.9rem;
+}
+.content-embed-content
+  .better-editor-tiptap
+  [data-better-editor-body="heading"] {
+  font-size: 1.15rem;
+}
+.better-editor-tiptap
+  :is(
+    [data-better-editor-reference],
+    [data-better-editor-inline="contentReference"]
+  ) {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+
+.better-editor-tiptap
+  :is(
+    [data-better-editor-reference],
+    [data-better-editor-inline="contentReference"]
+  )[data-reference-selected] {
+  border-radius: 6px;
+  outline: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
+  outline-offset: 2px;
+  background-color: color-mix(in srgb, var(--ring) 4%, transparent);
+}
+
+/* Select the reference surface itself, without a second wrapper outline. */
+.better-editor-tiptap
+  :is([data-reference-selected], .ProseMirror-selectednode)
+  > :is(.content-reference-card, .content-embed) {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 45%, transparent);
+}

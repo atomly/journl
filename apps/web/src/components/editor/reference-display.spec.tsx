@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { createDocumentEditor } from "../engine/editor";
-import { referenceExtensions } from "../engine/reference-schema";
+import { journlDocument } from "~/documents/definition";
 import {
   ReferenceDisplayControl,
   ReferenceDisplayItems,
 } from "./reference-display";
 
 const callbacks = vi.hoisted(() => new Map<string, () => void>());
-vi.mock("./controls", () => ({
+vi.mock("@acme/better-editor/ui/controls", () => ({
   EditorMenuItem: ({
     children,
     onClick,
@@ -45,8 +45,9 @@ vi.mock("@acme/ui/dropdown-menu", () => {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const create = () =>
   createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: referenceExtensions(),
+    extensions: [],
     initialBlocks: [
       { content: "Before Link after", id: "p", type: "paragraph" },
     ],
@@ -153,8 +154,9 @@ test("standalone display controls follow caret changes within one paragraph", as
 
 test("retained reference conversion cannot mutate a readonly or destroyed editor", async () => {
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: referenceExtensions(),
+    extensions: [],
     initialBlocks: [
       {
         id: "ref",

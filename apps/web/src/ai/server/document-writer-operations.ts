@@ -47,6 +47,19 @@ export const zWriterOperation = z.discriminatedUnion("type", [
 ]);
 export type WriterOperation = z.infer<typeof zWriterOperation>;
 
+// The provider decoder leaves absent options as own keys with undefined
+// values. Omit those keys before editor validation. Keep array slots such
+// as an unspecified column width, and preserve an explicit empty props object.
+function omitMissingOptions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(omitMissingOptions);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .map(([key, item]) => [key, omitMissingOptions(item)]),
+  );
+}
+
 /** Compile against a retained snapshot. Failed appends do not advance it. */
 export function createWriterOperationCompiler(
   blocks: readonly DocumentBlock[],
@@ -104,6 +117,7 @@ export function createWriterOperationCompiler(
               type: "update",
             };
           }
+          normalized = zDocumentOperation.parse(omitMissingOptions(normalized));
           next = applyDocumentOperations(next, [normalized]);
         } catch (error) {
           throw new DocumentOperationError(

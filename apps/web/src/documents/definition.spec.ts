@@ -15,7 +15,7 @@ import {
 } from "@acme/document";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, expectTypeOf, test } from "vitest";
-import { journlDocument, references } from "./definition";
+import { journlDocument, references } from "@acme/document/definition";
 
 test("the editor and the writer accept the same block variants", () => {
   expectTypeOf<BlockOf<typeof journlDocument>>().toExtend<DocumentBlock>();

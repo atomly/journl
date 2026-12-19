@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import type { DocumentBlock, DocumentOperation } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { type APIRequestContext, expect } from "@playwright/test";
-import { journlDocument } from "~/documents/definition";
 import { documentProtocol } from "~/documents/protocol";
 
 /**

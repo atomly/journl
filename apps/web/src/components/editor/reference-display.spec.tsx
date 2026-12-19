@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { journlDocument } from "@acme/document/definition";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import {
   ReferenceDisplayControl,
   ReferenceDisplayItems,

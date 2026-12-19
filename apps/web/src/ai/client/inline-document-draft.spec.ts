@@ -1,4 +1,4 @@
-import { journlDocument } from "~/documents/definition";
+import { journlDocument } from "@acme/document/definition";
 
 // @vitest-environment jsdom
 

@@ -11,11 +11,11 @@ import {
   documentRows,
   zDocumentOperation,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { journlDocument } from "~/documents/definition";
 
 type Range = { from: number; to: number };
 type Kind = "document" | "inline" | "blocks";

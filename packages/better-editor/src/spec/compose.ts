@@ -32,7 +32,9 @@ export type DefinitionName<Name extends string> = Exclude<
  * const handbook = compose(...comments, callout);
  */
 export function compose<const D extends DocumentDefinition>(
-  ...definitions: D & { [I in keyof D]: { name: DefinitionName<D[I]["name"]> } }
+  ...definitions: D & {
+    [I in keyof D]: D[I] & { name: DefinitionName<D[I]["name"]> };
+  }
 ): Readonly<D> {
   const names = new Set<string>();
   for (const item of definitions) {

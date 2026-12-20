@@ -26,6 +26,9 @@ test("the output type and legal operations follow the selected nodes", () => {
 });
 
 test("reserved names fail during authoring and when a dynamic group is composed", () => {
+  expect(compose({ ...callout, default: false, name: "aside" })[0].name).toBe(
+    "aside",
+  );
   // @ts-expect-error The editor owns the document root.
   defineBlock("doc", { content: "inline", props: callout.props });
   // @ts-expect-error The editor owns plain text.

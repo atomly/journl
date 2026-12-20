@@ -4,6 +4,24 @@ Import the built-in nodes that the host accepts from `@acme/better-editor/nodes/
 Define each group at module scope. The editor and the adapter need the same
 objects on each render.
 
+## Choose built-in content
+
+Start with the [note definition](getting-started.md#define-and-read-the-saved-data).
+Add each feature to the shared definition before exposing its controls.
+
+| Feature | Exports under `nodes/` | Example data |
+| --- | --- | --- |
+| Headings and quotes | `heading` from `heading`, `quote` from `quote` | A heading can set `props: { level: 2 }`. |
+| Lists | `bulletListItem`, `numberedListItem`, `checkListItem`, `toggleListItem` from `lists` | Set `checked` on a task. Put nested items in `children`. |
+| Code and separators | `codeBlock` from `code-block`, `divider` from `divider` | Use plain text and a language for code. Omit the divider body. |
+| Attachments | `image`, `video`, `audio`, `file` from `media` | Use a permanent `url` and an optional `caption`. |
+| Text and links | `bold`, `italic`, `underline`, `strike`, `code`, `textColor`, `backgroundColor`, `link` from `formatting` | A text node can set `styles: { bold: true }`. A link has `href` and `content`. |
+| Tables | `table` from `table` | A `tableContent` body has rows of cells. Keep one cell format within each row. |
+
+Before removing a node, check stored documents, shared snapshots and older
+writers. Migrate incompatible content before readers stop accepting it.
+Keep the same names and rules across the versions that still exchange edits.
+
 ## Add custom content
 
 Save this example as `definition.ts`. Both comments and the handbook accept

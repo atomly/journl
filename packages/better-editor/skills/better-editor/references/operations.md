@@ -2,7 +2,7 @@
 
 Use `spec/reader` and `spec/tree` in workers, server jobs and tests without a browser.
 The example uses the [handbook definition](definitions.md). It inserts a callout
-after the first paragraph.
+after the first paragraph. Save the example as `export.ts`.
 
 ```ts
 import { interchange } from "@acme/better-editor/serialization/interchange";
@@ -61,6 +61,33 @@ destinations must leave the original tree intact.
 
 For a shared document, use the replica and writer in [Collaboration](collaboration.md).
 A direct replacement of stored blocks bypasses the shared history.
+
+## Move, update and index a subtree
+
+This batch turns the introductory paragraph into the parent of the tip.
+The update changes the paragraph body and keeps its new child.
+
+```ts
+import { applyOperations, walkBlocks } from "@acme/better-editor/spec/tree";
+import { definition } from "./definition";
+import { blocks } from "./export";
+
+export const nested = applyOperations(definition, blocks, [
+  { type: "move", id: "tip", parentId: "intro", afterId: null },
+  {
+    type: "update",
+    id: "intro",
+    data: { type: "paragraph", content: "Getting help" },
+  },
+]);
+export const parents = new Map<string, string | null>();
+walkBlocks(nested, (block, parentId) => parents.set(block.id, parentId));
+```
+
+Expect `parents.get("tip")` to return `"intro"`. For a new copy, use
+`duplicateBlock` from `spec/tree` with a function that generates unique IDs.
+Read the copy with `readBlock` before insertion. A `DocumentOperationError`
+identifies the failed operation by its zero-based index.
 
 ## Choose a format
 

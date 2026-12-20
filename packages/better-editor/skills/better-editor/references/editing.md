@@ -127,3 +127,71 @@ Resolve the menu target against the current state when the user activates
 the action. Check that the user can still edit the target. Preserve keyboard
 focus and selection during toolbar actions. Release the gesture if the user
 cancels it or another client removes its target.
+
+## Connect a host service to a custom node
+
+The handbook view above displays a mention. To let the user insert one,
+connect the slash menu to the app's directory. The host supplies the
+search function. The definition checks the properties that enter the document.
+
+Save this file as `people.ts`. The example expects the service to return
+an array of people. The host must check who can read the directory.
+
+```ts
+import type { SlashItemSource } from "@acme/better-editor/engine/slash-items";
+import { z } from "zod/v4";
+
+type Search = (query: string, signal: AbortSignal) => Promise<unknown>;
+const people = z.array(z.object({ userId: z.string(), label: z.string() }));
+
+export function mentionItems(search: Search): SlashItemSource {
+  return async (query, { signal }) => {
+    if (query.length < 2) return [];
+    const matches = people.parse(await search(query, signal));
+    return matches.map((props) => ({
+      id: "mention-" + props.userId,
+      title: props.label,
+      run({ editor, transaction }) {
+        const node = editor.schema.nodes.mention;
+        const { $from } = transaction.selection;
+        if (!node || !$from.parent.canReplaceWith($from.index(), $from.index(), node))
+          return null;
+        return transaction.replaceSelectionWith(node.create({ props }));
+      },
+    }));
+  };
+}
+```
+
+This adapter connects the service to the handbook editor. Save it as
+`directory.tsx`. The endpoint returns objects such as
+`{ "userId": "42", "label": "Ada" }` in a JSON array.
+
+```tsx
+import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
+import { mentionItems } from "./people";
+
+const items = mentionItems(async (query, signal) => {
+  const result = await fetch("/api/people?q=" + encodeURIComponent(query), { signal });
+  if (!result.ok) throw new Error("Directory unavailable");
+  return result.json();
+});
+
+export function Directory() {
+  return <SlashMenu items={items} errorContent="Directory unavailable" />;
+}
+```
+
+1. Import `Directory` in the module that defines `Draft`.
+2. Render `<Directory />` inside `EditorRoot`, beside `EditorContent`.
+3. Type `/Ad`. Select Ada. Inspect the blocks that reach `save`.
+4. Check that the mention stores both `userId` and `label`.
+5. Export the document with [interchange](operations.md). Check that the text contains `@Ada`.
+
+The lookup can take time. The menu cancels obsolete requests.
+The insertion uses the current selection when the user chooses a result.
+Avoid storing a transaction while a request runs.
+
+If the app also handles file uploads, keep upload progress in the app.
+After upload, check the destination again. Store a durable URL in the media
+block. Keep temporary browser URLs out of the saved content.

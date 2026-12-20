@@ -2,8 +2,8 @@
 name: better-editor
 description: >
   Use this skill to integrate @acme/better-editor into an application.
-  It covers custom content, headless edits, exports, browser editors, React views
-  and collaboration between clients and a server.
+  Use it to load and save blocks, build a toolbar, extend a document definition,
+  render React views, export content or synchronize clients with a server.
 metadata:
   purpose: Keep one document definition across editing, presentation, export and collaboration.
   type: core
@@ -16,6 +16,10 @@ sources:
   - 'atomly/journl:packages/better-editor/src/engine/compile.ts'
   - 'atomly/journl:packages/better-editor/src/engine/collaboration.ts'
   - 'atomly/journl:packages/better-editor/src/engine/slash-items.ts'
+  - 'atomly/journl:packages/better-editor/src/engine/commands.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/editor-root.tsx'
+  - 'atomly/journl:packages/better-editor/src/ui/command-button.tsx'
+  - 'atomly/journl:packages/better-editor/src/ui/slash-menu.tsx'
   - 'atomly/journl:packages/better-editor/src/serialization/*.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-better-editor.ts'
   - 'atomly/journl:packages/better-editor/src/ui/views.tsx'
@@ -31,25 +35,51 @@ lists the content that the editor accepts.
 2. If the host has no definition, create a module that the browser and server can both import.
 3. Use the same definition for editing, exports, server jobs and temporary replicas.
 
+## Choose a starting point
+
+- **Build a React editor.** Follow [Open, edit and save a note](references/getting-started.md).
+  Then add [a toolbar and slash menu](references/controls.md).
+- **Use an existing editor.** Find its definition and save path first.
+  Follow [Mount an editor](references/editing.md) for DOM mounts, custom views and lifecycle changes.
+- **Work without a browser.** Use [operations](references/operations.md) to change a tree or export it.
+- **Allow multiple writers.** Start with [two local clients](references/transport.md).
+  Use [collaboration](references/collaboration.md) to connect the same clients to persistent storage.
+
+The guides use two examples. The note uses built-in content.
+The handbook adds a custom mention and a callout. Replace the example
+definition with the host's definition when integrating an existing app.
+
 ## Prepare the host
 
-Add `@acme/better-editor` to the host's dependencies. For a package in the
-same pnpm workspace, use `workspace:*`. For an external application, select
-a release or a package archive that contains the required modules.
+Check the [setup steps](references/getting-started.md#set-up-the-app).
+The package exports individual modules. Browser and server code can share
+a definition without importing a React component. The handbook also uses Zod.
 
-Check the peer dependencies in the package manifest. Import each module
-by its path in the package exports. The examples use TypeScript.
-The handbook example also imports Zod.
+When Intent loads only this page, use
+`intent load @acme/better-editor#better-editor --path` to locate the file.
+Open the relevant guide in its adjacent `references/` directory.
 
 ## Start with a paragraph
+
+Save this module as `paragraph.ts`. The same definition works in a browser,
+a server request handler and a background job.
 
 ```ts
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { compose } from "@acme/better-editor/spec/compose";
+import { readBlock } from "@acme/better-editor/spec/reader";
+import { walkBlocks } from "@acme/better-editor/spec/tree";
 import type { BlockOf } from "@acme/better-editor/spec/types";
 
 export const definition = compose(paragraph);
 export type Block = BlockOf<typeof definition>;
+
+export function read(input: unknown): Block[] {
+  if (!Array.isArray(input)) throw new Error("Expected blocks");
+  const blocks = input.map((value) => readBlock(definition, value));
+  walkBlocks(blocks);
+  return blocks;
+}
 ```
 
 A **block** has a stable ID, a body and optional child blocks. A paragraph
@@ -59,14 +89,64 @@ formats a range of text.
 The editor treats an **atom** as one unit. A mention is an inline atom.
 A card can be a block atom with child blocks.
 
-## Choose a guide
+## Try the editor in a browser
 
-| Task | Guide |
+Give the editor an empty element and an array of saved blocks.
+This example keeps the latest edit in memory. The host can request
+a snapshot for storage or an HTML export for display.
+
+```ts
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { interchange } from "@acme/better-editor/serialization/interchange";
+import "@acme/better-editor/ui/editor.css";
+import { definition, read } from "./paragraph";
+
+export function open(element: HTMLElement, input: unknown) {
+  let blocks = read(input);
+  const editor = createDocumentEditor({
+    element,
+    definition,
+    initialBlocks: blocks,
+    extensions: [],
+    onCommit(next) {
+      blocks = next;
+    },
+  });
+  return {
+    snapshot: () => structuredClone(blocks),
+    html: () => interchange(definition).html(blocks),
+    destroy: () => editor.destroy(),
+  };
+}
+```
+
+1. Call `const draft = open(element, [])` after the element mounts.
+2. Type a sentence. Compare `draft.snapshot()` with `draft.html()`.
+3. Save the array from `draft.snapshot()` in the host.
+4. Call `draft.destroy()` when you remove the view.
+5. Pass the saved array to `open` to resume editing.
+
+For React, [use the hook](references/getting-started.md#mount-the-editor-and-save-one-version-at-a-time) to manage the editor lifetime.
+Mount a single editor for each view.
+
+## Choose the modules
+
+All paths below start with `@acme/better-editor/`.
+
+| What you need | Where to start |
 | --- | --- |
-| Define blocks, marks and custom nodes | [Definitions](references/definitions.md) |
-| Read, edit or export blocks without a browser | [Operations](references/operations.md) |
-| Mount an editor, add React views or handle errors | [Editing](references/editing.md) |
-| Share edits between clients and a server | [Collaboration](references/collaboration.md) |
+| Supported content and types | [Definitions](references/definitions.md) uses `nodes/*`, `spec/compose` and `spec/types`. |
+| Validation and batch changes | [Operations](references/operations.md) uses `spec/reader` and `spec/tree`. |
+| HTML, Markdown and Tiptap conversion | [Formats](references/operations.md#choose-a-format) uses `serialization/*`. |
+| A browser with its own UI | [DOM mount](references/editing.md#mount-a-standalone-editor) uses `engine/editor`. |
+| React layout and custom nodes | [React views](references/editing.md#render-a-custom-atom-in-react) uses `ui/use-better-editor` and `ui/views`. |
+| App services | [Directory lookup](references/editing.md#connect-a-host-service-to-a-custom-node) connects a search API to a custom inline node. |
+| Buttons, menus and keyboard actions | [Controls](references/controls.md) uses `engine/commands` and `ui/*`. |
+| Shared editing and server writes | [Collaboration](references/collaboration.md) uses `engine/collaboration` and `collaboration/*`. |
+
+Choose one save path per document. A standalone editor gives the app
+blocks and operations through `onCommit`. A shared editor sends binary
+updates through its session. Saving both independently can overwrite edits.
 
 ## Handle missing views and unknown content
 

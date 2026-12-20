@@ -10,8 +10,9 @@ replica and its pending writes.
 
 ## Open one browser session per document
 
-Bind the transport to a document that the user can access.
-Open the session outside the React render function.
+Save this module as `connect.ts`. Bind the transport to one document.
+Open the session in a client event handler or a service outside React.
+Try it with [two clients](transport.md) before adding a network connection.
 
 ```ts
 import {
@@ -21,7 +22,7 @@ import {
 import { definition } from "./definition";
 
 type Options = Parameters<typeof openCollaborationSession<typeof definition>>[0];
-type Transport = Pick<Options, "commit" | "catchUp" | "subscribe"> &
+export type Transport = Pick<Options, "commit" | "catchUp" | "subscribe"> &
   Required<Pick<Options, "classifyError">>;
 
 export function connect(
@@ -74,7 +75,11 @@ unsaved edits before a reload.
 
 ### Attach and remove views
 
-1. Wait for `session.document`.
+The session creates `session.document` immediately. Without an initial
+snapshot, that object starts empty. Check the session status to see
+when the first read succeeds.
+
+1. Wait for `onDocument` or the first `ready` status before showing a new document.
 2. Pass `shared: session.document` to `useBetterEditor`.
 3. Omit `definition`, `initialBlocks` and `onCommit`.
 4. Enable editing only if the user can write and `status === "ready"`.
@@ -88,6 +93,9 @@ before you close the session. If the result is `undefined`, the save did
 not finish. Keep the session open for recovery.
 
 ## Merge a write in a server transaction
+
+Save this module as `merge.ts`. The host supplies the latest saved state
+and a function that reads a previous snapshot by revision.
 
 ```ts
 import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
@@ -157,6 +165,20 @@ export function edit(snapshot: Uint8Array, operations: Operation[]) {
 An unchanged batch can return `undefined`. If the batch returns an update,
 send it through the same writer. Use the original base revision and a stable
 write ID.
+
+## Choose the recovery action
+
+| Status | What the host should do |
+| --- | --- |
+| `connecting` | Show progress. Keep the view locked during synchronization. |
+| `ready` | Allow input if the user has write access. Use `onBusy` to track outstanding saves. |
+| `offline` | Show the interruption. Keep the session alive for retries. |
+| `conflict` | Stop automatic retries. Keep a copy of the user's edits for recovery. |
+| `reload` | Preserve unsaved work before loading the compatible client. |
+
+For more detail, pass `onError` to `openCollaborationSession`.
+A ready session can still have an outstanding save. Check the result of
+`flush()` before navigation. Revision zero is a valid result.
 
 ## Test concurrent edits
 

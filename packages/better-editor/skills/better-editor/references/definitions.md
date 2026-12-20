@@ -1,15 +1,16 @@
-# Define content once
+# Define the content of a document
 
-Use the built-ins from `@acme/better-editor/nodes/*` for content the editor
-already understands. Import only the definitions the host accepts. Keep them
-at module scope so the hook and adapter see the same objects on every render.
+Import the built-in nodes that the host accepts from `@acme/better-editor/nodes/*`.
+Define each group at module scope. The editor and the adapter need the same
+objects on each render.
 
 ## Add custom content
 
-This `definition.ts` lets a comment mention people. The handbook also permits
-a callout with editable text. Zod is the example validator. A consumer can
-use any synchronous Standard Schema V1 implementation that meets the output
-requirements below.
+Save this example as `definition.ts`. Both comments and the handbook accept
+mentions. Only the handbook accepts callouts with editable text.
+
+The example uses Zod. Other validators can implement Standard Schema V1
+if they meet the requirements below.
 
 ```ts
 import { bold } from "@acme/better-editor/nodes/formatting";
@@ -38,30 +39,41 @@ export type Block = BlockOf<typeof definition>;
 export type Operation = OperationOf<typeof definition>;
 ```
 
-- Names become serialized types. Choose stable, unique names across nodes
-  and marks. A group can omit a default. A mountable document needs exactly
-  one default inline block whose validator accepts `{}`. The built-in
-  paragraph supplies it.
-- Use `inline` for rich text, `text` for plain text, `none` for atomic bodies.
-  For a grid include `table` from `nodes/table`. Cell content must obey the
-  document's inline and mark definitions. Layout is a separate choice.
-- For custom styles use `defineMark` from `spec/mark` with `"boolean"` or
-  `"string"`. Use the built-in `link` for links. A mark changes a text range.
-  An atomic mention carries its own identity and properties.
-- Every atom needs a pure fallback returning `{ text, href? }`. It must work
-  without a DOM, network request or React view. Store the authored user ID
-  and label. Keep transient presence or avatar data in the host.
+## Choose the content rules
+
+Use a unique, stable name for each node and mark. The editor stores that
+name with the content. A group can omit a default block. An editable document
+needs exactly one default block that accepts inline content and empty properties
+(`{}`). The built-in paragraph meets both requirements.
+
+| Content kind | Use |
+| --- | --- |
+| `inline` | Rich text with the selected inline nodes and marks |
+| `text` | Plain text, such as code |
+| `none` | An atomic body, such as a mention |
+| `table` | Rows of cells with the same inline content rules as paragraphs |
+
+Import `table` from `nodes/table` for a grid. Choose the table layout separately.
+For a custom mark, use `defineMark` from `spec/mark` with `"boolean"` or `"string"`.
+Use the built-in `link` for links.
+
+Give each atom a pure fallback function that returns `{ text, href? }`.
+The function must work without React, a browser or a network request.
+For a mention, store the user ID and label. Keep the current avatar
+and presence status in the host.
 
 ## Check the boundary
 
-Validators run inside synchronous editing paths. Return deterministic values
-that can be read again after a JSON round trip. For example, return an array
-of entries instead of a Map. A promise, a sparse array or an object property
-set to `undefined` fails validation. Use strict object schemas when unknown
-properties would otherwise be silently dropped.
+A validator runs during an edit. It must return the same result for the same
+input. It must return synchronously. Its output must survive a JSON round trip.
+For example, represent a map as an array of entries. The editor rejects promises,
+sparse arrays and properties with the value `undefined`.
 
-Derive types from the composition. Widening it to a general definition
-loses the union of valid names. In a test, read a callout with
-`readBlock(definition, input)` from `spec/reader`, then read the same input
-with `comments`. The second read must fail. Also try a malformed mention
-inside a valid paragraph. Preserve the input and report the failing location.
+Use a strict schema to reject unknown properties. Derive types from the
+result of `compose`. An explicit `DocumentDefinition` annotation can erase
+the list of valid names from the inferred type.
+
+1. Read a callout with `readBlock(definition, input)` from `spec/reader`.
+2. Read the same callout with `readBlock(comments, input)`. This read must fail.
+3. Test a malformed mention inside a valid paragraph.
+4. On failure, keep the original input. Report the location of the error.

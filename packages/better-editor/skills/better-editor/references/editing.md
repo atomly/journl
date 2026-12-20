@@ -1,10 +1,10 @@
-# Mount an editor and choose the presentation
+# Mount an editor
 
-Start with a standalone editor when the host owns the commit queue. For
-shared editing, use the session's document as the source instead. Both
-examples here use [the handbook definition](definitions.md).
+Use a standalone editor when the host owns the save queue. For shared editing,
+use the document from the [collaboration session](collaboration.md).
+The examples use the [handbook definition](definitions.md).
 
-## Mount into an existing element
+## Mount a standalone editor
 
 ```ts
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
@@ -22,9 +22,10 @@ export function mount(element: HTMLElement, save: (blocks: Block[]) => void) {
 }
 ```
 
-Call the returned cleanup on unmount. Pass an existing document's validated
-blocks on open. An empty array starts fresh. Use `editable: false` for a
-reader even when no save callback exists. Editability defaults to true.
+- For a new document, pass an empty array as `initialBlocks`.
+- For an existing document, pass only blocks that meet the document definition.
+- For a read-only view, set `editable: false`. The default is `true`, even without a save callback.
+- When the host removes the view, call the cleanup function that `mount` returns.
 
 ## Render a custom atom in React
 
@@ -61,17 +62,17 @@ export function Draft({ save }: { save: (blocks: Block[]) => void }) {
 }
 ```
 
-Keep the content host mounted. React renders each portal within the host's
-context. For editable nodes, leave the text in ProseMirror's `contentDOM`.
-Add controls beside it. Subscribe to just the state a control needs through
-`useEditorSelector` from `ui/editor-root`.
+Keep `EditorContent` mounted. Each portal uses the React context of the host.
+For an editable node, leave the text in the ProseMirror `contentDOM`.
+Place controls beside the text.
 
-## Add a command
+Use `useEditorSelector` from `ui/editor-root` to subscribe to the state
+that each control needs.
 
-Pass the following items to `<SlashMenu items={items} />` from
-`ui/slash-menu` inside the root. Each action receives a transaction with
-the slash query already removed. Return the modified transaction or
-`null` to cancel. Dispatching a separate edit can leave the query behind.
+## Add a slash command
+
+Import `SlashMenu` from `ui/slash-menu`. Render `<SlashMenu items={items} />`
+inside `EditorRoot`. Include only commands that the document supports.
 
 ```ts
 import type { SlashMenuItem } from "@acme/better-editor/engine/slash-items";
@@ -85,29 +86,44 @@ export const items: SlashMenuItem[] = [
 ];
 ```
 
-For remote results, supply a source function that receives the query and
-`{ editor, signal }`. Use the signal to cancel stale requests. Keep the edit
-itself synchronous.
+The editor removes the slash query from the transaction before it calls
+`run`. Return the modified transaction to apply the edit. Return `null`
+to cancel. A separate transaction can leave the query in the document.
+
+For remote results, supply a source function that accepts the query and
+`{ editor, signal }`. Use the signal to cancel obsolete requests.
+Keep the edit synchronous.
+
+## Choose optional views
+
+- Use `blockPresentationExtensions()` from `ui/block-presentation` for block controls.
+- Use `tablePresentationExtensions()` from `ui/table-presentation` for table layout.
+- For syntax highlighting, pass the selected grammars to `createSyntaxHighlighting` from `engine/code-block`.
+  Add the returned `extension` to the editor. Use `languages` for the language picker.
 
 ## Preserve edits
 
-- Keep extensions stable. A callback or layout change can reuse the mounted
-  editor. To replace a source, definition or extension, finish pending work,
-  then change `resetKey` intentionally. This clears local history.
-- A synchronous `onCommit` exception retains the last delivered baseline.
-  `retryCommit()` delivers the latest valid changes again. Queue asynchronous
-  saves in the host and handle their failures there. Report `cause` for
-  editor failures separately from a rejected configuration change.
-- Resolve a retained menu target against the current editor state. Check
-  editability again on activation. Keep keyboard focus and selection through
-  toolbar presses. Release gestures on cancellation or remote deletion.
-- Compose controls in the host. Supply `SlashMenu` with items for the chosen
-  schema. Use `blockPresentationExtensions()` from `ui/block-presentation`
-  and `tablePresentationExtensions()` from `ui/table-presentation` for those
-  views. For syntax highlighting pass selected grammars to
-  `createSyntaxHighlighting` from `engine/code-block`. Add its `extension`
-  to the editor and use its `languages` for the code language picker.
+Keep extensions stable across renders. A callback or layout change can reuse
+the mounted editor. To replace the source, definition or extensions, finish
+pending work first. Then change `resetKey`. This clears local history.
 
-Test a failed commit followed by another edit and a retry. Switch the layout
-during typing and verify caret and undo. Remove a selected block remotely
-while its menu is open and verify the old action cannot change another block.
+If `onCommit` throws synchronously, the editor retains the last successful
+snapshot as its baseline. Call `retryCommit()` to deliver the latest valid
+changes. The host must queue asynchronous saves and handle their failures.
+
+| Signal | Meaning |
+| --- | --- |
+| `error` and `cause` | The editor could not open or process content safely. |
+| `configurationError` | The editor rejected a change to the current configuration. The original view remains available. |
+| `callbackError` | The commit callback threw an exception. |
+
+## Test recovery and focus
+
+1. Make the commit callback fail. Edit the document again. Retry the commit.
+2. Change the layout while typing. Check the caret position and undo history.
+3. Open a block menu. Remove that block from another client. Check that the menu cannot change another block.
+
+Resolve the menu target against the current state when the user activates
+the action. Check that the user can still edit the target. Preserve keyboard
+focus and selection during toolbar actions. Release the gesture if the user
+cancels it or another client removes its target.

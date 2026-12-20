@@ -1,8 +1,8 @@
 # Read, edit and export blocks
 
-Use `spec/reader` and `spec/tree` in workers, server jobs and headless tests.
-Import the host's definition. The example uses the handbook definition in
-[Definitions](definitions.md).
+Use `spec/reader` and `spec/tree` in workers, server jobs and tests without a browser.
+The example uses the [handbook definition](definitions.md). It inserts a callout
+after the first paragraph.
 
 ```ts
 import { interchange } from "@acme/better-editor/serialization/interchange";
@@ -38,35 +38,51 @@ export const html = formats.html(blocks);
 export const markdown = formats.markdown(blocks);
 ```
 
-## Choose the right operation
+## Choose the operation
 
-- `parentId: null` selects the root. `afterId: null` means first in that
-  sibling group. Otherwise the predecessor must be in the destination.
-- Use `move` to keep a block's ID and subtree. Give a copy fresh IDs at
-  every depth. Keep authored targets such as the mentioned user's ID.
-- `update` replaces body data and preserves children. `remove` removes the
-  subtree. Move surviving children before removing a parent.
-- A single block read cannot check identities across siblings. Apply the
-  whole batch before publishing its result. Duplicate IDs, cycles and
-  missing destinations must leave the original tree untouched.
+| Operation | Effect |
+| --- | --- |
+| `insert` | Adds a block at the specified position. |
+| `move` | Moves the block and its children together. Their IDs stay the same. |
+| `update` | Replaces the body of the block. Its children stay in place. |
+| `remove` | Removes the block and all its children. |
 
-For a shared document, send changes through a replica and the existing writer
-as described in [Collaboration](collaboration.md). Replacing the blocks in
-storage would bypass other writers' shared history.
+Use `parentId: null` for a block at the root. Use `afterId: null` for the first
+block in a group of siblings. Otherwise, `afterId` must identify a sibling
+at the destination.
+
+- To copy a block, give the copy and each descendant a new ID.
+- Keep the target of each atom, such as the user ID in a mention.
+- Before you remove a parent, move any children that must remain in the document.
+
+A single block read cannot detect duplicate IDs across siblings. Apply the
+entire batch before you publish the result. Duplicate IDs, cycles and missing
+destinations must leave the original tree intact.
+
+For a shared document, use the replica and writer in [Collaboration](collaboration.md).
+A direct replacement of stored blocks bypasses the shared history.
 
 ## Choose a format
 
-Keep validated blocks and, for collaboration, the shared snapshot. HTML and
-Markdown describe content for people. The example exports `@Ada` but that
-label cannot reconstruct the user ID. Check escaping and unsafe URLs with
-real user text.
+Store the blocks that pass validation. For collaboration, also store the
+shared snapshot. HTML and Markdown can lose information. For example, the
+exported label `@Ada` omits the user ID. Test how each format handles special
+characters and unsafe URLs.
 
-For a ProseMirror round trip, use `toTiptapDocument(definition, blocks)` and
-`fromTiptapDocument(definition, doc)` from `serialization/tiptap`. Use the
-same definition instance both ways. Preserve the original input on failure.
+For a ProseMirror conversion, import these functions from `serialization/tiptap`.
 
-A host paste extension should claim only data it recognizes and can insert at
-the current selection. Decline other content so the rich clipboard path can
-retain marks, nested blocks and atoms. For asynchronous work, identify the
-inserted occurrence and check it still exists before replacing it. Test a
-copy, a move and a deletion while the lookup is pending.
+1. Call `toTiptapDocument(definition, blocks)`.
+2. Pass the result to `fromTiptapDocument(definition, doc)`.
+3. Use the same definition instance for both calls.
+
+If either call fails, keep the original input.
+
+## Handle a paste
+
+Accept a paste only if the extension recognizes the content and can insert it
+at the selection. Otherwise, return control to the editor. Its clipboard handler
+can preserve marks, nested blocks and atoms.
+
+For an asynchronous lookup, record which occurrence the user inserted.
+Before you replace it, check that the original occurrence still exists.
+Test a copy, a move and a deletion while the lookup is pending.

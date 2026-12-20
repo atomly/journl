@@ -1,10 +1,17 @@
-# Keep a session and a server writer in sync
+# Synchronize a shared document
 
-Use the host's trusted definition on both sides. The examples import
-[the handbook definition](definitions.md). Keep raw updates as `Uint8Array`
-inside the library. Encode and decode at the transport boundary.
+Use the same trusted definition on the client and server. The examples use
+the [handbook definition](definitions.md). Keep updates as `Uint8Array` values
+inside BetterEditor. Encode or decode them at the transport boundary.
 
-## Open one browser session per shared source
+A replica is a local copy of the document with its shared identities.
+A snapshot captures the state of a replica. A session owns the browser
+replica and its pending writes.
+
+## Open one browser session per document
+
+Bind the transport to a document that the user can access.
+Open the session outside the React render function.
 
 ```ts
 import {
@@ -34,30 +41,53 @@ export function connect(
 }
 ```
 
-Bind the transport to an authorized document. Open it outside React render.
+### Read changes
 
-- `catchUp` returns the saved revision and missing update using the client's
-  revision and optional state vector. Start with a full snapshot for a
-  fresh client. Pass a cached saved snapshot as `initial` only for that source.
-- `subscribe` forwards connection changes and saved revisions and returns
-  cleanup. For SSE, `createSseTransport` from `collaboration/sse` can share
-  a stream across documents. Supply URL construction and message decoding.
-- `commit` sends the same write ID on retries. Preserve `base`, `update` and
-  `resumes`. Return the committed revision. Set `appliedAsSent` only for the
-  exact update applied to its base. Return `guardedRevision` on sync when
-  older edits must reconcile before advancing.
-- Classify transient failure as `retry`, permanent refusal as `blocked` and
-  an incompatible client as `reload`. Show the user when edits are pending.
-  Keep them recoverable before allowing reload.
+- For a new client, return a full snapshot from `catchUp`.
+- For an existing client, use its revision and optional state vector to identify missing changes.
+  Return the saved revision and the missing update.
+- Pass a cached snapshot as `initial` only if it belongs to the same document.
+- Return `guardedRevision` when the client must reconcile earlier edits before it advances.
 
-Pass `shared: session.document` to `useBetterEditor` once the document is
-available. Omit `definition`, `initialBlocks` and `onCommit` in this mode.
-Enable editing only when authorized and `status === "ready"`. Remote changes
-still apply to read-only views. A view unmount does not own the save queue.
-Keep the session alive while busy. If `await session.flush()` returns
-`undefined`, saving could not finish. Calling `close()` drops unsaved edits.
+### Receive events
 
-## Merge a write inside the host's transaction
+Use `subscribe` to forward connection changes and saved revisions.
+Return a function that removes the subscription.
+
+For server-sent events, `createSseTransport` from `collaboration/sse` can
+share a stream across documents. The host supplies the URL and decodes the events.
+
+### Save edits
+
+Preserve the write ID, `base`, `update` and `resumes` on every retry.
+Return the committed revision from `commit`. Set `appliedAsSent` only if the
+server applied the exact update to its original base.
+
+| Failure | Return from `classifyError` |
+| --- | --- |
+| Temporary interruption | `retry` |
+| Permanent refusal | `blocked` |
+| Incompatible client | `reload` |
+
+Show the user when edits are pending. Give the user a way to recover
+unsaved edits before a reload.
+
+### Attach and remove views
+
+1. Wait for `session.document`.
+2. Pass `shared: session.document` to `useBetterEditor`.
+3. Omit `definition`, `initialBlocks` and `onCommit`.
+4. Enable editing only if the user can write and `status === "ready"`.
+
+A read-only view still receives remote changes. Removing the view does
+not transfer ownership of the save queue. Keep the session open while
+it is busy.
+
+**Calling `close()` discards unsaved edits.** Call `await session.flush()`
+before you close the session. If the result is `undefined`, the save did
+not finish. Keep the session open for recovery.
+
+## Merge a write in a server transaction
 
 ```ts
 import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
@@ -87,21 +117,28 @@ export function merge(
 }
 ```
 
-1. Authorize, serialize access to the document, check for a prior receipt
-   and reject future revisions. A duplicate ID for the same write returns
-   the original receipt.
-2. Look up the common ancestor from trusted history when requested. Handle
-   `WriteMergeError` with reason `invalid` or `too-old` without saving. A
-   missing required base needs recovery before retry.
-3. Commit the returned state, revision, block changes and receipt atomically.
-   Compare `before` and `after` for projections. Even identical visible blocks
-   can carry new shared state. Advance the structural revision on `structural`.
-   A `repaired` write needs a read. Announce the revision only after commit.
+1. Check the writer's permission. Serialize access to this document.
+2. Check for a receipt. For a duplicate of the same write, return the original receipt.
+3. Reject a base revision greater than the saved revision.
+4. Call `mergeWrite`. Supply the common ancestor from trusted history when the function requests it.
+5. Compare `before` and `after` to update the host's derived records.
+6. If `structural` is true, advance the structural revision.
+7. Commit the shared state, revision, changed blocks and receipt together.
+8. Announce the revision only after the transaction commits.
+
+Save the shared state even when the visible blocks match. A replica can
+change without a visible edit. If `repaired` is true, the client must
+read the merged state.
+
+If `mergeWrite` throws `WriteMergeError` with reason `invalid` or `too-old`,
+do not save the write. If the required base is missing, recover the edits
+before you retry.
 
 ## Edit from a server process
 
-Create a document from blocks just once. Reopening from the same JSON creates
-different shared identities. Load the saved snapshot for every later replica.
+Create the first replica from blocks. Use the saved snapshot for each later
+replica. Rebuilding a replica from identical JSON gives it different shared
+identities.
 
 ```ts
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
@@ -117,10 +154,16 @@ export function edit(snapshot: Uint8Array, operations: Operation[]) {
 }
 ```
 
-An unchanged batch can return `undefined`. Otherwise send the update through
-the same writer with the original base revision and a stable write ID.
+An unchanged batch can return `undefined`. If the batch returns an update,
+send it through the same writer. Use the original base revision and a stable
+write ID.
 
-Test two clients from one snapshot. Type while a peer moves the block. Lose a
-receipt and retry, then reconnect. Check both clients and a reopened replica
-for the same order, IDs and text. Remote edits must not echo back or become
-local undo entries.
+## Test concurrent edits
+
+1. Open two clients from one snapshot.
+2. Type in a block on one client while the other client moves that block.
+3. Simulate a lost receipt. Retry the write. Reconnect the client.
+4. Open a new replica from saved state.
+5. Compare block order, IDs and text on all three replicas.
+
+Remote edits must not trigger another local write or become local undo entries.

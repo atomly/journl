@@ -1,9 +1,9 @@
 ---
 name: better-editor
 description: >
-  Use when integrating @acme/better-editor, defining document types and custom
-  nodes, editing or exporting blocks without a UI, mounting a standalone or
-  React editor, or synchronizing collaborative edits across clients and a server.
+  Use this skill to integrate @acme/better-editor into an application.
+  It covers custom content, headless edits, exports, browser editors, React views
+  and collaboration between clients and a server.
 metadata:
   purpose: Keep one document definition across editing, presentation, export and collaboration.
   type: core
@@ -24,9 +24,24 @@ sources:
 
 # Integrate BetterEditor
 
-Find the host's document definition first. Reuse it everywhere the document
-travels, including server jobs and temporary replicas. If the host has no
-definition yet, start with a module that both browser and server can import.
+The host is the application that uses BetterEditor. Its document definition
+lists the content that the editor accepts.
+
+1. Find the document definition in the host.
+2. If the host has no definition, create a module that the browser and server can both import.
+3. Use the same definition for editing, exports, server jobs and temporary replicas.
+
+## Prepare the host
+
+Add `@acme/better-editor` to the host's dependencies. For a package in the
+same pnpm workspace, use `workspace:*`. For an external application, select
+a release or a package archive that contains the required modules.
+
+Check the peer dependencies in the package manifest. Import each module
+by its path in the package exports. The examples use TypeScript.
+The handbook example also imports Zod.
+
+## Start with a paragraph
 
 ```ts
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
@@ -37,24 +52,32 @@ export const definition = compose(paragraph);
 export type Block = BlockOf<typeof definition>;
 ```
 
-A block owns an ID, a body and optional child blocks. A paragraph accepts
-inline content. A mark formats text. An atom moves or disappears as a unit,
-such as a mention in a sentence. An atomic block can still have child blocks.
+A **block** has a stable ID, a body and optional child blocks. A paragraph
+is a block. An **inline node** appears within a line of text. A **mark**
+formats a range of text.
 
-Read the guide for the task. The examples use a shared `definition.ts` module.
+The editor treats an **atom** as one unit. A mention is an inline atom.
+A card can be a block atom with child blocks.
+
+## Choose a guide
 
 | Task | Guide |
 | --- | --- |
-| Choose built-ins, add a block, mark or inline atom, validate properties | [Definitions](references/definitions.md) |
-| Read external data, apply a batch, copy, paste or export | [Operations and interchange](references/operations.md) |
-| Mount an editor, manage commits, compose React views and actions | [Editing and presentation](references/editing.md) |
-| Share a session, connect a transport, merge writes or edit from a server | [Collaboration](references/collaboration.md) |
+| Define blocks, marks and custom nodes | [Definitions](references/definitions.md) |
+| Read, edit or export blocks without a browser | [Operations](references/operations.md) |
+| Mount an editor, add React views or handle errors | [Editing](references/editing.md) |
+| Share edits between clients and a server | [Collaboration](references/collaboration.md) |
 
-Use the installed package's `package.json` exports for import paths. Keep
-permission checks, routing, network calls, storage and product decisions in
-the host. A renderer is optional. An unknown node type is a read failure.
-Keep the original input available for recovery and stop before overwriting it.
+## Handle missing views and unknown content
 
-Verify the changed behavior with the same definition on both sides of the
-boundary. For example, add a custom atom, paste it, save it, reopen it and
-check its target and the next character typed beside it.
+The host controls permissions, routing, network calls, storage and layout.
+A view controls how a node appears. The definition determines whether the
+editor can read the node.
+
+- If an atom has no custom view, use its text fallback.
+- If the definition does not recognize a node, stop the read.
+- Keep the original input for recovery.
+- Do not save a partial document.
+
+For each custom atom, test a copy, a paste and a save. Reopen the document.
+Check the atom's target, the number of occurrences and the position of the next character.

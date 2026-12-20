@@ -4,8 +4,10 @@ import { type Editor, Extension } from "@tiptap/core";
 import { act, startTransition, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { createCollaborativeDocument } from "../engine/collaboration";
 import type { EditorCommit } from "../engine/editor";
 import { testDocument } from "../testing/contract";
+import { handbook } from "../testing/handbook";
 import { useBetterEditor } from "./use-better-editor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -228,9 +230,6 @@ test("commit retry retains missed edits and clears the consumer error", async ()
     container.remove();
   }
 });
-
-import { createCollaborativeDocument } from "../engine/collaboration";
-import { handbook } from "../testing/handbook";
 
 test("changing the shared source requires a reset and unmount leaves ownership with the session", async () => {
   const first = createCollaborativeDocument({

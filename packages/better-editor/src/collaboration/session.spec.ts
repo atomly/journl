@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
 import { parseBlock, testDocument } from "../testing/contract";
+import { handbook } from "../testing/handbook";
 import { mergeWrite } from "./merge-write";
 import {
   openCollaborationSession,
@@ -518,8 +519,6 @@ test("steady typing in a block someone removed keeps saving past the server's re
     session.close();
   }
 });
-
-import { handbook } from "../testing/handbook";
 
 test("an independent session carries its definition through a full catch-up and write", async () => {
   const server = createCollaborativeDocument({

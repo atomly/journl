@@ -1,6 +1,21 @@
-import type { Schema } from "@tiptap/pm/model";
+import type { Node, Schema } from "@tiptap/pm/model";
+import {
+  type EditorState,
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
+import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
 import { type DocumentBlock, readBlock } from "../spec/reader";
+import {
+  editBlocks,
+  selectedBlock,
+  selectedBlocks,
+  setTextMark,
+} from "./commands";
 import { definitionOf, firstBlock } from "./compile";
+import type { IdFactory } from "./identity";
+import { restoreBlockSelection } from "./selection";
 
 function updateProps(previous: unknown, changes: Record<string, unknown>) {
   const props = {
@@ -15,23 +30,6 @@ function validate(schema: Schema, block: unknown): DocumentBlock {
   const definition = definitionOf(schema);
   return readBlock(definition, block);
 }
-
-import type { Node } from "@tiptap/pm/model";
-import {
-  type EditorState,
-  NodeSelection,
-  TextSelection,
-  type Transaction,
-} from "@tiptap/pm/state";
-import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
-import {
-  editBlocks,
-  selectedBlock,
-  selectedBlocks,
-  setTextMark,
-} from "./commands";
-import type { IdFactory } from "./identity";
-import { restoreBlockSelection } from "./selection";
 
 const textProperties = new Set([
   "textColor",

@@ -244,6 +244,7 @@ function readInline(node: Node): Exclude<InlineContent, string> {
 function readTiptapDocument(
   doc: Node,
   cache?: WeakMap<Node, DocumentBlock>,
+  provisionalId?: () => string,
 ): DocumentBlock[] {
   try {
     const definition = definitionOf(doc.type.schema);
@@ -256,7 +257,10 @@ function readTiptapDocument(
         throw new Error("Expected BetterEditor block wrapper");
       const body = required(wrapper.firstChild);
       const type = body.type.name;
-      const data: Record<string, unknown> = { id: wrapper.attrs.id, type };
+      const data: Record<string, unknown> = {
+        id: provisionalId ? provisionalId() : wrapper.attrs.id,
+        type,
+      };
       if (body.attrs.props !== null)
         data.props = structuredClone(body.attrs.props);
       if (type === "table") {
@@ -359,6 +363,26 @@ function readTiptapDocument(
     return result;
   } catch (cause) {
     throw new AdapterReadError(doc.toJSON(), cause);
+  }
+}
+
+/**
+ * Check content after ProseMirror fits an open slice. Splitting a paragraph
+ * can temporarily duplicate its ID until the identity plugin runs. Assign
+ * IDs only in this throwaway read, leaving the real document untouched.
+ */
+export function acceptsPastedContent(before: Node, after: Node): boolean {
+  // Unchanged top-level blocks are immutable and have already been checked.
+  const existing = new Set(before.content.content);
+  const changed = after.content.content.filter((block) => !existing.has(block));
+  const doc = after.copy(Fragment.fromArray(changed));
+  let next = 0;
+  try {
+    readTiptapDocument(doc, undefined, () => String(++next));
+    return true;
+  } catch (error) {
+    if (error instanceof AdapterReadError) return false;
+    throw error;
   }
 }
 

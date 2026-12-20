@@ -94,6 +94,7 @@
     "tw-animate-css": "catalog:",
     "use-debounce": "~10.1.1",
     "workflow": "5.13.0",
+    "yjs": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

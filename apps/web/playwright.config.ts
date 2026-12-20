@@ -1,9 +1,19 @@
-import { defineConfig, devices } from "@playwright/test";
+import {
+  defineConfig,
+  devices,
+  type ReporterDescription,
+} from "@playwright/test";
 
-const { BROWSER_TEST_OPENAI_API_KEY, CI } =
+const { BROWSER_TEST_OPENAI_API_KEY, BROWSER_TEST_SERVER, CI } =
   // biome-ignore lint/style/noProcessEnv: Playwright runner flags are separate from app configuration.
   process.env;
 const liveAI = Boolean(BROWSER_TEST_OPENAI_API_KEY);
+
+const reporter: ReporterDescription[] = CI
+  ? [["list"], ["json", { outputFile: "test-results/summary.json" }]]
+  : [["list"], ["html", { open: "never" }]];
+if (BROWSER_TEST_SERVER === "build")
+  reporter.push(["./src/testing/browser/yjs-reporter.ts"]);
 
 export default defineConfig({
   expect: { timeout: 15_000 },
@@ -14,9 +24,7 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-webkit", use: { ...devices["iPhone 13"] } },
   ],
-  reporter: CI
-    ? [["list"], ["json", { outputFile: "test-results/summary.json" }]]
-    : [["list"], ["html", { open: "never" }]],
+  reporter,
   testDir: "./src",
   testIgnore: liveAI ? [] : ["**/*.live.browser.spec.ts"],
   testMatch: "**/*.browser.spec.ts",

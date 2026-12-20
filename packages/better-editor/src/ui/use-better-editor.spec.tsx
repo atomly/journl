@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { type Editor, Extension } from "@tiptap/core";
 import { act, startTransition, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";

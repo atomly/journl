@@ -1,5 +1,6 @@
 import { defineBlock } from "../spec/block";
 import { blockProps } from "./properties";
+
 export const bulletListItem = defineBlock("bulletListItem", {
   content: "inline",
   optionalProps: true,

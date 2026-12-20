@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +11,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { tableContext } from "../engine/table-actions";
-// @vitest-environment jsdom
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,

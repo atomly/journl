@@ -47,6 +47,7 @@ export function tableExtensions(): Extensions {
     Node.create({
       name: "tableRow",
       content: "tableCell*",
+      // The persisted Yjs key records whether the row contains bare inline values.
       addAttributes: () => ({ legacy: { default: false, rendered: false } }),
       parseHTML: () => [{ tag: "tr", getAttrs: parseAttrs }],
       renderHTML: ({ node }) => ["tr", htmlAttrs(node.attrs), 0],

@@ -1,10 +1,8 @@
-import { testDocument } from "../testing/contract";
-
 // @vitest-environment jsdom
 
 import { AllSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { parseBlock } from "../testing/contract";
+import { parseBlock, testDocument } from "../testing/contract";
 import {
   createCollaborativeDocument,
   diffCollaborationSnapshots,

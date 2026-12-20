@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import javascript from "highlight.js/lib/languages/javascript";
 import { expect, test } from "vitest";
 import { createSyntaxHighlighting } from "../engine/code-block";
-// @vitest-environment jsdom
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,

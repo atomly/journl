@@ -1,4 +1,3 @@
-import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
@@ -9,8 +8,10 @@ import {
   beginNativeBlockDrag,
   nativeBlockDragExtension,
 } from "../engine/native-block-drag";
-
-import { testDocumentExtensions } from "../testing/extensions";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { TiptapSideMenu } from "./side-menu";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

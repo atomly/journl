@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { expect, test } from "vitest";
 import { createDocumentEditor } from "../engine/editor";
 import { testDocument } from "../testing/contract";

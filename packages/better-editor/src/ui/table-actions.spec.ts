@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
@@ -7,7 +9,6 @@ import {
   tableContext,
 } from "../engine/table-actions";
 import { fromTiptapDocument } from "../serialization/tiptap";
-// @vitest-environment jsdom
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,

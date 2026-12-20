@@ -8,10 +8,8 @@ import {
   encodeBlocks,
 } from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
-
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
-
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";

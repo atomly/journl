@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
 import { CellSelection } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
 import { fromTiptapDocument } from "../serialization/tiptap";
-// @vitest-environment jsdom
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,
@@ -18,6 +19,7 @@ import {
 import { identityExtension } from "./identity";
 import { captureLink } from "./links";
 import {
+  applyTableEdit,
   canDropTableAxis,
   canMoveTableAxis,
   minimumTableSize,
@@ -178,8 +180,7 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
   expect(minimumTableSize(referenceTable, "row")).toBe(2);
 });
 
-test("separate table actions undo independently even when performed rapidly", async () => {
-  const { applyTableEdit } = await import("./table-actions");
+test("separate table actions undo independently even when performed rapidly", () => {
   const { editor } = setup();
   try {
     const rows = resizeTableAxis(editor.state, "table", "row", 5);
@@ -367,8 +368,7 @@ test("non-drag width changes cover the column, preserve other widths and undo", 
 });
 
 for (const reason of ["read-only", "stale"] as const) {
-  test(`pending table edits do not commit when ${reason}`, async () => {
-    const { applyTableEdit } = await import("./table-actions");
+  test(`pending table edits do not commit when ${reason}`, () => {
     const { editor } = setup();
     try {
       const pending = resizeTableAxis(editor.state, "table", "row", 5);

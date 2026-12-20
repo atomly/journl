@@ -313,7 +313,7 @@ export function duplicateSelectedBlock(
 }
 
 /** The selection may contain one range per table cell. Style only text in
- * parents that support the requested mark; reference atoms stay unmarked. */
+ * parents that support the requested mark; inline atoms stay unmarked. */
 function selectedText(
   state: EditorState,
   name: string,

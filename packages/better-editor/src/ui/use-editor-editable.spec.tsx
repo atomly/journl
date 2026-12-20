@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { Toolbar } from "@base-ui/react/toolbar";
 import { Editor } from "@tiptap/core";
 import { act } from "react";

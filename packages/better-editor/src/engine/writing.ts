@@ -59,13 +59,13 @@ export function turnInto(
   if (!body) return null;
   const [source] = fromTiptapDocument(transaction.doc.type.create(null, node));
   if (!source || (!body.isTextblock && body.type.name !== type)) return null;
-  let reference = false;
+  let hasInlineAtom = false;
   body.descendants((node) => {
-    if (node.isInline && node.isAtom && !node.isText) reference = true;
+    if (node.isInline && node.isAtom && !node.isText) hasInlineAtom = true;
   });
   const destination = transaction.doc.type.schema.nodes[type];
   if (!destination) return null;
-  if (destination.spec.code && reference) return null;
+  if (destination.spec.code && hasInlineAtom) return null;
   const props = Object.fromEntries(
     Object.entries(source.props ?? {}).filter(
       ([key]) =>
@@ -134,11 +134,12 @@ export function canChangeBlockType(
     if (!state.schema.nodes[type]?.isTextblock && body.content.size)
       return false;
     if (state.schema.nodes[type]?.spec.code) {
-      let reference = false;
+      let hasInlineAtom = false;
       body.descendants((child) => {
-        if (child.isInline && child.isAtom && !child.isText) reference = true;
+        if (child.isInline && child.isAtom && !child.isText)
+          hasInlineAtom = true;
       });
-      if (reference) return false;
+      if (hasInlineAtom) return false;
     }
     try {
       validate(state.schema, {
@@ -206,7 +207,7 @@ export function setBlockProperties(
   });
 }
 
-/** Apply a color only to text; reference atoms have no domain text styles. */
+/** Apply a color only to text; inline atoms have no domain text styles. */
 export function setTextColor(
   state: EditorState,
   name: "textColor" | "backgroundColor",

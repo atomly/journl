@@ -1,7 +1,6 @@
 import { EditorState } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
-
 import { blockAt, identityPlugin } from "./identity";
 
 test("immutable block lookups stay stable and new documents use new positions", () => {

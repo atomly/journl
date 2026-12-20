@@ -1,5 +1,6 @@
 import { defineBlock } from "../spec/block";
 import { blockProps } from "./properties";
+
 export const image = defineBlock("image", {
   content: "none",
   fallback: (p) => ({

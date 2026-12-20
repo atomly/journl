@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
+
 import { redo, undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection, Transaction } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
 import { fromTiptapDocument } from "../serialization/tiptap";
 import { compose } from "../spec/compose";
-// @vitest-environment jsdom
 import {
   type DocumentBlock,
   parseBlock,

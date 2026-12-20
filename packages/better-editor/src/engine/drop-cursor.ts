@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { dropCursor } from "@tiptap/pm/dropcursor";
 
-/** Optional drag feedback, independent of reference presentation. */
+/** Optional drag feedback, independent of node presentation. */
 export const dropCursorExtension = Extension.create<{
   color: string;
   width: number;

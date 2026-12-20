@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { expect, test, vi } from "vitest";
 import { createDocumentEditor } from "../engine/editor";
 import { blockAt } from "../engine/identity";

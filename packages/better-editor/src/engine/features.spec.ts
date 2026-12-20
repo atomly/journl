@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { type AnyExtension, Extension, Mark, Node } from "@tiptap/core";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";

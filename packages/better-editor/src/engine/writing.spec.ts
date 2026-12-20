@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { clipboardText } from "../serialization/clipboard";
 import { fromTiptapDocument } from "../serialization/tiptap";
-// @vitest-environment jsdom
 import {
   type DocumentBlock,
   parseBlock,

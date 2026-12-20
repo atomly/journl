@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
+
 import { testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
-// @vitest-environment jsdom
 import { interchange } from "./interchange";
 
 const { html: documentHtml, markdown: documentMarkdown } =

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { isMacOS } from "@tiptap/core";
+import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
@@ -188,8 +190,7 @@ test("selection-only changes during a gesture do not change the captured source"
   }
 });
 
-test("selected sibling ranges move together and keep their descendants", async () => {
-  const { NodeRangeSelection } = await import("@tiptap/extension-node-range");
+test("selected sibling ranges move together and keep their descendants", () => {
   const f = fixture();
   try {
     const last = blockAt(f.editor.state.doc, "last");

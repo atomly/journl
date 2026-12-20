@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
+
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { fromTiptapDocument } from "../serialization/tiptap";
-// @vitest-environment jsdom
 import { parseBlock, testDocument } from "../testing/contract";
 import { applyAcceptedOperations } from "./commands";
 import { createDocumentEditor } from "./editor";

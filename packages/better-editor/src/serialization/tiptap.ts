@@ -54,11 +54,11 @@ function inlineNodes(
 }
 function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
   return (content?.rows ?? []).map((row) => {
-    const legacy = row.cells.every(
+    const inlineCells = row.cells.every(
       (cell) => typeof cell === "string" || Array.isArray(cell),
     );
     return required(schema.nodes.tableRow).createChecked(
-      { legacy },
+      { legacy: inlineCells },
       row.cells.map((cell) => {
         const structured = typeof cell === "object" && !Array.isArray(cell);
         return required(schema.nodes.tableCell).createChecked(
@@ -209,9 +209,7 @@ function readInline(node: Node): Exclude<InlineContent, string> {
   node.forEach((child) => {
     if (child.isInline && child.isAtom && !child.isText) {
       if (child.marks.length)
-        throw new Error(
-          "Reference marks are not supported by the document contract",
-        );
+        throw new Error("Inline atoms cannot carry text marks");
       result.push({
         props: structuredClone(child.attrs.props),
         type: child.type.name,
@@ -269,7 +267,7 @@ function readTiptapDocument(
               TableContent["rows"][number]["cells"][number],
               { type: "tableCell" }
             >[] = [];
-            const legacyCells: InlineContent[] = [];
+            const inlineCells: InlineContent[] = [];
             row.forEach((cell) => {
               // The editor library may concatenate paragraphs when merging cells.
               // BetterEditor cells own inline content, so retain paragraph boundaries as newlines.
@@ -290,12 +288,12 @@ function readTiptapDocument(
                   ? {}
                   : { props: structuredClone(props) }),
               });
-              legacyCells.push(content);
+              inlineCells.push(content);
             });
             rows.push({
               cells:
                 row.attrs.legacy && cells.every((cell) => !cell.props)
-                  ? legacyCells
+                  ? inlineCells
                   : cells,
             });
           });

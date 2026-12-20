@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import { expect, test, vi } from "vitest";
-// @vitest-environment jsdom
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,

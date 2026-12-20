@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
+
 import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { createDocumentEditor } from "../engine/editor";
-// @vitest-environment jsdom
 import { parseBlock, testDocument } from "../testing/contract";
 import { mergeWrite } from "./merge-write";
 import {

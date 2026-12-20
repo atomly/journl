@@ -1,4 +1,5 @@
 import { defineMark } from "../spec/mark";
+
 export const bold = defineMark("bold", "boolean");
 export const italic = defineMark("italic", "boolean");
 export const underline = defineMark("underline", "boolean");

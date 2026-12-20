@@ -82,12 +82,33 @@ and presence status in the host.
 
 ## Reuse a validator in a codec
 
-Read a definition’s `props` through Standard Schema. If a Zod codec needs
-the concrete built-in validators, import `blockProps` from `nodes/properties`.
-Use `plainText` for code and `tableSchemas(inlineContent)` for tables from
-`spec/content`. Pass the same inline schema you use for paragraphs. The
-result exposes `zTableCell` and `zTableContent`. Applications that only
-select built-in nodes can skip this step.
+If you only select built-in nodes, use `readBlock` directly.
+For other validators, access each definition's `props` through Standard Schema.
+
+Some apps also have a storage codec that reads and writes a different
+format. For a Zod codec, share the built-in validators with the editor.
+This example checks a plain text import before conversion to blocks.
+
+```ts
+import { blockProps } from "@acme/better-editor/nodes/properties";
+import { plainText, tableSchemas } from "@acme/better-editor/spec/content";
+import { z } from "zod/v4";
+
+const paragraphContent = z.string();
+const { zTableContent } = tableSchemas(paragraphContent);
+
+export const importedSection = z.strictObject({
+  heading: blockProps.heading,
+  paragraph: paragraphContent,
+  code: plainText.optional(),
+  table: zTableContent.optional(),
+});
+```
+
+Here a cell accepts the same text as a paragraph. For rich content,
+pass the app's full inline validator to `tableSchemas`. Use the returned
+`zTableCell` for a single formatted cell or `zTableContent` for the whole table.
+Check the resulting blocks against the document definition after conversion.
 
 ## Check the boundary
 

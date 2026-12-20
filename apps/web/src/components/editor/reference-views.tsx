@@ -1,4 +1,5 @@
 "use client";
+
 import {
   NodeViews,
   type MountedNode as ReferenceView,
@@ -8,6 +9,7 @@ import type { DocumentBlock, ReferenceProps } from "@acme/document";
 import type { ReactNode } from "react";
 import { references } from "~/documents/definition";
 import { ReferenceSurface } from "./reference-surface";
+
 export type ReferenceActionTarget = Pick<
   ReferenceView,
   "editor" | "node" | "getPos"

@@ -1,13 +1,9 @@
 import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { blockAt, type IdFactory } from "@acme/better-editor/engine/identity";
+import { required } from "@acme/better-editor/engine/required";
 import type { ReferenceProps } from "@acme/document";
 import type { EditorState } from "@tiptap/pm/state";
 import { NodeSelection } from "@tiptap/pm/state";
-
-function required<T>(value: T | null | undefined): T {
-  if (value == null) throw new Error("Missing reference conversion target");
-  return value;
-}
 
 /** A cell can contain inline forms; document embeds require owned document targets. */
 export function referenceDisplayAllowed(

@@ -1,6 +1,7 @@
 import { getMarkRange } from "@tiptap/core";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
+
 /** Capture before a toolbar or asynchronous resolver changes the selection. */
 export function captureLink(state: EditorState) {
   const { selection } = state;

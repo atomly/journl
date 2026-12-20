@@ -3,22 +3,21 @@
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import type { ReferenceClient } from "@acme/references";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { journlDocument } from "~/documents/definition";
+import { ReferenceClientContext } from "./reference-client";
+import { ReferenceViews, useReferenceViews } from "./reference-views";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 test("reference views fetch and render embedded content only through consumer composition", async () => {
-  const { ReferenceClientContext } = await import("./reference-client");
-  const { ReferenceViews, useReferenceViews } = await import(
-    "./reference-views"
-  );
   const loadEmbedContent = vi.fn(async () => ({
     blocks: [{ content: "Consumer content", id: "child", type: "paragraph" }],
     status: "ready" as const,
   }));
-  const client: import("@acme/references").ReferenceClient = {
+  const client: ReferenceClient = {
     loadEmbedContent,
     loadPreview: async () => ({
       href: "https://example.com/source",

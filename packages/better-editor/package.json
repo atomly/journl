@@ -73,6 +73,7 @@
     "./spec/tree": "./src/spec/tree.ts",
     "./spec/reader": "./src/spec/reader.ts",
     "./spec/validate": "./src/spec/validate.ts",
+    "./engine/required": "./src/engine/required.ts",
     "./engine/links": "./src/engine/links.ts"
   },
   "scripts": {

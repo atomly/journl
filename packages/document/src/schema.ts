@@ -1,5 +1,9 @@
-import { blockProps, colors } from "@acme/better-editor/nodes/properties";
-import { tableSchemas } from "@acme/better-editor/nodes/table";
+import { blockProps } from "@acme/better-editor/nodes/properties";
+import {
+  colors,
+  plainText,
+  tableSchemas,
+} from "@acme/better-editor/spec/content";
 import { z } from "zod/v4";
 
 /** Version of Journl's wire contract, not an editor or database schema version. */
@@ -14,6 +18,10 @@ export const zReferenceProps = object({
   url: z.string().max(2048),
   version: z.literal(1),
 });
+export const zEmbedProps = zReferenceProps.refine(
+  (p) => p.targetKind === "document",
+  "Only documents can be embedded",
+);
 export type ReferenceProps = z.infer<typeof zReferenceProps>;
 export const zTextStyles = object({
   bold: z.boolean().optional(),
@@ -67,21 +75,7 @@ export const zBlockData = z.discriminatedUnion("type", [
   object({
     type: z.literal("codeBlock"),
     props: blockProps.codeBlock.optional(),
-    content: z
-      .union([
-        z.string(),
-        z.array(
-          z.union([
-            z.string(),
-            object({
-              type: z.literal("text"),
-              text: z.string(),
-              styles: z.record(z.string(), z.never()).default({}),
-            }),
-          ]),
-        ),
-      ])
-      .optional(),
+    content: plainText.optional(),
   }),
   object({
     type: z.literal("table"),
@@ -120,7 +114,7 @@ export const zBlockData = z.discriminatedUnion("type", [
   }),
   object({
     type: z.literal("contentEmbed"),
-    props: zReferenceProps,
+    props: zEmbedProps,
     content: z.undefined().optional(),
   }),
 ]);

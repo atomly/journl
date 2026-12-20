@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { tableSchemas } from "../nodes/table";
+import { plainText, tableSchemas } from "./content";
 import type { BlockOf, DocumentDefinition, NodeDefinition } from "./types";
 import { validateProps } from "./validate";
 
@@ -127,18 +127,9 @@ function readBody(
       }
     return value;
   }
+  if (node.content === "text") return plainText.parse(content);
   const value = inline.parse(content);
-  if (node.content === "text") {
-    if (
-      Array.isArray(value) &&
-      value.some(
-        (item) =>
-          typeof item !== "string" &&
-          (!("styles" in item) || Object.keys(item.styles).length),
-      )
-    )
-      throw new TypeError("Expected plain text");
-  } else checkInline(definition, value, location);
+  checkInline(definition, value, location);
   return value;
 }
 

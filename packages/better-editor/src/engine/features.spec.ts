@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyExtension } from "@tiptap/core";
+import { type AnyExtension, Extension, Mark, Node } from "@tiptap/core";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
 import { table as tableNode } from "../nodes/table";
@@ -8,6 +8,7 @@ import { compose } from "../spec/compose";
 import { custom, testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { tablePresentationExtensions } from "../ui/table-presentation";
+import { createCollaborativeDocument } from "./collaboration";
 import { createDocumentEditor } from "./editor";
 
 const table = {
@@ -153,4 +154,61 @@ test("presentation cannot silently add an unselected table", () => {
   expect(() => create(tablePresentationExtensions())).toThrow(
     "outside the document definition",
   );
+});
+
+test.each([
+  Node.create({ atom: true, group: "inline", inline: true, name: "foreign" }),
+  Mark.create({ name: "foreign" }),
+])("reject a nested $type before binding a shared document", (extra) => {
+  const definition = compose(paragraph);
+  const shared = createCollaborativeDocument({
+    blocks: [{ content: "Keep this", id: "a", type: "paragraph" }],
+    definition,
+  });
+  const before = shared.snapshot();
+  const onEdit = vi.fn();
+  shared.subscribeLocal(onEdit);
+  const element = document.createElement("div");
+  const bundle = Extension.create({
+    addExtensions: () => [extra],
+    name: "bundle",
+  });
+  try {
+    expect(() =>
+      createDocumentEditor({
+        definition,
+        element,
+        extensions: [bundle, shared.extension],
+        initialBlocks: [],
+      }).destroy(),
+    ).toThrow("outside the document definition");
+    expect(element.childElementCount).toBe(0);
+    expect(shared.snapshot()).toEqual(before);
+    expect(onEdit).not.toHaveBeenCalled();
+  } finally {
+    shared.destroy();
+  }
+});
+
+test("a presentation extension cannot change the body or its stored attributes", () => {
+  const replacement = Node.create({
+    addAttributes: () => ({ props: { default: null } }),
+    content: "text*",
+    group: "betterEditorBody",
+    name: "paragraph",
+    renderHTML: () => ["p", 0],
+  });
+  const attributes = Extension.create({
+    addGlobalAttributes: () => [
+      {
+        attributes: { extra: { default: null } },
+        types: ["paragraph"],
+      },
+    ],
+    name: "attributes",
+  });
+  for (const extension of [replacement, attributes])
+    expect(() => create([extension]).destroy()).toThrow(
+      "outside the document definition",
+    );
 });

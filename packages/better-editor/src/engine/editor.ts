@@ -1,4 +1,5 @@
 import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
+import type { AttributeSpec, Schema } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import {
@@ -40,6 +41,65 @@ export type DocumentEditorOptions = {
   slashItems?: readonly SlashMenuItem[];
   openLink?: (href: string) => void;
 };
+
+/**
+ * Check the final Tiptap schema before ProseMirror binds to a shared document.
+ * Nested extensions and global attributes can change what the editor writes,
+ * even when every top-level extension looks like a presentation plugin.
+ */
+function checkMountedSchema(expected: Schema, mounted: Schema) {
+  function reject(name: string): never {
+    throw new TypeError(`Extension outside the document definition: ${name}`);
+  }
+  if (
+    mounted.topNodeType.name !== expected.topNodeType.name ||
+    mounted.topNodeType.spec.betterEditorDefinition !==
+      expected.topNodeType.spec.betterEditorDefinition
+  )
+    reject(mounted.topNodeType.name);
+
+  // Keep the content rules and mark order. Views, renderers and event
+  // handlers can differ from the schema used by the headless reader.
+  for (const kind of ["nodes", "marks"] as const) {
+    const original = Object.values(expected[kind]);
+    const actual = Object.values(mounted[kind]);
+    if (original.length !== actual.length)
+      reject(actual.find((type) => !expected[kind][type.name])?.name ?? kind);
+    for (const [index, type] of actual.entries()) {
+      const source = original[index];
+      if (!source || source.name !== type.name) reject(type.name);
+      const expectedSpec = source.spec;
+      const actualSpec = type.spec;
+      for (const key of [
+        "content",
+        "marks",
+        "group",
+        "inline",
+        "atom",
+        "code",
+        "tableRole",
+        "excludes",
+      ])
+        if (expectedSpec[key] !== actualSpec[key]) reject(type.name);
+      const attrs: Record<string, AttributeSpec> = expectedSpec.attrs ?? {};
+      if (
+        Object.keys(attrs).length !== Object.keys(actualSpec.attrs ?? {}).length
+      )
+        reject(type.name);
+      for (const [name, attribute] of Object.entries(attrs)) {
+        const other = actualSpec.attrs?.[name];
+        if (
+          !other ||
+          Object.hasOwn(attribute, "default") !==
+            Object.hasOwn(other, "default") ||
+          !Object.is(attribute.default, other.default) ||
+          attribute.validate !== other.validate
+        )
+          reject(`${type.name}.${name}`);
+      }
+    }
+  }
+}
 
 const commitRetries = new WeakMap<Editor, () => boolean>();
 /** Retries the latest valid snapshot after a synchronous consumer callback failure. */
@@ -128,9 +188,9 @@ export function mountDocumentEditor({
   };
   // A presentation extension can decorate a selected node, but must not add
   // content that the shared and headless readers would reject.
-  const selected = new Map(
-    compileExtensions(definition).map((item) => [item.name, item]),
-  );
+  const base = compileExtensions(definition);
+  const schema = getSchema(base);
+  const selected = new Map(base.map((item) => [item.name, item]));
   for (const extension of extensions) {
     const original = selected.get(extension.name);
     if (
@@ -149,9 +209,7 @@ export function mountDocumentEditor({
   const editor = new Editor({
     ...(collaborative
       ? {}
-      : {
-          content: encodeBlocks(blocks, getSchema(schemaExtensions)).toJSON(),
-        }),
+      : { content: encodeBlocks(blocks, schema).toJSON() }),
     editable,
     editorProps: {
       attributes,
@@ -210,6 +268,7 @@ export function mountDocumentEditor({
       nativeBlockDragExtension,
       listNumberingExtension,
     ],
+    onBeforeCreate: ({ editor }) => checkMountedSchema(schema, editor.schema),
     onUpdate: ({ editor: updated, transaction, appendedTransactions }) => {
       if (collaborative) return;
       // Tiptap also emits update for option-only changes such as setEditable.

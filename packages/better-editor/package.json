@@ -98,10 +98,8 @@
     "@dnd-kit/core": "catalog:",
     "@floating-ui/react": "catalog:",
     "@standard-schema/spec": "1.1.0",
-    "@tiptap/core": "catalog:",
     "@tiptap/extension-collaboration": "3.31.4",
     "@tiptap/extension-node-range": "3.31.4",
-    "@tiptap/pm": "catalog:",
     "@tiptap/react": "3.31.4",
     "@tiptap/y-tiptap": "3.3.1",
     "cn": "catalog:",
@@ -113,18 +111,22 @@
     "prosemirror-model": "1.25.12",
     "prosemirror-state": "1.4.4",
     "prosemirror-view": "1.42.6",
-    "y-protocols": "1.0.7",
-    "yjs": "catalog:",
-    "zod": "catalog:"
+    "y-protocols": "1.0.7"
   },
   "peerDependencies": {
+    "@tiptap/core": "catalog:",
+    "@tiptap/pm": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "yjs": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",
+    "@tiptap/core": "catalog:",
+    "@tiptap/pm": "catalog:",
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -133,7 +135,9 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yjs": "catalog:",
+    "zod": "catalog:"
   },
   "keywords": [
     "tanstack-intent"

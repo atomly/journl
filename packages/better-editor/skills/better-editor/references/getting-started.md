@@ -7,11 +7,30 @@ Choose the smallest set of editor modules that supports the task.
 
 1. Check which package manager and dependency source the app uses.
 2. Add `@acme/better-editor` to the application that imports it.
-3. Check the installed package's peer dependencies against the app's versions.
+3. Install compatible versions of the [peer dependencies](#check-the-peer-dependencies).
 4. Import each feature by its public path, such as `@acme/better-editor/nodes/heading`.
 
 Use the app's usual install command for its registry, local package or archive.
 If the installed exports point to TypeScript or JSX, include those files in the app's compilation step.
+
+## Check the peer dependencies
+
+A peer dependency is a library that the app shares with BetterEditor.
+Use the version ranges in the installed package's `peerDependencies`.
+Check these requirements even if the app uses only part of the editor.
+
+| Peers | Why they matter |
+| --- | --- |
+| `@tiptap/core`, `@tiptap/pm` | The editor and custom extensions exchange transactions and selections. Use the versions that the installed extensions support. |
+| `yjs` | The collaboration engine and its bindings must share one Yjs instance in each runtime. |
+| `zod` | Built-in validators and storage helpers use Zod. Custom nodes can still use any compatible Standard Schema validator. |
+| `react`, `react-dom` | The React controls share the app's rendering runtime. The corresponding type packages are optional peers. |
+
+If Yjs reports a duplicate import, check the installed versions first.
+Then check whether the build loads the same version more than once in one process.
+For example, server rendering and request handlers can each bundle a copy.
+
+## Choose the integration
 
 | If the app needs to… | Start with… | What the app supplies |
 | --- | --- | --- |

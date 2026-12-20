@@ -10,8 +10,6 @@ Save this component as `note-tools.tsx`. The Indent command moves a block
 under its previous sibling. The first sibling has no such destination.
 
 ```tsx
-"use client";
-
 import type { EditorCommand } from "@acme/better-editor/engine/actions";
 import {
   canIndentBlock,

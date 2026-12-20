@@ -31,9 +31,10 @@ sources:
 The host is the application that uses BetterEditor. Its document definition
 lists the content that the editor accepts.
 
-1. Find the document definition in the host.
-2. If the host has no definition, create a module that the browser and server can both import.
-3. Use the same definition for editing, exports, server jobs and temporary replicas.
+1. Identify the host's UI framework, document format and save path.
+2. Find the document definition in the host.
+3. If the host has no definition, create a module that the browser and server can both import.
+4. Use the same definition for editing, exports, server jobs and temporary replicas.
 
 ## Choose a starting point
 
@@ -51,9 +52,10 @@ definition with the host's definition when integrating an existing app.
 
 ## Prepare the host
 
-Check the [setup steps](references/getting-started.md#set-up-the-app).
-The package exports individual modules. Browser and server code can share
-a definition without importing a React component. The handbook also uses Zod.
+Follow the [setup steps](references/getting-started.md#set-up-the-app) for the host's environment.
+Use the host's package manager, build tools and storage client.
+The examples use TypeScript. The handbook uses Zod for custom properties.
+Other validators can implement the same Standard Schema interface.
 
 When Intent loads only this page, use
 `intent load @acme/better-editor#better-editor --path` to locate the file.

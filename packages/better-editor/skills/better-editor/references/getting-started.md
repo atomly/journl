@@ -1,30 +1,44 @@
 # Open, edit and save a note
 
-Start here for a React app with one writer per note. The app loads a JSON
-array, checks it, and gives the editor a starting point. The user decides
-when to save. The app keeps new edits available while a save runs.
-
-For simultaneous writers, use [a shared session](collaboration.md).
-For a browser without React, use [the DOM example](editing.md).
-For a server job, go straight to [operations](operations.md).
+Start with the app's existing document type, storage API and UI framework.
+Choose the smallest set of editor modules that supports the task.
 
 ## Set up the app
 
-1. Add `"@acme/better-editor": "workspace:*"` to the app's dependencies in this workspace.
-2. Run `mise exec -- pnpm install` from the workspace root.
-3. Check that the app supplies the React and React DOM versions in the package's peer dependencies.
-4. Configure the app's build to compile TypeScript and JSX from the package.
-5. Import each module by its public path, such as `@acme/better-editor/nodes/heading`.
+1. Check which package manager and dependency source the app uses.
+2. Add `@acme/better-editor` to the application that imports it.
+3. Check the installed package's peer dependencies against the app's versions.
+4. Import each feature by its public path, such as `@acme/better-editor/nodes/heading`.
 
-For an external app, use a distribution that includes or resolves the
-workspace dependencies, including `@acme/ui`. Check the archive before
-installation. This source checkout uses workspace and catalog references.
-A copy of the editor directory alone lacks those dependencies.
+Use the app's usual install command for its registry, local package or archive.
+If the installed exports point to TypeScript or JSX, include those files in the app's compilation step.
 
-The React component `EditorContent` imports the editor stylesheet.
-For a DOM mount, import `@acme/better-editor/ui/editor.css` in the browser entry.
-If you use Tailwind utilities, include the package source in the files
-that Tailwind scans. Set the theme tokens in the host stylesheet.
+| If the app needs to… | Start with… | What the app supplies |
+| --- | --- | --- |
+| Read, edit or export data in a server process or worker | [Operations](operations.md) | Input data, a definition and a destination for the result |
+| Mount an editor with its own UI framework | [DOM editor](editing.md#mount-a-standalone-editor) | A DOM element, a commit handler and cleanup when the view closes |
+| Render React controls | [The note example below](#mount-the-editor-and-save-one-version-at-a-time) | React, React DOM, view state and a save function |
+| Share edits between users | [Collaboration](collaboration.md) | Access checks, transport and durable storage |
+
+For browser views, create the editor after the DOM element mounts.
+With React Server Components, put interactive editor code on the client side.
+Keep the document definition in a module that both environments can import.
+
+`EditorContent` imports the editor stylesheet. For a DOM mount, import
+`@acme/better-editor/ui/editor.css` in the browser entry. If the app generates
+utility styles by scanning source files, include the editor components in that scan.
+Server jobs that only process data need no stylesheet or browser APIs.
+
+## Follow the note example
+
+The rest of this guide uses React and one writer per note. The app loads
+a JSON array, checks it and gives the editor a starting point. The user
+decides when to save. The app keeps new edits available while a save runs.
+
+Adapt the example to the app's data model. If the app already stores blocks,
+use its definition when you read and save them. If it stores a different
+format, convert it at the storage boundary. Test a round trip before replacing
+existing data.
 
 ## Define and read the saved data
 
@@ -64,8 +78,6 @@ that resolves after storage succeeds. Each commit replaces the pending
 snapshot. On success, clear only the snapshot that the server accepted.
 
 ```tsx
-"use client";
-
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
@@ -124,6 +136,13 @@ If you send operations instead, keep all batches in order until the server
 accepts each one.
 
 ## Connect storage
+
+Use the app's existing storage client for reads and writes. The editor
+only needs the initial blocks, the current permission and the save callback.
+A local database or an application service can supply those values.
+
+The following example uses HTTP. The URL and request methods belong to this
+example. Substitute the app's endpoints and authentication method.
 
 Save this browser example as `open-note.tsx`. Call `openNote` from a client
 event handler. Render the returned element in the app. Catch read errors

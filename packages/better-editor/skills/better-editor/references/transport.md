@@ -140,8 +140,6 @@ views. Send `onStatus` and `onBusy` to the app's state store. Pass the current
 values to the view. Mount the view after the initial read.
 
 ```tsx
-"use client";
-
 import type { SessionStatus } from "@acme/better-editor/collaboration/session";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";

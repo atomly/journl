@@ -1,5 +1,6 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
+/** Preserve the unmodified input and validation issues for recovery. */
 export class ContentError extends Error {
   constructor(
     readonly location: string,
@@ -11,7 +12,14 @@ export class ContentError extends Error {
   }
 }
 
-// Reject values JSON would coerce, omit or flatten, including sparse arrays.
+/**
+ * Reject values JSON would change or silently omit when saving or copying.
+ * Track only the current path so shared objects are allowed but cycles fail.
+ *
+ * @example
+ * checkJson({ labels: ["one", "two"] });
+ * checkJson({ labels: new Map([["one", 1]]) }); // Throws because a Map becomes {}.
+ */
 function checkJson(value: unknown, ancestors = new Set<object>()): void {
   if (
     value === null ||
@@ -50,6 +58,16 @@ function checkJson(value: unknown, ancestors = new Set<object>()): void {
   ancestors.delete(value);
 }
 
+/**
+ * Validate a copy before editing. Defaults and transforms must finish within
+ * the transaction and produce values that survive a JSON round trip.
+ *
+ * @throws {ContentError} If the schema rejects input or its output loses data.
+ * @throws {TypeError} If the validator is asynchronous.
+ * @example
+ * const props = z.strictObject({ tone: z.string().default("note") });
+ * validateProps(props, {}, "callout"); // { tone: "note" }
+ */
 export function validateProps<T>(
   schema: StandardSchemaV1<unknown, T>,
   input: unknown,

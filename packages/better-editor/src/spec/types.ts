@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+
 export type ContentKind = "inline" | "text" | "none" | "table";
 export type Fallback = { text: string; href?: string };
 export type NodeDefinition = {

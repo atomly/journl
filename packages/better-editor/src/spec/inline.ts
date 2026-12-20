@@ -1,12 +1,14 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { DefinitionName } from "./compose";
 import type { Fallback } from "./types";
 import { validateProps } from "./validate";
 
+/** Define an indivisible inline node and its text or link fallback. */
 export function defineInline<
   const Name extends string,
   S extends StandardSchemaV1,
 >(
-  name: Name,
+  name: DefinitionName<Name>,
   options: {
     props: S;
     content: "none";

@@ -1,7 +1,7 @@
 import type { DocumentDefinition } from "./types";
 import { validateProps } from "./validate";
 
-const reserved = new Set([
+const reservedNames = [
   "doc",
   "text",
   "betterEditorBlock",
@@ -14,9 +14,26 @@ const reserved = new Set([
   "constructor",
   "prototype",
   "__proto__",
-]);
-/** Groups can be spread into a larger definition without losing their literal names. */
-export function compose<const D extends DocumentDefinition>(...definitions: D) {
+] as const;
+const reserved = new Set<string>(reservedNames);
+
+/** Exclude editor-owned literals. A dynamic string still needs a runtime check. */
+export type DefinitionName<Name extends string> = Exclude<
+  Name,
+  (typeof reservedNames)[number]
+>;
+
+/**
+ * Combine groups without widening literal names or losing their property types.
+ * Check dynamic names and collisions across groups before mounting an editor.
+ *
+ * @example
+ * const comments = compose(paragraph, mention);
+ * const handbook = compose(...comments, callout);
+ */
+export function compose<const D extends DocumentDefinition>(
+  ...definitions: D & { [I in keyof D]: { name: DefinitionName<D[I]["name"]> } }
+): Readonly<D> {
   const names = new Set<string>();
   for (const item of definitions) {
     if (
@@ -35,6 +52,7 @@ export function compose<const D extends DocumentDefinition>(...definitions: D) {
   return Object.freeze(definitions);
 }
 
+/** Find the one inline block that can accept a first keystroke with empty props. */
 export function defaultBlock(definition: DocumentDefinition) {
   const defaults = definition.filter(
     (node) => node.kind === "block" && node.default,

@@ -134,8 +134,12 @@
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
+  "keywords": [
+    "tanstack-intent"
+  ],
   "files": [
     "src",
+    "skills",
     "README.md",
     "LICENSE"
   ],

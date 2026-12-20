@@ -2,6 +2,7 @@
 
 import { editingExtension } from "@acme/better-editor/engine/commands";
 import { compileExtensions } from "@acme/better-editor/engine/compile";
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { identityExtension } from "@acme/better-editor/engine/identity";
 import {
   fromTiptapDocument,
@@ -13,6 +14,7 @@ import { expect, test, vi } from "vitest";
 import { journlDocument } from "~/documents/definition";
 import type { ReferenceResolver } from "./reference-insertion";
 import { insertTiptapReference } from "./reference-insertion";
+import { referencePaste } from "./reference-paste";
 
 const url = "https://example.invalid/source";
 type Result = Awaited<ReturnType<ReferenceResolver>>;
@@ -154,9 +156,6 @@ test.each(["success", "interruption"])(
     }
   },
 );
-
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
-import { referencePaste } from "./reference-paste";
 
 test("Journl handles a plain URL before generic rich copy", () => {
   const resolveUrl = vi.fn(async () => ({ items: [] }));
@@ -307,7 +306,7 @@ test("a lookup cannot follow a copy into the same paragraph after the original i
   }
 });
 
-test("rich copies preserve inline targets in both directions across the schema change", () => {
+test("rich copies preserve the named inline atom and its complete target", () => {
   const editor = createDocumentEditor({
     definition: journlDocument,
     element: document.createElement("div"),
@@ -327,7 +326,7 @@ test("rich copies preserve inline targets in both directions across the schema c
       version: 1,
     };
     const span = document.createElement("span");
-    span.setAttribute("data-better-editor-reference", "");
+    span.setAttribute("data-better-editor-inline", "contentReference");
     span.setAttribute("data-better-editor-attrs", JSON.stringify({ props }));
     span.textContent = "Alias";
     editor.commands.setTextSelection(3);
@@ -339,7 +338,9 @@ test("rich copies preserve inline targets in both directions across the schema c
     const { dom } = editor.view.serializeForClipboard(
       editor.state.doc.slice(3, 4),
     );
-    const copy = dom.querySelector("span[data-better-editor-reference]");
+    const copy = dom.querySelector(
+      'span[data-better-editor-inline="contentReference"]',
+    );
     expect(copy?.getAttribute("data-better-editor-attrs")).toBe(
       JSON.stringify({ props }),
     );

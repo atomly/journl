@@ -2,7 +2,7 @@ import { createEditorId } from "@acme/better-editor/engine/id";
 import { dropCopy } from "@acme/better-editor/engine/identity";
 import { getPlainUrlForAutomaticReference } from "@acme/references";
 import { Extension } from "@tiptap/core";
-import { DOMSerializer, Fragment, type Node, Slice } from "@tiptap/pm/model";
+import { Fragment, type Node, Slice } from "@tiptap/pm/model";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import {
   insertTiptapReference,
@@ -54,31 +54,9 @@ export function referencePaste(
 ) {
   return Extension.create({
     addProseMirrorPlugins() {
-      // Keep clipboard exchange with tabs using the original inline marker.
-      // Neither attribute is part of the stored document or shared state.
-      const serializer = DOMSerializer.fromSchema(this.editor.schema);
-      const clipboardSerializer = new DOMSerializer(
-        {
-          ...serializer.nodes,
-          contentReference(node) {
-            const props = node.attrs.props;
-            return [
-              "span",
-              {
-                "data-better-editor-attrs": JSON.stringify(node.attrs),
-                "data-better-editor-inline": "contentReference",
-                "data-better-editor-reference": "",
-              },
-              props.label || props.url || "Reference",
-            ];
-          },
-        },
-        serializer.marks,
-      );
       return [
         new Plugin({
           props: {
-            clipboardSerializer,
             handleDrop: (view, event, slice, moved) => {
               if (moved || !view.editable) return false;
               // Only the final drop event knows the current copy modifier.
@@ -140,19 +118,6 @@ export function referencePaste(
             },
             transformPasted(slice, view) {
               return view.dragging ? slice : detachSlice(slice);
-            },
-            transformPastedHTML(html) {
-              if (!html.includes("data-better-editor-reference")) return html;
-              const template = document.createElement("template");
-              template.innerHTML = html;
-              for (const span of template.content.querySelectorAll(
-                "span[data-better-editor-reference][data-better-editor-attrs]",
-              ))
-                span.setAttribute(
-                  "data-better-editor-inline",
-                  "contentReference",
-                );
-              return template.innerHTML;
             },
           },
         }),

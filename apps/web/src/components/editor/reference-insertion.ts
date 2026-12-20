@@ -3,6 +3,7 @@ import { createEditorId } from "@acme/better-editor/engine/id";
 import { convertReference } from "@acme/better-editor/engine/references";
 import type { ReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
+import type { Node } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
@@ -115,7 +116,7 @@ export function insertTiptapReference(
   function pending() {
     const matches: {
       pos: number;
-      node: import("@tiptap/pm/model").Node;
+      node: Node;
       owner: string;
     }[] = [];
     view.state.doc.descendants((node, pos) => {

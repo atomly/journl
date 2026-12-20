@@ -124,6 +124,11 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
     return true;
   });
   for (const item of selected.values()) {
+    if (
+      item.name === "table" &&
+      (item.kind !== "block" || item.content !== "table")
+    )
+      throw new TypeError("The table name requires the table schema");
     if (item.kind === "mark") extensions.push(customMark(item));
     else if (item.content === "table") {
       if (item.name !== "table")

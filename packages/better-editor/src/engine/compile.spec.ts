@@ -17,3 +17,11 @@ test("each schema carries its own definition and excludes unselected content", (
     compileSchema(compose(comments[0], defineMark("bold", "string"))),
   ).toThrow(/Incompatible/);
 });
+
+test("the table serializer cannot receive a custom text block named table", () => {
+  expect(() =>
+    compileSchema(
+      compose(...comments, { ...comments[0], default: false, name: "table" }),
+    ),
+  ).toThrow(/table schema/);
+});

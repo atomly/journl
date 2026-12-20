@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
+import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
@@ -41,17 +42,13 @@ vi.mock("@acme/db/client", () => ({
     return mocks.database.db;
   },
   async listenForNotifications(
-    ...args: Parameters<
-      typeof import("@acme/db/client")["listenForNotifications"]
-    >
+    ...args: Parameters<typeof DatabaseClient.listenForNotifications>
   ) {
     vi.stubEnv("POSTGRES_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_LISTEN_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_SSL_MODE", "disable");
     const client =
-      await vi.importActual<typeof import("@acme/db/client")>(
-        "@acme/db/client",
-      );
+      await vi.importActual<typeof DatabaseClient>("@acme/db/client");
     return client.listenForNotifications(...args);
   },
 }));

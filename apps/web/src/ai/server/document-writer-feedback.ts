@@ -1,3 +1,4 @@
+import { MAX_BLOCK_DEPTH } from "@acme/better-editor/spec/reader";
 import { DocumentOperationError } from "@acme/document";
 import { z } from "zod/v4";
 
@@ -69,7 +70,7 @@ export function documentWriterFeedback(error: unknown): string | undefined {
     ],
     [
       "Nesting exceeds document limit",
-      "Reduce nesting; the document nesting limit is 128.",
+      `Reduce nesting to at most ${MAX_BLOCK_DEPTH} levels.`,
     ],
   ]);
   // These fixed rules contain no model-generated values.

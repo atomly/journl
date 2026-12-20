@@ -28,29 +28,21 @@ test("formatting on one side and typing on the other both apply", () => {
   ]);
 });
 
-test("links and references stay whole", () => {
-  const reference = {
-    props: {
-      blockId: "",
-      documentId: "d",
-      label: "Note",
-      resolutionToken: "",
-      targetKind: "document",
-      url: "/pages/d",
-      version: 1,
-    },
+test("links and citations stay whole", () => {
+  const citation = {
+    props: { label: "Note", page: 12, source: "book" },
     type: "citation",
   } as const;
   const base: InlineContent = [
     { content: [text("site")], href: "https://example.invalid", type: "link" },
-    reference,
+    citation,
   ];
   const saved: InlineContent = [text("See "), ...base];
   const incoming: InlineContent = [...base, text(" here")];
   expect(mergeInline(base, saved, incoming)).toEqual([
     text("See "),
     { content: [text("site")], href: "https://example.invalid", type: "link" },
-    reference,
+    citation,
     text(" here"),
   ]);
 });

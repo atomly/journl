@@ -17,17 +17,9 @@ const table = {
   id: "table",
   type: "table" as const,
 };
-const reference = {
-  id: "reference",
-  props: {
-    blockId: "",
-    documentId: "source",
-    label: "Source",
-    resolutionToken: "",
-    targetKind: "document" as const,
-    url: "https://example.com",
-    version: 1 as const,
-  },
+const bookmark = {
+  id: "bookmark",
+  props: { label: "Source", page: 12, source: "book" },
   type: "bookmark" as const,
 };
 const create = (
@@ -41,7 +33,7 @@ const create = (
     initialBlocks,
   });
 
-test("plain editors do not install table or reference schemas", () => {
+test("plain editors do not install table or bookmark schemas", () => {
   const editor = create([]);
   try {
     expect(editor.schema.nodes.paragraph).toBeDefined();
@@ -59,34 +51,34 @@ test("plain editors do not install table or reference schemas", () => {
   }
 });
 
-test("table and reference features can be installed independently", () => {
+test("table and bookmark features can be installed independently", () => {
   const tables = createDocumentEditor({
     definition: compose(paragraph, tableNode),
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [table],
   });
-  const references = createDocumentEditor({
+  const bookmarks = createDocumentEditor({
     definition: compose(paragraph, ...custom),
     element: document.createElement("div"),
     extensions: [],
-    initialBlocks: [reference],
+    initialBlocks: [bookmark],
   });
   try {
     expect(tables.schema.nodes.citation).toBeUndefined();
-    expect(references.schema.nodes.table).toBeUndefined();
+    expect(bookmarks.schema.nodes.table).toBeUndefined();
     expect(decodeBlocks(tables.state.doc)).toEqual(
       decodeBlocks(toTiptapDocument([table])),
     );
-    expect(decodeBlocks(references.state.doc)[0]).toMatchObject(reference);
+    expect(decodeBlocks(bookmarks.state.doc)[0]).toMatchObject(bookmark);
   } finally {
     tables.destroy();
-    references.destroy();
+    bookmarks.destroy();
   }
 });
 
 test("omitting a feature fails with preserved content instead of silently removing its nodes", () => {
-  for (const block of [table, reference]) {
+  for (const block of [table, bookmark]) {
     let failure: unknown;
     try {
       createDocumentEditor({

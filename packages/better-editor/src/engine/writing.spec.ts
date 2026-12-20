@@ -180,22 +180,14 @@ test("code tabs and table keys never split or nest their containing block", () =
   }
 });
 
-test("block changes, colors, and moves preserve descendants and reference targets", () => {
-  const reference = {
-    blockId: "target",
-    documentId: "doc",
-    label: "Reference",
-    resolutionToken: "",
-    targetKind: "document",
-    url: "/pages/doc",
-    version: 1,
-  };
+test("block changes, colors, and moves preserve descendants and citation targets", () => {
+  const citation = { label: "Citation", page: 12, source: "book" };
   const { editor, blocks } = setup([
     parseBlock({
       children: [{ content: "Keep child", id: "child", type: "paragraph" }],
       content: [
         { styles: { bold: true }, text: "Writing", type: "text" },
-        { props: reference, type: "citation" },
+        { props: citation, type: "citation" },
       ],
       id: "a",
       props: { backgroundColor: "yellow" },
@@ -226,7 +218,7 @@ test("block changes, colors, and moves preserve descendants and reference target
       children: [{ id: "child" }],
       content: [
         { styles: { bold: true, textColor: "purple" } },
-        { props: reference, type: "citation" },
+        { props: citation, type: "citation" },
       ],
       id: "a",
       props: { backgroundColor: "yellow", level: 6, textAlignment: "justify" },

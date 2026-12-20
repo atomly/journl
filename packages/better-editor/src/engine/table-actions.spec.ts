@@ -121,7 +121,7 @@ test("extension rails batch edits for undo and cannot trim authored content", ()
   }
 });
 
-test("spans disable unsafe axis dragging and empty-rail trimming protects reference atoms", () => {
+test("spans disable unsafe axis dragging and empty-rail trimming protects citation atoms", () => {
   const document = [
     parseBlock({
       content: {
@@ -146,7 +146,7 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
   expect(canMoveTableAxis(table, "row", 0)).toBe(false);
   expect(canMoveTableAxis(table, "row", 1)).toBe(false);
   expect(minimumTableSize(table, "row")).toBe(2);
-  const referenceTable = toTiptapDocument([
+  const citationTable = toTiptapDocument([
     parseBlock({
       content: {
         rows: [
@@ -155,15 +155,7 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
             cells: [
               [
                 {
-                  props: {
-                    blockId: "",
-                    documentId: "source",
-                    label: "",
-                    resolutionToken: "",
-                    targetKind: "document",
-                    url: "/pages/source",
-                    version: 1,
-                  },
+                  props: { label: "", page: 12, source: "book" },
                   type: "citation",
                 },
               ],
@@ -176,8 +168,8 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
       type: "table",
     }),
   ]).firstChild?.firstChild;
-  if (!referenceTable) throw new Error("Missing reference table");
-  expect(minimumTableSize(referenceTable, "row")).toBe(2);
+  if (!citationTable) throw new Error("Missing citation table");
+  expect(minimumTableSize(citationTable, "row")).toBe(2);
 });
 
 test("separate table actions undo independently even when performed rapidly", () => {

@@ -239,24 +239,13 @@ function inOrder(text: string, word: string) {
 }
 
 test("two replacements never assemble a card target from different edits", () => {
-  const card = (documentId: string, blockId: string) =>
+  const card = (source: string, page: number) =>
     parseBlock({
       id: "card",
-      props: {
-        blockId,
-        documentId,
-        label: "Target",
-        targetKind: "document",
-        url: `/pages/${documentId}`,
-        version: 1,
-      },
+      props: { label: "Target", page, source },
       type: "bookmark",
     });
-  const incoming = card("third", "");
-  const result = merge(
-    [card("first", "")],
-    [card("second", "old-block")],
-    [incoming],
-  );
+  const incoming = card("third", 1);
+  const result = merge([card("first", 1)], [card("second", 2)], [incoming]);
   expect(result.blocks[0]?.props).toEqual(incoming.props);
 });

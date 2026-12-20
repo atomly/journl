@@ -33,7 +33,11 @@ import type { BlockOf, OperationOf } from "../spec/types";
 const atom = {
   content: "none" as const,
   fallback: ({ label }: { label: string }) => ({ text: label }),
-  props: z.object({ label: z.string() }).catchall(z.unknown()),
+  props: z.strictObject({
+    label: z.string(),
+    page: z.number().int().optional(),
+    source: z.string(),
+  }),
 };
 export const custom = compose(
   defineInline("citation", atom),

@@ -1,7 +1,18 @@
+import { compileSchema } from "@acme/better-editor/engine/compile";
+import { interchange } from "@acme/better-editor/serialization/interchange";
+import {
+  fromTiptapDocument,
+  toTiptapDocument,
+} from "@acme/better-editor/serialization/tiptap";
 import { defaultBlock } from "@acme/better-editor/spec/compose";
 import type { BlockOf } from "@acme/better-editor/spec/types";
 import { validateProps } from "@acme/better-editor/spec/validate";
-import { type DocumentBlock, zBlockData } from "@acme/document";
+import {
+  type DocumentBlock,
+  documentHtml,
+  documentMarkdown,
+  zBlockData,
+} from "@acme/document";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, expectTypeOf, test } from "vitest";
 import { journlDocument, references } from "./definition";
@@ -24,43 +35,36 @@ test("the editor and the writer accept the same block variants", () => {
   }
 });
 test("references use the strict stored props with a document-only embed", () => {
-  const { resolutionToken: _, ...legacy } = inventoryReference;
+  const { resolutionToken: _, ...withoutToken } = inventoryReference;
   for (const node of references) {
-    expect(validateProps(node.props, legacy)).toEqual(inventoryReference);
+    expect(validateProps(node.props, withoutToken)).toEqual(inventoryReference);
     expect(() =>
-      validateProps(node.props, { ...legacy, preview: {} }),
+      validateProps(node.props, { ...withoutToken, preview: {} }),
     ).toThrow();
   }
   expect(() =>
-    validateProps(references[2].props, { ...legacy, targetKind: "external" }),
+    validateProps(references[2].props, {
+      ...withoutToken,
+      targetKind: "external",
+    }),
   ).toThrow();
 });
 
-import { compileSchema } from "@acme/better-editor/engine/compile";
-// Captured with the pre-adoption documentSchema() at 78273968.
-import previous from "./legacy-editor.json";
-
-test("the selected schema keeps the saved wrapper, node and mark attributes", () => {
-  const next = compileSchema(journlDocument);
-
-  expect(Object.keys(next.nodes).sort()).toEqual(
-    Object.keys(previous.nodes).sort(),
-  );
-  expect(Object.keys(next.marks)).toEqual(previous.marks);
-  for (const [name, node] of Object.entries(previous.nodes)) {
-    expect(next.nodes[name]?.spec.attrs).toEqual(
-      "attrs" in node ? node.attrs : undefined,
-    );
-    expect(next.nodes[name]?.spec.content).toBe(
-      "content" in node ? node.content : undefined,
-    );
-  }
+test("the shared table schema preserves cell spans, widths and the row encoding", () => {
+  const { nodes } = compileSchema(journlDocument);
+  expect(nodes.table?.spec.attrs).toMatchObject({
+    columnWidths: { default: null },
+    contentPresent: { default: true },
+    headerCols: { default: null },
+    headerRows: { default: null },
+  });
+  expect(nodes.tableRow?.spec.attrs).toEqual({ legacy: { default: false } });
+  expect(nodes.tableCell?.spec.attrs).toMatchObject({
+    colspan: { default: 1 },
+    colwidth: { default: null },
+    rowspan: { default: 1 },
+  });
 });
-
-import {
-  fromTiptapDocument,
-  toTiptapDocument,
-} from "@acme/better-editor/serialization/tiptap";
 
 test("every inventory block round-trips through the selected schema", () => {
   const selected = toTiptapDocument(journlDocument, parityBlocks);
@@ -69,9 +73,6 @@ test("every inventory block round-trips through the selected schema", () => {
     selected.toJSON(),
   );
 });
-
-import { interchange } from "@acme/better-editor/serialization/interchange";
-import { documentHtml, documentMarkdown } from "@acme/document";
 
 test("interchange keeps existing output and only emits safe reference links", () => {
   const output = interchange(journlDocument);

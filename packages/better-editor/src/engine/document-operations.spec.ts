@@ -4,7 +4,7 @@ import { redo, undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection, Transaction } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { compose } from "../spec/compose";
 import {
   type DocumentBlock,
@@ -34,7 +34,7 @@ function setup(
     onCommit,
   });
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     editor,
     onCommit,
   };

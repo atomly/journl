@@ -4,7 +4,7 @@ import { type AnyExtension, Extension, Mark, Node } from "@tiptap/core";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
 import { table as tableNode } from "../nodes/table";
-import { AdapterReadError, fromTiptapDocument } from "../serialization/tiptap";
+import { AdapterReadError, decodeBlocks } from "../serialization/tiptap";
 import { compose } from "../spec/compose";
 import { custom, testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
@@ -75,12 +75,10 @@ test("table and reference features can be installed independently", () => {
   try {
     expect(tables.schema.nodes.citation).toBeUndefined();
     expect(references.schema.nodes.table).toBeUndefined();
-    expect(fromTiptapDocument(tables.state.doc)).toEqual(
-      fromTiptapDocument(toTiptapDocument([table])),
+    expect(decodeBlocks(tables.state.doc)).toEqual(
+      decodeBlocks(toTiptapDocument([table])),
     );
-    expect(fromTiptapDocument(references.state.doc)[0]).toMatchObject(
-      reference,
-    );
+    expect(decodeBlocks(references.state.doc)[0]).toMatchObject(reference);
   } finally {
     tables.destroy();
     references.destroy();
@@ -123,8 +121,8 @@ test("consumer presentation replaces an optional feature schema exactly once", (
     expect(
       editor.view.dom.querySelectorAll(".better-editor-table-wrapper"),
     ).toHaveLength(1);
-    expect(fromTiptapDocument(editor.state.doc)).toEqual(
-      fromTiptapDocument(toTiptapDocument([table])),
+    expect(decodeBlocks(editor.state.doc)).toEqual(
+      decodeBlocks(toTiptapDocument([table])),
     );
   } finally {
     editor.destroy();

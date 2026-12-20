@@ -11,7 +11,7 @@ import {
   TableMap,
 } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,
@@ -42,7 +42,7 @@ test("native table commands preserve BetterEditor identity, content, spans and r
       identityExtension(() => `new-${++id}`),
     ],
   });
-  const blocks = () => fromTiptapDocument(editor.state.doc);
+  const blocks = () => decodeBlocks(editor.state.doc);
   try {
     editor.view.dispatch(
       editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5)),
@@ -94,7 +94,7 @@ test("native table commands preserve BetterEditor identity, content, spans and r
     });
     expect(JSON.stringify(saved)).toContain('"text":"A"');
     expect(JSON.stringify(saved)).toContain('"text":"D"');
-    expect(fromTiptapDocument(toTiptapDocument(saved))).toEqual(saved);
+    expect(decodeBlocks(toTiptapDocument(saved))).toEqual(saved);
   } finally {
     editor.destroy();
   }
@@ -122,12 +122,12 @@ test("table widths follow logical columns across row spans", () => {
   expect(
     doc.firstChild?.firstChild?.lastChild?.firstChild?.attrs.colwidth,
   ).toEqual([240]);
-  const saved = fromTiptapDocument(doc);
+  const saved = decodeBlocks(doc);
   expect(saved[0]).toMatchObject({
     content: { columnWidths: [100, 240] },
     id: "spans",
   });
-  expect(fromTiptapDocument(toTiptapDocument(saved))).toEqual(saved);
+  expect(decodeBlocks(toTiptapDocument(saved))).toEqual(saved);
 });
 
 test("Enter adds a line in a table cell and Tab at the end adds a row", () => {
@@ -160,8 +160,8 @@ test("Enter adds a line in a table cell and Tab at the end adds a row", () => {
     expect(editor.state.selection.$from.parent.textContent).toBe(
       "B\nSecond line",
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
-    expect(fromTiptapDocument(toTiptapDocument(blocks))).toEqual(blocks);
+    const blocks = decodeBlocks(editor.state.doc);
+    expect(decodeBlocks(toTiptapDocument(blocks))).toEqual(blocks);
     editor.view.someProp("handleKeyDown", (handle) =>
       handle(editor.view, new KeyboardEvent("keydown", { key: "Tab" })),
     );

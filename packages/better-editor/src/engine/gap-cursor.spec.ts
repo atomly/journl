@@ -4,7 +4,7 @@ import { GapCursor } from "@tiptap/pm/gapcursor";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock, testDocument } from "../testing/contract";
 import { applyAcceptedOperations } from "./commands";
 import { createDocumentEditor } from "./editor";
@@ -26,7 +26,7 @@ function fixture(initialBlocks = atoms) {
     onCommit,
   });
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     editor,
     onCommit,
   };

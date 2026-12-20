@@ -148,7 +148,7 @@ export function mountDocumentEditor({
   } catch (cause) {
     throw new AdapterReadError(initialBlocks, cause);
   }
-  const readDocument = createDocumentReader();
+  const readDocument = createDocumentReader(definition);
   let pending: readonly DocumentBlock[] | undefined;
   let delivering = false;
   const deliver = (updated: Editor): boolean => {

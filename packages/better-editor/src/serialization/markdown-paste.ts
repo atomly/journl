@@ -4,7 +4,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import type { IdFactory } from "../engine/identity";
 import { safeEditorUrl } from "../engine/schema";
 import type { DocumentBlock, InlineContent } from "../spec/reader";
-import { AdapterReadError, toTiptapDocument } from "./tiptap";
+import { AdapterReadError, encodeBlocks } from "./tiptap";
 
 type Text = {
   type: "text";
@@ -129,7 +129,7 @@ export function markdownClipboard(
     });
   const result = blocks(fromMarkdown(text).children);
   try {
-    return new Slice(toTiptapDocument(result, schema).content, 0, 0);
+    return new Slice(encodeBlocks(result, schema).content, 0, 0);
   } catch (error) {
     if (!(error instanceof AdapterReadError)) throw error;
     // Unsupported Markdown remains editable as the original source.

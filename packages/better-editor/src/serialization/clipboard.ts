@@ -2,7 +2,7 @@ import type { Fragment, Node } from "@tiptap/pm/model";
 import { definitionOf } from "../engine/compile";
 import { nodeDefinition } from "../spec/reader";
 import { interchange } from "./interchange";
-import { fromTiptapDocument } from "./tiptap";
+import { decodeBlocks } from "./tiptap";
 
 /** Only the copied slice is serialized. Rich HTML stays untouched; plain text
  * keeps familiar list markers, nesting and link labels for ordinary inputs. */
@@ -15,7 +15,7 @@ export function clipboardText(content: Fragment): string {
     content.content.every((node) => node.type.name === "betterEditorBlock")
   )
     return markdown(
-      fromTiptapDocument(
+      decodeBlocks(
         content.firstChild.type.schema.topNodeType.create(null, content),
       ),
       { compactLists: true },
@@ -23,7 +23,7 @@ export function clipboardText(content: Fragment): string {
   const parts: string[] = [];
   content.forEach((node: Node) => {
     if (node.type.name === "betterEditorBlock") {
-      const blocks = fromTiptapDocument(
+      const blocks = decodeBlocks(
         node.type.schema.topNodeType.create(null, node),
       );
       parts.push(markdown(blocks, { compactLists: true }));

@@ -8,7 +8,7 @@ import {
   setTableColumnWidth,
   tableContext,
 } from "../engine/table-actions";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,
@@ -47,7 +47,7 @@ test("table menus keep axis eligibility and execute native edits on the same Bet
         ?.disabled,
     ).toBe(true);
     rows.find(({ label }) => label === "Insert row below")?.run();
-    const saved = fromTiptapDocument(editor.state.doc);
+    const saved = decodeBlocks(editor.state.doc);
     expect(saved[0]?.id).toBe("table");
     const content = saved[0]?.content;
     if (

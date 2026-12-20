@@ -5,7 +5,7 @@ import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { testDocument } from "../testing/contract";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
@@ -58,7 +58,7 @@ function fixture() {
     return event;
   };
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     cleanup: () => {
       editor.destroy();
       element.remove();

@@ -81,28 +81,11 @@ function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
 export function toTiptapDocument<const D extends DocumentDefinition>(
   definition: D,
   blocks: readonly BlockOf<NoInfer<D>>[],
-): Node;
-export function toTiptapDocument(
-  blocks: readonly DocumentBlock[],
-  schema: Schema,
-): Node;
-export function toTiptapDocument(
-  first: readonly unknown[],
-  second: Schema | readonly unknown[],
 ): Node {
-  if ("nodes" in second) return encodeBlocks(first, second);
-  if (!isDefinition(first)) throw new TypeError("Expected definition");
-  return encodeBlocks(second, compileSchema(first));
+  return encodeBlocks(blocks, compileSchema(definition));
 }
-function isDefinition(value: readonly unknown[]): value is DocumentDefinition {
-  return value.every(
-    (item) =>
-      typeof item === "object" &&
-      item !== null &&
-      "kind" in item &&
-      "name" in item,
-  );
-}
+
+/** Encode a slice or document with the schema already mounted in an editor. */
 export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
   try {
     const definition = definitionOf(schema);
@@ -390,26 +373,30 @@ export function fromTiptapDocument<D extends DocumentDefinition>(
   definition: D,
   doc: Node,
 ): BlockOf<D>[];
-export function fromTiptapDocument(doc: Node): DocumentBlock[];
 export function fromTiptapDocument(
-  first: Node | DocumentDefinition,
-  second?: Node,
+  definition: DocumentDefinition,
+  doc: Node,
 ): unknown[] {
-  if ("type" in first) return readTiptapDocument(first);
-  if (!second || definitionOf(second.type.schema) !== first)
+  if (definitionOf(doc.type.schema) !== definition)
     throw new Error("Document definition mismatch");
-  return readTiptapDocument(second);
+  return decodeBlocks(doc);
+}
+
+/** Read editor state using its own compiled definition, including partial trees. */
+export function decodeBlocks(doc: Node): DocumentBlock[] {
+  return readTiptapDocument(doc);
 }
 
 /** Immutable snapshots reuse validated payloads for unchanged ProseMirror nodes. */
-export function createDocumentReader(): (doc: Node) => readonly DocumentBlock[];
 export function createDocumentReader<D extends DocumentDefinition>(
   definition: D,
-): (doc: Node) => readonly BlockOf<D>[];
-export function createDocumentReader(definition?: DocumentDefinition) {
+): (
+  doc: Node,
+) => readonly (DocumentDefinition extends D ? DocumentBlock : BlockOf<D>)[];
+export function createDocumentReader(definition: DocumentDefinition) {
   const cache = new WeakMap<Node, DocumentBlock>();
   return (doc: Node): readonly unknown[] => {
-    if (definition && definitionOf(doc.type.schema) !== definition)
+    if (definitionOf(doc.type.schema) !== definition)
       throw new Error("Document definition mismatch");
     return readTiptapDocument(doc, cache);
   };

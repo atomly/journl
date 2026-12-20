@@ -3,7 +3,7 @@
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,
@@ -35,7 +35,7 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
     ],
   });
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     createId,
     editor,
   };
@@ -187,9 +187,9 @@ test("indent and outdent keep the caret and backward text selection in the moved
     if (!again) throw new Error("Missing indent");
     editor.view.dispatch(again);
     editor.view.dispatch(editor.state.tr.insertText("!"));
-    expect(
-      fromTiptapDocument(editor.state.doc)[0]?.children?.[0]?.content,
-    ).toEqual([{ styles: {}, text: "abcdef!", type: "text" }]);
+    expect(decodeBlocks(editor.state.doc)[0]?.children?.[0]?.content).toEqual([
+      { styles: {}, text: "abcdef!", type: "text" },
+    ]);
   } finally {
     editor.destroy();
   }

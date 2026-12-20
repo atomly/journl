@@ -1,8 +1,8 @@
 import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
 import { applyAcceptedOperations } from "@acme/better-editor/engine/commands";
 import {
+  encodeBlocks,
   fromTiptapDocument,
-  toTiptapDocument,
 } from "@acme/better-editor/serialization/tiptap";
 import {
   applyDocumentOperations,
@@ -194,7 +194,7 @@ export class DocumentEditTarget {
   /** Build a visible draft without changing the accepted editor or consuming its target. */
   preview(operations: readonly DocumentOperation[]): Node {
     const after = applyDocumentOperations(this.blocks, operations);
-    const replacement = toTiptapDocument(after, this.editor.state.schema);
+    const replacement = encodeBlocks(after, this.editor.state.schema);
     if (this.kind === "document") return replacement;
     if (this.kind === "blocks") {
       if (!this.firstId || !this.lastId) throw targetError();
@@ -205,10 +205,10 @@ export class DocumentEditTarget {
         after,
       );
       documentRows(combined);
-      return toTiptapDocument(combined, this.editor.state.schema);
+      return encodeBlocks(combined, this.editor.state.schema);
     }
     const body = replacement.firstChild?.firstChild;
-    const currentBody = toTiptapDocument(this.blocks, this.editor.state.schema)
+    const currentBody = encodeBlocks(this.blocks, this.editor.state.schema)
       .firstChild?.firstChild;
     if (
       after.length > 1 ||
@@ -242,20 +242,18 @@ export class DocumentEditTarget {
     // Compare the editor representation so semantically unchanged output is a
     // successful completion without a save or undo event.
     if (
-      toTiptapDocument(after, this.editor.state.schema).eq(
-        toTiptapDocument(this.blocks, this.editor.state.schema),
+      encodeBlocks(after, this.editor.state.schema).eq(
+        encodeBlocks(this.blocks, this.editor.state.schema),
       )
     ) {
       this.consumed = true;
       return true;
     }
     if (this.kind === "inline") {
-      const replacement = toTiptapDocument(after, this.editor.state.schema);
+      const replacement = encodeBlocks(after, this.editor.state.schema);
       const body = replacement.firstChild?.firstChild;
-      const currentBody = toTiptapDocument(
-        this.blocks,
-        this.editor.state.schema,
-      ).firstChild?.firstChild;
+      const currentBody = encodeBlocks(this.blocks, this.editor.state.schema)
+        .firstChild?.firstChild;
       if (
         after.length > 1 ||
         (after.length === 1 &&

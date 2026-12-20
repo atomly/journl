@@ -8,7 +8,11 @@ import {
   parseBlock,
 } from "@acme/document";
 import { undo } from "@tiptap/pm/history";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { afterEach, expect, test, vi } from "vitest";
 import { journlDocument } from "~/documents/definition";
 import { captureDocumentEditTarget } from "./document-edit-target";
@@ -46,9 +50,8 @@ function fixture(
   };
   const capture = () => {
     const target = captureDocumentEditTarget(editor);
-    const mapped = vi.fn(
-      (args: { transaction: import("@tiptap/pm/state").Transaction }) =>
-        target.map(args.transaction),
+    const mapped = vi.fn((args: { transaction: Transaction }) =>
+      target.map(args.transaction),
     );
     editor.on("transaction", mapped);
     return { mapped, target };

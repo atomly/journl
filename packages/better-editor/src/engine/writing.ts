@@ -23,7 +23,7 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
 import {
   editBlocks,
   selectedBlock,
@@ -57,7 +57,7 @@ export function turnInto(
   const { pos, node } = target;
   const body = node.firstChild;
   if (!body) return null;
-  const [source] = fromTiptapDocument(transaction.doc.type.create(null, node));
+  const [source] = decodeBlocks(transaction.doc.type.create(null, node));
   if (!source || (!body.isTextblock && body.type.name !== type)) return null;
   let hasInlineAtom = false;
   body.descendants((node) => {
@@ -99,7 +99,7 @@ export function turnInto(
             )
           : updateProps({}, properties),
   });
-  const replacement = toTiptapDocument([candidate], transaction.doc.type.schema)
+  const replacement = encodeBlocks([candidate], transaction.doc.type.schema)
     .firstChild?.firstChild;
   if (!replacement) return null;
   const offset = transaction.selection.$from.parentOffset;
@@ -195,7 +195,7 @@ export function setBlockProperties(
   const target = selectedBlock(state);
   const body = target?.node.firstChild;
   if (!target || !body) return null;
-  const [source] = fromTiptapDocument(state.doc.type.create(null, target.node));
+  const [source] = decodeBlocks(state.doc.type.create(null, target.node));
   if (!source) return null;
   const updated = validate(state.schema, {
     ...source,
@@ -251,7 +251,7 @@ export function removeSelectedBlock(state: EditorState, createId: IdFactory) {
   if (!tr.doc.childCount)
     tr.insert(
       0,
-      toTiptapDocument(
+      encodeBlocks(
         [firstBlock(definitionOf(state.schema), createId())],
         state.schema,
       ).content,

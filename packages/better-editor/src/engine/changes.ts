@@ -1,5 +1,5 @@
 import type { Node } from "@tiptap/pm/model";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import {
   type DocumentBlock,
   type DocumentOperation,
@@ -37,7 +37,7 @@ export function documentChanges(
   before: readonly DocumentBlock[],
   doc: Node,
 ): DocumentOperation[] {
-  const after = fromTiptapDocument(doc);
+  const after = decodeBlocks(doc);
   const definition = definitionOf(doc.type.schema);
   const validated = before.map((value) => readBlock(definition, value));
   walkBlocks(validated);

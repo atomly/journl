@@ -15,9 +15,8 @@ import {
 import * as Y from "yjs";
 import {
   AdapterReadError,
+  decodeBlocks,
   encodeBlocks,
-  fromTiptapDocument,
-  toTiptapDocument,
 } from "../serialization/tiptap";
 import {
   type DocumentBlock,
@@ -313,7 +312,7 @@ export function createReplica(
       const { doc: content } = initProseMirrorDoc(fragment, schema);
       if (repaired) throw new Error("Invalid shared document");
       content.check();
-      const result = fromTiptapDocument(content);
+      const result = decodeBlocks(content);
       walkBlocks(result);
       return result;
     } finally {
@@ -394,7 +393,7 @@ export function createReplica(
    */
   function edit(operations: readonly DocumentOperation[]) {
     const { doc: before, meta } = initProseMirrorDoc(fragment, schema);
-    const expected = editTree(fromTiptapDocument(before), operations, (value) =>
+    const expected = editTree(decodeBlocks(before), operations, (value) =>
       readBlock(definition, value),
     );
     const transaction = editBlocks(EditorState.create({ doc: before }).tr, [
@@ -402,9 +401,9 @@ export function createReplica(
     ]);
     transaction.doc.check();
     const expectedTree = JSON.stringify(
-      fromTiptapDocument(toTiptapDocument(expected, schema)),
+      decodeBlocks(encodeBlocks(expected, schema)),
     );
-    if (JSON.stringify(fromTiptapDocument(transaction.doc)) !== expectedTree)
+    if (JSON.stringify(decodeBlocks(transaction.doc)) !== expectedTree)
       throw new Error("Collaborative edit did not match the block operations");
     // The binding's low-level reconciliation keeps the existing Yjs identities.
     // This API is version-pinned and covered by the collaboration tests.
@@ -459,7 +458,7 @@ export function createReplica(
       removeRepeatedBlocks();
       // This deletes the nodes that do not fit the schema.
       const { doc: readable } = initProseMirrorDoc(fragment, schema);
-      const current = fromTiptapDocument(readable);
+      const current = decodeBlocks(readable);
       const operations = diffDocumentSnapshots(
         current,
         run(current),

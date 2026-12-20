@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
 import { CellSelection } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock } from "../testing/contract";
 import {
   testDocumentExtensions,
@@ -58,7 +58,7 @@ function setup() {
       identityExtension(() => crypto.randomUUID()),
     ],
   });
-  return { editor, saved: () => fromTiptapDocument(editor.state.doc) };
+  return { editor, saved: () => decodeBlocks(editor.state.doc) };
 }
 
 test("row and column handles use native full-axis cell selections", () => {
@@ -95,7 +95,7 @@ test("native row and column moves retain table identity, cell content and widths
       content: { columnWidths: [160, 220, 100], headerRows: 1 },
       id: "table",
     });
-    expect(fromTiptapDocument(toTiptapDocument(saved()))).toEqual(saved());
+    expect(decodeBlocks(toTiptapDocument(saved()))).toEqual(saved());
   } finally {
     editor.destroy();
   }
@@ -240,7 +240,7 @@ test("axis moves allow merged outer boundaries and reject splitting a merged reg
       expect(context?.map.width).toBe(3);
       expect(context?.map.height).toBe(3);
       expect(editor.state.doc.textContent).toContain("Merged");
-      expect(fromTiptapDocument(toTiptapDocument(saved()))).toEqual(saved());
+      expect(decodeBlocks(toTiptapDocument(saved()))).toEqual(saved());
     }
   } finally {
     editor.destroy();

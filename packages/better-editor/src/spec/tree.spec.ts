@@ -1,7 +1,11 @@
+import { MAX_BLOCK_DEPTH, readBlock } from "@acme/better-editor/spec/reader";
+import {
+  applyOperations,
+  duplicateBlock,
+  walkBlocks,
+} from "@acme/better-editor/spec/tree";
 import { expect, test } from "vitest";
 import { comments, handbook } from "../testing/handbook";
-import { readBlock } from "./reader";
-import { applyOperations, duplicateBlock } from "./tree";
 
 const block = readBlock(handbook, {
   content: [{ props: { label: "Ada", userId: "u" }, type: "mention" }],
@@ -44,4 +48,25 @@ test("the reader rejects omitted types, extra properties, unknown marks and dupl
   expect(() => applyOperations(handbook, [block, block], [])).toThrow(
     /Duplicate/,
   );
+});
+
+test("reading and visiting agree on the last legal level of nesting", () => {
+  let nested = readBlock(comments, paragraph);
+  for (let i = 1; i < MAX_BLOCK_DEPTH; i++) {
+    nested = { ...paragraph, children: [nested], id: String(i) };
+  }
+  const deepest = readBlock(comments, nested);
+  expect(() => walkBlocks([deepest])).not.toThrow();
+
+  const tooDeep: typeof nested = {
+    ...paragraph,
+    children: [nested],
+    id: "outer",
+  };
+  expect(() => readBlock(comments, tooDeep)).toThrow(/Nesting/);
+  const visited: string[] = [];
+  expect(() => walkBlocks([tooDeep], ({ id }) => visited.push(id))).toThrow(
+    /Nesting/,
+  );
+  expect(visited).toHaveLength(MAX_BLOCK_DEPTH);
 });

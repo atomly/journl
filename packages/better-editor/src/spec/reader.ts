@@ -2,6 +2,9 @@ import { z } from "zod/v4";
 import type { BlockOf, DocumentDefinition, NodeDefinition } from "./types";
 import { validateProps } from "./validate";
 
+/** Maximum number of blocks on a path, counting the root block as level one. */
+export const MAX_BLOCK_DEPTH = 128;
+
 const object = z.strictObject;
 const text = object({
   styles: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
@@ -165,7 +168,8 @@ export function readBlock(
   value: unknown,
 ): DocumentBlock {
   function read(input: unknown, depth: number): DocumentBlock {
-    if (depth >= 128) throw new Error("Nesting exceeds document limit");
+    if (depth >= MAX_BLOCK_DEPTH)
+      throw new Error("Nesting exceeds document limit");
     const { type, id, props, content, children } = envelope.parse(input);
     const node = nodeDefinition(definition, type, "block");
     const location = `${id}.${type}`;

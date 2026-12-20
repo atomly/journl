@@ -1,28 +1,41 @@
 import { z } from "zod/v4";
-import type { DocumentBlock, DocumentOperation } from "./reader";
-import { readBlock } from "./reader";
+import {
+  type DocumentBlock,
+  type DocumentOperation,
+  MAX_BLOCK_DEPTH,
+  readBlock,
+} from "./reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "./types";
 
-/** Preorder traversal preserves sibling order without a storage representation. */
+/**
+ * Visit each block before its children, in sibling order. The visitor receives
+ * the parent ID and previous sibling ID, or null when there is none.
+ * Omit the visitor to check identities and depth without building an index.
+ *
+ * @throws {Error} If a block ID is missing or repeated, or nesting is too deep.
+ */
 export function walkBlocks<B extends { id: string; children?: B[] }>(
   blocks: readonly B[],
   visit?: (block: B, parent: string | null, previous: string | null) => void,
 ) {
   const ids = new Set<string>();
   function walk(items: readonly B[], parent: string | null, depth: number) {
-    if (depth > 128) throw new Error("Nesting exceeds document limit");
+    if (depth >= MAX_BLOCK_DEPTH)
+      throw new Error("Nesting exceeds document limit");
     let previous: string | null = null;
     for (const item of items) {
-      if (!item.id || ids.has(item.id))
-        throw new Error("Duplicate or missing block ID");
+      if (!item.id) throw new Error("Missing block ID");
+      if (ids.has(item.id)) throw new Error("Duplicate block ID");
       ids.add(item.id);
       visit?.(item, parent, previous);
-      walk(item.children ?? [], item.id, depth + 1);
+      if (item.children?.length) walk(item.children, item.id, depth + 1);
       previous = item.id;
     }
   }
   walk(blocks, null, 0);
 }
+
+/** Identify the failed operation by its zero-based index in the batch. */
 export class DocumentOperationError extends Error {
   constructor(
     readonly index: number,
@@ -39,30 +52,31 @@ export class DocumentOperationError extends Error {
 
 const id = z.string().min(1);
 const position = { afterId: id.nullable(), parentId: id.nullable() };
+const operationSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    block: z.unknown(),
+    type: z.literal("insert"),
+    ...position,
+  }),
+  z.strictObject({ id, type: z.literal("move"), ...position }),
+  z.strictObject({ id, type: z.literal("remove") }),
+  z.strictObject({
+    data: z.strictObject({
+      content: z.unknown().optional(),
+      props: z.unknown().optional(),
+      type: z.string(),
+    }),
+    id,
+    type: z.literal("update"),
+  }),
+]);
+
+/** Check the operation shape first, then validate its payload against the selected nodes. */
 function parseOperation(
   definition: DocumentDefinition,
   value: unknown,
 ): DocumentOperation {
-  const op = z
-    .discriminatedUnion("type", [
-      z.strictObject({
-        block: z.unknown(),
-        type: z.literal("insert"),
-        ...position,
-      }),
-      z.strictObject({ id, type: z.literal("move"), ...position }),
-      z.strictObject({ id, type: z.literal("remove") }),
-      z.strictObject({
-        data: z.strictObject({
-          content: z.unknown().optional(),
-          props: z.unknown().optional(),
-          type: z.string(),
-        }),
-        id,
-        type: z.literal("update"),
-      }),
-    ])
-    .parse(value);
+  const op = operationSchema.parse(value);
   if (op.type === "insert")
     return { ...op, block: readBlock(definition, op.block) };
   if (op.type === "update") {
@@ -75,7 +89,16 @@ function parseOperation(
   }
   return op;
 }
-/** Immutable headless edits; all operations succeed together or leave input intact. */
+
+/**
+ * Validate and apply an ordered batch without mounting an editor. The input
+ * stays intact even when a later operation fails.
+ *
+ * @example Move a paragraph to the start of a section, keeping its children.
+ * applyOperations(definition, blocks, [
+ *   { type: "move", id: "p", parentId: "section", afterId: null },
+ * ]);
+ */
 export function applyOperations<const D extends DocumentDefinition>(
   definition: D,
   input: readonly BlockOf<NoInfer<D>>[],
@@ -92,6 +115,15 @@ export function applyOperations(
     (value) => readBlock(definition, value),
   );
 }
+
+/**
+ * Apply validated operations to a private copy in order. Each operation sees
+ * the preceding edits, so a move can target a parent inserted in this batch.
+ *
+ * @param parseBlock Return a validated, independent copy of a subtree.
+ * @throws {DocumentOperationError} If an operation cannot be applied.
+ * @throws {Error} If the initial or final tree has invalid IDs or nesting.
+ */
 export function editTree(
   input: readonly unknown[],
   validated: readonly DocumentOperation[],
@@ -180,7 +212,7 @@ export function editTree(
   return blocks;
 }
 
-/** Copies get fresh identities; authored reference targets retain their meaning. */
+/** Copy a subtree with fresh IDs while retaining its authored content and targets. */
 export function duplicateBlock(
   block: DocumentBlock,
   createId: () => string,

@@ -39,7 +39,7 @@ Block actions at handoff include Indent; Outdent; Duplicate block; Move block up
 
 Block choices: Text, Heading 1–6, Bullet list, Numbered list, Checklist, Toggle list, Toggle heading, Quote, Code, Divider and Table. The complete list is illustrated, not a four-item representative slash menu. Filter, empty, loading, error and disabled states remain explicit.
 
-Use the [editor inventory](../../editor-inventory/README.md) to check historical
+Use the [document fixtures](../../../packages/document/src/fixtures.ts) to check historical
 content support. A missing slash command does not make stored content obsolete.
 The reference slash menu illustration was a proposal. Check the app’s toolbar
 and reference controls for available actions.

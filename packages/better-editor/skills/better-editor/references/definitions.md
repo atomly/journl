@@ -80,6 +80,15 @@ The function must work without React, a browser or a network request.
 For a mention, store the user ID and label. Keep the current avatar
 and presence status in the host.
 
+## Reuse a validator in a codec
+
+Read a definition’s `props` through Standard Schema. If a Zod codec needs
+the concrete built-in validators, import `blockProps` from `nodes/properties`.
+Use `plainText` for code and `tableSchemas(inlineContent)` for tables from
+`spec/content`. Pass the same inline schema you use for paragraphs. The
+result exposes `zTableCell` and `zTableContent`. Applications that only
+select built-in nodes can skip this step.
+
 ## Check the boundary
 
 A validator runs during an edit. It must return the same result for the same

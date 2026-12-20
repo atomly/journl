@@ -33,8 +33,10 @@ converts between stored blocks and Tiptap.
 AI generation and search use this package's document operations and serialization.
 
 Run `mise exec -- pnpm --filter @acme/document test:unit` for the codec and
-operation tests. The [editor inventory](../../docs/editor-inventory/README.md)
-links the fixtures and round-trip checks shared with BetterEditor.
+operation tests. The [storage tests](src/historical-content.spec.ts) and
+[adapter tests](../../apps/web/src/documents/adapter.spec.ts) exercise the same
+[synthetic documents](src/fixtures.ts). The [shared history tests](../../apps/web/src/documents/shared-history.spec.ts)
+also open saved Yjs updates whose identities cannot be recreated from JSON.
 
 Import synthetic examples from `@acme/document/fixtures`. This separate entry
 does not load Tiptap, React or database code.

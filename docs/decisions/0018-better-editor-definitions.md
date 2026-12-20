@@ -17,8 +17,7 @@ reference packages. Preserve the stored format and
 recovery guarantees of [0005](0005-document-contract.md).
 
 The examples show the accepted design for implementation. The
-[BetterEditor guide](../../packages/better-editor/README.md) documents the
-available API. The snippets omit unrelated imports and application wiring.
+[integration guide](../../packages/better-editor/skills/better-editor/SKILL.md) describes the available API. The snippets omit unrelated imports and application wiring.
 
 Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
 [editing and React](#from-a-paste-to-a-visible-reference),
@@ -144,7 +143,7 @@ const referenceCard = defineBlock("referenceCard", {
   fallback: referenceFallback,
 })
 const contentEmbed = defineBlock("contentEmbed", {
-  props: zReferenceProps,
+  props: zEmbedProps,
   content: "none",
   fallback: referenceFallback,
 })
@@ -207,6 +206,33 @@ inspects Zod variants and builds a narrower provider schema for code and
 tables. Standard Schema's validation interface alone cannot enumerate those
 variants. Keep that conversion in Journl and validate generated operations
 against the same document before applying them.
+
+### Share validators without importing a node into the specification
+
+A [built-in node](../../packages/better-editor/src/nodes/table.ts) selects
+a content kind and its own properties. A codec that also needs these
+properties can import the same [property validators](../../packages/better-editor/src/nodes/properties.ts).
+The [content rules](../../packages/better-editor/src/spec/content.ts) for
+plain text and tables live below the built-ins. The reader can validate
+a body without loading any preset or constructing a node.
+
+A table adds one dependency. Its cells accept the same inline vocabulary
+as the surrounding document. A fixed cell schema would either reject
+Journl references or accept them in unrelated applications. When a Zod
+codec needs the cell shape, it supplies its own inline validator once.
+
+```ts
+import { tableSchemas } from "@acme/better-editor/spec/content"
+
+const { zTableCell, zTableContent } = tableSchemas(zInlineContent)
+```
+
+The generic reader uses the same layout rules and checks each cell against
+the selected nodes and marks. Applications using other Standard Schema
+validators can select the table node without constructing a Zod codec.
+A custom atom with invalid properties fails in a cell just as it would
+in a paragraph. Keep the two row representations and the persisted Yjs
+row attribute until a change to the storage contract explicitly replaces them.
 
 ### Compose independent groups
 
@@ -342,7 +368,7 @@ of the generic engine. There is no second plugin registry.
 
 ### React renders the optional view
 
-Generalize the [existing portal store](../../packages/better-editor/src/ui/reference-view-store.ts).
+The [node view store](../../packages/better-editor/src/ui/node-view-store.ts) tracks mounted nodes.
 BetterEditor owns the ProseMirror node view, DOM lifecycle, selection,
 event handling and subscriptions. Journl renders ordinary components in
 its existing React tree. Each portal retains the host's theme and services.
@@ -662,7 +688,7 @@ as the design is implemented.
 | Run without React | Copy and export a reference and a mention. Check escaped labels, safe links and unsafe URLs. |
 | Check validator output | Reject values that lose information in JSON. Verify that both resolving and rejecting async validators fail synchronously without an unhandled rejection. |
 | Exercise competing paste and drop handlers | A recognized URL inserts one reference. A declined rich paste preserves formatting and refreshes nested IDs. A native move retains the originals. |
-| Round-trip the [historical inventory](../editor-inventory/README.md) | Compare stored rows, headless edits, [editor conversion](../../packages/better-editor/src/serialization/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
+| Round-trip the [stored content fixtures](../../packages/document/src/fixtures.ts) | Compare stored rows, headless edits, [editor conversion](../../apps/web/src/documents/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
 | Paste the reference and move P in both commit orders | The [session](../../packages/better-editor/src/collaboration/session.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
 | Exercise real Pages and Journal routes | Verify a shared first paragraph for an empty date, conversion to a page, an agent edit, [access isolation](0012-database-access.md), reconnects and [save safety](../../apps/web/src/components/editor/save-safety.browser.spec.ts). |
 | Change presentation during editing | Check [lifetime and retries](../../packages/better-editor/src/ui/use-better-editor.spec.tsx), read-only mode, keyboard and touch focus, assistive technology, selection and remote deletion mid-drag. Check real devices and IME separately from automated browser tests. |
@@ -673,4 +699,4 @@ as the design is implemented.
 - [#431](https://github.com/atomly/journl/pull/431) established consumer composition. The [Journl editor](../../apps/web/src/components/editor/document-editor-view.tsx) shows how the application assembles controls and extensions.
 - [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. Compare the [application session](../../apps/web/src/components/editor/document-session.ts) and [server writer](../../apps/web/src/documents/collaboration.ts).
 - [#556](https://github.com/atomly/journl/pull/556), [#557](https://github.com/atomly/journl/pull/557) and [#558](https://github.com/atomly/journl/pull/558) established the [shared merge](../../packages/better-editor/src/collaboration/merge-write.ts) and [structural replay](../../packages/better-editor/src/collaboration/reconcile.ts).
-- [Reference insertion tests](../../packages/better-editor/src/engine/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.
+- [Reference insertion tests](../../apps/web/src/components/editor/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.

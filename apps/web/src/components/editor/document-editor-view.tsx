@@ -16,7 +16,6 @@ import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presen
 import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
 import { EditorContextMenu } from "@acme/better-editor/ui/context-menu";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
-import { EditorError } from "@acme/better-editor/ui/editor-error";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
@@ -25,6 +24,7 @@ import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presen
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 import type { DocumentBlock } from "@acme/document";
 import type { ReferenceClient } from "@acme/references";
+import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import type { AnyExtension, Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
@@ -150,8 +150,20 @@ function EditorView({
       )}
     >
       {children}
-      {configurationError && <p role="alert">{configurationError.message}</p>}
-      <EditorError error={error} className="px-8 text-destructive" />
+      {(error || configurationError) && (
+        <Alert variant="destructive">
+          <AlertTitle>
+            {error
+              ? "This document can’t be edited safely"
+              : "The editor couldn’t switch to the new settings"}
+          </AlertTitle>
+          <AlertDescription>
+            {editor
+              ? "Copy any unsaved text before reopening this document."
+              : "Try reopening this document. If it still won’t open, contact support."}
+          </AlertDescription>
+        </Alert>
+      )}
       <EditorContent
         ref={host}
         editor={editor}

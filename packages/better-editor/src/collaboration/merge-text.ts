@@ -326,22 +326,20 @@ type RichCell = Exclude<Cell, PlainCell>;
 const isPlain = (cell: Cell): cell is PlainCell =>
   typeof cell === "string" || Array.isArray(cell);
 
-const isRich = (cell: Cell): cell is RichCell => !isPlain(cell);
+const cellProps = (cell: Cell) => (isPlain(cell) ? undefined : cell.props);
 
 const cellText = (cell: Cell) => (isPlain(cell) ? cell : cell.content);
 
 const withCellText = (cell: Cell, content: InlineContent): Cell =>
   isPlain(cell) ? content : { ...cell, content };
 
-/**
- * Cells of one row, which must all be stored the same way.
- *
- * @throws If plain and rich cells are mixed. Documents cannot store that.
- */
+/** A row with any formatted cells must store every cell in the same format. */
 function cellsOfRow(cells: Cell[]): Row["cells"] {
   if (cells.every(isPlain)) return cells;
-  if (cells.every(isRich)) return cells;
-  throw new Error("A table row mixes plain and rich cells.");
+  return cells.map(
+    (cell): RichCell =>
+      isPlain(cell) ? { content: cell, type: "tableCell" } : cell,
+  );
 }
 
 const sameJson = (a: unknown, b: unknown) =>
@@ -354,7 +352,6 @@ const shapeOf = (table: TableContent) =>
  * Merge two changed versions of a table cell by cell.
  *
  * @returns Undefined if both sides changed the rows or columns.
- * @throws If the merged table cannot be stored.
  */
 export function mergeTable(
   base: TableContent,
@@ -388,7 +385,11 @@ export function mergeTable(
       const text = savedShaped
         ? mergeInline(cellText(baseCell), cellText(theirs), cellText(mine))
         : mergeInline(cellText(baseCell), cellText(mine), cellText(theirs));
-      row.cells[c] = withCellText(theirs, text);
+      // Typing can change the text while the other writer styles the same cell.
+      const format = sameJson(cellProps(theirs), cellProps(baseCell))
+        ? mine
+        : theirs;
+      row.cells[c] = withCellText(format, text);
     });
   });
   const pick = <T>(b: T, s: T, n: T) => (sameJson(n, b) ? s : n);

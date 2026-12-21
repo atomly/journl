@@ -50,7 +50,6 @@ const create = () =>
     initialBlocks: [
       { content: "Before Link after", id: "p", type: "paragraph" },
     ],
-    resolveUrl: async () => ({ items: [] }),
   });
 function linked() {
   const editor = create();
@@ -171,7 +170,6 @@ test("retained reference conversion cannot mutate a readonly or destroyed editor
         type: "referenceCard",
       },
     ],
-    resolveUrl: async () => ({ items: [] }),
   });
   editor.view.dispatch(
     editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)),

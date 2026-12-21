@@ -24,7 +24,6 @@ function fixture() {
       { content: "Target", id: "target", type: "paragraph" },
       { content: "Last", id: "last", type: "paragraph" },
     ],
-    resolveUrl: async () => ({ items: [] }),
   });
   const values = new Map<string, string>();
   const transfer = {

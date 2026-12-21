@@ -21,7 +21,6 @@ test("core commits to the current callback, preserves mounted state on save, and
       extensions,
       initialBlocks: [{ id: "paragraph", type: "paragraph" }],
       onCommit,
-      resolveUrl: async () => ({ items: [] }),
     });
     mounted = editor;
     expect(error).toBe(false);
@@ -79,7 +78,6 @@ test("array identities and live editability preserve content; reset is deliberat
       extensions: [extension],
       initialBlocks: [{ content: "Initial", id: "initial", type: "paragraph" }],
       resetKey,
-      resolveUrl: async () => ({ items: [] }),
     });
     return <div ref={current.host} />;
   }
@@ -118,7 +116,6 @@ test("consumer callback failure does not invalidate or disable the editor", asyn
       onCommit: () => {
         throw failure;
       },
-      resolveUrl: async () => ({ items: [] }),
     });
     return <div ref={current.host} />;
   }
@@ -155,7 +152,6 @@ test("consumer mutation cannot corrupt cached snapshots or future operation IDs"
         const operation = operations[0];
         if (operation && "id" in operation) operation.id = "consumer mutation";
       },
-      resolveUrl: async () => ({ items: [] }),
     });
     return <div ref={current.host} />;
   }
@@ -193,7 +189,6 @@ test("commit retry retains missed edits and clears the consumer error", async ()
         if (attempts === 1) throw new Error("Consumer failed");
         received.push({ blocks, operations });
       },
-      resolveUrl: async () => ({ items: [] }),
     });
     return <div ref={current.host} />;
   }

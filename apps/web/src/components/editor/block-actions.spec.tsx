@@ -41,7 +41,6 @@ test("retained history actions cannot mutate an editor after it becomes read-onl
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   editor.view.dispatch(editor.state.tr.insertText("!", 2));
   const host = document.createElement("div");

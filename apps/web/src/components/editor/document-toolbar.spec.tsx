@@ -100,7 +100,6 @@ test.each(["readonly", "destroyed"])(
       element: document.createElement("div"),
       extensions: [],
       initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
-      resolveUrl: async () => ({ items: [] }),
     });
     // Undo and Redo only show up once there is something to undo.
     editor.commands.insertContentAt(2, "More ");
@@ -193,7 +192,6 @@ test("the toolbar can undo and redo, for touch screens without shortcuts", async
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
-    resolveUrl: async () => ({ items: [] }),
   });
   const host = document.createElement("div");
   document.body.append(host);

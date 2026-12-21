@@ -13,6 +13,7 @@ import {
   RemoveMarkStep,
   ReplaceStep,
 } from "@tiptap/pm/transform";
+import type { EditorView } from "@tiptap/pm/view";
 import { defaultBody } from "./compile";
 import { required } from "./required";
 
@@ -80,6 +81,29 @@ export function copySlice(slice: Slice, createId: IdFactory): Slice {
     slice.openStart,
     slice.openEnd,
   );
+}
+
+/** Insert a copied slice at drop coordinates, refreshing every nested block ID. */
+export function dropCopy(
+  view: EditorView,
+  event: DragEvent,
+  slice: Slice,
+  createId: IdFactory,
+) {
+  if (!view.editable) return false;
+  const target = view.posAtCoords({
+    left: event.clientX,
+    top: event.clientY,
+  });
+  if (!target) return false;
+  const copy = copySlice(slice, createId);
+  const pos = dropPoint(view.state.doc, target.pos, copy) ?? target.pos;
+  const transaction = view.state.tr.replaceRange(pos, pos, copy);
+  transaction.setSelection(
+    Selection.near(transaction.doc.resolve(transaction.mapping.map(pos, 1))),
+  );
+  view.dispatch(transaction.setMeta("uiEvent", "drop").scrollIntoView());
+  return true;
 }
 
 /** Inline leaf edits and mark changes cannot add, remove, or rename block IDs. */
@@ -207,21 +231,7 @@ export function identityPlugin(createId: IdFactory): Plugin {
       },
       handleDrop(view, event, slice, moved) {
         if (moved) return false; // Native move deletes/reinserts the same identities.
-        const target = view.posAtCoords({
-          left: event.clientX,
-          top: event.clientY,
-        });
-        if (!target) return false;
-        const copy = copySlice(slice, createId);
-        const pos = dropPoint(view.state.doc, target.pos, copy) ?? target.pos;
-        const transaction = view.state.tr.replaceRange(pos, pos, copy);
-        transaction.setSelection(
-          Selection.near(
-            transaction.doc.resolve(transaction.mapping.map(pos, 1)),
-          ),
-        );
-        view.dispatch(transaction.setMeta("uiEvent", "drop").scrollIntoView());
-        return true;
+        return dropCopy(view, event, slice, createId);
       },
       handlePaste(view, _event, slice) {
         view.dispatch(

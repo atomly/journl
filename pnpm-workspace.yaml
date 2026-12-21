@@ -16,7 +16,11 @@ catalog:
   '@storybook/react-vite': '11.0.7'
   '@tailwindcss/vite': '4.3.5'
   '@tiptap/core': '3.31.4'
+  '@tiptap/extension-collaboration': '3.31.4'
+  '@tiptap/extension-node-range': '3.31.4'
   '@tiptap/pm': '3.31.4'
+  '@tiptap/react': '3.31.4'
+  '@tiptap/y-tiptap': '3.3.1'
   '@types/node': '~26.6.5'
   '@types/react': '~19.3.0'
   '@types/react-dom': '~19.3.0'
@@ -36,6 +40,9 @@ catalog:
   next: '~16.4.5'
   playwright: '^1.64.1'
   postgres: '~3.4.9'
+  prosemirror-model: '1.25.12'
+  prosemirror-state: '1.4.4'
+  prosemirror-view: '1.42.6'
   react: '~19.3.0'
   react-dom: '~19.3.0'
   storybook: '11.0.7'
@@ -45,8 +52,27 @@ catalog:
   typescript: '~7.0.2'
   vite: '^8.3.4'
   vitest: '^5.1.0'
+  y-protocols: '1.0.7'
   yjs: '13.6.33'
   zod: '~4.6.6'
+# Published compatibility ranges. The default catalog selects local versions.
+catalogs:
+  peers:
+    # Tiptap checks that these five packages use the same release.
+    '@tiptap/core': '^3.31.4'
+    '@tiptap/extension-collaboration': '^3.31.4'
+    '@tiptap/extension-node-range': '^3.31.4'
+    '@tiptap/pm': '^3.31.4'
+    '@tiptap/react': '^3.31.4'
+    '@tiptap/y-tiptap': '^3.3.1'
+    '@types/react': '^19.3.0'
+    '@types/react-dom': '^19.3.0'
+    prosemirror-state: '^1.4.4'
+    prosemirror-view: '^1.42.6'
+    react: '^19.3.0'
+    react-dom: '^19.3.0'
+    yjs: '^13.6.33'
+    zod: '^4.6.6'
 packageExtensions:
   ngraph.leiden@0.3.0:
     dependencies:
@@ -208,12 +234,6 @@ packageExtensions:
 autoInstallPeers: false
 nodeLinker: isolated
 linkWorkspacePackages: true
-overrides:
-  '@tiptap/core': 3.31.4
-  '@tiptap/pm': 3.31.4
-  '@tiptap/react': 3.31.4
-  '@tiptap/extension-bubble-menu': 3.31.4
-  '@tiptap/extension-floating-menu': 3.31.4
 peerDependencyRules:
   allowedVersions:
     zod: ^3.23.8 || ^4.0.0

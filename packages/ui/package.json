@@ -79,10 +79,10 @@
     "vaul": "~1.1.2"
   },
   "peerDependencies": {
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "@types/react": "catalog:peers",
+    "@types/react-dom": "catalog:peers",
+    "react": "catalog:peers",
+    "react-dom": "catalog:peers"
   },
   "devDependencies": {
     "@acme/tsconfig": "workspace:*",

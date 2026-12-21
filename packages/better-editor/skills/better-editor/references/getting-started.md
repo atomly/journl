@@ -19,12 +19,30 @@ A peer dependency is a library that the app shares with BetterEditor.
 Use the version ranges in the installed package's `peerDependencies`.
 Check these requirements even if the app uses only part of the editor.
 
-| Peers | Why they matter |
+Install **the same release** of these five Tiptap packages. Choose a release
+that satisfies all five ranges in the editor's manifest.
+
+- `@tiptap/core`
+- `@tiptap/pm`
+- `@tiptap/react`
+- `@tiptap/extension-collaboration`
+- `@tiptap/extension-node-range`
+
+For example, an extension can require the exact core version that it ships
+with. Upgrade the five packages together. The collaboration binding
+`@tiptap/y-tiptap` has its own version range.
+
+| Other peers | Why they matter |
 | --- | --- |
-| `@tiptap/core`, `@tiptap/pm` | The editor and custom extensions exchange transactions and selections. Use the versions that the installed extensions support. |
-| `yjs` | The collaboration engine and its bindings must share one Yjs instance in each runtime. |
+| `@tiptap/y-tiptap`, `yjs` | The editor and the collaboration extension share the binding's plugin keys and one Yjs instance per runtime. |
+| `prosemirror-state`, `prosemirror-view` | The editor, syntax highlighter and collaboration binding share the selection and view types. |
 | `zod` | Built-in validators and storage helpers use Zod. Custom nodes can still use any compatible Standard Schema validator. |
-| `react`, `react-dom` | The React controls share the app's rendering runtime. The corresponding type packages are optional peers. |
+| `react`, `react-dom` | The controls share the app's rendering runtime. BetterEditor marks the React type packages as optional. |
+
+If the package manager requires explicit peer installation, check the requirements
+of the Tiptap packages too. The collaboration binding needs `prosemirror-model`
+and `y-protocols`. The React adapter can require `@types/react` and
+`@types/react-dom`.
 
 If Yjs reports a duplicate import, check the installed versions first.
 Then check whether the build loads the same version more than once in one process.

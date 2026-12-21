@@ -112,3 +112,18 @@ test("tables merge cell by cell, and follow rows that the other side added", () 
     ["c", "d!"],
   ]);
 });
+
+test("different atom types never compare equal and equal occurrences stay separate", () => {
+  const mention = { props: { ids: [1, 2], label: "Ada" }, type: "mention" };
+  const citation = { ...mention, type: "citation" };
+  expect(addedInline([mention], [citation])).toEqual([citation]);
+  expect(
+    addedInline(
+      [mention],
+      [{ props: { ids: [1, 2], label: "Ada" }, type: "mention" }],
+    ),
+  ).toBeUndefined();
+  const reversed = { props: { ids: [2, 1], label: "Ada" }, type: "mention" };
+  expect(addedInline([mention], [reversed])).toEqual([reversed]);
+  expect(mergeInline([], [mention], [mention])).toEqual([mention, mention]);
+});

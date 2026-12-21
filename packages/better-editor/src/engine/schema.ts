@@ -165,78 +165,63 @@ export function documentExtensions(): Extensions {
           };
           const url = safeEditorUrl(props.url ?? "");
           if (name === "divider") return ["div", attrs, ["hr"]];
-          if (["image", "video", "audio", "file"].includes(name)) {
-            const caption = ["figcaption", {}, props.caption ?? ""];
-            const preview = props.showPreview !== false && name !== "file";
-            return [
-              "figure",
-              {
-                ...attrs,
-                style: `text-align:${props.textAlignment ?? "left"}`,
-              },
-              preview
-                ? name === "image"
-                  ? [
-                      "img",
-                      {
-                        src: url,
-                        alt: props.caption || props.name || "Image",
-                        width: props.previewWidth,
-                        style: `max-width:100%;${props.textAlignment === "center" ? "margin-inline:auto" : props.textAlignment === "right" ? "margin-left:auto" : ""}`,
-                      },
-                    ]
-                  : [
-                      name,
-                      {
-                        src: url,
-                        controls: "",
-                        preload: "none",
-                        width: props.previewWidth,
-                      },
-                    ]
-                : [
-                    "a",
+          const caption = ["figcaption", {}, props.caption ?? ""];
+          const preview = props.showPreview !== false && name !== "file";
+          return [
+            "figure",
+            {
+              ...attrs,
+              style: `text-align:${props.textAlignment ?? "left"}`,
+            },
+            preview
+              ? name === "image"
+                ? [
+                    "img",
                     {
-                      href: url,
-                      class: "better-editor-file-link",
-                      rel: "noopener noreferrer",
-                      target: "_blank",
+                      src: url,
+                      alt: props.caption || props.name || "Image",
+                      width: props.previewWidth,
+                      style: `max-width:100%;${props.textAlignment === "center" ? "margin-inline:auto" : props.textAlignment === "right" ? "margin-left:auto" : ""}`,
+                    },
+                  ]
+                : [
+                    name,
+                    {
+                      src: url,
+                      controls: "",
+                      preload: "none",
+                      width: props.previewWidth,
+                    },
+                  ]
+              : [
+                  "a",
+                  {
+                    href: url,
+                    class: "better-editor-file-link",
+                    rel: "noopener noreferrer",
+                    target: "_blank",
+                  },
+                  [
+                    "http://www.w3.org/2000/svg svg",
+                    {
+                      viewBox: "0 0 24 24",
+                      fill: "none",
+                      stroke: "currentColor",
+                      "stroke-width": "1.7",
+                      width: "24",
+                      height: "24",
+                      "aria-hidden": "true",
                     },
                     [
-                      "http://www.w3.org/2000/svg svg",
+                      "http://www.w3.org/2000/svg path",
                       {
-                        viewBox: "0 0 24 24",
-                        fill: "none",
-                        stroke: "currentColor",
-                        "stroke-width": "1.7",
-                        width: "24",
-                        height: "24",
-                        "aria-hidden": "true",
+                        d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
                       },
-                      [
-                        "http://www.w3.org/2000/svg path",
-                        {
-                          d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6",
-                        },
-                      ],
                     ],
-                    props.name || name.charAt(0).toUpperCase() + name.slice(1),
                   ],
-              caption,
-            ];
-          }
-          return [
-            "div",
-            attrs,
-            [
-              "a",
-              { ...(url ? { href: url } : {}), rel: "noopener noreferrer" },
-              props.label ||
-                props.caption ||
-                props.name ||
-                props.url ||
-                "Reference",
-            ],
+                  props.name || name.charAt(0).toUpperCase() + name.slice(1),
+                ],
+            caption,
           ];
         },
       }),

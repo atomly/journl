@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { expect, test } from "vitest";
 import { createDocumentEditor } from "../engine/editor";
+import { testDocument } from "../testing/contract";
 import { blockPresentationExtensions } from "./block-presentation";
 
 test("engine DOM omits presentation controls until the consumer installs them", () => {
@@ -9,6 +11,7 @@ test("engine DOM omits presentation controls until the consumer installs them", 
   ];
   const create = (presentation: boolean) =>
     createDocumentEditor({
+      definition: testDocument,
       element: document.createElement("div"),
       extensions: presentation ? blockPresentationExtensions() : [],
       initialBlocks,
@@ -30,6 +33,7 @@ test("engine DOM omits presentation controls until the consumer installs them", 
 
 test("checkbox disabled state follows option changes without changing stored content", () => {
   const editor = createDocumentEditor({
+    definition: testDocument,
     element: document.createElement("div"),
     extensions: blockPresentationExtensions(),
     initialBlocks: [{ content: "Task", id: "task", type: "checkListItem" }],

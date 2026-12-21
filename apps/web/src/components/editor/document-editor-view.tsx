@@ -1,11 +1,11 @@
 "use client";
 import "./reference.css";
 
+import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import type { EditorCommit } from "@acme/better-editor/engine/editor";
-import { referenceSelectionPlugin } from "@acme/better-editor/engine/reference-selection";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
   defaultSlashItems,
@@ -51,7 +51,7 @@ const codePresentation = createCodeBlockPresentation({
 type DocumentEditorProps = {
   shared?: CollaborativeDocument<typeof journlDocument>;
   initialBlocks: readonly DocumentBlock[] | undefined;
-  onCommit?: EditorCommit;
+  onCommit?: EditorCommit<typeof journlDocument>;
   extensions?: readonly AnyExtension[];
   className?: string;
   children?: React.ReactNode;
@@ -105,7 +105,7 @@ function EditorView({
   const extensions = useMemo(
     () => [
       Extension.create({
-        addProseMirrorPlugins: () => [referenceSelectionPlugin()],
+        addProseMirrorPlugins: () => [atomSelectionPlugin()],
         name: "journlReferenceSelection",
       }),
       referencePaste(() => lookup.current),

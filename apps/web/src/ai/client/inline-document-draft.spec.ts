@@ -1,10 +1,13 @@
+import { journlDocument } from "~/documents/definition";
+
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
-import { tableExtensions } from "@acme/better-editor/engine/table-schema";
+import { encodeBlocks } from "@acme/better-editor/serialization/tiptap";
+
 import type { DocumentBlock } from "@acme/document";
 import { afterEach, expect, test, vi } from "vitest";
-import { InlineDocumentDraft } from "./inline-document-draft";
+import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
 
 const disposables: Array<() => void> = [];
 afterEach(() => {
@@ -35,6 +38,7 @@ test("centers the changed line, coalesces frames, and respects manual scrolling"
     new DOMRect(0, 100, 800, 600),
   );
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: mount,
     extensions: [],
     initialBlocks: [{ content: "Original", id: "a", type: "paragraph" }],
@@ -83,11 +87,7 @@ test("centers the changed line, coalesces frames, and respects manual scrolling"
   expect(scroll).toHaveBeenCalledTimes(2);
 });
 
-test("AI fade skips unchanged human writing and nested parent bodies, and honors reduced motion", async () => {
-  const { fadeAIChanges } = await import("./inline-document-draft");
-  const { toTiptapDocument } = await import(
-    "@acme/better-editor/serialization/tiptap"
-  );
+test("AI fade skips unchanged human writing and nested parent bodies, and honors reduced motion", () => {
   const animated: string[] = [];
   vi.stubGlobal(
     "matchMedia",
@@ -124,8 +124,9 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
     },
   ];
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
-    extensions: tableExtensions(),
+    extensions: [],
     initialBlocks: blocks,
     onCommit: vi.fn(),
   });
@@ -151,7 +152,7 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
       editor.state.tr.replaceWith(
         0,
         editor.state.doc.content.size,
-        toTiptapDocument(changed, editor.schema).content,
+        encodeBlocks(changed, editor.schema).content,
       ),
     );
     expect(animated).toEqual([]); // Ordinary transactions do not install animation behavior.

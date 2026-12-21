@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
 import { CellSelection } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { decodeBlocks } from "../serialization/tiptap";
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import {
   editingExtension,
   setTextMark,
@@ -15,6 +19,7 @@ import {
 import { identityExtension } from "./identity";
 import { captureLink } from "./links";
 import {
+  applyTableEdit,
   canDropTableAxis,
   canMoveTableAxis,
   minimumTableSize,
@@ -53,7 +58,7 @@ function setup() {
       identityExtension(() => crypto.randomUUID()),
     ],
   });
-  return { editor, saved: () => fromTiptapDocument(editor.state.doc) };
+  return { editor, saved: () => decodeBlocks(editor.state.doc) };
 }
 
 test("row and column handles use native full-axis cell selections", () => {
@@ -90,7 +95,7 @@ test("native row and column moves retain table identity, cell content and widths
       content: { columnWidths: [160, 220, 100], headerRows: 1 },
       id: "table",
     });
-    expect(fromTiptapDocument(toTiptapDocument(saved()))).toEqual(saved());
+    expect(decodeBlocks(toTiptapDocument(saved()))).toEqual(saved());
   } finally {
     editor.destroy();
   }
@@ -116,7 +121,7 @@ test("extension rails batch edits for undo and cannot trim authored content", ()
   }
 });
 
-test("spans disable unsafe axis dragging and empty-rail trimming protects reference atoms", () => {
+test("spans disable unsafe axis dragging and empty-rail trimming protects citation atoms", () => {
   const document = [
     parseBlock({
       content: {
@@ -141,7 +146,7 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
   expect(canMoveTableAxis(table, "row", 0)).toBe(false);
   expect(canMoveTableAxis(table, "row", 1)).toBe(false);
   expect(minimumTableSize(table, "row")).toBe(2);
-  const referenceTable = toTiptapDocument([
+  const citationTable = toTiptapDocument([
     parseBlock({
       content: {
         rows: [
@@ -150,16 +155,8 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
             cells: [
               [
                 {
-                  props: {
-                    blockId: "",
-                    documentId: "source",
-                    label: "",
-                    resolutionToken: "",
-                    targetKind: "document",
-                    url: "/pages/source",
-                    version: 1,
-                  },
-                  type: "contentReference",
+                  props: { label: "", page: 12, source: "book" },
+                  type: "citation",
                 },
               ],
             ],
@@ -171,12 +168,11 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects refere
       type: "table",
     }),
   ]).firstChild?.firstChild;
-  if (!referenceTable) throw new Error("Missing reference table");
-  expect(minimumTableSize(referenceTable, "row")).toBe(2);
+  if (!citationTable) throw new Error("Missing citation table");
+  expect(minimumTableSize(citationTable, "row")).toBe(2);
 });
 
-test("separate table actions undo independently even when performed rapidly", async () => {
-  const { applyTableEdit } = await import("./table-actions");
+test("separate table actions undo independently even when performed rapidly", () => {
   const { editor } = setup();
   try {
     const rows = resizeTableAxis(editor.state, "table", "row", 5);
@@ -236,7 +232,7 @@ test("axis moves allow merged outer boundaries and reject splitting a merged reg
       expect(context?.map.width).toBe(3);
       expect(context?.map.height).toBe(3);
       expect(editor.state.doc.textContent).toContain("Merged");
-      expect(fromTiptapDocument(toTiptapDocument(saved()))).toEqual(saved());
+      expect(decodeBlocks(toTiptapDocument(saved()))).toEqual(saved());
     }
   } finally {
     editor.destroy();
@@ -364,8 +360,7 @@ test("non-drag width changes cover the column, preserve other widths and undo", 
 });
 
 for (const reason of ["read-only", "stale"] as const) {
-  test(`pending table edits do not commit when ${reason}`, async () => {
-    const { applyTableEdit } = await import("./table-actions");
+  test(`pending table edits do not commit when ${reason}`, () => {
     const { editor } = setup();
     try {
       const pending = resizeTableAxis(editor.state, "table", "row", 5);

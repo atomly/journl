@@ -4,8 +4,10 @@ import { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { useHandleVisibility } from "./handle-visibility";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

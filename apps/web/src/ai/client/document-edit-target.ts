@@ -1,19 +1,21 @@
 import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
 import { applyAcceptedOperations } from "@acme/better-editor/engine/commands";
 import {
+  encodeBlocks,
   fromTiptapDocument,
-  toTiptapDocument,
 } from "@acme/better-editor/serialization/tiptap";
 import {
   applyDocumentOperations,
   type DocumentBlock,
   type DocumentOperation,
   documentRows,
+  zDocumentOperation,
 } from "@acme/document";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
+import { journlDocument } from "~/documents/definition";
 
 type Range = { from: number; to: number };
 type Kind = "document" | "inline" | "blocks";
@@ -41,7 +43,7 @@ function ancestry(position: ResolvedPos) {
 }
 
 function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
-  if (kind === "document") return fromTiptapDocument(doc);
+  if (kind === "document") return fromTiptapDocument(journlDocument, doc);
   if (kind === "blocks") {
     const slice = doc.slice(range.from, range.to);
     let wrappersOnly = slice.openStart === 0 && slice.openEnd === 0;
@@ -49,7 +51,10 @@ function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
       wrappersOnly &&= node.type.name === "betterEditorBlock";
     });
     if (!wrappersOnly || !slice.content.size) throw selectionError();
-    return fromTiptapDocument(doc.type.createChecked(null, slice.content));
+    return fromTiptapDocument(
+      journlDocument,
+      doc.type.createChecked(null, slice.content),
+    );
   }
   const from = doc.resolve(range.from);
   const to = doc.resolve(range.to);
@@ -68,6 +73,7 @@ function snapshotRange(doc: Node, range: Range, kind: Kind): DocumentBlock[] {
       ? paragraph.createChecked(null, content)
       : from.parent.copy(content);
   return fromTiptapDocument(
+    journlDocument,
     doc.type.createChecked(
       null,
       wrapper.type.createChecked(wrapper.attrs, body),
@@ -188,21 +194,21 @@ export class DocumentEditTarget {
   /** Build a visible draft without changing the accepted editor or consuming its target. */
   preview(operations: readonly DocumentOperation[]): Node {
     const after = applyDocumentOperations(this.blocks, operations);
-    const replacement = toTiptapDocument(after, this.editor.state.schema);
+    const replacement = encodeBlocks(after, this.editor.state.schema);
     if (this.kind === "document") return replacement;
     if (this.kind === "blocks") {
       if (!this.firstId || !this.lastId) throw targetError();
       const combined = replaceScope(
-        fromTiptapDocument(this.trackedDoc),
+        fromTiptapDocument(journlDocument, this.trackedDoc),
         this.firstId,
         this.lastId,
         after,
       );
       documentRows(combined);
-      return toTiptapDocument(combined, this.editor.state.schema);
+      return encodeBlocks(combined, this.editor.state.schema);
     }
     const body = replacement.firstChild?.firstChild;
-    const currentBody = toTiptapDocument(this.blocks, this.editor.state.schema)
+    const currentBody = encodeBlocks(this.blocks, this.editor.state.schema)
       .firstChild?.firstChild;
     if (
       after.length > 1 ||
@@ -236,20 +242,18 @@ export class DocumentEditTarget {
     // Compare the editor representation so semantically unchanged output is a
     // successful completion without a save or undo event.
     if (
-      toTiptapDocument(after, this.editor.state.schema).eq(
-        toTiptapDocument(this.blocks, this.editor.state.schema),
+      encodeBlocks(after, this.editor.state.schema).eq(
+        encodeBlocks(this.blocks, this.editor.state.schema),
       )
     ) {
       this.consumed = true;
       return true;
     }
     if (this.kind === "inline") {
-      const replacement = toTiptapDocument(after, this.editor.state.schema);
+      const replacement = encodeBlocks(after, this.editor.state.schema);
       const body = replacement.firstChild?.firstChild;
-      const currentBody = toTiptapDocument(
-        this.blocks,
-        this.editor.state.schema,
-      ).firstChild?.firstChild;
+      const currentBody = encodeBlocks(this.blocks, this.editor.state.schema)
+        .firstChild?.firstChild;
       if (
         after.length > 1 ||
         (after.length === 1 &&
@@ -277,12 +281,14 @@ export class DocumentEditTarget {
     let accepted = [...operations];
     if (this.kind === "blocks") {
       if (!this.firstId || !this.lastId) return false;
-      const before = fromTiptapDocument(this.editor.state.doc);
+      const before = fromTiptapDocument(journlDocument, this.editor.state.doc);
       const combined = replaceScope(before, this.firstId, this.lastId, after);
       // A fresh scoped ID may already belong to an unselected block. The diff
       // requires unique IDs and must never reinterpret that collision as a move.
       documentRows(combined);
-      accepted = diffDocumentSnapshots(before, combined);
+      accepted = diffDocumentSnapshots(before, combined, journlDocument).map(
+        (op) => zDocumentOperation.parse(op),
+      );
     }
     this.consumed = true;
     if (!accepted.length) return true;

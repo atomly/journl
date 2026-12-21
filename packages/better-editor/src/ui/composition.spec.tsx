@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-
 import type { SlashMenuItem } from "../engine/slash-items";
 import { slashKey } from "../engine/suggestions";
+import { testDocument } from "../testing/contract";
 import { EditorContent } from "./editor-content";
 import { EditorRoot, useEditorSelector } from "./editor-root";
 import { EditorToolbar } from "./editor-toolbar";
@@ -27,6 +28,7 @@ test("composed content and toolbar share one engine across live presentation cha
   }
   function View({ mode }: { mode: "inline" | "sticky" }) {
     controller = useBetterEditor({
+      definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
@@ -89,6 +91,7 @@ test("slash keyboard and custom view use the same ordered results, skipping disa
   }
   function View() {
     controller = useBetterEditor({
+      definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
@@ -145,6 +148,7 @@ test("late slash results cannot replace the current query", async () => {
   }
   function View() {
     controller = useBetterEditor({
+      definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
@@ -188,6 +192,7 @@ test("minimal content does not capture slash keys without a mounted command menu
   let controller: ReturnType<typeof useBetterEditor> | undefined;
   function View() {
     controller = useBetterEditor({
+      definition: testDocument,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
     return (
@@ -232,6 +237,7 @@ test("Alt+F10 focuses an already visible toolbar", async () => {
   let controller: ReturnType<typeof useBetterEditor> | undefined;
   function View() {
     controller = useBetterEditor({
+      definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
@@ -279,6 +285,7 @@ test("toolbar callback updates preserve owned popup focus and use the latest han
   const changes: number[] = [];
   function View({ revision }: { revision: number }) {
     controller = useBetterEditor({
+      definition: testDocument,
       initialBlocks: [{ content: "Selected", id: "p", type: "paragraph" }],
     });
     return (

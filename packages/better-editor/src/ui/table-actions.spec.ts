@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
@@ -8,8 +8,12 @@ import {
   setTableColumnWidth,
   tableContext,
 } from "../engine/table-actions";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { decodeBlocks } from "../serialization/tiptap";
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { tableMenuActions } from "./table-actions";
 
 function fixture() {
@@ -43,7 +47,7 @@ test("table menus keep axis eligibility and execute native edits on the same Bet
         ?.disabled,
     ).toBe(true);
     rows.find(({ label }) => label === "Insert row below")?.run();
-    const saved = fromTiptapDocument(editor.state.doc);
+    const saved = decodeBlocks(editor.state.doc);
     expect(saved[0]?.id).toBe("table");
     const content = saved[0]?.content;
     if (

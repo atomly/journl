@@ -287,21 +287,14 @@
   [data-better-editor-body="heading"] {
   font-size: 1.15rem;
 }
-.better-editor-tiptap
-  :is(
-    [data-better-editor-reference],
-    [data-better-editor-inline="contentReference"]
-  ) {
+.better-editor-tiptap [data-better-editor-inline="contentReference"] {
   display: inline-flex;
   max-width: 100%;
   vertical-align: baseline;
 }
 
 .better-editor-tiptap
-  :is(
-    [data-better-editor-reference],
-    [data-better-editor-inline="contentReference"]
-  )[data-reference-selected] {
+  [data-better-editor-inline="contentReference"][data-atom-selected] {
   border-radius: 6px;
   outline: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
   outline-offset: 2px;
@@ -310,7 +303,7 @@
 
 /* Select the reference surface itself, without a second wrapper outline. */
 .better-editor-tiptap
-  :is([data-reference-selected], .ProseMirror-selectednode)
+  :is([data-atom-selected], .ProseMirror-selectednode)
   > :is(.content-reference-card, .content-embed) {
   border-color: var(--ring);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 45%, transparent);

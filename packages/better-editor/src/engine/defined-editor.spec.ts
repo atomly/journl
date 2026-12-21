@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
+
+import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import {
+  changeBlockType,
+  removeSelectedBlock,
+} from "@acme/better-editor/engine/writing";
+import { defineBlock } from "@acme/better-editor/spec/block";
+import { compose } from "@acme/better-editor/spec/compose";
 import { expect, test, vi } from "vitest";
 import { z } from "zod/v4";
-import { defineBlock } from "../spec/block";
-import { compose } from "../spec/compose";
 import { handbook } from "../testing/handbook";
-import { createDocumentEditor } from "./editor";
-import { changeBlockType, removeSelectedBlock } from "./writing";
 
 test("a plain DOM editor edits an independent callout without losing its inline atom", () => {
   const commit = vi.fn();

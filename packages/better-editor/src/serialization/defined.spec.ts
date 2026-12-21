@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { comments, handbook } from "../testing/handbook";
+import { clipboardText } from "./clipboard";
+import { interchange } from "./interchange";
 import {
   createDocumentReader,
   fromTiptapDocument,
@@ -23,9 +25,6 @@ test("custom blocks and atoms survive both directions without a UI", () => {
   expect(read(doc)[0]).toBe(read(doc)[0]);
   expect(() => fromTiptapDocument(comments, doc)).toThrow(/mismatch/);
 });
-
-import { clipboardText } from "./clipboard";
-import { interchange } from "./interchange";
 
 test("mention fallbacks escape labels and require no browser", () => {
   const blocks = [

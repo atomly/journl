@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+
 import { isMacOS } from "@tiptap/core";
+import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
-import { fromTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks } from "../serialization/tiptap";
+import { testDocument } from "../testing/contract";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
 import { BLOCK_DRAG_MIME, beginNativeBlockDrag } from "./native-block-drag";
@@ -12,6 +15,7 @@ function fixture() {
   const element = document.createElement("div");
   document.body.append(element);
   const editor = createDocumentEditor({
+    definition: testDocument,
     element,
     extensions: [],
     initialBlocks: [
@@ -54,7 +58,7 @@ function fixture() {
     return event;
   };
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     cleanup: () => {
       editor.destroy();
       element.remove();
@@ -186,8 +190,7 @@ test("selection-only changes during a gesture do not change the captured source"
   }
 });
 
-test("selected sibling ranges move together and keep their descendants", async () => {
-  const { NodeRangeSelection } = await import("@tiptap/extension-node-range");
+test("selected sibling ranges move together and keep their descendants", () => {
   const f = fixture();
   try {
     const last = blockAt(f.editor.state.doc, "last");

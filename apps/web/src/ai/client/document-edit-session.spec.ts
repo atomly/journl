@@ -11,6 +11,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { afterEach, expect, test, vi } from "vitest";
+import { journlDocument } from "~/documents/definition";
 import {
   DocumentEditSession,
   type EditTransport,
@@ -30,6 +31,7 @@ function fixture(
 ) {
   const onCommit = vi.fn();
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [
@@ -403,7 +405,9 @@ test.each([
   }
   expect(await run).toMatchObject({ status: "error" });
   expect(
-    fromTiptapDocument(f.editor.state.doc).map((block) => block.id),
+    fromTiptapDocument(journlDocument, f.editor.state.doc).map(
+      (block) => block.id,
+    ),
   ).toEqual(["a", "b"]);
   expect(f.text()).toBe("Before target afterUnrelated");
   expect(f.onCommit).not.toHaveBeenCalled();

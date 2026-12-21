@@ -3,6 +3,7 @@ import { Slice } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { normalizePastedHTML } from "../serialization/html-paste";
 import { markdownClipboard } from "../serialization/markdown-paste";
+import { acceptsPastedContent } from "../serialization/tiptap";
 import type { IdFactory } from "./identity";
 
 /** One paste boundary: rich HTML uses ProseMirror, plain structured text uses
@@ -12,6 +13,18 @@ export function clipboardPasteExtension(createId: IdFactory) {
   return Extension.create({
     addProseMirrorPlugins: () => [
       new Plugin({
+        filterTransaction(transaction) {
+          if (!transaction.docChanged) return true;
+          const event = transaction.getMeta("uiEvent");
+          if (
+            !transaction.getMeta("paste") &&
+            event !== "paste" &&
+            event !== "drop"
+          )
+            return true;
+          // Reject incompatible content before it can enter shared state.
+          return acceptsPastedContent(transaction.before, transaction.doc);
+        },
         props: {
           clipboardTextParser: (text, context) =>
             markdownClipboard(text, context, createId),

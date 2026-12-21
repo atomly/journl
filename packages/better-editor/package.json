@@ -17,7 +17,6 @@
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
     "./engine/metadata": "./src/engine/metadata.ts",
     "./engine/native-block-drag": "./src/engine/native-block-drag.ts",
-    "./engine/reference-selection": "./src/engine/reference-selection.ts",
     "./engine/schema": "./src/engine/schema.ts",
     "./engine/selection": "./src/engine/selection.ts",
     "./engine/slash-items": "./src/engine/slash-items.ts",
@@ -57,7 +56,6 @@
     "./ui/block-presentation": "./src/ui/block-presentation.ts",
     "./ui/use-editor-editable": "./src/ui/use-editor-editable.ts",
     "./engine/table-schema": "./src/engine/table-schema.ts",
-    "./engine/reference-schema": "./src/engine/reference-schema.ts",
     "./ui/table-presentation": "./src/ui/table-presentation.ts",
     "./engine/id": "./src/engine/id.ts",
     "./engine/collaboration": "./src/engine/collaboration.ts",
@@ -74,7 +72,18 @@
     "./spec/reader": "./src/spec/reader.ts",
     "./spec/validate": "./src/spec/validate.ts",
     "./engine/required": "./src/engine/required.ts",
-    "./engine/links": "./src/engine/links.ts"
+    "./engine/links": "./src/engine/links.ts",
+    "./engine/atom-selection": "./src/engine/atom-selection.ts",
+    "./nodes/properties": "./src/nodes/properties.ts",
+    "./nodes/paragraph": "./src/nodes/paragraph.ts",
+    "./nodes/heading": "./src/nodes/heading.ts",
+    "./nodes/quote": "./src/nodes/quote.ts",
+    "./nodes/lists": "./src/nodes/lists.ts",
+    "./nodes/code-block": "./src/nodes/code-block.ts",
+    "./nodes/table": "./src/nodes/table.ts",
+    "./nodes/divider": "./src/nodes/divider.ts",
+    "./nodes/media": "./src/nodes/media.ts",
+    "./nodes/formatting": "./src/nodes/formatting.ts"
   },
   "scripts": {
     "check": "biome check --diagnostic-level=error",
@@ -83,8 +92,6 @@
     "bench": "vitest bench --run src/engine/changes.bench.ts"
   },
   "dependencies": {
-    "@acme/document": "workspace:*",
-    "@acme/references": "workspace:*",
     "@acme/ui": "workspace:*",
     "@base-ui/react": "catalog:",
     "@dnd-kit/core": "catalog:",
@@ -127,8 +134,12 @@
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
+  "keywords": [
+    "tanstack-intent"
+  ],
   "files": [
     "src",
+    "skills",
     "README.md",
     "LICENSE"
   ],

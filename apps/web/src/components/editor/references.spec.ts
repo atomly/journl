@@ -36,7 +36,7 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
     ],
   });
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => fromTiptapDocument(journlDocument, editor.state.doc),
     createId,
     editor,
   };

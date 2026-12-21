@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+
 import { Editor } from "@tiptap/core";
 import javascript from "highlight.js/lib/languages/javascript";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { decodeBlocks } from "../serialization/tiptap";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { createSyntaxHighlighting } from "./code-block";
 import { setBlockProperties } from "./writing";
 
@@ -34,7 +38,7 @@ test("code language selection highlights through Lowlight and stays out of store
     expect(editor.view.dom.querySelector(".hljs-keyword")?.textContent).toBe(
       "const",
     );
-    expect(fromTiptapDocument(editor.state.doc)[0]).toMatchObject({
+    expect(decodeBlocks(editor.state.doc)[0]).toMatchObject({
       content: "const foo = 'bar';",
       id: "code",
       props: { language: "javascript" },

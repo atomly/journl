@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { documentExtensions } from "../engine/schema";
+import { testDocument } from "../testing/contract";
 import { createCodeBlockPresentation } from "./code-block";
 import { EditorContent } from "./editor-content";
 import { useBetterEditor } from "./use-better-editor";
@@ -40,6 +42,7 @@ test("code language follows live readonly state and retained actions merge curre
   let controller: ReturnType<typeof useBetterEditor> | undefined;
   function View() {
     controller = useBetterEditor({
+      definition: testDocument,
       extensions,
       initialBlocks: [
         {

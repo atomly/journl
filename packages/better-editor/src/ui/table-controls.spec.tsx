@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,8 +11,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { tableContext } from "../engine/table-actions";
-import { toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { TableMenuItems } from "./table-controls";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

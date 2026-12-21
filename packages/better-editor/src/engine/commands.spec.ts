@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { decodeBlocks } from "../serialization/tiptap";
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import {
   applyAcceptedOperations,
   blockDragSelection,
@@ -31,7 +35,7 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
     ],
   });
   return {
-    blocks: () => fromTiptapDocument(editor.state.doc),
+    blocks: () => decodeBlocks(editor.state.doc),
     createId,
     editor,
   };
@@ -183,9 +187,9 @@ test("indent and outdent keep the caret and backward text selection in the moved
     if (!again) throw new Error("Missing indent");
     editor.view.dispatch(again);
     editor.view.dispatch(editor.state.tr.insertText("!"));
-    expect(
-      fromTiptapDocument(editor.state.doc)[0]?.children?.[0]?.content,
-    ).toEqual([{ styles: {}, text: "abcdef!", type: "text" }]);
+    expect(decodeBlocks(editor.state.doc)[0]?.children?.[0]?.content).toEqual([
+      { styles: {}, text: "abcdef!", type: "text" },
+    ]);
   } finally {
     editor.destroy();
   }

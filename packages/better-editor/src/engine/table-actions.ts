@@ -206,7 +206,7 @@ function emptyAxis(table: Node, map: TableMap, axis: TableAxis, index: number) {
   });
 }
 
-/** Extension rails can remove only empty trailing rows/columns. References,
+/** Extension rails can remove only empty trailing rows/columns. Inline atoms,
  * whitespace, merged cells and authored content all stop shrinking. */
 export function minimumTableSize(table: Node, axis: TableAxis) {
   const map = TableMap.get(table);

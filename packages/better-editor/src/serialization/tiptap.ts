@@ -1,13 +1,7 @@
-import type { DocumentBlock as LegacyBlock } from "@acme/document";
-import { parseBlock } from "@acme/document";
-import { getSchema } from "@tiptap/core";
 import { Fragment, type Mark, type Node, type Schema } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { compileSchema, definitionOf } from "../engine/compile";
-import { referenceExtensions } from "../engine/reference-schema";
 import { required } from "../engine/required";
-import { documentExtensions } from "../engine/schema";
-import { tableExtensions } from "../engine/table-schema";
 import {
   type DocumentBlock,
   type InlineContent,
@@ -16,14 +10,6 @@ import {
 } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
 import type { BlockOf, DocumentDefinition } from "../spec/types";
-
-export function documentSchema(): Schema {
-  return getSchema([
-    ...documentExtensions(),
-    ...tableExtensions(),
-    ...referenceExtensions(),
-  ]);
-}
 
 /** Failed loads retain independent input; never return a partially normalized doc. */
 export class AdapterReadError extends Error {
@@ -68,11 +54,11 @@ function inlineNodes(
 }
 function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
   return (content?.rows ?? []).map((row) => {
-    const legacy = row.cells.every(
+    const inlineCells = row.cells.every(
       (cell) => typeof cell === "string" || Array.isArray(cell),
     );
     return required(schema.nodes.tableRow).createChecked(
-      { legacy },
+      { legacy: inlineCells },
       row.cells.map((cell) => {
         const structured = typeof cell === "object" && !Array.isArray(cell);
         return required(schema.nodes.tableCell).createChecked(
@@ -95,33 +81,16 @@ function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
 export function toTiptapDocument<const D extends DocumentDefinition>(
   definition: D,
   blocks: readonly BlockOf<NoInfer<D>>[],
-): Node;
-export function toTiptapDocument(
-  blocks: readonly DocumentBlock[],
-  schema?: Schema,
-): Node;
-export function toTiptapDocument(
-  first: readonly unknown[],
-  second: Schema | readonly unknown[] = documentSchema(),
 ): Node {
-  if ("nodes" in second) return encodeBlocks(first, second);
-  if (!isDefinition(first)) throw new TypeError("Expected definition");
-  return encodeBlocks(second, compileSchema(first));
+  return encodeBlocks(blocks, compileSchema(definition));
 }
-function isDefinition(value: readonly unknown[]): value is DocumentDefinition {
-  return value.every(
-    (item) =>
-      typeof item === "object" &&
-      item !== null &&
-      "kind" in item &&
-      "name" in item,
-  );
-}
+
+/** Encode a slice or document with the schema already mounted in an editor. */
 export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
   try {
     const definition = definitionOf(schema);
     const blocks: DocumentBlock[] = input.map((value) =>
-      definition ? readBlock(definition, value) : parseBlock(value),
+      readBlock(definition, value),
     );
     walkBlocks(blocks);
     const convert = (block: DocumentBlock): Node => {
@@ -223,9 +192,7 @@ function readInline(node: Node): Exclude<InlineContent, string> {
   node.forEach((child) => {
     if (child.isInline && child.isAtom && !child.isText) {
       if (child.marks.length)
-        throw new Error(
-          "Reference marks are not supported by the document contract",
-        );
+        throw new Error("Inline atoms cannot carry text marks");
       result.push({
         props: structuredClone(child.attrs.props),
         type: child.type.name,
@@ -260,6 +227,7 @@ function readInline(node: Node): Exclude<InlineContent, string> {
 function readTiptapDocument(
   doc: Node,
   cache?: WeakMap<Node, DocumentBlock>,
+  provisionalId?: () => string,
 ): DocumentBlock[] {
   try {
     const definition = definitionOf(doc.type.schema);
@@ -272,7 +240,10 @@ function readTiptapDocument(
         throw new Error("Expected BetterEditor block wrapper");
       const body = required(wrapper.firstChild);
       const type = body.type.name;
-      const data: Record<string, unknown> = { id: wrapper.attrs.id, type };
+      const data: Record<string, unknown> = {
+        id: provisionalId ? provisionalId() : wrapper.attrs.id,
+        type,
+      };
       if (body.attrs.props !== null)
         data.props = structuredClone(body.attrs.props);
       if (type === "table") {
@@ -283,7 +254,7 @@ function readTiptapDocument(
               TableContent["rows"][number]["cells"][number],
               { type: "tableCell" }
             >[] = [];
-            const legacyCells: InlineContent[] = [];
+            const inlineCells: InlineContent[] = [];
             row.forEach((cell) => {
               // The editor library may concatenate paragraphs when merging cells.
               // BetterEditor cells own inline content, so retain paragraph boundaries as newlines.
@@ -304,12 +275,12 @@ function readTiptapDocument(
                   ? {}
                   : { props: structuredClone(props) }),
               });
-              legacyCells.push(content);
+              inlineCells.push(content);
             });
             rows.push({
               cells:
                 row.attrs.legacy && cells.every((cell) => !cell.props)
-                  ? legacyCells
+                  ? inlineCells
                   : cells,
             });
           });
@@ -350,9 +321,7 @@ function readTiptapDocument(
         wrapper.child(1).forEach((child) => {
           children.push(convert(child));
         });
-      const parsed: DocumentBlock = definition
-        ? readBlock(definition, data)
-        : parseBlock(data);
+      const parsed: DocumentBlock = readBlock(definition, data);
       if (wrapper.childCount === 2) parsed.children = children;
       if (cache) {
         const freeze = (value: unknown) => {
@@ -380,30 +349,54 @@ function readTiptapDocument(
   }
 }
 
+/**
+ * Check content after ProseMirror fits an open slice. Splitting a paragraph
+ * can temporarily duplicate its ID until the identity plugin runs. Assign
+ * IDs only in this throwaway read, leaving the real document untouched.
+ */
+export function acceptsPastedContent(before: Node, after: Node): boolean {
+  // Unchanged top-level blocks are immutable and have already been checked.
+  const existing = new Set(before.content.content);
+  const changed = after.content.content.filter((block) => !existing.has(block));
+  const doc = after.copy(Fragment.fromArray(changed));
+  let next = 0;
+  try {
+    readTiptapDocument(doc, undefined, () => String(++next));
+    return true;
+  } catch (error) {
+    if (error instanceof AdapterReadError) return false;
+    throw error;
+  }
+}
+
 export function fromTiptapDocument<D extends DocumentDefinition>(
   definition: D,
   doc: Node,
 ): BlockOf<D>[];
-export function fromTiptapDocument(doc: Node): LegacyBlock[];
 export function fromTiptapDocument(
-  first: Node | DocumentDefinition,
-  second?: Node,
+  definition: DocumentDefinition,
+  doc: Node,
 ): unknown[] {
-  if ("type" in first) return readTiptapDocument(first);
-  if (!second || definitionOf(second.type.schema) !== first)
+  if (definitionOf(doc.type.schema) !== definition)
     throw new Error("Document definition mismatch");
-  return readTiptapDocument(second);
+  return decodeBlocks(doc);
+}
+
+/** Read editor state using its own compiled definition, including partial trees. */
+export function decodeBlocks(doc: Node): DocumentBlock[] {
+  return readTiptapDocument(doc);
 }
 
 /** Immutable snapshots reuse validated payloads for unchanged ProseMirror nodes. */
-export function createDocumentReader(): (doc: Node) => readonly LegacyBlock[];
 export function createDocumentReader<D extends DocumentDefinition>(
   definition: D,
-): (doc: Node) => readonly BlockOf<D>[];
-export function createDocumentReader(definition?: DocumentDefinition) {
+): (
+  doc: Node,
+) => readonly (DocumentDefinition extends D ? DocumentBlock : BlockOf<D>)[];
+export function createDocumentReader(definition: DocumentDefinition) {
   const cache = new WeakMap<Node, DocumentBlock>();
   return (doc: Node): readonly unknown[] => {
-    if (definition && definitionOf(doc.type.schema) !== definition)
+    if (definitionOf(doc.type.schema) !== definition)
       throw new Error("Document definition mismatch");
     return readTiptapDocument(doc, cache);
   };

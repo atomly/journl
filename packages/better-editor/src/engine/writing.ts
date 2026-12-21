@@ -1,29 +1,35 @@
-import { parseBlock } from "@acme/document";
-import type { Schema } from "@tiptap/pm/model";
-import { readBlock } from "../spec/reader";
-import { definitionOf, firstBlock } from "./compile";
-
-function validate(schema: Schema, block: unknown) {
-  const definition = definitionOf(schema);
-  return definition ? readBlock(definition, block) : parseBlock(block);
-}
-
-import type { Node } from "@tiptap/pm/model";
+import type { Node, Schema } from "@tiptap/pm/model";
 import {
   type EditorState,
   NodeSelection,
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
+import { type DocumentBlock, readBlock } from "../spec/reader";
 import {
   editBlocks,
   selectedBlock,
   selectedBlocks,
   setTextMark,
 } from "./commands";
+import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
 import { restoreBlockSelection } from "./selection";
+
+function updateProps(previous: unknown, changes: Record<string, unknown>) {
+  const props = {
+    ...(previous && typeof previous === "object" ? previous : {}),
+    ...changes,
+  };
+  for (const name of Object.keys(changes))
+    if (changes[name] === undefined) delete props[name];
+  return props;
+}
+function validate(schema: Schema, block: unknown): DocumentBlock {
+  const definition = definitionOf(schema);
+  return readBlock(definition, block);
+}
 
 const textProperties = new Set([
   "textColor",
@@ -49,15 +55,15 @@ export function turnInto(
   const { pos, node } = target;
   const body = node.firstChild;
   if (!body) return null;
-  const [source] = fromTiptapDocument(transaction.doc.type.create(null, node));
+  const [source] = decodeBlocks(transaction.doc.type.create(null, node));
   if (!source || (!body.isTextblock && body.type.name !== type)) return null;
-  let reference = false;
+  let hasInlineAtom = false;
   body.descendants((node) => {
-    if (node.isInline && node.isAtom && !node.isText) reference = true;
+    if (node.isInline && node.isAtom && !node.isText) hasInlineAtom = true;
   });
   const destination = transaction.doc.type.schema.nodes[type];
   if (!destination) return null;
-  if (destination.spec.code && reference) return null;
+  if (destination.spec.code && hasInlineAtom) return null;
   const props = Object.fromEntries(
     Object.entries(source.props ?? {}).filter(
       ([key]) =>
@@ -83,16 +89,15 @@ export function turnInto(
     ...(content !== undefined ? { content } : {}),
     props:
       type === source.type
-        ? { ...source.props, ...properties }
+        ? updateProps(source.props, properties)
         : ordinary
-          ? {
-              ...props,
-              ...(type === "heading" ? { level: 2 } : {}),
-              ...properties,
-            }
-          : properties,
+          ? updateProps(
+              { ...props, ...(type === "heading" ? { level: 2 } : {}) },
+              properties,
+            )
+          : updateProps({}, properties),
   });
-  const replacement = toTiptapDocument([candidate], transaction.doc.type.schema)
+  const replacement = encodeBlocks([candidate], transaction.doc.type.schema)
     .firstChild?.firstChild;
   if (!replacement) return null;
   const offset = transaction.selection.$from.parentOffset;
@@ -127,11 +132,12 @@ export function canChangeBlockType(
     if (!state.schema.nodes[type]?.isTextblock && body.content.size)
       return false;
     if (state.schema.nodes[type]?.spec.code) {
-      let reference = false;
+      let hasInlineAtom = false;
       body.descendants((child) => {
-        if (child.isInline && child.isAtom && !child.isText) reference = true;
+        if (child.isInline && child.isAtom && !child.isText)
+          hasInlineAtom = true;
       });
-      if (reference) return false;
+      if (hasInlineAtom) return false;
     }
     try {
       validate(state.schema, {
@@ -187,11 +193,11 @@ export function setBlockProperties(
   const target = selectedBlock(state);
   const body = target?.node.firstChild;
   if (!target || !body) return null;
-  const [source] = fromTiptapDocument(state.doc.type.create(null, target.node));
+  const [source] = decodeBlocks(state.doc.type.create(null, target.node));
   if (!source) return null;
   const updated = validate(state.schema, {
     ...source,
-    props: { ...source.props, ...properties },
+    props: updateProps(source.props, properties),
   });
   return state.tr.setNodeMarkup(target.pos + 1, undefined, {
     ...body.attrs,
@@ -199,7 +205,7 @@ export function setBlockProperties(
   });
 }
 
-/** Apply a color only to text; reference atoms have no domain text styles. */
+/** Apply a color only to text; inline atoms have no domain text styles. */
 export function setTextColor(
   state: EditorState,
   name: "textColor" | "backgroundColor",
@@ -243,7 +249,7 @@ export function removeSelectedBlock(state: EditorState, createId: IdFactory) {
   if (!tr.doc.childCount)
     tr.insert(
       0,
-      toTiptapDocument(
+      encodeBlocks(
         [firstBlock(definitionOf(state.schema), createId())],
         state.schema,
       ).content,

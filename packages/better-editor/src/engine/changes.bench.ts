@@ -1,10 +1,8 @@
 import { EditorState } from "@tiptap/pm/state";
 import { test } from "vitest";
-import {
-  createDocumentReader,
-  fromTiptapDocument,
-  toTiptapDocument,
-} from "../serialization/tiptap";
+import { createDocumentReader, decodeBlocks } from "../serialization/tiptap";
+import { testDocument } from "../testing/contract";
+import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { diffDocumentSnapshots, documentChanges } from "./changes";
 
 for (const count of [100, 1000, 5000]) {
@@ -15,7 +13,7 @@ for (const count of [100, 1000, 5000]) {
       type: "paragraph" as const,
     }));
     const original = toTiptapDocument(blocks);
-    const before = fromTiptapDocument(original);
+    const before = decodeBlocks(original);
     const doc = EditorState.create({ doc: original }).tr.insertText(
       "!",
       original.content.size - 2,
@@ -23,14 +21,14 @@ for (const count of [100, 1000, 5000]) {
     const result = await bench(`${count} paragraphs`, () => {
       documentChanges(before, doc);
     }).run({ iterations: 5, time: 500 });
-    const read = createDocumentReader();
+    const read = createDocumentReader(testDocument);
     const previous = read(original);
     read(doc);
     const hot = await bench(
       `${count} paragraphs, cached engine delivery`,
       () => {
         const next = read(doc);
-        const operations = diffDocumentSnapshots(previous, next);
+        const operations = diffDocumentSnapshots(previous, next, testDocument);
         structuredClone(next);
         structuredClone(operations);
       },

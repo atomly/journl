@@ -5,8 +5,10 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
-import { toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { TouchBlockDrag } from "./touch-block-drag";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

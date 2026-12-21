@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { parseBlock } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import javascript from "highlight.js/lib/languages/javascript";
 import { expect, test } from "vitest";
 import { createSyntaxHighlighting } from "../engine/code-block";
-import { testDocumentExtensions } from "../testing/extensions";
+import { parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { clipboardText } from "./clipboard";
-import { toTiptapDocument } from "./tiptap";
 
 const { extension: syntaxHighlightExtension } = createSyntaxHighlighting({
   javascript,

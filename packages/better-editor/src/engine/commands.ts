@@ -1,4 +1,3 @@
-import { parseBlock } from "@acme/document";
 import { type Command, type Editor, Extension } from "@tiptap/core";
 import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
@@ -10,7 +9,7 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
+import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
 import type { DocumentOperation } from "../spec/reader";
 import { readBlock } from "../spec/reader";
 import { duplicateBlock, editTree } from "../spec/tree";
@@ -131,7 +130,7 @@ export function editBlocks(
       transaction.delete(target.pos, target.pos + target.node.nodeSize);
     } else if (operation.type === "update") {
       const target = blockAt(transaction.doc, operation.id);
-      const replacement = toTiptapDocument(
+      const replacement = encodeBlocks(
         [{ ...operation.data, id: operation.id }],
         transaction.doc.type.schema,
       ).firstChild?.firstChild;
@@ -160,7 +159,7 @@ export function editBlocks(
         target.node,
       );
     } else {
-      const node = toTiptapDocument(
+      const node = encodeBlocks(
         [operation.block],
         transaction.doc.type.schema,
       ).firstChild;
@@ -296,7 +295,7 @@ export function duplicateSelectedBlock(
 ): Transaction | null {
   const target = selectedBlock(state);
   if (!target) return null;
-  const [source] = fromTiptapDocument(state.doc.type.create(null, target.node));
+  const [source] = decodeBlocks(state.doc.type.create(null, target.node));
   if (!source) return null;
   const copy = duplicateBlock(source, createId);
   return editBlocks(
@@ -314,7 +313,7 @@ export function duplicateSelectedBlock(
 }
 
 /** The selection may contain one range per table cell. Style only text in
- * parents that support the requested mark; reference atoms stay unmarked. */
+ * parents that support the requested mark; inline atoms stay unmarked. */
 function selectedText(
   state: EditorState,
   name: string,
@@ -595,9 +594,9 @@ export function applyAcceptedOperations(
   // Validate the entire domain batch and the installed feature schema before
   // dispatching any steps. A late invalid edit must not commit an earlier one.
   const definition = definitionOf(before.schema);
-  const expected = toTiptapDocument(
-    editTree(fromTiptapDocument(before.doc), operations, (value) =>
-      definition ? readBlock(definition, value) : parseBlock(value),
+  const expected = encodeBlocks(
+    editTree(decodeBlocks(before.doc), operations, (value) =>
+      readBlock(definition, value),
     ),
     before.schema,
   );
@@ -607,8 +606,8 @@ export function applyAcceptedOperations(
   // sides when raw nodes differ; never rebuild or rewrite accepted nodes.
   if (
     !transaction.doc.eq(expected) &&
-    JSON.stringify(fromTiptapDocument(transaction.doc)) !==
-      JSON.stringify(fromTiptapDocument(expected))
+    JSON.stringify(decodeBlocks(transaction.doc)) !==
+      JSON.stringify(decodeBlocks(expected))
   )
     throw new Error(
       "The editor transaction did not match the validated edit. No changes were applied.",

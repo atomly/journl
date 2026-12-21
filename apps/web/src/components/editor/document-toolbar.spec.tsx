@@ -3,6 +3,7 @@ import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { journlDocument } from "~/documents/definition";
 import { EditorToolbarItems } from "./document-toolbar";
 
 const actions = vi.hoisted(() => new Map<string, (value: string) => void>());
@@ -97,6 +98,7 @@ test.each(["readonly", "destroyed"])(
   "retained app toolbar actions cannot mutate a %s editor",
   async (mode) => {
     const editor = createDocumentEditor({
+      definition: journlDocument,
       element: document.createElement("div"),
       extensions: [],
       initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],
@@ -189,6 +191,7 @@ test.each(["readonly", "destroyed"])(
 
 test("the toolbar can undo and redo, for touch screens without shortcuts", async () => {
   const editor = createDocumentEditor({
+    definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [{ content: "Text", id: "a", type: "paragraph" }],

@@ -8,8 +8,10 @@ import {
   beginNativeBlockDrag,
   nativeBlockDragExtension,
 } from "../engine/native-block-drag";
-import { toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { TiptapSideMenu } from "./side-menu";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

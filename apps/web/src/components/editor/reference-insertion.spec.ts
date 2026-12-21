@@ -54,7 +54,9 @@ test("a pending URL follows its token while human typing moves the caret", async
       ],
     });
     await vi.waitFor(() =>
-      expect(fromTiptapDocument(editor.state.doc)[0]).toMatchObject({
+      expect(
+        fromTiptapDocument(journlDocument, editor.state.doc)[0],
+      ).toMatchObject({
         id: "source",
         props: { blockId: "block", documentId: "target", resolutionToken: "" },
         type: "referenceCard",
@@ -99,7 +101,7 @@ test("resolver failure restores an authored link alias and styles", async () => 
     editor.view.dispatch(
       transaction.setSelection(TextSelection.create(transaction.doc, 2, 7)),
     );
-    const before = fromTiptapDocument(editor.state.doc);
+    const before = fromTiptapDocument(journlDocument, editor.state.doc);
     insertTiptapReference(
       editor.view,
       url,
@@ -109,7 +111,9 @@ test("resolver failure restores an authored link alias and styles", async () => 
       "Alias",
     );
     await vi.waitFor(() => expect(editor.state.doc.textContent).toBe("Alias"));
-    expect(fromTiptapDocument(editor.state.doc)).toEqual(before);
+    expect(fromTiptapDocument(journlDocument, editor.state.doc)).toEqual(
+      before,
+    );
   } finally {
     editor.destroy();
   }
@@ -140,12 +144,16 @@ test.each(["success", "interruption"])(
       expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
       editor.view.dispatch(editor.state.tr.insertText("After card"));
       await vi.waitFor(() =>
-        expect(fromTiptapDocument(editor.state.doc)[0]).toMatchObject({
+        expect(
+          fromTiptapDocument(journlDocument, editor.state.doc)[0],
+        ).toMatchObject({
           props: { label: "Alias", resolutionToken: "", url },
           type: "referenceCard",
         }),
       );
-      expect(fromTiptapDocument(editor.state.doc).at(-1)).toMatchObject({
+      expect(
+        fromTiptapDocument(journlDocument, editor.state.doc).at(-1),
+      ).toMatchObject({
         content: [{ text: "After card" }],
         type: "paragraph",
       });

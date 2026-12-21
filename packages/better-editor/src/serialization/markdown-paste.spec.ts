@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
-import { documentHtml, documentMarkdown } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { clipboardPasteExtension } from "../engine/clipboard-paste";
 import { identityExtension } from "../engine/identity";
-import { testDocumentExtensions } from "../testing/extensions";
-import { fromTiptapDocument, toTiptapDocument } from "./tiptap";
+import { testDocument } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
+import { interchange } from "./interchange";
+import { decodeBlocks } from "./tiptap";
+
+const { html: documentHtml, markdown: documentMarkdown } =
+  interchange(testDocument);
 
 function setup() {
   let id = 0;
@@ -33,7 +41,7 @@ test("plain multiline bullets paste as ordered owned blocks with nesting and for
       "- First **bold**\n  - Child\n- Second\n\n1. One\n2. Two",
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks.map((block) => block.type)).toEqual([
       "bulletListItem",
       "bulletListItem",
@@ -78,7 +86,7 @@ test("rich HTML lists use the same owned nesting and preserve marks and numberin
       '<ul><li><strong>First</strong><ul><li>Child</li></ul></li><li>Second</li></ul><ol start="3"><li>Three</li><li>Four</li></ol>',
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks.map((block) => block.type)).toEqual([
       "bulletListItem",
       "bulletListItem",
@@ -108,7 +116,7 @@ test("structured paste in the middle of writing keeps both surrounding fragments
     editor.view.pasteText("- One\n- Two", new Event("paste") as ClipboardEvent);
     expect(editor.state.doc.textContent).toBe("Before OneTwoafter");
     expect(
-      fromTiptapDocument(editor.state.doc).filter(
+      decodeBlocks(editor.state.doc).filter(
         (block) => block.type === "bulletListItem",
       ),
     ).toHaveLength(2);
@@ -131,7 +139,7 @@ test("multiline paste into code stays literal instead of turning into document b
       editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2)),
     );
     editor.view.pasteText("- One\n- Two", new Event("paste") as ClipboardEvent);
-    expect(fromTiptapDocument(editor.state.doc)).toMatchObject([
+    expect(decodeBlocks(editor.state.doc)).toMatchObject([
       { content: "- One\n- Two", id: "code", type: "codeBlock" },
     ]);
   } finally {
@@ -175,7 +183,7 @@ test("a single rich paragraph inserts inline at the current text selection", () 
       "<div><p><strong>Pasted</strong></p></div>",
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks).toHaveLength(1);
     expect(editor.state.doc.textContent).toBe("Before Pastedafter");
     expect(JSON.stringify(blocks[0]?.content)).toContain('"bold":true');
@@ -191,7 +199,7 @@ test("external rich paragraphs and headings remain siblings instead of forming a
       "<div><h2>Recipe</h2><p>Duration</p><p>Servings</p><h3>Ingredients</h3><ul><li>First<ul><li>Nested</li></ul></li><li>Second</li></ul><p>Instructions</p></div>",
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks.map((block) => block.type)).toEqual([
       "heading",
       "paragraph",
@@ -221,7 +229,7 @@ test("many external paragraphs, inline prefixes and blockquote paragraphs stay s
         "<blockquote><p>Quote one</p><p>Quote two</p></blockquote>",
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks).toHaveLength(53);
     expect(blocks.every((block) => !block.children?.length)).toBe(true);
     expect(blocks.slice(-2).map((block) => block.type)).toEqual([
@@ -241,7 +249,7 @@ test("quoted lists and nested lists inside container divs retain their structure
       "<blockquote><p>Lead</p><ul><li><div><p>Parent</p><div><ul><li>Child</li></ul></div></div></li><li>Sibling</li></ul><p>Tail</p></blockquote>",
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks.map((block) => block.type)).toEqual([
       "quote",
       "bulletListItem",
@@ -265,7 +273,7 @@ test("HTML ordered list starts and explicit item values preserve zero", () => {
       '<ol start="0"><li>Zero</li><li>One</li><li value="0">Zero again</li></ol>',
       new Event("paste") as ClipboardEvent,
     );
-    const blocks = fromTiptapDocument(editor.state.doc);
+    const blocks = decodeBlocks(editor.state.doc);
     expect(blocks).toMatchObject([
       { props: { start: 0 }, type: "numberedListItem" },
       { type: "numberedListItem" },

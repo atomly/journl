@@ -116,7 +116,7 @@ export function restoreEditorFocus(editor: Editor): false {
 
 /** True when focus sits on a control the user chose, rather than on the
  * editable text, the page body or a popup that is closing. Controls inside
- * node views, such as a reference card's menu button, count as chosen. */
+ * node views, such as an atomic block's menu button, count as chosen. */
 function focusMovedOn(editor: Editor) {
   const active = editor.view.dom.ownerDocument.activeElement;
   if (!active || active === active.ownerDocument.body) return false;

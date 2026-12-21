@@ -1,17 +1,15 @@
-import {
-  type DocumentBlock as LegacyBlock,
-  type DocumentOperation as LegacyOperation,
-  parseBlock,
-} from "@acme/document";
 import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
+import type { AttributeSpec, Schema } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
-import { createDocumentReader, encodeBlocks } from "../serialization/tiptap";
+import {
+  AdapterReadError,
+  createDocumentReader,
+  encodeBlocks,
+} from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
-
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
-
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";
@@ -20,21 +18,19 @@ import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
 import { nativeBlockDragExtension } from "./native-block-drag";
-import { documentExtensions, safeEditorUrl } from "./schema";
+import { safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
 import { type SlashMenuItem, setSlashItems } from "./slash-items";
 import { suggestionExtension } from "./suggestions";
 import { writingExtension } from "./writing-extension";
 
-export type EditorCommit = (
-  blocks: LegacyBlock[],
-  operations: LegacyOperation[],
+export type EditorCommit<D extends DocumentDefinition> = (
+  blocks: BlockOf<D>[],
+  operations: OperationOf<D>[],
 ) => void;
 
 export type DocumentEditorOptions = {
   element: HTMLElement;
-  initialBlocks: readonly LegacyBlock[] | undefined;
-  onCommit?: EditorCommit;
   extensions: readonly AnyExtension[];
   attributes?: Record<string, string>;
   onError?: (error: unknown) => void;
@@ -44,6 +40,65 @@ export type DocumentEditorOptions = {
   openLink?: (href: string) => void;
 };
 
+/**
+ * Check the final Tiptap schema before ProseMirror binds to a shared document.
+ * Nested extensions and global attributes can change what the editor writes,
+ * even when every top-level extension looks like a presentation plugin.
+ */
+function checkMountedSchema(expected: Schema, mounted: Schema) {
+  function reject(name: string): never {
+    throw new TypeError(`Extension outside the document definition: ${name}`);
+  }
+  if (
+    mounted.topNodeType.name !== expected.topNodeType.name ||
+    mounted.topNodeType.spec.betterEditorDefinition !==
+      expected.topNodeType.spec.betterEditorDefinition
+  )
+    reject(mounted.topNodeType.name);
+
+  // Keep the content rules and mark order. Views, renderers and event
+  // handlers can differ from the schema used by the headless reader.
+  for (const kind of ["nodes", "marks"] as const) {
+    const original = Object.values(expected[kind]);
+    const actual = Object.values(mounted[kind]);
+    if (original.length !== actual.length)
+      reject(actual.find((type) => !expected[kind][type.name])?.name ?? kind);
+    for (const [index, type] of actual.entries()) {
+      const source = original[index];
+      if (!source || source.name !== type.name) reject(type.name);
+      const expectedSpec = source.spec;
+      const actualSpec = type.spec;
+      for (const key of [
+        "content",
+        "marks",
+        "group",
+        "inline",
+        "atom",
+        "code",
+        "tableRole",
+        "excludes",
+      ])
+        if (expectedSpec[key] !== actualSpec[key]) reject(type.name);
+      const attrs: Record<string, AttributeSpec> = expectedSpec.attrs ?? {};
+      if (
+        Object.keys(attrs).length !== Object.keys(actualSpec.attrs ?? {}).length
+      )
+        reject(type.name);
+      for (const [name, attribute] of Object.entries(attrs)) {
+        const other = actualSpec.attrs?.[name];
+        if (
+          !other ||
+          Object.hasOwn(attribute, "default") !==
+            Object.hasOwn(other, "default") ||
+          !Object.is(attribute.default, other.default) ||
+          attribute.validate !== other.validate
+        )
+          reject(`${type.name}.${name}`);
+      }
+    }
+  }
+}
+
 const commitRetries = new WeakMap<Editor, () => boolean>();
 /** Retries the latest valid snapshot after a synchronous consumer callback failure. */
 export function retryEditorCommit(editor: Editor): boolean {
@@ -51,27 +106,21 @@ export function retryEditorCommit(editor: Editor): boolean {
 }
 
 /** Creates the Tiptap engine. The caller owns its presentation and destruction. */
-export type DefinedEditorOptions<D extends DocumentDefinition> = Omit<
-  DocumentEditorOptions,
-  "initialBlocks" | "onCommit"
-> & {
-  definition: D;
-  initialBlocks: readonly BlockOf<NoInfer<D>>[];
-  onCommit?: (blocks: BlockOf<D>[], operations: OperationOf<D>[]) => void;
-};
+export type DefinedEditorOptions<D extends DocumentDefinition> =
+  DocumentEditorOptions & {
+    definition: D;
+    initialBlocks: readonly BlockOf<NoInfer<D>>[];
+    onCommit?: EditorCommit<D>;
+  };
 export function createDocumentEditor<const D extends DocumentDefinition>(
   options: DefinedEditorOptions<D>,
 ): Editor;
-export function createDocumentEditor(options: DocumentEditorOptions): Editor;
 export function createDocumentEditor(options: MountOptions): Editor {
   return mountDocumentEditor(options);
 }
 
-export type MountOptions = Omit<
-  DocumentEditorOptions,
-  "initialBlocks" | "onCommit"
-> & {
-  definition?: DocumentDefinition;
+export type MountOptions = DocumentEditorOptions & {
+  definition: DocumentDefinition;
   initialBlocks: readonly unknown[] | undefined;
   onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
 };
@@ -91,10 +140,15 @@ export function mountDocumentEditor({
   const blocks = initialBlocks?.length
     ? initialBlocks
     : [firstBlock(definition, createEditorId())];
-  let previous: readonly DocumentBlock[] = (initialBlocks ?? []).map((value) =>
-    definition ? readBlock(definition, value) : parseBlock(value),
-  );
-  const readDocument = createDocumentReader();
+  let previous: readonly DocumentBlock[];
+  try {
+    previous = (initialBlocks ?? []).map((value) =>
+      readBlock(definition, value),
+    );
+  } catch (cause) {
+    throw new AdapterReadError(initialBlocks, cause);
+  }
+  const readDocument = createDocumentReader(definition);
   let pending: readonly DocumentBlock[] | undefined;
   let delivering = false;
   const deliver = (updated: Editor): boolean => {
@@ -130,25 +184,30 @@ export function mountDocumentEditor({
       delivering = false;
     }
   };
-  // Later consumer extensions replace matching schema names, including optional
-  // feature schemas. Presentation overrides must not register duplicate nodes.
-  const schemaExtensions = [
-    ...new Map(
-      [
-        ...(definition ? compileExtensions(definition) : documentExtensions()),
-        ...extensions,
-      ].map((extension) => [extension.name, extension]),
-    ).values(),
-  ];
+  // A presentation extension can decorate a selected node, but must not add
+  // content that the shared and headless readers would reject.
+  const base = compileExtensions(definition);
+  const schema = getSchema(base);
+  const selected = new Map(base.map((item) => [item.name, item]));
+  for (const extension of extensions) {
+    const original = selected.get(extension.name);
+    if (
+      original?.type !== extension.type &&
+      (original || extension.type !== "extension")
+    )
+      throw new TypeError(
+        `Extension outside the document definition: ${extension.name}`,
+      );
+    selected.set(extension.name, extension);
+  }
+  const schemaExtensions = [...selected.values()];
   const collaborative = schemaExtensions.some(
     ({ name }) => name === "collaboration",
   );
   const editor = new Editor({
     ...(collaborative
       ? {}
-      : {
-          content: encodeBlocks(blocks, getSchema(schemaExtensions)).toJSON(),
-        }),
+      : { content: encodeBlocks(blocks, schema).toJSON() }),
     editable,
     editorProps: {
       attributes,
@@ -207,6 +266,7 @@ export function mountDocumentEditor({
       nativeBlockDragExtension,
       listNumberingExtension,
     ],
+    onBeforeCreate: ({ editor }) => checkMountedSchema(schema, editor.schema),
     onUpdate: ({ editor: updated, transaction, appendedTransactions }) => {
       if (collaborative) return;
       // Tiptap also emits update for option-only changes such as setEditable.

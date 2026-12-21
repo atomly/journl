@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { type DocumentBlock, parseBlock } from "@acme/document";
+
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { clipboardText } from "../serialization/clipboard";
-import { fromTiptapDocument, toTiptapDocument } from "../serialization/tiptap";
-import { testDocumentExtensions } from "../testing/extensions";
+import { decodeBlocks } from "../serialization/tiptap";
+import { type DocumentBlock, parseBlock } from "../testing/contract";
+import {
+  testDocumentExtensions,
+  testDocumentNode as toTiptapDocument,
+} from "../testing/extensions";
 import { blockAt } from "./identity";
 import { listNumberingKey } from "./list-numbering";
 import { changeBlockType } from "./writing";
@@ -42,8 +46,8 @@ test("contiguous lists ignore legacy item ordinals and preserve each run’s sta
         ),
       ].map((el) => el.getAttribute("data-start"));
     expect(numbers()).toEqual(["1", "2", "0", "1", "3", "4", "5", "9"]);
-    expect(fromTiptapDocument(editor.state.doc)).toEqual(
-      fromTiptapDocument(toTiptapDocument(blocks)),
+    expect(decodeBlocks(editor.state.doc)).toEqual(
+      decodeBlocks(toTiptapDocument(blocks)),
     );
     const decorations = listNumberingKey.getState(editor.state);
     editor.view.dispatch(
@@ -92,9 +96,13 @@ test("Enter and type conversion continue an implicit numbered run", () => {
       ),
     );
     editor.commands.keyboardShortcut("Enter");
-    expect(
-      fromTiptapDocument(editor.state.doc).map((block) => block.id),
-    ).toEqual(["a", "b", "new-item", "c", "tail"]);
+    expect(decodeBlocks(editor.state.doc).map((block) => block.id)).toEqual([
+      "a",
+      "b",
+      "new-item",
+      "c",
+      "tail",
+    ]);
     const tail = blockAt(editor.state.doc, "tail");
     editor.view.dispatch(
       editor.state.tr.setSelection(

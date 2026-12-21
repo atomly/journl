@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { expect, test, vi } from "vitest";
+import { testDocument } from "../testing/contract";
 import { createDocumentEditor } from "./editor";
 import { executeSlashItem, setSlashItems } from "./slash-items";
 import { slashKey } from "./suggestions";
@@ -8,6 +10,7 @@ test("a retained slash activation cannot invoke consumer code after destruction"
   const element = document.createElement("div");
   document.body.append(element);
   const editor = createDocumentEditor({
+    definition: testDocument,
     element,
     extensions: [],
     initialBlocks: [{ id: "p", type: "paragraph" }],

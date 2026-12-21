@@ -1,17 +1,26 @@
 import {
+  compileExtensions,
+  compileSchema,
+} from "@acme/better-editor/engine/compile";
+import {
   copySlice,
   identityPlugin,
   joinBlocks,
   splitBlock,
-} from "../engine/identity";
-import { documentSchema } from "./tiptap";
+} from "@acme/better-editor/engine/identity";
+import { journlDocument } from "./definition";
+
 // @vitest-environment jsdom
 
+import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
+import { documentChanges } from "@acme/better-editor/engine/changes";
+import { blockAt } from "@acme/better-editor/engine/identity";
 import {
   applyDocumentOperations,
   documentBlocks,
   documentRows,
   parseBlock,
+  zDocumentOperation,
 } from "@acme/document";
 import { historicalFixtures, parityBlocks } from "@acme/document/fixtures";
 import { Editor } from "@tiptap/core";
@@ -24,18 +33,23 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
-import { documentChanges } from "../engine/changes";
-import { blockAt } from "../engine/identity";
-import { referenceSelectionPlugin } from "../engine/reference-selection";
-import { required } from "../engine/required";
-import { testDocumentExtensions } from "../testing/extensions";
+
+function required<T>(input: T | null | undefined): T {
+  if (input == null) throw new Error("Missing test node");
+  return input;
+}
+
 import {
   AdapterReadError,
-  fromTiptapDocument,
-  toTiptapDocument,
-} from "./tiptap";
+  fromTiptapDocument as decode,
+  encodeBlocks,
+} from "@acme/better-editor/serialization/tiptap";
 
-const schema = documentSchema();
+const schema = compileSchema(journlDocument);
+const fromTiptapDocument = (doc: import("@tiptap/pm/model").Node) =>
+  decode(journlDocument, doc);
+const toTiptapDocument = (input: readonly unknown[], target = schema) =>
+  encodeBlocks(input, target);
 const paragraph = (id: string, content = id) =>
   parseBlock({ content, id, type: "paragraph" });
 function factory() {
@@ -77,7 +91,7 @@ test("the complete inventory survives the real Tiptap schema and JSON storage bo
     content: original.toJSON(),
     element: document.createElement("div"),
     enableContentCheck: true,
-    extensions: testDocumentExtensions(),
+    extensions: compileExtensions(journlDocument),
   });
   expect(editor.state.doc.toJSON()).toEqual(original.toJSON());
   expect(fromTiptapDocument(editor.state.doc)).toEqual(domain);
@@ -109,9 +123,11 @@ test("unknown content fails before schema normalization and preserves independen
     throw new Error("Expected rejection");
   } catch (error) {
     expect(error).toBeInstanceOf(AdapterReadError);
-    expect((error as AdapterReadError).original).toEqual(input);
+    if (!(error instanceof AdapterReadError)) throw error;
+    expect(error.original).toEqual(input);
     required(input[0]).unknown.authored = false;
-    expect((error as AdapterReadError).original).not.toEqual(input);
+    if (!(error instanceof AdapterReadError)) throw error;
+    expect(error.original).not.toEqual(input);
   }
   expect(() =>
     toTiptapDocument(
@@ -245,7 +261,9 @@ describe("committed changes become framework-independent domain operations", () 
     "applies structural change %# through the existing contract",
     (before, after) => {
       const doc = toTiptapDocument(after, schema);
-      const operations = documentChanges(before, doc);
+      const operations = documentChanges(before, doc).map((op) =>
+        zDocumentOperation.parse(op),
+      );
       const result = applyDocumentOperations(before, operations);
       expect(toTiptapDocument(result, schema).eq(doc)).toBe(true);
       expect(JSON.stringify(operations)).not.toContain("betterEditorBlock");
@@ -262,7 +280,7 @@ test("reference selection plugin works with the owned schema and native atom sel
   });
   const state = EditorState.create({
     doc,
-    plugins: [referenceSelectionPlugin()],
+    plugins: [atomSelectionPlugin()],
   });
   const next = state.applyTransaction(
     state.tr.setSelection(
@@ -295,14 +313,17 @@ test("native editor paste refreshes nested identities and keeps reference target
   const editor = new Editor({
     content: toTiptapDocument([paragraph("destination")], schema).toJSON(),
     element: document.createElement("div"),
-    extensions: testDocumentExtensions(),
+    extensions: compileExtensions(journlDocument),
   });
   editor.registerPlugin(plugin);
   editor.view.dispatch(
     editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)),
   );
   expect(
-    editor.view.pasteHTML(html.innerHTML, new Event("paste") as ClipboardEvent),
+    editor.view.pasteHTML(
+      html.innerHTML,
+      Object.assign(new Event("paste"), { clipboardData: null }),
+    ),
   ).toBe(true);
   const pasted = fromTiptapDocument(editor.state.doc);
   expect(documentRows(pasted).blocks).toHaveLength(

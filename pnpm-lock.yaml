@@ -298,6 +298,9 @@ importers:
       '@biomejs/biome':
         specifier: ~2.5.15
         version: 2.5.15
+      '@tanstack/intent':
+        specifier: 0.5.7
+        version: 0.5.7
       '@turbo/gen':
         specifier: ~2.11.7
         version: 2.11.7(@types/node@26.6.5)
@@ -705,12 +708,6 @@ importers:
 
   packages/better-editor:
     dependencies:
-      '@acme/document':
-        specifier: workspace:*
-        version: link:../document
-      '@acme/references':
-        specifier: workspace:*
-        version: link:../references
       '@acme/ui':
         specifier: workspace:*
         version: link:../ui
@@ -857,6 +854,9 @@ importers:
 
   packages/document:
     dependencies:
+      '@acme/better-editor':
+        specifier: workspace:*
+        version: link:../better-editor
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4043,6 +4043,11 @@ packages:
 
   '@tanstack/form-core@1.33.5':
     resolution: {integrity: sha512-3dfx9MBP0aq5sXKteikG629X9oviptrQj0IFRk9YGcb+lB7Kv5x8S17oOSk1wUWgjQZ4xVJEMbKwOAODymocgA==}
+
+  '@tanstack/intent@0.5.7':
+    resolution: {integrity: sha512-d20Ra+ejIe7VH4hYmxtPKpsODHVi96102spYwf87zVA5VxfVj9tFMik4EN6e5IJQNaQyLHRo+LBNxQa4BYt2Mw==}
+    engines: {node: '>=20.12.0'}
+    hasBin: true
 
   '@tanstack/match-sorter-utils@9.2.6':
     resolution: {integrity: sha512-DIpUSOhPfQ7u/qfUi/Wgm0wBO56MyBYXGvnlI0NcauDRPqdBUlAZZjW2Dxm92m+k1UWVhKw8YJ4f47+75Aujyw==}
@@ -10852,6 +10857,8 @@ snapshots:
       '@tanstack/devtools-event-client': 0.4.4
       '@tanstack/pacer-lite': 0.1.1
       '@tanstack/store': 0.11.2
+
+  '@tanstack/intent@0.5.7': {}
 
   '@tanstack/match-sorter-utils@9.2.6':
     dependencies:

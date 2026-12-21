@@ -1,15 +1,13 @@
+import {
+  blockProps,
+  colors,
+  textProps,
+} from "@acme/better-editor/nodes/properties";
 import { z } from "zod/v4";
 
 /** Version of Journl's wire contract, not an editor or database schema version. */
 export const DOCUMENT_VERSION = 1 as const;
 const object = z.strictObject;
-const alignment = z.enum(["left", "center", "right", "justify"]);
-const colors = {
-  backgroundColor: z.string().optional(),
-  textColor: z.string().optional(),
-};
-const textProps = { ...colors, textAlignment: alignment.optional() };
-
 export const zReferenceProps = object({
   blockId: z.string(),
   documentId: z.string(),
@@ -76,62 +74,6 @@ export const zTableContent = object({
   ),
 });
 export type TableContent = z.infer<typeof zTableContent>;
-const media = {
-  backgroundColor: z.string().optional(),
-  name: z.string().optional(),
-  caption: z.string().optional(),
-  url: z.string().optional(),
-};
-const visualMedia = {
-  ...media,
-  textAlignment: alignment.optional(),
-  showPreview: z.boolean().optional(),
-  previewWidth: z.number().optional(),
-};
-export const blockProps = {
-  paragraph: object(textProps),
-  bulletListItem: object(textProps),
-  toggleListItem: object(textProps),
-  quote: object(colors),
-  numberedListItem: object({
-    ...textProps,
-    restart: z
-      .boolean()
-      .optional()
-      .describe(
-        "Apply start here even when the preceding sibling is numbered.",
-      ),
-    start: z
-      .number()
-      .optional()
-      .describe("Starting ordinal of a numbered run, defaulting to 1."),
-  }),
-  checkListItem: object({
-    ...textProps,
-    checked: z.boolean().optional(),
-  }),
-  heading: object({
-    ...textProps,
-    level: z
-      .union([
-        z.literal(1),
-        z.literal(2),
-        z.literal(3),
-        z.literal(4),
-        z.literal(5),
-        z.literal(6),
-      ])
-      .optional(),
-    isToggleable: z.boolean().optional(),
-  }),
-  codeBlock: object({ language: z.string().optional() }),
-  table: object({ textColor: z.string().optional() }),
-  divider: object({}),
-  image: object(visualMedia),
-  video: object(visualMedia),
-  audio: object({ ...media, showPreview: z.boolean().optional() }),
-  file: object(media),
-};
 const inlineBlock = <T extends string, P extends z.ZodType>(
   type: T,
   props: P,

@@ -10,6 +10,7 @@
     "./engine/code-block": "./src/engine/code-block.ts",
     "./engine/colors": "./src/engine/colors.ts",
     "./engine/commands": "./src/engine/commands.ts",
+    "./engine/compile": "./src/engine/compile.ts",
     "./engine/drop-cursor": "./src/engine/drop-cursor.ts",
     "./engine/editor": "./src/engine/editor.ts",
     "./engine/identity": "./src/engine/identity.ts",

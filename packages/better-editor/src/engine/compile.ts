@@ -1,0 +1,154 @@
+import {
+  Extension,
+  type Extensions,
+  getSchema,
+  Mark,
+  Node,
+} from "@tiptap/core";
+import type { Schema } from "@tiptap/pm/model";
+import { compose, defaultBlock } from "../spec/compose";
+import type {
+  DocumentDefinition,
+  MarkDefinition,
+  NodeDefinition,
+} from "../spec/types";
+import { documentExtensions, inlineBlockTypes, safeEditorUrl } from "./schema";
+import { htmlAttrs, parseAttrs, propsAttribute } from "./schema-attributes";
+import { tableExtensions } from "./table-schema";
+
+/** Keep the local definition on the root spec, outside document JSON and updates. */
+export function definitionOf(schema: Schema): DocumentDefinition | undefined {
+  return schema.topNodeType.spec.betterEditorDefinition;
+}
+
+function customNode(node: NodeDefinition) {
+  const { name, content } = node;
+  const inline = node.kind === "inline";
+  const marker = inline
+    ? "data-better-editor-inline"
+    : "data-better-editor-body";
+  return Node.create({
+    addAttributes: propsAttribute,
+    atom: content === "none",
+    code: content === "text",
+    content:
+      content === "inline"
+        ? "inline*"
+        : content === "text"
+          ? "text*"
+          : undefined,
+    group: inline ? "inline" : "betterEditorBody",
+    inline,
+    marks: content === "text" ? "" : undefined,
+    name,
+    parseHTML: () => [
+      {
+        getAttrs: parseAttrs,
+        preserveWhitespace: "full",
+        tag: `[${marker}="${name}"]`,
+      },
+    ],
+    renderHTML: ({ node: instance }) => {
+      const attrs = { [marker]: name, ...htmlAttrs(instance.attrs) };
+      if (content !== "none")
+        return [content === "text" ? "pre" : "div", attrs, 0];
+      const label = node.fallback?.(instance.attrs.props ?? {}) ?? {
+        text: name,
+      };
+      const href = label.href && safeEditorUrl(label.href);
+      return [
+        inline ? "span" : "div",
+        attrs,
+        href
+          ? ["a", { href, rel: "noopener noreferrer" }, label.text]
+          : label.text,
+      ];
+    },
+  });
+}
+function customMark(mark: MarkDefinition) {
+  return Mark.create({
+    addAttributes: () =>
+      mark.value === "string"
+        ? { value: { default: "", rendered: false } }
+        : {},
+    excludes: "",
+    name: mark.name,
+    parseHTML: () => [
+      {
+        getAttrs: parseAttrs,
+        tag: `span[data-better-editor-style="${mark.name}"]`,
+      },
+    ],
+    renderHTML: ({ mark: instance }) => [
+      "span",
+      { "data-better-editor-style": mark.name, ...htmlAttrs(instance.attrs) },
+      0,
+    ],
+  });
+}
+
+export function compileExtensions(definition: DocumentDefinition): Extensions {
+  compose(...definition);
+  defaultBlock(definition);
+  const selected = new Map(definition.map((item) => [item.name, item]));
+  const extensions = documentExtensions().filter((item) => {
+    if (
+      ["doc", "text", "betterEditorBlock", "betterEditorChildren"].includes(
+        item.name,
+      )
+    )
+      return true;
+    const node = selected.get(item.name);
+    if (!node) return false;
+    if (item.type === "mark") {
+      const value =
+        item.name === "link"
+          ? "link"
+          : item.name.endsWith("Color")
+            ? "string"
+            : "boolean";
+      if (node.kind !== "mark" || node.value !== value)
+        throw new TypeError(`Incompatible mark: ${item.name}`);
+    } else {
+      const content =
+        item.name === "codeBlock"
+          ? "text"
+          : inlineBlockTypes.some((name) => name === item.name)
+            ? "inline"
+            : "none";
+      if (node.kind !== "block" || node.content !== content)
+        throw new TypeError(`Incompatible block: ${item.name}`);
+    }
+    selected.delete(item.name);
+    return true;
+  });
+  for (const item of selected.values()) {
+    if (
+      item.name === "table" &&
+      (item.kind !== "block" || item.content !== "table")
+    )
+      throw new TypeError("The table name requires the table schema");
+    if (item.kind === "mark") extensions.push(customMark(item));
+    else if (item.content === "table") {
+      if (item.name !== "table")
+        throw new TypeError("Table content requires the table schema");
+      extensions.push(...tableExtensions());
+    } else extensions.push(customNode(item));
+  }
+  extensions.push(
+    Extension.create({
+      extendNodeSchema(extension) {
+        return extension.name === "doc"
+          ? { betterEditorDefinition: definition }
+          : {};
+      },
+      name: "betterEditorDefinition",
+    }),
+  );
+  return extensions;
+}
+
+export function compileSchema(definition: DocumentDefinition) {
+  return getSchema(compileExtensions(definition));
+}

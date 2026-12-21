@@ -490,3 +490,47 @@ test("steady typing in a block someone removed keeps saving past the server's re
     session.close();
   }
 });
+
+import { handbook } from "../testing/handbook";
+
+test("an independent session carries its definition through a full catch-up and write", async () => {
+  const server = createCollaborativeDocument({
+    blocks: [{ id: "p", props: { tone: "warning" }, type: "callout" }],
+    definition: handbook,
+  });
+  let revision = 0;
+  const session = openCollaborationSession({
+    async catchUp({ vector }) {
+      return {
+        revision,
+        update: vector ? server.updateSince(vector) : server.snapshot(),
+      };
+    },
+    async commit(write) {
+      server.applyUpdate(write.update);
+      return { appliedAsSent: true, revision: ++revision };
+    },
+    definition: handbook,
+    subscribe: () => () => {},
+  });
+  try {
+    expect(await session.flush()).toBe(0);
+    expect(session.document.definition).toBe(handbook);
+    session.document.edit([
+      {
+        data: {
+          content: [{ props: { label: "Ada", userId: "1" }, type: "mention" }],
+          props: { tone: "danger" },
+          type: "callout",
+        },
+        id: "p",
+        type: "update",
+      },
+    ]);
+    expect(await session.flush()).toBe(1);
+    expect(server.blocks()).toEqual(session.document.blocks());
+  } finally {
+    session.close();
+    server.destroy();
+  }
+});

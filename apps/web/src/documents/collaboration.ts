@@ -19,6 +19,7 @@ import {
   parseBlock,
 } from "@acme/document";
 import { TRPCError } from "@trpc/server";
+import { journlDocument } from "~/documents/definition";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
@@ -116,6 +117,7 @@ export async function openDocument(ctx: Context, documentId: string) {
       // Every tab must start from the same empty paragraph, or first
       // keystrokes in two tabs would create two separate paragraphs.
       blocks: documentBlocks(nodes, edges) ?? [emptyParagraph()],
+      definition: journlDocument,
     });
     try {
       const state = encode(shared.snapshot());
@@ -154,7 +156,10 @@ export async function syncDocument(
     );
   if (since.revision === cursor.revision) return { ...cursor, update: null };
   if (!since.vector) return { ...cursor, update: state };
-  const shared = createCollaborativeDocument({ update: decode(state) });
+  const shared = createCollaborativeDocument({
+    definition: journlDocument,
+    update: decode(state),
+  });
   try {
     const missing = encode(shared.updateSince(since.vector));
     return {
@@ -292,11 +297,14 @@ async function mergeWrite(
   shared: typeof DocumentCollaboration.$inferSelect,
   write: DocumentWrite,
 ) {
-  let merged: Awaited<ReturnType<typeof mergeCollaborativeWrite>>;
+  let merged: Awaited<
+    ReturnType<typeof mergeCollaborativeWrite<typeof journlDocument>>
+  >;
   try {
     merged = await mergeCollaborativeWrite({
       ancestor: () =>
         write.baseState ?? stateAt(tx, shared.document_id, write.base),
+      definition: journlDocument,
       resumes: write.resumes,
       stale: write.base < shared.revision,
       state: decode(shared.state),
@@ -379,9 +387,16 @@ export async function openServerDraft(ctx: Context, documentId: string) {
   const { revision: base, state } = await openDocument(ctx, documentId);
   const baseState = decode(state);
   const edit = <T>(
-    run: (doc: ReturnType<typeof createCollaborativeDocument>) => T,
+    run: (
+      doc: ReturnType<
+        typeof createCollaborativeDocument<typeof journlDocument>
+      >,
+    ) => T,
   ) => {
-    const replica = createCollaborativeDocument({ update: baseState });
+    const replica = createCollaborativeDocument({
+      definition: journlDocument,
+      update: baseState,
+    });
     try {
       return run(replica);
     } finally {

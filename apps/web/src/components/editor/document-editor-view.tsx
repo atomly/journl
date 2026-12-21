@@ -2,21 +2,20 @@
 import "./reference.css";
 
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
+import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import type { EditorCommit } from "@acme/better-editor/engine/editor";
-import { referenceExtensions } from "@acme/better-editor/engine/reference-schema";
+import { referenceSelectionPlugin } from "@acme/better-editor/engine/reference-selection";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
   defaultSlashItems,
   type SlashItemSource,
 } from "@acme/better-editor/engine/slash-items";
-import { tableExtensions } from "@acme/better-editor/engine/table-schema";
 import { BlockHandle } from "@acme/better-editor/ui/block-handle";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
 import { EditorContextMenu } from "@acme/better-editor/ui/context-menu";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
-import { EditorError } from "@acme/better-editor/ui/editor-error";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
@@ -25,11 +24,14 @@ import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presen
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
 import type { DocumentBlock } from "@acme/document";
 import type { ReferenceClient } from "@acme/references";
+import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import type { AnyExtension, Editor } from "@tiptap/core";
+import { Extension } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
 import { useContext, useMemo, useRef } from "react";
+import { journlDocument } from "~/documents/definition";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
@@ -47,6 +49,7 @@ const codePresentation = createCodeBlockPresentation({
 
 /** Owns a mounted view, never the unsaved edits or their save queue. */
 type DocumentEditorProps = {
+  shared?: CollaborativeDocument<typeof journlDocument>;
   initialBlocks: readonly DocumentBlock[] | undefined;
   onCommit?: EditorCommit;
   extensions?: readonly AnyExtension[];
@@ -71,6 +74,7 @@ export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
   );
 }
 function EditorView({
+  shared,
   initialBlocks,
   onCommit,
   extensions: extraExtensions,
@@ -100,8 +104,10 @@ function EditorView({
   const referenceViews = useReferenceViews();
   const extensions = useMemo(
     () => [
-      ...tableExtensions(),
-      ...referenceExtensions(),
+      Extension.create({
+        addProseMirrorPlugins: () => [referenceSelectionPlugin()],
+        name: "journlReferenceSelection",
+      }),
       referencePaste(() => lookup.current),
       ...tablePresentationExtensions(),
       highlighting.extension,
@@ -115,11 +121,18 @@ function EditorView({
     ],
     [extraExtensions, referenceViews.extension],
   );
-  const { editor, error, host } = useBetterEditor({
+  const { editor, error, host, configurationError } = useBetterEditor<
+    typeof journlDocument
+  >({
     editable,
     extensions,
-    initialBlocks,
-    onCommit,
+    ...(shared
+      ? { shared }
+      : {
+          definition: journlDocument,
+          initialBlocks: initialBlocks ?? [],
+          onCommit,
+        }),
     onReady,
     openLink: services?.openLink,
     resetKey,
@@ -137,7 +150,20 @@ function EditorView({
       )}
     >
       {children}
-      <EditorError error={error} className="px-8 text-destructive" />
+      {(error || configurationError) && (
+        <Alert variant="destructive">
+          <AlertTitle>
+            {error
+              ? "This document can’t be edited safely"
+              : "The editor couldn’t switch to the new settings"}
+          </AlertTitle>
+          <AlertDescription>
+            {editor
+              ? "Copy any unsaved text before reopening this document."
+              : "Try reopening this document. If it still won’t open, contact support."}
+          </AlertDescription>
+        </Alert>
+      )}
       <EditorContent
         ref={host}
         editor={editor}

@@ -13,7 +13,7 @@ import {
   toggleTextMark,
 } from "./commands";
 import { identityExtension } from "./identity";
-import { captureLink } from "./references";
+import { captureLink } from "./links";
 import {
   canDropTableAxis,
   canMoveTableAxis,

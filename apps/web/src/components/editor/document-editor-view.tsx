@@ -1,4 +1,5 @@
 "use client";
+import "./reference.css";
 
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
@@ -18,11 +19,6 @@ import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorError } from "@acme/better-editor/ui/editor-error";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
-import { ReferenceClientContext } from "@acme/better-editor/ui/reference-client";
-import {
-  ReferenceViews,
-  useReferenceViews,
-} from "@acme/better-editor/ui/reference-views";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
 import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
@@ -38,8 +34,10 @@ import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
 import { ReferenceActions } from "./reference-actions";
+import { ReferenceClientContext } from "./reference-client";
 import { insertTiptapReference } from "./reference-insertion";
 import { referencePaste } from "./reference-paste";
+import { ReferenceViews, useReferenceViews } from "./reference-views";
 import { DocumentTableMenu } from "./table-menu";
 
 const highlighting = createSyntaxHighlighting(common);

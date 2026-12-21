@@ -25,8 +25,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { captureLink } from "../engine/links";
 import { nativeBlockDragActive } from "../engine/native-block-drag";
-import { captureLink } from "../engine/references";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 
 export type EditorToolbarProps = ComponentProps<typeof Toolbar.Root> & {

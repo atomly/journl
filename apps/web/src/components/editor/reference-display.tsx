@@ -1,5 +1,15 @@
 "use client";
 
+import { selectedBlock } from "@acme/better-editor/engine/commands";
+import { createEditorId } from "@acme/better-editor/engine/id";
+import { captureLink } from "@acme/better-editor/engine/links";
+import {
+  EditorMenuItem,
+  EditorToolbarControl,
+  restoreEditorFocus,
+} from "@acme/better-editor/ui/controls";
+import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
+import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import { Button } from "@acme/ui/button";
 import {
   DropdownMenu,
@@ -11,20 +21,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { type EditorState, TextSelection } from "@tiptap/pm/state";
 import { ChevronDown } from "lucide-react";
-import { selectedBlock } from "../engine/commands";
-import { createEditorId } from "../engine/id";
-import {
-  captureLink,
-  convertReference,
-  referenceDisplayAllowed,
-} from "../engine/references";
-import {
-  EditorMenuItem,
-  EditorToolbarControl,
-  restoreEditorFocus,
-} from "./controls";
-import { useEditorSelector } from "./editor-root";
-import { useEditorEditable } from "./use-editor-editable";
+import { convertReference, referenceDisplayAllowed } from "./references";
 
 export type InsertReference = (
   url: string,

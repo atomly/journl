@@ -1,5 +1,4 @@
 @import "highlight.js/styles/github-dark.css";
-@import "./reference.css";
 
 /* Typography follows the installed skin. Named colors retain their hues with
    accessible text/highlight contrast; stored color names stay unchanged. */
@@ -105,10 +104,6 @@
 }
 .better-editor-tiptap [data-better-editor-body="codeBlock"] {
   white-space: pre;
-}
-.better-editor-tiptap [data-better-editor-body="referenceCard"],
-.better-editor-tiptap [data-better-editor-body="contentEmbed"] {
-  white-space: normal;
 }
 
 .better-editor-tiptap [data-better-editor-body="heading"] {
@@ -282,11 +277,7 @@
 .dark .better-editor-tiptap a[data-better-editor-link] {
   color: #958df1;
 }
-.better-editor-tiptap .content-reference,
-.better-editor-tiptap .content-reference-card,
-.better-editor-tiptap .content-embed {
-  white-space: normal;
-}
+
 /* One contrast level for every editor menu, in either theme. */
 .better-editor-formatting-toolbar,
 [data-tiptap-controls][data-slot="dropdown-menu-content"],
@@ -350,24 +341,6 @@
 .better-editor-side-menu :where(button) {
   padding: 0;
 }
-.content-embed-content .better-editor-tiptap {
-  padding: 0;
-  font-size: 0.9rem;
-}
-.content-embed-content
-  .better-editor-tiptap
-  [data-better-editor-body="heading"] {
-  font-size: 1.15rem;
-}
-.better-editor-tiptap
-  :is(
-    [data-better-editor-reference],
-    [data-better-editor-inline="contentReference"]
-  ) {
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: baseline;
-}
 .better-editor-file-link {
   display: inline-flex;
   align-items: center;
@@ -380,16 +353,6 @@
   background: var(--muted);
 }
 
-.better-editor-tiptap
-  :is(
-    [data-better-editor-reference],
-    [data-better-editor-inline="contentReference"]
-  )[data-reference-selected] {
-  border-radius: 6px;
-  outline: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
-  outline-offset: 2px;
-  background-color: color-mix(in srgb, var(--ring) 4%, transparent);
-}
 .better-editor-table-wrapper {
   overflow-x: auto;
   max-width: 100%;
@@ -500,14 +463,6 @@
     [data-better-editor-body]
   ).ProseMirror-selectednode {
   outline: none;
-}
-
-/* Select the reference surface itself, without a second wrapper outline. */
-.better-editor-tiptap
-  :is([data-reference-selected], .ProseMirror-selectednode)
-  > :is(.content-reference-card, .content-embed) {
-  border-color: var(--ring);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 45%, transparent);
 }
 
 .better-editor-code-block {

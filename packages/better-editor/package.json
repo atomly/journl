@@ -114,7 +114,7 @@
     "prosemirror-state": "1.4.4",
     "prosemirror-view": "1.42.6",
     "y-protocols": "1.0.7",
-    "yjs": "13.6.33",
+    "yjs": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {

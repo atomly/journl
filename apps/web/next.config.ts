@@ -17,6 +17,8 @@ const config: NextConfig = {
   experimental: {
     turbopackFileSystemCacheForDev: !env.CI,
   },
+  // Route handlers and server-rendered pages must share the same Yjs constructors.
+  serverExternalPackages: ["yjs"],
   transpilePackages: [
     "@acme/better-editor",
     "@acme/document",

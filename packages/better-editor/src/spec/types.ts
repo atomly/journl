@@ -1,0 +1,105 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+
+export type ContentKind = "inline" | "text" | "none" | "table";
+export type Fallback = { text: string; href?: string };
+export type NodeDefinition = {
+  readonly kind: "block" | "inline";
+  readonly name: string;
+  readonly props: StandardSchemaV1;
+  readonly content: ContentKind;
+  readonly default?: boolean;
+  readonly optionalProps?: boolean;
+  readonly fallback?: (input: unknown) => Fallback;
+};
+export type MarkDefinition = {
+  readonly kind: "mark";
+  readonly name: string;
+  readonly value: "boolean" | "string" | "link";
+};
+export type Definition = NodeDefinition | MarkDefinition;
+export type DocumentDefinition = readonly Definition[];
+type OfKind<
+  D extends DocumentDefinition,
+  K extends Definition["kind"],
+> = Extract<D[number], { kind: K }>;
+type Props<N extends NodeDefinition> = StandardSchemaV1.InferOutput<N["props"]>;
+type Styles<D extends DocumentDefinition> = {
+  [M in OfKind<D, "mark"> as M["value"] extends "link"
+    ? never
+    : M["name"]]?: M["value"] extends "string" ? string : boolean;
+};
+type TextOf<D extends DocumentDefinition> = {
+  type: "text";
+  text: string;
+  styles: Styles<D>;
+};
+type AtomOf<N> = N extends NodeDefinition
+  ? { type: N["name"]; props: Props<N> }
+  : never;
+export type InlineOf<D extends DocumentDefinition> =
+  | string
+  | TextOf<D>
+  | AtomOf<OfKind<D, "inline">>
+  | ("link" extends OfKind<D, "mark">["name"]
+      ? { type: "link"; href: string; content: string | TextOf<D>[] }
+      : never);
+type Rich<D extends DocumentDefinition> = string | InlineOf<D>[];
+export type TableOf<D extends DocumentDefinition> = {
+  type: "tableContent";
+  columnWidths?: (number | undefined)[];
+  headerRows?: number;
+  headerCols?: number;
+  rows: {
+    cells:
+      | Rich<D>[]
+      | {
+          type: "tableCell";
+          content?: Rich<D>;
+          props?: {
+            colspan?: number;
+            rowspan?: number;
+            textAlignment?: "left" | "center" | "right" | "justify";
+            textColor?: string;
+            backgroundColor?: string;
+          };
+        }[];
+  }[];
+};
+type BodyOf<D extends DocumentDefinition, N> = N extends NodeDefinition
+  ? { type: N["name"] } & (true extends N["optionalProps"]
+      ? { props?: Props<N> }
+      : { props: Props<N> }) &
+      (N["content"] extends "none"
+        ? { content?: never }
+        : N["content"] extends "table"
+          ? { content?: TableOf<D> }
+          : N["content"] extends "text"
+            ? {
+                content?:
+                  | string
+                  | (
+                      | string
+                      | {
+                          type: "text";
+                          text: string;
+                          styles: Record<string, never>;
+                        }
+                    )[];
+              }
+            : { content?: Rich<D> })
+  : never;
+export type DataOf<D extends DocumentDefinition> = BodyOf<
+  D,
+  OfKind<D, "block">
+>;
+export type BlockOf<D extends DocumentDefinition> = DataOf<D> & {
+  id: string;
+  children?: BlockOf<D>[];
+};
+export type DocumentOf<D extends DocumentDefinition> = BlockOf<D>[];
+type Position = { parentId: string | null; afterId: string | null };
+export type OperationOf<D extends DocumentDefinition> =
+  | ({ type: "insert"; block: BlockOf<D> } & Position)
+  | ({ type: "move"; id: string } & Position)
+  | { type: "remove"; id: string }
+  | { type: "update"; id: string; data: DataOf<D> };

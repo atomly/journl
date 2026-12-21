@@ -357,3 +357,26 @@ is not interchangeable with a selection-anchored toolbar.
 Numbered-list items without `props.start` continue the preceding numbered sibling.
 A different block type starts a new run at 1. An explicit `start`, including 0,
 overrides that item’s ordinal. Display numbering does not rewrite stored props.
+
+## Define content
+
+Use the framework-free specification with synchronous Standard Schema V1
+validators. Commands consume validated output. Properties must survive JSON
+without coercion. Groups can be spread into a larger definition. An editable
+document needs a default inline block whose properties accept an empty object.
+
+```ts
+import { defineBlock } from "@acme/better-editor/spec/block"
+import { compose } from "@acme/better-editor/spec/compose"
+import type { BlockOf } from "@acme/better-editor/spec/types"
+import { z } from "zod/v4"
+
+const paragraph = defineBlock("paragraph", {
+  content: "inline", default: true, optionalProps: true, props: z.strictObject({}),
+})
+const callout = defineBlock("callout", {
+  content: "inline", props: z.strictObject({ tone: z.enum(["note", "warning"]) }),
+})
+const handbook = compose(paragraph, callout)
+type HandbookBlock = BlockOf<typeof handbook>
+```

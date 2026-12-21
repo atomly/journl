@@ -1,5 +1,9 @@
 import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { paragraph } from "@acme/better-editor/nodes/paragraph";
+import { table } from "@acme/better-editor/nodes/table";
+import { compose } from "@acme/better-editor/spec/compose";
+import type { TableOf } from "@acme/better-editor/spec/types";
 import { expect, test } from "vitest";
 import { handbook } from "../testing/handbook";
 
@@ -115,5 +119,70 @@ test.each(["b", "c"])(
     expect(result.after.flatMap((block) => block.children ?? [])).toMatchObject(
       [{ content: [mention, mention], id: "a" }],
     );
+  },
+);
+
+test.each([true, false])(
+  "a moved table keeps concurrent typing and cell styles, style first %s",
+  async (styleFirst) => {
+    const definition = compose(paragraph, table);
+    type Grid = TableOf<typeof definition>;
+    const grid = (cells: Grid["rows"][number]["cells"]): Grid => ({
+      rows: [{ cells }],
+      type: "tableContent",
+    });
+    const source = createCollaborativeDocument({
+      blocks: [
+        { content: "Intro", id: "p", type: "paragraph" },
+        { content: grid(["one", "two"]), id: "grid", type: "table" },
+      ],
+      definition,
+    });
+    const ancestor = source.snapshot();
+    source.destroy();
+    const styled = createCollaborativeDocument({
+      definition,
+      update: ancestor,
+    });
+    const typed = createCollaborativeDocument({ definition, update: ancestor });
+    try {
+      const props = { backgroundColor: "blue" };
+      const content = grid([
+        { content: "one", props, type: "tableCell" },
+        { content: "two", props, type: "tableCell" },
+      ]);
+      // Moving the table forces the server to reconcile both versions by block ID.
+      const style = styled.edit([
+        { data: { content, type: "table" }, id: "grid", type: "update" },
+        { afterId: null, id: "grid", parentId: "p", type: "move" },
+      ]);
+      const typing = typed.edit([
+        {
+          data: { content: grid(["one!", "two"]), type: "table" },
+          id: "grid",
+          type: "update",
+        },
+      ]);
+      if (!style || !typing) throw new Error("Missing table updates");
+      const result = await mergeWrite({
+        ancestor: () => ancestor,
+        definition,
+        stale: true,
+        state: (styleFirst ? styled : typed).snapshot(),
+        structureChanged: styleFirst,
+        update: styleFirst ? typing : style,
+      });
+      const cells = [
+        { content: [{ text: "one!" }], props, type: "tableCell" },
+        { content: [{ text: "two" }], props, type: "tableCell" },
+      ];
+      expect(result.after[0]?.children?.[0]).toMatchObject({
+        content: { rows: [{ cells }] },
+        id: "grid",
+      });
+    } finally {
+      typed.destroy();
+      styled.destroy();
+    }
   },
 );

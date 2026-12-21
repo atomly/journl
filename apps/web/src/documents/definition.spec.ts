@@ -51,3 +51,17 @@ test("the selected schema keeps the saved wrapper, node and mark attributes", ()
     expect(next.nodes[name]?.spec.content).toBe(node.spec.content);
   }
 });
+
+import {
+  fromTiptapDocument,
+  toTiptapDocument,
+} from "@acme/better-editor/serialization/tiptap";
+
+test("the old and selected readers agree on every inventory block", () => {
+  const existing = toTiptapDocument(parityBlocks);
+  const selected = toTiptapDocument(journlDocument, parityBlocks);
+  expect(selected.toJSON()).toEqual(existing.toJSON());
+  expect(fromTiptapDocument(journlDocument, selected)).toEqual(
+    fromTiptapDocument(existing),
+  );
+});

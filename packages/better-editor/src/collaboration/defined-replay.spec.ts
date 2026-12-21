@@ -6,6 +6,7 @@ import { compose } from "@acme/better-editor/spec/compose";
 import type { TableOf } from "@acme/better-editor/spec/types";
 import { expect, test } from "vitest";
 import { handbook } from "../testing/handbook";
+import { tableCells } from "../testing/table";
 
 test.each([true, false])(
   "a mention follows a moved callout, move first %s",
@@ -134,7 +135,7 @@ test.each([true, false])(
     const source = createCollaborativeDocument({
       blocks: [
         { content: "Intro", id: "p", type: "paragraph" },
-        { content: grid(["one", "two"]), id: "grid", type: "table" },
+        { content: grid(tableCells("one", "two")), id: "grid", type: "table" },
       ],
       definition,
     });
@@ -158,7 +159,7 @@ test.each([true, false])(
       ]);
       const typing = typed.edit([
         {
-          data: { content: grid(["one!", "two"]), type: "table" },
+          data: { content: grid(tableCells("one!", "two")), type: "table" },
           id: "grid",
           type: "update",
         },

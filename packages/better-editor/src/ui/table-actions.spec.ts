@@ -14,6 +14,7 @@ import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import { tableMenuActions } from "./table-actions";
 
 function fixture() {
@@ -22,7 +23,10 @@ function fixture() {
       parseBlock({
         content: {
           columnWidths: [100, 150],
-          rows: [{ cells: ["A", "B"] }, { cells: ["C", "D"] }],
+          rows: [
+            { cells: tableCells("A", "B") },
+            { cells: tableCells("C", "D") },
+          ],
           type: "tableContent",
         },
         id: "table",
@@ -58,12 +62,18 @@ test("table menus keep axis eligibility and execute native edits on the same Bet
     )
       throw new Error("Expected table content");
     expect(content.rows).toHaveLength(3);
-    expect(content.rows[0]?.cells[0]).toMatchObject([{ text: "A" }]);
+    expect(content.rows[0]?.cells[0]).toMatchObject({
+      content: [{ text: "A" }],
+      type: "tableCell",
+    });
     expect(content.rows[1]?.cells).toMatchObject([
       { content: [] },
       { content: [] },
     ]);
-    expect(content.rows[2]?.cells[0]).toMatchObject([{ text: "C" }]);
+    expect(content.rows[2]?.cells[0]).toMatchObject({
+      content: [{ text: "C" }],
+      type: "tableCell",
+    });
   } finally {
     editor.destroy();
   }

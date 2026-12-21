@@ -16,6 +16,7 @@ import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import { TableMenuItems } from "./table-controls";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -29,7 +30,7 @@ test("independently composed table menus follow selection and editability withou
       parseBlock({
         content: {
           columnWidths: [100, 150],
-          rows: [{ cells: ["A", "B"] }],
+          rows: [{ cells: tableCells("A", "B") }],
           type: "tableContent",
         },
         id: "table",

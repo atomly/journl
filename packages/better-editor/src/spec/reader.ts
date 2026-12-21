@@ -118,10 +118,7 @@ function readBody(
     const value = table.parse(content);
     for (const [r, row] of value.rows.entries())
       for (const [c, item] of row.cells.entries()) {
-        const data =
-          typeof item === "object" && !Array.isArray(item)
-            ? item.content
-            : item;
+        const data = item.content;
         if (data !== undefined)
           checkInline(definition, data, `${location}[${r}][${c}]`);
       }

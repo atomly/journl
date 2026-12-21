@@ -3,20 +3,14 @@ import { type TableContent, zTableCell, zTableContent } from "./schema";
 
 type Cell = z.infer<typeof zTableCell>;
 export type TableColumn = { cells: Cell[]; width?: number };
-const richCell = (cell: TableContent["rows"][number]["cells"][number]): Cell =>
-  typeof cell === "string" || Array.isArray(cell)
-    ? { content: cell, type: "tableCell" }
-    : cell;
-
 /** Resolve logical width, including cells covered by earlier row spans. */
 function tableWidth(content: TableContent) {
   const occupied: number[] = [];
   let width = 0;
   for (const [rowIndex, row] of content.rows.entries()) {
     let column = 0;
-    for (const value of row.cells) {
+    for (const cell of row.cells) {
       while ((occupied[column] ?? 0) > rowIndex) column++;
-      const cell = richCell(value);
       const colspan = cell.props?.colspan ?? 1;
       const rowspan = cell.props?.rowspan ?? 1;
       if (rowIndex + rowspan > content.rows.length)
@@ -104,7 +98,7 @@ export function appendTableColumns(
       : {}),
     rows: content.rows.map((row, index) => ({
       cells: [
-        ...row.cells.map(richCell),
+        ...row.cells,
         ...additions.flatMap((column) => column.cells.slice(index, index + 1)),
       ],
     })),

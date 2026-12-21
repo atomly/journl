@@ -60,29 +60,25 @@ function inlineNodes(
   });
 }
 function tableRows(content: TableContent | undefined, schema: Schema): Node[] {
-  return (content?.rows ?? []).map((row) => {
-    const inlineCells = row.cells.every(
-      (cell) => typeof cell === "string" || Array.isArray(cell),
-    );
-    return required(schema.nodes.tableRow).createChecked(
-      { legacy: inlineCells },
-      row.cells.map((cell) => {
-        const structured = typeof cell === "object" && !Array.isArray(cell);
-        return required(schema.nodes.tableCell).createChecked(
+  return (content?.rows ?? []).map((row) =>
+    required(schema.nodes.tableRow).createChecked(
+      null,
+      row.cells.map((cell) =>
+        required(schema.nodes.tableCell).createChecked(
           {
-            colspan: structured ? (cell.props?.colspan ?? 1) : 1,
+            colspan: cell.props?.colspan ?? 1,
             colwidth: null,
-            props: structured ? (cell.props ?? null) : null,
-            rowspan: structured ? (cell.props?.rowspan ?? 1) : 1,
+            props: cell.props ?? null,
+            rowspan: cell.props?.rowspan ?? 1,
           },
           required(schema.nodes.tableParagraph).createChecked(
             null,
-            inlineNodes(structured ? cell.content : cell, schema),
+            inlineNodes(cell.content, schema),
           ),
-        );
-      }),
-    );
-  });
+        ),
+      ),
+    ),
+  );
 }
 
 export function toTiptapDocument<const D extends DocumentDefinition>(
@@ -257,11 +253,7 @@ function readTiptapDocument(
         if (body.attrs.contentPresent || body.childCount) {
           const rows: TableContent["rows"] = [];
           body.forEach((row) => {
-            const cells: Extract<
-              TableContent["rows"][number]["cells"][number],
-              { type: "tableCell" }
-            >[] = [];
-            const inlineCells: InlineContent[] = [];
+            const cells: TableContent["rows"][number]["cells"] = [];
             row.forEach((cell) => {
               // The editor library may concatenate paragraphs when merging cells.
               // BetterEditor cells own inline content, so retain paragraph boundaries as newlines.
@@ -282,14 +274,8 @@ function readTiptapDocument(
                   ? {}
                   : { props: structuredClone(props) }),
               });
-              inlineCells.push(content);
             });
-            rows.push({
-              cells:
-                row.attrs.legacy && cells.every((cell) => !cell.props)
-                  ? inlineCells
-                  : cells,
-            });
+            rows.push({ cells });
           });
           const widths: (number | null)[] = [];
           const map = TableMap.get(body);

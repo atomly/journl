@@ -17,6 +17,7 @@ import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import { editingExtension } from "./commands";
 import { blockAt, identityExtension } from "./identity";
 
@@ -28,7 +29,10 @@ test("native table commands preserve BetterEditor identity, content, spans and r
         content: {
           columnWidths: [120, 140],
           headerRows: 1,
-          rows: [{ cells: ["A", "B"] }, { cells: ["C", "D"] }],
+          rows: [
+            { cells: tableCells("A", "B") },
+            { cells: tableCells("C", "D") },
+          ],
           type: "tableContent",
         },
         id: "table",
@@ -134,7 +138,10 @@ test("Enter adds a line in a table cell and Tab at the end adds a row", () => {
   const editor = new Editor({
     content: toTiptapDocument([
       parseBlock({
-        content: { rows: [{ cells: ["A", "B"] }], type: "tableContent" },
+        content: {
+          rows: [{ cells: tableCells("A", "B") }],
+          type: "tableContent",
+        },
         id: "table",
         type: "table",
       }),

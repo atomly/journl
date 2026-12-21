@@ -81,9 +81,9 @@ describe("compact table additions", () => {
     expect(columns.rows[0]?.cells[0]).toEqual(table.rows[0]?.cells[0]);
     expect(columns.rows[1]?.cells).toEqual([cell("D")]);
   });
-  test("legacy inline cells become equivalent rich cells when adding a rich column", () => {
+  test("appending a column without widths leaves column sizing automatic", () => {
     const result = appendTableColumns(
-      { rows: [{ cells: ["A", "B"] }], type: "tableContent" },
+      { rows: [{ cells: [cell("A"), cell("B")] }], type: "tableContent" },
       [{ cells: [cell("C")] }],
     );
     expect(result.rows[0]?.cells).toEqual([cell("A"), cell("B"), cell("C")]);
@@ -91,7 +91,7 @@ describe("compact table additions", () => {
   });
   test("new widths fill unspecified existing widths without guessing sizes", () => {
     const result = appendTableColumns(
-      { rows: [{ cells: ["A", "B"] }], type: "tableContent" },
+      { rows: [{ cells: [cell("A"), cell("B")] }], type: "tableContent" },
       [{ cells: [cell("C")], width: 150 }],
     );
     expect(result.columnWidths).toEqual([undefined, undefined, 150]);

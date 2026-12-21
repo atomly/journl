@@ -108,7 +108,14 @@ test("extracts explicit references and nested links but skips code and target co
       ],
       rows: [
         {
-          cells: [[{ href: "https://github.com/atomly/journl", type: "link" }]],
+          cells: [
+            {
+              content: [
+                { href: "https://github.com/atomly/journl", type: "link" },
+              ],
+              type: "tableCell",
+            },
+          ],
         },
       ],
       targetContent: [

@@ -10,6 +10,7 @@ import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import {
   editingExtension,
   setTextMark,
@@ -41,9 +42,9 @@ function setup() {
           columnWidths: [100, 160, 220],
           headerRows: 1,
           rows: [
-            { cells: ["A", "B", "C"] },
-            { cells: ["D", "E", "F"] },
-            { cells: ["", "", ""] },
+            { cells: tableCells("A", "B", "C") },
+            { cells: tableCells("D", "E", "F") },
+            { cells: tableCells("", "", "") },
           ],
           type: "tableContent",
         },
@@ -132,7 +133,7 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects citati
               { content: "B", type: "tableCell" },
             ],
           },
-          { cells: [""] },
+          { cells: tableCells("") },
         ],
         type: "tableContent",
       },
@@ -150,15 +151,18 @@ test("spans disable unsafe axis dragging and empty-rail trimming protects citati
     parseBlock({
       content: {
         rows: [
-          { cells: [""] },
+          { cells: tableCells("") },
           {
             cells: [
-              [
-                {
-                  props: { label: "", page: 12, source: "book" },
-                  type: "citation",
-                },
-              ],
+              {
+                content: [
+                  {
+                    props: { label: "", page: 12, source: "book" },
+                    type: "citation",
+                  },
+                ],
+                type: "tableCell",
+              },
             ],
           },
         ],
@@ -197,7 +201,7 @@ test("axis moves allow merged outer boundaries and reject splitting a merged reg
     parseBlock({
       content: {
         rows: [
-          { cells: ["A", "B", "C"] },
+          { cells: tableCells("A", "B", "C") },
           {
             cells: [
               { content: "D", type: "tableCell" },
@@ -208,7 +212,7 @@ test("axis moves allow merged outer boundaries and reject splitting a merged reg
               },
             ],
           },
-          { cells: ["G"] },
+          { cells: tableCells("G") },
         ],
         type: "tableContent",
       },

@@ -2,6 +2,8 @@
 
 Accepted · 2026-12-18
 
+[0019](0019-structured-table-cells.md) supersedes the table cell compatibility rule.
+
 ## Decision
 
 **Journl defines what a note can contain. BetterEditor uses that definition

@@ -318,30 +318,6 @@ export function joinInline(
 }
 
 type Row = TableContent["rows"][number];
-type Cell = Row["cells"][number];
-
-type PlainCell = InlineContent;
-type RichCell = Exclude<Cell, PlainCell>;
-
-const isPlain = (cell: Cell): cell is PlainCell =>
-  typeof cell === "string" || Array.isArray(cell);
-
-const cellProps = (cell: Cell) => (isPlain(cell) ? undefined : cell.props);
-
-const cellText = (cell: Cell) => (isPlain(cell) ? cell : cell.content);
-
-const withCellText = (cell: Cell, content: InlineContent): Cell =>
-  isPlain(cell) ? content : { ...cell, content };
-
-/** A row with any formatted cells must store every cell in the same format. */
-function cellsOfRow(cells: Cell[]): Row["cells"] {
-  if (cells.every(isPlain)) return cells;
-  return cells.map(
-    (cell): RichCell =>
-      isPlain(cell) ? { content: cell, type: "tableCell" } : cell,
-  );
-}
-
 const sameJson = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -383,13 +359,11 @@ export function mergeTable(
         return;
       }
       const text = savedShaped
-        ? mergeInline(cellText(baseCell), cellText(theirs), cellText(mine))
-        : mergeInline(cellText(baseCell), cellText(mine), cellText(theirs));
+        ? mergeInline(baseCell.content, theirs.content, mine.content)
+        : mergeInline(baseCell.content, mine.content, theirs.content);
       // Typing can change the text while the other writer styles the same cell.
-      const format = sameJson(cellProps(theirs), cellProps(baseCell))
-        ? mine
-        : theirs;
-      row.cells[c] = withCellText(format, text);
+      const format = sameJson(theirs.props, baseCell.props) ? mine : theirs;
+      row.cells[c] = { ...format, content: text };
     });
   });
   const pick = <T>(b: T, s: T, n: T) => (sameJson(n, b) ? s : n);
@@ -402,7 +376,7 @@ export function mergeTable(
     ),
     headerCols: pick(base.headerCols, saved.headerCols, incoming.headerCols),
     headerRows: pick(base.headerRows, saved.headerRows, incoming.headerRows),
-    rows: rows.map((row) => ({ ...row, cells: cellsOfRow(row.cells) })),
+    rows,
   };
 }
 

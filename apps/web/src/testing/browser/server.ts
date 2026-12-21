@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { relations } from "@acme/db/relations";
 import * as schema from "@acme/db/schema";
 import { documentRows } from "@acme/document";
-import { parityBlocks } from "@acme/document/fixtures";
+import { parityBlocks, tableRow } from "@acme/document/fixtures";
 import { ALGORITHM_VERSION } from "@acme/graph/config";
 import { Memory } from "@mastra/memory";
 import { PostgresStore } from "@mastra/pg";
@@ -294,8 +294,8 @@ try {
     {
       content: {
         rows: [
-          { cells: ["First cell", "Second cell"] },
-          { cells: ["Third cell", "Fourth cell"] },
+          tableRow("First cell", "Second cell"),
+          tableRow("Third cell", "Fourth cell"),
         ],
         type: "tableContent",
       },

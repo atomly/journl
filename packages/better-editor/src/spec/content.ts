@@ -25,13 +25,13 @@ export const plainText = z.union([
 
 /**
  * Build the cell and table validators with the caller's inline vocabulary.
- * A row contains either bare inline content or cells with formatting and spans.
+ * Every cell wraps inline content and can carry formatting and spans.
  * Reuse the same inline validator as paragraphs so a table cannot introduce
  * an unsupported atom. Widths pass through JSON as nullable array entries.
  *
  * @example
  * const { zTableContent } = tableSchemas(z.string());
- * zTableContent.parse({ type: "tableContent", rows: [{ cells: ["Text"] }] });
+ * zTableContent.parse({ type: "tableContent", rows: [{ cells: [{ type: "tableCell", content: "Text" }] }] });
  */
 export function tableSchemas<T extends z.ZodType>(zInlineContent: T) {
   const zTableCell = object({
@@ -57,7 +57,7 @@ export function tableSchemas<T extends z.ZodType>(zInlineContent: T) {
     headerRows: z.number().int().nonnegative().optional(),
     rows: z.array(
       object({
-        cells: z.union([z.array(zInlineContent), z.array(zTableCell)]),
+        cells: z.array(zTableCell),
       }),
     ),
     type: z.literal("tableContent"),

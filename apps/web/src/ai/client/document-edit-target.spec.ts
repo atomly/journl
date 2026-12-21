@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { blockAt } from "@acme/better-editor/engine/identity";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
@@ -8,6 +9,7 @@ import {
   parseBlock,
 } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
+import { tableRow } from "@acme/document/fixtures";
 import { undo } from "@tiptap/pm/history";
 import {
   NodeSelection,
@@ -396,8 +398,8 @@ test.each([false, true])(
       parseBlock({
         content: {
           rows: [
-            { cells: ["Before target after", "Untouched neighbor"] },
-            { cells: ["Second row", "Last cell"] },
+            tableRow("Before target after", "Untouched neighbor"),
+            tableRow("Second row", "Last cell"),
           ],
           type: "tableContent",
         },
@@ -467,7 +469,10 @@ test.each([false, true])(
 test("text spanning table cells does not expand to the whole table", () => {
   const f = fixture([
     parseBlock({
-      content: { rows: [{ cells: ["First", "Second"] }], type: "tableContent" },
+      content: {
+        rows: [tableRow("First", "Second")],
+        type: "tableContent",
+      },
       id: "table",
       type: "table",
     }),

@@ -20,11 +20,28 @@ The examples show the accepted design for implementation. The
 [BetterEditor guide](../../packages/better-editor/README.md) documents the
 available API. The snippets omit unrelated imports and application wiring.
 
-Jump to [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
+Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
 [editing and React](#from-a-paste-to-a-visible-reference),
 [collaboration](#when-another-tab-moves-the-paragraph),
 [compatibility](#compatibility-and-adoption) or
 [verification](#consequences-and-verification).
+
+## Glossary
+
+| Term | Meaning in this decision |
+| --- | --- |
+| Definition | A named rule for a block, inline node or mark. A document definition combines the rules an editor accepts. |
+| Schema | A validator checks data, such as the properties of a heading. The editor also compiles a ProseMirror schema that constrains the live tree. |
+| Block | An item with a stable ID, one body and optional children. Moving a paragraph moves its children with it. |
+| Inline node | Content inside a text flow, such as a mention between two words. |
+| Mark | Formatting applied to a text range, such as bold or a link. |
+| Atom | A node the editor selects, moves or deletes as one unit. A reference card is a block atom. A mention is an inline atom. |
+| Occurrence | One placement of content. Two references to the same destination are separate occurrences. |
+| Fallback | Text and an optional URL that represent an atom when its interactive view is unavailable. |
+| Replica | A local Yjs copy of a document, including the shared identities needed to exchange edits. |
+| Snapshot and update | A snapshot captures shared state. An update carries changes that another replica can apply to its own state. |
+| Session | The browser lifecycle that owns a replica, its pending writes and synchronization while views come and go. |
+| Replay | Applying edits to a temporary replica of an earlier state to reconcile concurrent changes. |
 
 ## Why a reference crosses so many boundaries
 

@@ -1,6 +1,7 @@
 import { Extension, InputRule, markInputRule } from "@tiptap/core";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { indentBlock, selectedBlock, toggleTextMark } from "./commands";
+import { defaultBody, defaultName } from "./compile";
 import { blockAt, type IdFactory, splitBlock } from "./identity";
 import { changeBlockType, moveSelectedBlock, turnInto } from "./writing";
 
@@ -27,6 +28,7 @@ export function writingExtension(createId: IdFactory) {
           handler: ({ state, range, match }) => {
             const target = selectedBlock(state);
             if (
+              !state.schema.nodes[type] ||
               !target ||
               target.node.firstChild !== state.selection.$from.parent ||
               !state.selection.$from.parent.isTextblock ||
@@ -40,13 +42,13 @@ export function writingExtension(createId: IdFactory) {
             if (!turnInto(tr, target.id, type, props(match))) return null;
             if (type === "divider") {
               const wrapper = state.schema.nodes.betterEditorBlock;
-              const paragraph = state.schema.nodes.paragraph;
+              const paragraph = defaultBody(state.schema);
               if (!wrapper || !paragraph) return null;
               const block = blockAt(tr.doc, target.id);
               const pos = block.pos + block.node.nodeSize;
               tr.insert(
                 pos,
-                wrapper.createChecked({ id: createId() }, paragraph.create()),
+                wrapper.createChecked({ id: createId() }, paragraph),
               );
               tr.setSelection(TextSelection.create(tr.doc, pos + 2));
             }
@@ -124,7 +126,7 @@ export function writingExtension(createId: IdFactory) {
         return false;
       };
       return {
-        "Mod-Alt-0": type("paragraph"),
+        "Mod-Alt-0": type(defaultName(this.editor.schema)),
         "Mod-e": () => run(() => toggleTextMark(this.editor.state, "code")),
         "Mod-Shift-s": () =>
           run(() => toggleTextMark(this.editor.state, "strike")),
@@ -149,7 +151,7 @@ export function writingExtension(createId: IdFactory) {
             state.selection.empty &&
             state.selection.$from.parent === body
           )
-            return run(() => changeBlockType(state, "paragraph"));
+            return run(() => changeBlockType(state, defaultName(state.schema)));
           if (this.editor.commands.undoInputRule()) return true;
           if (
             !target ||
@@ -159,12 +161,12 @@ export function writingExtension(createId: IdFactory) {
           )
             return false;
           if (body.type.name === "numberedListItem")
-            return run(() => changeBlockType(state, "paragraph"));
+            return run(() => changeBlockType(state, defaultName(state.schema)));
           if (lists.has(body.type.name))
             return run(() =>
               target.parentId
                 ? indentBlock(state, true)
-                : changeBlockType(state, "paragraph"),
+                : changeBlockType(state, defaultName(state.schema)),
             );
           if (body.type.name === "heading" || body.type.name === "quote") {
             const previous = target.index
@@ -184,7 +186,7 @@ export function writingExtension(createId: IdFactory) {
               )
                 return false;
             }
-            return run(() => changeBlockType(state, "paragraph"));
+            return run(() => changeBlockType(state, defaultName(state.schema)));
           }
           return false;
         },
@@ -206,7 +208,7 @@ export function writingExtension(createId: IdFactory) {
               target.index === target.siblings.childCount - 1 &&
               target.node.childCount === 1
                 ? indentBlock(state, true)
-                : changeBlockType(state, "paragraph"),
+                : changeBlockType(state, defaultName(state.schema)),
             );
           if (
             !listItem &&
@@ -224,7 +226,7 @@ export function writingExtension(createId: IdFactory) {
           );
           const right = selectedBlock(tr);
           if (right && body.type.name === "heading")
-            turnInto(tr, right.id, "paragraph");
+            turnInto(tr, right.id, defaultName(state.schema));
           else if (
             right?.node.firstChild &&
             (body.type.name === "checkListItem" ||

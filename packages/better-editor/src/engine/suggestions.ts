@@ -1,4 +1,3 @@
-import type { DocumentBlock } from "@acme/document";
 import { Extension } from "@tiptap/core";
 import {
   type EditorState,
@@ -7,6 +6,7 @@ import {
   TextSelection,
 } from "@tiptap/pm/state";
 import { selectedBlock } from "./commands";
+import { defaultBody } from "./compile";
 import type { IdFactory } from "./identity";
 import {
   executeSlashItem,
@@ -19,7 +19,7 @@ import { turnInto } from "./writing";
 export type BlockChoice = {
   title: string;
   aliases: string;
-  type: DocumentBlock["type"];
+  type: string;
   props?: Record<string, unknown>;
 };
 export const blockChoices: BlockChoice[] = [
@@ -97,16 +97,13 @@ export function applySlashChoice(
   const tr = state.tr.delete(query.from, query.to);
   if (!turnInto(tr, target.id, choice.type, choice.props)) return null;
   if (choice.type === "divider") {
-    const paragraph = state.schema.nodes.paragraph;
+    const paragraph = defaultBody(state.schema);
     const wrapper = state.schema.nodes.betterEditorBlock;
     if (!paragraph || !wrapper) return null;
     const current = tr.doc.nodeAt(target.pos);
     if (!current) return null;
     const pos = target.pos + current.nodeSize;
-    tr.insert(
-      pos,
-      wrapper.createChecked({ id: createId() }, paragraph.create()),
-    );
+    tr.insert(pos, wrapper.createChecked({ id: createId() }, paragraph));
     tr.setSelection(TextSelection.create(tr.doc, pos + 2));
   }
   return tr.setMeta(slashKey, { dismiss: true }).scrollIntoView();

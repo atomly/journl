@@ -1,7 +1,7 @@
-import { journlDocument } from "~/documents/definition";
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { journlDocument } from "@acme/document/definition";
 import { TextSelection } from "@tiptap/pm/state";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

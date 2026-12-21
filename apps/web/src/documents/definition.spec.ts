@@ -1,5 +1,4 @@
 import { compileSchema } from "@acme/better-editor/engine/compile";
-import { interchange } from "@acme/better-editor/serialization/interchange";
 import {
   fromTiptapDocument,
   toTiptapDocument,
@@ -13,9 +12,9 @@ import {
   documentMarkdown,
   zBlockData,
 } from "@acme/document";
+import { journlDocument, references } from "@acme/document/definition";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, expectTypeOf, test } from "vitest";
-import { journlDocument, references } from "./definition";
 
 test("the editor and the writer accept the same block variants", () => {
   expectTypeOf<BlockOf<typeof journlDocument>>().toExtend<DocumentBlock>();
@@ -36,6 +35,13 @@ test("the editor and the writer accept the same block variants", () => {
 });
 test("references use the strict stored props with a document-only embed", () => {
   const { resolutionToken: _, ...withoutToken } = inventoryReference;
+  const external = { ...withoutToken, targetKind: "external" };
+  expect(
+    zBlockData.safeParse({ props: external, type: "contentEmbed" }).success,
+  ).toBe(false);
+  expect(
+    zBlockData.safeParse({ props: external, type: "referenceCard" }).success,
+  ).toBe(true);
   for (const node of references) {
     expect(validateProps(node.props, withoutToken)).toEqual(inventoryReference);
     expect(() =>
@@ -75,10 +81,14 @@ test("every inventory block round-trips through the selected schema", () => {
 });
 
 test("interchange keeps existing output and only emits safe reference links", () => {
-  const output = interchange(journlDocument);
-  expect(output.html(parityBlocks)).toBe(documentHtml(parityBlocks));
-  expect(output.markdown(parityBlocks)).toBe(documentMarkdown(parityBlocks));
-  const unsafe = [
+  const url = "https://example.invalid/reference?q=inventory#section";
+  expect(documentHtml(parityBlocks)).toContain(
+    `<a href="${url}">Synthetic external reference</a>`,
+  );
+  expect(documentMarkdown(parityBlocks)).toContain(
+    `[Synthetic external reference](${url})`,
+  );
+  const unsafe: DocumentBlock[] = [
     {
       id: "a",
       props: {
@@ -89,6 +99,6 @@ test("interchange keeps existing output and only emits safe reference links", ()
       type: "referenceCard",
     },
   ];
-  expect(output.html(unsafe)).toBe("<p>&lt;unsafe&gt;</p>");
-  expect(output.markdown(unsafe)).not.toContain("javascript:");
+  expect(documentHtml(unsafe)).toBe("<p>&lt;unsafe&gt;</p>");
+  expect(documentMarkdown(unsafe)).not.toContain("javascript:");
 });

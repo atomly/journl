@@ -1,8 +1,9 @@
+import { blockProps } from "@acme/better-editor/nodes/properties";
 import {
-  blockProps,
   colors,
-  textProps,
-} from "@acme/better-editor/nodes/properties";
+  plainText,
+  tableSchemas,
+} from "@acme/better-editor/spec/content";
 import { z } from "zod/v4";
 
 /** Version of Journl's wire contract, not an editor or database schema version. */
@@ -17,6 +18,10 @@ export const zReferenceProps = object({
   url: z.string().max(2048),
   version: z.literal(1),
 });
+export const zEmbedProps = zReferenceProps.refine(
+  (p) => p.targetKind === "document",
+  "Only documents can be embedded",
+);
 export type ReferenceProps = z.infer<typeof zReferenceProps>;
 export const zTextStyles = object({
   bold: z.boolean().optional(),
@@ -47,32 +52,7 @@ export const zInline = z.union([
 ]);
 export const zInlineContent = z.union([z.string(), z.array(zInline)]);
 export type InlineContent = z.infer<typeof zInlineContent>;
-export const zTableCell = object({
-  type: z.literal("tableCell"),
-  content: zInlineContent.optional(),
-  props: object({
-    ...textProps,
-    colspan: z.number().int().positive().optional(),
-    rowspan: z.number().int().positive().optional(),
-  }).optional(),
-});
-export const zTableContent = object({
-  type: z.literal("tableContent"),
-  columnWidths: z
-    .array(
-      z
-        .number()
-        .nonnegative()
-        .nullish()
-        .transform((value) => value ?? undefined),
-    )
-    .optional(),
-  headerRows: z.number().int().nonnegative().optional(),
-  headerCols: z.number().int().nonnegative().optional(),
-  rows: z.array(
-    object({ cells: z.union([z.array(zInlineContent), z.array(zTableCell)]) }),
-  ),
-});
+export const { zTableCell, zTableContent } = tableSchemas(zInlineContent);
 export type TableContent = z.infer<typeof zTableContent>;
 const inlineBlock = <T extends string, P extends z.ZodType>(
   type: T,
@@ -95,21 +75,7 @@ export const zBlockData = z.discriminatedUnion("type", [
   object({
     type: z.literal("codeBlock"),
     props: blockProps.codeBlock.optional(),
-    content: z
-      .union([
-        z.string(),
-        z.array(
-          z.union([
-            z.string(),
-            object({
-              type: z.literal("text"),
-              text: z.string(),
-              styles: z.record(z.string(), z.never()).default({}),
-            }),
-          ]),
-        ),
-      ])
-      .optional(),
+    content: plainText.optional(),
   }),
   object({
     type: z.literal("table"),
@@ -148,7 +114,7 @@ export const zBlockData = z.discriminatedUnion("type", [
   }),
   object({
     type: z.literal("contentEmbed"),
-    props: zReferenceProps,
+    props: zEmbedProps,
     content: z.undefined().optional(),
   }),
 ]);

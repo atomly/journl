@@ -1,3 +1,5 @@
+import { MAX_BLOCK_DEPTH } from "@acme/better-editor/spec/reader";
+import { walkBlocks } from "@acme/better-editor/spec/tree";
 import {
   type BlockData,
   type DocumentBlock,
@@ -70,7 +72,7 @@ export function documentBlocks(
         diagnostics.push({ blockId: row.id, reason: "Parent cycle" });
         break;
       }
-      if (ancestors.size >= 128) {
+      if (ancestors.size >= MAX_BLOCK_DEPTH) {
         diagnostics.push({
           blockId: row.id,
           reason: "Nesting exceeds recovery limit",
@@ -163,24 +165,10 @@ export function documentRows(blocks: readonly DocumentBlock[]): {
 } {
   const rows: BlockRow[] = [];
   const edges: EdgeRow[] = [];
-  const seen = new Set<string>();
-  function walk(
-    items: readonly DocumentBlock[],
-    parent: string | null,
-    depth: number,
-  ) {
-    if (depth > 128) throw new Error("Nesting exceeds document limit");
-    items.forEach((block, index) => {
-      if (seen.has(block.id)) throw new Error("Duplicate block ID");
-      seen.add(block.id);
-      const { id, children, ...data } = block;
-      rows.push({ data: zBlockData.parse(data), id, parent_id: parent });
-      const previous = items[index - 1];
-      if (previous)
-        edges.push({ from_id: previous.id, to_id: id, type: "sibling" });
-      walk(children ?? [], id, depth + 1);
-    });
-  }
-  walk(blocks, null, 0);
+  walkBlocks(blocks, ({ id, children: _, ...data }, parent, previous) => {
+    rows.push({ data: zBlockData.parse(data), id, parent_id: parent });
+    if (previous !== null)
+      edges.push({ from_id: previous, to_id: id, type: "sibling" });
+  });
   return { blocks: rows, edges };
 }

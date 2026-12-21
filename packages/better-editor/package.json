@@ -69,6 +69,7 @@
     "./spec/compose": "./src/spec/compose.ts",
     "./spec/types": "./src/spec/types.ts",
     "./spec/tree": "./src/spec/tree.ts",
+    "./spec/content": "./src/spec/content.ts",
     "./spec/reader": "./src/spec/reader.ts",
     "./spec/validate": "./src/spec/validate.ts",
     "./engine/required": "./src/engine/required.ts",

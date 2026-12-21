@@ -75,4 +75,4 @@ document with an ordinary live [merge conflict](0015-merge-overlapping-edits.md)
 - [#391](https://github.com/atomly/journl/pull/391) extracted the document contract.
 - [#393](https://github.com/atomly/journl/pull/393) added the Tiptap adapter.
 - [#428](https://github.com/atomly/journl/pull/428) retired the legacy frontend.
-- See the [inventory](../editor-inventory/README.md), [storage codec](../../packages/document/src/storage.ts) and [adapter tests](../../packages/better-editor/src/serialization/adapter.spec.ts).
+- See the [document fixtures](../../packages/document/src/fixtures.ts), [storage codec](../../packages/document/src/storage.ts) and [adapter tests](../../apps/web/src/documents/adapter.spec.ts).

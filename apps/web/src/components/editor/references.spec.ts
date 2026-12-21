@@ -15,10 +15,10 @@ import {
   toTiptapDocument,
 } from "@acme/better-editor/serialization/tiptap";
 import { parseBlock } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import { convertReference } from "./references";
 
 const p = (id: string, text = id) =>

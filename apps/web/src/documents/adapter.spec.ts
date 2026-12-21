@@ -1,20 +1,24 @@
+// @vitest-environment jsdom
+
+import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
+import { documentChanges } from "@acme/better-editor/engine/changes";
 import {
   compileExtensions,
   compileSchema,
 } from "@acme/better-editor/engine/compile";
 import {
+  blockAt,
   copySlice,
   identityPlugin,
   joinBlocks,
   splitBlock,
 } from "@acme/better-editor/engine/identity";
-import { journlDocument } from "./definition";
-
-// @vitest-environment jsdom
-
-import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
-import { documentChanges } from "@acme/better-editor/engine/changes";
-import { blockAt } from "@acme/better-editor/engine/identity";
+import { required } from "@acme/better-editor/engine/required";
+import {
+  AdapterReadError,
+  fromTiptapDocument as decode,
+  encodeBlocks,
+} from "@acme/better-editor/serialization/tiptap";
 import {
   applyDocumentOperations,
   documentBlocks,
@@ -22,10 +26,11 @@ import {
   parseBlock,
   zDocumentOperation,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { historicalFixtures, parityBlocks } from "@acme/document/fixtures";
 import { Editor } from "@tiptap/core";
 import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
-import { DOMParser, DOMSerializer, Slice } from "@tiptap/pm/model";
+import { DOMParser, DOMSerializer, type Node, Slice } from "@tiptap/pm/model";
 import {
   EditorState,
   NodeSelection,
@@ -34,20 +39,8 @@ import {
 } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 
-function required<T>(input: T | null | undefined): T {
-  if (input == null) throw new Error("Missing test node");
-  return input;
-}
-
-import {
-  AdapterReadError,
-  fromTiptapDocument as decode,
-  encodeBlocks,
-} from "@acme/better-editor/serialization/tiptap";
-
 const schema = compileSchema(journlDocument);
-const fromTiptapDocument = (doc: import("@tiptap/pm/model").Node) =>
-  decode(journlDocument, doc);
+const fromTiptapDocument = (doc: Node) => decode(journlDocument, doc);
 const toTiptapDocument = (input: readonly unknown[], target = schema) =>
   encodeBlocks(input, target);
 const paragraph = (id: string, content = id) =>

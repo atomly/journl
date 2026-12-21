@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { plainText, tableSchemas } from "./content";
 import type { BlockOf, DocumentDefinition, NodeDefinition } from "./types";
 import { validateProps } from "./validate";
 
@@ -25,32 +26,7 @@ const inline = z.union([
   z.string(),
   z.array(z.union([z.string(), text, link, atom])),
 ]);
-const cell = object({
-  content: inline.optional(),
-  props: object({
-    backgroundColor: z.string().optional(),
-    colspan: z.number().int().positive().optional(),
-    rowspan: z.number().int().positive().optional(),
-    textAlignment: z.enum(["left", "center", "right", "justify"]).optional(),
-    textColor: z.string().optional(),
-  }).optional(),
-  type: z.literal("tableCell"),
-});
-const table = object({
-  columnWidths: z
-    .array(
-      z
-        .number()
-        .nonnegative()
-        .nullish()
-        .transform((value) => value ?? undefined),
-    )
-    .optional(),
-  headerCols: z.number().int().nonnegative().optional(),
-  headerRows: z.number().int().nonnegative().optional(),
-  rows: z.array(object({ cells: z.union([z.array(inline), z.array(cell)]) })),
-  type: z.literal("tableContent"),
-});
+const { zTableContent: table } = tableSchemas(inline);
 const envelope = object({
   children: z.array(z.unknown()).optional(),
   content: z.unknown().optional(),
@@ -151,18 +127,9 @@ function readBody(
       }
     return value;
   }
+  if (node.content === "text") return plainText.parse(content);
   const value = inline.parse(content);
-  if (node.content === "text") {
-    if (
-      Array.isArray(value) &&
-      value.some(
-        (item) =>
-          typeof item !== "string" &&
-          (!("styles" in item) || Object.keys(item.styles).length),
-      )
-    )
-      throw new TypeError("Expected plain text");
-  } else checkInline(definition, value, location);
+  checkInline(definition, value, location);
   return value;
 }
 

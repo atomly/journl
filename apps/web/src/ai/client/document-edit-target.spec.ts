@@ -7,6 +7,7 @@ import {
   type DocumentOperation,
   parseBlock,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { undo } from "@tiptap/pm/history";
 import {
   NodeSelection,
@@ -14,7 +15,6 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { afterEach, expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import { captureDocumentEditTarget } from "./document-edit-target";
 
 const disposables: Array<() => void> = [];

@@ -1,11 +1,9 @@
-import { journlDocument } from "~/documents/definition";
-
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { encodeBlocks } from "@acme/better-editor/serialization/tiptap";
-
 import type { DocumentBlock } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { afterEach, expect, test, vi } from "vitest";
 import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
 

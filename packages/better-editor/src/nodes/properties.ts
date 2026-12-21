@@ -1,13 +1,7 @@
 import { z } from "zod/v4";
+import { alignment, colors, textProps } from "../spec/content";
 
 const object = z.strictObject;
-const alignment = z.enum(["left", "center", "right", "justify"]);
-export const colors = {
-  backgroundColor: z.string().optional(),
-  textColor: z.string().optional(),
-};
-export const textProps = { ...colors, textAlignment: alignment.optional() };
-
 const media = {
   backgroundColor: z.string().optional(),
   caption: z.string().optional(),

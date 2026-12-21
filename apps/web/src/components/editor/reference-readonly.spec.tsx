@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { journlDocument } from "@acme/document/definition";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import { ReferenceSurface } from "./reference-surface";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

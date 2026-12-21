@@ -3,11 +3,11 @@
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { journlDocument } from "@acme/document/definition";
 import type { ReferenceClient } from "@acme/references";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { journlDocument } from "~/documents/definition";
 import { ReferenceClientContext } from "./reference-client";
 import { ReferenceViews, useReferenceViews } from "./reference-views";
 

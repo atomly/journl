@@ -4,7 +4,10 @@ import {
   parseBlock,
 } from "@acme/document";
 import { expect, test } from "vitest";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import {
+  createCollaborativeDocument,
+  createReplica,
+} from "../engine/collaboration";
 import { reconcileConcurrentStructure } from "./reconcile";
 
 test("any two overlapping edits merge into a valid document with both writers' text", () => {
@@ -73,9 +76,9 @@ test("any two overlapping edits merge into a valid document with both writers' t
   for (let round = 0; round < 60; round++) {
     const first = write("saved");
     const second = write("incoming");
-    const current = createCollaborativeDocument({ update: ancestor });
+    const current = createReplica({ update: ancestor });
     current.applyUpdate(first.update);
-    const candidate = createCollaborativeDocument({
+    const candidate = createReplica({
       update: current.snapshot(),
     });
     candidate.applyUpdate(second.update);
@@ -141,9 +144,9 @@ test("typing in a block that the other side removed keeps exactly the typed lett
     [typed, removed],
     [removed, typed],
   ] as const) {
-    const current = createCollaborativeDocument({ update: ancestor });
+    const current = createReplica({ update: ancestor });
     current.applyUpdate(first);
-    const candidate = createCollaborativeDocument({
+    const candidate = createReplica({
       update: current.snapshot(),
     });
     candidate.applyUpdate(second);

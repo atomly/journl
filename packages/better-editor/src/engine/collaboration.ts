@@ -23,7 +23,7 @@ import {
   type DocumentOperation,
   readBlock,
 } from "../spec/reader";
-import { editTree, walkBlocks } from "../spec/tree";
+import { editTree } from "../spec/tree";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { blockId } from "./block-id";
 import { diffDocumentSnapshots } from "./changes";
@@ -312,9 +312,7 @@ export function createReplica(
       const { doc: content } = initProseMirrorDoc(fragment, schema);
       if (repaired) throw new Error("Invalid shared document");
       content.check();
-      const result = decodeBlocks(content);
-      walkBlocks(result);
-      return result;
+      return decodeBlocks(content);
     } finally {
       doc.off("update", observeRepair);
     }

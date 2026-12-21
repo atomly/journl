@@ -59,12 +59,22 @@ test("a custom default accepts typing after deleting the last block", () => {
     definition,
     element: document.createElement("div"),
     extensions: [],
-    initialBlocks: [],
+    initialBlocks: [
+      {
+        content: "Discard me",
+        id: "old",
+        props: { tone: "warning" },
+        type: "line",
+      },
+    ],
   });
   try {
     const tr = removeSelectedBlock(editor.state, () => "new");
     if (!tr) throw new Error("Expected selection");
     editor.view.dispatch(tr);
+    expect(editor.state.doc.firstChild?.attrs.id).toBe("new");
+    editor.view.dispatch(editor.state.tr.insertText("Replacement"));
+    expect(editor.view.dom.textContent).toBe("Replacement");
     expect(editor.state.doc.firstChild?.firstChild?.attrs.props).toEqual({
       tone: "note",
     });

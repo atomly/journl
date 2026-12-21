@@ -2,7 +2,7 @@
 
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
-import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { journlDocument } from "@acme/document/definition";
 import type { ReferenceClient } from "@acme/references";
 import { act } from "react";
@@ -32,7 +32,7 @@ test("reference views fetch and render embedded content only through consumer co
   const root = createRoot(container);
   function View({ render }: { render: boolean }) {
     const views = useReferenceViews();
-    const { editor } = useBetterEditor({
+    const { editor } = useEditor({
       definition: journlDocument,
       extensions: [views.extension],
       initialBlocks: [

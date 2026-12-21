@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { AllSelection } from "@tiptap/pm/state";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { parseBlock, testDocument } from "../testing/contract";
 import {
   createCollaborativeDocument,
   diffCollaborationSnapshots,
 } from "./collaboration";
-import { createDocumentEditor } from "./editor";
+import { createCollaborativeEditor } from "./editor";
 import { closeEditorHistory, TABLE_EXTENSION_META } from "./metadata";
 import {
   applyTableEdit,
@@ -65,14 +65,11 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
     definition: testDocument,
     update: server.snapshot(),
   });
-  const onCommit = vi.fn();
   const mount = (shared: typeof a) =>
-    createDocumentEditor({
-      definition: testDocument,
+    createCollaborativeEditor({
+      document: shared,
       element: document.createElement("div"),
-      extensions: [shared.extension],
-      initialBlocks: [],
-      onCommit,
+      extensions: [],
     });
   const first = mount(a);
   const second = mount(b);
@@ -86,7 +83,6 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
     expect(first.state.doc.textContent).toBe("Well, Hello world!");
     expect(second.state.doc.textContent).toBe("Well, Hello world!");
     expect(server.blocks()[0]?.id).toBe(block.id);
-    expect(onCommit).not.toHaveBeenCalled();
     expect(first.commands.undo()).toBe(true);
     expect(first.state.doc.textContent).toBe("Hello world!");
   } finally {
@@ -114,12 +110,10 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
     definition: testDocument,
     update: server.snapshot(),
   });
-  const editor = createDocumentEditor({
-    definition: testDocument,
+  const editor = createCollaborativeEditor({
+    document: reader,
     element: document.createElement("div"),
-    extensions: [reader.extension],
-    initialBlocks: [],
-    onCommit: vi.fn(),
+    extensions: [],
   });
   try {
     const end = 2 + "Shared line typed".length;
@@ -171,11 +165,10 @@ test("concurrent first keystrokes in an empty paragraph share one text node", ()
     update: snapshot,
   });
   const mount = (shared: typeof a) =>
-    createDocumentEditor({
-      definition: testDocument,
+    createCollaborativeEditor({
+      document: shared,
       element: document.createElement("div"),
-      extensions: [shared.extension],
-      initialBlocks: [],
+      extensions: [],
     });
   const first = mount(a);
   const second = mount(b);
@@ -217,11 +210,10 @@ function tableWriter() {
     ],
     definition: testDocument,
   });
-  const editor = createDocumentEditor({
-    definition: testDocument,
+  const editor = createCollaborativeEditor({
+    document: writer,
     element: document.createElement("div"),
-    extensions: [...tableExtensions(), writer.extension],
-    initialBlocks: [],
+    extensions: [...tableExtensions()],
   });
   return { editor, writer };
 }

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import {
+  createCollaborativeEditor,
+  createDocumentEditor,
+} from "@acme/better-editor/engine/editor";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { handbook } from "../testing/handbook";
@@ -11,11 +14,10 @@ test("invalid rich paste cannot publish to a shared document or replace the sele
     blocks: [{ content: "Keep this", id: "p", type: "paragraph" }],
     definition: handbook,
   });
-  const editor = createDocumentEditor({
-    definition: handbook,
+  const editor = createCollaborativeEditor({
+    document: shared,
     element: document.createElement("div"),
-    extensions: [shared.extension],
-    initialBlocks: [],
+    extensions: [],
   });
   try {
     const { view } = editor;

@@ -1,15 +1,15 @@
 import { and, eq } from "@acme/db";
 import { Document, DocumentReference, zDocument } from "@acme/db/schema";
-import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
+import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import {
   commitDocument,
   openDocument,
   syncDocument,
 } from "~/documents/collaboration";
-import { documentProtocol } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure } from "../trpc";
 import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
@@ -18,26 +18,13 @@ const bytes = z
   .max(1_400_000)
   .transform((value) => Buffer.from(value, "base64"));
 
-/** Input shared by every live editing procedure. Rejects outdated tabs. */
-const editInput = z.object({
-  documentId: z.uuid(),
-  protocol: z.number().int(),
-});
-
-const editProcedure = protectedProcedure
-  .input(editInput)
-  .use(({ input, next }) => {
-    if (input.protocol !== documentProtocol)
-      throw new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: "Reload to update the editor.",
-      });
-    return next();
-  });
+const documentProcedure = editProcedure.input(
+  z.object({ documentId: z.uuid() }),
+);
 
 export const documentRouter = {
   /** Save one local edit. See `commitDocument` for how it is merged. */
-  commit: editProcedure
+  commit: documentProcedure
     .input(
       z.object({
         base: z.number().int().nonnegative(),
@@ -94,11 +81,11 @@ export const documentRouter = {
       return result;
     }),
   /** Start editing a document. Returns its complete saved state. */
-  open: editProcedure.mutation(({ ctx, input }) =>
+  open: documentProcedure.mutation(({ ctx, input }) =>
     openDocument(ctx, input.documentId),
   ),
   /** Fetch the edits a tab is missing, for example after a reconnect. */
-  sync: editProcedure
+  sync: documentProcedure
     .input(
       z.object({
         revision: z.number().int().min(-1),

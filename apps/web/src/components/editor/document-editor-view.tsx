@@ -5,7 +5,6 @@ import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
-import type { EditorCommit } from "@acme/better-editor/engine/editor";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
   defaultSlashItems,
@@ -21,20 +20,22 @@ import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
 import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
-import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
+import { useEditor } from "@acme/better-editor/ui/use-editor";
+import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { ReferenceClient } from "@acme/references";
-import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import type { AnyExtension, Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
+import { useDocumentReadError } from "./editor-writes";
 import { ReferenceActions } from "./reference-actions";
 import { ReferenceClientContext } from "./reference-client";
 import { insertTiptapReference } from "./reference-insertion";
@@ -47,49 +48,52 @@ const codePresentation = createCodeBlockPresentation({
   languages: highlighting.languages,
 });
 
-/** Owns a mounted view, never the unsaved edits or their save queue. */
-type DocumentEditorProps = {
-  shared?: CollaborativeDocument<typeof journlDocument>;
-  initialBlocks: readonly DocumentBlock[] | undefined;
-  onCommit?: EditorCommit<typeof journlDocument>;
+type ViewProps = {
   extensions?: readonly AnyExtension[];
   className?: string;
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
-  references?: ReferenceClient;
   services?: DocumentEditorServices;
-  editable?: boolean;
   showToolbar?: boolean;
-  resetKey?: string | number;
   onReady?: (editor: Editor) => void;
   slashMenu?: React.ReactNode;
   slashItems?: SlashItemSource;
 };
-export function DocumentEditor({ references, ...props }: DocumentEditorProps) {
-  const parent = useContext(ReferenceClientContext);
-  return (
-    <ReferenceClientContext.Provider value={references ?? parent}>
-      <EditorView {...props} />
-    </ReferenceClientContext.Provider>
-  );
-}
-function EditorView({
-  shared,
-  initialBlocks,
-  onCommit,
-  extensions: extraExtensions,
-  className,
-  children,
-  afterContent,
-  editable = Boolean(onCommit),
-  showToolbar = editable,
-  resetKey,
-  onReady,
-  slashMenu,
-  slashItems = defaultSlashItems(),
-  services,
+export type DocumentEditorProps = ViewProps & {
+  document: CollaborativeDocument<typeof journlDocument>;
+  editable: boolean;
+};
+
+export type DocumentPreviewProps = ViewProps & {
+  blocks: readonly DocumentBlock[];
+};
+
+export function DocumentEditor({
+  document,
+  editable,
+  ...props
 }: DocumentEditorProps) {
-  const mobile = useIsMobile();
+  const { options, ...view } = useDocumentOptions(props);
+  const binding = useCollaborativeEditor({ ...options, document, editable });
+  return <EditorView {...props} {...view} binding={binding} />;
+}
+
+export function DocumentPreview({ blocks, ...props }: DocumentPreviewProps) {
+  const { options, ...view } = useDocumentOptions(props);
+  const binding = useEditor({
+    ...options,
+    definition: journlDocument,
+    editable: false,
+    initialBlocks: blocks,
+  });
+  return <EditorView {...props} {...view} binding={binding} />;
+}
+
+function useDocumentOptions({
+  extensions: extraExtensions,
+  services,
+  onReady,
+}: ViewProps) {
   const references = useContext(ReferenceClientContext);
   const resolveUrl: ReferenceClient["resolveUrl"] =
     references?.resolveUrl ?? (async () => ({ items: [] }));
@@ -97,12 +101,14 @@ function EditorView({
     normalizeUrl: services?.normalizeReferenceUrl,
     resolveUrl,
   });
-  lookup.current = {
-    normalizeUrl: services?.normalizeReferenceUrl,
-    resolveUrl,
-  };
+  useLayoutEffect(() => {
+    lookup.current = {
+      normalizeUrl: services?.normalizeReferenceUrl,
+      resolveUrl,
+    };
+  });
   const referenceViews = useReferenceViews();
-  const extensions = useMemo(
+  const builtIns = useMemo(
     () => [
       Extension.create({
         addProseMirrorPlugins: () => [atomSelectionPlugin()],
@@ -117,27 +123,46 @@ function EditorView({
         .filter((extension) => extension.name === "codeBlock")
         .map((extension) => extension.extend(codePresentation)),
       referenceViews.extension,
-      ...(extraExtensions ?? []),
     ],
-    [extraExtensions, referenceViews.extension],
+    [referenceViews.extension],
   );
-  const { editor, error, host, configurationError } = useBetterEditor<
-    typeof journlDocument
-  >({
-    editable,
-    extensions,
-    ...(shared
-      ? { shared }
-      : {
-          definition: journlDocument,
-          initialBlocks: initialBlocks ?? [],
-          onCommit,
-        }),
-    onReady,
-    openLink: services?.openLink,
-    resetKey,
-    slashItems: [],
-  });
+  const extensions = useMemo(
+    () => (extraExtensions ? [...builtIns, ...extraExtensions] : builtIns),
+    [builtIns, extraExtensions],
+  );
+  return {
+    options: { extensions, onReady, openLink: services?.openLink },
+    resolveUrl,
+    views: referenceViews,
+  };
+}
+
+function EditorView({
+  views,
+  resolveUrl,
+  binding: { editor, host, error },
+  className,
+  children,
+  afterContent,
+  showToolbar = false,
+  slashMenu,
+  slashItems = defaultSlashItems(),
+  services,
+}: ViewProps & {
+  views: ReturnType<typeof useReferenceViews>;
+  resolveUrl: ReferenceClient["resolveUrl"];
+  binding: Pick<ReturnType<typeof useEditor>, "editor" | "host" | "error">;
+}) {
+  const mobile = useIsMobile();
+  const unavailable = error?.kind === "read";
+  const canEdit = useEditorEditable(editor) && !unavailable;
+  useDocumentReadError(
+    !unavailable
+      ? undefined
+      : editor
+        ? "Copy any unsaved text before reopening this document."
+        : "Try reopening this document. If it still won’t open, contact support.",
+  );
   const handlesVisible = useHandleVisibility(editor);
   return (
     <EditorRoot
@@ -150,20 +175,6 @@ function EditorView({
       )}
     >
       {children}
-      {(error || configurationError) && (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {error
-              ? "This document can’t be edited safely"
-              : "The editor couldn’t switch to the new settings"}
-          </AlertTitle>
-          <AlertDescription>
-            {editor
-              ? "Copy any unsaved text before reopening this document."
-              : "Try reopening this document. If it still won’t open, contact support."}
-          </AlertDescription>
-        </Alert>
-      )}
       <EditorContent
         ref={host}
         editor={editor}
@@ -171,8 +182,8 @@ function EditorView({
       />
       {afterContent}
       {showToolbar && (
-        <div className="journl-editor-toolbar-row" inert={!editable}>
-          {editor && !error && (mobile || editable) && (
+        <div className="journl-editor-toolbar-row" inert={!canEdit}>
+          {editor && !unavailable && (mobile || canEdit) && (
             <DocumentToolbar
               services={services}
               editor={editor}
@@ -195,17 +206,12 @@ function EditorView({
       <ReferenceViews
         maxEmbedDepth={2}
         renderActions={(target) => <ReferenceActions {...target} />}
-        store={referenceViews}
+        store={views}
         renderEmbeddedContent={(blocks) => (
-          <DocumentEditor
-            initialBlocks={blocks}
-            references={references ?? undefined}
-            services={services}
-            editable={false}
-          />
+          <DocumentPreview blocks={blocks} services={services} />
         )}
       />
-      {editable && !error && (
+      {canEdit && (
         <>
           {editor && (
             <>

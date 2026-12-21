@@ -110,6 +110,10 @@ overwrite content that a newer version of the app understands.
 
 ## Mount the editor and save one version at a time
 
+Use `useEditor` for a local draft or read-only preview. Its options type is
+`UseEditorOptions<typeof note>`. If you have a collaboration session, use
+[the shared view](transport.md#attach-a-react-view) instead.
+
 Save this component as `note-editor.tsx`. The host supplies a save function
 that resolves after storage succeeds. Each commit replaces the pending
 snapshot. On success, clear only the snapshot that the server accepted.
@@ -117,7 +121,7 @@ snapshot. On success, clear only the snapshot that the server accepted.
 ```tsx
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
-import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { useState } from "react";
 import { note, type NoteBlock } from "./note";
 
@@ -131,15 +135,17 @@ export function NoteEditor({ initial, canWrite, save }: Props) {
   const [pending, setPending] = useState<NoteBlock[]>();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { editor, host, error } = useBetterEditor({
+  const { editor, host, error } = useEditor({
     definition: note,
     initialBlocks: initial,
     editable: canWrite,
     onCommit: (blocks) => setPending(blocks),
   });
 
+  const canSave = pending !== undefined && canWrite && !saving && error?.kind !== "read";
+
   async function persist() {
-    if (!pending || saving || !canWrite || error) return;
+    if (!canSave) return;
     setSaving(true);
     setFailed(false);
     try {
@@ -155,11 +161,11 @@ export function NoteEditor({ initial, canWrite, save }: Props) {
   return (
     <EditorRoot editor={editor}>
       <EditorContent ref={host} aria-label="Note" />
-      {error && <p role="alert">Editing stopped. Keep this note open.</p>}
+      {error?.kind === "read" && <p role="alert">Editing stopped. Keep this note open.</p>}
       {failed && <p role="alert">Save failed. Your edits are still here.</p>}
       {pending && <p role="status">{saving ? "Saving…" : "Unsaved edits"}</p>}
       <button type="button" onClick={persist}
-        disabled={!canWrite || !pending || saving || error}>
+        disabled={!canSave}>
         {failed ? "Retry save" : "Save"}
       </button>
     </EditorRoot>
@@ -173,6 +179,10 @@ If you send operations instead, keep all batches in order until the server
 accepts each one.
 
 ## Connect storage
+
+Give each standalone draft a distinct React `key`, as shown below. The hook
+reads `initialBlocks` on mount. Saving a new snapshot does not replace the
+editor. Finish saving before navigating to another note.
 
 Use the app's existing storage client for reads and writes. The editor
 only needs the initial blocks, the current permission and the save callback.

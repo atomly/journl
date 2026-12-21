@@ -19,6 +19,7 @@ import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveBlocks } from "../shared/block-transaction";
+import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
 import { readJournalContent } from "./journal-content";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
@@ -481,7 +482,7 @@ export const journalRouter = {
    * An empty date gets a reserved document, so several tabs can edit it
    * together. It is listed as an entry only after the first write.
    */
-  open: protectedProcedure
+  open: editProcedure
     .input(z.object({ date: z.iso.date() }))
     .mutation(async ({ ctx, input: { date } }) => {
       const owner = ctx.session.user.id;

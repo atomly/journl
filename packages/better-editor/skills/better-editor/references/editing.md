@@ -32,25 +32,23 @@ export function mount(element: HTMLElement, save: (blocks: Block[]) => void) {
 ```tsx
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
-import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { NodeViews, useNodeViews } from "@acme/better-editor/ui/views";
 import { type Block, definition, mentions } from "./definition";
 
 export function Draft({ save }: { save: (blocks: Block[]) => void }) {
   const views = useNodeViews(mentions);
-  const { editor, host, error, configurationError, callbackError, retryCommit } =
-    useBetterEditor({
-      definition,
-      initialBlocks: [],
-      extensions: [views.extension],
-      onCommit: save,
-    });
+  const { editor, host, error, retryCommit } = useEditor({
+    definition,
+    initialBlocks: [],
+    extensions: [views.extension],
+    onCommit: save,
+  });
 
   return (
     <EditorRoot editor={editor}>
-      {error && <p role="alert">Editing stopped. Keep this draft open.</p>}
-      {configurationError && <p role="alert">The original draft is still open.</p>}
-      {callbackError !== undefined && (
+      {error?.kind === "read" && <p role="alert">Editing stopped. Keep this draft open.</p>}
+      {error?.kind === "commit" && (
         <button type="button" onClick={retryCommit}>Retry save</button>
       )}
       <EditorContent editor={editor} ref={host} aria-label="Handbook draft" />
@@ -103,19 +101,30 @@ Keep the edit synchronous.
 
 ## Preserve edits
 
-Keep extensions stable across renders. A callback or layout change can reuse
-the mounted editor. To replace the source, definition or extensions, finish
-pending work first. Then change `resetKey`. This clears local history.
+For a standalone draft, render `<Draft key={note.id} save={save} />`.
+Use a stable key for the same note. The hook reads the initial blocks once.
+It uses the latest callback for the current draft. Two notes can have the same
+definition, so a callback change alone cannot identify a different note.
 
-If `onCommit` throws synchronously, the editor retains the last successful
-snapshot as its baseline. Call `retryCommit()` to deliver the latest valid
-changes. The host must queue asynchronous saves and handle their failures.
+Keep the definition and extension instances stable. The editor ignores changes
+to them and warns during development. Finish pending writes before changing
+the key. A new key resets selection and local undo history.
+Change `editable` to update permissions without remounting.
 
-| Signal | Meaning |
+For [shared editing](transport.md#attach-a-react-view), pass the session's
+document to `useCollaborativeEditor`. Replacing the document replaces the
+view automatically. The session owns recovery and retries.
+
+| `error.kind` | What to do |
 | --- | --- |
-| `error` and `cause` | The editor could not open or process content safely. |
-| `configurationError` | The editor rejected a change to the current configuration. The original view remains available. |
-| `callbackError` | The commit callback threw an exception. |
+| `read` | Preserve `error.original`. If the editor is visible, let the user copy their work. Inspect `error.cause` before reopening. |
+| `commit` | A standalone `onCommit` threw. Check `error.cause` and call `retryCommit()` to deliver the latest valid draft. |
+
+A failed commit leaves editing available. Undoing back to the saved content
+clears the failure without another save. Queue asynchronous saves in the host
+and handle promise rejections there. A bad extension or an unexpected mount
+exception goes to the nearest React error boundary. Fix the integration before
+retrying. Do not log document contents.
 
 ## Test recovery and focus
 

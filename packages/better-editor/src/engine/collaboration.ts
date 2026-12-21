@@ -180,7 +180,7 @@ export function diffCollaborationSnapshots(
  * Create a document that several editors can change at the same time.
  *
  * It wraps a Yjs document, which merges concurrent edits without a server
- * deciding on an order. Mount `extension` in an editor to edit it in a browser,
+ * deciding on an order. Use `createCollaborativeEditor` in a browser,
  * or call `edit` to change it without one. Both produce updates that can be
  * applied to any other copy. Sending and storing them is up to the consumer.
  *
@@ -230,7 +230,7 @@ export function createLiveReplica(
         });
         preview.destroy();
       } catch (cause) {
-        throw new AdapterReadError(update, cause);
+        throw AdapterReadError.from(update, cause);
       }
       replica.applyUpdate(update);
     },
@@ -325,7 +325,7 @@ export function createReplica(
       blocks();
     } catch (cause) {
       doc.destroy();
-      throw new AdapterReadError(initial.update, cause);
+      throw AdapterReadError.from(initial.update, cause);
     }
   }
 

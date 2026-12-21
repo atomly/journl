@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -12,7 +13,7 @@ import {
 import { useOnline } from "~/hooks/use-online";
 import type { PageTitleWrite, Title } from "./page-title-write";
 
-/** Save status of one document or title. */
+/** Status of one document, title or mounted editor. */
 export type WriteStatus = {
   id: string;
   /** The page or journal date that shows it. */
@@ -20,8 +21,8 @@ export type WriteStatus = {
   /** Unsaved changes exist. */
   busy: boolean;
   /** `failed` is only for titles. */
-  status: SessionStatus | "failed";
-  /** Why editing stopped. */
+  status: SessionStatus | "failed" | "unavailable";
+  /** What happened or how to recover. */
   issue?: string;
   /** The user closed the dialog about this problem without resolving it. */
   minimized?: boolean;
@@ -41,7 +42,13 @@ export type SaveProblem = {
 };
 
 /** Most urgent first. */
-const PROBLEMS = ["reload", "conflict", "failed", "offline"] as const;
+const PROBLEMS = [
+  "reload",
+  "conflict",
+  "failed",
+  "offline",
+  "unavailable",
+] as const;
 
 /** The one problem to show, if any. Nothing else can be fixed while offline. */
 export function saveProblem(
@@ -202,6 +209,25 @@ export function useUnsavedWrites() {
 }
 
 export const useEditorWrites = () => useContext(Owner);
+
+/** A view can fail independently of the document session that owns its edits. */
+export function useDocumentReadError(issue: string | undefined) {
+  const writes = useEditorWrites();
+  const id = useId();
+  useEffect(() => {
+    if (!writes || !issue) return;
+    const key = `view:${id}`;
+    writes.track({
+      busy: false,
+      href: window.location.pathname,
+      id: key,
+      issue,
+      status: "unavailable",
+    });
+    return () => writes.release(key);
+  }, [id, issue, writes]);
+}
+
 const empty: WriteStatus[] = [];
 const getEmpty = () => empty;
 const subscribeEmpty = () => () => {};

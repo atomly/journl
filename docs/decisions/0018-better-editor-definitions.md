@@ -372,41 +372,75 @@ The [node view store](../../packages/better-editor/src/ui/node-view-store.ts) tr
 BetterEditor owns the ProseMirror node view, DOM lifecycle, selection,
 event handling and subscriptions. Journl renders ordinary components in
 its existing React tree. Each portal retains the host's theme and services.
-The shared document carries the definition. Keep the two ways of supplying
-content mutually exclusive.
 
-```ts
-type EditorSource<D extends DocumentDefinition> =
-  | {
-      definition: D
-      initialBlocks: readonly BlockOf<D>[]
-      shared?: never
-    }
-  | {
-      shared: CollaborativeDocument<D>
-      definition?: never
-      initialBlocks?: never
-    }
+### Choose a hook by who owns the draft
+
+A local draft and a shared document have different owners. A single options
+union exposed retries to views that could never commit. Give each binding its
+own public leaf. Keep the [engine lifecycle](../../packages/better-editor/src/ui/use-editor-engine.ts)
+private. It mounts and destroys Tiptap, updates accessibility and permissions,
+and publishes callbacks only after React commits a compatible render.
+
+| Hook | Inputs and ownership |
+| --- | --- |
+| [`useEditor`](../../packages/better-editor/src/ui/use-editor.ts) | `UseEditorOptions<D>` supplies the definition, initial blocks and optional commit callback. Only this hook returns `retryCommit`. |
+| [`useCollaborativeEditor`](../../packages/better-editor/src/ui/use-collaborative-editor.ts) | `UseCollaborativeEditorOptions<D>` supplies the session's document. That document owns its definition and updates. The session retains pending edits when the view closes. |
+
+Use a separate component for each hook. For example, the Journal feed
+can show a saved preview until the session supplies its document.
+React then replaces the preview component with the shared editor.
+
+```tsx
+function DocumentPreview({ blocks }: PreviewProps) {
+  const { editor, host, error } = useEditor({
+    definition: journlDocument,
+    initialBlocks: blocks,
+    editable: false,
+  })
+  useDocumentReadError(error?.kind === "read" ? "Try reopening this document." : undefined)
+  return <EditorContent editor={editor} ref={host} />
+}
 ```
 
-The host mounts a shared view once the document is available. It enables
-editing only when the session is ready and the user can write. The view
-store and paste extension keep stable identities for the life of the editor.
+Give a standalone component a React key for its draft. Changing the key
+discards local history. Finish pending writes first. TypeScript cannot
+distinguish two notes with the same definition. A callback change updates
+the writer for the current draft, so a different note needs its own key.
+
+A shared view follows the document instance. Switching from Monday to
+Tuesday replaces the view and its binding. Monday's session can finish
+saving. Replacing the toolbar or changing permissions keeps the view.
+Mount the shared editor after the initial read. Enable edits only when
+the user can write and the session is ready.
+
+Outside React, [`createDocumentEditor` and `createCollaborativeEditor`](../../packages/better-editor/src/engine/editor.ts)
+keep the same boundary. Only the latter installs the session's collaboration
+extension. Reject a second binding, even inside an extension bundle, before
+it can redirect edits. TypeScript can check the hook arguments, but only
+Tiptap can expand the full set of extensions at mount.
+
+A [read failure](../../packages/better-editor/src/serialization/tiptap.ts) retains
+the original content and stops unsafe writes. Journl uses its [header](../../apps/web/src/components/editor/save-status.tsx)
+to show recovery instructions. A failed standalone callback leaves the draft
+editable. Retry the latest content or undo to the saved state. Invalid
+extensions, validators that throw or return promises, and unexpected construction errors reach the React error
+boundary so developers can diagnose them.
 
 ```tsx
 function DocumentEditor({ session, editable, referencePaste }: EditorProps) {
   const views = useNodeViews(references)
-  const { editor, configurationError } = useBetterEditor({
-    shared: session.document,
+  const { editor, host, error } = useCollaborativeEditor({
+    document: session.document,
     editable,
     extensions: [views.extension, referencePaste],
   })
 
+  useDocumentReadError(error ? "Try reopening this document." : undefined)
+
   return (
     <EditorRoot editor={editor}>
-      {configurationError && <p role="alert">{configurationError.message}</p>}
-      {editable && <DocumentToolbar />}
-      <EditorContent aria-label="Document" />
+      {editor && editable && !error && <DocumentToolbar />}
+      <EditorContent ref={host} editor={editor} />
       <NodeViews store={views}>
         {node => {
           switch (node.type) {
@@ -442,7 +476,8 @@ even when a generic visual fallback could display some text.
 | Event | Required behavior |
 | --- | --- |
 | Resize, switch toolbar layout or replace a callback | Keep the engine, selection, history and pending edits. Use current callbacks and services. Subscribe only to the state each control needs. |
-| Change the definition, shared document or mounted extensions | Report a configuration error and preserve the draft. Resolve pending writes before an explicit reset with `resetKey`. Never combine `shared` with a second definition or initial blocks. |
+| Change the standalone definition or mounted extensions | Preserve the current draft and warn in development. Apply permission revocations immediately. After saving, use a new React key to install the changes. |
+| Replace the shared document | Rebind the view to the new instance. Keep the previous session alive while it saves. |
 | A menu outlives its block or the editor becomes read-only | Resolve the current target and editability before dispatch. Release stale presses, menus and drags. Canceling a gesture leaves order and selection intact. Continue to apply remote synchronization. |
 | A toolbar press or keyboard action changes focus | Preserve the caret on toolbar presses, including disabled controls and gaps. Let popup inputs receive focus. Keep keyboard traversal, accessible names, IME composition and focus restoration intact. |
 | A standalone `onCommit` throws | Keep the last delivered baseline and allow retry of the latest valid snapshot. The host owns later asynchronous save failures. |
@@ -630,7 +665,7 @@ contracts before changing what a writer emits.
 | --- | --- |
 | [Stored content](0005-document-contract.md) | The versioned JSON envelope, legacy rows and sibling edges, stable IDs, nesting, optional fields, both table cell encodings, historical code arrays, lists, media and exact reference targets. |
 | Shared state | The Yjs `body` field, block wrappers, node and mark names, attributes and shared identities. Initialize from rows once. Open subsequent replicas from the existing snapshot. Rebuilding from equivalent JSON loses shared history. |
-| [Editing protocol](../../apps/web/src/documents/protocol.ts) | Old tabs must either read and write safely or receive a reload requirement before incompatible writes. Version the protocol separately from the stored document. |
+| [Editing protocol](../../apps/web/src/documents/protocol.ts) | Old tabs must either read and write safely or receive a reload requirement before incompatible writes. Journl checks the same protocol on page and journal opens, synchronization and writes. Change it only when the shared format becomes incompatible. A document revision, a package release and an app build each change for other reasons. |
 
 ```mermaid
 flowchart TD
@@ -691,7 +726,7 @@ as the design is implemented.
 | Round-trip the [stored content fixtures](../../packages/document/src/fixtures.ts) | Compare stored rows, headless edits, [editor conversion](../../apps/web/src/documents/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
 | Paste the reference and move P in both commit orders | The [session](../../packages/better-editor/src/collaboration/session.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
 | Exercise real Pages and Journal routes | Verify a shared first paragraph for an empty date, conversion to a page, an agent edit, [access isolation](0012-database-access.md), reconnects and [save safety](../../apps/web/src/components/editor/save-safety.browser.spec.ts). |
-| Change presentation during editing | Check [lifetime and retries](../../packages/better-editor/src/ui/use-better-editor.spec.tsx), read-only mode, keyboard and touch focus, assistive technology, selection and remote deletion mid-drag. Check real devices and IME separately from automated browser tests. |
+| Change presentation during editing | Check [lifetime and retries](../../packages/better-editor/src/ui/use-editor.spec.tsx), [document switches](../../packages/better-editor/src/ui/use-collaborative-editor.spec.tsx), read-only mode, keyboard and touch focus, assistive technology, selection and remote deletion mid-drag. Check real devices and IME separately from automated browser tests. |
 | Compare performance before and after adoption | Preserve immutable snapshot reuse, targeted edits, bounded geometry work and narrow subscriptions. Measure [conversion and cached delivery](../../packages/better-editor/src/engine/changes.bench.ts), browser input latency and production bundle size separately. Keep highlighting and rich views optional. |
 
 ## Evidence

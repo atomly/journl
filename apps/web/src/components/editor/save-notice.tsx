@@ -67,6 +67,13 @@ export function describeProblem({
         label: "Title not saved",
         title: "The title was not saved.",
       };
+    case "unavailable":
+      return {
+        description: write?.issue,
+        icon: TriangleAlertIcon,
+        label: "Editor unavailable",
+        title: "This document can’t be edited safely.",
+      };
     case "conflict":
       return {
         description: write?.issue,
@@ -90,11 +97,11 @@ type SaveNoticeProps = {
  * An icon for a problem with saving. Press it to see what happened and what to
  * do about it.
  *
- * Paused edits need a decision before the user can go on, so those open a
- * dialog on their own.
+ * Open the dialog automatically when editing has stopped or cannot start.
  */
 export function SaveNotice(props: SaveNoticeProps) {
-  return props.problem.kind === "conflict" ? (
+  return props.problem.kind === "conflict" ||
+    props.problem.kind === "unavailable" ? (
     <EditingPaused {...props} />
   ) : (
     <ProblemDetails key={props.problem.kind} {...props} />
@@ -111,8 +118,7 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
     if (next) explained.current = true;
     setOpen(next);
   };
-  // A title that was not saved does not stop the writing.
-  useWritingAttempt(kind !== "failed", () => {
+  useWritingAttempt(kind === "offline" || kind === "reload", () => {
     if (explained.current) flash(icon.current);
     else showDetails(true);
   });
@@ -226,7 +232,7 @@ type ProblemIconProps = React.ComponentProps<typeof Button> & {
 
 function ProblemIcon({ problem, ...props }: ProblemIconProps) {
   const { icon: Icon, label } = describeProblem(problem);
-  const needsUser = problem.kind === "failed" || problem.kind === "conflict";
+  const needsUser = problem.kind !== "offline" && problem.kind !== "reload";
   return (
     <Button
       size="icon"

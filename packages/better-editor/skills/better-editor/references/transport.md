@@ -138,12 +138,15 @@ its test data on failure. For user data, keep a failed session open.
 For an interactive app, keep the session in a service that outlives the
 views. Send `onStatus` and `onBusy` to the app's state store. Pass the current
 values to the view. Mount the view after the initial read.
+The hook takes `UseCollaborativeEditorOptions<D>`. The document supplies its
+own definition and history. A new document instance replaces the editor view.
+Keep the previous session alive until its pending writes finish.
 
 ```tsx
 import type { SessionStatus } from "@acme/better-editor/collaboration/session";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
-import { useBetterEditor } from "@acme/better-editor/ui/use-better-editor";
+import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
 import type { connect } from "./connect";
 
 type Props = {
@@ -154,8 +157,8 @@ type Props = {
 };
 
 export function SharedEditor({ session, status, busy, canWrite }: Props) {
-  const { editor, host, error } = useBetterEditor({
-    shared: session.document,
+  const { editor, host, error } = useCollaborativeEditor({
+    document: session.document,
     editable: canWrite && status === "ready",
   });
   return (

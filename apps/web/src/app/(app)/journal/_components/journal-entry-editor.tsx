@@ -15,12 +15,16 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import {
+  ConnectedDocumentEditor,
+  ConnectedDocumentPreview,
+} from "~/components/editor/document-editor";
 import type { DocumentSource } from "~/components/editor/document-session";
 import { useDocumentSession } from "~/components/editor/use-document-session";
 
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
+import { documentProtocol } from "~/documents/protocol";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useToday } from "~/hooks/use-today";
 import { formatDate } from "~/lib/format-date";
@@ -179,31 +183,31 @@ export function JournalEntryEditor({
     live.persisted,
     entry.documentId ? undefined : onCreateAction,
   );
-  const preview = !live.doc && previewBlocks !== undefined;
-  if (!live.doc && !preview && live.status === "connecting")
+  if (!live.doc && !previewBlocks && live.status === "connecting")
     return <JournalEntrySkeleton />;
-
+  const view = {
+    children,
+    className,
+    onReady(instance: Editor) {
+      entry.editor.current = instance;
+    },
+    showToolbar: true,
+  };
   const documentId = (live.persisted && live.documentId) || entry.documentId;
   return (
     <JournalEntryContext.Provider
       value={{ ...entry, documentId, flush: live.flush }}
     >
-      {live.doc || preview ? (
+      {live.doc ? (
         <ConnectedDocumentEditor
-          key={preview ? "preview" : "live"}
-          agentEditorId={preview ? undefined : `journal-entry:${entry.date}`}
-          initialBlocks={preview ? previewBlocks : undefined}
-          shared={live.doc}
+          {...view}
+          agentEditorId={`journal-entry:${entry.date}`}
+          document={live.doc}
+          editable={live.status === "ready"}
           writer={live.writer}
-          showToolbar
-          editable={!preview && live.status === "ready"}
-          className={className}
-          onReady={(instance) => {
-            entry.editor.current = instance;
-          }}
-        >
-          {children}
-        </ConnectedDocumentEditor>
+        />
+      ) : previewBlocks ? (
+        <ConnectedDocumentPreview {...view} blocks={previewBlocks} />
       ) : (
         children
       )}
@@ -229,7 +233,8 @@ function useJournalDocument(date: string) {
     () => ({
       href: `/journal/${date}`,
       id: `journal-entry:${date}`,
-      open: (api) => api.journal.open.mutate({ date }),
+      open: (api) =>
+        api.journal.open.mutate({ date, protocol: documentProtocol }),
     }),
     [date],
   );

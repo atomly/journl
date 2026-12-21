@@ -10,7 +10,7 @@ import { custom, testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { tablePresentationExtensions } from "../ui/table-presentation";
 import { createCollaborativeDocument } from "./collaboration";
-import { createDocumentEditor } from "./editor";
+import { createCollaborativeEditor, createDocumentEditor } from "./editor";
 
 const table = {
   content: { rows: [{ cells: ["One", "Two"] }], type: "tableContent" as const },
@@ -166,11 +166,10 @@ test.each([
   });
   try {
     expect(() =>
-      createDocumentEditor({
-        definition,
+      createCollaborativeEditor({
+        document: shared,
         element,
-        extensions: [bundle, shared.extension],
-        initialBlocks: [],
+        extensions: [bundle],
       }).destroy(),
     ).toThrow("outside the document definition");
     expect(element.childElementCount).toBe(0);

@@ -80,10 +80,30 @@ snapshot, that object starts empty. Check the session status to see
 when the first read succeeds.
 
 1. Wait for `onDocument` or the first `ready` status before showing a new document.
-2. Pass `shared: session.document` to `useBetterEditor`.
-3. Omit `definition`, `initialBlocks` and `onCommit`.
+2. Pass `document: session.document` to [`useCollaborativeEditor`](transport.md#attach-a-react-view).
+3. Track saves and retries through the session. The view has no commit callback or retry method.
 4. Enable editing only if the user can write and `status === "ready"`.
 
+Outside React, attach the same document with `createCollaborativeEditor`.
+Both APIs install the collaboration extension. Leave it out of `extensions`,
+including extension bundles.
+
+```ts
+import { createCollaborativeEditor } from "@acme/better-editor/engine/editor";
+import type { connect } from "./connect";
+
+export function attach(element: HTMLElement, session: ReturnType<typeof connect>, editable: boolean) {
+  return createCollaborativeEditor({
+    element,
+    document: session.document,
+    editable,
+    extensions: [],
+  });
+}
+```
+
+Call `editor.setEditable(false)` when the user loses write access.
+Call `editor.destroy()` when the view closes.
 A read-only view still receives remote changes. Removing the view does
 not transfer ownership of the save queue. Keep the session open while
 it is busy.
@@ -91,6 +111,14 @@ it is busy.
 **Calling `close()` discards unsaved edits.** Call `await session.flush()`
 before you close the session. If the result is `undefined`, the save did
 not finish. Keep the session open for recovery.
+
+## Reject incompatible clients
+
+Choose a protocol identifier in the host app. Send it when opening a document,
+catching up and writing. Check it on the server before reading or changing
+shared state. Classify an incompatible client as `reload` and preserve pending work.
+Change the identifier when clients can no longer exchange edits safely.
+A new app build or dependency release need not change the protocol.
 
 ## Merge a write in a server transaction
 

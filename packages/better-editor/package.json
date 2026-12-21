@@ -58,6 +58,7 @@
     "./ui/toolbar-separator": "./src/ui/toolbar-separator.tsx",
     "./ui/touch-block-drag": "./src/ui/touch-block-drag.tsx",
     "./ui/use-better-editor": "./src/ui/use-better-editor.ts",
+    "./ui/views": "./src/ui/views.tsx",
     "./ui/use-editor-command": "./src/ui/use-editor-command.ts",
     "./ui/block-presentation": "./src/ui/block-presentation.ts",
     "./ui/use-editor-editable": "./src/ui/use-editor-editable.ts",

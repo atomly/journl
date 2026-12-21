@@ -406,7 +406,6 @@ export function createReplica(
     if (JSON.stringify(decodeBlocks(transaction.doc)) !== expectedTree)
       throw new Error("Collaborative edit did not match the block operations");
     // The binding's low-level reconciliation keeps the existing Yjs identities.
-    // This API is version-pinned and covered by the collaboration tests.
     let update: CollaborationUpdate | undefined;
     const capture = (bytes: CollaborationUpdate) => {
       update = bytes;

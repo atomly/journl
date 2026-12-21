@@ -7,11 +7,48 @@ Choose the smallest set of editor modules that supports the task.
 
 1. Check which package manager and dependency source the app uses.
 2. Add `@acme/better-editor` to the application that imports it.
-3. Check the installed package's peer dependencies against the app's versions.
+3. Install compatible versions of the [peer dependencies](#check-the-peer-dependencies).
 4. Import each feature by its public path, such as `@acme/better-editor/nodes/heading`.
 
 Use the app's usual install command for its registry, local package or archive.
 If the installed exports point to TypeScript or JSX, include those files in the app's compilation step.
+
+## Check the peer dependencies
+
+A peer dependency is a library that the app shares with BetterEditor.
+Use the version ranges in the installed package's `peerDependencies`.
+Check these requirements even if the app uses only part of the editor.
+
+Install **the same release** of these five Tiptap packages. Choose a release
+that satisfies all five ranges in the editor's manifest.
+
+- `@tiptap/core`
+- `@tiptap/pm`
+- `@tiptap/react`
+- `@tiptap/extension-collaboration`
+- `@tiptap/extension-node-range`
+
+For example, an extension can require the exact core version that it ships
+with. Upgrade the five packages together. The collaboration binding
+`@tiptap/y-tiptap` has its own version range.
+
+| Other peers | Why they matter |
+| --- | --- |
+| `@tiptap/y-tiptap`, `yjs` | The editor and the collaboration extension share the binding's plugin keys and one Yjs instance per runtime. |
+| `prosemirror-state`, `prosemirror-view` | The editor, syntax highlighter and collaboration binding share the selection and view types. |
+| `zod` | Built-in validators and storage helpers use Zod. Custom nodes can still use any compatible Standard Schema validator. |
+| `react`, `react-dom` | The controls share the app's rendering runtime. BetterEditor marks the React type packages as optional. |
+
+If the package manager requires explicit peer installation, check the requirements
+of the Tiptap packages too. The collaboration binding needs `prosemirror-model`
+and `y-protocols`. The React adapter can require `@types/react` and
+`@types/react-dom`.
+
+If Yjs reports a duplicate import, check the installed versions first.
+Then check whether the build loads the same version more than once in one process.
+For example, server rendering and request handlers can each bundle a copy.
+
+## Choose the integration
 
 | If the app needs to… | Start with… | What the app supplies |
 | --- | --- | --- |

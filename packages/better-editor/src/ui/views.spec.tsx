@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { compose } from "../spec/compose";
 import { callout, handbook, mention } from "../testing/handbook";
-import { useBetterEditor } from "./use-better-editor";
+import { useEditor } from "./use-editor";
 import { NodeViews, useNodeViews } from "./views";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -25,7 +25,7 @@ test("portals keep host context and a stable editable content DOM", async () => 
   let mounted: Editor | undefined;
   function View() {
     const views = useNodeViews(group);
-    const { editor, host } = useBetterEditor({
+    const { editor, host } = useEditor({
       definition: handbook,
       extensions: [views.extension],
       initialBlocks: [

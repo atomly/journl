@@ -10,11 +10,18 @@ import {
 } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
 import type { BlockOf, DocumentDefinition } from "../spec/types";
+import { ValidatorError } from "../spec/validate";
 
 /** Failed loads retain independent input; never return a partially normalized doc. */
 export class AdapterReadError extends Error {
+  readonly kind = "read";
   readonly original: unknown;
-  constructor(original: unknown, cause: unknown) {
+  static from(original: unknown, cause: unknown) {
+    if (cause instanceof ValidatorError) return cause;
+    return new AdapterReadError(original, cause);
+  }
+
+  private constructor(original: unknown, cause: unknown) {
     super("Document cannot be opened by the Tiptap adapter", { cause });
     this.name = "AdapterReadError";
     this.original = structuredClone(original);
@@ -183,7 +190,7 @@ export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
     result.check();
     return result;
   } catch (cause) {
-    throw new AdapterReadError(input, cause);
+    throw AdapterReadError.from(input, cause);
   }
 }
 
@@ -345,7 +352,7 @@ function readTiptapDocument(
     if (cache) Object.freeze(result);
     return result;
   } catch (cause) {
-    throw new AdapterReadError(doc.toJSON(), cause);
+    throw AdapterReadError.from(doc.toJSON(), cause);
   }
 }
 

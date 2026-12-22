@@ -3,6 +3,7 @@ import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
+import { documentProtocol } from "~/documents/protocol";
 import { createPostgresFixture } from "~/testing/postgres";
 import { type BlockTransaction, saveBlocks } from "../shared/block-transaction";
 import type { TRPCContext } from "../trpc";
@@ -183,7 +184,10 @@ const save = (documentId: string, transactions: BlockTransaction[]) =>
 
 /** Returns the document of a journal entry with the given blocks. */
 async function journalFixture(transactions: BlockTransaction[]) {
-  const { documentId } = await caller.journal.open({ date });
+  const { documentId } = await caller.journal.open({
+    date,
+    protocol: documentProtocol,
+  });
   await save(documentId, transactions);
   return documentId;
 }

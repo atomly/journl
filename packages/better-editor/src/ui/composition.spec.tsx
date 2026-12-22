@@ -11,7 +11,7 @@ import { EditorRoot, useEditorSelector } from "./editor-root";
 import { EditorToolbar } from "./editor-toolbar";
 import { BoldButton } from "./mark-button";
 import { useSlashMenu } from "./slash-menu";
-import { useBetterEditor } from "./use-better-editor";
+import { useEditor } from "./use-editor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -19,7 +19,7 @@ test("composed content and toolbar share one engine across live presentation cha
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   let selectorRenders = 0;
   function Selection() {
     useEditorSelector((editor) => editor.isEditable);
@@ -27,7 +27,7 @@ test("composed content and toolbar share one engine across live presentation cha
     return null;
   }
   function View({ mode }: { mode: "inline" | "sticky" }) {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -70,7 +70,7 @@ test("slash keyboard and custom view use the same ordered results, skipping disa
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   let menu: ReturnType<typeof useSlashMenu> | undefined;
   const items: SlashMenuItem[] = [
     {
@@ -90,7 +90,7 @@ test("slash keyboard and custom view use the same ordered results, skipping disa
     return null;
   }
   function View() {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -132,7 +132,7 @@ test("late slash results cannot replace the current query", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   let menu: ReturnType<typeof useSlashMenu> | undefined;
   const requests = new Map<
     string,
@@ -147,7 +147,7 @@ test("late slash results cannot replace the current query", async () => {
     return null;
   }
   function View() {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -189,9 +189,9 @@ test("minimal content does not capture slash keys without a mounted command menu
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   function View() {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       initialBlocks: [{ id: "p", type: "paragraph" }],
     });
@@ -234,9 +234,9 @@ test("Alt+F10 focuses an already visible toolbar", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   function View() {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       editable: true,
       initialBlocks: [{ id: "p", type: "paragraph" }],
@@ -280,11 +280,11 @@ test("toolbar callback updates preserve owned popup focus and use the latest han
   const popup = document.createElement("button");
   document.body.append(container, popup);
   const root = createRoot(container);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   const keys: number[] = [];
   const changes: number[] = [];
   function View({ revision }: { revision: number }) {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       initialBlocks: [{ content: "Selected", id: "p", type: "paragraph" }],
     });

@@ -66,8 +66,7 @@ export function PageEditor({ page }: { page: Page }) {
             writer={live.writer}
             showToolbar
             editable={live.status === "ready"}
-            shared={live.doc}
-            initialBlocks={undefined}
+            document={live.doc}
             onReady={(instance) => {
               editor.current = instance;
             }}

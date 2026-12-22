@@ -1,9 +1,14 @@
 "use client";
 import { toast } from "@acme/ui/toast";
 import { cn } from "cn";
-import { type ComponentProps, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DocumentEditorServices } from "./document-editor-services";
-import { DocumentEditor } from "./document-editor-view";
+import {
+  DocumentEditor,
+  type DocumentEditorProps,
+  DocumentPreview,
+  type DocumentPreviewProps,
+} from "./document-editor-view";
 import "./document-editor.css";
 import type { Editor } from "@tiptap/core";
 import type {
@@ -14,10 +19,11 @@ import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context
 import { useReferenceClient } from "~/components/references/use-reference-client";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { DocumentWritingStatus } from "./document-writing-status";
+import { ReferenceClientContext } from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
 export function ConnectedDocumentEditor(
-  props: Omit<ComponentProps<typeof DocumentEditor>, "references"> & {
+  props: DocumentEditorProps & {
     agentEditorId?: JournlAgentContext["activeEditors"][number];
     /** Lets the assistant save whole-document edits on the server. */
     writer?: DocumentWriter;
@@ -25,15 +31,79 @@ export function ConnectedDocumentEditor(
 ) {
   const references = useReferenceClient();
   const { registerEditor } = useJournlAgent();
-  const [instance, setInstance] = useState<Editor>();
+  const [mounted, setMounted] = useState<{
+    document: DocumentEditorProps["document"];
+    editor: Editor;
+  }>();
+  const instance =
+    mounted?.document === props.document ? mounted.editor : undefined;
   const [session, setSession] = useState<DocumentEditSession>();
   useEffect(() => {
     if (!instance || !props.agentEditorId) return;
     const binding = registerEditor(props.agentEditorId, instance, props.writer);
     setSession(binding.session);
-    return binding.dispose;
+    return () => {
+      binding.dispose();
+      setSession(undefined);
+    };
   }, [instance, props.agentEditorId, props.writer, registerEditor]);
-  const services = useMemo<DocumentEditorServices>(
+  const services = useDocumentServices(props.services);
+  return (
+    <ReferenceClientContext.Provider value={references ?? null}>
+      <DocumentEditor
+        {...props}
+        className={cn("journl-document-editor", props.className)}
+        afterContent={
+          instance && session ? (
+            <DocumentWritingStatus session={session} />
+          ) : undefined
+        }
+        services={services}
+        onReady={(editor) => {
+          setMounted({ document: props.document, editor });
+          revealLinkedBlock(editor);
+          props.onReady?.(editor);
+        }}
+      />
+      {/* App-owned affordance driven by the editor's exposed selection state. */}
+      {instance ? <SelectionQuoteAction editor={instance} /> : null}
+    </ReferenceClientContext.Provider>
+  );
+}
+
+export function ConnectedDocumentPreview(props: DocumentPreviewProps) {
+  const references = useReferenceClient();
+  const services = useDocumentServices(props.services);
+  return (
+    <ReferenceClientContext.Provider value={references ?? null}>
+      <DocumentPreview
+        {...props}
+        className={cn("journl-document-editor", props.className)}
+        services={services}
+        onReady={(editor) => {
+          revealLinkedBlock(editor);
+          props.onReady?.(editor);
+        }}
+      />
+    </ReferenceClientContext.Provider>
+  );
+}
+
+function revealLinkedBlock(editor: Editor) {
+  const targetId = new URLSearchParams(window.location.hash.slice(1)).get(
+    "block",
+  );
+  if (targetId) {
+    const target = Array.from(
+      editor.view.dom.querySelectorAll<HTMLElement>("[data-block-id]"),
+    ).find((item) => item.dataset.blockId === targetId);
+    target?.scrollIntoView({ block: "center" });
+    target?.classList.add("reference-target-highlight");
+  }
+}
+
+function useDocumentServices(services?: DocumentEditorServices) {
+  return useMemo<DocumentEditorServices>(
     () => ({
       getBlockUrl: (id) => {
         const url = new URL(window.location.href);
@@ -50,37 +120,8 @@ export function ConnectedDocumentEditor(
       openLink: (href) => {
         window.open(href, "_blank", "noopener,noreferrer");
       },
-      ...props.services,
+      ...services,
     }),
-    [props.services],
-  );
-  return (
-    <>
-      <DocumentEditor
-        {...props}
-        className={cn("journl-document-editor", props.className)}
-        references={references ?? undefined}
-        afterContent={
-          session ? <DocumentWritingStatus session={session} /> : undefined
-        }
-        services={services}
-        onReady={(editor) => {
-          setInstance(editor);
-          const targetId = new URLSearchParams(
-            window.location.hash.slice(1),
-          ).get("block");
-          if (targetId) {
-            const target = Array.from(
-              editor.view.dom.querySelectorAll<HTMLElement>("[data-block-id]"),
-            ).find((item) => item.dataset.blockId === targetId);
-            target?.scrollIntoView({ block: "center" });
-            target?.classList.add("reference-target-highlight");
-          }
-          props.onReady?.(editor);
-        }}
-      />
-      {/* App-owned affordance driven by the editor's exposed selection state. */}
-      {instance ? <SelectionQuoteAction editor={instance} /> : null}
-    </>
+    [services],
   );
 }

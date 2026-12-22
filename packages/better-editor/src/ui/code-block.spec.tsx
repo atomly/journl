@@ -7,7 +7,7 @@ import { documentExtensions } from "../engine/schema";
 import { testDocument } from "../testing/contract";
 import { createCodeBlockPresentation } from "./code-block";
 import { EditorContent } from "./editor-content";
-import { useBetterEditor } from "./use-better-editor";
+import { useEditor } from "./use-editor";
 
 const menu = vi.hoisted(() => ({
   current: undefined as
@@ -39,9 +39,9 @@ test("code language follows live readonly state and retained actions merge curre
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  let controller: ReturnType<typeof useBetterEditor> | undefined;
+  let controller: ReturnType<typeof useEditor> | undefined;
   function View() {
-    controller = useBetterEditor({
+    controller = useEditor({
       definition: testDocument,
       extensions,
       initialBlocks: [
@@ -77,7 +77,7 @@ test("code language follows live readonly state and retained actions merge curre
         }),
       ),
     );
-    expect(controller?.cause).toBeUndefined();
+    expect(controller?.error).toBeUndefined();
     expect(editor.isEditable).toBe(true);
     await act(async () => change("javascript"));
     expect(editor.state.doc.nodeAt(1)?.attrs.props).toMatchObject({

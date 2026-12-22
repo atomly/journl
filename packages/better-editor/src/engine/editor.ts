@@ -1,4 +1,9 @@
-import { type AnyExtension, Editor, getSchema } from "@tiptap/core";
+import {
+  type AnyExtension,
+  Editor,
+  type EditorEvents,
+  getSchema,
+} from "@tiptap/core";
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
@@ -12,6 +17,7 @@ import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
+import type { CollaborativeDocument } from "./collaboration";
 import { editingExtension } from "./commands";
 import { compileExtensions, firstBlock } from "./compile";
 import { createEditorId } from "./id";
@@ -34,7 +40,6 @@ export type DocumentEditorOptions = {
   extensions: readonly AnyExtension[];
   attributes?: Record<string, string>;
   onError?: (error: unknown) => void;
-  onCommitError?: (error: unknown) => void;
   editable?: boolean;
   slashItems?: readonly SlashMenuItem[];
   openLink?: (href: string) => void;
@@ -105,54 +110,72 @@ export function retryEditorCommit(editor: Editor): boolean {
   return !editor.isDestroyed && (commitRetries.get(editor)?.() ?? false);
 }
 
-/** Creates the Tiptap engine. The caller owns its presentation and destruction. */
+type CommitCallbacks = {
+  onCommitError?: (error: unknown) => void;
+  /** The draft matches the delivered baseline, including after undo. */
+  onCommitSettled?(): void;
+};
+
 export type DefinedEditorOptions<D extends DocumentDefinition> =
-  DocumentEditorOptions & {
-    definition: D;
-    initialBlocks: readonly BlockOf<NoInfer<D>>[];
-    onCommit?: EditorCommit<D>;
-  };
+  DocumentEditorOptions &
+    CommitCallbacks & {
+      definition: D;
+      initialBlocks: readonly BlockOf<NoInfer<D>>[];
+      onCommit?: EditorCommit<D>;
+    };
 export function createDocumentEditor<const D extends DocumentDefinition>(
   options: DefinedEditorOptions<D>,
 ): Editor;
-export function createDocumentEditor(options: MountOptions): Editor {
-  return mountDocumentEditor(options);
+export function createDocumentEditor(options: DraftOptions): Editor {
+  return mountEditor(options, options.definition, {
+    blocks: options.initialBlocks,
+    commits: createCommitQueue(options),
+  });
 }
 
-export type MountOptions = DocumentEditorOptions & {
-  definition: DocumentDefinition;
-  initialBlocks: readonly unknown[] | undefined;
-  onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
-};
-export function mountDocumentEditor({
+/** Attach one editor to a session. Destroying the view leaves the document open. */
+export function createCollaborativeEditor<const D extends DocumentDefinition>(
+  options: DocumentEditorOptions & { document: CollaborativeDocument<D> },
+): Editor {
+  return mountEditor(options, options.document.definition, {
+    extension: options.document.extension,
+  });
+}
+
+type DraftOptions = DocumentEditorOptions &
+  CommitCallbacks & {
+    definition: DocumentDefinition;
+    initialBlocks: readonly unknown[];
+    onCommit?(blocks: DocumentBlock[], operations: DocumentOperation[]): void;
+  };
+/** Only standalone drafts need a baseline and a retry queue. */
+function createCommitQueue({
   definition,
-  element,
   initialBlocks,
   onCommit,
-  extensions,
-  attributes = {},
+  onCommitSettled,
   onError,
   onCommitError,
-  editable = true,
-  openLink,
-  slashItems = [],
-}: MountOptions) {
-  const blocks = initialBlocks?.length
-    ? initialBlocks
-    : [firstBlock(definition, createEditorId())];
+}: DraftOptions) {
   let previous: readonly DocumentBlock[];
   try {
-    previous = (initialBlocks ?? []).map((value) =>
-      readBlock(definition, value),
-    );
+    previous = initialBlocks.map((value) => readBlock(definition, value));
   } catch (cause) {
-    throw new AdapterReadError(initialBlocks, cause);
+    throw AdapterReadError.from(initialBlocks, cause);
   }
   const readDocument = createDocumentReader(definition);
   let pending: readonly DocumentBlock[] | undefined;
   let delivering = false;
+  // Read failures are terminal. Commands can still dispatch on a read-only view.
+  let stopped = false;
+  function stop(editor: Editor, error: unknown) {
+    stopped = true;
+    pending = undefined;
+    editor.setEditable(false, false);
+    onError?.(error);
+  }
   const deliver = (updated: Editor): boolean => {
-    if (delivering) return false;
+    if (stopped || delivering) return false;
     delivering = true;
     try {
       while (pending) {
@@ -162,8 +185,7 @@ export function mountDocumentEditor({
         try {
           operations = diffDocumentSnapshots(previous, next, definition);
         } catch (error) {
-          updated.setEditable(false, false);
-          onError?.(error);
+          stop(updated, error);
           return false;
         }
         if (operations.length) {
@@ -179,11 +201,56 @@ export function mountDocumentEditor({
         }
         previous = next;
       }
+      onCommitSettled?.();
       return true;
     } finally {
       delivering = false;
     }
   };
+  return {
+    deliver,
+    onUpdate: ({
+      editor: updated,
+      transaction,
+      appendedTransactions,
+    }: EditorEvents["update"]) => {
+      if (stopped) return;
+      // Tiptap also emits update for option-only changes such as setEditable.
+      // Those notifications must not normalize content into a persistence edit.
+      if (
+        !transaction.docChanged &&
+        !appendedTransactions.some((item) => item.docChanged)
+      )
+        return;
+      try {
+        pending = readDocument(updated.state.doc);
+      } catch (error) {
+        stop(updated, error);
+        return;
+      }
+      deliver(updated);
+    },
+  };
+}
+
+function mountEditor(
+  options: DocumentEditorOptions,
+  definition: DocumentDefinition,
+  source:
+    | {
+        blocks: readonly unknown[];
+        commits: ReturnType<typeof createCommitQueue>;
+      }
+    | { extension: AnyExtension },
+) {
+  const {
+    element,
+    extensions,
+    attributes = {},
+    editable = true,
+    openLink,
+    slashItems = [],
+  } = options;
   // A presentation extension can decorate a selected node, but must not add
   // content that the shared and headless readers would reject.
   const base = compileExtensions(definition);
@@ -201,13 +268,20 @@ export function mountDocumentEditor({
     selected.set(extension.name, extension);
   }
   const schemaExtensions = [...selected.values()];
-  const collaborative = schemaExtensions.some(
-    ({ name }) => name === "collaboration",
-  );
+  const collaborative = "extension" in source;
+  const commits = collaborative ? undefined : source.commits;
+  if (collaborative) schemaExtensions.push(source.extension);
   const editor = new Editor({
     ...(collaborative
       ? {}
-      : { content: encodeBlocks(blocks, schema).toJSON() }),
+      : {
+          content: encodeBlocks(
+            source.blocks.length
+              ? source.blocks
+              : [firstBlock(definition, createEditorId())],
+            schema,
+          ).toJSON(),
+        }),
     editable,
     editorProps: {
       attributes,
@@ -266,25 +340,19 @@ export function mountDocumentEditor({
       nativeBlockDragExtension,
       listNumberingExtension,
     ],
-    onBeforeCreate: ({ editor }) => checkMountedSchema(schema, editor.schema),
-    onUpdate: ({ editor: updated, transaction, appendedTransactions }) => {
-      if (collaborative) return;
-      // Tiptap also emits update for option-only changes such as setEditable.
-      // Those notifications must not normalize content into a persistence edit.
-      if (
-        !transaction.docChanged &&
-        !appendedTransactions.some((item) => item.docChanged)
-      )
-        return;
-      try {
-        pending = readDocument(updated.state.doc);
-      } catch (error) {
-        updated.setEditable(false, false);
-        onError?.(error);
-        return;
-      }
-      deliver(updated);
+    onBeforeCreate: ({ editor }) => {
+      // Check the flattened list so bundles cannot add a second write path.
+      const bindings = editor.extensionManager.extensions.filter(
+        (item) => item.name === "collaboration",
+      );
+      const expectedBinding = collaborative ? source.extension : undefined;
+      if (bindings.length > 1 || bindings[0] !== expectedBinding)
+        throw new TypeError(
+          "Collaboration requires a session document. Remove collaboration from extensions.",
+        );
+      checkMountedSchema(schema, editor.schema);
     },
+    ...(commits && { onUpdate: commits.onUpdate }),
   });
   // Atom-only documents have no text caret. Initialize an empty native gap
   // selection before user input rather than implicitly selecting an atom.
@@ -295,12 +363,13 @@ export function mountDocumentEditor({
     const gap = gapCursorAtEnd(editor.state.doc);
     if (gap) editor.view.dispatch(editor.state.tr.setSelection(gap));
   }
-  commitRetries.set(editor, () => deliver(editor));
-  editor.on("destroy", () => commitRetries.delete(editor));
-  if (slashItems)
-    setSlashItems(editor, {
-      enabled: slashItems.length > 0,
-      items: slashItems,
-    });
+  if (commits) {
+    commitRetries.set(editor, () => commits.deliver(editor));
+    editor.on("destroy", () => commitRetries.delete(editor));
+  }
+  setSlashItems(editor, {
+    enabled: slashItems.length > 0,
+    items: slashItems,
+  });
   return editor;
 }

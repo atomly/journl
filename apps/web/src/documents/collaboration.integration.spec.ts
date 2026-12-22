@@ -460,7 +460,10 @@ test("clearing a document leaves one empty paragraph to type in", async () => {
 });
 
 test("an agent without changes saves nothing", async () => {
-  const { documentId } = await caller.journal.open({ date });
+  const { documentId } = await caller.journal.open({
+    date,
+    protocol: documentProtocol,
+  });
   const agent = await openServerDraft(contextFor(owner), documentId);
   expect(await agent.commit(randomUUID(), [])).toEqual({
     changed: false,
@@ -510,10 +513,20 @@ test("a tab with an outdated editor is asked to reload", async () => {
   ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 });
 
+test("a stale Journal tab must reload before opening an empty date", async () => {
+  // @ts-expect-error Simulate a tab opened before Journal sent its protocol.
+  await expect(caller.journal.open({ date })).rejects.toMatchObject({
+    code: "PRECONDITION_FAILED",
+  });
+  await expect(
+    caller.journal.open({ date, protocol: documentProtocol - 1 }),
+  ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+});
+
 test("two tabs write the first lines of an empty date into one entry", async () => {
   const [one, two] = await Promise.all([
-    caller.journal.open({ date }),
-    caller.journal.open({ date }),
+    caller.journal.open({ date, protocol: documentProtocol }),
+    caller.journal.open({ date, protocol: documentProtocol }),
   ]);
   expect(one).toEqual(two);
   expect(one.persisted).toBe(false);
@@ -537,7 +550,9 @@ test("two tabs write the first lines of an empty date into one entry", async () 
     expect(entry.blocks).toContainEqual(
       expect.objectContaining({ content: [expect.objectContaining({ text })] }),
     );
-  expect(await caller.journal.open({ date })).toMatchObject({
+  expect(
+    await caller.journal.open({ date, protocol: documentProtocol }),
+  ).toMatchObject({
     documentId: one.documentId,
     persisted: true,
     revision: 2,
@@ -545,7 +560,10 @@ test("two tabs write the first lines of an empty date into one entry", async () 
 });
 
 test("a tab that still shows a converted journal entry keeps writing to the page", async () => {
-  const opened = await caller.journal.open({ date });
+  const opened = await caller.journal.open({
+    date,
+    protocol: documentProtocol,
+  });
   const block = randomUUID();
   await commitFrom(opened, [
     {
@@ -555,7 +573,7 @@ test("a tab that still shows a converted journal entry keeps writing to the page
       type: "insert",
     },
   ]);
-  const tab = await caller.journal.open({ date });
+  const tab = await caller.journal.open({ date, protocol: documentProtocol });
   const { page } = await caller.journal.convertToPage({
     date,
     documentId: opened.documentId,
@@ -566,7 +584,7 @@ test("a tab that still shows a converted journal entry keeps writing to the page
     content: [{ text: "Typed after the move" }],
     id: block,
   });
-  const next = await caller.journal.open({ date });
+  const next = await caller.journal.open({ date, protocol: documentProtocol });
   expect(next.documentId).not.toBe(opened.documentId);
   expect(next.persisted).toBe(true);
 });
@@ -683,7 +701,10 @@ test("one stream carries edits, renames and moves, starting with the current sta
 });
 
 test("converting a journal entry tells the tabs that show it", async () => {
-  const opened = await caller.journal.open({ date });
+  const opened = await caller.journal.open({
+    date,
+    protocol: documentProtocol,
+  });
   await commitFrom(opened, [
     {
       afterId: null,

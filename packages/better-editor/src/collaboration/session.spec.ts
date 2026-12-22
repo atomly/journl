@@ -2,7 +2,7 @@
 
 import { expect, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
-import { createDocumentEditor } from "../engine/editor";
+import { createCollaborativeEditor } from "../engine/editor";
 import { parseBlock, testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
 import { mergeWrite } from "./merge-write";
@@ -41,11 +41,10 @@ test("independent consumers converge after concurrent writes and a missed notifi
   const a = open();
   const b = open();
   const mount = (session: typeof a) =>
-    createDocumentEditor({
-      definition: testDocument,
+    createCollaborativeEditor({
+      document: session.document,
       element: document.createElement("div"),
-      extensions: [session.document.extension],
-      initialBlocks: [],
+      extensions: [],
     });
   await Promise.all([a.flush(), b.flush()]);
   const first = mount(a);
@@ -132,11 +131,10 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
     },
   });
   await session.flush();
-  const editor = createDocumentEditor({
-    definition: testDocument,
+  const editor = createCollaborativeEditor({
+    document: session.document,
     element: document.createElement("div"),
-    extensions: [session.document.extension],
-    initialBlocks: [],
+    extensions: [],
   });
   try {
     editor.commands.insertContentAt(2, "A");
@@ -188,11 +186,10 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
     },
   });
   await session.flush();
-  const editor = createDocumentEditor({
-    definition: testDocument,
+  const editor = createCollaborativeEditor({
+    document: session.document,
     element: document.createElement("div"),
-    extensions: [session.document.extension],
-    initialBlocks: [],
+    extensions: [],
   });
   vi.useFakeTimers();
   try {
@@ -476,11 +473,10 @@ test("steady typing in a block someone removed keeps saving past the server's re
     subscribe: () => () => {},
   });
   await session.flush();
-  const editor = createDocumentEditor({
-    definition: testDocument,
+  const editor = createCollaborativeEditor({
+    document: session.document,
     element: document.createElement("div"),
-    extensions: [session.document.extension],
-    initialBlocks: [],
+    extensions: [],
   });
   try {
     let end = 0;

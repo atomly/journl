@@ -21,7 +21,9 @@ sources:
   - 'atomly/journl:packages/better-editor/src/ui/command-button.tsx'
   - 'atomly/journl:packages/better-editor/src/ui/slash-menu.tsx'
   - 'atomly/journl:packages/better-editor/src/serialization/*.ts'
-  - 'atomly/journl:packages/better-editor/src/ui/use-better-editor.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/use-editor.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/use-collaborative-editor.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/use-editor-engine.ts'
   - 'atomly/journl:packages/better-editor/src/ui/views.tsx'
   - 'atomly/journl:packages/better-editor/src/collaboration/*.ts'
 ---
@@ -128,7 +130,10 @@ export function open(element: HTMLElement, input: unknown) {
 4. Call `draft.destroy()` when you remove the view.
 5. Pass the saved array to `open` to resume editing.
 
-For React, [use the hook](references/getting-started.md#mount-the-editor-and-save-one-version-at-a-time) to manage the editor lifetime.
+For a local React draft, use [`useEditor`](references/getting-started.md#mount-the-editor-and-save-one-version-at-a-time).
+For a shared document, use [`useCollaborativeEditor`](references/transport.md#attach-a-react-view).
+Call each hook in its own component. If a preview becomes a shared editor,
+switch components so React can release the preview.
 Mount a single editor for each view.
 
 ## Choose the modules
@@ -141,7 +146,7 @@ All paths below start with `@acme/better-editor/`.
 | Validation and batch changes | [Operations](references/operations.md) uses `spec/reader` and `spec/tree`. |
 | HTML, Markdown and Tiptap conversion | [Formats](references/operations.md#choose-a-format) uses `serialization/*`. |
 | A browser with its own UI | [DOM mount](references/editing.md#mount-a-standalone-editor) uses `engine/editor`. |
-| React layout and custom nodes | [React views](references/editing.md#render-a-custom-atom-in-react) uses `ui/use-better-editor` and `ui/views`. |
+| React layout and custom nodes | [React views](references/editing.md#render-a-custom-atom-in-react) uses `ui/use-editor` and `ui/views`. |
 | App services | [Directory lookup](references/editing.md#connect-a-host-service-to-a-custom-node) connects a search API to a custom inline node. |
 | Buttons, menus and keyboard actions | [Controls](references/controls.md) uses `engine/commands` and `ui/*`. |
 | Shared editing and server writes | [Collaboration](references/collaboration.md) uses `engine/collaboration` and `collaboration/*`. |

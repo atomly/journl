@@ -33,6 +33,17 @@ describe("the problem shown in the header", () => {
     expect(saveProblem([offline], true)?.write).toBe(offline);
   });
 
+  test("a view problem never hides a save failure or counts as an unsaved edit", () => {
+    const unavailable = write({ id: "view:2", status: "unavailable" });
+    const conflict = write({ busy: true, status: "conflict" });
+    expect(saveProblem([unavailable], true)).toEqual({
+      kind: "unavailable",
+      unsaved: false,
+      write: unavailable,
+    });
+    expect(saveProblem([unavailable, conflict], true)?.write).toBe(conflict);
+  });
+
   test("is about unsaved edits before anything else of its kind", () => {
     const viewed = write({ id: "a", status: "conflict" });
     const seen = write({

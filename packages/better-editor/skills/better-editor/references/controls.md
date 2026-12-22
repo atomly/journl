@@ -106,7 +106,7 @@ and grammar in the browser module.
 
 1. Use `richNote` in the reader, the editor and the server.
 2. Derive the block type from `typeof richNote`.
-3. Pass `extensions` to `useBetterEditor` at mount.
+3. Pass `extensions` to `useEditor` or `useCollaborativeEditor` at mount.
 4. Supply `languages` to the host's language picker.
 5. Open a checklist with `props: { checked: false }`. Click the checkbox and save.
 

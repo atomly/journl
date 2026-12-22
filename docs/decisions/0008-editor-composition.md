@@ -72,7 +72,7 @@ either problem can discard the state required to recover.
 
 ## Evidence
 
-- [Hook lifecycle tests](../../packages/better-editor/src/ui/use-better-editor.spec.tsx) distinguish reconfiguration from reset.
+- [Hook lifecycle tests](../../packages/better-editor/src/ui/use-editor.spec.tsx) distinguish reconfiguration from reset.
 - [Optional feature tests](../../packages/better-editor/src/engine/features.spec.ts) exercise editor configurations.
 - [#410](https://github.com/atomly/journl/pull/410) packaged the React editor.
 - [#431](https://github.com/atomly/journl/pull/431) established the composition boundary.

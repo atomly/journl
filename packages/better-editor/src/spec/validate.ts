@@ -1,5 +1,8 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
+/** A validator broke the synchronous Standard Schema contract. */
+export class ValidatorError extends TypeError {}
+
 /** Preserve the unmodified input and validation issues for recovery. */
 export class ContentError extends Error {
   constructor(
@@ -63,7 +66,7 @@ function checkJson(value: unknown, ancestors = new Set<object>()): void {
  * the transaction and produce values that survive a JSON round trip.
  *
  * @throws {ContentError} If the schema rejects input or its output loses data.
- * @throws {TypeError} If the validator is asynchronous.
+ * @throws {ValidatorError} If the validator throws or returns a promise.
  * @example
  * const props = z.strictObject({ tone: z.string().default("note") });
  * validateProps(props, {}, "callout"); // { tone: "note" }
@@ -73,10 +76,16 @@ export function validateProps<T>(
   input: unknown,
   location = "props",
 ): T {
-  const result = schema["~standard"].validate(structuredClone(input));
+  const value = structuredClone(input);
+  let result: ReturnType<(typeof schema)["~standard"]["validate"]>;
+  try {
+    result = schema["~standard"].validate(value);
+  } catch (cause) {
+    throw new ValidatorError(`Validator failed at ${location}`, { cause });
+  }
   if ("then" in result) {
     void result.catch(() => undefined);
-    throw new TypeError("Editor validation must be synchronous");
+    throw new ValidatorError("Editor validation must be synchronous");
   }
   if (result.issues)
     throw new ContentError(location, structuredClone(input), result.issues);

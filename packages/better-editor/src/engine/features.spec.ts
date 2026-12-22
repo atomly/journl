@@ -8,12 +8,16 @@ import { AdapterReadError, decodeBlocks } from "../serialization/tiptap";
 import { compose } from "../spec/compose";
 import { custom, testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import { tablePresentationExtensions } from "../ui/table-presentation";
 import { createCollaborativeDocument } from "./collaboration";
 import { createCollaborativeEditor, createDocumentEditor } from "./editor";
 
 const table = {
-  content: { rows: [{ cells: ["One", "Two"] }], type: "tableContent" as const },
+  content: {
+    rows: [{ cells: tableCells("One", "Two") }],
+    type: "tableContent" as const,
+  },
   id: "table",
   type: "table" as const,
 };

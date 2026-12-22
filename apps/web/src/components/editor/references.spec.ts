@@ -185,20 +185,23 @@ test("a reference in a table cannot be promoted out of its cell", () => {
         rows: [
           {
             cells: [
-              [
-                {
-                  props: {
-                    blockId: "",
-                    documentId: "source",
-                    label: "Source",
-                    resolutionToken: "",
-                    targetKind: "document",
-                    url: "/pages/source",
-                    version: 1,
+              {
+                content: [
+                  {
+                    props: {
+                      blockId: "",
+                      documentId: "source",
+                      label: "Source",
+                      resolutionToken: "",
+                      targetKind: "document",
+                      url: "/pages/source",
+                      version: 1,
+                    },
+                    type: "contentReference",
                   },
-                  type: "contentReference",
-                },
-              ],
+                ],
+                type: "tableCell",
+              },
             ],
           },
         ],

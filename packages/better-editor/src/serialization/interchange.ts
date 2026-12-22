@@ -128,14 +128,10 @@ export function interchange(definition: DocumentDefinition) {
     const rows = content?.rows ?? [];
     const cells = rows.map((row) =>
       row.cells.map((cell) => {
-        if (typeof cell === "object" && !Array.isArray(cell)) {
-          const text = inline(cell.content, html);
-          return html
-            ? `<td colspan="${cell.props?.colspan ?? 1}" rowspan="${cell.props?.rowspan ?? 1}">${text}</td>`
-            : text;
-        }
-        const text = inline(cell, html);
-        return html ? `<td>${text}</td>` : text;
+        const text = inline(cell.content, html);
+        return html
+          ? `<td colspan="${cell.props?.colspan ?? 1}" rowspan="${cell.props?.rowspan ?? 1}">${text}</td>`
+          : text;
       }),
     );
     if (html)

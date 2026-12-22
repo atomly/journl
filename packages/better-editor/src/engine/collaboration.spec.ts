@@ -3,6 +3,7 @@
 import { AllSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { parseBlock, testDocument } from "../testing/contract";
+import { tableCells } from "../testing/table";
 import {
   createCollaborativeDocument,
   diffCollaborationSnapshots,
@@ -201,7 +202,10 @@ function tableWriter() {
     blocks: [
       parseBlock({
         content: {
-          rows: [{ cells: ["a", "b"] }, { cells: ["c", "d"] }],
+          rows: [
+            { cells: tableCells("a", "b") },
+            { cells: tableCells("c", "d") },
+          ],
           type: "tableContent",
         },
         id: "table",

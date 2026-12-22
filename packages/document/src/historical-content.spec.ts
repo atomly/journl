@@ -62,7 +62,7 @@ test("the full content inventory survives JSON storage with identities and refer
     "Synthetic referenced note",
     "example.invalid/reference",
     "Numbered child",
-    "Legacy array cell",
+    "First cell",
     "Merged heading",
     "Synthetic file caption",
   ])

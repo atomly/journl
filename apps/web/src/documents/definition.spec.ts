@@ -56,7 +56,7 @@ test("references use the strict stored props with a document-only embed", () => 
   ).toThrow();
 });
 
-test("the shared table schema preserves cell spans, widths and the row encoding", () => {
+test("the shared table schema preserves cell spans and widths", () => {
   const { nodes } = compileSchema(journlDocument);
   expect(nodes.table?.spec.attrs).toMatchObject({
     columnWidths: { default: null },
@@ -64,7 +64,6 @@ test("the shared table schema preserves cell spans, widths and the row encoding"
     headerCols: { default: null },
     headerRows: { default: null },
   });
-  expect(nodes.tableRow?.spec.attrs).toEqual({ legacy: { default: false } });
   expect(nodes.tableCell?.spec.attrs).toMatchObject({
     colspan: { default: 1 },
     colwidth: { default: null },

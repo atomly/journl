@@ -25,12 +25,7 @@ export const writerOutputSchema = z.strictObject({
 // Generate one canonical representation per structure. Nested blocks use the
 // existing insert.parentId operation, so the provider schema needs no recursion.
 // Stored documents, metadata, references, and the operation contract stay intact.
-const table = zTableContent.extend({
-  rows: z.array(z.strictObject({ cells: z.array(zTableCell) })),
-});
 const variants = zBlockData.options.map((variant) => {
-  if (variant.shape.type.value === "table")
-    return variant.extend({ content: table.optional() });
   if (variant.shape.type.value === "codeBlock")
     return variant.extend({ content: z.string().optional() });
   return variant;
@@ -49,7 +44,7 @@ const richCell = (value: z.infer<typeof newCell>) =>
   typeof value === "object" && !Array.isArray(value)
     ? value
     : { type: "tableCell" as const, content: value };
-const initialTable = table.omit({ rows: true }).extend({ row: newRow });
+const initialTable = zTableContent.omit({ rows: true }).extend({ row: newRow });
 const generatedBlock = z.discriminatedUnion("type", [
   first.extend({ id: z.string().min(1) }),
   ...rest.map((variant) => {

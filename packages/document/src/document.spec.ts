@@ -43,7 +43,15 @@ test("real row/edge shapes reconstruct linked order and nesting independent of i
   ).toEqual(result);
 });
 
-test("legacy omitted props/content are explicit compatible inputs, and null table widths normalize without losing cells", () => {
+test("unmigrated table rows fail without replacing the original document", () => {
+  const row = stored("table", null, {
+    content: { rows: [{ cells: ["old"] }], type: "tableContent" },
+    type: "table",
+  });
+  expect(() => documentBlocks([row], [])).toThrow(DocumentReadError);
+});
+
+test("paragraph fields may be omitted and null table widths normalize without losing cells", () => {
   expect(
     documentBlocks([stored("old", null, { type: "paragraph" })], [])?.[0],
   ).toMatchObject({ id: "old", type: "paragraph" });
@@ -51,7 +59,7 @@ test("legacy omitted props/content are explicit compatible inputs, and null tabl
     content: {
       columnWidths: [null, 140],
       rows: [
-        { cells: [["Legacy"]] },
+        { cells: [{ content: ["First"], type: "tableCell" }] },
         { cells: [{ content: "Modern", type: "tableCell" }] },
       ],
       type: "tableContent",
@@ -59,8 +67,14 @@ test("legacy omitted props/content are explicit compatible inputs, and null tabl
     id: "table",
     type: "table",
   });
-  // Both historical and modern rows remain readable.
-  expect(value).toBeDefined();
+  expect(value.content).toEqual({
+    columnWidths: [undefined, 140],
+    rows: [
+      { cells: [{ content: ["First"], type: "tableCell" }] },
+      { cells: [{ content: "Modern", type: "tableCell" }] },
+    ],
+    type: "tableContent",
+  });
 });
 
 describe("invalid storage is recoverable as a complete original snapshot, never a partial document", () => {
@@ -189,7 +203,10 @@ test("Markdown and HTML exports retain readable references, code, tables and nes
       type: "paragraph",
     }),
     parseBlock({
-      content: { rows: [{ cells: [["Cell"]] }], type: "tableContent" },
+      content: {
+        rows: [{ cells: [{ content: ["Cell"], type: "tableCell" }] }],
+        type: "tableContent",
+      },
       id: "table",
       type: "table",
     }),

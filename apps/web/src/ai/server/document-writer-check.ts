@@ -43,11 +43,7 @@ export function describeWriterDocument(blocks: DocumentBlock[]) {
         {
           columns:
             rows[0]?.cells.reduce(
-              (count, cell) =>
-                count +
-                (typeof cell === "object" && !Array.isArray(cell)
-                  ? (cell.props?.colspan ?? 1)
-                  : 1),
+              (count, cell) => count + (cell.props?.colspan ?? 1),
               0,
             ) ?? 0,
           dataRows: rows.length - headerRows,

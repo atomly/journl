@@ -78,7 +78,12 @@ export function turnInto(
       ? body.textContent
       : type === "table"
         ? {
-            rows: Array.from({ length: 3 }, () => ({ cells: ["", "", ""] })),
+            rows: Array.from({ length: 3 }, () => ({
+              cells: Array.from({ length: 3 }, () => ({
+                content: "",
+                type: "tableCell" as const,
+              })),
+            })),
             type: "tableContent",
           }
         : undefined;

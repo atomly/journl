@@ -4,6 +4,12 @@ import type { DocumentBlock } from "./schema";
 export const inventoryId = (n: number) =>
   `36900000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const inventoryDocumentId = inventoryId(999999);
+export function tableRow(...values: string[]) {
+  return {
+    cells: values.map((content) => ({ content, type: "tableCell" as const })),
+  };
+}
+
 const text = (value: string) => ({
   styles: {},
   text: value,
@@ -26,7 +32,7 @@ const externalReference = {
   url: "https://example.invalid/reference?q=inventory#section",
 } as const;
 
-/** Every installed default block, all styles, both table cell shapes, nesting and references. */
+/** Every installed default block, all styles, tables with spans and references, nesting and references. */
 export const parityBlocks: [DocumentBlock, ...DocumentBlock[]] = [
   {
     content: [
@@ -152,20 +158,28 @@ export const parityBlocks: [DocumentBlock, ...DocumentBlock[]] = [
       rows: [
         {
           cells: [
-            [text("Legacy array cell")],
-            [{ props: inventoryReference, type: "contentReference" }],
+            { content: [text("First cell")], type: "tableCell" },
+            {
+              content: [
+                { props: inventoryReference, type: "contentReference" },
+              ],
+              type: "tableCell",
+            },
           ],
         },
         {
           cells: [
-            [text("Second row")],
-            [
-              {
-                content: [text("Table link")],
-                href: "https://example.invalid/table",
-                type: "link",
-              },
-            ],
+            { content: [text("Second row")], type: "tableCell" },
+            {
+              content: [
+                {
+                  content: [text("Table link")],
+                  href: "https://example.invalid/table",
+                  type: "link",
+                },
+              ],
+              type: "tableCell",
+            },
           ],
         },
       ],

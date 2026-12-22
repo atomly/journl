@@ -4,6 +4,7 @@ import { createDocumentEditor } from "@acme/better-editor/engine/editor";
 import { encodeBlocks } from "@acme/better-editor/serialization/tiptap";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
+import { tableRow } from "@acme/document/fixtures";
 import { afterEach, expect, test, vi } from "vitest";
 import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
 
@@ -116,7 +117,10 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
       type: "bulletListItem" as const,
     },
     {
-      content: { rows: [{ cells: ["Retained cell"] }], type: "tableContent" },
+      content: {
+        rows: [tableRow("Retained cell")],
+        type: "tableContent",
+      },
       id: "table",
       type: "table",
     },
@@ -137,12 +141,15 @@ test("AI fade skips unchanged human writing and nested parent bodies, and honors
       for (const child of block.children ?? []) child.content = "AI child";
       if (block.type === "table")
         block.content = {
-          rows: [{ cells: ["Updated cell"] }],
+          rows: [tableRow("Updated cell")],
           type: "tableContent",
         };
     }
     changed.push({
-      content: { rows: [{ cells: ["New cell"] }], type: "tableContent" },
+      content: {
+        rows: [tableRow("New cell")],
+        type: "tableContent",
+      },
       id: "new-table",
       type: "table",
     });

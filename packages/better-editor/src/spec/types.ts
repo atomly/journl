@@ -50,19 +50,17 @@ export type TableOf<D extends DocumentDefinition> = {
   headerRows?: number;
   headerCols?: number;
   rows: {
-    cells:
-      | Rich<D>[]
-      | {
-          type: "tableCell";
-          content?: Rich<D>;
-          props?: {
-            colspan?: number;
-            rowspan?: number;
-            textAlignment?: "left" | "center" | "right" | "justify";
-            textColor?: string;
-            backgroundColor?: string;
-          };
-        }[];
+    cells: {
+      type: "tableCell";
+      content?: Rich<D>;
+      props?: {
+        colspan?: number;
+        rowspan?: number;
+        textAlignment?: "left" | "center" | "right" | "justify";
+        textColor?: string;
+        backgroundColor?: string;
+      };
+    }[];
   }[];
 };
 type BodyOf<D extends DocumentDefinition, N> = N extends NodeDefinition

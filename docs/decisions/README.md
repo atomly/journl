@@ -28,7 +28,7 @@ is superseded.
 | [0002 · Run background jobs from the web app](0002-app-workflows.md) | 2026-02-20 | Accepted |
 | [0003 · Check AI quota before generation and account for usage afterward](0003-usage-guards.md) | 2026-02-21 | Accepted |
 | [0004 · Derive backlinks and Explore from saved references](0004-reference-projections.md) | 2026-10-09 | Accepted |
-| [0005 · Keep stored content independent of the editor](0005-document-contract.md) | 2026-10-24 | Accepted |
+| [0005 · Keep stored content independent of the editor](0005-document-contract.md) | 2026-10-24 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
 | [0006 · Coalesce edits while a save is in flight](0006-save-queue.md) | 2026-10-24 | Superseded by [0014](0014-document-sessions.md) |
 | [0007 · Share Base UI primitives and compose screens in Journl](0007-shared-ui.md) | 2026-11-05 | Accepted |
 | [0008 · Let consumers assemble BetterEditor](0008-editor-composition.md) | 2026-11-05 | Superseded by [0018](0018-better-editor-definitions.md) |
@@ -41,7 +41,8 @@ is superseded.
 | [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
 | [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
-| [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Accepted |
+| [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
+| [0019 · Migrate tables to one cell format](0019-structured-table-cells.md) | 2026-12-21 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

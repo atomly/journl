@@ -2,6 +2,8 @@
 
 Accepted · 2026-10-24 · Retrospective
 
+[0019](0019-structured-table-cells.md) supersedes the table cell compatibility rule.
+
 ## Context
 
 The server reconstructed stored rows as BlockNote types and relied on its

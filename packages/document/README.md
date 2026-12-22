@@ -12,6 +12,9 @@ that, the [document writer](../../apps/web/src/documents/collaboration.ts)
 updates the rows and shared state in one transaction. See
 [ADR 0014](../../docs/decisions/0014-document-sessions.md).
 
+Tables use `tableCell` objects for every cell, including unformatted text.
+For the storage and recovery requirements, see [ADR 0019](../../docs/decisions/0019-structured-table-cells.md).
+
 - `documentBlocks` reads structural DB rows and linked sibling edges. Missing
   paragraph props/content are accepted explicitly. Unknown payload keys/types,
   orphaned children, cycles, scope mismatches, and ambiguous ordering throw
@@ -22,8 +25,8 @@ updates the rows and shared state in one transaction. See
 - `applyDocumentOperations` edits a copy atomically; moving preserves IDs and
   duplication requires injected new IDs. The server checks access and merges
   the resulting update against the saved revision.
-- `zDocument` validates the versioned interchange envelope; legacy stored rows
-  remain readable without adding a version column or rewriting content.
+- `zDocument` validates the versioned interchange envelope. The database
+  stores block rows without a version column.
 - Markdown/HTML exports are explicitly lossy interchange: references become
   readable links, not live embeds. JSON remains the lossless representation.
   Clipboard handling belongs to the editor adapter.

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { InlineContent, TableContent } from "../spec/reader";
+import { tableCells } from "../testing/table";
 import { addedInline, mergeInline, mergeTable, mergeText } from "./merge-text";
 
 const text = (value: string, styles = {}) => ({
@@ -62,7 +63,7 @@ test("only the added letters are left of a removed block", () => {
 
 test("tables merge cell by cell, and follow rows that the other side added", () => {
   const table = (rows: string[][]): TableContent => ({
-    rows: rows.map((cells) => ({ cells })),
+    rows: rows.map((cells) => ({ cells: tableCells(...cells) })),
     type: "tableContent",
   });
   const base = table([
@@ -80,7 +81,7 @@ test("tables merge cell by cell, and follow rows that the other side added", () 
         ["a?", "b"],
         ["c", "d."],
       ]),
-    )?.rows.map((row) => row.cells),
+    )?.rows.map((row) => row.cells.map((cell) => cell.content)),
   ).toEqual([
     [[text("a!?")], "b"],
     ["c", "d."],
@@ -97,7 +98,7 @@ test("tables merge cell by cell, and follow rows that the other side added", () 
         ["a", "b"],
         ["c", "d!"],
       ]),
-    )?.rows.map((row) => row.cells),
+    )?.rows.map((row) => row.cells.map((cell) => cell.content)),
   ).toEqual([
     ["x", "y"],
     ["a", "b"],
@@ -120,15 +121,15 @@ test("different atom types never compare equal and equal occurrences stay separa
   expect(mergeInline([], [mention], [mention])).toEqual([mention, mention]);
 });
 
-test("typing and restyling a plain table row preserve both edits in either order", () => {
+test("typing and restyling an unstyled table row preserve both edits in either order", () => {
   const table = (
     cells: TableContent["rows"][number]["cells"],
   ): TableContent => ({
-    rows: [{ cells }, { cells: ["unchanged", "row"] }],
+    rows: [{ cells }, { cells: tableCells("unchanged", "row") }],
     type: "tableContent",
   });
-  const base = table(["one", "two"]);
-  const typed = table(["one!", "two"]);
+  const base = table(tableCells("one", "two"));
+  const typed = table(tableCells("one!", "two"));
   const props = { backgroundColor: "blue" };
   const styled = table([
     { content: "one", props, type: "tableCell" },
@@ -144,7 +145,7 @@ test("typing and restyling a plain table row preserve both edits in either order
   const neighbor = { content: "two", props, type: "tableCell" } as const;
   const partial = table([{ content: "one", type: "tableCell" }, neighbor]);
   expect(mergeTable(base, typed, partial)).toEqual(
-    table([{ content: [text("one!")], type: "tableCell" }, neighbor]),
+    table([{ content: "one!", type: "tableCell" }, neighbor]),
   );
 });
 

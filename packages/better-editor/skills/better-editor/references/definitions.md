@@ -16,7 +16,7 @@ Add each feature to the shared definition before exposing its controls.
 | Code and separators | `codeBlock` from `code-block`, `divider` from `divider` | Use plain text and a language for code. Omit the divider body. |
 | Attachments | `image`, `video`, `audio`, `file` from `media` | Use a permanent `url` and an optional `caption`. |
 | Text and links | `bold`, `italic`, `underline`, `strike`, `code`, `textColor`, `backgroundColor`, `link` from `formatting` | A text node can set `styles: { bold: true }`. A link has `href` and `content`. |
-| Tables | `table` from `table` | A `tableContent` body has rows of cells. Keep one cell format within each row. |
+| Tables | `table` from `table` | A `tableContent` body has rows of cells. Wrap each value in a cell, for example `{ type: "tableCell", content: "Name" }`. |
 
 Before removing a node, check stored documents, shared snapshots and older
 writers. Migrate incompatible content before readers stop accepting it.

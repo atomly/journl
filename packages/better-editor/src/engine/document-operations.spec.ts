@@ -11,6 +11,7 @@ import {
   parseBlock,
   testDocument,
 } from "../testing/contract";
+import { tableCells } from "../testing/table";
 import { applyAcceptedOperations } from "./commands";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
@@ -73,7 +74,10 @@ const table = (id: string, columnWidths?: (number | undefined)[]) =>
     content: {
       columnWidths,
       headerRows: 1,
-      rows: [{ cells: ["Name", "Status"] }, { cells: ["Alpha", "Ready"] }],
+      rows: [
+        { cells: tableCells("Name", "Status") },
+        { cells: tableCells("Alpha", "Ready") },
+      ],
       type: "tableContent",
     },
     id,
@@ -163,9 +167,9 @@ test("a table edit preserves an unrelated table with native resized cell widths"
           data: {
             content: {
               rows: [
-                { cells: ["Name", "Status"] },
-                { cells: ["Alpha", "Done"] },
-                { cells: ["Beta", "Planned"] },
+                { cells: tableCells("Name", "Status") },
+                { cells: tableCells("Alpha", "Done") },
+                { cells: tableCells("Beta", "Planned") },
               ],
               type: "tableContent",
             },
@@ -296,7 +300,10 @@ test("an absent optional schema is rejected before any edit is dispatched", () =
         {
           afterId: "b",
           block: parseBlock({
-            content: { rows: [{ cells: ["Cell"] }], type: "tableContent" },
+            content: {
+              rows: [{ cells: tableCells("Cell") }],
+              type: "tableContent",
+            },
             id: "table",
             type: "table",
           }),

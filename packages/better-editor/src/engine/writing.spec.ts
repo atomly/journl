@@ -14,6 +14,7 @@ import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
+import { tableCells } from "../testing/table";
 import { blockPresentationExtensions } from "../ui/block-presentation";
 import { editingExtension, selectedBlock } from "./commands";
 import { blockAt, identityExtension } from "./identity";
@@ -138,7 +139,10 @@ test("code tabs and table keys never split or nest their containing block", () =
   const { editor, key, text, blocks } = setup([
     parseBlock({ content: "", id: "code", type: "codeBlock" }),
     parseBlock({
-      content: { rows: [{ cells: ["First", "Second"] }], type: "tableContent" },
+      content: {
+        rows: [{ cells: tableCells("First", "Second") }],
+        type: "tableContent",
+      },
       id: "table",
       type: "table",
     }),
@@ -167,8 +171,14 @@ test("code tabs and table keys never split or nest their containing block", () =
         rows: [
           {
             cells: [
-              [{ styles: {}, text: "\nFirst", type: "text" }],
-              [{ styles: {}, text: "edited ", type: "text" }],
+              {
+                content: [{ styles: {}, text: "\nFirst", type: "text" }],
+                type: "tableCell",
+              },
+              {
+                content: [{ styles: {}, text: "edited ", type: "text" }],
+                type: "tableCell",
+              },
             ],
           },
         ],
@@ -702,7 +712,7 @@ test("divider shortcut leaves a writable paragraph and table cells keep literal 
   first.editor.destroy();
   const table = setup([
     parseBlock({
-      content: { rows: [{ cells: [""] }], type: "tableContent" },
+      content: { rows: [{ cells: tableCells("") }], type: "tableContent" },
       id: "table",
       type: "table",
     }),

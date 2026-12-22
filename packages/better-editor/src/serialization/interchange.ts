@@ -145,13 +145,24 @@ export function interchange(definition: DocumentDefinition) {
     rendered.splice(1, 0, `| ${Array(width).fill("---").join(" | ")} |`);
     return rendered.join("\n");
   }
-  function blockText(block: DocumentBlock, html: boolean): string {
-    const props = metadata(block);
+  function describe(block: DocumentBlock) {
     const node = nodeDefinition(definition, block.type, "block");
+    const type =
+      node.content === "text"
+        ? "codeBlock"
+        : node.content === "table"
+          ? "table"
+          : block.type;
+    return { block, node, props: metadata(block), type };
+  }
+  function blockText(
+    { block, node, props, type }: ReturnType<typeof describe>,
+    html: boolean,
+  ): string {
     const content = block.content;
     if (content && typeof content === "object" && !Array.isArray(content))
       return table(content, html);
-    switch (node.content === "text" ? "codeBlock" : block.type) {
+    switch (type) {
       case "table":
         return table(undefined, html);
       case "divider":
@@ -201,28 +212,28 @@ export function interchange(definition: DocumentDefinition) {
     let ordinal: number | null = null;
     return blocks
       .map((block, index) => {
-        const props = metadata(block);
+        const view = describe(block);
+        const { props, type } = view;
         ordinal =
-          block.type === "numberedListItem"
+          type === "numberedListItem"
             ? ordinal === null || props.restart
               ? (props.start ?? 1)
               : ordinal + 1
             : null;
-        let text = blockText(block, false);
-        if (block.type === "heading")
+        let text = blockText(view, false);
+        if (type === "heading")
           text = `${"#".repeat(props.level ?? 1)} ${text}`;
-        if (block.type === "quote")
+        if (type === "quote")
           text = text
             .split("\n")
             .map((line) => `> ${line}`)
             .join("\n");
         const marker =
-          block.type === "numberedListItem"
+          type === "numberedListItem"
             ? `${ordinal}. `
-            : block.type === "checkListItem"
+            : type === "checkListItem"
               ? `- [${props.checked ? "x" : " "}] `
-              : block.type === "bulletListItem" ||
-                  block.type === "toggleListItem"
+              : type === "bulletListItem" || type === "toggleListItem"
                 ? "- "
                 : "";
         const children = block.children?.length
@@ -233,8 +244,8 @@ export function interchange(definition: DocumentDefinition) {
             ? ""
             : options.compactLists &&
                 marker &&
-                blocks[index - 1]?.type === block.type &&
-                !(block.type === "numberedListItem" && props.restart)
+                blocks[index - 1]?.type === type &&
+                !(type === "numberedListItem" && props.restart)
               ? "\n"
               : "\n\n";
         return (
@@ -260,15 +271,14 @@ export function interchange(definition: DocumentDefinition) {
       list = undefined;
     };
     for (const block of blocks) {
-      const props = metadata(block);
-      const text = blockText(block, true);
+      const view = describe(block);
+      const { props, type } = view;
+      const text = blockText(view, true);
       const children = documentHtml(block.children ?? []);
       const listTag =
-        block.type === "numberedListItem"
+        type === "numberedListItem"
           ? "ol"
-          : ["bulletListItem", "checkListItem", "toggleListItem"].includes(
-                block.type,
-              )
+          : ["bulletListItem", "checkListItem", "toggleListItem"].includes(type)
             ? "ul"
             : undefined;
       if (listTag) {
@@ -276,31 +286,29 @@ export function interchange(definition: DocumentDefinition) {
           closeList();
           list = listTag;
           const start =
-            block.type === "numberedListItem" && props.start !== undefined
+            type === "numberedListItem" && props.start !== undefined
               ? ` start="${props.start}"`
               : "";
           result.push(`<${list}${start}>`);
         }
         const checkbox =
-          block.type === "checkListItem"
+          type === "checkListItem"
             ? `<input type="checkbox" disabled${props.checked ? " checked" : ""}> `
             : "";
         const value =
-          block.type === "numberedListItem" && props.restart
+          type === "numberedListItem" && props.restart
             ? ` value="${props.start ?? 1}"`
             : "";
         result.push(`<li${value}>${checkbox}${text}${children}</li>`);
       } else {
         closeList();
         const tag =
-          block.type === "heading"
+          type === "heading"
             ? `h${props.level ?? 1}`
-            : block.type === "quote"
+            : type === "quote"
               ? "blockquote"
               : "p";
-        const own = ["table", "divider", "codeBlock", "image"].includes(
-          block.type,
-        )
+        const own = ["table", "divider", "codeBlock", "image"].includes(type)
           ? text
           : `<${tag}>${text}</${tag}>`;
         result.push(own + children);

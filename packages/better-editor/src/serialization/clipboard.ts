@@ -7,17 +7,13 @@ import { decodeBlocks } from "./tiptap";
 /** Only the copied slice is serialized. Rich HTML stays untouched; plain text
  * keeps familiar list markers, nesting and link labels for ordinary inputs. */
 export function clipboardText(content: Fragment): string {
-  if (!content.firstChild) return "";
-  const definition = definitionOf(content.firstChild.type.schema);
+  const first = content.firstChild;
+  if (!first) return "";
+  const definition = definitionOf(first.type.schema);
   const markdown = interchange(definition).markdown;
-  if (
-    content.firstChild &&
-    content.content.every((node) => node.type.name === "betterEditorBlock")
-  )
+  if (content.content.every((node) => node.type.name === "betterEditorBlock"))
     return markdown(
-      decodeBlocks(
-        content.firstChild.type.schema.topNodeType.create(null, content),
-      ),
+      decodeBlocks(first.type.schema.topNodeType.create(null, content)),
       { compactLists: true },
     );
   const parts: string[] = [];
@@ -27,7 +23,7 @@ export function clipboardText(content: Fragment): string {
         node.type.schema.topNodeType.create(null, node),
       );
       parts.push(markdown(blocks, { compactLists: true }));
-    } else if (definition && node.isAtom && !node.isText && node.isInline) {
+    } else if (node.isAtom && !node.isText && node.isInline) {
       const fallback = nodeDefinition(
         definition,
         node.type.name,
@@ -44,5 +40,5 @@ export function clipboardText(content: Fragment): string {
     else parts.push(clipboardText(node.content));
   });
   // Inline fragments must not gain line breaks between individual marks.
-  return parts.join(content.firstChild?.isInline ? "" : "\n");
+  return parts.join(first.isInline ? "" : "\n");
 }

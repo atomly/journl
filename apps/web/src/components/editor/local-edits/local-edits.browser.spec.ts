@@ -56,12 +56,15 @@ async function allowSaves(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
 }
 
-/** Fail the test if the browser asks before leaving. */
-function refuseLeavePrompts(page: Page) {
+/**
+ * Record each time the browser asks before leaving. The leave goes ahead, so
+ * a prompt fails the check that follows instead of stalling the navigation.
+ */
+function recordLeavePrompts(page: Page) {
   const asked: string[] = [];
   page.on("dialog", (dialog) => {
     asked.push(dialog.type());
-    void dialog.dismiss();
+    void dialog.accept();
   });
   return asked;
 }
@@ -92,7 +95,7 @@ test("edits typed while saves fail survive a reload and save without asking", as
 }) => {
   const path = await createPage(page, "Kept across a reload");
   await typeUnsent(page, path, " Typed while saves fail.");
-  const asked = refuseLeavePrompts(page);
+  const asked = recordLeavePrompts(page);
 
   await page.reload();
   await expect(body(page)).toHaveText("Saved first. Typed while saves fail.");
@@ -157,8 +160,15 @@ test("signing out removes kept edits", async ({ page }, info) => {
     .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
     .click();
   // Signing out deletes them, so the browser asks first.
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+  const asked = page.waitForEvent("dialog");
+  // The click waits for a navigation that the dialog holds back.
+  const click = page
+    .getByRole("menuitem", { exact: true, name: "Sign Out" })
+    .click({ noWaitAfter: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.accept();
+  await click;
   await expect(page).toHaveURL("/");
   await expect.poll(() => keptRecords(page)).toBe(0);
 });
@@ -170,7 +180,7 @@ test("an expired session keeps the edits for when the same account signs in", as
 }, info) => {
   const path = await createPage(page, "Kept through expiry");
   await typeUnsent(page, path, " Typed before expiry.");
-  const asked = refuseLeavePrompts(page);
+  const asked = recordLeavePrompts(page);
   await context.clearCookies();
   await page.reload();
   await expect(page).toHaveURL(/\/auth\/sign-in/);

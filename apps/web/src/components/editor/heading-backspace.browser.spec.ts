@@ -23,7 +23,7 @@ test("Backspace at a heading start merges it into the paragraph above", async ({
   page,
 }, info) => {
   await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`,
+    `/journal/${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`,
   );
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -68,7 +68,7 @@ test("Backspace at a heading start consumes the empty block above it", async ({
   page,
 }, info) => {
   await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`,
+    `/journal/${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`,
   );
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -109,7 +109,7 @@ test("Backspace at a leading heading start keeps its text as a paragraph", async
   page,
 }, info) => {
   await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`,
+    `/journal/${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`,
   );
   const editor = page.getByRole("textbox", {
     exact: true,

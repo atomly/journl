@@ -33,10 +33,10 @@ test.describe("document editor", () => {
     );
     const editor = page.locator(editorSelector).first();
     await editor.fill(
-      `Page edit kept after a network failure ${info.project.name}-document`,
+      `Page edit kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`,
     );
     const title = page.getByPlaceholder("New page");
-    const unsavedTitle = `Title kept after a network failure ${info.project.name}-document`;
+    const unsavedTitle = `Title kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`;
     await title.fill(unsavedTitle);
     await expect(page.locator("[data-save-status]")).toContainText(
       /Offline|The title was not saved/,
@@ -86,7 +86,7 @@ test.describe("document editor", () => {
       route.abort(),
     );
     const editor = page.locator(editorSelector).first();
-    const writing = `Across account layouts ${info.project.name}-document`;
+    const writing = `Across account layouts ${info.project.name}-${info.repeatEachIndex}-document`;
     await editor.fill(writing);
     await expect(page.locator("[data-save-status]")).toContainText("Offline");
     const openAccountMenu = async () => {
@@ -164,7 +164,12 @@ test.describe("document editor", () => {
       const response = other.waitForResponse(
         (res) => res.url().includes("document.commit") && res.ok(),
       );
-      await winner.fill(`Newer writing from another tab ${stamp}`);
+      // The other tab writes at the start, away from the end where this tab
+      // types. Edits made at one spot by two tabs merge in either order.
+      await winner.press("ControlOrMeta+Home");
+      await other.keyboard.insertText(
+        `Newer writing from another tab ${stamp} `,
+      );
       await response;
       await expect(other.locator("[data-save-status]")).toContainText("Saved");
 
@@ -385,10 +390,12 @@ test.describe("document editor", () => {
       }
       await route.continue();
     });
-    await editor.fill(`First batch ${info.project.name}-document`);
+    await editor.fill(
+      `First batch ${info.project.name}-${info.repeatEachIndex}-document`,
+    );
     await saving;
-    const body = `Writing added while the first save is pending ${info.project.name}-document`;
-    const title = `Title queued during a save ${info.project.name}-document`;
+    const body = `Writing added while the first save is pending ${info.project.name}-${info.repeatEachIndex}-document`;
+    const title = `Title queued during a save ${info.project.name}-${info.repeatEachIndex}-document`;
     await editor.fill(body);
     await page.getByPlaceholder("New page").fill(title);
     if (info.project.name === "mobile-webkit")

@@ -6,8 +6,6 @@ import type { DocumentEditorServices } from "./document-editor-services";
 import {
   DocumentEditor,
   type DocumentEditorProps,
-  DocumentPreview,
-  type DocumentPreviewProps,
 } from "./document-editor-view";
 import "./document-editor.css";
 import type { Editor } from "@tiptap/core";
@@ -67,24 +65,6 @@ export function ConnectedDocumentEditor(
       />
       {/* App-owned affordance driven by the editor's exposed selection state. */}
       {instance ? <SelectionQuoteAction editor={instance} /> : null}
-    </ReferenceClientContext.Provider>
-  );
-}
-
-export function ConnectedDocumentPreview(props: DocumentPreviewProps) {
-  const references = useReferenceClient();
-  const services = useDocumentServices(props.services);
-  return (
-    <ReferenceClientContext.Provider value={references ?? null}>
-      <DocumentPreview
-        {...props}
-        className={cn("journl-document-editor", props.className)}
-        services={services}
-        onReady={(editor) => {
-          revealLinkedBlock(editor);
-          props.onReady?.(editor);
-        }}
-      />
     </ReferenceClientContext.Provider>
   );
 }

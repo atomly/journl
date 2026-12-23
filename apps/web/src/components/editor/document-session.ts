@@ -21,13 +21,18 @@ type Client = ReturnType<typeof useTRPCClient>;
 type TimeoutId = ReturnType<typeof setTimeout>;
 
 /** Saved document returned when a place in the app is opened for editing. */
-type OpenedDocument = {
+export type SavedDocument = {
   documentId: string;
   guardedRevision: number;
   revision: number;
   state: string;
   /** False for a journal date that has no entry yet. */
   persisted?: boolean;
+};
+
+type OpenedDocument = Omit<SavedDocument, "state"> & {
+  /** Null confirms the supplied document and revision are still current. */
+  state: string | null;
 };
 
 /**
@@ -42,7 +47,10 @@ export type DocumentSource = {
   /** Where the header links to when a save needs attention. */
   href: string;
   /** Find the document and return its saved state. */
-  open(api: Client): Promise<OpenedDocument>;
+  open(
+    api: Client,
+    known?: Pick<SavedDocument, "documentId" | "revision">,
+  ): Promise<OpenedDocument>;
 };
 
 /** What the UI shows for a document. */
@@ -71,6 +79,24 @@ type RecentDocument = {
   persisted: boolean;
   saved: SessionSnapshot;
 };
+
+/** A local save can finish after the feed returned the same document. */
+function recentDocument(
+  cached?: RecentDocument,
+  feed?: SavedDocument,
+): RecentDocument | undefined {
+  if (
+    !feed ||
+    (cached?.documentId === feed.documentId &&
+      cached.saved.revision >= feed.revision)
+  )
+    return cached;
+  return {
+    documentId: feed.documentId,
+    persisted: feed.persisted ?? true,
+    saved: { revision: feed.revision, snapshot: decodeUpdate(feed.state) },
+  };
+}
 
 /** Sessions and recent documents of one signed-in user, by source ID. */
 type Registry = {
@@ -139,6 +165,7 @@ function describeError(error: unknown) {
  */
 export function documentSession(options: {
   api: Client;
+  initial?: SavedDocument;
   source: DocumentSource;
   writes: EditorWrites;
   onSaved(): void;
@@ -162,7 +189,13 @@ export function documentSession(options: {
  * reporting save status, and starting over when the source gets another document.
  */
 function createDocumentSession(
-  { api, onSaved, source, writes }: Parameters<typeof documentSession>[0],
+  {
+    api,
+    initial,
+    onSaved,
+    source,
+    writes,
+  }: Parameters<typeof documentSession>[0],
   onClosed: () => void,
 ) {
   const { recent } = registryFor(writes);
@@ -227,7 +260,7 @@ function createDocumentSession(
     session = undefined;
   }
 
-  function restart() {
+  function restart(opened?: OpenedDocument) {
     if (closed) return;
     stop();
     moved = false;
@@ -236,7 +269,7 @@ function createDocumentSession(
     failedOpens = 0;
     view = initialDocumentView;
     for (const listener of listeners) listener.view(view);
-    void start();
+    void start({ replacement: opened });
   }
 
   function closeIfUnused() {
@@ -275,23 +308,41 @@ function createDocumentSession(
     if (recent.size > MAX_RECENT_DOCUMENTS && oldest) recent.delete(oldest);
   }
 
-  async function start() {
+  async function start({
+    feed,
+    replacement,
+  }: {
+    feed?: SavedDocument;
+    replacement?: OpenedDocument;
+  } = {}) {
     const current = ++attempt;
     const isCurrent = () => !closed && current === attempt;
 
     const cached = recent.get(source.id);
     recent.delete(source.id);
     publish({});
-    if (cached) {
-      // Show it read-only now. The first read below confirms that it is current.
-      run({ documentId: cached.documentId, initial: cached.saved, isCurrent });
-      publish({ doc: session?.document, persisted: cached.persisted });
+    try {
+      const recentCopy = recentDocument(cached, feed);
+      if (recentCopy) {
+        run({
+          documentId: recentCopy.documentId,
+          initial: recentCopy.saved,
+          isCurrent,
+        });
+        publish({ doc: session?.document, persisted: recentCopy.persisted });
+        return;
+      }
+    } catch {
+      // A damaged snapshot belongs to this date. Never replace it with a blank editor.
+      issue =
+        "This document could not be opened safely. Its saved content is unchanged.";
+      publish({ status: "conflict" });
       return;
     }
 
     let opened: OpenedDocument;
     try {
-      opened = await source.open(api);
+      opened = replacement ?? (await source.open(api));
     } catch (error) {
       if (!isCurrent()) return;
       const failure = classifyError(error);
@@ -339,10 +390,10 @@ function createDocumentSession(
     session = openCollaborationSession({
       async catchUp({ revision, vector }) {
         if (!verified) {
-          const latest = await source.open(api);
+          const latest = await source.open(api, { documentId, revision });
           verified = true;
           if (latest.documentId !== documentId) {
-            queueMicrotask(() => isCurrent() && restart());
+            queueMicrotask(() => isCurrent() && restart(latest));
             return { revision };
           }
           if (isCurrent()) publish({ persisted: latest.persisted ?? true });
@@ -351,7 +402,11 @@ function createDocumentSession(
         if (firstRead) {
           const { guardedRevision, revision, state } = firstRead;
           firstRead = undefined;
-          return { guardedRevision, revision, update: decodeUpdate(state) };
+          return {
+            guardedRevision,
+            revision,
+            update: state === null ? undefined : decodeUpdate(state),
+          };
         }
         const saved = await api.document.sync.query({
           ...input,
@@ -450,7 +505,7 @@ function createDocumentSession(
     });
   }
 
-  void start();
+  void start({ feed: initial });
   return {
     /**
      * Save everything typed so far.

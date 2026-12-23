@@ -172,10 +172,11 @@ async function openPage() {
 
 /** Commit block operations the way a browser tab with `opened` state would. */
 function commitFrom(
-  opened: { documentId: string; revision: number; state: string },
+  opened: { documentId: string; revision: number; state: string | null },
   operations: DocumentOperation[],
   id = randomUUID(),
 ) {
+  if (opened.state === null) throw new Error("Expected a full document");
   const replica = createCollaborativeDocument({
     definition: journlDocument,
     update: bytes(opened.state),
@@ -557,6 +558,51 @@ test("two tabs write the first lines of an empty date into one entry", async () 
     persisted: true,
     revision: 2,
   });
+});
+
+test("a feed snapshot cannot confirm a stale revision, another owner or a converted date", async () => {
+  const opened = await caller.journal.open({
+    date,
+    protocol: documentProtocol,
+  });
+  const id = randomUUID();
+  await commitFrom(opened, [
+    {
+      afterId: null,
+      block: { content: "Original", id, type: "paragraph" },
+      parentId: null,
+      type: "insert",
+    },
+  ]);
+  const feed = await caller.journal.getEntries({
+    cursor: "2026-10-02",
+    limit: 1,
+  });
+  const row = feed.timeline[0];
+  if (!row || !("initial" in row) || !row.initial)
+    throw new Error("Expected saved state");
+  const { documentId, revision } = row.initial;
+  const request = {
+    date,
+    known: { documentId, revision },
+    protocol: documentProtocol,
+  };
+  const other = router.createCaller(contextFor(stranger));
+  expect(
+    (await other.journal.getEntries({ cursor: "2026-10-02", limit: 1 }))
+      .timeline,
+  ).toEqual([]);
+  const separate = await other.journal.open(request);
+  expect(separate.documentId).not.toBe(documentId);
+  expect(separate.persisted).toBe(false);
+  await commitFrom(row.initial, [rewrite(id, "Typed before subscription")]);
+  const latest = await caller.journal.open(request);
+  expect(latest.revision).toBe(revision + 1);
+  expect(latest.state).toEqual(expect.any(String));
+  await caller.journal.convertToPage({ date, documentId, title: "Moved" });
+  const replacement = await caller.journal.open(request);
+  expect(replacement.documentId).not.toBe(documentId);
+  expect(replacement.state).toEqual(expect.any(String));
 });
 
 test("a tab that still shows a converted journal entry keeps writing to the page", async () => {

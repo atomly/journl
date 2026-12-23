@@ -1,7 +1,6 @@
 "use client";
 
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
-import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -15,11 +14,11 @@ import {
   useMemo,
   useRef,
 } from "react";
-import {
-  ConnectedDocumentEditor,
-  ConnectedDocumentPreview,
-} from "~/components/editor/document-editor";
-import type { DocumentSource } from "~/components/editor/document-session";
+import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import type {
+  DocumentSource,
+  SavedDocument,
+} from "~/components/editor/document-session";
 import { useDocumentSession } from "~/components/editor/use-document-session";
 
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
@@ -62,7 +61,7 @@ export function JournalEntryProvider({
   const value = useMemo(
     () => ({
       date: entry.date,
-      documentId: "document_id" in entry ? entry.document_id : null,
+      documentId: entry.document_id ?? null,
       editor,
       formattedDate: formatDate(new Date(`${entry.date}T00:00:00`)),
       isToday: entry.date === today,
@@ -160,39 +159,47 @@ type JournalEntryEditorProps = Pick<
   ComponentProps<typeof ConnectedDocumentEditor>,
   "children" | "className"
 > & {
-  previewBlocks?: readonly DocumentBlock[];
+  initial?: SavedDocument;
   onCreateAction?: (newEntry: JournalListEntry) => void;
 };
 
 /**
  * Edit the entry of one date.
  *
- * The feed already has the saved blocks, so they are shown read-only until the
- * live document has loaded.
+ * The feed can supply the saved document. The same editor becomes writable
+ * after the session confirms the date and catches up.
  */
 export function JournalEntryEditor({
-  previewBlocks,
+  initial,
   onCreateAction,
   className,
   children,
 }: JournalEntryEditorProps) {
   const entry = useJournalEntry();
-  const live = useJournalDocument(entry.date);
-  useCreatedEntry(
+  const live = useJournalDocument(entry.date, initial);
+  useEffect(() => {
+    if (!entry.documentId && live.persisted && live.documentId)
+      onCreateAction?.({ date: entry.date, document_id: live.documentId });
+  }, [
     entry.date,
+    entry.documentId,
     live.persisted,
-    entry.documentId ? undefined : onCreateAction,
-  );
-  if (!live.doc && !previewBlocks && live.status === "connecting")
+    live.documentId,
+    onCreateAction,
+  ]);
+  if (!live.doc && live.status === "connecting") {
+    // The feed knows this date is empty. Keep the writing space in place
+    // while the server reserves the same document for all tabs.
+    if (onCreateAction && !entry.documentId)
+      return (
+        <div className="journl-document-editor flex flex-col" aria-busy="true">
+          {children}
+          <div className="better-editor-tiptap-host min-h-32" />
+          <div className="journl-editor-toolbar-row" />
+        </div>
+      );
     return <JournalEntrySkeleton />;
-  const view = {
-    children,
-    className,
-    onReady(instance: Editor) {
-      entry.editor.current = instance;
-    },
-    showToolbar: true,
-  };
+  }
   const documentId = (live.persisted && live.documentId) || entry.documentId;
   return (
     <JournalEntryContext.Provider
@@ -200,14 +207,18 @@ export function JournalEntryEditor({
     >
       {live.doc ? (
         <ConnectedDocumentEditor
-          {...view}
+          className={className}
+          showToolbar
+          onReady={(instance) => {
+            entry.editor.current = instance;
+          }}
           agentEditorId={`journal-entry:${entry.date}`}
           document={live.doc}
           editable={live.status === "ready"}
           writer={live.writer}
-        />
-      ) : previewBlocks ? (
-        <ConnectedDocumentPreview {...view} blocks={previewBlocks} />
+        >
+          {children}
+        </ConnectedDocumentEditor>
       ) : (
         children
       )}
@@ -226,19 +237,20 @@ export function JournalEntryEditor({
  * An empty date already has a document to type in. It only becomes an entry,
  * and shows up in the rest of the app, once something is written.
  */
-function useJournalDocument(date: string) {
+function useJournalDocument(date: string, initial?: SavedDocument) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const source = useMemo<DocumentSource>(
     () => ({
       href: `/journal/${date}`,
       id: `journal-entry:${date}`,
-      open: (api) =>
-        api.journal.open.mutate({ date, protocol: documentProtocol }),
+      open: (api, known) =>
+        api.journal.open.mutate({ date, known, protocol: documentProtocol }),
     }),
     [date],
   );
   return useDocumentSession(source, {
+    initial,
     saved() {
       // Refresh on the next visit. The feed must not change while being edited.
       for (const queryKey of [
@@ -249,36 +261,6 @@ function useJournalDocument(date: string) {
         void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
     },
   });
-}
-
-/** Report the new entry once the first writing on an empty date is saved. */
-function useCreatedEntry(
-  date: string,
-  persisted: boolean,
-  onCreate: ((entry: JournalListEntry) => void) | undefined,
-) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const created = useRef(onCreate);
-  created.current = onCreate;
-  useEffect(() => {
-    if (!persisted || !created.current) return;
-    let active = true;
-    void queryClient
-      .fetchQuery({
-        ...trpc.journal.getByDate.queryOptions({ date }),
-        staleTime: 0,
-      })
-      .then((entry) => {
-        if (active) created.current?.(entry);
-      })
-      .catch(() => {
-        // The list still picks up the entry on its next refresh.
-      });
-    return () => {
-      active = false;
-    };
-  }, [date, persisted, queryClient, trpc]);
 }
 
 export function JournalEntryAgentView() {

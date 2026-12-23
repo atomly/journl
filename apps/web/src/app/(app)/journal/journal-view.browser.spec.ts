@@ -73,6 +73,7 @@ test("Entries shows saved writing without a second shimmer while sessions open",
       .locator("[data-editor-heading]")
       .evaluate((heading) => heading.getBoundingClientRect().top);
   let top: number;
+  let original: Awaited<ReturnType<typeof body.elementHandle>>;
   try {
     await page.goto("/journal");
     await opening;
@@ -86,12 +87,31 @@ test("Entries shows saved writing without a second shimmer while sessions open",
         row.getByRole("toolbar", { name: "Editor controls" }),
       ).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    await row.getByRole("link", { name: "Friday, January 31, 2020" }).focus();
+    await body.evaluate((element) => {
+      const text = element.querySelector("p")?.firstChild;
+      if (!text) throw new Error("Missing readable text");
+      window.getSelection()?.setBaseAndExtent(text, 0, text, 10);
+    });
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+      "Pagination",
+    );
+    original = await body.elementHandle();
     top = await offset();
   } finally {
     release();
   }
   await expect(body).toHaveAttribute("contenteditable", "true");
   await expect(body).toHaveText("Pagination entry 1");
+  expect(await body.evaluate((el, before) => el === before, original)).toBe(
+    true,
+  );
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    "Pagination",
+  );
+  await expect(
+    row.getByRole("link", { name: "Friday, January 31, 2020" }),
+  ).toBeFocused();
   expect(await offset()).toBeCloseTo(top, 0);
   expect(errors).toEqual([]);
 });

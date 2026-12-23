@@ -84,6 +84,10 @@ when the first read succeeds.
 3. Track saves and retries through the session. The view has no commit callback or retry method.
 4. Enable editing only if the user can write and `status === "ready"`.
 
+Passing another document to `useCollaborativeEditor` replaces the view. If
+the old view had focus, the new one takes it, with the caret in the same
+block, or at the end if the new document lacks that block.
+
 Outside React, attach the same document with `createCollaborativeEditor`.
 Both APIs install the collaboration extension. Leave it out of `extensions`,
 including extension bundles.

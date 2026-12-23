@@ -31,6 +31,44 @@ type Engine = {
 
 const emptyExtensions: readonly AnyExtension[] = [];
 
+/** Where the caret was when a focused view was replaced. */
+type Caret = { blockId?: string; offset: number };
+
+function caretOf(editor: Editor): Caret | undefined {
+  if (editor.isDestroyed || !editor.view.hasFocus()) return undefined;
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const node = $from.node(depth);
+    if (node.type.name !== "betterEditorBlock") continue;
+    // Only a caret in the block's own text keeps its offset.
+    const inBody = depth === $from.depth - 1 && $from.parent.isTextblock;
+    return { blockId: node.attrs.id, offset: inBody ? $from.parentOffset : 0 };
+  }
+  return { offset: 0 };
+}
+
+/**
+ * Put the caret back in the same block, or at the end if the new document
+ * does not have that block.
+ */
+function resumeCaret(editor: Editor, caret: Caret) {
+  let position: number | undefined;
+  editor.state.doc.descendants((node, pos) => {
+    if (position !== undefined) return false;
+    if (
+      node.type.name !== "betterEditorBlock" ||
+      node.attrs.id !== caret.blockId
+    )
+      return;
+    const body = node.firstChild;
+    // The block's body starts after the block's own opening token.
+    if (body?.isTextblock)
+      position = pos + 2 + Math.min(caret.offset, body.content.size);
+    return false;
+  });
+  editor.commands.focus(position ?? "end");
+}
+
 /** Own the Tiptap instance and DOM for one view. The caller owns its content. */
 export function useEditorEngine<
   Options extends EditorViewOptions & { definition: DocumentDefinition },
@@ -44,6 +82,13 @@ export function useEditorEngine<
   const current = engine?.document === sharedDocument ? engine : undefined;
   const editor = current?.editor;
   const callbacks = useRef(options);
+  /** The caret of a view being replaced, for the next view to take over. */
+  const handoff = useRef<{ from: Editor; caret?: Caret }>(undefined);
+  // Read during render: committing the new document moves the old view out of
+  // the page, which takes its focus. Reading twice for one view is harmless.
+  const previous = engine?.editor;
+  if (previous && !current && handoff.current?.from !== previous)
+    handoff.current = { caret: caretOf(previous), from: previous };
   const { extensions = emptyExtensions, editable = true } = options;
   const sameDefinition = current?.definition === options.definition;
   const [unexpected, setUnexpected] = useState<{ cause: unknown }>();
@@ -95,6 +140,15 @@ export function useEditorEngine<
     setEngine({ ...binding, editor: instance });
     return () => instance.destroy();
   }, [sharedDocument]);
+
+  // Someone typing while the document is replaced keeps typing. The content
+  // component has moved the new view into the page by now.
+  useLayoutEffect(() => {
+    const pending = handoff.current;
+    if (!editor || !pending || pending.from === editor) return;
+    handoff.current = undefined;
+    if (pending.caret && editable) resumeCaret(editor, pending.caret);
+  }, [editor]);
 
   useEffect(() => {
     if (env.NODE_ENV === "production" || !current) return;

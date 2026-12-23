@@ -2,7 +2,7 @@
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, expectTypeOf, test } from "vitest";
+import { expect, expectTypeOf, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../engine/collaboration";
 import { handbook } from "../testing/handbook";
 import {
@@ -66,5 +66,62 @@ test("switching documents only replaces the view and never sends edits to the ol
   } finally {
     first.destroy();
     second.destroy();
+  }
+});
+
+test("a focused view hands its caret to the view of the next document", async () => {
+  const first = createCollaborativeDocument({
+    blocks: [{ content: "typed here", id: "shared", type: "paragraph" }],
+    definition: handbook,
+  });
+  const same = createCollaborativeDocument({
+    blocks: [
+      { content: "before", id: "other", type: "paragraph" },
+      { content: "typed here", id: "shared", type: "paragraph" },
+    ],
+    definition: handbook,
+  });
+  const elsewhere = createCollaborativeDocument({
+    blocks: [{ content: "no such block", id: "new", type: "paragraph" }],
+    definition: handbook,
+  });
+  const root = createRoot(document.createElement("div"));
+  let mounted: Editor | undefined;
+  function View({ doc }: { doc: typeof first }) {
+    const { editor, host } = useCollaborativeEditor({ document: doc });
+    mounted = editor;
+    return <div ref={host} />;
+  }
+  // jsdom cannot focus a contenteditable element. Report focus by hand.
+  const focusView = (focused: boolean) => {
+    if (mounted) vi.spyOn(mounted.view, "hasFocus").mockReturnValue(focused);
+  };
+  const caret = () => {
+    const { $from } = mounted?.state.selection ?? {};
+    return { offset: $from?.parentOffset, text: $from?.parent.textContent };
+  };
+  try {
+    await act(async () => root.render(<View doc={first} />));
+    mounted?.commands.setTextSelection(2 + "typed".length);
+    focusView(true);
+
+    // The same block exists, so the caret stays where it was.
+    await act(async () => root.render(<View doc={same} />));
+    expect(caret()).toEqual({ offset: 5, text: "typed here" });
+
+    // The block is missing, so the caret goes to the end.
+    focusView(true);
+    await act(async () => root.render(<View doc={elsewhere} />));
+    expect(caret()).toEqual({ offset: 13, text: "no such block" });
+
+    // A view without focus hands nothing over.
+    focusView(false);
+    await act(async () => root.render(<View doc={first} />));
+    expect(caret()).toEqual({ offset: 0, text: "typed here" });
+  } finally {
+    await act(async () => root.unmount());
+    first.destroy();
+    same.destroy();
+    elsewhere.destroy();
   }
 });

@@ -41,6 +41,42 @@ async function typeAtEnd(page: Page, text: string) {
   await page.keyboard.insertText(text);
 }
 
+/**
+ * Watch for `text` to show in an editor, and report whether that editor had
+ * focus at that moment. A document switch must hand focus over as the new
+ * document shows, or keys typed right after it are lost. The check runs right
+ * after the change that shows the text, before any later task can add focus.
+ *
+ * @returns Waits for the text, then whether its editor had focus.
+ */
+async function watchFocusWhenShown(page: Page, text: string) {
+  const watch = await page.evaluateHandle(
+    (text) => ({
+      focused: new Promise<boolean>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const editor = [
+            ...document.querySelectorAll<HTMLElement>(".ProseMirror"),
+          ].find(
+            (each) =>
+              !each.parentElement?.closest(".ProseMirror") &&
+              each.textContent?.includes(text),
+          );
+          if (!editor) return;
+          observer.disconnect();
+          resolve(document.activeElement === editor);
+        });
+        observer.observe(document.body, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+      }),
+    }),
+    text,
+  );
+  return () => watch.evaluate(({ focused }) => focused);
+}
+
 async function expectSaved(page: Page) {
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
 }
@@ -114,6 +150,7 @@ test("two tabs typing on one empty date make one entry with both texts", async (
   try {
     const first = await holdOpen(page);
     const second = await holdOpen(peer);
+    let focusedWhenSwitched: () => Promise<boolean>;
     try {
       for (const [tab, text] of [
         [page, "Written in the first tab"],
@@ -128,6 +165,10 @@ test("two tabs typing on one empty date make one entry with both texts", async (
         await tab.keyboard.insertText(text);
         await expect(editor).toHaveText(text);
       }
+      focusedWhenSwitched = await watchFocusWhenShown(
+        peer,
+        "Written in the first tab",
+      );
       // The first tab reserves the date. The second tab proposed another
       // document, so the server names the first one instead.
       first.release();
@@ -138,7 +179,7 @@ test("two tabs typing on one empty date make one entry with both texts", async (
     }
     // The second tab now shows the first tab's document. Typing goes on where
     // it was, without clicking back into the editor.
-    await expect(entryEditor(peer)).toContainText("Written in the first tab");
+    expect(await focusedWhenSwitched()).toBe(true);
     await peer.keyboard.insertText(" and still typing");
     await expectSaved(peer);
     for (const tab of [page, peer])
@@ -186,20 +227,22 @@ test("typing on a date that became a page lands in the date's new entry", async 
 
     // This tab still shows the entry it remembers, and takes typing on it.
     const open = await holdOpen(page);
+    let focusedWhenMoved: () => Promise<boolean>;
     try {
       await page.goBack();
       await expect(entryEditor(page)).toHaveText("Kept with the entry");
       await expect(entryEditor(page)).toBeEditable();
       await typeAtEnd(page, " and typed after the move");
+      focusedWhenMoved = await watchFocusWhenShown(page, `Moved ${date}`);
     } finally {
       open.release();
     }
     // Converting left a reference to the page in the date's new entry. The
     // edited paragraph follows it there, and typing goes on without a click.
+    expect(await focusedWhenMoved()).toBe(true);
     const reference = entryEditor(page).getByRole("link", {
       name: `Moved ${date}`,
     });
-    await expect(reference).toBeVisible();
     await page.keyboard.insertText(" without a click");
     await expectSaved(page);
     const carried = entryEditor(page).locator("p", {

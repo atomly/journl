@@ -137,6 +137,8 @@ on the device, it continues offline too, and leaving the page needs no
 prompt. A reload or closed tab no longer loses unsent writes. Before the
 first read, typing still waits. The document may turn out to be another
 one, as when a date has become a page.
+[ADR 0022](0022-type-before-the-server-names-the-document.md) lifts that
+wait.
 
 The cost while typing is one merge of the current batch's updates per
 100 ms and one IndexedDB write per report. Nothing runs per keystroke beyond

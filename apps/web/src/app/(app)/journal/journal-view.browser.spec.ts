@@ -78,7 +78,7 @@ test("Entries shows saved writing without a second shimmer while sessions open",
     await page.goto("/journal");
     await opening;
     await expect(body).toHaveText("Pagination entry 1");
-    await expect(body).toHaveAttribute("contenteditable", "false");
+    await expect(body).toHaveAttribute("contenteditable", "true");
     await expect(
       page.locator("[data-journal-entry] [data-editor-skeleton-body]"),
     ).toHaveCount(0);
@@ -96,6 +96,11 @@ test("Entries shows saved writing without a second shimmer while sessions open",
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
       "Pagination",
     );
+    // The entry is already editable, so Chromium moves focus into it with the
+    // selection. Whatever has focus now must keep it.
+    await page.evaluate(() =>
+      document.activeElement?.setAttribute("data-test-focused", ""),
+    );
     original = await body.elementHandle();
     top = await offset();
   } finally {
@@ -109,9 +114,7 @@ test("Entries shows saved writing without a second shimmer while sessions open",
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
     "Pagination",
   );
-  await expect(
-    row.getByRole("link", { name: "Friday, January 31, 2020" }),
-  ).toBeFocused();
+  await expect(page.locator("[data-test-focused]")).toBeFocused();
   expect(await offset()).toBeCloseTo(top, 0);
   expect(errors).toEqual([]);
 });

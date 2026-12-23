@@ -519,7 +519,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
       element.scrollTop = 0;
     });
     await expect(editor).toHaveText(initial);
-    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
     await expect(editor).toBeInViewport();
     await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
     if (info.project.name === "mobile-webkit")

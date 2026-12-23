@@ -164,6 +164,38 @@ test("works on plain-HTTP addresses, where crypto.randomUUID is missing", async 
   local.open("doc")?.keep([write("w1")]);
   await vi.waitFor(async () => expect(await store.list("ada")).toHaveLength(1));
 });
+
+test("an unreserved document is found again by where it was typed, until the server reserves it", async () => {
+  stubLiveTabs([]);
+  const store = await device([
+    left({ documentId: "older", place: "2024-05-01", savedAt: 1 }),
+    left({ documentId: "newer", place: "2024-05-01", savedAt: 2 }),
+    left({ documentId: "saved" }),
+  ]);
+  const local = createLocalEdits({
+    store: Promise.resolve(store),
+    user: "ada",
+  });
+  await local.ready;
+  expect(local.leftDocument("2024-05-01")).toBe("newer");
+  expect(local.leftDocument("2024-05-02")).toBeUndefined();
+
+  const keeper = local.open("proposed", { place: "2024-05-02" });
+  keeper?.keep([write("w5")]);
+  const placeOf = async () =>
+    (await store.list("ada")).find((record) => record.documentId === "proposed")
+      ?.place;
+  await vi.waitFor(async () => expect(await placeOf()).toBe("2024-05-02"));
+
+  // Once reserved, a later load hands the writes over by document only.
+  keeper?.reserved();
+  await vi.waitFor(async () => expect(await placeOf()).toBeUndefined());
+  const next = createLocalEdits({ store: Promise.resolve(store), user: "ada" });
+  await next.ready;
+  expect(next.leftDocument("2024-05-02")).toBeUndefined();
+  expect(next.open("proposed")?.restored).toEqual([write("w5")]);
+});
+
 test("storage that never answers lets editors open after a second, without keeping edits", async () => {
   vi.useFakeTimers();
   try {

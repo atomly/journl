@@ -166,8 +166,8 @@ type JournalEntryEditorProps = Pick<
 /**
  * Edit the entry of one date.
  *
- * The feed can supply the saved document. The same editor becomes writable
- * after the session confirms the date and catches up.
+ * The feed or a recent copy can supply the saved document, and an empty date
+ * gets a new one. Either way the editor is writable as soon as it shows.
  */
 export function JournalEntryEditor({
   initial,
@@ -176,7 +176,10 @@ export function JournalEntryEditor({
   children,
 }: JournalEntryEditorProps) {
   const entry = useJournalEntry();
-  const live = useJournalDocument(entry.date, initial);
+  const live = useJournalDocument(entry.date, {
+    empty: !entry.documentId && !initial,
+    initial,
+  });
   useEffect(() => {
     if (!entry.documentId && live.persisted && live.documentId)
       onCreateAction?.({ date: entry.date, document_id: live.documentId });
@@ -234,18 +237,42 @@ export function JournalEntryEditor({
 /**
  * Open the document of a journal date.
  *
- * An empty date already has a document to type in. It only becomes an entry,
- * and shows up in the rest of the app, once something is written.
+ * An empty date shows a new document at once. The first open asks the server
+ * to reserve it. If the date already has another document, what was typed is
+ * carried over to that one. The date only becomes an entry, and shows up in
+ * the rest of the app, once something is written.
  */
-function useJournalDocument(date: string, initial?: SavedDocument) {
+function useJournalDocument(
+  date: string,
+  { empty, initial }: { empty: boolean; initial?: SavedDocument },
+) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  // Read when a session starts. Changing it must not start another session,
+  // as it would right after the first save makes the date an entry.
+  const isEmpty = useRef(empty);
+  isEmpty.current = empty;
   const source = useMemo<DocumentSource>(
     () => ({
+      get empty() {
+        return isEmpty.current;
+      },
       href: `/journal/${date}`,
       id: `journal-entry:${date}`,
       open: (api, known) =>
-        api.journal.open.mutate({ date, known, protocol: documentProtocol }),
+        api.journal.open.mutate({
+          date,
+          protocol: documentProtocol,
+          // A document the server has not confirmed can only be proposed.
+          ...(known?.persisted === false
+            ? { propose: known.documentId }
+            : known && {
+                known: {
+                  documentId: known.documentId,
+                  revision: known.revision,
+                },
+              }),
+        }),
     }),
     [date],
   );

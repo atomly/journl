@@ -14,6 +14,11 @@ export type LocalEditRecord = {
   owner: string;
   /** The tab that runs the session. A closed tab leaves its records behind. */
   tab: string;
+  /**
+   * Where the writes were typed, such as a journal date. A new document is
+   * found again through it before the server has reserved it.
+   */
+  place?: string;
   /** Oldest first, as the session reported them. */
   writes: SessionWrite[];
   savedAt: number;

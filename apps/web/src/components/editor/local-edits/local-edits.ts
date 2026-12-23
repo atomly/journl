@@ -12,6 +12,11 @@ export type LocalEditKeeper = {
   keep(writes: readonly SessionWrite[]): void;
   /** The user discarded the writes. Remove them. */
   forget(): void;
+  /**
+   * The server reserved the document. Its writes no longer need a place to be
+   * found again, and are handed over by document like any other.
+   */
+  reserved(): void;
 };
 
 export type LocalEdits = {
@@ -27,10 +32,20 @@ export type LocalEdits = {
   /**
    * Start keeping one session's writes. Call after `ready`.
    *
-   * @param adopt - Hand over what closed tabs left for this document. Pass
-   *   false if the session cannot restore writes, so they stay for later.
+   * @param options.adopt - Hand over what closed tabs left for this document.
+   *   Pass false if the session cannot restore writes, so they stay for later.
+   * @param options.place - Where a document the server has not reserved yet
+   *   is shown, such as an empty journal date. Leave it out for saved ones.
    */
-  open(documentId: string, adopt?: boolean): LocalEditKeeper | undefined;
+  open(
+    documentId: string,
+    options?: { adopt?: boolean; place?: string },
+  ): LocalEditKeeper | undefined;
+  /**
+   * The unreserved document that closed tabs typed in at a place, if they left
+   * writes. It can only be found again this way.
+   */
+  leftDocument(place: string): string | undefined;
 };
 
 const TAB_LOCK = "journl-local-edits-tab:";
@@ -121,7 +136,10 @@ export function createLocalEdits({
     }
   })();
 
-  function open(documentId: string, adopt = true): LocalEditKeeper | undefined {
+  function open(
+    documentId: string,
+    { adopt = true, place }: { adopt?: boolean; place?: string } = {},
+  ): LocalEditKeeper | undefined {
     const device = opened;
     if (!device || !available) return undefined;
     const owner = createEditorId();
@@ -136,14 +154,18 @@ export function createLocalEdits({
       .flatMap((record) => record.writes)
       .filter((write) => !seen.has(write.id) && seen.add(write.id));
 
+    let unreserved = place;
+    let latest: readonly SessionWrite[] = [];
     const save = (writes: readonly SessionWrite[]) => {
       const replaces = adopted;
       adopted = [];
+      latest = writes;
       device
         .put(
           {
             documentId,
             owner,
+            ...(unreserved && { place: unreserved }),
             savedAt: Date.now(),
             tab,
             user,
@@ -157,13 +179,30 @@ export function createLocalEdits({
         });
     };
 
-    return { forget: () => save([]), keep: save, restored };
+    return {
+      forget: () => save([]),
+      keep: save,
+      reserved() {
+        if (!unreserved) return;
+        unreserved = undefined;
+        if (latest.length) save(latest);
+      },
+      restored,
+    };
+  }
+
+  function leftDocument(place: string) {
+    const records = [...left.values()]
+      .flat()
+      .filter((record) => record.place === place);
+    return records.sort((a, b) => b.savedAt - a.savedAt)[0]?.documentId;
   }
 
   return {
     get available() {
       return available;
     },
+    leftDocument,
     open,
     ready,
     get settled() {

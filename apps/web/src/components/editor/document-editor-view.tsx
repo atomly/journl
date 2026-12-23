@@ -31,7 +31,13 @@ import type { AnyExtension, Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
-import { useContext, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
@@ -59,6 +65,9 @@ type ViewProps = {
   slashMenu?: React.ReactNode;
   slashItems?: SlashItemSource;
 };
+/** True inside a preview that another document embeds. */
+const EmbeddedContent = createContext(false);
+
 export type DocumentEditorProps = ViewProps & {
   document: CollaborativeDocument<typeof journlDocument>;
   editable: boolean;
@@ -154,10 +163,13 @@ function EditorView({
   binding: Pick<ReturnType<typeof useEditor>, "editor" | "host" | "error">;
 }) {
   const mobile = useIsMobile();
+  const embedded = useContext(EmbeddedContent);
   const unavailable = error?.kind === "read";
   const canEdit = useEditorEditable(editor) && !unavailable;
+  // An embedded note belongs to another document. Its failure must not
+  // pause editing of the note that shows it.
   useDocumentReadError(
-    !unavailable
+    !unavailable || embedded
       ? undefined
       : editor
         ? "Copy any unsaved text before reopening this document."
@@ -180,6 +192,11 @@ function EditorView({
         editor={editor}
         className="better-editor-tiptap-host min-h-32"
       />
+      {embedded && unavailable && (
+        <p className="content-reference-status">
+          Referenced content is unavailable.
+        </p>
+      )}
       {afterContent}
       {showToolbar && (
         <div className="journl-editor-toolbar-row" inert={!canEdit}>
@@ -208,7 +225,9 @@ function EditorView({
         renderActions={(target) => <ReferenceActions {...target} />}
         store={views}
         renderEmbeddedContent={(blocks) => (
-          <DocumentPreview blocks={blocks} services={services} />
+          <EmbeddedContent.Provider value>
+            <DocumentPreview blocks={blocks} services={services} />
+          </EmbeddedContent.Provider>
         )}
       />
       {canEdit && (

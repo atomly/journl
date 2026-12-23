@@ -61,6 +61,8 @@ export function Draft({ save }: { save: (blocks: Block[]) => void }) {
 ```
 
 Keep `EditorContent` mounted. Each portal uses the React context of the host.
+Pass `fallback` to `NodeViews` to show something when a node's properties
+fail its schema. Without it, that node renders nothing.
 For an editable node, leave the text in the ProseMirror `contentDOM`.
 Place controls beside the text.
 
@@ -122,9 +124,9 @@ view automatically. The session owns recovery and retries.
 
 A failed commit leaves editing available. Undoing back to the saved content
 clears the failure without another save. Queue asynchronous saves in the host
-and handle promise rejections there. A bad extension or an unexpected mount
-exception goes to the nearest React error boundary. Fix the integration before
-retrying. Do not log document contents.
+and handle promise rejections there. A bad extension, an unexpected mount
+exception or an internal failure while editing goes to the nearest React error
+boundary. Fix the integration before retrying. Do not log document contents.
 
 ## Test recovery and focus
 

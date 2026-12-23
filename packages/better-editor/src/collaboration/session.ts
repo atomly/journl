@@ -1,6 +1,7 @@
 import {
   type CollaborativeDocument,
   createLiveReplica,
+  createReplica,
   diffCollaborationSnapshots,
   mergeCollaborationUpdates,
 } from "../engine/collaboration";
@@ -135,11 +136,12 @@ export function openCollaborationSession(
   options: SessionOptions<unknown> & { definition: DocumentDefinition },
 ): unknown {
   const { initial, definition } = options;
-  const reopen = (update: Uint8Array) =>
-    createLiveReplica({ definition, update });
   const doc = initial
-    ? reopen(initial.snapshot)
+    ? createLiveReplica({ definition, update: initial.snapshot })
     : createLiveReplica({ blocks: [], definition });
+  // Saved copies are never shown, so they skip the check that protects a
+  // mounted editor. Opening one still reads it, and merges read it again.
+  const reopen = (update: Uint8Array) => createReplica({ definition, update });
   // Local edits move through two places: `buffered`, then `inflight`.
   /** Edits typed since the last batch was sent. */
   let buffered: Uint8Array[] = [];

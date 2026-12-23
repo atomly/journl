@@ -1,4 +1,5 @@
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
+import type { ContentMatch, Node, Schema } from "@tiptap/pm/model";
 import {
   EditorState,
   Plugin,
@@ -11,6 +12,7 @@ import {
   updateYFragment,
   ySyncPluginKey,
   yUndoPluginKey,
+  yXmlFragmentToProseMirrorFragment,
 } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import {
@@ -214,25 +216,189 @@ export function createCollaborativeDocument(
   return createLiveReplica(initial);
 }
 
-/** Validate a remote update away from mounted bindings. The Yjs reader can
- * delete unsupported nodes while reading them, which must never reach peers. */
+/** The Yjs state behind each replica, for checks within this module. */
+const replicaInternals = new WeakMap<
+  object,
+  { doc: Y.Doc; fragment: Y.XmlFragment; schema: Schema }
+>();
+
+function internalsOf(replica: object) {
+  const internals = replicaInternals.get(replica);
+  if (!internals) throw new Error("Unknown collaboration replica");
+  return internals;
+}
+
+/**
+ * Validate a remote update away from mounted bindings. The Yjs reader can
+ * delete unsupported nodes while reading them, which must never reach peers.
+ */
 export function createLiveReplica(
   initial: Initial<unknown> & { definition: DocumentDefinition },
 ) {
   const replica = createReplica(initial);
+  let check: ReturnType<typeof createUpdateCheck> | undefined;
   return {
     ...replica,
     applyUpdate(update: CollaborationUpdate) {
+      check ??= createUpdateCheck(replica);
       try {
-        const preview = createReplica({
-          definition: replica.definition,
-          update: mergeCollaborationUpdates([replica.snapshot(), update]),
-        });
-        preview.destroy();
+        check.accept(update);
       } catch (cause) {
+        // The private copy may now differ. Start a new one next time.
+        check.destroy();
+        check = undefined;
         throw AdapterReadError.from(update, cause);
       }
       replica.applyUpdate(update);
+    },
+    destroy() {
+      check?.destroy();
+      replica.destroy();
+    },
+  };
+}
+
+/**
+ * Check updates on a private copy of a replica before the replica sees them.
+ *
+ * The copy follows every change to the replica, including local typing.
+ * An update is applied to the copy first. Only the top-level blocks it
+ * touched are read again, so typing costs the size of the block, not the
+ * document. Block IDs are tracked per top-level block, which keeps the
+ * document-wide rule that an ID appears once.
+ */
+function createUpdateCheck(replica: ReturnType<typeof createReplica>) {
+  const source = internalsOf(replica);
+  // Reads the whole document once.
+  const copy = createReplica({
+    definition: replica.definition,
+    update: replica.snapshot(),
+  });
+  const { doc, fragment, schema } = internalsOf(copy);
+  // Repeated updates are no-ops in Yjs, including the ones checked here.
+  const follow = (update: CollaborationUpdate) =>
+    Y.applyUpdate(doc, update, remote);
+  source.doc.on("update", follow);
+
+  /** Top-level blocks changed since the last check, and their IDs before. */
+  const changed = new Set<Y.XmlElement>();
+  let reordered = false;
+  const idsOf = new Map<Y.XmlElement, readonly string[]>();
+  const owners = new Map<string, Y.XmlElement>();
+
+  function topLevel(type: Y.AbstractType<unknown>) {
+    let current: Y.AbstractType<unknown> | null = type;
+    while (current && current.parent !== fragment) current = current.parent;
+    return current instanceof Y.XmlElement ? current : undefined;
+  }
+  const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
+    for (const event of events) {
+      if (event.target === fragment) {
+        reordered = true;
+        for (const item of event.changes.added)
+          if (item.content instanceof Y.ContentType) {
+            const added = item.content.type;
+            if (added instanceof Y.XmlElement) changed.add(added);
+          }
+        continue;
+      }
+      const block = topLevel(event.target);
+      if (block) changed.add(block);
+      else reordered = true;
+    }
+  };
+  fragment.observeDeep(observe);
+
+  function release(block: Y.XmlElement) {
+    for (const id of idsOf.get(block) ?? [])
+      if (owners.get(id) === block) owners.delete(id);
+    idsOf.delete(block);
+  }
+  function claim(block: Y.XmlElement, ids: readonly string[]) {
+    for (const id of ids) {
+      const owner = owners.get(id);
+      if (owner && owner !== block) throw new Error("Duplicate block ID");
+      owners.set(id, block);
+    }
+    idsOf.set(block, ids);
+  }
+
+  /** Read blocks the way the editor would, refusing any repair. */
+  function read(blocks: readonly Y.XmlElement[]) {
+    let repaired = false;
+    const observeRepair = () => {
+      repaired = true;
+    };
+    doc.on("update", observeRepair);
+    try {
+      const nodes: Node[] = blocks.map((block) =>
+        schema.node(
+          block.nodeName,
+          block.getAttributes(),
+          yXmlFragmentToProseMirrorFragment(block, schema),
+        ),
+      );
+      if (repaired) throw new Error("Invalid shared document");
+      return decodeBlocks(schema.topNodeType.create(null, nodes));
+    } finally {
+      doc.off("update", observeRepair);
+    }
+  }
+
+  function checkOrder() {
+    let match: ContentMatch | null = schema.topNodeType.contentMatch;
+    for (const child of fragment.toArray()) {
+      const type =
+        child instanceof Y.XmlElement
+          ? schema.nodes[child.nodeName]
+          : undefined;
+      match = type ? match.matchType(type) : null;
+      if (!match) throw new Error("Invalid document structure");
+    }
+    if (!match.validEnd) throw new Error("Invalid document structure");
+  }
+
+  /** IDs of a block and the blocks nested in it. */
+  function idsIn(block: Y.XmlElement) {
+    const ids: string[] = [];
+    const visit = (element: Y.XmlElement) => {
+      const id = element.getAttribute("id");
+      if (element.nodeName === "betterEditorBlock" && id) ids.push(id);
+      for (const child of element.toArray())
+        if (child instanceof Y.XmlElement) visit(child);
+    };
+    visit(block);
+    return ids;
+  }
+
+  function settle() {
+    if (reordered) checkOrder();
+    const present = [...changed].filter(
+      (block) => block.parent === fragment && !block._item?.deleted,
+    );
+    for (const block of idsOf.keys())
+      if (block._item?.deleted || changed.has(block)) release(block);
+    if (present.length) read(present);
+    for (const block of present) claim(block, idsIn(block));
+    changed.clear();
+    reordered = false;
+  }
+
+  // Creating the copy checked the whole document. Only index its IDs.
+  for (const child of fragment.toArray())
+    if (child instanceof Y.XmlElement) claim(child, idsIn(child));
+
+  return {
+    /** @throws If the replica cannot accept the update. */
+    accept(update: CollaborationUpdate) {
+      // Local typing since the last check is already in the copy.
+      copy.applyUpdate(update);
+      settle();
+    },
+    destroy() {
+      source.doc.off("update", follow);
+      fragment.unobserveDeep(observe);
+      copy.destroy();
     },
   };
 }
@@ -422,7 +588,7 @@ export function createReplica(
     return update;
   }
 
-  return {
+  const replica = {
     /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
     /** @throws If the update is damaged or depends on edits this copy lacks. */
@@ -479,4 +645,6 @@ export function createReplica(
     updateSince: (vector: CollaborationUpdate) =>
       Y.encodeStateAsUpdate(doc, vector),
   };
+  replicaInternals.set(replica, { doc, fragment, schema });
+  return replica;
 }

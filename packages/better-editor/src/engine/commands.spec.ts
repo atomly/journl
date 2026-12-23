@@ -445,3 +445,29 @@ test("handle-selected groups retain their range through indent and outdent", () 
   expect(blocks().map((block) => block.id)).toEqual(["a", "b", "c"]);
   editor.destroy();
 });
+
+test("dragging inside an embedded editor leaves the host editor alone", () => {
+  const { editor } = setup();
+  try {
+    // A node view can mount another editor, such as an embedded note preview.
+    const nested = document.createElement("div");
+    nested.className = "ProseMirror";
+    nested.innerHTML =
+      '<div data-block-id="embedded-only"><div data-better-editor-body="image"><img alt=""></div></div>';
+    editor.view.dom.firstElementChild?.append(nested);
+    const image = nested.querySelector("img");
+    if (!image) throw new Error("Missing image");
+    const before = editor.state.selection;
+    const event = new Event("dragstart", { bubbles: true });
+    Object.defineProperty(event, "target", { value: image });
+    expect(() =>
+      editor.view.someProp("handleDOMEvents", (handlers) =>
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: jsdom has no DragEvent constructor.
+        handlers.dragstart?.(editor.view, event as DragEvent),
+      ),
+    ).not.toThrow();
+    expect(editor.state.selection.eq(before)).toBe(true);
+  } finally {
+    editor.destroy();
+  }
+});

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
+import type { ReferenceClient } from "@acme/references";
 import { Extension } from "@tiptap/core";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { DocumentPreview } from "./document-editor-view";
 import { EditorOwnerProvider } from "./editor-writes";
+import { ReferenceClientContext } from "./reference-client";
 import { SaveStatus } from "./save-status";
 
 vi.mock("@acme/ui/use-mobile", () => ({ useIsMobile: () => false }));
@@ -71,6 +73,53 @@ test("a document that cannot open uses the header dialog until the view closes",
   expect(dialog?.textContent).toContain("Try reopening");
   expect(dialog?.textContent).not.toContain("Discard");
   await render(null);
+  expect(container.querySelector("header button")).toBeNull();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+});
+
+test("an embedded note that cannot open says so inline and leaves the host editable", async () => {
+  const client: ReferenceClient = {
+    // Repeated block IDs cannot be read, like a damaged stored note.
+    loadEmbedContent: async () => ({
+      blocks: [...blocks, ...blocks],
+      status: "ready" as const,
+    }),
+    loadPreview: async () => ({ status: "ready", title: "Embedded" }),
+    openTarget: () => {},
+    resolveUrl: async () => ({ items: [] }),
+  };
+  const { container, render } = workspace();
+  await render(
+    <ReferenceClientContext.Provider value={client}>
+      <DocumentPreview
+        blocks={[
+          {
+            id: "embed",
+            props: {
+              blockId: "",
+              documentId: "source",
+              label: "Embedded",
+              resolutionToken: "",
+              targetKind: "document",
+              url: "https://example.com/source",
+              version: 1,
+            },
+            type: "contentEmbed",
+          },
+        ]}
+      />
+    </ReferenceClientContext.Provider>,
+  );
+  const toggle = container.querySelector<HTMLButtonElement>(
+    ".content-embed-toggle",
+  );
+  if (!toggle) throw new Error("Missing embed toggle");
+  await act(async () => toggle.click());
+  await vi.waitFor(() =>
+    expect(container.querySelector("main")?.textContent).toContain(
+      "Referenced content is unavailable.",
+    ),
+  );
   expect(container.querySelector("header button")).toBeNull();
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

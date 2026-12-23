@@ -343,8 +343,10 @@ test("two tabs restoring the same writes save the text once", async () => {
 test("unsent writes are reported with the ID they are sent with, and cleared by the receipt", async () => {
   const server = createServer(["Notes"]);
   const receipt = deferred<void>();
+  const sent: SessionWrite[] = [];
   const { reports, session } = open(server, {
     async commit(write) {
+      sent.push(write);
       await receipt.promise;
       return server.commit(write);
     },
@@ -353,14 +355,14 @@ test("unsent writes are reported with the ID they are sent with, and cleared by 
   expect(reports).toEqual([]);
 
   type(session.document, "b0", "Waiting for the server");
-  await vi.waitFor(() => expect(server.commits).toHaveLength(0));
-  await vi.waitFor(() => expect(reports.at(-1)).toHaveLength(1));
-  const [reported] = reports.at(-1) ?? [];
+  // The write is on its way, and its receipt has not come back.
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(reports.at(-1)).toEqual(sent);
+  expect(sent[0]).toMatchObject({ base: 0 });
 
   receipt.resolve();
   await vi.waitFor(() => expect(reports.at(-1)).toEqual([]));
-  expect(server.commits.map((write) => write.id)).toEqual([reported?.id]);
-  expect(reported).toMatchObject({ base: 0 });
+  expect(server.commits).toEqual(sent);
   const replay = createCollaborativeDocument({
     definition: testDocument,
     update: server.copy().snapshot,

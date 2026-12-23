@@ -104,9 +104,10 @@ test.describe("after the session ends on the server", () => {
     );
     await focusTab(page);
     await failedCheck;
-    await expect(
-      page.getByRole("document", { name: "Document content" }),
-    ).toHaveText("Read me offline");
+    // This device keeps unsent edits, so writing continues offline.
+    const editor = page.getByRole("textbox", { name: "Document editor" });
+    await expect(editor).toHaveText("Read me offline");
+    await expect(editor).toBeEditable();
     await expect(page).toHaveURL(path);
 
     await context.setOffline(false);

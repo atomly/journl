@@ -18,6 +18,7 @@ vi.mock("~/auth/client", () => ({
   authClient: { signIn: { social: vi.fn() } },
 }));
 vi.mock("~/components/editor/editor-writes", () => ({
+  askBeforeDroppingKeptEdits: () => {},
   useUnsavedWrites: () => () => fixture.unsaved,
 }));
 vi.mock("~/components/auth/auth-provider", () => ({

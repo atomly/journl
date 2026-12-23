@@ -61,12 +61,11 @@ test("a second tab catches up in place and follows later edits and renames", asy
   await expect(
     tab.getByRole("status").filter({ hasText: "Offline" }),
   ).toBeVisible();
-  await expect(
-    tab.getByRole("document", { name: "Document content" }),
-  ).toHaveAttribute("contenteditable", "false");
+  // This device keeps unsent edits, so writing continues offline.
+  await expect(second).toBeEditable();
 
   if (info.project.name === "mobile-webkit") {
-    // The controls stay in the layout but are inert during catch-up.
+    // The controls stay in the layout while offline.
     await expect(tab.locator('[role="toolbar"]')).toBeVisible();
   }
 
@@ -431,7 +430,8 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     }
 
     await queueOfflineEdit(" offline writing");
-    await expect(ownerBody).toHaveAttribute("contenteditable", "false");
+    // This device keeps the edits, so writing can go on.
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     await placeCaret(guestBody.locator("p"));
     await guest.keyboard.insertText(" guest writing");
     await expectSaved(guest);

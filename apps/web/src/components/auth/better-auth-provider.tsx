@@ -13,7 +13,10 @@ import {
 } from "react";
 import { authClient } from "~/auth/client";
 import { AuthProvider } from "~/components/auth/auth-provider";
-import { useUnsavedWrites } from "~/components/editor/editor-writes";
+import {
+  askBeforeDroppingKeptEdits,
+  useUnsavedWrites,
+} from "~/components/editor/editor-writes";
 import { themePlugin } from "~/lib/auth/theme-plugin";
 import { createQueryClient } from "~/trpc/query-client";
 
@@ -47,9 +50,10 @@ function AuthLink(props: ComponentProps<typeof NextLink>) {
       {...props}
       onNavigate={(event) => {
         if (props.href !== SIGN_OUT_PATH || !hasUnsavedWrites()) return;
-        // Signing out would drop these edits. Loading the page makes the
-        // browser ask first.
+        // Signing out would drop these edits, even those kept on this
+        // device. Loading the page makes the browser ask first.
         event.preventDefault();
+        askBeforeDroppingKeptEdits();
         window.location.assign(SIGN_OUT_PATH);
       }}
     />
@@ -97,6 +101,8 @@ export function BetterAuthProvider({
               path === SIGN_OUT_PATH
                 ? hasUnsavedWrites()
                 : path.startsWith("/auth/sign-");
+            if (loadsInFull && path === SIGN_OUT_PATH)
+              askBeforeDroppingKeptEdits();
             if (loadsInFull)
               replace
                 ? window.location.replace(path)

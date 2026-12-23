@@ -120,6 +120,31 @@ Derive the block IDs from the document ID, because block IDs must be unique
 across a store. Use the same function on the server when it creates the
 document's first state. Pass the seed as `initial` with revision `0`.
 
+### Carry edits to another document
+
+The first read can name a different document than the one shown, for
+example when another tab created it first. Nothing was sent yet. Read the
+blocks of the copy the edits were typed on and of the edited document, open
+a session on the named document, and apply what `rebaseOnto` returns:
+
+```ts
+import { rebaseOnto } from "@acme/better-editor/collaboration/rebase";
+
+const operations = rebaseOnto({
+  definition,
+  base: shownCopy.blocks(),
+  local: oldSession.document.blocks(),
+  target: newSession.document.blocks(),
+});
+if (operations.length) newSession.document.edit(operations);
+```
+
+Blocks the target has are edited in place. Added or edited blocks it lacks
+are added after its last block with new IDs. An untouched target with one
+empty block is filled instead. Moves and removals of blocks it lacks are
+dropped. The result is an ordinary edit, so the session reports and sends it
+like typing.
+
 ### Attach and remove views
 
 The session creates `session.document` immediately. Without an initial
@@ -136,7 +161,8 @@ when the first read succeeds.
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same
 block, or at the end if the new document lacks that block. The new view shows
-and takes focus in one commit, so keys typed right after the switch reach it.
+and takes focus in one commit, so someone typing through a switch, such as
+after `rebaseOnto`, keeps typing.
 
 Outside React, attach the same document with `createCollaborativeEditor`.
 Both APIs install the collaboration extension. Leave it out of `extensions`,

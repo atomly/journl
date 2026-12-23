@@ -97,11 +97,17 @@ function getLatestTodayKey() {
   return new Date(Date.now() + MAX_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Find or create the document that an empty date will use. */
+/**
+ * Find or create the document that an empty date will use.
+ *
+ * @param proposed - The ID a browser already shows for the date. It is used if
+ *   the date has no reservation and no document has that ID yet.
+ */
 async function reserveDocument(
   tx: TRPCContext["db"],
   owner: string,
   date: string,
+  proposed?: string,
 ) {
   const [reserved] = await tx
     .select({ documentId: JournalReservation.document_id })
@@ -113,10 +119,20 @@ async function reserveDocument(
       ),
     );
   if (reserved) return reserved.documentId;
-  const [document] = await tx
-    .insert(Document)
-    .values({ user_id: owner })
-    .returning({ id: Document.id });
+  const [taken] = proposed
+    ? await tx
+        .insert(Document)
+        .values({ id: proposed, user_id: owner })
+        .onConflictDoNothing()
+        .returning({ id: Document.id })
+    : [];
+  // An ID in use, by anyone, is never reused. The browser carries its edits over.
+  const [document] = taken
+    ? [taken]
+    : await tx
+        .insert(Document)
+        .values({ user_id: owner })
+        .returning({ id: Document.id });
   if (!document)
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
@@ -526,9 +542,11 @@ export const journalRouter = {
             revision: z.number().int().nonnegative(),
           })
           .optional(),
+        /** A new document ID the browser already shows, for an empty date. */
+        propose: z.uuid().optional(),
       }),
     )
-    .mutation(async ({ ctx, input: { date, known } }) => {
+    .mutation(async ({ ctx, input: { date, known, propose } }) => {
       const owner = ctx.session.user.id;
       // A feed or cached snapshot can be stale, including after conversion to a page.
       // Resolve the date under the current owner before trusting the client's cursor.
@@ -577,7 +595,8 @@ export const journalRouter = {
           where: { date, user_id: owner },
         });
         const documentId =
-          created?.document_id ?? (await reserveDocument(tx, owner, date));
+          created?.document_id ??
+          (await reserveDocument(tx, owner, date, propose));
         return {
           ...(await openDocument({ ...ctx, db: tx }, documentId)),
           persisted: Boolean(created),

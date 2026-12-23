@@ -5,6 +5,10 @@ import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
+import {
+  emptyDocumentState,
+  emptyParagraphId,
+} from "@acme/document/empty-document";
 import { initTRPC } from "@trpc/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
@@ -558,6 +562,63 @@ test("two tabs write the first lines of an empty date into one entry", async () 
     persisted: true,
     revision: 2,
   });
+});
+
+test("a browser's proposed document becomes the date's entry, starting from the paragraph it showed", async () => {
+  const proposed = randomUUID();
+  // The browser shows and types into its own copy before the server answers.
+  const seeded = Buffer.from(emptyDocumentState(proposed)).toString("base64");
+  const browser = { documentId: proposed, revision: 0, state: seeded };
+
+  const opened = await caller.journal.open({
+    date,
+    propose: proposed,
+    protocol: documentProtocol,
+  });
+  expect(opened).toMatchObject({
+    documentId: proposed,
+    persisted: false,
+    revision: 0,
+    state: seeded,
+  });
+  const later = await caller.journal.open({
+    date,
+    propose: randomUUID(),
+    protocol: documentProtocol,
+  });
+  expect(later.documentId).toBe(proposed);
+
+  await commitFrom(browser, [
+    {
+      data: { content: "Typed at once", type: "paragraph" },
+      id: emptyParagraphId(proposed),
+      type: "update",
+    },
+  ]);
+  const entry = await caller.journal.getByDate({ date });
+  if (!("blocks" in entry)) throw new Error("Missing entry");
+  expect(entry).toMatchObject({ document_id: proposed });
+  // One paragraph: the server's empty document was the browser's.
+  expect(entry.blocks).toEqual([
+    expect.objectContaining({
+      content: [expect.objectContaining({ text: "Typed at once" })],
+      id: emptyParagraphId(proposed),
+    }),
+  ]);
+});
+
+test("a proposed ID that is already in use is never reused", async () => {
+  const { documentId: taken } = await openPage();
+  const other = router.createCaller(contextFor(stranger));
+  const opened = await other.journal.open({
+    date,
+    propose: taken,
+    protocol: documentProtocol,
+  });
+  expect(opened.documentId).not.toBe(taken);
+  expect(opened.state).toBe(
+    Buffer.from(emptyDocumentState(opened.documentId)).toString("base64"),
+  );
 });
 
 test("a feed snapshot cannot confirm a stale revision, another owner or a converted date", async () => {

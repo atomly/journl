@@ -403,12 +403,50 @@ function createUpdateCheck(replica: ReturnType<typeof createReplica>) {
   };
 }
 
+/**
+ * Yjs client that writes seeded states. A replica opened from a seed edits as
+ * its own random client, so this client never writes anything else.
+ */
+const SEED_CLIENT = 0x5eed;
+
+/**
+ * The shared state of a new document, byte for byte the same for the same
+ * blocks.
+ *
+ * Two processes that seed a document separately, such as a browser and a
+ * server, get identical states. Edits typed on either copy then merge into
+ * one document, as if both had opened the same snapshot.
+ *
+ * Seed blocks need IDs that are unique to the document, because block IDs are
+ * unique across a store.
+ */
+export function seedCollaborationState<
+  const D extends DocumentDefinition,
+>(initial: {
+  definition: D;
+  blocks: readonly BlockOf<NoInfer<D>>[];
+}): CollaborationUpdate;
+export function seedCollaborationState(initial: {
+  definition: DocumentDefinition;
+  blocks: readonly unknown[];
+}): CollaborationUpdate {
+  const seed = createReplica(initial, SEED_CLIENT);
+  try {
+    return seed.snapshot();
+  } finally {
+    seed.destroy();
+  }
+}
+
 /** Internal merge candidates may be temporarily invalid until rebuilt. */
 export function createReplica(
   initial: Initial<unknown> & { definition: DocumentDefinition },
+  /** Only for seeded states. Every other replica must keep its random client. */
+  clientId?: number,
 ) {
   const definition = initial.definition;
   const doc = new Y.Doc();
+  if (clientId !== undefined) doc.clientID = clientId;
   const fragment = doc.getXmlFragment(field);
   const schema = compileSchema(definition);
 

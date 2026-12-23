@@ -97,6 +97,29 @@ document and in the next report.
 BetterEditor does not choose where writes are stored, who may read them or
 when to delete them. Those decisions belong to the host.
 
+### Show a new document before the server creates it
+
+A browser can show and edit a new document before the server has stored it.
+Both sides must start from the same bytes, or the first keystrokes of two
+copies land in separate blocks. Seed the first state from the same blocks on
+both sides with `seedCollaborationState`:
+
+```ts
+import { seedCollaborationState } from "@acme/better-editor/engine/collaboration";
+import { definition } from "./definition";
+
+export function emptyState(paragraphId: string) {
+  return seedCollaborationState({
+    definition,
+    blocks: [{ id: paragraphId, type: "paragraph", content: "" }],
+  });
+}
+```
+
+Derive the block IDs from the document ID, because block IDs must be unique
+across a store. Use the same function on the server when it creates the
+document's first state. Pass the seed as `initial` with revision `0`.
+
 ### Attach and remove views
 
 The session creates `session.document` immediately. Without an initial
@@ -207,7 +230,7 @@ before you retry.
 
 Create the first replica from blocks. Use the saved snapshot for each later
 replica. Rebuilding a replica from identical JSON gives it different shared
-identities.
+identities, unless both copies use `seedCollaborationState`.
 
 ```ts
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";

@@ -159,7 +159,7 @@ type Props = {
 export function SharedEditor({ session, status, busy, canWrite }: Props) {
   const { editor, host, error } = useCollaborativeEditor({
     document: session.document,
-    editable: canWrite && status === "ready",
+    editable: canWrite && (status === "ready" || status === "local"),
   });
   return (
     <EditorRoot editor={editor}>

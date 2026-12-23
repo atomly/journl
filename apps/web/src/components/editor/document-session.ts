@@ -56,6 +56,8 @@ export type DocumentSource = {
 /** What the UI shows for a document. */
 export type DocumentView = {
   status: SessionStatus;
+  /** Whether typing is accepted now. */
+  editable: boolean;
   /** The shared document to mount. Absent until it has loaded. */
   doc?: ReturnType<typeof createCollaborativeDocument<typeof journlDocument>>;
   documentId?: string;
@@ -114,6 +116,7 @@ const REOPEN_MS = 3000;
 const SAVED_NOTICE_MS = 1000;
 
 export const initialDocumentView: DocumentView = {
+  editable: false,
   persisted: false,
   status: "connecting",
 };
@@ -214,13 +217,27 @@ function createDocumentSession(
   /** Increases on every start, so results of an earlier one are ignored. */
   let attempt = 0;
   let failedOpens = 0;
+  /** The current session has caught up once. */
+  let caughtUp = false;
   let reopenTimeoutId: TimeoutId | undefined;
   let savedTimeoutId: TimeoutId | undefined;
   let connect: (() => () => void) | undefined;
   let disconnect: (() => void) | undefined;
 
-  function publish(change: Partial<DocumentView>) {
-    const next = { ...view, ...change };
+  /**
+   * Typing continues while a session catches up after a gap or a reconnect.
+   * Before the first read the document may turn out to be another one, and
+   * while offline nothing keeps edits across a reload, so those still wait.
+   */
+  function canEdit({ doc, status }: Omit<DocumentView, "editable">) {
+    return (
+      Boolean(doc) && (status === "ready" || (caughtUp && status === "local"))
+    );
+  }
+
+  function publish(change: Partial<Omit<DocumentView, "editable">>) {
+    const merged = { ...view, ...change };
+    const next = { ...merged, editable: canEdit(merged) };
     // Every keystroke gets here. Only render again if something is different.
     const shown: Record<string, unknown> = view;
     if (Object.entries(next).some(([key, value]) => value !== shown[key])) {
@@ -265,6 +282,7 @@ function createDocumentSession(
     stop();
     moved = false;
     busy = false;
+    caughtUp = false;
     issue = undefined;
     failedOpens = 0;
     view = initialDocumentView;
@@ -296,7 +314,8 @@ function createDocumentSession(
   function remember() {
     const { doc, documentId, persisted, status } = view;
     if (!session || !doc || !documentId || moved) return;
-    if (status !== "ready" && status !== "connecting") return;
+    if (status !== "ready" && status !== "local" && status !== "connecting")
+      return;
     const snapshot = doc.snapshot();
     if (snapshot.byteLength > MAX_RECENT_BYTES) return;
     recent.set(source.id, {
@@ -459,7 +478,10 @@ function createDocumentSession(
       },
       onStatus(status) {
         if (!isCurrent() || view.status === status) return;
-        if (status === "ready") issue = undefined;
+        if (status === "ready") {
+          issue = undefined;
+          caughtUp = true;
+        }
         publish({ status });
       },
       subscribe(events) {

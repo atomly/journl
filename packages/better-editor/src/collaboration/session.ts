@@ -10,14 +10,19 @@ import type { DocumentDefinition } from "../spec/types";
 import { mergeWrite } from "./merge-write";
 
 /**
- * - `connecting`: catching up with the server. Editing waits.
- * - `ready`: caught up. The editor can accept input.
+ * - `connecting`: loading. There is nothing to show yet.
+ * - `local`: the document can be edited, but the server has not confirmed what
+ *   is saved yet. This happens while a copy is shown before the first read,
+ *   and while catching up after a gap, a reconnect or a tab wake-up. Edits are
+ *   sent once the session has caught up.
+ * - `ready`: caught up.
  * - `offline`: the server cannot be reached. Retries continue.
  * - `conflict`: the server refused a write or a read. Retries have stopped.
  * - `reload`: this tab runs an outdated editor. Retries have stopped.
  */
 export type SessionStatus =
   | "connecting"
+  | "local"
   | "ready"
   | "offline"
   | "conflict"
@@ -111,8 +116,11 @@ type Session<Doc> = {
  * 3. If more edits or revisions arrived meanwhile, go again.
  *
  * Edits from others normally arrive through `subscribe` with their content, so
- * step 2 is only needed after a gap, a reconnect, or a tab wake-up. After any of
- * those the editor is locked until it has caught up.
+ * step 2 is only needed after a gap, a reconnect, or a tab wake-up. Typing
+ * continues meanwhile, with the status `local`.
+ *
+ * Nothing is sent before the first read, so the server can say what is saved
+ * first. A document shown from `initial` can be edited before that.
  *
  * The caller supplies the transport for one document. Unsaved edits live only
  * in this session, so closing it drops them.
@@ -176,8 +184,10 @@ export function openCollaborationSession(
   /** The running loop, if any. Only one runs at a time. */
   let flight: Promise<void> | undefined;
   let syncTimeoutId: TimeoutId | undefined;
-  /** The editor is locked until a read succeeds. */
+  /** The saved state is unconfirmed until a read succeeds. */
   let waitingForSync = true;
+  /** A read has answered. Writes wait for it. */
+  let confirmed = false;
   /** Increases whenever a running read can no longer unlock the editor. */
   let syncGeneration = 0;
   let lastChecked = 0;
@@ -198,6 +208,9 @@ export function openCollaborationSession(
   let batchStarted = 0;
 
   const hasUnsavedEdits = () => Boolean(inflight || buffered.length);
+  /** Status while catching up: editable once something is shown. */
+  const catchingUp = (): SessionStatus =>
+    revision >= 0 ? "local" : "connecting";
 
   /** Send the current batch once its collection window ends. */
   function scheduleWrite() {
@@ -305,14 +318,16 @@ export function openCollaborationSession(
     if (lock) {
       if (!waitingForSync) syncGeneration++;
       waitingForSync = true;
-      options.onStatus?.("connecting");
+      options.onStatus?.(catchingUp());
     }
     if (flight) return;
     clearTimeout(syncTimeoutId);
     const checkGeneration = syncGeneration;
     let reading = false;
+    /** A read could not be applied over unsent edits. Send them, then retry. */
+    let deferred = false;
     flight = (async () => {
-      if (!inflight && buffered.length) {
+      if (confirmed && !inflight && buffered.length) {
         inflight = {
           base,
           id: createEditorId(),
@@ -376,14 +391,17 @@ export function openCollaborationSession(
         ...(revision >= 0 && vector ? { vector } : {}),
       });
       reading = false;
+      confirmed = true;
       if (disposed || pageLeaving) return;
       if (!canMerge(result.guardedRevision)) {
         if (
           !result.update ||
           result.revision <= revision ||
           !(await mergeSavedWhileTyping({ ...result, update: result.update }))
-        )
+        ) {
+          deferred = hasUnsavedEdits();
           return;
+        }
         if (disposed || pageLeaving) return;
       } else if (result.revision >= revision) {
         // A streamed revision can arrive while this read is in flight.
@@ -439,7 +457,7 @@ export function openCollaborationSession(
             : blocked
               ? "conflict"
               : retryRead
-                ? "connecting"
+                ? catchingUp()
                 : "offline",
         );
         if (blocked) {
@@ -458,6 +476,7 @@ export function openCollaborationSession(
         options.onBusy?.(hasUnsavedEdits());
         if (blocked || pageLeaving) return;
         if (
+          deferred ||
           checkGeneration !== syncGeneration ||
           (!waitingForSync && announcedRevision > revision)
         )
@@ -560,6 +579,10 @@ export function openCollaborationSession(
   window.addEventListener("pageshow", pageShow);
   window.addEventListener("beforeunload", beforeUnload);
   options.onBusy?.(hasUnsavedEdits());
+  if (initial) {
+    options.onDocument?.(doc);
+    options.onStatus?.("local");
+  }
   sync();
   return {
     /** Stop the session. Unsaved edits are dropped. */

@@ -48,6 +48,8 @@ export function connect(
 - For an existing client, use its revision and optional state vector to identify missing changes.
   Return the saved revision and the missing update.
 - Pass a cached snapshot as `initial` only if it belongs to the same document.
+  The session shows it at once with the status `local`, and sends nothing
+  until the first read answers.
 - Return `guardedRevision` when the client must reconcile earlier edits before it advances.
 
 ### Receive events
@@ -79,10 +81,12 @@ The session creates `session.document` immediately. Without an initial
 snapshot, that object starts empty. Check the session status to see
 when the first read succeeds.
 
-1. Wait for `onDocument` or the first `ready` status before showing a new document.
+1. Wait for `onDocument` before showing the document. With `initial`, it is
+   called while the session opens.
 2. Pass `document: session.document` to [`useCollaborativeEditor`](transport.md#attach-a-react-view).
 3. Track saves and retries through the session. The view has no commit callback or retry method.
-4. Enable editing only if the user can write and `status === "ready"`.
+4. Enable editing only if the user can write and the status is `ready` or
+   `local`.
 
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same
@@ -203,7 +207,8 @@ write ID.
 
 | Status | What the host should do |
 | --- | --- |
-| `connecting` | Show progress. Keep the view locked during synchronization. |
+| `connecting` | Show progress. Nothing can be shown or edited yet. |
+| `local` | Allow input. The session is catching up, or shows `initial` before the first read. Edits are sent once it has caught up. |
 | `ready` | Allow input if the user has write access. Use `onBusy` to track outstanding saves. |
 | `offline` | Show the interruption. Keep the session alive for retries. |
 | `conflict` | Stop automatic retries. Keep a copy of the user's edits for recovery. |

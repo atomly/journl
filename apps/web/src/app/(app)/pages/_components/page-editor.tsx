@@ -65,7 +65,7 @@ export function PageEditor({ page }: { page: Page }) {
             agentEditorId={`page:${id}`}
             writer={live.writer}
             showToolbar
-            editable={live.status === "ready"}
+            editable={live.editable}
             document={live.doc}
             onReady={(instance) => {
               editor.current = instance;

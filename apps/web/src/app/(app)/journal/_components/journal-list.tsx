@@ -1,7 +1,11 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type React from "react";
 import { useEffect, useMemo } from "react";
 import { Virtuoso } from "react-virtuoso";
@@ -24,7 +28,12 @@ import {
 } from "./journal-entry-editor";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalListSkeleton } from "./journal-list-skeleton";
-import { listEntries } from "./list-entries";
+import {
+  type Feed,
+  listEntries,
+  recordEntry,
+  releaseSnapshots,
+} from "./list-entries";
 
 type JournalListProps = Omit<
   React.ComponentProps<typeof Virtuoso>,
@@ -44,8 +53,7 @@ export function JournalList(props: JournalListProps) {
 
 export function JournalEntries(props: JournalListProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const queryOptions = journalEntriesOptions(trpc);
+  const queryOptions = useMemo(() => journalEntriesOptions(trpc), [trpc]);
   const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
     useInfiniteQuery({
       ...queryOptions,
@@ -55,58 +63,12 @@ export function JournalEntries(props: JournalListProps) {
   return (
     <VirtualizedJournalList
       {...props}
+      queryKey={queryOptions.queryKey}
       data={data}
       error={error}
       fetchNextPage={fetchNextPage}
       hasNextPage={hasNextPage ?? false}
       isFetching={isFetching}
-      onCreateAction={(newEntry) => {
-        queryClient.setQueryData(queryOptions.queryKey, (old) => {
-          const pages = [...(old?.pages ?? [])];
-          if (pages.length === 0) {
-            return {
-              ...old,
-              pageParams: [...(old?.pageParams ?? [])],
-              pages,
-            };
-          }
-
-          let didReplace = false;
-          const updatedPages = pages.map((page) => ({
-            ...page,
-            timeline: page.timeline.map((entry) => {
-              if (entry.date === newEntry.date) {
-                didReplace = true;
-                return newEntry;
-              }
-              return entry;
-            }),
-          }));
-
-          if (!didReplace) {
-            const [firstPage, ...restPages] = updatedPages;
-            if (firstPage) {
-              return {
-                ...old,
-                pageParams: [...(old?.pageParams ?? [])],
-                pages: [
-                  {
-                    ...firstPage,
-                    timeline: [newEntry, ...firstPage.timeline],
-                  },
-                  ...restPages,
-                ],
-              };
-            }
-          }
-
-          return {
-            ...old,
-            pageParams: [...(old?.pageParams ?? [])],
-            pages: updatedPages,
-          };
-        });
-      }}
       status={status}
     />
   );
@@ -114,8 +76,7 @@ export function JournalEntries(props: JournalListProps) {
 
 export function JournalTimeline(props: JournalListProps) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const queryOptions = journalTimelineOptions(trpc);
+  const queryOptions = useMemo(() => journalTimelineOptions(trpc), [trpc]);
   const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
     useInfiniteQuery({
       ...queryOptions,
@@ -125,57 +86,57 @@ export function JournalTimeline(props: JournalListProps) {
   return (
     <VirtualizedJournalList
       {...props}
+      queryKey={queryOptions.queryKey}
       data={data}
       error={error}
       fetchNextPage={fetchNextPage}
       hasNextPage={hasNextPage ?? false}
       isFetching={isFetching}
-      onCreateAction={(newEntry) => {
-        queryClient.setQueryData(queryOptions.queryKey, (old) => ({
-          ...old,
-          pageParams: [...(old?.pageParams ?? [])],
-          pages: [...(old?.pages ?? [])].map((page) => {
-            return {
-              ...page,
-              timeline: page.timeline.map((entry) =>
-                entry.date === newEntry.date ? newEntry : entry,
-              ),
-            };
-          }),
-        }));
-      }}
       status={status}
     />
   );
 }
 
 type VirtualizedJournalListProps = JournalListProps & {
+  queryKey: QueryKey;
   status: "pending" | "error" | "success";
-  data:
-    | {
-        pages: Array<{ timeline: JournalListEntry[] }>;
-      }
-    | undefined;
+  data: Feed | undefined;
   error: { message?: string } | null;
   fetchNextPage: () => Promise<unknown>;
   hasNextPage: boolean;
   isFetching: boolean;
-  onCreateAction: (newEntry: JournalListEntry) => void;
 };
 
 function VirtualizedJournalList({
+  queryKey,
   status,
   data,
   error,
   fetchNextPage,
   hasNextPage,
   isFetching,
-  onCreateAction,
   ...rest
 }: VirtualizedJournalListProps) {
   const { setView } = useJournlAgent();
   const { scrollElement } = useAppLayout();
   const ready = useShellReady();
+
+  const queryClient = useQueryClient();
+  const pageCount = data?.pages.length ?? 0;
+  useEffect(() => {
+    if (pageCount < 2) return;
+    const feed = queryClient.getQueryData<Feed>(queryKey);
+    const released = releaseSnapshots(feed);
+    // Even an unchanged write notifies the list, which would run this again.
+    if (released !== feed) queryClient.setQueryData<Feed>(queryKey, released);
+  }, [pageCount, queryClient, queryKey]);
+
+  function onCreateAction(entry: JournalListEntry) {
+    queryClient.setQueryData<Feed>(
+      queryKey,
+      (feed) => feed && recordEntry(feed, entry),
+    );
+  }
 
   const today = useToday();
   const entries = useMemo(
@@ -250,7 +211,7 @@ function VirtualizedJournalList({
             ) : (
               <JournalEntryEditor
                 onCreateAction={onCreateAction}
-                previewBlocks={"blocks" in entry ? (entry.blocks ?? []) : []}
+                initial={"initial" in entry ? entry.initial : undefined}
               >
                 <JournalEntryHeader data-editor-heading linkDate />
               </JournalEntryEditor>

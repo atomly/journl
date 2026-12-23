@@ -25,7 +25,7 @@ vi.mock("../trpc", async () => {
   };
 });
 
-const { db, client } = createPostgresFixture(
+const { db, client, queries } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
       ([name]) =>
@@ -126,6 +126,10 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     .orderBy(schema.BlockEdge.to_id);
   const first = await caller.journal.getEntries({ limit: 1 });
   expect(first.nextPage).toBe("2020-01-31");
+  expect(first.timeline[0]).toMatchObject({
+    initial: { documentId: docs[0], state: expect.any(String) },
+  });
+  expect(await db.select().from(schema.DocumentCollaboration)).toHaveLength(1);
   const second = await caller.journal.getEntries({
     cursor: first.nextPage,
     limit: 1,
@@ -141,10 +145,22 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     limit: 1,
   });
   expect(third.timeline[0]).toMatchObject({
-    blocks: expect.any(Array),
     date: "2020-01-29",
+    initial: { documentId: docs[2], state: expect.any(String) },
   });
   expect(third.nextPage).toBeNull();
+  const timeline = await caller.journal.getTimeline({
+    cursor: new Date("2020-01-31T12:00:00").getTime(),
+    limit: 4,
+  });
+  expect(timeline.timeline).toEqual([
+    first.timeline[0],
+    second.timeline[0],
+    third.timeline[0],
+    { date: "2020-01-28" },
+  ]);
+  expect(second.timeline[0]).not.toHaveProperty("initial");
+  expect(JSON.stringify(second)).not.toContain("Original stored writing");
   expect(
     await db.select().from(schema.BlockNode).orderBy(schema.BlockNode.id),
   ).toEqual(originalNodes);
@@ -432,4 +448,50 @@ test("a delayed rename cannot undo an acknowledged revert", async () => {
   expect((await caller.pages.getById({ id: page.id }))?.title).toBe(
     current.title,
   );
+});
+
+test("a saved date transfers its shared content once and verifies the revision before editing", async () => {
+  const documentId = randomUUID();
+  await db.insert(schema.Document).values({ id: documentId, user_id: owner });
+  await db
+    .insert(schema.JournalEntry)
+    .values({ date, document_id: documentId, user_id: owner });
+  await db.insert(schema.BlockNode).values({
+    data: { content: "Saved writing", type: "paragraph" },
+    document_id: documentId,
+    id: randomUUID(),
+    user_id: owner,
+  });
+  const page = await caller.journal.getEntries({
+    cursor: "2026-10-02",
+    limit: 1,
+  });
+  const entry = page.timeline[0];
+  expect(entry).not.toHaveProperty("blocks");
+  if (!entry || !("initial" in entry) || !entry.initial)
+    throw new Error("Missing saved state");
+  const initial = entry.initial;
+  expect(initial).toMatchObject({
+    documentId,
+    guardedRevision: 0,
+    revision: 0,
+    state: expect.any(String),
+  });
+  queries.length = 0;
+  const timeline = await caller.journal.getTimeline({
+    cursor: new Date(`${date}T12:00:00`).getTime(),
+    limit: 2,
+  });
+  expect(timeline.timeline).toEqual([entry, { date: "2026-09-30" }]);
+  expect(queries).toHaveLength(1);
+  queries.length = 0;
+  const confirmed = await caller.journal.open({
+    date,
+    known: { documentId, revision: initial.revision },
+    protocol: documentProtocol,
+  });
+  expect(confirmed).toEqual({ ...initial, persisted: true, state: null });
+  expect(queries).toHaveLength(1);
+  expect(queries[0]).not.toContain('"state"');
+  expect(await db.select().from(schema.JournalReservation)).toHaveLength(0);
 });

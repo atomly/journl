@@ -1,26 +1,21 @@
-import {
-  DocumentReadError,
-  documentBlocks,
-  type StoredBlock,
-  type StoredEdge,
-} from "@acme/document";
+import { DocumentReadError } from "@acme/document";
+import type { openDocument } from "~/documents/collaboration";
 
-/** A failed document read must not prevent reading the rest of a journal page. */
-export function readJournalContent<
-  T extends {
-    block_nodes: readonly StoredBlock[];
-    block_edges: readonly StoredEdge[];
-  },
->({ block_nodes, block_edges, ...entry }: T) {
+type Saved = Awaited<ReturnType<typeof openDocument>>;
+
+/** One unsupported document must not hide other dates or appear empty. */
+export async function readJournalContent(
+  {
+    date,
+    document_id,
+    initial,
+  }: { date: string; document_id: string; initial: Saved | null },
+  open: (documentId: string) => Promise<Saved>,
+) {
   try {
-    return {
-      ...entry,
-      blocks: documentBlocks(block_nodes, block_edges),
-    };
+    return { date, document_id, initial: initial ?? (await open(document_id)) };
   } catch (error) {
     if (!(error instanceof DocumentReadError)) throw error;
-    // Keep the saved rows intact. Do not return partial blocks or raw content
-    // from a scope mismatch, and never mount an editor for this result.
-    return { ...entry, contentReadError: true as const };
+    return { contentReadError: true as const, date, document_id };
   }
 }

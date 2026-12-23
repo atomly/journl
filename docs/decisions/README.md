@@ -11,8 +11,9 @@ Choose a path through the decisions.
 - **Editor.** Follow a [custom reference](0018-better-editor-definitions.md)
   from its definition through React, a concurrent move and a saved edit.
 - **Concurrent editing.** Start with [document sessions](0014-document-sessions.md),
-  then read about [event delivery](0010-document-events.md) and
-  [overlapping edits](0015-merge-overlapping-edits.md).
+  then read about [event delivery](0010-document-events.md),
+  [overlapping edits](0015-merge-overlapping-edits.md) and
+  [journal feed sessions](0020-journal-feed-sessions.md).
 - **AI.** Connect [chat and writing](0009-chat-and-writing.md) to
   [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
 
@@ -43,6 +44,7 @@ is superseded.
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
 | [0019 · Migrate tables to one cell format](0019-structured-table-cells.md) | 2026-12-21 | Accepted |
+| [0020 · Send each journal entry's saved state with the feed](0020-journal-feed-sessions.md) | 2026-12-23 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

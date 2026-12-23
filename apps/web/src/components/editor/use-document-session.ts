@@ -11,6 +11,7 @@ import {
   type DocumentView,
   documentSession,
   initialDocumentView,
+  type SavedDocument,
 } from "./document-session";
 import { useEditorWrites } from "./editor-writes";
 
@@ -19,6 +20,7 @@ import { useEditorWrites } from "./editor-writes";
  *
  * @param source - The place that shows the document. Must be memoized: a new
  *   object opens a new session.
+ * @param on.initial - A saved snapshot to show read-only until this source is verified.
  * @param on.event - Reacts to events other than edits, such as a rename.
  * @param on.saved - Refreshes other views of the document. Links and previews
  *   are always refreshed.
@@ -26,7 +28,11 @@ import { useEditorWrites } from "./editor-writes";
  */
 export function useDocumentSession(
   source: DocumentSource,
-  on: { event?(event: DocumentEvent): void; saved?(): void } = {},
+  on: {
+    initial?: SavedDocument;
+    event?(event: DocumentEvent): void;
+    saved?(): void;
+  } = {},
 ): DocumentView & { flush(): Promise<void> } {
   const api = useTRPCClient();
   const trpc = useTRPC();
@@ -41,6 +47,7 @@ export function useDocumentSession(
     if (!writes) return;
     const current = documentSession({
       api,
+      initial: handlers.current.initial,
       onSaved() {
         invalidateDocumentReferences(queryClient, trpc);
         handlers.current.saved?.();

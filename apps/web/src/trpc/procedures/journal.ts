@@ -1,6 +1,18 @@
-import { and, cosineDistance, desc, eq, gt, sql } from "@acme/db";
+import {
+  and,
+  cosineDistance,
+  desc,
+  eq,
+  gt,
+  gte,
+  lt,
+  lte,
+  type SQL,
+  sql,
+} from "@acme/db";
 import {
   Document,
+  DocumentCollaboration,
   DocumentEmbedding,
   JournalEntry,
   JournalReservation,
@@ -14,6 +26,7 @@ import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { model } from "~/ai/providers/openai/embedding";
+import { canEditDocument } from "~/documents/access";
 import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
@@ -24,12 +37,46 @@ import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
 import { readJournalContent } from "./journal-content";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
-type JournalContentEntry = JournalEntry & ReturnType<typeof readJournalContent>;
-
 type JournalContentEntries = (
-  | { date: string }
-  | Exclude<JournalContentEntry, undefined>
+  | { date: string; document_id?: string }
+  | Awaited<ReturnType<typeof readJournalContent>>
 )[];
+
+/** Read only the shared state. Block rows are needed once, on the first open. */
+function feedRows(
+  db: TRPCContext["db"],
+  owner: string,
+  dates: SQL | undefined,
+) {
+  return db
+    .select({
+      date: JournalEntry.date,
+      document_id: JournalEntry.document_id,
+      initial: {
+        documentId: DocumentCollaboration.document_id,
+        guardedRevision: DocumentCollaboration.structure_revision,
+        revision: DocumentCollaboration.revision,
+        state: DocumentCollaboration.state,
+      },
+    })
+    .from(JournalEntry)
+    .innerJoin(Document, eq(Document.id, JournalEntry.document_id))
+    .leftJoin(
+      DocumentCollaboration,
+      eq(DocumentCollaboration.document_id, Document.id),
+    )
+    .where(and(eq(JournalEntry.user_id, owner), canEditDocument(owner), dates))
+    .orderBy(desc(JournalEntry.date));
+}
+
+function loadEntries(
+  ctx: TRPCContext,
+  rows: Awaited<ReturnType<typeof feedRows>>,
+) {
+  return Promise.all(
+    rows.map((row) => readJournalContent(row, (id) => openDocument(ctx, id))),
+  );
+}
 
 function formatDateKey(date: Date) {
   const year = date.getFullYear();
@@ -292,26 +339,21 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const results = await ctx.db.query.JournalEntry.findMany({
-          limit: input.limit + 1,
-          orderBy: { date: "desc" },
-          where: {
-            date: input.cursor
-              ? { lt: input.cursor }
-              : { lte: getLatestTodayKey() },
-            user_id: ctx.session.user.id,
-          },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
+        const results = await feedRows(
+          ctx.db,
+          ctx.session.user.id,
+          input.cursor
+            ? lt(JournalEntry.date, input.cursor)
+            : lte(JournalEntry.date, getLatestTodayKey()),
+        ).limit(input.limit + 1);
 
         const hasMore = results.length > input.limit;
         const pageResults = hasMore ? results.slice(0, input.limit) : results;
 
-        const timeline: JournalContentEntries =
-          pageResults.map(readJournalContent);
+        const timeline: JournalContentEntries = await loadEntries(
+          ctx,
+          pageResults,
+        );
 
         const nextPage = hasMore
           ? (pageResults[pageResults.length - 1]?.date ?? null)
@@ -414,22 +456,14 @@ export const journalRouter = {
         const fromKey = formatDateKey(from);
         const toKey = formatDateKey(to);
 
-        const results = await ctx.db.query.JournalEntry.findMany({
-          orderBy: { date: "asc" },
-          where: {
-            date: { gte: toKey, lte: fromKey },
-            user_id: ctx.session.user.id,
-          },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
-
+        const results = await feedRows(
+          ctx.db,
+          ctx.session.user.id,
+          and(gte(JournalEntry.date, toKey), lte(JournalEntry.date, fromKey)),
+        );
+        const entries = await loadEntries(ctx, results);
         const entriesByDate = new Map(
-          results.map((entry) => {
-            return [entry.date, readJournalContent(entry)];
-          }),
+          entries.map((entry) => [entry.date, entry]),
         );
 
         // Generate all dates in the range and fill missing days with placeholders
@@ -483,24 +517,65 @@ export const journalRouter = {
    * together. It is listed as an entry only after the first write.
    */
   open: editProcedure
-    .input(z.object({ date: z.iso.date() }))
-    .mutation(async ({ ctx, input: { date } }) => {
+    .input(
+      z.object({
+        date: z.iso.date(),
+        known: z
+          .object({
+            documentId: z.uuid(),
+            revision: z.number().int().nonnegative(),
+          })
+          .optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input: { date, known } }) => {
       const owner = ctx.session.user.id;
-      const findEntry = (db: TRPCContext["db"]) =>
-        db.query.JournalEntry.findFirst({
-          columns: { document_id: true },
-          where: { date, user_id: owner },
-        });
-      const entry = await findEntry(ctx.db);
-      if (entry)
+      // A feed or cached snapshot can be stale, including after conversion to a page.
+      // Resolve the date under the current owner before trusting the client's cursor.
+      const [entry] = await ctx.db
+        .select({
+          documentId: JournalEntry.document_id,
+          guardedRevision: DocumentCollaboration.structure_revision,
+          revision: DocumentCollaboration.revision,
+        })
+        .from(JournalEntry)
+        .innerJoin(Document, eq(Document.id, JournalEntry.document_id))
+        .leftJoin(
+          DocumentCollaboration,
+          eq(DocumentCollaboration.document_id, Document.id),
+        )
+        .where(
+          and(
+            eq(JournalEntry.date, date),
+            eq(JournalEntry.user_id, owner),
+            canEditDocument(owner),
+          ),
+        );
+      if (entry) {
+        if (
+          known?.documentId === entry.documentId &&
+          known.revision === entry.revision &&
+          entry.guardedRevision !== null
+        )
+          return {
+            documentId: entry.documentId,
+            guardedRevision: entry.guardedRevision,
+            persisted: true,
+            revision: known.revision,
+            state: null,
+          };
         return {
-          ...(await openDocument(ctx, entry.document_id)),
+          ...(await openDocument(ctx, entry.documentId)),
           persisted: true,
         };
+      }
       return ctx.db.transaction(async (tx) => {
         // First writes take the same lock, so the date cannot gain an entry here.
         await lockExploreOwner(tx, owner);
-        const created = await findEntry(tx);
+        const created = await tx.query.JournalEntry.findFirst({
+          columns: { document_id: true },
+          where: { date, user_id: owner },
+        });
         const documentId =
           created?.document_id ?? (await reserveDocument(tx, owner, date));
         return {

@@ -75,6 +75,28 @@ server applied the exact update to its original base.
 Show the user when edits are pending. Give the user a way to recover
 unsaved edits before a reload.
 
+### Keep unsent writes across reloads
+
+The session holds unsent writes in memory. To keep them, pass `onPending`
+and store what it reports. It receives every write the server has not
+confirmed, oldest first, as plain `SessionWrite` data. Replace the stored
+list each time. An empty list means nothing is unsent.
+
+It reports shortly after typing, after each receipt, when the page is hidden
+or left, and when the session closes. With `onPending`, the session stops
+asking before the page unloads, because the host keeps the writes.
+
+To restore them, open the next session with
+`initial: { revision, snapshot, pending }`. Use a saved snapshot that is at
+least as new as the one the writes were typed on. The writes show at once and
+are sent unchanged after the first read. They keep their IDs, so a write the
+server already saved is not saved twice, even when two tabs restore it. A
+write too old to merge stops the session with `conflict`, and stays in the
+document and in the next report.
+
+BetterEditor does not choose where writes are stored, who may read them or
+when to delete them. Those decisions belong to the host.
+
 ### Attach and remove views
 
 The session creates `session.document` immediately. Without an initial
@@ -86,7 +108,7 @@ when the first read succeeds.
 2. Pass `document: session.document` to [`useCollaborativeEditor`](transport.md#attach-a-react-view).
 3. Track saves and retries through the session. The view has no commit callback or retry method.
 4. Enable editing only if the user can write and the status is `ready` or
-   `local`.
+   `local`. Allow `offline` too if the host keeps unsent writes.
 
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same
@@ -117,9 +139,11 @@ A read-only view still receives remote changes. Removing the view does
 not transfer ownership of the save queue. Keep the session open while
 it is busy.
 
-**Calling `close()` discards unsaved edits.** Call `await session.flush()`
+**Calling `close()` discards unsaved edits** after a last `onPending`
+report. Call `await session.flush()`
 before you close the session. If the result is `undefined`, the save did
-not finish. Keep the session open for recovery.
+not finish. Keep the session open for recovery, or keep what `onPending`
+reported.
 
 ## Reject incompatible clients
 
@@ -210,7 +234,7 @@ write ID.
 | `connecting` | Show progress. Nothing can be shown or edited yet. |
 | `local` | Allow input. The session is catching up, or shows `initial` before the first read. Edits are sent once it has caught up. |
 | `ready` | Allow input if the user has write access. Use `onBusy` to track outstanding saves. |
-| `offline` | Show the interruption. Keep the session alive for retries. |
+| `offline` | Show the interruption. Keep the session alive for retries. A shown document can still be edited if the host keeps unsent writes. |
 | `conflict` | Stop automatic retries. Keep a copy of the user's edits for recovery. |
 | `reload` | Preserve unsaved work before loading the compatible client. |
 

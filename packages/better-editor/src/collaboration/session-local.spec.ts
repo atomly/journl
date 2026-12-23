@@ -172,6 +172,26 @@ function type(doc: Doc, id: string, content: string) {
   doc.edit([{ data: { content, type: "paragraph" }, id, type: "update" }]);
 }
 
+/** A write typed on a saved copy, as a closed tab would have left it. */
+function writeOn(server: Server, id: string, content: string): SessionWrite {
+  const { revision, snapshot } = server.copy();
+  const doc = createCollaborativeDocument({
+    definition: testDocument,
+    update: snapshot,
+  });
+  try {
+    const before = doc.stateVector();
+    type(doc, id, content);
+    return {
+      base: revision,
+      id: crypto.randomUUID(),
+      update: doc.updateSince(before),
+    };
+  } finally {
+    doc.destroy();
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -187,6 +207,7 @@ function open(
   > = {},
 ) {
   const statuses: SessionStatus[] = [];
+  const reports: SessionWrite[][] = [];
   const shown: Doc[] = [];
   const session = openCollaborationSession({
     catchUp: server.catchUp,
@@ -194,18 +215,28 @@ function open(
     commit: server.commit,
     definition: testDocument,
     onDocument: (doc) => shown.push(doc),
+    onPending: (writes) => reports.push([...writes]),
     onStatus: (status) => statuses.push(status),
     subscribe: server.subscribe,
     ...options,
   });
   opened.push(session);
-  return { session, shown, statuses };
+  return { reports, session, shown, statuses };
 }
 
 const opened: { close(): void }[] = [];
 
+function setHidden(hidden: boolean) {
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    value: hidden,
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
 afterEach(() => {
   for (const session of opened.splice(0)) session.close();
+  setHidden(false);
   vi.useRealTimers();
 });
 
@@ -251,6 +282,124 @@ test("a saved copy can be edited at once, and its edits are sent after the first
   expect(statuses.at(-1)).toBe("ready");
 });
 
+test("restored writes show at once and save once, even one the server already has", async () => {
+  const server = createServer(["Intro", "Notes"]);
+  const copy = server.copy();
+  const sent = writeOn(server, "b0", "Saved before the tab closed");
+  const unsent = writeOn(server, "b1", "Never sent");
+  // The first write reached the server, but its receipt was lost.
+  await server.commit(sent);
+
+  const { reports, session } = open(server, {
+    initial: { ...copy, pending: [sent, unsent] },
+  });
+  expect(texts(session.document)).toEqual([
+    "Saved before the tab closed",
+    "Never sent",
+  ]);
+
+  expect(await session.flush()).toBe(server.revision);
+  expect(server.texts()).toEqual(["Saved before the tab closed", "Never sent"]);
+  // Both restored writes kept their IDs, so the first one was not merged twice.
+  expect(server.commits.map((write) => write.id)).toEqual([
+    sent.id,
+    sent.id,
+    unsent.id,
+  ]);
+  expect(server.revision).toBe(2);
+  expect(reports.at(-1)).toEqual([]);
+});
+
+test("restored writes are sent on their own after the first read", async () => {
+  const server = createServer(["Notes"]);
+  const copy = server.copy();
+  const pending = [writeOn(server, "b0", "Sent without a flush")];
+  const { reports, statuses } = open(server, {
+    initial: { ...copy, pending },
+  });
+  await vi.waitFor(() =>
+    expect(server.texts()).toEqual(["Sent without a flush"]),
+  );
+  await vi.waitFor(() => expect(reports.at(-1)).toEqual([]));
+  expect(statuses.at(-1)).toBe("ready");
+});
+
+test("two tabs restoring the same writes save the text once", async () => {
+  const server = createServer(["Notes"]);
+  const copy = server.copy();
+  const pending = [writeOn(server, "b0", "Written offline")];
+
+  const first = open(server, { initial: { ...copy, pending } });
+  const second = open(server, { initial: { ...copy, pending } });
+  await Promise.all([first.session.flush(), second.session.flush()]);
+  await first.session.flush();
+
+  expect(server.revision).toBe(1);
+  expect(server.texts()).toEqual(["Written offline"]);
+  expect(texts(first.session.document)).toEqual(["Written offline"]);
+  expect(texts(second.session.document)).toEqual(["Written offline"]);
+});
+
+test("unsent writes are reported with the ID they are sent with, and cleared by the receipt", async () => {
+  const server = createServer(["Notes"]);
+  const receipt = deferred<void>();
+  const { reports, session } = open(server, {
+    async commit(write) {
+      await receipt.promise;
+      return server.commit(write);
+    },
+  });
+  await session.flush();
+  expect(reports).toEqual([]);
+
+  type(session.document, "b0", "Waiting for the server");
+  await vi.waitFor(() => expect(server.commits).toHaveLength(0));
+  await vi.waitFor(() => expect(reports.at(-1)).toHaveLength(1));
+  const [reported] = reports.at(-1) ?? [];
+
+  receipt.resolve();
+  await vi.waitFor(() => expect(reports.at(-1)).toEqual([]));
+  expect(server.commits.map((write) => write.id)).toEqual([reported?.id]);
+  expect(reported).toMatchObject({ base: 0 });
+  const replay = createCollaborativeDocument({
+    definition: testDocument,
+    update: server.copy().snapshot,
+  });
+  expect(texts(replay)).toEqual(["Waiting for the server"]);
+  replay.destroy();
+});
+
+test("hiding the page reports typing that has not reached a batch yet", async () => {
+  const server = createServer(["Notes"]);
+  const { reports, session } = open(server);
+  await session.flush();
+  vi.useFakeTimers();
+
+  type(session.document, "b0", "Just typed");
+  expect(reports).toEqual([]);
+  setHidden(true);
+  expect(reports).toHaveLength(1);
+  const [write] = reports[0] ?? [];
+  const replay = createCollaborativeDocument({
+    definition: testDocument,
+    update: server.copy().snapshot,
+  });
+  replay.applyUpdate(write?.update ?? new Uint8Array());
+  expect(texts(replay)).toEqual(["Just typed"]);
+  replay.destroy();
+});
+
+test("closing a session reports what it could not send", async () => {
+  const server = createServer(["Notes"]);
+  const { reports, session } = open(server, {
+    commit: () => new Promise(() => {}),
+  });
+  await session.flush();
+  type(session.document, "b0", "Left behind");
+  session.close();
+  expect(reports.at(-1)).toHaveLength(1);
+});
+
 test("typing while reconnecting keeps the editor open and is saved", async () => {
   const server = createServer(["Intro", "Notes"]);
   const read = deferred<void>();
@@ -287,3 +436,51 @@ test("typing while reconnecting keeps the editor open and is saved", async () =>
   expect(statuses.at(-1)).toBe("ready");
   expect(statuses).not.toContain("connecting");
 });
+
+test("restored writes too old to merge stop with a conflict and stay in the editor", async () => {
+  const server = createServer(["Intro", "Notes"], { retained: 2 });
+  const copy = server.copy();
+  const late = writeOn(server, "b1", "Typed long ago");
+  for (const content of ["one", "two", "three"])
+    server.peer(
+      [
+        {
+          afterId: "b1",
+          block: { content, id: content, type: "paragraph" },
+          parentId: null,
+          type: "insert",
+        },
+      ],
+      true,
+    );
+  const failures: unknown[] = [];
+  const { reports, session, statuses } = open(server, {
+    initial: { ...copy, pending: [late] },
+    onError: (error) => failures.push(error),
+  });
+
+  await vi.waitFor(() => expect(statuses.at(-1)).toBe("conflict"));
+  expect(failures).toEqual([expect.any(Refused)]);
+  expect(texts(session.document)).toContain("Typed long ago");
+  // Still reported, so a reload does not lose it either.
+  expect(reports.at(-1)?.map((write) => write.id)).toEqual([late.id]);
+});
+
+test.each([
+  { kept: true, prompts: false },
+  { kept: false, prompts: true },
+])(
+  "unsent edits ask before the page unloads unless they are kept elsewhere (kept: $kept)",
+  async ({ kept, prompts }) => {
+    const server = createServer(["Notes"]);
+    const { session } = open(server, {
+      commit: () => new Promise(() => {}),
+      ...(kept ? {} : { onPending: undefined }),
+    });
+    await session.flush();
+    type(session.document, "b0", "Unsent");
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(prompts);
+  },
+);

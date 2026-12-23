@@ -14,9 +14,10 @@ import { mergeWrite } from "./merge-write";
  * - `local`: the document can be edited, but the server has not confirmed what
  *   is saved yet. This happens while a copy is shown before the first read,
  *   and while catching up after a gap, a reconnect or a tab wake-up. Edits are
- *   sent once the session has caught up.
+ *   kept and sent once the session has caught up.
  * - `ready`: caught up.
- * - `offline`: the server cannot be reached. Retries continue.
+ * - `offline`: the server cannot be reached. Retries continue, and a document
+ *   that is already shown can still be edited.
  * - `conflict`: the server refused a write or a read. Retries have stopped.
  * - `reload`: this tab runs an outdated editor. Retries have stopped.
  */
@@ -65,6 +66,16 @@ export type SessionSnapshot = {
   snapshot: Uint8Array;
 };
 
+/** Where a session starts: a saved copy and the writes it could not send. */
+export type SessionStart = SessionSnapshot & {
+  /**
+   * Writes reported by `onPending` in an earlier session, in the same order.
+   * They show at once and are sent unchanged after the first read. Each keeps
+   * its ID, so one that already reached the server is not saved twice.
+   */
+  pending?: readonly SessionWrite[];
+};
+
 type TimeoutId = ReturnType<typeof setTimeout>;
 
 const INITIAL_SYNC_RETRY_MS = 1250;
@@ -81,7 +92,7 @@ const PEER_ACTIVITY_MS = 10_000;
 const NAVIGATION_GRACE_MS = 2000;
 
 type SessionOptions<Doc> = {
-  initial?: SessionSnapshot;
+  initial?: SessionStart;
   commit(
     write: SessionWrite,
   ): Promise<{ revision: number; appliedAsSent?: boolean }>;
@@ -96,6 +107,7 @@ type SessionOptions<Doc> = {
   onBusy?(busy: boolean): void;
   onDocument?(doc: Doc): void;
   onError?(error: unknown): void;
+  onPending?(writes: readonly SessionWrite[]): void;
 };
 type Session<Doc> = {
   document: Doc;
@@ -123,10 +135,10 @@ type Session<Doc> = {
  * first. A document shown from `initial` can be edited before that.
  *
  * The caller supplies the transport for one document. Unsaved edits live only
- * in this session, so closing it drops them.
+ * in this session unless the caller keeps what `onPending` reports.
  *
  * @param options.initial - Saved state to show until the first read confirms
- *   it, such as a copy kept from an earlier session.
+ *   it, such as a copy kept from an earlier session, and writes to restore.
  * @param options.commit - Save a batch. Set `appliedAsSent` on the result only
  *   if the saved document is exactly `base` plus this update.
  * @param options.catchUp - Read what is missing after `revision`.
@@ -136,6 +148,12 @@ type Session<Doc> = {
  * @param options.onBusy - Whether unsaved edits exist.
  * @param options.onDocument - The document is loaded and can be shown.
  * @param options.onError - Retries stopped because of this error.
+ * @param options.onPending - The writes not confirmed by the server, oldest
+ *   first. Called shortly after typing, when a receipt removes a write, when
+ *   the page is hidden or left, and when the session closes. A receipt that
+ *   arrives after closing is still reported. Pass them back as
+ *   `initial.pending` to restore them. Keeping them makes the session stop
+ *   asking before the page unloads.
  */
 export function openCollaborationSession<const D extends DocumentDefinition>(
   options: SessionOptions<CollaborativeDocument<D>> & { definition: D },
@@ -147,12 +165,25 @@ export function openCollaborationSession(
   const doc = initial
     ? createLiveReplica({ definition, update: initial.snapshot })
     : createLiveReplica({ blocks: [], definition });
+  /** Restored writes, sent unchanged before anything typed here. */
+  const queued = [...(initial?.pending ?? [])];
+  try {
+    for (const write of queued) doc.applyUpdate(write.update);
+  } catch (error) {
+    doc.destroy();
+    throw error;
+  }
   // Saved copies are never shown, so they skip the check that protects a
   // mounted editor. Opening one still reads it, and merges read it again.
   const reopen = (update: Uint8Array) => createReplica({ definition, update });
   // Local edits move through two places: `buffered`, then `inflight`.
   /** Edits typed since the last batch was sent. */
   let buffered: Uint8Array[] = [];
+  /**
+   * ID of the buffered batch. It is chosen when the batch starts, so a batch
+   * reported by `onPending` is sent with the same ID.
+   */
+  let batchId = createEditorId();
   /** Saved revision that the oldest buffered edit was typed on. */
   let base = initial?.revision ?? -1;
   /** Batch sent to the server and not confirmed yet. */
@@ -207,10 +238,43 @@ export function openCollaborationSession(
   let peerActiveUntil = 0;
   let batchStarted = 0;
 
-  const hasUnsavedEdits = () => Boolean(inflight || buffered.length);
+  // Reports of unsent writes.
+  let pendingChanged = queued.length > 0;
+  let reportTimeoutId: TimeoutId | undefined;
+
+  const hasUnsavedEdits = () =>
+    Boolean(inflight || queued.length || buffered.length);
   /** Status while catching up: editable once something is shown. */
   const catchingUp = (): SessionStatus =>
     revision >= 0 ? "local" : "connecting";
+
+  /** Writes not confirmed by the server, oldest first. */
+  function pendingWrites() {
+    const writes = inflight ? [inflight, ...queued] : [...queued];
+    if (buffered.length) {
+      // Merge as it goes, so each report merges only what is new.
+      if (buffered.length > 1) buffered = [mergeCollaborationUpdates(buffered)];
+      const [update = new Uint8Array()] = buffered;
+      writes.push({ base, id: batchId, update, ...(resumes && { resumes }) });
+    }
+    return writes;
+  }
+
+  /** Report unsent writes now, if they changed since the last report. */
+  function reportPending() {
+    clearTimeout(reportTimeoutId);
+    reportTimeoutId = undefined;
+    if (!pendingChanged || !options.onPending) return;
+    pendingChanged = false;
+    options.onPending(pendingWrites());
+  }
+
+  /** Note that unsent writes changed. Typing is reported once per batch. */
+  function notePending(now: boolean) {
+    pendingChanged = true;
+    if (now) reportPending();
+    else reportTimeoutId ??= setTimeout(reportPending, SOLO_BATCH_MS);
+  }
 
   /** Send the current batch once its collection window ends. */
   function scheduleWrite() {
@@ -266,7 +330,13 @@ export function openCollaborationSession(
     revision: number;
     update: Uint8Array;
   }) {
-    if (!saved || base !== revision || inflight || !buffered.length)
+    if (
+      !saved ||
+      base !== revision ||
+      inflight ||
+      queued.length ||
+      !buffered.length
+    )
       return false;
     const ancestor = saved.snapshot();
     const next = reopen(ancestor);
@@ -295,6 +365,7 @@ export function openCollaborationSession(
     unmerged = undefined;
     base = result.revision;
     acceptRevision(result.revision);
+    notePending(true);
     return true;
   }
 
@@ -327,15 +398,17 @@ export function openCollaborationSession(
     /** A read could not be applied over unsent edits. Send them, then retry. */
     let deferred = false;
     flight = (async () => {
+      if (confirmed && !inflight) inflight = queued.shift();
       if (confirmed && !inflight && buffered.length) {
         inflight = {
           base,
-          id: createEditorId(),
+          id: batchId,
           resumes,
           update: mergeCollaborationUpdates(buffered),
         };
         buffered = [];
         resumes = undefined;
+        batchId = createEditorId();
       }
       let caughtUp = false;
       if (inflight) {
@@ -369,6 +442,7 @@ export function openCollaborationSession(
           } else unmerged = sent.update;
         }
         inflight = undefined;
+        notePending(true);
       }
       if (disposed) return;
       if (
@@ -482,6 +556,8 @@ export function openCollaborationSession(
         )
           syncTimeoutId = setTimeout(sync, 0);
         else if (waitingForSync) syncTimeoutId = setTimeout(sync, retryDelay);
+        // Restored writes waited for the first read. Send them now.
+        else if (queued.length) syncTimeoutId = setTimeout(sync, 0);
         else if (buffered.length) scheduleWrite();
       });
   }
@@ -498,6 +574,7 @@ export function openCollaborationSession(
       }
     }
     buffered.push(update);
+    notePending(false);
     options.onBusy?.(true);
     if (!flight && first) scheduleWrite();
   });
@@ -505,6 +582,8 @@ export function openCollaborationSession(
     if (document.hidden) {
       if (visibleSinceSync) syncGeneration++;
       visibleSinceSync = false;
+      // The page may never be shown again.
+      reportPending();
     } else if (
       !visibleSinceSync ||
       waitingForSync ||
@@ -521,7 +600,7 @@ export function openCollaborationSession(
   };
   const beforeUnload = (event: BeforeUnloadEvent) => {
     navigationStarted = Date.now();
-    if (!hasUnsavedEdits()) return;
+    if (!hasUnsavedEdits() || options.onPending) return;
     event.preventDefault();
   };
   unsubscribeEvents = options.subscribe({
@@ -568,6 +647,7 @@ export function openCollaborationSession(
   const pageHide = () => {
     pageLeaving = true;
     clearTimeout(syncTimeoutId);
+    reportPending();
   };
   const pageShow = () => {
     if (!pageLeaving) return;
@@ -579,15 +659,19 @@ export function openCollaborationSession(
   window.addEventListener("pageshow", pageShow);
   window.addEventListener("beforeunload", beforeUnload);
   options.onBusy?.(hasUnsavedEdits());
+  reportPending();
   if (initial) {
     options.onDocument?.(doc);
     options.onStatus?.("local");
   }
   sync();
   return {
-    /** Stop the session. Unsaved edits are dropped. */
+    /**
+     * Stop the session. Unsent writes are reported once more, then dropped.
+     */
     close() {
       if (disposed) return;
+      reportPending();
       disposed = true;
       clearTimeout(syncTimeoutId);
       unsubscribe();

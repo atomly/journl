@@ -220,8 +220,12 @@ test("a saved copy can be edited at once, and its edits are sent after the first
     },
   ]);
   const read = deferred<void>();
+  let reads = 0;
+  vi.useFakeTimers();
   const { session, shown, statuses } = open(server, {
     async catchUp(request) {
+      // The first read fails, as it would offline. The retry waits.
+      if (!reads++) throw new Error("Offline");
       await read.promise;
       return server.catchUp(request);
     },
@@ -231,8 +235,10 @@ test("a saved copy can be edited at once, and its edits are sent after the first
   expect(statuses).toEqual(["local"]);
   expect(shown).toEqual([session.document]);
   type(session.document, "b1", "Typed before the read");
-  await new Promise((done) => setTimeout(done, 250));
-  // Nothing is sent until the server says what is saved.
+  // Longer than any batch window or retry, so the retry runs with the typed
+  // edits waiting. Nothing is sent until a read says what is saved.
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(reads).toBe(2);
   expect(server.commits).toEqual([]);
 
   read.resolve();

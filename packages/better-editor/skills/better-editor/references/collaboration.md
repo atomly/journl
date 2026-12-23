@@ -86,7 +86,8 @@ when the first read succeeds.
 
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same
-block, or at the end if the new document lacks that block.
+block, or at the end if the new document lacks that block. The new view shows
+and takes focus in one commit, so keys typed right after the switch reach it.
 
 Outside React, attach the same document with `createCollaborativeEditor`.
 Both APIs install the collaboration extension. Leave it out of `extensions`,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
+import { EditorView } from "@tiptap/pm/view";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test, vi } from "vitest";
@@ -100,6 +101,11 @@ test("a focused view hands its caret to the view of the next document", async ()
     const { $from } = mounted?.state.selection ?? {};
     return { offset: $from?.parentOffset, text: $from?.parent.textContent };
   };
+  const focused = vi.spyOn(EditorView.prototype, "focus");
+  // Keys typed before the next frame must reach the new view, so focus may not
+  // wait for one.
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 0);
+  const focusedNow = () => focused.mock.contexts.includes(mounted?.view);
   try {
     await act(async () => root.render(<View doc={first} />));
     mounted?.commands.setTextSelection(2 + "typed".length);
@@ -108,17 +114,21 @@ test("a focused view hands its caret to the view of the next document", async ()
     // The same block exists, so the caret stays where it was.
     await act(async () => root.render(<View doc={same} />));
     expect(caret()).toEqual({ offset: 5, text: "typed here" });
+    expect(focusedNow()).toBe(true);
 
     // The block is missing, so the caret goes to the end.
     focusView(true);
     await act(async () => root.render(<View doc={elsewhere} />));
     expect(caret()).toEqual({ offset: 13, text: "no such block" });
+    expect(focusedNow()).toBe(true);
 
     // A view without focus hands nothing over.
     focusView(false);
     await act(async () => root.render(<View doc={first} />));
     expect(caret()).toEqual({ offset: 0, text: "typed here" });
+    expect(focusedNow()).toBe(false);
   } finally {
+    vi.restoreAllMocks();
     await act(async () => root.unmount());
     first.destroy();
     same.destroy();

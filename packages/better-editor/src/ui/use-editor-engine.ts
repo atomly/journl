@@ -1,6 +1,7 @@
 "use client";
 
 import type { AnyExtension, Editor } from "@tiptap/core";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import {
   type RefObject,
   useEffect,
@@ -52,8 +53,9 @@ function caretOf(editor: Editor): Caret | undefined {
  * does not have that block.
  */
 function resumeCaret(editor: Editor, caret: Caret) {
+  const { state, view } = editor;
   let position: number | undefined;
-  editor.state.doc.descendants((node, pos) => {
+  state.doc.descendants((node, pos) => {
     if (position !== undefined) return false;
     if (
       node.type.name !== "betterEditorBlock" ||
@@ -66,7 +68,18 @@ function resumeCaret(editor: Editor, caret: Caret) {
       position = pos + 2 + Math.min(caret.offset, body.content.size);
     return false;
   });
-  editor.commands.focus(position ?? "end");
+  view.dispatch(
+    state.tr
+      .setSelection(
+        position === undefined
+          ? Selection.atEnd(state.doc)
+          : TextSelection.create(state.doc, position),
+      )
+      .scrollIntoView(),
+  );
+  // Tiptap's focus command waits for the next frame, and keys typed before it
+  // would be lost. The view is already in the page, so focus it now.
+  view.focus();
 }
 
 /** Own the Tiptap instance and DOM for one view. The caller owns its content. */
@@ -97,7 +110,10 @@ export function useEditorEngine<
     if (sameDefinition) callbacks.current = options;
   });
 
-  useEffect(() => {
+  // A layout effect, so the new view, its editability and its focus are all in
+  // place before the browser paints or handles another key. A passive effect
+  // would show the new document a task before it could take typing.
+  useLayoutEffect(() => {
     callbacks.current = options;
     const binding = {
       definition: options.definition,
@@ -141,15 +157,6 @@ export function useEditorEngine<
     return () => instance.destroy();
   }, [sharedDocument]);
 
-  // Someone typing while the document is replaced keeps typing. The content
-  // component has moved the new view into the page by now.
-  useLayoutEffect(() => {
-    const pending = handoff.current;
-    if (!editor || !pending || pending.from === editor) return;
-    handoff.current = undefined;
-    if (pending.caret && editable) resumeCaret(editor, pending.caret);
-  }, [editor]);
-
   useEffect(() => {
     if (env.NODE_ENV === "production" || !current) return;
     const old = current.extensions;
@@ -183,6 +190,16 @@ export function useEditorEngine<
     if (editable) dom.setAttribute("aria-multiline", "true");
     else dom.removeAttribute("aria-multiline");
   }, [editor, editable, sameDefinition, current?.error]);
+
+  // Someone typing while the document is replaced keeps typing. The content
+  // component has moved the new view into the page, and the effect above has
+  // made it editable, so it can take focus in this same commit.
+  useLayoutEffect(() => {
+    const pending = handoff.current;
+    if (!editor || !pending || pending.from === editor) return;
+    handoff.current = undefined;
+    if (pending.caret && editor.isEditable) resumeCaret(editor, pending.caret);
+  }, [editor]);
 
   useEffect(() => {
     if (editor) callbacks.current.onReady?.(editor);

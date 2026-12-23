@@ -14,7 +14,9 @@ export type UseCollaborativeEditorOptions<D extends DocumentDefinition> =
  * Bind a view to a session's document. Replacing the document recreates only
  * the view. The session retains its pending changes and owns its lifetime.
  * If the old view had focus, the new one takes it, with the caret in the same
- * block, or at the end if the new document does not have that block.
+ * block, or at the end if the new document does not have that block. The new
+ * view shows and takes focus in one commit, so keys typed right after the
+ * switch reach it.
  */
 export function useCollaborativeEditor<const D extends DocumentDefinition>({
   document,

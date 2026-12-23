@@ -750,3 +750,42 @@ test("typing in a removed block survives silently, and the block can still be re
   await expect(body.locator("[data-block-id]")).toHaveCount(1);
   await expect(line).toHaveText(`${words.trim()}!`);
 });
+
+test("a page stays editable while it catches up, and typing meanwhile is saved", async ({
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  await signIn(page, origin);
+  const { id } = await createPage(page, "Catching up while typing");
+  await page.goto(`/pages/${id}`);
+  const editor = page.getByRole("textbox", { name: "Document editor" });
+  await expect(editor).toBeEditable();
+  await editor.focus();
+  await page.keyboard.insertText("Before");
+  await expectSaved(page);
+
+  // Hold the read that a reconnect starts, so the catch-up stays in progress.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(syncRoute, async (route) => {
+    held++;
+    await waiting;
+    await route.continue();
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await expect(editor).toBeEditable();
+  await page.keyboard.insertText(" and during catch-up");
+  release();
+  await expectSaved(page);
+  await page.unroute(syncRoute);
+
+  await page.reload();
+  await expect(
+    page.getByRole("textbox", { name: "Document editor" }),
+  ).toHaveText("Before and during catch-up");
+});

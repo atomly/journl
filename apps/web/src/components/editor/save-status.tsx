@@ -26,7 +26,10 @@ export function SaveStatus() {
     ? describeProblem(problem).title
     : saving
       ? "Saving…"
-      : writes.some((entry) => entry.status !== "connecting")
+      : writes.some(
+            (entry) =>
+              entry.status !== "connecting" && entry.status !== "local",
+          )
         ? "Saved"
         : "Autosave on";
   const Icon = saving ? LoaderCircleIcon : CloudCheckIcon;

@@ -214,7 +214,7 @@ export function JournalEntryEditor({
           }}
           agentEditorId={`journal-entry:${entry.date}`}
           document={live.doc}
-          editable={live.status === "ready"}
+          editable={live.editable}
           writer={live.writer}
         >
           {children}

@@ -60,6 +60,7 @@
     "./ui/table-presentation": "./src/ui/table-presentation.ts",
     "./engine/id": "./src/engine/id.ts",
     "./engine/collaboration": "./src/engine/collaboration.ts",
+    "./collaboration/rebase": "./src/collaboration/rebase.ts",
     "./collaboration/session": "./src/collaboration/session.ts",
     "./collaboration/sse": "./src/collaboration/sse.ts",
     "./collaboration/merge-write": "./src/collaboration/merge-write.ts",

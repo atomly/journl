@@ -1,3 +1,4 @@
+import { rebaseOnto } from "@acme/better-editor/collaboration/rebase";
 import {
   openCollaborationSession,
   type SessionSnapshot,
@@ -5,7 +6,10 @@ import {
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { createCollaborativeDocument as openReplica } from "@acme/better-editor/engine/collaboration";
+import { createEditorId } from "@acme/better-editor/engine/id";
 import { journlDocument } from "@acme/document/definition";
+import { emptyDocumentState } from "@acme/document/empty-document";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
 import { documentProtocol } from "~/documents/protocol";
@@ -52,12 +56,35 @@ export type DocumentSource = {
   id: string;
   /** Where the header links to when a save needs attention. */
   href: string;
+  /**
+   * The place has no document yet, such as an empty journal date. A new one is
+   * shown at once, and `open` receives its ID with `persisted: false` so the
+   * server can reserve it.
+   */
+  empty?: boolean;
   /** Find the document and return its saved state. */
   open(
     api: Client,
-    known?: Pick<SavedDocument, "documentId" | "revision">,
+    known?: Pick<SavedDocument, "documentId" | "revision" | "persisted">,
   ): Promise<OpenedDocument>;
 };
+
+/** Edits typed on a document that turned out to be another one. */
+type Carried = {
+  base: ReturnType<
+    ReturnType<typeof openReplica<typeof journlDocument>>["blocks"]
+  >;
+  local: Carried["base"];
+};
+
+function blocksOf(snapshot: Uint8Array) {
+  const replica = openReplica({ definition: journlDocument, update: snapshot });
+  try {
+    return replica.blocks();
+  } finally {
+    replica.destroy();
+  }
+}
 
 /** What the UI shows for a document. */
 export type DocumentView = {
@@ -234,8 +261,6 @@ function createDocumentSession(
   let failedOpens = 0;
   /** Keeps the current session's unsent writes on this device. */
   let keeper: LocalEditKeeper | undefined;
-  /** The current session has caught up once. */
-  let caughtUp = false;
   let reopenTimeoutId: TimeoutId | undefined;
   let savedTimeoutId: TimeoutId | undefined;
   let connect: (() => () => void) | undefined;
@@ -244,14 +269,17 @@ function createDocumentSession(
   const kept = () => Boolean(keeper && local?.available);
 
   /**
-   * Typing continues while a session catches up after a gap or a reconnect,
-   * and offline if this device keeps the edits. Before the first read the
-   * document may turn out to be another one, so typing waits for it.
+   * Typing starts as soon as a document is shown, and continues while the
+   * session catches up. Offline, it continues if this device keeps the edits.
+   * If the server names another document, the edits are carried over to it.
    */
   function canEdit({ doc, status }: Omit<DocumentView, "editable">) {
     if (!doc) return false;
-    if (status === "ready") return true;
-    return caughtUp && (status === "local" || (status === "offline" && kept()));
+    return (
+      status === "ready" ||
+      status === "local" ||
+      (status === "offline" && kept())
+    );
   }
 
   function publish(change: Partial<Omit<DocumentView, "editable">>) {
@@ -298,17 +326,18 @@ function createDocumentSession(
     keeper = undefined;
   }
 
-  function restart(opened?: OpenedDocument) {
+  function restart(opened?: OpenedDocument, carried?: Carried) {
     if (closed) return;
+    // The edits move to the next document, so this one no longer keeps them.
+    if (carried) keeper?.forget();
     stop();
     moved = false;
     busy = false;
-    caughtUp = false;
     issue = undefined;
     failedOpens = 0;
     view = initialDocumentView;
     for (const listener of listeners) listener.view(view);
-    void start({ replacement: opened });
+    void start({ carried, replacement: opened });
   }
 
   function closeIfUnused() {
@@ -350,10 +379,24 @@ function createDocumentSession(
     if (recent.size > MAX_RECENT_DOCUMENTS && oldest) recent.delete(oldest);
   }
 
+  /** A new document for an empty place, shown before the server reserves it. */
+  function proposal(): RecentDocument | undefined {
+    if (!source.empty) return undefined;
+    // Reuse a document that a closed tab typed in, so its edits come back.
+    const documentId = local?.leftDocument(source.id) ?? createEditorId();
+    return {
+      documentId,
+      persisted: false,
+      saved: { revision: 0, snapshot: emptyDocumentState(documentId) },
+    };
+  }
+
   async function start({
+    carried,
     feed,
     replacement,
   }: {
+    carried?: Carried;
     feed?: SavedDocument;
     replacement?: OpenedDocument;
   } = {}) {
@@ -369,12 +412,14 @@ function createDocumentSession(
     recent.delete(source.id);
     publish({});
     try {
-      const recentCopy = recentDocument(cached, feed);
+      const recentCopy =
+        recentDocument(cached, feed) ?? (replacement ? undefined : proposal());
       if (recentCopy) {
         run({
           documentId: recentCopy.documentId,
           initial: recentCopy.saved,
           isCurrent,
+          persisted: recentCopy.persisted,
         });
         publish({ doc: session?.document, persisted: recentCopy.persisted });
         return;
@@ -408,7 +453,7 @@ function createDocumentSession(
     }
     if (!isCurrent()) return;
     failedOpens = 0;
-    run({ documentId: opened.documentId, isCurrent, opened });
+    run({ carried, documentId: opened.documentId, isCurrent, opened });
     publish({ persisted: opened.persisted ?? true });
   }
 
@@ -419,15 +464,19 @@ function createDocumentSession(
    * @param options.opened - Saved state, if it was just read.
    */
   function run({
+    carried,
     documentId,
     initial,
     isCurrent,
     opened,
+    persisted,
   }: {
+    carried?: Carried;
     documentId: string;
     initial?: SessionSnapshot;
     isCurrent: () => boolean;
     opened?: OpenedDocument;
+    persisted?: boolean;
   }) {
     const input = { documentId, protocol: documentProtocol };
     // Restoring needs a saved state to add the writes to.
@@ -436,10 +485,15 @@ function createDocumentSession(
       (opened?.state
         ? { revision: opened.revision, snapshot: decodeUpdate(opened.state) }
         : undefined);
-    keeper = local?.open(documentId, Boolean(base));
+    keeper = local?.open(documentId, {
+      adopt: Boolean(base),
+      // Only a proposed document has to be found again by where it was typed.
+      ...(persisted === false && { place: source.id }),
+    });
     const pending = keeper?.restored ?? [];
+    // Carried edits are added to the state just opened, so it is shown at once.
     const start: SessionStart | undefined =
-      base && pending.length ? { ...base, pending } : initial;
+      base && (pending.length || carried) ? { ...base, pending } : initial;
     // The restored writes are added to the state just opened. The first read
     // only has to confirm it.
     let firstRead =
@@ -450,12 +504,23 @@ function createDocumentSession(
     session = openCollaborationSession({
       async catchUp({ revision, vector }) {
         if (!verified) {
-          const latest = await source.open(api, { documentId, revision });
+          const latest = await source.open(api, {
+            documentId,
+            persisted,
+            revision,
+          });
           verified = true;
           if (latest.documentId !== documentId) {
-            queueMicrotask(() => isCurrent() && restart(latest));
+            // Nothing was sent yet. Take what was typed to the new document.
+            const typed = session?.document.blocks();
+            const carried =
+              typed && initial
+                ? { base: blocksOf(initial.snapshot), local: typed }
+                : undefined;
+            queueMicrotask(() => isCurrent() && restart(latest, carried));
             return { revision };
           }
+          if (persisted === false && isCurrent()) keeper?.reserved();
           if (isCurrent()) publish({ persisted: latest.persisted ?? true });
           firstRead = latest;
         }
@@ -524,10 +589,7 @@ function createDocumentSession(
       },
       onStatus(status) {
         if (!isCurrent() || view.status === status) return;
-        if (status === "ready") {
-          issue = undefined;
-          caughtUp = true;
-        }
+        if (status === "ready") issue = undefined;
         publish({ status });
       },
       subscribe(events) {
@@ -558,6 +620,15 @@ function createDocumentSession(
         };
       },
     });
+    if (carried) {
+      const operations = rebaseOnto({
+        ...carried,
+        definition: journlDocument,
+        target: session.document.blocks(),
+      });
+      // Typed like any other edit, so it is kept and sent after the first read.
+      if (operations.length) session.document.edit(operations);
+    }
 
     publish({
       documentId,

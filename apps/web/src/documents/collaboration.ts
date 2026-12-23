@@ -19,6 +19,7 @@ import {
   parseBlock,
 } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
+import { emptyDocumentState } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
@@ -113,26 +114,37 @@ export async function openDocument(ctx: Context, documentId: string) {
       .select()
       .from(BlockEdge)
       .where(eq(BlockEdge.document_id, documentId));
-    const shared = createCollaborativeDocument({
-      // Every tab must start from the same empty paragraph, or first
-      // keystrokes in two tabs would create two separate paragraphs.
-      blocks: documentBlocks(nodes, edges) ?? [emptyParagraph()],
-      definition: journlDocument,
-    });
-    try {
-      const state = encode(shared.snapshot());
-      await tx
-        .insert(DocumentCollaboration)
-        .values({ document_id: documentId, state });
-      return { documentId, guardedRevision: 0, revision: 0, state };
-    } finally {
-      shared.destroy();
-    }
+    const state = encode(sharedState(documentBlocks(nodes, edges), documentId));
+    await tx
+      .insert(DocumentCollaboration)
+      .values({ document_id: documentId, state });
+    return { documentId, guardedRevision: 0, revision: 0, state };
   });
 }
 
 function emptyParagraph() {
   return parseBlock({ id: randomUUID(), type: "paragraph" });
+}
+
+/**
+ * The first shared state of a document. Without blocks, it is the seeded empty
+ * document that browsers also build, so a browser can type before this runs
+ * and every tab's first keystrokes land in one paragraph.
+ */
+function sharedState(
+  blocks: ReturnType<typeof documentBlocks>,
+  documentId: string,
+) {
+  if (!blocks) return emptyDocumentState(documentId);
+  const shared = createCollaborativeDocument({
+    blocks,
+    definition: journlDocument,
+  });
+  try {
+    return shared.snapshot();
+  } finally {
+    shared.destroy();
+  }
 }
 
 /**

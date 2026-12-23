@@ -334,8 +334,10 @@ test.describe("document editor", () => {
     await editor.press("ControlOrMeta+End");
     await page.keyboard.insertText(" Last edit before disconnect.");
     await context.setOffline(true);
-    await expect(editor).toHaveAttribute("contenteditable", "false");
     await expect(status).toContainText("Offline");
+    // This device keeps the edits, so writing goes on.
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await page.keyboard.insertText(" Written offline.");
     await editor.blur();
 
     await scroller.evaluate((element) => {
@@ -364,7 +366,9 @@ test.describe("document editor", () => {
     await expect(status).toContainText("Saved");
     await page.reload();
     await expect(editor).toContainText("Paragraph 60:");
-    await expect(editor).toContainText("Last edit before disconnect.");
+    await expect(editor).toContainText(
+      "Last edit before disconnect. Written offline.",
+    );
   });
 
   test("page navigation drains body and title edits queued during a real save", async ({
@@ -416,7 +420,7 @@ test.describe("document editor", () => {
     await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   });
 
-  test("offline writing survives reconnect and protects navigation until saved", async ({
+  test("offline writing continues, is kept on the device without a leave prompt, and saves on reconnect", async ({
     page,
     context,
   }) => {
@@ -430,24 +434,27 @@ test.describe("document editor", () => {
     );
     await editor.fill(writing);
     await context.setOffline(true);
-    await expect(editor).toHaveAttribute("contenteditable", "false");
     await expect(page.locator("header [data-save-status]")).toContainText(
       "Offline",
     );
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.press("ControlOrMeta+End");
+    await page.keyboard.insertText(" and after it");
     const unloadPrevented = () =>
       page.evaluate(() => {
         const event = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(event);
         return event.defaultPrevented;
       });
-    expect(await unloadPrevented()).toBe(true);
-    await expect(editor).toContainText(writing);
+    // The edits come back after a reload, so leaving needs no prompt.
+    await expect.poll(unloadPrevented).toBe(false);
+    await expect(editor).toContainText(`${writing} and after it`);
     await page.unroute("**/api/trpc/*document.commit**");
     await context.setOffline(false);
     await expect(page.locator("[data-save-status]")).toContainText("Saved");
     expect(await unloadPrevented()).toBe(false);
     await page.reload();
-    await expect(editor).toContainText(writing);
+    await expect(editor).toContainText(`${writing} and after it`);
   });
 });
 

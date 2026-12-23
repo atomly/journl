@@ -1,6 +1,7 @@
 import {
   openCollaborationSession,
   type SessionSnapshot,
+  type SessionStart,
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
 import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
@@ -16,6 +17,11 @@ import {
 } from "./document-events";
 import type { EditorWrites } from "./editor-writes";
 import { errorCode } from "./error-code";
+import {
+  type LocalEditKeeper,
+  type LocalEdits,
+  openLocalEdits,
+} from "./local-edits/local-edits";
 
 type Client = ReturnType<typeof useTRPCClient>;
 type TimeoutId = ReturnType<typeof setTimeout>;
@@ -104,6 +110,8 @@ function recentDocument(
 type Registry = {
   sessions: Map<string, DocumentSession>;
   recent: Map<string, RecentDocument>;
+  /** Unsent writes kept on this device. Absent outside a browser. */
+  local?: LocalEdits;
 };
 
 /** Recent documents reopen instantly, for example when scrolling the Journal. */
@@ -126,7 +134,14 @@ const registries = new WeakMap<EditorWrites, Registry>();
 function registryFor(writes: EditorWrites) {
   let registry = registries.get(writes);
   if (!registry) {
-    registry = { recent: new Map(), sessions: new Map() };
+    registry = {
+      local:
+        writes.owner && typeof window !== "undefined"
+          ? openLocalEdits(writes.owner)
+          : undefined,
+      recent: new Map(),
+      sessions: new Map(),
+    };
     registries.set(writes, registry);
   }
   return registry;
@@ -201,7 +216,7 @@ function createDocumentSession(
   }: Parameters<typeof documentSession>[0],
   onClosed: () => void,
 ) {
-  const { recent } = registryFor(writes);
+  const { local, recent } = registryFor(writes);
   const listeners = new Set<Listener>();
   let view = initialDocumentView;
   let session:
@@ -217,6 +232,8 @@ function createDocumentSession(
   /** Increases on every start, so results of an earlier one are ignored. */
   let attempt = 0;
   let failedOpens = 0;
+  /** Keeps the current session's unsent writes on this device. */
+  let keeper: LocalEditKeeper | undefined;
   /** The current session has caught up once. */
   let caughtUp = false;
   let reopenTimeoutId: TimeoutId | undefined;
@@ -224,15 +241,17 @@ function createDocumentSession(
   let connect: (() => () => void) | undefined;
   let disconnect: (() => void) | undefined;
 
+  const kept = () => Boolean(keeper && local?.available);
+
   /**
-   * Typing continues while a session catches up after a gap or a reconnect.
-   * Before the first read the document may turn out to be another one, and
-   * while offline nothing keeps edits across a reload, so those still wait.
+   * Typing continues while a session catches up after a gap or a reconnect,
+   * and offline if this device keeps the edits. Before the first read the
+   * document may turn out to be another one, so typing waits for it.
    */
   function canEdit({ doc, status }: Omit<DocumentView, "editable">) {
-    return (
-      Boolean(doc) && (status === "ready" || (caughtUp && status === "local"))
-    );
+    if (!doc) return false;
+    if (status === "ready") return true;
+    return caughtUp && (status === "local" || (status === "offline" && kept()));
   }
 
   function publish(change: Partial<Omit<DocumentView, "editable">>) {
@@ -250,6 +269,7 @@ function createDocumentSession(
       href: source.href,
       id: source.id,
       issue,
+      kept: kept(),
       status: view.status,
     });
   }
@@ -275,6 +295,7 @@ function createDocumentSession(
     clearTimeout(reopenTimeoutId);
     session?.close();
     session = undefined;
+    keeper = undefined;
   }
 
   function restart(opened?: OpenedDocument) {
@@ -305,6 +326,8 @@ function createDocumentSession(
 
   /** Drop unsaved edits, and show what is saved if the document is on screen. */
   function discard() {
+    keeper?.forget();
+    keeper = undefined;
     if (listeners.size) return restart();
     busy = false;
     publish({});
@@ -337,6 +360,11 @@ function createDocumentSession(
     const current = ++attempt;
     const isCurrent = () => !closed && current === attempt;
 
+    // Usually loaded long before, so the recent copy still shows at once.
+    if (local && !local.settled) {
+      await local.ready;
+      if (!isCurrent()) return;
+    }
     const cached = recent.get(source.id);
     recent.delete(source.id);
     publish({});
@@ -402,7 +430,20 @@ function createDocumentSession(
     opened?: OpenedDocument;
   }) {
     const input = { documentId, protocol: documentProtocol };
-    let firstRead = opened;
+    // Restoring needs a saved state to add the writes to.
+    const base: SessionSnapshot | undefined =
+      initial ??
+      (opened?.state
+        ? { revision: opened.revision, snapshot: decodeUpdate(opened.state) }
+        : undefined);
+    keeper = local?.open(documentId, Boolean(base));
+    const pending = keeper?.restored ?? [];
+    const start: SessionStart | undefined =
+      base && pending.length ? { ...base, pending } : initial;
+    // The restored writes are added to the state just opened. The first read
+    // only has to confirm it.
+    let firstRead =
+      opened && start !== initial ? { ...opened, state: null } : opened;
     /** A cached document still has to check that the source shows it. */
     let verified = Boolean(opened);
 
@@ -446,7 +487,7 @@ function createDocumentSession(
           update: encodeUpdate(update),
         }),
       definition: journlDocument,
-      initial,
+      initial: start,
       onBusy(next) {
         if (!isCurrent()) return;
         busy = next;
@@ -461,6 +502,11 @@ function createDocumentSession(
       onDocument(doc) {
         if (isCurrent() && view.doc !== doc) publish({ doc });
       },
+      ...(keeper && {
+        onPending(writes) {
+          if (isCurrent()) keeper?.keep(writes);
+        },
+      }),
       onError(error) {
         if (!isCurrent()) return;
         // Nothing to lose, so look again for what the source shows now.

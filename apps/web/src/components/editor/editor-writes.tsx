@@ -20,6 +20,8 @@ export type WriteStatus = {
   href: string;
   /** Unsaved changes exist. */
   busy: boolean;
+  /** Unsaved changes are kept on this device, so a reload does not lose them. */
+  kept?: boolean;
   /** `failed` is only for titles. */
   status: SessionStatus | "failed" | "unavailable";
   /** What happened or how to recover. */
@@ -39,6 +41,8 @@ export type SaveProblem = {
   write?: WriteStatus;
   /** Some changes are not saved yet. */
   unsaved: boolean;
+  /** Documents keep their unsaved changes on this device. */
+  kept?: boolean;
 };
 
 /** Most urgent first. */
@@ -58,6 +62,9 @@ export function saveProblem(
   const unsaved = writes.some((entry) => entry.busy);
   if (!online)
     return {
+      kept:
+        writes.some((entry) => entry.kept) &&
+        writes.every((entry) => !entry.busy || entry.kept),
       kind: "offline",
       unsaved,
       write: writes.find((entry) => entry.busy),
@@ -80,6 +87,8 @@ export function saveProblem(
  * leaving a page does not lose edits that are still being sent.
  */
 export class EditorWrites {
+  /** @param owner - The signed-in account. */
+  constructor(readonly owner?: string) {}
   /** Titles that are not saved yet, by page ID. */
   readonly titles = new Map<string, PageTitleWrite>();
   private acknowledged = new Map<string, Title>();
@@ -107,6 +116,7 @@ export class EditorWrites {
     const previous = this.entries.get(entry.id);
     if (
       previous?.busy === entry.busy &&
+      previous.kept === entry.kept &&
       previous.status === entry.status &&
       previous.issue === entry.issue
     )
@@ -149,10 +159,26 @@ export class EditorWrites {
 const Root = createContext<Map<string, EditorWrites> | null>(null);
 const Owner = createContext<EditorWrites | null>(null);
 
-function hasUnsavedWrites(owners: Map<string, EditorWrites>) {
+function hasUnsavedWrites(
+  owners: Map<string, EditorWrites>,
+  { includeKept = true } = {},
+) {
   return [...owners.values()].some((writes) =>
-    writes.getSnapshot().some((entry) => entry.busy),
+    writes
+      .getSnapshot()
+      .some((entry) => entry.busy && (includeKept || !entry.kept)),
   );
+}
+
+/** The next page unload drops kept edits too, such as when signing out. */
+let leavingDropsKeptEdits = false;
+
+/**
+ * Make the browser ask before the next page load, even about edits kept on
+ * this device. Use it before a navigation that removes them.
+ */
+export function askBeforeDroppingKeptEdits() {
+  leavingDropsKeptEdits = true;
 }
 
 /** Holds the writes above all routes, so navigation does not interrupt them. */
@@ -164,7 +190,11 @@ export function EditorWritesProvider({
   const [owners] = useState(() => new Map<string, EditorWrites>());
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedWrites(owners)) return;
+      const includeKept = leavingDropsKeptEdits;
+      // If the user stays, later reloads keep the edits again.
+      leavingDropsKeptEdits = false;
+      // Edits kept on this device come back after a reload.
+      if (!hasUnsavedWrites(owners, { includeKept })) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -192,7 +222,7 @@ export function EditorOwnerProvider({
 }) {
   const owners = useContext(Root);
   const writes = useMemo(
-    () => owners?.get(owner) ?? new EditorWrites(),
+    () => owners?.get(owner) ?? new EditorWrites(owner),
     [owners, owner],
   );
   useEffect(() => {

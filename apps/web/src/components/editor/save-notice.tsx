@@ -39,12 +39,22 @@ type Description = {
 };
 
 export function describeProblem({
+  kept,
   kind,
   unsaved,
   write,
 }: SaveProblem): Description {
   switch (kind) {
     case "offline":
+      if (kept)
+        return {
+          description: unsaved
+            ? "Your edits are kept on this device and will be saved once the connection is back."
+            : "You can keep writing. Edits stay on this device until the connection is back.",
+          icon: CloudOffIcon,
+          label: "Offline",
+          title: "Offline",
+        };
       return {
         description: unsaved
           ? "Keep this tab open. Your last edits will be saved once the connection is back."

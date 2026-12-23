@@ -73,10 +73,14 @@ test("a lost connection shows in the header and never moves the text", async ({
   }
 });
 
-test("trying to write while offline explains why once, then points to the icon", async ({
+test("without storage on the device, trying to write offline explains why once, then points to the icon", async ({
   page,
   context,
 }) => {
+  // Some private modes refuse IndexedDB. Edits cannot outlast a reload there.
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "indexedDB", { value: undefined }),
+  );
   await openLongPage(page);
   await context.setOffline(true);
   await expect(body(page)).toHaveAttribute("contenteditable", "false");

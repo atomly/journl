@@ -16,10 +16,19 @@ describe("the problem shown in the header", () => {
   test("is the connection while the browser is offline", () => {
     const conflict = write({ busy: true, status: "conflict" });
     expect(saveProblem([conflict], false)).toEqual({
+      kept: false,
       kind: "offline",
       unsaved: true,
       write: conflict,
     });
+  });
+
+  test("says offline edits are kept only if every unsaved one is", () => {
+    const kept = write({ busy: true, kept: true, status: "offline" });
+    const title = write({ busy: true, id: "title:1", status: "failed" });
+    expect(saveProblem([kept], false)?.kept).toBe(true);
+    expect(saveProblem([kept, title], false)?.kept).toBe(false);
+    expect(saveProblem([write({ kept: false })], false)?.kept).toBe(false);
   });
 
   test("is the most urgent one", () => {

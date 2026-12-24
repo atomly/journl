@@ -16,7 +16,7 @@ export function useChatBranches(
   chat: Chat<UIMessage>,
   owner: string,
   thread: RefObject<string>,
-  workspace?: RefObject<WorkspaceSelection>,
+  workspace: RefObject<WorkspaceSelection>,
 ) {
   const client = useTRPCClient();
   const initialClient = useRef(client);
@@ -153,7 +153,7 @@ export function useChatBranches(
                   .join("\n"),
               }
             : undefined;
-        const origin = workspace?.current;
+        const origin = workspace.current;
         const branch = await client.chat.branch.mutate({
           kind,
           messageId,
@@ -161,7 +161,7 @@ export function useChatBranches(
           threadId: thread.current,
         });
         if (!mounted.current) return;
-        if (workspace?.current !== origin)
+        if (workspace.current !== origin)
           throw new Error(
             "The workspace changed. Retry from the original workspace.",
           );

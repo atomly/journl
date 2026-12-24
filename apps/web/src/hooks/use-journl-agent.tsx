@@ -14,7 +14,6 @@ import {
   type DocumentWriter,
 } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext as AgentState } from "~/ai/mastra/agents/journl-agent-context";
-import { withinWorkspace } from "~/workspaces/paths";
 
 type EditorId = AgentState["activeEditors"][number];
 type RegisteredEditor = {
@@ -79,25 +78,22 @@ export function JournlAgentProvider({
   });
   const getView = useCallback((): AgentState["view"] => {
     const { view } = state.current;
-    const pathname = withinWorkspace(state.current.pathname ?? "");
-    const page = pathname?.match(/^\/pages\/([^/]+)\/?$/);
-    if (page)
+    const [, , , section, item] = (state.current.pathname ?? "").split("/");
+    if (section === "pages" && item)
       return {
-        id: page[1] ?? "",
+        id: item,
         name: "page",
-        title: view.name === "page" && view.id === page[1] ? view.title : "",
+        title: view.name === "page" && view.id === item ? view.title : "",
       };
-    const entry = pathname?.match(/^\/journal\/(\d{4}-\d{2}-\d{2})\/?$/);
-    if (entry) {
-      // The other days are in the same list. Follow the one being edited.
-      const { editors, focused } = state.current;
-      const day =
-        focused && editors.has(focused)
-          ? /^journal-entry:(.+)$/.exec(focused)?.[1]
-          : undefined;
-      return { date: day ?? entry[1] ?? "", name: "journal-entry" };
-    }
-    return pathname === "/journal" ? { name: "journal" } : { name: "other" };
+    if (section !== "journal") return { name: "other" };
+    if (!item) return { name: "journal" };
+    // The other days are in the same list. Follow the one being edited.
+    const { editors, focused } = state.current;
+    const day =
+      focused && editors.has(focused)
+        ? /^journal-entry:(.+)$/.exec(focused)?.[1]
+        : undefined;
+    return { date: day ?? item, name: "journal-entry" };
   }, []);
   const getEditors = useCallback(() => {
     const { editors, focused } = state.current;

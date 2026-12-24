@@ -2,7 +2,7 @@ import { withAuth } from "~/app/_guards/page-guards";
 import { getUser } from "~/auth/server";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { getAppPreferences } from "~/preferences/get-preferences";
-import { routeWorkspaces } from "~/workspaces/legacy-page";
+import { getWorkspaces } from "~/workspaces/routes";
 import "./styles.css";
 import "./journal/journal.css";
 import { AppLayoutProvider } from "../_components/app-layout-provider";
@@ -13,30 +13,22 @@ import ChatSidebarTrigger from "./@chatSidebar/_components/chat-sidebar-trigger"
 import { AppContainer } from "./_components/app-container";
 import { AppProgressBar } from "./_components/app-progress-bar";
 
-type AppLayoutProps = {
-  children: React.ReactNode;
-  // Parallel Routes
-  appSidebar: React.ReactNode;
-  chatDrawer: React.ReactNode;
-  chatSidebar: React.ReactNode;
-  header: React.ReactNode;
-};
-
 async function AppLayout({
   children,
   appSidebar,
   chatDrawer,
   chatSidebar,
   header,
-}: AppLayoutProps) {
+}: LayoutProps<"/">) {
   const [preferences, owner, workspaces] = await Promise.all([
     getAppPreferences(),
     getUser(),
-    routeWorkspaces(),
+    getWorkspaces(),
   ]);
 
   return (
     <AppProviders
+      key={owner.id}
       initialPreferences={preferences}
       owner={owner.id}
       workspaces={workspaces}

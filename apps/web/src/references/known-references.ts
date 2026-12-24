@@ -9,7 +9,7 @@ import {
 import type { KnownReferences, ReferencePreviewData } from "@acme/references";
 import { env } from "~/env";
 import type { TRPCContext } from "~/trpc/trpc";
-import { memberships } from "~/workspaces/server";
+import { listWorkspaces } from "~/workspaces/server";
 
 type ReadOptions = {
   /** The notes that are about to be shown. The caller may show all of them. */
@@ -49,7 +49,7 @@ export async function readKnownReferences(
   const known = new Map<string, KnownReferences>();
   if (!documentIds.length) return known;
   const readAt = Date.now();
-  const space = memberships(db, userId).as("space");
+  const space = listWorkspaces(db, userId).as("space");
   const rows = await db
     .selectDistinct({
       blockId: DocumentReference.target_block_id,

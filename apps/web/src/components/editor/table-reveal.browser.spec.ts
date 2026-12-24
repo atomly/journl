@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -16,6 +16,9 @@ import {
   settle,
   tableScroller,
 } from "~/testing/browser/writing";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 /**
  * Wait until an added column has finished revealing itself. The reveal in
@@ -55,7 +58,7 @@ test.use({ journalPagination: true });
 test("added columns reveal themselves without moving the document vertically", async ({
   page,
 }, info) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
@@ -177,7 +180,7 @@ test("added columns reveal themselves without moving the document vertically", a
 test("table controls stop a pending gesture when the editor becomes read-only", async ({
   page,
 }, info) => {
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   const editor = pageText(page);
   const table = editor.locator("table").first();
   const cell = table.locator("td,th").last();

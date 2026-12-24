@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
   observePageErrors,
@@ -5,12 +6,15 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 test("a journal entry opens its date and keeps the saved writing visible", async ({
   page,
 }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
@@ -30,7 +34,7 @@ test("a journal entry can be edited at once, without asking for its document", a
     if (/document\.|getByDate/.test(pathname)) reads.push(pathname);
   });
   const live = page.waitForResponse("**/api/collaboration/events?*");
-  await page.goto("/journal/2020-01-31");
+  await page.goto(`${home}/journal/2020-01-31`);
   const row = page.locator('[data-journal-day="2020-01-31"]');
   const editor = row.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();
@@ -65,7 +69,7 @@ test("the journal shows saved writing that can be edited, and going live does no
   let top: number;
   let original: Awaited<ReturnType<typeof body.elementHandle>>;
   try {
-    await page.goto("/journal");
+    await page.goto(`${home}/journal`);
     await opening;
     await expect(body).toHaveText("Pagination entry 1");
     await expect(body).toHaveAttribute("contenteditable", "true");
@@ -109,7 +113,7 @@ test("the journal shows saved writing that can be edited, and going live does no
 test("clicking the blank space of an empty day starts writing", async ({
   page,
 }) => {
-  await page.goto("/journal/2019-06-15");
+  await page.goto(`${home}/journal/2019-06-15`);
   const entry = page.locator('[data-journal-day="2019-06-15"]');
   const editor = entry.getByRole("textbox");
   await expect(editor).toHaveAttribute("contenteditable", "true");

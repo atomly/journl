@@ -1,7 +1,6 @@
 import { documentMarkdown } from "@acme/document";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { workspacePath } from "~/workspaces/paths";
 import { workspaceReader } from "./workspace-reader";
 
 export const temporalJournalSearch = createTool({
@@ -30,7 +29,7 @@ Compose with semantic search when topical filtering is also needed.`,
           content: markdown,
           date: result.date,
           id: result.id,
-          link: workspacePath(`/journal/${result.date}`, result.workspace_id),
+          link: `/w/${result.workspace_id}/journal/${result.date}`,
         };
       }),
     );

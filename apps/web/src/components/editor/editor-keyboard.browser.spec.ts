@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   documentOf,
   savedIds,
@@ -24,9 +25,12 @@ import {
   settle,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
 });
 

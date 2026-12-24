@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { browserFixture } from "~/testing/browser/data";
 import {
   documentOf,
   pointsTo,
@@ -11,11 +12,14 @@ import {
 } from "~/testing/browser/fixtures";
 import { lines, pageEditor, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test("saved external previews keep source presentation and navigation after saving and reloading", async ({
   page,
 }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
   const urls = [

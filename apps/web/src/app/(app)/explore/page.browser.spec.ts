@@ -1,11 +1,14 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("Explore supports keyboard selection, search, thread navigation, and responsive context", async ({
   page,
 }, info) => {
   const errors = await observePageErrors(page);
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await expect(
     page.getByRole("heading", { name: "Pick up a thread" }),
   ).toBeVisible();
@@ -27,7 +30,7 @@ test("Explore supports keyboard selection, search, thread navigation, and respon
     .fill("no matching thread");
   await expect(page.getByText("No threads match that name")).toBeVisible();
   await page.getByRole("textbox", { name: "Find a thread" }).fill("");
-  await page.goto(`/explore/clusters/${browserFixture.cluster}`);
+  await page.goto(`${home}/explore/clusters/${browserFixture.cluster}`);
   await expect(
     page.getByRole("heading", { exact: true, name: "Browser thread" }),
   ).toBeVisible();
@@ -68,7 +71,7 @@ test("Explore supports keyboard selection, search, thread navigation, and respon
 test("a manual thread name survives a real database reload", async ({
   page,
 }) => {
-  await page.goto(`/explore/clusters/${browserFixture.cluster}`);
+  await page.goto(`${home}/explore/clusters/${browserFixture.cluster}`);
   const rename = async (name: string) => {
     await page
       .getByRole("button", { exact: true, name: "Rename thread" })
@@ -95,19 +98,18 @@ test("a manual thread name survives a real database reload", async ({
 
 test.describe("owner isolation", () => {
   test.use({ otherOwner: true });
+  const otherHome = `/w/${browserFixture.workspaces.otherOwner}`;
   test("another account cannot read a private thread", async ({ page }) => {
-    await page.goto("/explore");
+    await page.goto(`${otherHome}/explore`);
     await expect(page.getByText("No threads yet")).toBeVisible();
     await expect(page.getByText("Browser thread", { exact: true })).toHaveCount(
       0,
     );
-    await page.goto(`/explore/clusters/${browserFixture.cluster}`);
+    await page.goto(`${home}/explore/clusters/${browserFixture.cluster}`);
     await expect(
       page.getByRole("region", { name: "Page not found" }),
     ).toBeVisible();
-    await page.goto(
-      `/w/${browserFixture.otherOwner}/explore/clusters/${browserFixture.cluster}`,
-    );
+    await page.goto(`${otherHome}/explore/clusters/${browserFixture.cluster}`);
     await expect(
       page
         .getByRole("alert")

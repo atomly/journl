@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { testWorkspaceSelection } from "~/testing/workspace";
 import { InvalidChatRequest, parseJournlChatRequest } from "./chat-request";
 
 const request = {
@@ -16,6 +17,7 @@ const request = {
       role: "user",
     },
   ],
+  workspace: testWorkspaceSelection,
 };
 
 describe("chat request boundary", () => {
@@ -68,6 +70,7 @@ describe("chat request boundary", () => {
     { ...request, context: { ...request.context, reasoning: "invalid" } },
     { ...request, context: { ...request.context, activeEditors: ["invalid"] } },
     { ...request, trigger: "unknown" },
+    { ...request, workspace: undefined },
     { ...request, model: "openai/gpt-6-astra" },
   ])("rejects malformed input before creating a run", async (body) => {
     await expect(parseJournlChatRequest(body)).rejects.toBeInstanceOf(

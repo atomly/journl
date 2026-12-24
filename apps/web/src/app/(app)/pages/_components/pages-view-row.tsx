@@ -20,6 +20,8 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
@@ -29,9 +31,8 @@ import {
 } from "react";
 import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspacePathname } from "~/workspaces/navigation";
 import type { MovingItem } from "~/workspaces/tree-move-picker";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
 
 export type FolderTone = "mint" | "peach" | "neutral";
@@ -45,10 +46,11 @@ type PagesViewRowProps = {
 };
 
 export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
+  const workspaceId = useWorkspaceId();
   const actionsRef = useRef<HTMLButtonElement>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = useWorkspacePathname();
+  const pathname = usePathname();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(page.title);
@@ -59,7 +61,7 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
   const nestedFolderPagesQueryFilter =
     trpc.tree.getNestedPagesPaginated.infiniteQueryFilter();
 
-  const pageHref = `/pages/${page.id}`;
+  const pageHref = `/w/${workspaceId}/pages/${page.id}`;
   const isActive = pathname === pageHref;
 
   const { mutate: updatePageTitle } = useMutation(

@@ -5,9 +5,7 @@ import { ClusterExplorer } from "~/app/(app)/explore/_components/cluster-explore
 
 export default withAuth(async function ClusterPage({
   params,
-}: {
-  params: Promise<{ clusterId: string }>;
-}) {
+}: PageProps<"/w/[workspaceId]/explore/clusters/[clusterId]">) {
   const parsed = z.uuid().safeParse((await params).clusterId);
   if (!parsed.success) notFound();
   return <ClusterExplorer key={parsed.data} clusterId={parsed.data} />;

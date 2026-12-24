@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { writeToDocument } from "~/testing/browser/document-writer";
+import { createNote, writeToDocument } from "~/testing/browser/document-writer";
 import {
   expect,
   refuseSaves,
@@ -9,6 +9,9 @@ import {
 } from "~/testing/browser/fixtures";
 import { pageText, saveStatus, selectedText } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const COMMITS = requests.saves;
 const body = (page: Page) => pageText(page);
 const status = (page: Page) => saveStatus(page);
@@ -16,10 +19,11 @@ const status = (page: Page) => saveStatus(page);
 async function createPage(page: Page, title: string) {
   const response = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title } },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
   const { id } = (await response.json()).result.data.json;
-  return `/pages/${id}`;
+  return `${home}/pages/${id}`;
 }
 
 /**
@@ -257,13 +261,9 @@ test("a closed tab's edits that cannot be merged can be read, copied and discard
   context,
   page,
 }) => {
-  const created = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: "Guest list" } },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
-  const { document_id, id } = (await created.json()).result.data.json;
+  const { documentId, url } = await createNote(page, "Guest list");
   const changeTable = (...rows: string[][]) =>
-    writeToDocument(page.request, document_id, ([block]) => {
+    writeToDocument(page.request, documentId, ([block]) => {
       if (!block) throw new Error("Missing block");
       const content = {
         rows: rows.map((row) => ({
@@ -279,7 +279,7 @@ test("a closed tab's edits that cannot be merged can be read, copied and discard
       ];
     });
   await changeTable(["Name", "City"], ["Ann", "Rome"], ["Bob", "Oslo"]);
-  await writeToDocument(page.request, document_id, ([block]) => [
+  await writeToDocument(page.request, documentId, ([block]) => [
     {
       afterId: block?.id ?? null,
       block: { content: "", id: crypto.randomUUID(), type: "paragraph" },
@@ -288,7 +288,7 @@ test("a closed tab's edits that cannot be merged can be read, copied and discard
     },
   ]);
 
-  await page.goto(`/pages/${id}`);
+  await page.goto(url);
   await expect(body(page)).toBeEditable();
   await page.route(COMMITS, (route) => route.abort());
   await body(page).locator("td, th").nth(2).click();
@@ -304,7 +304,7 @@ test("a closed tab's edits that cannot be merged can be read, copied and discard
 
   const reopened = await context.newPage();
   await changeTable(["Name", "City"], ["Bob", "Oslo"]);
-  await reopened.goto(`/pages/${id}`);
+  await reopened.goto(url);
   const dialog = reopened.getByRole("alertdialog");
   await expect(dialog).toContainText("Editing paused");
   await dialog.getByRole("button", { name: "Review my edits first" }).click();
@@ -354,7 +354,7 @@ test("edits of a note are saved after a restart, even if nobody opens it", async
   await page.close();
 
   const other = await context.newPage();
-  await other.goto("/pages");
+  await other.goto(`${home}/pages`);
   await expect.poll(() => keptRecords(other)).toBe(0);
   expect(await savedText(browser, context, path)).toBe(
     "Saved first. Sent from elsewhere.",

@@ -1,6 +1,9 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.workspaceOwner}`;
+
 test.use({ workspaceReview: true });
 
 test("Pages filters by name and shows folder counts", async ({
@@ -8,7 +11,7 @@ test("Pages filters by name and shows folder counts", async ({
   isMobile,
 }) => {
   if (!isMobile) await page.setViewportSize({ height: 1080, width: 1920 });
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   const header = page.locator("header[data-hidden]");
   await expect(header.getByText("Pages", { exact: true })).toBeVisible();
   const pages = page.getByRole("table", { name: "Pages" });
@@ -49,7 +52,7 @@ test("the header leads from a page to its folder", async ({
   page,
   isMobile,
 }) => {
-  await page.goto(`/pages/${fixtureId(1610)}`);
+  await page.goto(`${home}/pages/${fixtureId(1610)}`);
   const header = page.locator("header[data-hidden]");
   const path = page.getByRole("dialog", { name: "Path" });
   if (isMobile) {
@@ -64,7 +67,7 @@ test("the header leads from a page to its folder", async ({
     .getByRole("link", { exact: true, name: "Projects" })
     .click();
   await expect(page).toHaveURL(
-    `/w/${browserFixture.workspaceOwner}/folders/${fixtureId(1601)}`,
+    `/w/${browserFixture.workspaces.workspaceOwner}/folders/${fixtureId(1601)}`,
   );
   await expect(path).toBeHidden();
   await expect(page.getByPlaceholder("New folder")).toHaveValue("Projects", {
@@ -73,7 +76,7 @@ test("the header leads from a page to its folder", async ({
 });
 
 test("a rename and a deletion can be canceled", async ({ page }) => {
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   const row = page
     .getByRole("table", { name: "Pages" })
     .getByRole("row")
@@ -104,7 +107,7 @@ test("a rename and a deletion can be canceled", async ({ page }) => {
 });
 
 test("a page that cannot be duplicated says so", async ({ page }) => {
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   const row = page
     .getByRole("table", { name: "Pages" })
     .getByRole("row")
@@ -126,7 +129,7 @@ test("the Pages list keeps up with the sidebar and the editor", async ({
   isMobile,
 }) => {
   test.skip(isMobile, "The sidebar covers the Pages list on a phone");
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   const list = page.getByRole("table", { name: "Pages" });
   await expect(
     list.getByRole("link", { name: "Lemon & herb lentils" }),

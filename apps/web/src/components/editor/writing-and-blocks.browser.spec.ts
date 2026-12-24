@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { savedBlocks, savedIds } from "~/testing/browser/document-writer";
 import {
   expect,
@@ -17,6 +17,9 @@ import {
   settle,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 test("journal slash commands, checkboxes, and collapsible writing save with stable identities", async ({
@@ -25,7 +28,7 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   const year = 2099 + info.repeatEachIndex;
   const day = info.project.name === "desktop-chromium" ? "22" : "23";
   const date = `${year}-11-${day}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   const commands = page.getByRole("listbox", { name: "Block commands" });
   await expect(editor).toBeEditable();
@@ -107,7 +110,7 @@ test("page code indentation and table navigation edit bodies without moving bloc
   page,
 }, info) => {
   const pageNumber = info.project.name === "desktop-chromium" ? 1000 : 1010;
-  await page.goto(`/pages/${fixtureId(pageNumber)}`);
+  await page.goto(`${home}/pages/${fixtureId(pageNumber)}`);
   const editor = page.getByRole("textbox", {
     exact: true,
     name: "Document editor",
@@ -172,7 +175,7 @@ test("block menus move, copy, delete and undo the selected block while text form
   page,
 }, info) => {
   const date = `2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await editor.pressSequentially("Move me");
   await editor.press("Enter");

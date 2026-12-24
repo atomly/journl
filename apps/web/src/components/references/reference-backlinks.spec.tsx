@@ -7,6 +7,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ReferenceBacklinks } from "./reference-backlinks";
 
 const mocks = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("../../trpc/react", () => ({
   useTRPC: () => ({

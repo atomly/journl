@@ -8,6 +8,9 @@ import {
 } from "~/testing/browser/fixtures";
 import { lines, pageText, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 /**
  * Scroll down the journal until a row leaves the page.
  *
@@ -27,7 +30,7 @@ test.describe("document editor", () => {
   test("a failed page save retains title and writing across navigation and retries", async ({
     page,
   }, info) => {
-    const path = `/pages/${fixtureId(25)}`;
+    const path = `${home}/pages/${fixtureId(25)}`;
     await page.goto(path);
     await page.route(requests.saves, (route) => route.abort());
     await page.route("**/api/trpc/*pages.updateTitle**", (route) =>
@@ -51,7 +54,7 @@ test.describe("document editor", () => {
         .first()
         .click();
     await page
-      .locator(`a[href="/w/${browserFixture.owner}/journal"]`)
+      .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
       .first()
       .click();
     await expect(page).toHaveURL(/\/journal$/);
@@ -86,7 +89,7 @@ test.describe("document editor", () => {
   test("failed writing survives Account Settings and Subscription layout navigation", async ({
     page,
   }, info) => {
-    await page.goto(`/pages/${fixtureId(25)}`);
+    await page.goto(`${home}/pages/${fixtureId(25)}`);
     await page.route(requests.saves, (route) => route.abort());
     const editor = pageText(page);
     const writing = `Across account layouts ${info.project.name}-${info.repeatEachIndex}-document`;
@@ -140,7 +143,7 @@ test.describe("document editor", () => {
     page,
     context,
   }, info) => {
-    const path = `/pages/${fixtureId(26)}`;
+    const path = `${home}/pages/${fixtureId(26)}`;
     const stamp = `${info.project.name} ${Date.now()}`;
     const start = `Title ${stamp}`;
     const other = await context.newPage();
@@ -210,7 +213,7 @@ test.describe("document editor", () => {
     try {
       const tabs = [page, other];
       const editors = tabs.map((tab) => journalEditor(tab, date));
-      await Promise.all(tabs.map((tab) => tab.goto(`/journal/${date}`)));
+      await Promise.all(tabs.map((tab) => tab.goto(`${home}/journal/${date}`)));
       await Promise.all(editors.map((editor) => expect(editor).toBeEditable()));
       await Promise.all(editors.map((editor) => expect(editor).toHaveText("")));
       await Promise.all(
@@ -236,7 +239,7 @@ test.describe("document editor", () => {
     page,
     context,
   }, info) => {
-    await page.goto(`/journal/${browserFixture.longJournalDate}`);
+    await page.goto(`${home}/journal/${browserFixture.longJournalDate}`);
     const editor = journalEditor(page, browserFixture.longJournalDate);
     await expect(editor).toBeVisible();
     const status = saveStatus(page);
@@ -326,7 +329,7 @@ test.describe("document editor", () => {
   test("page navigation drains body and title edits queued during a real save", async ({
     page,
   }, info) => {
-    const path = `/pages/${fixtureId(28)}`;
+    const path = `${home}/pages/${fixtureId(28)}`;
     await page.goto(path);
     const editor = pageText(page);
     let release!: () => void;
@@ -360,7 +363,7 @@ test.describe("document editor", () => {
         .first()
         .click();
     await page
-      .locator(`a[href="/w/${browserFixture.owner}/journal"]`)
+      .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
       .first()
       .click();
     await expect(page).toHaveURL(/\/journal$/);
@@ -379,7 +382,7 @@ test.describe("document editor", () => {
     page,
     context,
   }) => {
-    await page.goto(`/pages/${fixtureId(27)}`);
+    await page.goto(`${home}/pages/${fixtureId(27)}`);
     const editor = pageText(page);
     await expect(editor).toBeVisible();
     const writing = `Writing before disconnection ${crypto.randomUUID()}`;
@@ -412,11 +415,12 @@ test.describe("document editor", () => {
 test.describe("a day that scrolls out of view", () => {
   // The list keeps the rows next to the page, so it needs more than a few.
   test.use({ journalScroll: true });
+  const scrolling = `/w/${browserFixture.workspaces.scrollOwner}`;
 
   test("journal edits survive virtualized row unmounts while its save fails", async ({
     page,
   }, info) => {
-    await page.goto("/journal");
+    await page.goto(`${scrolling}/journal`);
     await page.route(requests.saves, (route) => route.abort());
     const today = page.getByRole("region").filter({ hasText: "· Today" });
     const editor = today.getByRole("textbox").first();
@@ -451,7 +455,7 @@ test.describe("a day that scrolls out of view", () => {
     page,
     context,
   }) => {
-    await page.goto("/journal");
+    await page.goto(`${scrolling}/journal`);
     const today = page.getByRole("region").filter({ hasText: "· Today" });
     const editor = today.getByRole("textbox").first();
     const initial = `Before scrolling ${crypto.randomUUID()}`;

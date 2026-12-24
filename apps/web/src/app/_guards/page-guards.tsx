@@ -1,44 +1,27 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getSession } from "~/auth/server";
-
-type PageGuardOptions = {
-  redirectTo?: string;
-};
+import { RedirectToSignIn } from "./redirect-to-sign-in";
 
 type PageComponent<Props> = (props: Props) => Promise<ReactNode> | ReactNode;
 
-export function withAuth<Props>(
-  component: PageComponent<Props>,
-  options?: PageGuardOptions,
-) {
+/** Only signed-in people see the page. Signing in returns to it. */
+export function withAuth<Props>(component: PageComponent<Props>) {
   return async (props: Props) => {
     const session = await getSession();
-
-    if (!session?.user) {
-      const path = (await headers()).get("x-journl-return-to");
-      const signIn = path?.startsWith("/w/")
-        ? `/auth/sign-in?redirectTo=${encodeURIComponent(path)}`
-        : "/auth/sign-in";
-      redirect(options?.redirectTo ?? signIn);
-    }
-
+    if (!session?.user) return <RedirectToSignIn />;
     return await component(props);
   };
 }
 
+/** Signed-in people go to their notes, or to `redirectTo`. */
 export function withoutAuth<Props>(
   component: PageComponent<Props>,
-  options?: PageGuardOptions,
+  { redirectTo = "/w" }: { redirectTo?: string } = {},
 ) {
   return async (props: Props) => {
     const session = await getSession();
-
-    if (session?.user) {
-      redirect(options?.redirectTo ?? "/journal");
-    }
-
+    if (session?.user) redirect(redirectTo);
     return await component(props);
   };
 }

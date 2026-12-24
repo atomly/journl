@@ -46,7 +46,7 @@ export async function streamJournlChat({
   signal,
 }: {
   request: JournlChatRequest;
-  workspace?: WorkspaceScope;
+  workspace: WorkspaceScope;
   user: User;
   signal: AbortSignal;
 }) {
@@ -113,12 +113,11 @@ export async function streamJournlChat({
   const agentContext = setJournlRequestContext({
     ...editorContext(
       context,
-      !workspace ||
-        workspace.sources.some(({ id }) => id === workspace.active?.id),
+      workspace.sources.some(({ id }) => id === workspace.active.id),
     ),
     user: { name: user.name },
   } satisfies JournlAgentContext);
-  if (workspace) agentContext.set("workspace", workspace);
+  agentContext.set("workspace", workspace);
   agentContext.set("chatModel", request.model);
   agentContext.set("researchUserId", user.id);
   agentContext.set("researchCache", new Map());
@@ -134,7 +133,7 @@ export async function streamJournlChat({
       abortSignal: signal,
       maxSteps: JOURNL_AGENT_MAX_STEPS,
       memory: {
-        ...(workspace && !workspace.unrestricted
+        ...(!workspace.unrestricted
           ? {
               options: {
                 semanticRecall: false,

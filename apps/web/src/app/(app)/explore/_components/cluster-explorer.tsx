@@ -17,6 +17,8 @@ import { Skeleton } from "@acme/ui/skeleton";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pencil, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   type ExploreEdge,
@@ -24,15 +26,12 @@ import {
   getExploreTitle,
 } from "~/references/explore-graph";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
+import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspaceRouter } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { ExploreCanvas } from "../../graph/_components/explore-canvas";
 import type { ExploreCamera } from "../../graph/_components/explore-flow";
-import {
-  ExplorePreview,
-  noteRoute,
-} from "../../graph/_components/explore-preview";
+import { ExplorePreview } from "../../graph/_components/explore-preview";
 import { RelatedThreads, ThreadItems } from "./cluster-items";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { useExploreState } from "./explore-state";
@@ -49,8 +48,9 @@ type SuccessorViewState = {
 };
 
 export function ClusterExplorer({ clusterId }: { clusterId: string }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   const cache = useQueryClient();
   const mobile = useIsMobile();
   const [view, setView] = useExploreState<ClusterViewState>(
@@ -156,7 +156,7 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
         className="flex items-center gap-2 text-sm"
       >
         <Link
-          href="/explore"
+          href={`/w/${workspaceId}/explore`}
           className="inline-flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
@@ -191,13 +191,16 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
             {summary.data.successors.map((s) => (
               <Link
                 key={s.id}
-                href={`/explore/clusters/${s.id}`}
+                href={`/w/${workspaceId}/explore/clusters/${s.id}`}
                 className="min-h-11 rounded-lg border p-3"
               >
                 {s.name} →
               </Link>
             ))}
-            <Link href="/explore" className="min-h-11 py-3 text-link">
+            <Link
+              href={`/w/${workspaceId}/explore`}
+              className="min-h-11 py-3 text-link"
+            >
               Browse your threads →
             </Link>
           </div>
@@ -243,7 +246,7 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
                 {thread.representatives.map((note) => (
                   <Link
                     key={note.id}
-                    href={`/explore/notes/${note.id}?thread=${clusterId}`}
+                    href={`/w/${workspaceId}/explore/notes/${note.id}?thread=${clusterId}`}
                     className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm hover:bg-accent"
                   >
                     {getExploreTitle(note)}

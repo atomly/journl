@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "@acme/db";
 import { user, Workspace, WorkspaceMember } from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { TRPCError } from "@trpc/server";
 import type { TRPCContext } from "~/trpc/trpc";
 
@@ -14,13 +15,12 @@ export async function lockAccount(db: Db, userId: string) {
   if (!account) throw new TRPCError({ code: "UNAUTHORIZED" });
 }
 
-/** The workspaces that a person can open, in their order. */
-export function memberships(db: Db, userId: string, workspaceId?: string) {
+/** The person's workspaces, in their order. */
+export function listWorkspaces(db: Db, userId: string) {
   return db
     .select({
       icon: Workspace.icon,
       id: Workspace.id,
-      isOriginal: Workspace.is_original,
       lastUsedAt: WorkspaceMember.last_used_at,
       name: Workspace.name,
       position: WorkspaceMember.position,
@@ -28,66 +28,52 @@ export function memberships(db: Db, userId: string, workspaceId?: string) {
     .from(WorkspaceMember)
     .innerJoin(Workspace, eq(Workspace.id, WorkspaceMember.workspace_id))
     .where(
-      and(
-        eq(WorkspaceMember.user_id, userId),
-        eq(Workspace.owner_id, userId),
-        workspaceId ? eq(Workspace.id, workspaceId) : undefined,
-      ),
+      and(eq(WorkspaceMember.user_id, userId), eq(Workspace.owner_id, userId)),
     )
     .orderBy(asc(WorkspaceMember.position), asc(Workspace.id));
 }
 
-/** The original workspace uses the account's existing content key. Never
- * recreate it after deletion if the account has other memberships. */
-export async function listWorkspaces(db: Db, userId: string) {
-  const rows = await memberships(db, userId);
-  if (rows.length) return rows;
-  return db.transaction(async (tx) => {
+/** The workspaces to open Journl with. A new account gets its first one here. */
+export async function openWorkspaces(db: Db, userId: string) {
+  const workspaces = await listWorkspaces(db, userId);
+  if (workspaces.length) return workspaces;
+  return await db.transaction(async (tx) => {
     await lockAccount(tx, userId);
-    const existing = await memberships(tx, userId);
+    // Another tab can have made it while this one waited.
+    const existing = await listWorkspaces(tx, userId);
     if (existing.length) return existing;
-    await tx.insert(Workspace).values({
+    await createWorkspace(tx, {
       icon: "House",
-      id: userId,
-      is_original: true,
       name: "Personal",
       owner_id: userId,
     });
-    await tx
-      .insert(WorkspaceMember)
-      .values({ position: 0, user_id: userId, workspace_id: userId });
-    return memberships(tx, userId);
+    return await listWorkspaces(tx, userId);
   });
 }
+
+/** Check that the person may use a workspace. */
 export async function requireWorkspace(
   db: Db,
   userId: string,
-  workspaceId?: string | null,
+  workspaceId: string,
 ) {
-  if (workspaceId) {
-    const [row] = await memberships(db, userId, workspaceId);
-    if (row) return row.id;
-    // Only the original ID can bootstrap a new account on a direct link.
-    if (workspaceId !== userId)
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: "Workspace unavailable",
-      });
-  }
-  const rows = await listWorkspaces(db, userId);
-  const match = workspaceId
-    ? rows.find((row) => row.id === workspaceId)
-    : rows.reduce((a, b) =>
-        (a.lastUsedAt?.getTime() ?? 0) >= (b.lastUsedAt?.getTime() ?? 0)
-          ? a
-          : b,
-      );
-  if (!match)
+  const [workspace] = await db
+    .select({ id: Workspace.id })
+    .from(WorkspaceMember)
+    .innerJoin(Workspace, eq(Workspace.id, WorkspaceMember.workspace_id))
+    .where(
+      and(
+        eq(WorkspaceMember.user_id, userId),
+        eq(WorkspaceMember.workspace_id, workspaceId),
+        eq(Workspace.owner_id, userId),
+      ),
+    );
+  if (!workspace)
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "Workspace unavailable",
     });
-  return match.id;
+  return workspace.id;
 }
 
 /** Attribution for internal writes where the caller holds the workspace key. */

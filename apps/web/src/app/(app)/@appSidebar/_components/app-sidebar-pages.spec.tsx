@@ -8,13 +8,16 @@ import { TreeDragProvider } from "~/components/tree-drag";
 import { SidebarProvider } from "~/components/ui/sidebar";
 
 const fixture = vi.hoisted(() => ({ mobile: false, move: vi.fn() }));
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
 vi.mock("@acme/ui/use-mobile", () => ({ useIsMobile: () => fixture.mobile }));
 vi.mock("~/components/ui/use-shell-viewport", () => ({
   useIsMobile: () => fixture.mobile,
 }));
 vi.mock("next/navigation", () => ({
-  useParams: () => ({}),
-  usePathname: () => "/journal",
+  useParams: () => ({ workspaceId: "w" }),
+  usePathname: () => "/w/w/journal",
 }));
 vi.mock("~/app/(app)/@appSidebar/_components/app-sidebar-tree-actions", () => ({
   AppSidebarTreeActions: () => null,
@@ -208,7 +211,7 @@ async function render(mobile = false) {
 
 function pageLink(id: string, mobile = false) {
   const links = container.querySelectorAll<HTMLAnchorElement>(
-    `a[href='/pages/${id}']`,
+    `a[href='/w/w/pages/${id}']`,
   );
   const link = links[mobile ? 0 : 1];
   expect(link).toBeDefined();

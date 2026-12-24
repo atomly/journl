@@ -5,10 +5,7 @@ import { getSession } from "~/auth/server";
 export default async function ExploreLayout({
   children,
   params,
-}: {
-  params: Promise<{ workspaceId: string }>;
-  children: React.ReactNode;
-}) {
+}: LayoutProps<"/w/[workspaceId]/explore">) {
   const [session, { workspaceId }] = await Promise.all([getSession(), params]);
   return (
     <ExploreStateProvider

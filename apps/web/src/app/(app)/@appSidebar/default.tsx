@@ -32,8 +32,8 @@ import { AppSidebarUser } from "./_components/app-sidebar-user";
 import { AppSidebarUserSkeleton } from "./_components/app-sidebar-user-skeleton";
 
 const navigationItems = [
-  { icon: <Calendar />, title: "Journal", url: "/journal" },
-  { icon: <Compass />, title: "Explore", url: "/explore" },
+  { icon: <Calendar />, title: "Journal", view: "journal" },
+  { icon: <Compass />, title: "Explore", view: "explore" },
 ] satisfies ComponentProps<typeof AppSidebarNavigation>["items"];
 
 export default async function AppSidebar() {

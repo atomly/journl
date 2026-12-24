@@ -23,6 +23,8 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   type RefObject,
   useCallback,
@@ -50,8 +52,7 @@ import {
   updatePageTitleInNestedPages,
 } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspacePathname } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import { DeleteFolderDialog } from "../../@appSidebar/_components/delete-folder-button";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
@@ -126,9 +127,10 @@ function DraggablePageRow({
   page: TreePage;
   parentNodeId: string | null;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = useWorkspacePathname();
+  const pathname = usePathname();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(page.title);
@@ -140,7 +142,7 @@ function DraggablePageRow({
     node_id: page.node_id,
     parent_node_id: parentNodeId,
   });
-  const pageHref = `/pages/${page.id}`;
+  const pageHref = `/w/${workspaceId}/pages/${page.id}`;
   const isActive = pathname === pageHref;
   const treeQueryFilter = trpc.tree.getChildrenPaginated.infiniteQueryFilter();
   const nestedFolderPagesQueryFilter =
@@ -387,9 +389,10 @@ function DraggableFolderRow({
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = useWorkspacePathname();
+  const pathname = usePathname();
   const { isMobile, openMobile, setOpenMobile } = useNavigationSidebar();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -400,7 +403,7 @@ function DraggableFolderRow({
     node_id: folder.node_id,
     parent_node_id: parentNodeId,
   });
-  const folderHref = `/folders/${folder.id}`;
+  const folderHref = `/w/${workspaceId}/folders/${folder.id}`;
   const isActive = pathname === folderHref;
   const isOpen = openFolders[folder.node_id] ?? false;
   const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({

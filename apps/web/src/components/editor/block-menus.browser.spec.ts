@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -6,8 +7,11 @@ import {
 } from "~/testing/browser/fixtures";
 import { settle } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 async function openPage(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,

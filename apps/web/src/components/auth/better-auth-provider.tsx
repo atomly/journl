@@ -101,7 +101,7 @@ export function BetterAuthProvider({
                 : window.location.assign(path);
             else open();
           }}
-          redirectTo="/journal"
+          redirectTo="/w"
           socialProviders={["google", "github"]}
           socialSignInMode="redirect"
           viewPaths={{ settings: { account: "settings" } }}

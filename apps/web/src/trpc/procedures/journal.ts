@@ -281,7 +281,7 @@ export const journalRouter = {
       z.object({
         date: zJournalEntryDate,
         documentId: z.uuid(),
-        workspaceId: z.string().min(1),
+        workspaceId: z.uuid(),
       }),
     )
     .mutation(async ({ ctx, input: { workspaceId, ...entry } }) => {

@@ -2,23 +2,22 @@ import { z } from "zod";
 import type { JournlAgentContext } from "./mastra/agents/journl-agent-context";
 
 export const zWorkspaceSelection = z.strictObject({
-  activeId: z.string(),
-  readFrom: z.union([z.literal("all"), z.array(z.string().min(1))]),
+  activeId: z.uuid(),
+  readFrom: z.union([z.literal("all"), z.array(z.uuid())]),
 });
 export type WorkspaceSelection = z.infer<typeof zWorkspaceSelection>;
 
 type Workspace = { id: string; name: string };
 export type WorkspaceScope = {
-  active: Workspace | undefined;
+  active: Workspace;
   sources: Workspace[];
   unrestricted: boolean;
 };
 
 export function includesActiveWorkspace(selection: WorkspaceSelection) {
   return (
-    !!selection.activeId &&
-    (selection.readFrom === "all" ||
-      selection.readFrom.includes(selection.activeId))
+    selection.readFrom === "all" ||
+    selection.readFrom.includes(selection.activeId)
   );
 }
 
@@ -27,12 +26,12 @@ export function resolveWorkspaceScope(
   owned: Workspace[],
   selection: WorkspaceSelection,
 ): WorkspaceScope | undefined {
-  const personal = owned.map(({ id, name }) => ({ id, name }));
-  const active = personal.find(({ id }) => id === selection.activeId);
-  if (!active && selection.activeId) return;
+  const workspaces = owned.map(({ id, name }) => ({ id, name }));
+  const active = workspaces.find(({ id }) => id === selection.activeId);
+  if (!active) return;
   const selected =
     selection.readFrom === "all" ? null : new Set(selection.readFrom);
-  const sources = personal.filter(({ id }) => !selected || selected.has(id));
+  const sources = workspaces.filter(({ id }) => !selected || selected.has(id));
   if (selected && selected.size !== sources.length) return;
   return { active, sources, unrestricted: !selected };
 }

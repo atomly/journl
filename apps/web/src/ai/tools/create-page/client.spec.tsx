@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
+import { testWorkspace } from "~/testing/workspace";
 import { useCreatePageTool } from "./client";
 
 const mocks = vi.hoisted(() => ({
@@ -60,7 +62,7 @@ test.each([
     mocks.prepare.mockReturnValue(editorReady);
     let tool: ReturnType<typeof useCreatePageTool> | undefined;
     function Mount() {
-      tool = useCreatePageTool();
+      tool = useCreatePageTool(testWorkspace.id, () => true);
       return null;
     }
     const root = createRoot(document.createElement("div"));
@@ -76,13 +78,15 @@ test.each([
         { addToolOutput: output } as unknown as Chat<UIMessage>,
       );
       expect(mocks.create).toHaveBeenCalledTimes(1);
-      expect(mocks.push).toHaveBeenCalledExactlyOnceWith(`/pages/${page.id}`);
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
+        `/w/${testWorkspace.id}/pages/${page.id}`,
+      );
       expect(mocks.prepare).toHaveBeenCalledWith(`page:${page.id}`);
       expect(output).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           output: expect.objectContaining({
             editorReady,
-            link: `/pages/${page.id}`,
+            link: `/w/${testWorkspace.id}/pages/${page.id}`,
             page,
           }),
         }),

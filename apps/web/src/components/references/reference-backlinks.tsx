@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Compass } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RouterOutputs } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 type BacklinkData = RouterOutputs["references"]["listBacklinks"];
 
@@ -30,6 +31,7 @@ function ReferenceBacklinksContent({
   documentId: string;
   blockId?: string;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
@@ -107,7 +109,7 @@ function ReferenceBacklinksContent({
         {open && (
           <Link
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            href={`/explore?documentId=${documentId}${blockId ? `&blockId=${blockId}` : ""}`}
+            href={`/w/${workspaceId}/explore/notes/${documentId}${blockId ? `?blockId=${blockId}` : ""}`}
           >
             <Compass aria-hidden="true" className="size-3.5" />
             Explore this note

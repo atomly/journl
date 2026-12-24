@@ -7,13 +7,19 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import {
   createContext,
   type ReactNode,
   startTransition,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useOptimistic,
   useRef,
@@ -21,11 +27,7 @@ import {
 } from "react";
 import { useSidebar } from "~/components/ui/sidebar";
 import { useAccountTRPC, useTRPC } from "~/trpc/react";
-import {
-  switchWorkspacePath,
-  useWorkspaceId,
-  workspacePath,
-} from "./navigation";
+import { sameView } from "./same-view";
 import { usePreloadTrees } from "./use-preload-trees";
 import { shortcutIndex, useIsMac } from "./use-shortcuts";
 import { useWorkspaces } from "./use-workspaces";
@@ -38,7 +40,7 @@ import { WorkspaceDialog, type WorkspaceDialogView } from "./workspace-dialog";
 type Workspace = ReturnType<typeof useWorkspaces>["list"][number];
 
 const WorkspaceContext = createContext<{
-  items: (Workspace & { href: string })[];
+  items: (Workspace & { href: string; prefetch?: boolean })[];
   /** The workspace on screen, or the one that is opening. */
   current: Workspace | undefined;
   dialog: ReactNode;
@@ -67,7 +69,8 @@ export function WorkspaceProvider({
   const client = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
-  const routeId = useWorkspaceId();
+  const search = useSearchParams();
+  const { workspaceId: routeId } = useParams<{ workspaceId?: string }>();
   const { active, list } = useWorkspaces();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const mac = useIsMac();
@@ -81,7 +84,7 @@ export function WorkspaceProvider({
     staleTime: 0,
   });
   const preload = usePreloadTrees({
-    current: routeId,
+    current: active?.id,
     ids: list.map((item) => item.id),
     owner,
   });
@@ -138,11 +141,7 @@ export function WorkspaceProvider({
       router.push(href);
     });
   const select = (id: string) => {
-    if (id === routeId) return;
-    // Read the address now. Following `useSearchParams` would opt the shell
-    // out of static rendering only to keep the Folders tab.
-    const { pathname, search } = window.location;
-    open(id, switchWorkspacePath(pathname + search, id));
+    if (id !== routeId) open(id, sameView({ pathname, search }, id));
   };
   const reorder = (ids: string[]) => {
     void client.cancelQueries({ queryKey: listKey });
@@ -153,20 +152,19 @@ export function WorkspaceProvider({
     saveOrder({ ids });
   };
 
-  const latest = useRef({ list, select });
-  latest.current = { list, select };
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    const index = shortcutIndex(event, mac);
+    const item = index === undefined ? undefined : list[index];
+    if (!item) return;
+    event.preventDefault();
+    select(item.id);
+  });
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const index = shortcutIndex(event, mac);
-      const item = index === undefined ? undefined : latest.current.list[index];
-      if (!item) return;
-      event.preventDefault();
-      latest.current.select(item.id);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mac]);
+    const listener = (event: KeyboardEvent) => onKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   const dialog = (
     <WorkspaceDialog
@@ -189,14 +187,14 @@ export function WorkspaceProvider({
         notifyWorkspaceChanges("list");
         await refresh();
         setOpenMobile(false);
-        open(added.id, workspacePath("/journal", added.id));
+        open(added.id, `/w/${added.id}/journal`);
       }}
       onRemove={async ({ id, name }) => {
         const { workspaceId } = await remove.mutateAsync({ id, name });
         notifyWorkspaceChanges("content");
         // Leave first: the open route belongs to what was just deleted.
         if (id === active?.id)
-          router.replace(switchWorkspacePath(pathname, workspaceId));
+          router.replace(sameView({ pathname, search }, workspaceId));
         await refresh();
       }}
     />
@@ -209,11 +207,17 @@ export function WorkspaceProvider({
     dialog: inSheet ? dialog : null,
     items: useMemo(
       () =>
-        list.map((item) => ({
-          ...item,
-          href: switchWorkspacePath(pathname, item.id),
-        })),
-      [list, pathname],
+        list.map((item) => {
+          const href = sameView({ pathname, search }, item.id);
+          return {
+            ...item,
+            href,
+            // Pages and Explore load their content in the browser, so
+            // preloading all of them never shows old content.
+            prefetch: !href.includes("/journal") || undefined,
+          };
+        }),
+      [list, pathname, search],
     ),
     preload,
     reorder,

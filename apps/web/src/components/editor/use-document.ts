@@ -7,7 +7,6 @@ import { journlDocument } from "@acme/document/definition";
 import { useEffect, useEffectEvent, useMemo } from "react";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
-import { useWorkspaceId, workspacePath } from "~/workspaces/navigation";
 import { useEditorWrites } from "./editor-writes";
 
 /**
@@ -36,8 +35,7 @@ export function useDocument(
     transport,
   });
 
-  const path = workspacePath(href, useWorkspaceId());
-  useEffect(() => writes.open(documentId, path), [documentId, path, writes]);
+  useEffect(() => writes.open(documentId, href), [documentId, href, writes]);
 
   const heard = useEffectEvent((event: DocumentEvent) => onEvent?.(event));
   useEffect(

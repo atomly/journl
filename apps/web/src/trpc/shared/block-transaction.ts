@@ -135,7 +135,7 @@ export async function rebuildReferenceProjection(
         targetDocumentIds.add(occurrence.target.documentId);
       }
       if (!occurrence.route) continue;
-      const routeKey = `${occurrence.route.workspaceId ?? accountId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
+      const routeKey = `${occurrence.route.workspaceId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
       if (routeTargets.has(routeKey)) continue;
       let resolvedDocumentId: string | undefined;
       if (occurrence.route.kind === "page") {
@@ -169,10 +169,7 @@ export async function rebuildReferenceProjection(
           .where(
             and(
               eq(JournalEntry.date, occurrence.route.date),
-              eq(
-                JournalEntry.workspace_id,
-                occurrence.route.workspaceId ?? accountId,
-              ),
+              eq(JournalEntry.workspace_id, occurrence.route.workspaceId),
               eq(JournalEntry.user_id, accountId),
             ),
           )
@@ -227,7 +224,7 @@ export async function rebuildReferenceProjection(
     for (const occurrence of extracted) {
       let target = occurrence.target;
       if (occurrence.route) {
-        const routeKey = `${occurrence.route.workspaceId ?? accountId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
+        const routeKey = `${occurrence.route.workspaceId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
         const resolvedDocumentId = routeTargets.get(routeKey) ?? undefined;
         target =
           resolvedDocumentId && lockedTargetIds.has(resolvedDocumentId)

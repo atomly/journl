@@ -5,7 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FolderNestedPagesList } from "~/app/(app)/folders/_components/folder-nested-pages-list";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/pages" }));
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
+vi.mock("next/navigation", () => ({ usePathname: () => "/w/w/pages" }));
 vi.mock("~/app/(app)/@appSidebar/_components/app-sidebar-provider", () => ({
   useNavigationSidebar: () => ({ isMobile: false, setOpenMobile: vi.fn() }),
 }));

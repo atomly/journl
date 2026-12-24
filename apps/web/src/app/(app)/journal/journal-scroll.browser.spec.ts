@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.scrollOwner}`;
 
 test.use({ journalScroll: true });
 
@@ -13,7 +17,7 @@ async function openSlowly(page: Page, delay = 800) {
     await route.continue();
     if (decodeURIComponent(route.request().url()).includes('"after"')) newer++;
   });
-  await page.goto(`/journal/${DAY}`);
+  await page.goto(`${home}/journal/${DAY}`);
   await page.locator(`[data-journal-day="${DAY}"]`).waitFor();
   // The reader takes over, so the page no longer returns to the opened day.
   await page.evaluate(() => window.dispatchEvent(new Event("wheel")));
@@ -174,7 +178,7 @@ async function followDay(page: Page, date: string) {
 
 test("an opened day is in its place from the first frame", async ({ page }) => {
   const day = await followDay(page, DAY);
-  await page.goto(`/journal/${DAY}`);
+  await page.goto(`${home}/journal/${DAY}`);
   await expect(journalEditor(page, DAY)).toBeEditable();
   expect(await day.moves()).toEqual([]);
 });
@@ -184,7 +188,7 @@ test("a reload shows the line being read from the first frame", async ({
 }) => {
   const saved = () =>
     page.evaluate(() => JSON.stringify(window.history.state.journalPosition));
-  await page.goto(`/journal/${DAY}`);
+  await page.goto(`${home}/journal/${DAY}`);
   await expect(journalEditor(page, DAY)).toBeEditable();
   const arrived = await saved();
   await page.locator("[data-app-container]").evaluate((scroller) => {

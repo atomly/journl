@@ -174,7 +174,7 @@ export async function listThreadConnections(
   const bridges = sql`
     with selected as materialized (
       select document_id from explore_cluster_member
-      where user_id = ${workspaceId} and snapshot_id = ${context.snapshotId}::uuid
+      where workspace_id = ${workspaceId} and snapshot_id = ${context.snapshotId}::uuid
         and cluster_id = ${input.clusterId}::uuid and role = 'primary'
     ), authored as materialized (
       select r.id, r.target_document_id as neighbor
@@ -186,12 +186,12 @@ export async function listThreadConnections(
     ), bridges as materialized (
       select m.cluster_id as other_id, r.id
       from authored r join explore_cluster_member m on m.document_id = r.neighbor
-        and m.user_id = ${workspaceId} and m.snapshot_id = ${context.snapshotId}::uuid and m.role = 'primary'
+        and m.workspace_id = ${workspaceId} and m.snapshot_id = ${context.snapshotId}::uuid and m.role = 'primary'
       where m.cluster_id <> ${input.clusterId}::uuid
     ), grouped as (
       select c.id, coalesce(c.manual_name, s.generated_name) as name, count(distinct bridges.id)::int as connections
-      from bridges join explore_cluster c on c.id = bridges.other_id and c.user_id = ${workspaceId}
-      join explore_cluster_snapshot s on s.cluster_id = c.id and s.user_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
+      from bridges join explore_cluster c on c.id = bridges.other_id and c.workspace_id = ${workspaceId}
+      join explore_cluster_snapshot s on s.cluster_id = c.id and s.workspace_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
       group by c.id, c.manual_name, s.generated_name
     )`;
   const totals = await database.execute<{ total: number }>(

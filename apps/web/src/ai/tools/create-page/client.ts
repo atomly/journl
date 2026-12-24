@@ -8,11 +8,13 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { insertItem } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
-import { workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zCreatePageInput } from "./schema";
 
-export function useCreatePageTool(workspaceId = "", isCurrent = () => true) {
+export function useCreatePageTool(
+  workspaceId: string,
+  isCurrent: () => boolean,
+) {
   const router = useRouter();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const trpc = useTRPC();
@@ -43,7 +45,7 @@ export function useCreatePageTool(workspaceId = "", isCurrent = () => true) {
           title: toolCall.input.title,
         }),
       );
-      const link = workspacePath(`/pages/${newPage.page.id}`, workspaceId);
+      const link = `/w/${workspaceId}/pages/${newPage.page.id}`;
       router.push(link);
       try {
         await whenEditorReady(`page:${newPage.page.id}`);

@@ -231,21 +231,6 @@ function DraggablePageRow({
       }
 
       const updateCaches = (saved: { updated_at: string }) => {
-        queryClient.setQueryData(
-          trpc.pages.getById.queryOptions({ id: page.id }).queryKey,
-          (old) => {
-            if (!old) {
-              return old;
-            }
-
-            return {
-              ...old,
-              title: nextTitle,
-              updated_at: saved.updated_at,
-            };
-          },
-        );
-
         updateNode({
           nodeId: page.node_id,
           queryClient,
@@ -281,10 +266,6 @@ function DraggablePageRow({
             setDraftTitle(nextTitle);
             setIsEditing(true);
             setTitleError(true);
-            void queryClient.invalidateQueries({
-              queryKey: trpc.pages.getById.queryOptions({ id: page.id })
-                .queryKey,
-            });
             void queryClient.invalidateQueries(treeQueryFilter);
             void queryClient.invalidateQueries(nestedFolderPagesQueryFilter);
           },
@@ -303,7 +284,6 @@ function DraggablePageRow({
       page.title,
       queryClient,
       treeQueryFilter,
-      trpc.pages.getById,
       updatePageTitle,
     ],
   );
@@ -571,21 +551,6 @@ function DraggableFolderRow({
       }
 
       queryClient.setQueryData(
-        trpc.folders.getById.queryOptions({ id: folder.id }).queryKey,
-        (old) => {
-          if (!old) {
-            return old;
-          }
-
-          return {
-            ...old,
-            name: nextName,
-            updated_at: new Date().toISOString(),
-          };
-        },
-      );
-
-      queryClient.setQueryData(
         trpc.folders.getByUser.queryOptions().queryKey,
         (old) => {
           if (!old) {
@@ -622,10 +587,6 @@ function DraggableFolderRow({
         {
           onError: () => {
             void queryClient.invalidateQueries({
-              queryKey: trpc.folders.getById.queryOptions({ id: folder.id })
-                .queryKey,
-            });
-            void queryClient.invalidateQueries({
               queryKey: trpc.folders.getByUser.queryOptions().queryKey,
             });
             void queryClient.invalidateQueries(treeQueryFilter);
@@ -640,7 +601,6 @@ function DraggableFolderRow({
       queryClient,
       renameFolder,
       treeQueryFilter,
-      trpc.folders.getById,
       trpc.folders.getByUser,
     ],
   );

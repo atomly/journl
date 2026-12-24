@@ -21,7 +21,7 @@ vi.mock("@acme/ui/toast", () => ({ toast: { add: fixture.toast } }));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     folders: { pathKey: () => [["folders"]] },
-    pages: { getById: { pathKey: () => [["pages", "getById"]] } },
+    pages: { getAll: { pathKey: () => [["pages", "getAll"]] } },
     tree: {
       getChildrenPaginated: {
         infiniteQueryFilter: () => ({

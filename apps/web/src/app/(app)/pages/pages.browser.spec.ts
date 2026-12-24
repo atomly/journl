@@ -120,3 +120,45 @@ test("a page that cannot be duplicated says so", async ({ page }) => {
     "Couldn't duplicate the page. Please try again.",
   );
 });
+
+test("the Pages list keeps up with the sidebar and the editor", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "The sidebar covers the Pages list on a phone");
+  await page.goto("/pages");
+  const list = page.getByRole("table", { name: "Pages" });
+  await expect(
+    list.getByRole("link", { name: "Lemon & herb lentils" }),
+  ).toBeVisible({ timeout: 60_000 });
+  const sidebar = page.locator('[data-slot="sidebar"]');
+
+  await sidebar.getByRole("button", { exact: true, name: "New page" }).click();
+  const title = page.getByPlaceholder("New page");
+  await expect(title).toHaveValue("", { timeout: 60_000 });
+  await title.fill("Compost schedule");
+  await expect(
+    page.locator("header[data-hidden]").locator("[data-save-status]"),
+  ).toContainText("Saved");
+
+  await sidebar.getByRole("link", { exact: true, name: "Pages" }).click();
+  const created = list.getByRole("link", { name: "Compost schedule" });
+  await expect(created).toBeVisible();
+
+  const row = sidebar
+    .getByRole("link", { exact: true, name: "Compost schedule" })
+    .locator("xpath=ancestor::li[1]");
+  await row.hover();
+  await row
+    .getByRole("button", { exact: true, name: "Actions for Compost schedule" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete page" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete Page" });
+  await confirm.getByRole("button", { exact: true, name: "Delete" }).click();
+  // The list can't be found by role while the dialog covers it.
+  await expect(confirm).toBeHidden();
+  await expect(
+    list.getByRole("link", { name: "Lemon & herb lentils" }),
+  ).toBeVisible();
+  await expect(created).toHaveCount(0);
+});

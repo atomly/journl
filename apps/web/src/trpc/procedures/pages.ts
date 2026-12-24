@@ -541,6 +541,16 @@ export const pagesRouter = {
         });
       }
     }),
+  /** The title alone, to merge a rename with one made elsewhere. */
+  getTitle: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const page = await ctx.db.query.Page.findFirst({
+        columns: { title: true, updated_at: true },
+        where: { id: input.id, workspace_id: ctx.workspaceId },
+      });
+      return page ?? null;
+    }),
   updateTitle: protectedProcedure
     .input(
       z.object({

@@ -240,6 +240,9 @@ export function AppSidebarTreeActions({
         Promise.all([
           queryClient.invalidateQueries(treeQueryFilter),
           queryClient.invalidateQueries({ queryKey: trpc.folders.pathKey() }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.pages.getAll.pathKey(),
+          }),
         ]),
       onSuccess: (newPage, variables, context) => {
         if (context) {

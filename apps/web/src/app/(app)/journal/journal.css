@@ -6,9 +6,10 @@
 .journal-layout[data-calendar-beside="true"] {
   grid-template-columns: minmax(0, 1fr) 292px;
 }
-/* The browser keeps the text being read in place while days around it load. */
+/* The list keeps the text being read in place. The browser would correct the
+   same change a second time. */
 [data-app-container]:has([data-journal-list]) {
-  overflow-anchor: auto;
+  overflow-anchor: none;
 }
 .journal-layout > aside {
   position: sticky;

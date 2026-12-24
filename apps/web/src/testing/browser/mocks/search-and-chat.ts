@@ -161,11 +161,18 @@ export async function mockChatHistory(
     const names = new URL(route.request().url()).pathname
       .split("/trpc/")[1]
       ?.split(",");
-    const procedures = (names ?? []).map((name, index) => {
+    // A batch can ask the same procedure twice, to open two days.
+    const answers = new Map<string, unknown[]>();
+    names?.forEach((name, index) => {
       const result = superjson.deserialize(entries[index].result.data);
+      answers.set(name, [...(answers.get(name) ?? []), result]);
+    });
+    const procedures = [...answers].map(([name, results]) => {
       if (name !== "chat.create")
-        return t.router({ [name]: t.procedure.mutation(() => result) });
-      const history = result as RouterOutputs["chat"]["create"];
+        return t.router({
+          [name]: t.procedure.mutation(() => results.shift()),
+        });
+      const history = results[0] as RouterOutputs["chat"]["create"];
       if (!history.threadId || !Array.isArray(history.messages))
         throw new Error("Unexpected chat.create response schema");
       return t.router({

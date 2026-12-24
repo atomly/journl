@@ -70,6 +70,9 @@ async function jumps(
         if (step && at % (500 + pause) < 500) {
           const from = scroller.scrollTop;
           scroller.scrollBy(0, step);
+          // A finger or a wheel moves the page and reports it at once. After
+          // a script, the browser waits for the next frame.
+          scroller.dispatchEvent(new Event("scroll"));
           asked = scroller.scrollTop - from;
         } else asked = 0;
         const now = await frame();
@@ -88,86 +91,59 @@ async function jumps(
   );
 }
 
-for (const anchoring of [true, false])
-  test.describe(
-    anchoring
-      ? "the browser's own anchoring"
-      : "no anchoring, as in Safari before 27",
-    () => {
-      test.beforeEach(async ({ page }) => {
-        if (anchoring) return;
-        await page.addInitScript(() => {
-          const supports = CSS.supports.bind(CSS);
-          CSS.supports = (...query: [string, string?]) =>
-            query[0] !== "overflow-anchor" &&
-            (query[1] === undefined
-              ? supports(query[0])
-              : supports(query[0], query[1]));
-          const style = document.createElement("style");
-          style.textContent = "* { overflow-anchor: none !important; }";
-          document.addEventListener("DOMContentLoaded", () =>
-            document.head.append(style),
-          );
-        });
-      });
+test("an old day stays in place while the days around it load", async ({
+  page,
+}) => {
+  const feed = await openSlowly(page);
+  // Close enough to the first day that more of them load above it.
+  await page
+    .locator("[data-app-container]")
+    .evaluate((scroller) => scroller.scrollBy(0, -700));
+  expect(await jumps(page, { ms: 3000, step: 0 })).toEqual([]);
+  expect(feed.newer()).toBeGreaterThan(0);
+});
 
-      test("an old day stays in place while the days around it load", async ({
-        page,
-      }) => {
-        const feed = await openSlowly(page);
-        expect(await jumps(page, { ms: 3000, step: 0 })).toEqual([]);
-        expect(feed.newer()).toBeGreaterThan(0);
-      });
+test("the text follows the scroll while newer days load above", async ({
+  page,
+}) => {
+  const feed = await openSlowly(page);
+  expect(await jumps(page, { ms: 4000, pause: 500, step: -50 })).toEqual([]);
+  expect(feed.newer()).toBeGreaterThan(0);
+});
 
-      test("the text follows the scroll while newer days load above", async ({
-        page,
-      }) => {
-        const feed = await openSlowly(page);
-        expect(await jumps(page, { ms: 4000, pause: 500, step: -50 })).toEqual(
-          [],
-        );
-        expect(feed.newer()).toBeGreaterThan(0);
-      });
+test("the text follows the scroll while older days load below", async ({
+  page,
+}) => {
+  await openSlowly(page);
+  expect(await jumps(page, { ms: 3000, step: 50 })).toEqual([]);
+});
 
-      test("the text follows the scroll while older days load below", async ({
-        page,
-      }) => {
-        await openSlowly(page);
-        expect(await jumps(page, { ms: 3000, step: 50 })).toEqual([]);
-      });
-
-      test("newer days that load at the very top do not push the page down", async ({
-        page,
-      }) => {
-        const feed = await openSlowly(page, 3000);
-        const scroller = page.locator("[data-app-container]");
-        await scroller.evaluate((element) => {
-          element.scrollTop = 0;
-        });
-        // Every row at the top has its content, so only new rows can move it.
-        const date = await page
-          .locator("[data-row]")
-          .first()
-          .locator("[data-journal-day]")
-          .getAttribute("data-journal-day");
-        const day = page.locator(`[data-journal-day="${date}"]`);
-        await expect(day.locator("[contenteditable=true]")).toBeVisible();
-        expect(feed.newer()).toBe(0);
-        const top = await day.evaluate(
-          (row) => row.getBoundingClientRect().top,
-        );
-        await expect.poll(feed.newer).toBeGreaterThan(0);
-        await expect
-          .poll(() => scroller.evaluate((element) => element.scrollTop))
-          .toBeGreaterThan(0);
-        await expect
-          .poll(() =>
-            day.evaluate((row, top) => {
-              const moved = row.getBoundingClientRect().top - top;
-              return Math.abs(moved) < 2 ? "in place" : `moved ${moved}`;
-            }, top),
-          )
-          .toBe("in place");
-      });
-    },
-  );
+test("newer days that load at the very top do not push the page down", async ({
+  page,
+}) => {
+  const feed = await openSlowly(page, 3000);
+  const scroller = page.locator("[data-app-container]");
+  await scroller.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  // Every row at the top has its content, so only new rows can move it.
+  const date = await page
+    .locator('[data-index="0"] [data-journal-day]')
+    .getAttribute("data-journal-day");
+  const day = page.locator(`[data-journal-day="${date}"]`);
+  await expect(day.locator("[contenteditable=true]")).toBeVisible();
+  expect(feed.newer()).toBe(0);
+  const top = await day.evaluate((row) => row.getBoundingClientRect().top);
+  await expect.poll(feed.newer).toBeGreaterThan(0);
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      day.evaluate((row, top) => {
+        const moved = row.getBoundingClientRect().top - top;
+        return Math.abs(moved) < 2 ? "in place" : `moved ${moved}`;
+      }, top),
+    )
+    .toBe("in place");
+});

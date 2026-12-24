@@ -74,9 +74,9 @@ async function pick(name: string) {
 test("one button chooses the model and whether it thinks", async () => {
   await act(async () => root.render(<ComposerModel />));
   const trigger = container.querySelector("button");
-  expect(trigger?.getAttribute("aria-label")).toBe("Model: GPT-5 mini");
+  expect(trigger?.getAttribute("aria-label")).toBe("Model: GPT-5 Mini");
   expect(await pick("GPT-6 Luna")).toEqual([
-    "GPT-5 mini",
+    "GPT-5 Mini",
     "GPT-6 Luna",
     "Instant",
     "Thinking",

@@ -131,7 +131,7 @@ test("AI Elements render messages, reasoning, tools, markdown and sources in des
     );
   }
   const model = panel.getByRole("button", { name: /^Model: / });
-  await expect(model).toHaveAccessibleName("Model: GPT-5 mini");
+  await expect(model).toHaveAccessibleName("Model: GPT-5 Mini");
   await model.click();
   await page
     .getByRole("menuitemradio", { exact: true, name: "GPT-6 Luna" })

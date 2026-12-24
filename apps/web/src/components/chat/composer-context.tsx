@@ -12,7 +12,7 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { Brain, ChevronDown, Layers } from "lucide-react";
 import { useContext, useSyncExternalStore } from "react";
-import { CHAT_MODEL_LABELS, zChatModel } from "~/ai/chat-models";
+import { type ChatModel, zChatModel } from "~/ai/chat-models";
 import type { JournlReasoning } from "~/ai/mastra/agents/journl-agent-reasoning";
 import { useChatActions } from "~/components/chat/chat-presentation";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
@@ -20,6 +20,11 @@ import { useJournlChat } from "~/hooks/use-journl-chat";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { ChatSurfaceContext } from "./chat-surface";
+
+const MODEL_LABELS = {
+  "openai/gpt-5-mini": "GPT-5 Mini",
+  "openai/gpt-6-luna": "GPT-6 Luna",
+} satisfies Record<ChatModel, string>;
 
 const REASONING_MODES = ["instant", "thinking"] satisfies JournlReasoning[];
 
@@ -36,7 +41,7 @@ export function ComposerModel() {
   const reasoning = useSyncExternalStore(subscribe, getReasoning, getReasoning);
   const { exceeded } = useChatActions();
   const container = useContext(ChatSurfaceContext);
-  const label = CHAT_MODEL_LABELS[model];
+  const label = MODEL_LABELS[model];
   const thinking = reasoning === "thinking";
   return (
     <DropdownMenu>
@@ -60,7 +65,7 @@ export function ComposerModel() {
           <DropdownMenuRadioGroup value={model} onValueChange={setModel}>
             {zChatModel.options.map((option) => (
               <DropdownMenuRadioItem key={option} value={option} closeOnClick>
-                {CHAT_MODEL_LABELS[option]}
+                {MODEL_LABELS[option]}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

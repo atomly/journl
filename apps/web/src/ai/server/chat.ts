@@ -11,7 +11,6 @@ import {
   type UIMessage,
 } from "ai";
 import type { User } from "better-auth";
-import { CHAT_MODEL_LABELS, DEFAULT_CHAT_MODEL } from "~/ai/chat-models";
 import {
   getJournlUserThread,
   journlMini,
@@ -130,7 +129,7 @@ export async function streamJournlChat({
     onError: () =>
       intent === "search"
         ? "The assistant could not complete this request. Please retry."
-        : `${CHAT_MODEL_LABELS[request.model ?? DEFAULT_CHAT_MODEL]} couldn’t answer. Try again, or choose another model.`,
+        : "This model couldn’t answer. Try again, or choose another model.",
     params: {
       abortSignal: signal,
       maxSteps: JOURNL_AGENT_MAX_STEPS,

@@ -6,12 +6,10 @@ import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, onTestFinished, test, vi } from "vitest";
 import {
-  canOpenNoteLinks,
   closeNoteLinks,
   createNoteLinks,
   insertNoteLink,
   noteLinkQuery,
-  openNoteLinks,
 } from "./note-links";
 
 const note = {
@@ -76,7 +74,6 @@ test("code keeps a plain @", () => {
   const { editor } = write("", { type: "codeBlock" });
   type(editor, "@b");
   expect(typed(editor)).toBeUndefined();
-  expect(canOpenNoteLinks(editor)).toBe(false);
 });
 
 test("a heading and a table cell take a link too", () => {
@@ -183,16 +180,4 @@ test("a link in front of a space does not add a second one", () => {
   expect(editor.state.doc.textContent).toBe("See  now");
   type(editor, "x");
   expect(editor.state.doc.textContent).toBe("See  xnow");
-});
-
-test.each([
-  ["at the end of a word", 6, 6, "Garden @ plan", ""],
-  ["after a space", 7, 7, "Garden @plan", ""],
-  ["with a word selected", 7, 11, "Garden @plan", "plan"],
-])("the toolbar opens the menu %s", (_, from, to, text, query) => {
-  const { editor } = write("Garden plan");
-  caret(editor, from, to);
-  expect(openNoteLinks(editor)).toBe(true);
-  expect(editor.state.doc.textContent).toBe(text);
-  expect(typed(editor)).toBe(query);
 });

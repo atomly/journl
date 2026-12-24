@@ -30,5 +30,4 @@ viewport when you compare them.
 - On a phone the list sits above the keyboard, not at the caret.
 - A finished link shows only the title. Its preview names the workspace when
   the note is in another one.
-- In the toolbar, `@` opens the same list. Links to an address have their own
-  button with a link icon.
+- The toolbar has no button for the list. Its link icon is for an address.

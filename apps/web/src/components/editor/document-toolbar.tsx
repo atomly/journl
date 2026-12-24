@@ -3,7 +3,6 @@
 import {
   indentBlock,
   selectedBlock,
-  selectedBlocks,
 } from "@acme/better-editor/engine/commands";
 import { captureLink } from "@acme/better-editor/engine/links";
 import { safeEditorUrl } from "@acme/better-editor/engine/schema";
@@ -54,10 +53,8 @@ import {
 import { CellSelection } from "@tiptap/pm/tables";
 import {
   AlignLeft,
-  AtSign,
   Bold,
   Code,
-  Copy,
   IndentDecrease,
   IndentIncrease,
   Italic,
@@ -70,10 +67,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { copyTextToClipboard } from "~/lib/clipboard";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
-import { canOpenNoteLinks, openNoteLinks } from "./note-links";
 import {
   type InsertReference,
   ReferenceDisplayControl,
@@ -279,13 +274,9 @@ export function EditorToolbarItems({
           body.type.name !== "quote" &&
           body.type.name !== "codeBlock",
       ),
-      copyBlockId:
-        selectedBlock(instance.state)?.id ??
-        selectedBlocks(instance.state)[0]?.id,
       formattable:
         instance.state.selection instanceof CellSelection ||
         instance.can().setMark("bold"),
-      noteLinks: canOpenNoteLinks(instance),
       redo: instance.can().redo(),
       undo: instance.can().undo(),
     };
@@ -530,32 +521,6 @@ export function EditorToolbarItems({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <EditorTool
-        label="Copy block link"
-        disabled={!services.getBlockUrl || !capabilities?.copyBlockId}
-        onClick={() => {
-          if (editor.isDestroyed) return;
-          const id =
-            selectedBlock(editor.state)?.id ??
-            selectedBlocks(editor.state)[0]?.id;
-          const url = id && services.getBlockUrl?.(id);
-          if (url)
-            void copyTextToClipboard(url).catch((error) =>
-              services.onActionError?.(error),
-            );
-        }}
-      >
-        <Copy />
-      </EditorTool>
-      {capabilities?.noteLinks !== undefined && (
-        <EditorTool
-          label="Link to a note"
-          disabled={!editable || !capabilities.noteLinks}
-          onClick={() => openNoteLinks(editor)}
-        >
-          <AtSign />
-        </EditorTool>
-      )}
       <LinkMenu
         editor={editor}
         open={linkOpen}
@@ -634,7 +599,6 @@ export function BlockMenuContent({
         editor={editor}
         blockId={blockId}
         includeFormatting={surface === "block"}
-        includeCopyLink={surface === "block"}
         includeDelete={
           selectedBlock(editor.state)?.node.firstChild?.type.name !== "table"
         }

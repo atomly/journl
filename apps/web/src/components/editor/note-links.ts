@@ -45,7 +45,6 @@ export function createNoteLinks() {
           // Clicking next to an old "@" must not open the menu, and neither
           // must an edit from another device.
           shouldShow: ({ editor, query, range, transaction }) => {
-            if (transaction.getMeta(noteLinksKey)?.open) return true;
             if (!wasOpen)
               return (
                 transaction.docChanged &&
@@ -113,40 +112,6 @@ export function insertNoteLink(editor: Editor, note: NoteLinkTarget) {
   editor.view.dispatch(closeEditorHistory(tr));
   // The next words are their own step, so undo removes one thing at a time.
   editor.view.dispatch(closeEditorHistory(editor.state.tr));
-  return true;
-}
-
-/** Undefined in an editor without `createNoteLinks`. */
-export function canOpenNoteLinks(editor: Editor) {
-  const { state } = editor;
-  if (!noteLinksKey.getState(state)) return undefined;
-  return (
-    editor.isEditable &&
-    state.selection instanceof TextSelection &&
-    takesNoteLink(state, state.selection.to)
-  );
-}
-
-/** Open the list without typing `@`. A few selected words become the search. */
-export function openNoteLinks(editor: Editor) {
-  if (!canOpenNoteLinks(editor)) return false;
-  editor.view.focus();
-  const { state } = editor;
-  const { $from, $to } = state.selection;
-  const words = $from.sameParent($to)
-    ? textBetween($from.parent, $from.parentOffset, $to.parentOffset)
-    : "";
-  const search =
-    words.length <= MAX_QUERY && /^[^\s@\uFFFC][^@\uFFFC]*$/.test(words);
-  const at = search ? $from : $to;
-  const before = textBetween(at.parent, 0, at.parentOffset);
-  const typed = /[^\s(\uFFFC]$/.test(before) ? " @" : "@";
-  const tr = state.tr.insertText(typed, at.pos);
-  const end = at.pos + typed.length + (search ? words.length : 0);
-  tr.setSelection(TextSelection.create(tr.doc, end)).scrollIntoView();
-  editor.view.dispatch(
-    closeEditorHistory(tr).setMeta(noteLinksKey, { open: true }),
-  );
   return true;
 }
 

@@ -5,6 +5,7 @@ import {
   duplicateSelectedBlock,
   indentBlock,
   selectedBlock,
+  selectedBlocks,
 } from "@acme/better-editor/engine/commands";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import { blockAt } from "@acme/better-editor/engine/identity";
@@ -39,14 +40,12 @@ export function BlockActions({
   blockId,
   services = {},
   includeFormatting = true,
-  includeCopyLink = true,
   includeDelete = true,
 }: {
   editor: Editor;
   blockId?: string;
   services?: DocumentEditorServices;
   includeFormatting?: boolean;
-  includeCopyLink?: boolean;
   includeDelete?: boolean;
 }) {
   const editable = useEditorEditable(editor);
@@ -127,26 +126,26 @@ export function BlockActions({
       >
         Move block down
       </EditorMenuItem>
-      {includeCopyLink && (
-        <EditorMenuItem
-          hint="Copy block link"
-          disabled={!services.getBlockUrl}
-          onClick={async () => {
-            const target = targetState();
-            const id = target && selectedBlock(target)?.id;
-            if (!id) return;
-            const url = services.getBlockUrl?.(id);
-            if (!url) return;
-            try {
-              await copyTextToClipboard(url);
-            } catch (error) {
-              services.onActionError?.(error);
-            }
-          }}
-        >
-          Copy block link
-        </EditorMenuItem>
-      )}
+      <EditorMenuItem
+        hint="Copy block link"
+        disabled={!services.getBlockUrl}
+        onClick={async () => {
+          const target = targetState();
+          const id =
+            target &&
+            (selectedBlock(target)?.id ?? selectedBlocks(target)[0]?.id);
+          if (!id) return;
+          const url = services.getBlockUrl?.(id);
+          if (!url) return;
+          try {
+            await copyTextToClipboard(url);
+          } catch (error) {
+            services.onActionError?.(error);
+          }
+        }}
+      >
+        Copy block link
+      </EditorMenuItem>
       {includeDelete && (
         <EditorMenuItem
           hint="Delete block and children"

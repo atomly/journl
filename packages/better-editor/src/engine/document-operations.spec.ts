@@ -13,7 +13,7 @@ import {
 } from "../testing/contract";
 import { tableCells } from "../testing/table";
 import { applyAcceptedOperations } from "./commands";
-import { createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
 import { blockAt } from "./identity";
 
 const p = (id: string, text = id) =>
@@ -27,7 +27,7 @@ function setup(
   initialBlocks: DocumentBlock[] = [p("a", "Alpha"), p("b", "Beta")],
 ) {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element: document.createElement("div"),
     extensions: [],
@@ -282,7 +282,7 @@ test("a late invalid operation leaves content, history and commits untouched", (
 
 test("an absent optional schema is rejected before any edit is dispatched", () => {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: compose(paragraph),
     element: document.createElement("div"),
     extensions: [],

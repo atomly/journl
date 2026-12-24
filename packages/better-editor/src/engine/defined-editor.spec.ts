@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import {
   changeBlockType,
   removeSelectedBlock,
@@ -13,7 +13,7 @@ import { handbook } from "../testing/handbook";
 
 test("a plain DOM editor edits an independent callout without losing its inline atom", () => {
   const commit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: handbook,
     element: document.createElement("div"),
     extensions: [],
@@ -55,7 +55,7 @@ test("a custom default accepts typing after deleting the last block", () => {
       props: z.strictObject({ tone: z.string().default("note") }),
     }),
   );
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition,
     element: document.createElement("div"),
     extensions: [],
@@ -78,6 +78,32 @@ test("a custom default accepts typing after deleting the last block", () => {
     expect(editor.state.doc.firstChild?.firstChild?.attrs.props).toEqual({
       tone: "note",
     });
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("an edit made while committing is committed after the one before it", () => {
+  const texts: unknown[] = [];
+  const editor = createEditor({
+    definition: handbook,
+    element: document.createElement("div"),
+    initialBlocks: [{ content: "", id: "a", type: "paragraph" }],
+    onCommit: (blocks, operations) => {
+      texts.push([editor.state.doc.textContent, blocks.length, operations]);
+      if (texts.length === 1) editor.commands.insertContent(" world");
+    },
+  });
+  try {
+    editor.commands.insertContent("Hello");
+    expect(texts).toMatchObject([
+      ["Hello", 1, [{ data: { content: [{ text: "Hello" }] }, id: "a" }]],
+      [
+        "Hello world",
+        1,
+        [{ data: { content: [{ text: "Hello world" }] }, id: "a" }],
+      ],
+    ]);
   } finally {
     editor.destroy();
   }

@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "vitest";
 import { fromTiptapDocument } from "../serialization/tiptap";
 import { type DocumentBlock, testDocument } from "../testing/contract";
 import { blockPresentationExtensions } from "../ui/block-presentation";
-import { createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
 import { blockAt } from "./identity";
 import { changeBlockType } from "./writing";
 
@@ -34,7 +34,7 @@ const heading = (
 function setup(initialBlocks: DocumentBlock[]) {
   const element = document.createElement("div");
   document.body.append(element);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element,
     extensions: blockPresentationExtensions(),

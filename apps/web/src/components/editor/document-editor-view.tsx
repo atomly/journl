@@ -89,7 +89,13 @@ export function DocumentEditor({
   return <EditorView {...props} {...view} binding={binding} />;
 }
 
-export function DocumentPreview({ blocks, ...props }: DocumentPreviewProps) {
+/** Show saved blocks. They can change, for example when the source is edited. */
+export function DocumentPreview(props: DocumentPreviewProps) {
+  // An editor reads its blocks once, so other content needs another editor.
+  return <Preview key={JSON.stringify(props.blocks)} {...props} />;
+}
+
+function Preview({ blocks, ...props }: DocumentPreviewProps) {
   const { options, ...view } = useDocumentOptions(props);
   const binding = useEditor({
     ...options,
@@ -151,7 +157,7 @@ function useDocumentOptions({
 function EditorView({
   views,
   resolveUrl,
-  binding: { editor, host, error },
+  binding: { editor, error },
   className,
   children,
   afterContent,
@@ -162,10 +168,10 @@ function EditorView({
 }: ViewProps & {
   views: ReturnType<typeof useReferenceViews>;
   resolveUrl: ReferenceClient["resolveUrl"];
-  binding: Pick<ReturnType<typeof useEditor>, "editor" | "host" | "error">;
+  binding: ReturnType<typeof useEditor>;
 }) {
   const mobile = useIsMobile();
-  const unavailable = error?.kind === "read";
+  const unavailable = error !== undefined;
   const canEdit = useEditorEditable(editor) && !unavailable;
   useDocumentReadError(
     !unavailable
@@ -196,7 +202,6 @@ function EditorView({
     >
       {children}
       <EditorContent
-        ref={host}
         editor={editor}
         className="better-editor-tiptap-host min-h-32"
       />

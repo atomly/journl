@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { compose } from "../spec/compose";
 import { callout, handbook, mention } from "../testing/handbook";
+import { EditorContent } from "./editor-content";
 import { useEditor } from "./use-editor";
 import { NodeViews, useNodeViews } from "./views";
 
@@ -25,7 +26,7 @@ test("portals keep host context and a stable editable content DOM", async () => 
   let mounted: Editor | undefined;
   function View() {
     const views = useNodeViews(group);
-    const { editor, host } = useEditor({
+    const { editor } = useEditor({
       definition: handbook,
       extensions: [views.extension],
       initialBlocks: [
@@ -35,7 +36,7 @@ test("portals keep host context and a stable editable content DOM", async () => 
     mounted = editor;
     return (
       <>
-        <div ref={host} />
+        <EditorContent editor={editor} />
         <NodeViews store={views}>
           {(node) =>
             node.type === "callout" ? (

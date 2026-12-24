@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { blockAt } from "@acme/better-editor/engine/identity";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import {
@@ -34,7 +34,7 @@ function fixture(
   blocks: DocumentBlock[] = [p("a", "Before target after"), p("b", "Outside")],
 ) {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

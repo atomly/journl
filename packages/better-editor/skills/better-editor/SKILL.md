@@ -100,14 +100,14 @@ This example keeps the latest edit in memory. The host can request
 a snapshot for storage or an HTML export for display.
 
 ```ts
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { interchange } from "@acme/better-editor/serialization/interchange";
 import "@acme/better-editor/ui/editor.css";
 import { definition, read } from "./paragraph";
 
 export function open(element: HTMLElement, input: unknown) {
   let blocks = read(input);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     element,
     definition,
     initialBlocks: blocks,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { journlDocument } from "@acme/document/definition";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { act, type ReactNode } from "react";
@@ -44,7 +44,7 @@ vi.mock("@acme/ui/dropdown-menu", () => {
 });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const create = () =>
-  createDocumentEditor({
+  createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
@@ -153,7 +153,7 @@ test("standalone display controls follow caret changes within one paragraph", as
 });
 
 test("retained reference conversion cannot mutate a readonly or destroyed editor", async () => {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

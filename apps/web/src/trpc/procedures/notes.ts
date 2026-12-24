@@ -10,7 +10,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
 import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
-import { protectedProcedure, type TRPCContext } from "../trpc";
+import { type TRPCContext, workspaceProcedure } from "../trpc";
 
 type Note =
   | {
@@ -122,7 +122,7 @@ async function textSimilarNotes(
 }
 
 export const notesRouter = {
-  getSimilarNotes: protectedProcedure
+  getSimilarNotes: workspaceProcedure
     .input(
       z.object({
         limit: z.number().min(1).max(20).default(5),

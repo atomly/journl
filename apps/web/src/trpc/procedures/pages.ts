@@ -26,11 +26,11 @@ import {
 } from "~/workflows/document-embedding-outbox";
 import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { rebuildReferenceProjection } from "../shared/block-transaction";
-import { protectedProcedure, usageGuard } from "../trpc";
+import { usageGuard, workspaceProcedure } from "../trpc";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 export const pagesRouter = {
-  create: protectedProcedure
+  create: workspaceProcedure
     .input(
       zInsertPage.omit({
         document_id: true,
@@ -104,7 +104,7 @@ export const pagesRouter = {
       await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
-  duplicate: protectedProcedure
+  duplicate: workspaceProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {
@@ -263,7 +263,7 @@ export const pagesRouter = {
       await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
-  getAll: protectedProcedure
+  getAll: workspaceProcedure
     .input(z.object({ query: z.string().trim().max(255).default("") }))
     .query(async ({ ctx, input }) => {
       const workspaceId = ctx.workspaceId;
@@ -392,7 +392,7 @@ export const pagesRouter = {
         }),
       };
     }),
-  getById: protectedProcedure
+  getById: workspaceProcedure
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const page = await ctx.db.query.Page.findFirst({
@@ -435,7 +435,7 @@ export const pagesRouter = {
         references: references.get(page.document_id),
       };
     }),
-  getRelevantPages: protectedProcedure
+  getRelevantPages: workspaceProcedure
     .use(usageGuard)
     .input(
       z.object({
@@ -496,7 +496,7 @@ export const pagesRouter = {
       }
     }),
   /** The title alone, to merge a rename with one made elsewhere. */
-  getTitle: protectedProcedure
+  getTitle: workspaceProcedure
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const page = await ctx.db.query.Page.findFirst({
@@ -505,7 +505,7 @@ export const pagesRouter = {
       });
       return page ?? null;
     }),
-  updateTitle: protectedProcedure
+  updateTitle: workspaceProcedure
     .input(
       z.object({
         expected_updated_at: z.string(),

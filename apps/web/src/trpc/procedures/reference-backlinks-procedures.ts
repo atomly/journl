@@ -10,12 +10,12 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 import { blockText, truncate } from "./reference-api-helpers";
 
 export const referenceBacklinksProcedures = {
-  listBacklinks: protectedProcedure
+  listBacklinks: workspaceProcedure
     .input(
       z.object({
         blockId: z.uuid().optional(),
@@ -237,7 +237,7 @@ export const referenceBacklinksProcedures = {
             : null,
       };
     }),
-  listOccurrences: protectedProcedure
+  listOccurrences: workspaceProcedure
     .input(
       z.object({
         blockId: z.uuid().optional(),

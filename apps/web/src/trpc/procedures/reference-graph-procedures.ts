@@ -17,7 +17,7 @@ import {
   getGraphDocumentTargetKey,
 } from "~/references/graph-utils";
 
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 import {
   addGraphOccurrence,
@@ -28,7 +28,7 @@ import {
 } from "./reference-api-helpers";
 
 export const referenceGraphProcedures = {
-  getGraph: protectedProcedure
+  getGraph: workspaceProcedure
     .input(
       z
         .object({

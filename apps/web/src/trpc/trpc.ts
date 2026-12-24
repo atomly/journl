@@ -30,7 +30,7 @@ import { requireWorkspace } from "~/workspaces/server";
  */
 
 export type TRPCContext = {
-  /** The workspace that the request is about. See `protectedProcedure`. */
+  /** The workspace that the request is about. See `workspaceProcedure`. */
   workspaceId?: string;
   authApi: Auth["api"];
   db: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -128,14 +128,13 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
 /**
- * Protected (authenticated) procedure
- *
- * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid and guarantees `ctx.session.user` is not null.
+ * For what belongs to a person, such as billing, the list of workspaces and
+ * conversations, and for saving edits to a document. It checks that somebody is
+ * signed in: `ctx.session.user`.
  *
  * @see https://trpc.io/docs/procedures
  */
-export const accountProcedure = t.procedure
+export const authenticatedProcedure = t.procedure
   .use(timingMiddleware)
   .use(({ ctx, next }) => {
     if (!ctx.session?.user) {
@@ -151,11 +150,9 @@ export const accountProcedure = t.procedure
 
 /**
  * For anything that stores or finds writing. The request names a workspace, and
- * this checks that the person may use it. It is `ctx.workspaceId`.
- *
- * Use `accountProcedure` for what belongs to the person, such as billing.
+ * this checks that the person belongs to it: `ctx.workspaceId`.
  */
-export const protectedProcedure = accountProcedure.use(
+export const workspaceProcedure = authenticatedProcedure.use(
   async ({ ctx, next }) => {
     const named = z.uuid().safeParse(ctx.workspaceId);
     if (!named.success)

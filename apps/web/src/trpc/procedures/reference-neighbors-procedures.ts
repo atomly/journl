@@ -13,7 +13,7 @@ import { z } from "zod/v4";
 import { env } from "~/env";
 import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 import {
   blockText,
@@ -23,7 +23,7 @@ import {
 } from "./reference-api-helpers";
 
 export const referenceNeighborsProcedures = {
-  queryNeighbors: protectedProcedure
+  queryNeighbors: workspaceProcedure
     .input(
       z.object({
         blockId: z.uuid().optional(),

@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   type CollaborativeDocumentOptions,
   createCollaborativeDocument,
-  offerSnapshot,
-  onDiscard,
 } from "../collaboration/collaborative-document";
+import { liveOf } from "../collaboration/live-document";
 import { AdapterReadError } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
 
@@ -45,7 +44,7 @@ export function useCollaborativeDocument<const D extends DocumentDefinition>(
     () =>
       whenReadable(() => {
         const stop = document.sync();
-        const stopListening = onDiscard(document, () =>
+        const stopListening = liveOf(document).onDiscard(() =>
           setOpened(open(latest.current)),
         );
         return () => {
@@ -57,7 +56,7 @@ export function useCollaborativeDocument<const D extends DocumentDefinition>(
   );
 
   useEffect(
-    () => whenReadable(() => offerSnapshot(document, snapshot)),
+    () => whenReadable(() => liveOf(document).offer(snapshot)),
     [document, snapshot],
   );
 

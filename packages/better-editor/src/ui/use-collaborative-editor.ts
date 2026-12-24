@@ -1,20 +1,18 @@
 "use client";
 
-import {
-  replicaOf,
-  type SyncedDocument,
-} from "../collaboration/collaborative-document";
-import { createCollaborativeEditor } from "../engine/editor";
+import type { CollaborativeDocument } from "../collaboration/collaborative-document";
+import { createCollaborativeEditor } from "../collaboration/collaborative-editor";
 import type { DocumentDefinition } from "../spec/types";
-import { type EditorViewOptions, useEditorEngine } from "./use-editor-engine";
+import { type ReactEditorOptions, useEditorEngine } from "./use-editor-engine";
 
 export type UseCollaborativeEditorOptions<D extends DocumentDefinition> =
-  EditorViewOptions & {
-    document: SyncedDocument<D>;
+  ReactEditorOptions & {
+    document: CollaborativeDocument<D>;
   };
 
 /**
- * Show and edit a document from `useCollaborativeDocument`.
+ * Show and edit a document from `useCollaborativeDocument`. Render the editor
+ * with `EditorContent`.
  *
  * Passing another document replaces only the view. The one before it still
  * sends its edits. If the old view had focus, the new one takes it, with the
@@ -30,8 +28,7 @@ export function useCollaborativeEditor<const D extends DocumentDefinition>({
 }: UseCollaborativeEditorOptions<D>) {
   return useEditorEngine(
     { ...options, definition: document.definition },
-    (config) =>
-      createCollaborativeEditor({ ...config, document: replicaOf(document) }),
+    (view) => createCollaborativeEditor({ ...view, document }),
     document,
   );
 }

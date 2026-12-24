@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { journlDocument } from "@acme/document/definition";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,7 +38,7 @@ vi.mock("@acme/ui/dropdown-menu", () => ({
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 test("retained history actions cannot mutate an editor after it becomes read-only", async () => {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

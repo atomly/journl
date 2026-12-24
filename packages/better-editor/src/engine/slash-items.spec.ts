@@ -2,14 +2,14 @@
 
 import { expect, test, vi } from "vitest";
 import { testDocument } from "../testing/contract";
-import { createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
 import { executeSlashItem, setSlashItems } from "./slash-items";
 import { slashKey } from "./suggestions";
 
 test("a retained slash activation cannot invoke consumer code after destruction", () => {
   const element = document.createElement("div");
   document.body.append(element);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element,
     extensions: [],
@@ -36,7 +36,7 @@ test("a retained slash activation cannot invoke consumer code after destruction"
 test("without a slash menu Enter preserves the typed command as text", () => {
   const element = document.createElement("div");
   document.body.append(element);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element,
     extensions: [],

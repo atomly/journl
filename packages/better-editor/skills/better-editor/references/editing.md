@@ -7,15 +7,14 @@ The examples use the [handbook definition](definitions.md).
 ## Mount a standalone editor
 
 ```ts
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { type Block, definition } from "./definition";
 
 export function mount(element: HTMLElement, save: (blocks: Block[]) => void) {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     element,
     definition,
     initialBlocks: [],
-    extensions: [],
     onCommit: save,
   });
   return () => editor.destroy();
@@ -38,7 +37,7 @@ import { type Block, definition, mentions } from "./definition";
 
 export function Draft({ save }: { save: (blocks: Block[]) => void }) {
   const views = useNodeViews(mentions);
-  const { editor, host, error, retryCommit } = useEditor({
+  const { editor, error } = useEditor({
     definition,
     initialBlocks: [],
     extensions: [views.extension],
@@ -47,11 +46,8 @@ export function Draft({ save }: { save: (blocks: Block[]) => void }) {
 
   return (
     <EditorRoot editor={editor}>
-      {error?.kind === "read" && <p role="alert">Editing stopped. Keep this draft open.</p>}
-      {error?.kind === "commit" && (
-        <button type="button" onClick={retryCommit}>Retry save</button>
-      )}
-      <EditorContent editor={editor} ref={host} aria-label="Handbook draft" />
+      {error && <p role="alert">Editing stopped. Keep this draft open.</p>}
+      <EditorContent aria-label="Handbook draft" />
       <NodeViews store={views}>
         {({ props }) => <strong>@{props.label}</strong>}
       </NodeViews>
@@ -117,20 +113,19 @@ For [shared editing](transport.md#attach-a-react-view), pass the document from
 `useCollaborativeDocument` to `useCollaborativeEditor`. Replacing the document
 replaces the view automatically. The document retries and recovers by itself.
 
-| `error.kind` | What to do |
-| --- | --- |
-| `read` | Preserve `error.original`. If the editor is visible, let the user copy their work. Inspect `error.cause` before reopening. |
-| `commit` | A standalone `onCommit` threw. Check `error.cause` and call `retryCommit()` to deliver the latest valid draft. |
+If a hook returns an `error`, the content cannot be read and editing stopped.
+Preserve `error.original`. If the editor is visible, let the user copy their
+work. Inspect `error.cause` before reopening.
 
-A failed commit leaves editing available. Undoing back to the saved content
-clears the failure without another save. Queue asynchronous saves in the host
-and handle promise rejections there. A bad extension, an unexpected mount
+A standalone `onCommit` must not throw. Queue saves in the host and handle
+failures there. Every call has all blocks, so keep the latest ones and save
+them again. A bad extension, an unexpected mount
 exception or an internal failure while editing goes to the nearest React error
 boundary. Fix the integration before retrying. Do not log document contents.
 
 ## Test recovery and focus
 
-1. Make the commit callback fail. Edit the document again. Retry the commit.
+1. Make a save fail. Edit the document again. Save the latest blocks.
 2. Change the layout while typing. Check the caret position and undo history.
 3. Open a block menu. Remove that block from another client. Check that the menu cannot change another block.
 

@@ -14,7 +14,6 @@ import { ValidatorError } from "../spec/validate";
 
 /** Failed loads retain independent input; never return a partially normalized doc. */
 export class AdapterReadError extends Error {
-  readonly kind = "read";
   readonly original: unknown;
   static from(original: unknown, cause: unknown) {
     if (cause instanceof ValidatorError) return cause;

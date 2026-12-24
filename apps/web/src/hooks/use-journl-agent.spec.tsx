@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { journlDocument } from "@acme/document/definition";
 import type { Editor } from "@tiptap/core";
 import { act } from "react";
@@ -27,7 +27,7 @@ async function render(pathname = route.pathname) {
   );
 }
 function editor() {
-  const instance = createDocumentEditor({
+  const instance = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

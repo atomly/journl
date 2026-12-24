@@ -151,7 +151,7 @@ export function SharedEditor({ snapshot, transport, storage, canWrite }: Props) 
     storage,
     transport,
   });
-  const { editor, host, error } = useCollaborativeEditor({
+  const { editor, error } = useCollaborativeEditor({
     document,
     editable: canWrite,
   });
@@ -160,7 +160,7 @@ export function SharedEditor({ snapshot, transport, storage, canWrite }: Props) 
     <EditorRoot editor={editor}>
       <p role="status">{unsaved ? "Saving" : "Saved"}</p>
       {error && <p role="alert">This document cannot be shown.</p>}
-      <EditorContent ref={host} aria-label="Shared draft" />
+      <EditorContent aria-label="Shared draft" />
     </EditorRoot>
   );
 }

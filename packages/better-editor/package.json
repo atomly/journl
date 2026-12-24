@@ -63,6 +63,7 @@
     "./engine/id": "./src/engine/id.ts",
     "./engine/collaboration": "./src/engine/collaboration.ts",
     "./collaboration/sse": "./src/collaboration/sse.ts",
+    "./collaboration/collaborative-editor": "./src/collaboration/collaborative-editor.ts",
     "./collaboration/collaborative-document": "./src/collaboration/collaborative-document.ts",
     "./collaboration/edit-storage": "./src/collaboration/edit-storage.ts",
     "./collaboration/indexed-db-storage": "./src/collaboration/indexed-db-storage.ts",

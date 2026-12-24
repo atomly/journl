@@ -1,21 +1,20 @@
 // @vitest-environment jsdom
 
 import { openReplica } from "@acme/better-editor/engine/collaboration";
-import {
-  createCollaborativeEditor,
-  createDocumentEditor,
-} from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { handbook } from "../testing/handbook";
+import { mountEditor } from "./mount-editor";
 
 test("invalid rich paste cannot publish to a shared document or replace the selection", () => {
   const shared = openReplica({
     blocks: [{ content: "Keep this", id: "p", type: "paragraph" }],
     definition: handbook,
   });
-  const editor = createCollaborativeEditor({
-    document: shared,
+  const editor = mountEditor({
+    collaboration: shared.extension,
+    definition: shared.definition,
     element: document.createElement("div"),
     extensions: [],
   });
@@ -65,7 +64,7 @@ test("invalid rich paste cannot publish to a shared document or replace the sele
 
 test("a drop cannot introduce an invalid inline atom into the draft", () => {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: handbook,
     element: document.createElement("div"),
     extensions: [],

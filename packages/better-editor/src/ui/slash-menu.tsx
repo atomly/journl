@@ -55,7 +55,13 @@ export function useSlashMenu({
       setSlashItems(editor, { enabled: true, items, onError });
       return () => controller.abort();
     }
-    setSlashItems(editor, { from, items: [], onError, query: text ?? "" });
+    setSlashItems(editor, {
+      enabled: true,
+      from,
+      items: [],
+      onError,
+      query: text ?? "",
+    });
     if (text === undefined) {
       setLoading(false);
       return () => controller.abort();

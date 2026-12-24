@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { handbook } from "../testing/handbook";
 import { openReplica, seedCollaborationState } from "./collaboration";
-import { createCollaborativeEditor } from "./editor";
+import { mountEditor } from "./mount-editor";
 
 type Doc = ReturnType<typeof openReplica<typeof handbook>>;
 
@@ -40,8 +40,9 @@ test("seeding the same blocks gives the same bytes, and the copies merge first k
   const server = open(seed("intro"));
   const tabs = [open(seed("intro")), open(seed("intro"))];
   const editors = tabs.map((doc) =>
-    createCollaborativeEditor({
-      document: doc,
+    mountEditor({
+      collaboration: doc.extension,
+      definition: doc.definition,
       element: document.createElement("div"),
       extensions: [],
     }),

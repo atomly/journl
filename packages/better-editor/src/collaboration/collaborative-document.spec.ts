@@ -329,6 +329,43 @@ describe("failures", () => {
     },
   );
 
+  test("after a discard, the document opens as it was last saved", async () => {
+    const { connect, snapshot, someone } = setUp();
+    const { network, transport } = connect();
+    // A stream that other parts of the page use stays open. It announces the
+    // latest revision once, and not again to someone who joins it.
+    let joined = false;
+    const shared: DocumentTransport = {
+      ...transport,
+      subscribe(documentId, listener) {
+        if (!joined) {
+          joined = true;
+          return transport.subscribe?.(documentId, listener) ?? (() => {});
+        }
+        listener.connected(true);
+        return () => {};
+      },
+    };
+    const storage = createDevice().openTab();
+    const mine = open(snapshot, shared, storage);
+    mine.sync();
+    mine.edit([say("a", "Saved")]);
+    await settle();
+    network.refuse = "refused";
+    mine.edit([say("a", "Refused")]);
+    await settle();
+    await (await someone())(say("b", "Theirs"));
+    await saveStateOf(storage).error?.discard();
+
+    // The page still has the copy that it loaded with.
+    const again = open(snapshot, shared, storage);
+    expect(texts(again)).toEqual(["Saved", "b", "c"]);
+    network.refuse = undefined;
+    again.sync();
+    await settle();
+    expect(texts(again)).toEqual(["Saved", "Theirs", "c"]);
+  });
+
   test("storage that fails does not stop a save", async () => {
     const { connect, saved, snapshot } = setUp();
     const broken = () => Promise.reject(new Error("QuotaExceededError"));

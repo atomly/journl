@@ -181,20 +181,7 @@ export function diffCollaborationSnapshots(
   return Y.diffUpdate(current, Y.encodeStateVectorFromUpdate(previous));
 }
 
-/**
- * Create a document that several editors can change at the same time.
- *
- * It wraps a Yjs document, which merges concurrent edits without a server
- * deciding on an order. Use `createCollaborativeEditor` in a browser,
- * or call `edit` to change it without one. Both produce updates that can be
- * applied to any other copy. Sending and storing them is up to the consumer.
- *
- * Copies only merge if they share a history. Create the first one from blocks
- * exactly once, and every other one from its `snapshot`.
- *
- * @param initial - Blocks for a new document, or the snapshot of an existing one.
- * @throws If the snapshot is damaged or incomplete.
- */
+/** A shared document in memory. */
 export type Replica<D extends DocumentDefinition> = TypedReplica<
   BlockOf<D>,
   OperationOf<D>
@@ -210,6 +197,20 @@ type TypedReplica<Block, Operation> = Omit<
 type Initial<Block> =
   | { blocks: readonly Block[] }
   | { update: CollaborationUpdate };
+
+/**
+ * Create a document that several editors can change at the same time.
+ *
+ * It wraps a Yjs document, which merges concurrent edits without a server
+ * deciding on an order. Its updates can be applied to any other copy. Sending
+ * and storing them is up to the consumer.
+ *
+ * Copies only merge if they share a history. Create the first one from blocks
+ * exactly once, and every other one from its `snapshot`.
+ *
+ * @param initial - Blocks for a new document, or the snapshot of an existing one.
+ * @throws If the snapshot is damaged or incomplete.
+ */
 export function openReplica<const D extends DocumentDefinition>(
   initial: { definition: D } & Initial<BlockOf<NoInfer<D>>>,
 ): Replica<D>;

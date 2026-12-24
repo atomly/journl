@@ -135,14 +135,14 @@ export function NoteEditor({ initial, canWrite, save }: Props) {
   const [pending, setPending] = useState<NoteBlock[]>();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { editor, host, error } = useEditor({
+  const { editor, error } = useEditor({
     definition: note,
     initialBlocks: initial,
     editable: canWrite,
     onCommit: (blocks) => setPending(blocks),
   });
 
-  const canSave = pending !== undefined && canWrite && !saving && error?.kind !== "read";
+  const canSave = pending !== undefined && canWrite && !saving && !error;
 
   async function persist() {
     if (!canSave) return;
@@ -160,8 +160,8 @@ export function NoteEditor({ initial, canWrite, save }: Props) {
 
   return (
     <EditorRoot editor={editor}>
-      <EditorContent ref={host} aria-label="Note" />
-      {error?.kind === "read" && <p role="alert">Editing stopped. Keep this note open.</p>}
+      <EditorContent aria-label="Note" />
+      {error && <p role="alert">Editing stopped. Keep this note open.</p>}
       {failed && <p role="alert">Save failed. Your edits are still here.</p>}
       {pending && <p role="status">{saving ? "Saving…" : "Unsaved edits"}</p>}
       <button type="button" onClick={persist}
@@ -174,7 +174,7 @@ export function NoteEditor({ initial, canWrite, save }: Props) {
 ```
 
 `onCommit(blocks, operations)` supplies the full result and the changes
-since the previous successful callback. This example saves the full result.
+since the previous call. It must not throw. This example saves the full result.
 If you send operations instead, keep all batches in order until the server
 accepts each one.
 

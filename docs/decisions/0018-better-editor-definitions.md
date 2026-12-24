@@ -318,12 +318,10 @@ with a DOM element and no React. Headless operations need neither.
 const doc = toTiptapDocument(journlDocument, blocks)
 const restored = fromTiptapDocument(journlDocument, doc)
 
-const editor = createDocumentEditor({
+const editor = createEditor({
   definition: journlDocument,
   element,
   initialBlocks: restored,
-  editable: true,
-  extensions: [],
 })
 ```
 
@@ -390,14 +388,14 @@ its existing React tree. Each portal retains the host's theme and services.
 ### Choose a hook by who owns the draft
 
 A local draft and a shared document have different owners. A single options
-union exposed retries to views that could never commit. Give each binding its
-own public leaf. Keep the [engine lifecycle](../../packages/better-editor/src/ui/use-editor-engine.ts)
+union offered every view options that only one of them could use. Give each
+binding its own public leaf. Keep the [engine lifecycle](../../packages/better-editor/src/ui/use-editor-engine.ts)
 private. It mounts and destroys Tiptap, updates accessibility and permissions,
 and publishes callbacks only after React commits a compatible render.
 
 | Hook | Inputs and ownership |
 | --- | --- |
-| [`useEditor`](../../packages/better-editor/src/ui/use-editor.ts) | `UseEditorOptions<D>` supplies the definition, initial blocks and optional commit callback. Only this hook returns `retryCommit`. |
+| [`useEditor`](../../packages/better-editor/src/ui/use-editor.ts) | `UseEditorOptions<D>` supplies the definition, initial blocks and optional commit callback. The host saves. |
 | [`useCollaborativeEditor`](../../packages/better-editor/src/ui/use-collaborative-editor.ts) | `UseCollaborativeEditorOptions<D>` takes a document from `useCollaborativeDocument` or `createCollaborativeDocument`. That document owns its definition and edits, and keeps saving when the view closes. |
 
 Use a separate component for each hook. For example, an embedded note is
@@ -405,20 +403,21 @@ a read-only preview, and the note around it is a shared document.
 
 ```tsx
 function DocumentPreview({ blocks }: PreviewProps) {
-  const { editor, host, error } = useEditor({
+  const { editor, error } = useEditor({
     definition: journlDocument,
     initialBlocks: blocks,
     editable: false,
   })
-  useDocumentReadError(error?.kind === "read" ? "Try reopening this document." : undefined)
-  return <EditorContent editor={editor} ref={host} />
+  useDocumentReadError(error ? "Try reopening this document." : undefined)
+  return <EditorContent editor={editor} />
 }
 ```
 
 Give a standalone component a React key for its draft. Changing the key
 discards local history. Finish pending writes first. TypeScript cannot
 distinguish two notes with the same definition. A callback change updates
-the writer for the current draft, so a different note needs its own key.
+the writer for the current draft, so a different note needs its own key. A
+preview whose blocks can change needs a key for its content too.
 
 A shared view follows the document instance. Switching from Monday to
 Tuesday replaces the view and its binding. Monday's document can finish
@@ -426,23 +425,24 @@ saving. Replacing the toolbar or changing permissions keeps the view.
 Mount the shared editor as soon as there is a saved copy. `editable` says
 only whether the user may write.
 
-Outside React, [`createDocumentEditor` and `createCollaborativeEditor`](../../packages/better-editor/src/engine/editor.ts)
+Outside React, [`createEditor`](../../packages/better-editor/src/engine/editor.ts)
+and [`createCollaborativeEditor`](../../packages/better-editor/src/collaboration/collaborative-editor.ts)
 keep the same boundary. Only the latter installs the document's collaboration
-extension. Reject a second binding, even inside an extension bundle, before
+extension. It also follows the document until the editor is destroyed, and
+becomes read-only if the edits are discarded. Reject a second binding, even inside an extension bundle, before
 it can redirect edits. TypeScript can check the hook arguments, but only
 Tiptap can expand the full set of extensions at mount.
 
 A [read failure](../../packages/better-editor/src/serialization/tiptap.ts) retains
 the original content and stops unsafe writes. Journl uses its [header](../../apps/web/src/components/editor/save-status.tsx)
-to show recovery instructions. A failed standalone callback leaves the draft
-editable. Retry the latest content or undo to the saved state. Invalid
+to show recovery instructions. Invalid
 extensions, validators that throw or return promises, and unexpected construction errors reach the React error
 boundary so developers can diagnose them.
 
 ```tsx
 function DocumentEditor({ document, editable, referencePaste }: EditorProps) {
   const views = useNodeViews(references)
-  const { editor, host, error } = useCollaborativeEditor({
+  const { editor, error } = useCollaborativeEditor({
     document,
     editable,
     extensions: [views.extension, referencePaste],
@@ -453,7 +453,7 @@ function DocumentEditor({ document, editable, referencePaste }: EditorProps) {
   return (
     <EditorRoot editor={editor}>
       {editor && editable && !error && <DocumentToolbar />}
-      <EditorContent ref={host} editor={editor} />
+      <EditorContent editor={editor} />
       <NodeViews store={views}>
         {node => {
           switch (node.type) {
@@ -493,7 +493,7 @@ even when a generic visual fallback could display some text.
 | Replace the shared document | Rebind the view to the new instance. The previous document stays alive while it saves. |
 | A menu outlives its block or the editor becomes read-only | Resolve the current target and editability before dispatch. Release stale presses, menus and drags. Canceling a gesture leaves order and selection intact. Continue to apply remote synchronization. |
 | A toolbar press or keyboard action changes focus | Preserve the caret on toolbar presses, including disabled controls and gaps. Let popup inputs receive focus. Keep keyboard traversal, accessible names, IME composition and focus restoration intact. |
-| A standalone `onCommit` throws | Keep the last delivered baseline and allow retry of the latest valid snapshot. The host owns later asynchronous save failures. |
+| Saving a standalone draft fails | The host keeps the latest blocks from `onCommit` and saves them again. The callback itself must not throw. |
 
 ## Open a saved copy and edit it
 
@@ -516,8 +516,8 @@ function Note({ note }: { note: { title: string; document: DocumentSnapshot } })
     transport,
     storage,
   })
-  const { editor, host } = useCollaborativeEditor({ document })
-  return <EditorContent editor={editor} ref={host} />
+  const { editor } = useCollaborativeEditor({ document })
+  return <EditorContent editor={editor} />
 }
 ```
 
@@ -539,7 +539,7 @@ function createCollaborativeDocument<D>(options: {
   snapshot: DocumentSnapshot
   transport: DocumentTransport
   storage?: EditStorage
-}): SyncedDocument<D>
+}): CollaborativeDocument<D>
 
 type DocumentSnapshot = {
   documentId: string
@@ -547,7 +547,7 @@ type DocumentSnapshot = {
   state: string
 }
 
-type SyncedDocument<D> = {
+type CollaborativeDocument<D> = {
   readonly id: string
   readonly definition: D
   blocks(): BlockOf<D>[]
@@ -563,7 +563,9 @@ React, and syncs while the component is mounted. A server agent has nothing to
 send over a network, so it [opens a draft](#server-agents-open-a-draft) instead.
 
 - **`edit`** applies every operation or none, and says whether anything changed.
-  It throws after the person discarded this document's edits.
+  It throws after the person discarded this document's edits. Open the document
+  again to go on. It then starts from the last saved copy that the tab knew, even
+  if the page still holds an older one.
 - **`sync`** sends edits as they are made and follows other writers. It returns
   a function that stops following. Edits made before that are still sent.
 - **`flush`** resolves when every edit made so far is saved. It rejects if the
@@ -574,8 +576,14 @@ snapshots have the same ID. An older snapshot never replaces a newer one. A
 damaged one is reported through the view's existing read error. `indexedDbStorage`
 returns the same object for the same account, so a component can call it freely.
 
+The document and its editor are two calls, because the document is needed
+where no editor is. Journl opens it in the page, which saves it before an agent
+edits it. The editor is built further down, where the menus and extensions are.
+
 An editor that is not collaborative needs no document. It passes `initialBlocks`
-and `onCommit` to `useEditor`.
+and `onCommit` to `useEditor`. The two starting points keep different names
+because they behave differently. `initialBlocks` is read once. A newer `snapshot`
+is taken over, and one with another ID switches to that document.
 
 The last 32 documents stay in memory after their views close. A page that comes
 back from the router's cache can hold an older saved copy than the document had

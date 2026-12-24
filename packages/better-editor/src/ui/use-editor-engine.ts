@@ -9,16 +9,15 @@ import {
   useRef,
   useState,
 } from "react";
-import type { DocumentEditorOptions } from "../engine/editor";
+import type { EditorViewOptions } from "../engine/mount-editor";
 import { env } from "../env";
 import { AdapterReadError } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
 
-export type EditorViewOptions = Pick<
-  DocumentEditorOptions,
-  "editable" | "openLink" | "slashItems"
+export type ReactEditorOptions = Pick<
+  EditorViewOptions,
+  "editable" | "extensions" | "openLink"
 > & {
-  extensions?: readonly AnyExtension[];
   onReady?: (editor: Editor) => void;
 };
 
@@ -82,15 +81,22 @@ function resumeCaret(editor: Editor, caret: Caret) {
   view.focus();
 }
 
-/** Own the Tiptap instance and DOM for one view. The caller owns its content. */
+/**
+ * Own the Tiptap instance of one view. The caller owns its content, and
+ * `EditorContent` puts it into the page.
+ */
 export function useEditorEngine<
-  Options extends EditorViewOptions & { definition: DocumentDefinition },
+  Options extends ReactEditorOptions & { definition: DocumentDefinition },
 >(
   options: Options,
-  mount: (view: DocumentEditorOptions, callbacks: RefObject<Options>) => Editor,
+  mount: (
+    view: EditorViewOptions,
+    callbacks: RefObject<Options>,
+    /** Show that the content cannot be read any more. */
+    onError: (cause: unknown) => void,
+  ) => Editor,
   sharedDocument?: object,
 ) {
-  const host = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine>();
   const current = engine?.document === sharedDocument ? engine : undefined;
   const editor = current?.editor;
@@ -129,24 +135,19 @@ export function useEditorEngine<
             class: "better-editor-tiptap min-h-32 outline-none",
           },
           editable,
-          element: host.current ?? document.createElement("div"),
+          element: document.createElement("div"),
           extensions,
-          onError(cause) {
-            if (!(cause instanceof AdapterReadError)) {
-              // React boundaries do not catch exceptions in editor event handlers.
-              setUnexpected({ cause });
-              return;
-            }
-            setEngine((previous) => ({
-              ...previous,
-              ...binding,
-              error: cause,
-            }));
-          },
           openLink: (href) => callbacks.current.openLink?.(href),
-          slashItems: options.slashItems,
         },
         callbacks,
+        (cause) => {
+          if (!(cause instanceof AdapterReadError)) {
+            // React boundaries do not catch exceptions in editor event handlers.
+            setUnexpected({ cause });
+            return;
+          }
+          setEngine((previous) => ({ ...previous, ...binding, error: cause }));
+        },
       );
     } catch (cause) {
       if (!(cause instanceof AdapterReadError)) throw cause;
@@ -206,5 +207,5 @@ export function useEditorEngine<
   }, [editor]);
 
   if (unexpected) throw unexpected.cause;
-  return { editor, error: current?.error, host };
+  return { editor, error: current?.error };
 }

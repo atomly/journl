@@ -2,7 +2,7 @@
 
 import { editingExtension } from "@acme/better-editor/engine/commands";
 import { compileExtensions } from "@acme/better-editor/engine/compile";
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { identityExtension } from "@acme/better-editor/engine/identity";
 import {
   fromTiptapDocument,
@@ -175,7 +175,7 @@ test.each(["success", "interruption"])(
 
 test("Journl handles a plain URL before generic rich copy", () => {
   const resolveUrl = vi.fn(async () => ({ items: [] }));
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [referencePaste(() => ({ resolveUrl }))],
@@ -223,7 +223,7 @@ test("a duplicated block does not take over the original's lookup", async () => 
   const delayed = new Promise<Result>((resolve) => {
     finish = resolve;
   });
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],
@@ -266,7 +266,7 @@ test("a duplicated block does not take over the original's lookup", async () => 
 
 test("a pending inline reference replaces marked text without inheriting its marks", async () => {
   const save = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],
@@ -311,7 +311,7 @@ test("a lookup cannot follow a copy into the same paragraph after the original i
   const delayed = new Promise<Result>((resolve) => {
     finish = resolve;
   });
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],
@@ -359,7 +359,7 @@ test("a lookup cannot follow a copy into the same paragraph after the original i
 });
 
 test("rich copies preserve the named inline atom and its complete target", () => {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [
@@ -408,7 +408,7 @@ test.each([true, false])(
     const delayed = new Promise<Result>((resolve) => {
       finish = resolve;
     });
-    const editor = createDocumentEditor({
+    const editor = createEditor({
       definition: journlDocument,
       element: document.createElement("div"),
       extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],

@@ -33,7 +33,7 @@ export type StreamListener<Event> = {
  * @param options.decode - Reads one message. Return undefined to ignore it.
  * @returns A function that subscribes to one document and returns its unsubscribe.
  */
-export function createSseTransport<Event>(options: {
+export function createEventStream<Event>(options: {
   url(documentIds: string[]): string;
   decode(data: string): { documentId: string; event: Event } | undefined;
 }) {

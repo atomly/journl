@@ -7,6 +7,7 @@ import { expect, expectTypeOf, test, vi } from "vitest";
 import { createCollaborativeDocument } from "../collaboration/collaborative-document";
 import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import { handbook } from "../testing/handbook";
+import { EditorContent } from "./editor-content";
 import {
   type UseCollaborativeEditorOptions,
   useCollaborativeEditor,
@@ -50,12 +51,12 @@ test("switching documents only replaces the view and never sends edits to the ol
   const root = createRoot(document.createElement("div"));
   let mounted: Editor | undefined;
   function View({ doc, editable }: { doc: typeof first; editable: boolean }) {
-    const { editor, host } = useCollaborativeEditor({
+    const { editor } = useCollaborativeEditor({
       document: doc,
       editable,
     });
     mounted = editor;
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   try {
     await act(async () => root.render(<View doc={first} editable={false} />));
@@ -98,9 +99,9 @@ test("a focused view hands its caret to the view of the next document", async ()
   const root = createRoot(document.createElement("div"));
   let mounted: Editor | undefined;
   function View({ doc }: { doc: typeof first }) {
-    const { editor, host } = useCollaborativeEditor({ document: doc });
+    const { editor } = useCollaborativeEditor({ document: doc });
     mounted = editor;
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   // jsdom cannot focus a contenteditable element. Report focus by hand.
   const focusView = (focused: boolean) => {

@@ -14,6 +14,7 @@ import { AdapterReadError } from "../serialization/tiptap";
 import { connectDocument } from "../testing/connected-documents";
 import { testDocument } from "../testing/contract";
 import { createDevice } from "../testing/memory-storage";
+import { EditorContent } from "./editor-content";
 import { useCollaborativeDocument } from "./use-collaborative-document";
 import { useCollaborativeEditor } from "./use-collaborative-editor";
 import { useSaveState } from "./use-save-state";
@@ -43,9 +44,9 @@ function Note({ name = "note", ...props }: NoteProps) {
     definition: testDocument,
     ...props,
   });
-  const { editor, error, host } = useCollaborativeEditor({ document });
+  const { editor, error } = useCollaborativeEditor({ document });
   shown.set(name, { editor, error, state: useSaveState(props.storage) });
-  return <div ref={host} />;
+  return <EditorContent editor={editor} />;
 }
 
 const pass = (ms = 1000) =>
@@ -200,9 +201,8 @@ test("rendering on a server reads and sends nothing", () => {
   const called = vi.fn();
   const storage = { ...createDevice().openTab(), take: called };
   const transport = { commit: called, read: called, subscribe: called };
-  expect(renderToString(<Note {...{ snapshot, storage, transport }} />)).toBe(
-    "<div></div>",
-  );
+  const html = renderToString(<Note {...{ snapshot, storage, transport }} />);
+  expect(html).toMatch(/^<div[^>]*><\/div>$/);
   expect(view()?.state).toEqual({ unsaved: false });
   expect(called).not.toHaveBeenCalled();
 });

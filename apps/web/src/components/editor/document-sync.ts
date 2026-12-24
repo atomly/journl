@@ -4,7 +4,7 @@ import {
 } from "@acme/better-editor/collaboration/document-transport";
 import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { indexedDbStorage } from "@acme/better-editor/collaboration/indexed-db-storage";
-import { createSseTransport } from "@acme/better-editor/collaboration/sse";
+import { createEventStream } from "@acme/better-editor/collaboration/sse";
 import { recheckSession } from "~/auth/recheck-session";
 import { type DocumentEvent, zDocumentEvent } from "~/documents/events";
 import { documentProtocol } from "~/documents/protocol";
@@ -52,7 +52,7 @@ export function documentSync(account: string): DocumentSync {
 }
 
 /** All open documents in a tab share one connection. */
-const subscribeToEvents = createSseTransport<DocumentEvent>({
+const subscribeToEvents = createEventStream<DocumentEvent>({
   decode(data) {
     const { data: event } = zDocumentEvent.safeParse(JSON.parse(data));
     // An open tab can be older than the server. Ignore events it does not know.

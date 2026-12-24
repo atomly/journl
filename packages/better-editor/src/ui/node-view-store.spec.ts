@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, test, vi } from "vitest";
-import { createDocumentEditor } from "../engine/editor";
+import { createEditor } from "../engine/editor";
 import { blockAt } from "../engine/identity";
 import { required } from "../engine/required";
 import { handbook } from "../testing/handbook";
@@ -14,7 +14,7 @@ test("updating one callout only notifies that callout and preserves membership",
     props: { tone: "note" as const },
     type: "callout" as const,
   }));
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: handbook,
     element: document.createElement("div"),
     extensions: [store.extension],

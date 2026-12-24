@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
 
 import { type Editor, Extension, Node } from "@tiptap/core";
-import { undo } from "@tiptap/pm/history";
 import { act, startTransition, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test, vi } from "vitest";
 import { z } from "zod/v4";
 import { openReplica } from "../engine/collaboration";
 import type { EditorCommit } from "../engine/editor";
+import { AdapterReadError } from "../serialization/tiptap";
 import { defineBlock } from "../spec/block";
 import { compose } from "../spec/compose";
 import { testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
+import { EditorContent } from "./editor-content";
 import { type UseEditorOptions, useEditor } from "./use-editor";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -28,16 +29,22 @@ test("invalid content can be recovered but a foreign extension reaches React", a
   const root = createRoot(container);
   const blocks = [{ id: "p", type: "paragraph" as const }];
   function View({ invalidExtension = false }) {
-    const { host, error } = useEditor({
+    const { editor, error } = useEditor({
       definition: testDocument,
       extensions: invalidExtension ? [Node.create({ name: "foreign" })] : [],
       initialBlocks: invalidExtension ? blocks : [...blocks, ...blocks],
     });
-    return <div ref={host} data-error={error?.kind} />;
+    return (
+      <div data-error={error?.name}>
+        <EditorContent editor={editor} />
+      </div>
+    );
   }
   try {
     await act(async () => root.render(<View />));
-    expect(container.querySelector('[data-error="read"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-error="AdapterReadError"]'),
+    ).not.toBeNull();
     await expect(
       act(async () => root.render(<View key="new" invalidExtension />)),
     ).rejects.toThrow("Extension outside the document definition: foreign");
@@ -55,7 +62,7 @@ test("core commits to the current callback, preserves mounted state on save, and
   const extensions = [Extension.create({ name: "testPresentation" })];
   let mounted: Editor | undefined;
   function View({ onCommit }: { onCommit: EditorCommit<typeof testDocument> }) {
-    const { editor, error, host } = useEditor({
+    const { editor, error } = useEditor({
       definition: testDocument,
       extensions,
       initialBlocks: [{ id: "paragraph", type: "paragraph" }],
@@ -63,7 +70,7 @@ test("core commits to the current callback, preserves mounted state on save, and
     });
     mounted = editor;
     expect(error).toBeUndefined();
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   try {
     await act(async () => root.render(<View onCommit={first} />));
@@ -112,7 +119,7 @@ test("live editability preserves the draft until React replaces the keyed editor
       extensions: [extension],
       initialBlocks: [{ content: "Initial", id: "initial", type: "paragraph" }],
     });
-    return <div ref={current.host} />;
+    return <EditorContent editor={current.editor} />;
   }
   try {
     await act(async () => root.render(<View editable />));
@@ -129,46 +136,6 @@ test("live editability preserves the draft until React replaces the keyed editor
     expect(original?.isDestroyed).toBe(true);
     expect(current?.editor).not.toBe(original);
     expect(current?.editor?.state.doc.textContent).toBe("Initial");
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-  }
-});
-
-test("undo to the last saved content clears a failed commit without saving again", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  const failure = new Error("Consumer save failed");
-  const save = vi.fn(() => {
-    throw failure;
-  });
-  let current: ReturnType<typeof useEditor> | undefined;
-  function View() {
-    current = useEditor({
-      definition: testDocument,
-      editable: true,
-      extensions: [],
-      initialBlocks: [{ content: [], id: "p", type: "paragraph" }],
-      onCommit: save,
-    });
-    return <div ref={current.host} />;
-  }
-  try {
-    await act(async () => root.render(<View />));
-    await act(async () => {
-      current?.editor?.commands.insertContent("Still writing");
-    });
-    expect(current?.error).toEqual({ cause: failure, kind: "commit" });
-    const editor = current?.editor;
-    if (!editor) throw new Error("Missing draft");
-    expect(editor.isEditable).toBe(true);
-    await act(async () => {
-      expect(undo(editor.state, editor.view.dispatch)).toBe(true);
-    });
-    expect(editor.state.doc.textContent).toBe("");
-    expect(save).toHaveBeenCalledOnce();
-    expect(current?.error).toBeUndefined();
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -196,7 +163,7 @@ test("consumer mutation cannot corrupt cached snapshots or future operation IDs"
         if (operation && "id" in operation) operation.id = "consumer mutation";
       },
     });
-    return <div ref={current.host} />;
+    return <EditorContent editor={current.editor} />;
   }
   try {
     await act(async () => root.render(<View />));
@@ -215,63 +182,10 @@ test("consumer mutation cannot corrupt cached snapshots or future operation IDs"
   }
 });
 
-test("commit retry retains missed edits and clears the consumer error", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  let current: ReturnType<typeof useEditor> | undefined;
-  let attempts = 0;
-  const received: unknown[] = [];
-  function View() {
-    current = useEditor({
-      definition: testDocument,
-      editable: true,
-      extensions: [],
-      initialBlocks: [{ id: "p", type: "paragraph" }],
-      onCommit: (blocks, operations) => {
-        attempts++;
-        if (attempts === 1) throw new Error("Consumer failed");
-        received.push({ blocks, operations });
-      },
-    });
-    return <div ref={current.host} />;
-  }
-  try {
-    await act(async () => root.render(<View />));
-    await act(async () => {
-      current?.editor?.commands.insertContent("Retained");
-    });
-    expect(current?.error?.kind).toBe("commit");
-    await act(async () => {
-      expect(current?.retryCommit()).toBe(true);
-    });
-    expect(attempts).toBe(2);
-    expect(current?.error).toBeUndefined();
-    expect(received).toMatchObject([
-      {
-        blocks: [{ content: [{ text: "Retained" }], id: "p" }],
-        operations: [
-          {
-            data: { content: [{ text: "Retained" }] },
-            id: "p",
-            type: "update",
-          },
-        ],
-      },
-    ]);
-    expect(current?.editor?.isEditable).toBe(true);
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-  }
-});
-
-test("changing definition without a new key cannot route old edits or retries to a new owner", async () => {
+test("changing definition without a new key cannot route old edits to a new owner", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
-  const save = vi.fn().mockImplementationOnce(() => {
-    throw new Error("retry");
-  });
+  const save = vi.fn();
   const other = vi.fn();
   const second = Object.freeze([...handbook]);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -283,7 +197,7 @@ test("changing definition without a new key cannot route old edits or retries to
       initialBlocks: [{ id: "a", type: "paragraph" }],
       onCommit: swap ? other : save,
     });
-    return <div ref={current.host} />;
+    return <EditorContent editor={current.editor} />;
   }
   try {
     await act(async () => root.render(<View />));
@@ -291,10 +205,8 @@ test("changing definition without a new key cannot route old edits or retries to
       current?.editor?.commands.insertContent("A");
     });
     await act(async () => root.render(<View swap />));
-    expect(current?.error?.kind).toBe("commit");
     expect(current?.editor?.isEditable).toBe(false);
     await act(async () => {
-      current?.retryCommit();
       current?.editor?.commands.insertContent("B");
     });
     expect(current?.error).toBeUndefined();
@@ -303,7 +215,7 @@ test("changing definition without a new key cannot route old edits or retries to
     expect(current?.error).toBeUndefined();
     expect(current?.editor?.state.doc.textContent).toBe("AB");
     expect(other).not.toHaveBeenCalled();
-    expect(save).toHaveBeenCalledTimes(3);
+    expect(save).toHaveBeenCalledTimes(2);
   } finally {
     warn.mockRestore();
     await act(async () => root.unmount());
@@ -317,7 +229,7 @@ test("a suspended key change cannot redirect the current draft's writes", async 
   const waiting = new Promise<never>(() => {});
   let mounted: Editor | undefined;
   function View({ swap = false }: { swap?: boolean }) {
-    const { editor, host } = useEditor({
+    const { editor } = useEditor({
       definition: handbook,
       initialBlocks: [{ id: swap ? "b" : "a", type: "paragraph" }],
       onCommit: swap ? other : save,
@@ -326,7 +238,7 @@ test("a suspended key change cannot redirect the current draft's writes", async 
       mounted = editor;
     }, [editor]);
     if (swap) throw waiting;
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   try {
     await act(async () => root.render(<View key="a" />));
@@ -356,16 +268,16 @@ test("a nested collaboration extension cannot take ownership of a draft", async 
     name: "bundle",
   });
   function View() {
-    const { host } = useEditor({
+    const { editor } = useEditor({
       definition: handbook,
       extensions: [bundle],
       initialBlocks: [{ content: "Draft", id: "b", type: "paragraph" }],
     });
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   try {
     await expect(act(async () => root.render(<View />))).rejects.toThrow(
-      "Collaboration requires a session document",
+      "Remove collaboration from extensions",
     );
   } finally {
     await act(async () => root.unmount());
@@ -383,11 +295,11 @@ test("an asynchronous custom validator reaches React as a programming error", as
     }),
   );
   function View() {
-    const { host } = useEditor({
+    const { editor } = useEditor({
       definition,
       initialBlocks: [{ id: "t", props: {}, type: "task" }],
     });
-    return <div ref={host} />;
+    return <EditorContent editor={editor} />;
   }
   try {
     await expect(act(async () => root.render(<View />))).rejects.toThrow(
@@ -415,7 +327,7 @@ test("an invalid edit stops further saves and leaves the text available to copy"
       ],
       onCommit: save,
     });
-    return <div ref={current.host} />;
+    return <EditorContent editor={current.editor} />;
   }
   try {
     await act(async () => root.render(<View />));
@@ -426,7 +338,7 @@ test("an invalid edit stops further saves and leaves the text available to copy"
         editor.state.tr.setNodeAttribute(1, "props", { tone: "invalid" }),
       );
     });
-    expect(current?.error?.kind).toBe("read");
+    expect(current?.error).toBeInstanceOf(AdapterReadError);
     expect(editor.isEditable).toBe(false);
     expect(editor.state.doc.textContent).toBe("Keep me");
     await act(async () => {

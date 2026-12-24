@@ -16,7 +16,7 @@ adding a network connection.
 ```ts
 import {
   createCollaborativeDocument,
-  type SyncedDocument,
+  type CollaborativeDocument,
 } from "@acme/better-editor/collaboration/collaborative-document";
 import type {
   DocumentSnapshot,
@@ -25,7 +25,7 @@ import type {
 import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { definition } from "./definition";
 
-export type Handbook = SyncedDocument<typeof definition>;
+export type Handbook = CollaborativeDocument<typeof definition>;
 
 export const connect = (
   snapshot: DocumentSnapshot,
@@ -82,7 +82,7 @@ Add `subscribe(documentId, listener)` to show edits while others make them.
   each connection. Leave `update` out if it is large, and the document reads it.
 - Return a function that removes the subscription.
 
-For server-sent events, `createSseTransport` from `collaboration/sse` can
+For server-sent events, `createEventStream` from `collaboration/sse` can
 share a stream across documents. The host supplies the URL and decodes the events.
 
 ### Keep unsent edits across reloads
@@ -135,32 +135,23 @@ must be unique among all documents.
 
 ### Attach a view without React
 
-`createCollaborativeEditor` shows the same document in a DOM element. Give it
-`replicaOf(document)`, the shared state that an editor binds to. It installs the collaboration extension. Leave it out of `extensions`, including
-extension bundles.
+`createCollaborativeEditor` shows the same document in a DOM element. It follows
+other writers until you destroy the editor. It installs the collaboration
+extension. Leave that out of `extensions`, including extension bundles.
 
 ```ts
-import { replicaOf } from "@acme/better-editor/collaboration/collaborative-document";
-import { createCollaborativeEditor } from "@acme/better-editor/engine/editor";
+import { createCollaborativeEditor } from "@acme/better-editor/collaboration/collaborative-editor";
 import type { Handbook } from "./connect";
 
 export function attach(element: HTMLElement, document: Handbook, editable: boolean) {
-  const stop = document.sync();
-  const editor = createCollaborativeEditor({
-    document: replicaOf(document),
-    editable,
-    element,
-    extensions: [],
-  });
-  return () => {
-    editor.destroy();
-    stop();
-  };
+  const editor = createCollaborativeEditor({ document, editable, element });
+  return () => editor.destroy();
 }
 ```
 
 Call `editor.setEditable(false)` when the person loses write access. A read-only
-view still receives remote changes.
+view still receives remote changes. After `error.discard()`, the editor stays
+read-only. Create the document and the editor again to go on.
 
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same

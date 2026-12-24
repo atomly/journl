@@ -14,7 +14,7 @@ import { useAppPreferences } from "~/components/preferences/app-preferences-prov
 import { useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useToday } from "~/hooks/use-today";
-import type { JournalListEntry } from "~/trpc";
+import type { JournalRow } from "~/trpc";
 import {
   journalEntriesOptions,
   journalTimelineOptions,
@@ -28,12 +28,7 @@ import {
 } from "./journal-entry-editor";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalListSkeleton } from "./journal-list-skeleton";
-import {
-  type Feed,
-  listEntries,
-  recordEntry,
-  releaseSnapshots,
-} from "./list-entries";
+import { type Feed, listEntries, recordEntry } from "./list-entries";
 
 type JournalListProps = Omit<
   React.ComponentProps<typeof Virtuoso>,
@@ -122,16 +117,7 @@ function VirtualizedJournalList({
   const ready = useShellReady();
 
   const queryClient = useQueryClient();
-  const pageCount = data?.pages.length ?? 0;
-  useEffect(() => {
-    if (pageCount < 2) return;
-    const feed = queryClient.getQueryData<Feed>(queryKey);
-    const released = releaseSnapshots(feed);
-    // Even an unchanged write notifies the list, which would run this again.
-    if (released !== feed) queryClient.setQueryData<Feed>(queryKey, released);
-  }, [pageCount, queryClient, queryKey]);
-
-  function onCreateAction(entry: JournalListEntry) {
+  function onEntryChange(entry: JournalRow) {
     queryClient.setQueryData<Feed>(
       queryKey,
       (feed) => feed && recordEntry(feed, entry),
@@ -188,34 +174,17 @@ function VirtualizedJournalList({
           void fetchNextPage();
         }
       }}
-      // Mount roughly one screen in either direction so sessions can catch
+      // Mount roughly one screen in either direction so documents can catch
       // up before their rows appear, including when scrolling back.
       increaseViewportBy={800}
       // Replace both placeholders together, including Virtuoso's first measurement.
       initialItemCount={Math.min(2, entries.length)}
       itemContent={(_, entry) => (
-        <JournalEntryProvider entry={entry}>
+        <JournalEntryProvider entry={entry} onEntryChange={onEntryChange}>
           <JournalEntryWrapper className="border-b pt-8 pb-20">
-            {"contentReadError" in entry && entry.contentReadError ? (
-              <div
-                className="space-y-4"
-                data-editor-heading
-                data-journal-content-unavailable
-              >
-                <JournalEntryHeader />
-                <p role="status" className="text-muted-foreground text-sm">
-                  This entry could not be opened safely. Its saved content is
-                  unchanged. Other entries are still available.
-                </p>
-              </div>
-            ) : (
-              <JournalEntryEditor
-                onCreateAction={onCreateAction}
-                initial={"initial" in entry ? entry.initial : undefined}
-              >
-                <JournalEntryHeader data-editor-heading linkDate />
-              </JournalEntryEditor>
-            )}
+            <JournalEntryEditor>
+              <JournalEntryHeader data-editor-heading linkDate />
+            </JournalEntryEditor>
           </JournalEntryWrapper>
         </JournalEntryProvider>
       )}

@@ -1,20 +1,20 @@
 import { expect, test, vi } from "vitest";
 import { comments, handbook } from "../testing/handbook";
-import { createCollaborativeDocument } from "./collaboration";
+import { openReplica } from "./collaboration";
 
 test("shared replicas preserve authored atoms, validate batches and never echo remote changes", () => {
-  const base = createCollaborativeDocument({
+  const base = openReplica({
     blocks: [{ id: "a", props: { tone: "note" }, type: "callout" }],
     definition: handbook,
   });
   const bytes = base.snapshot();
-  const peer = createCollaborativeDocument({
+  const peer = openReplica({
     definition: handbook,
     update: bytes,
   });
   try {
     expect(() =>
-      createCollaborativeDocument({ definition: comments, update: bytes }),
+      openReplica({ definition: comments, update: bytes }),
     ).toThrow();
     expect(peer.blockIdentities()).toEqual(base.blockIdentities());
     const echo = vi.fn();
@@ -49,11 +49,11 @@ test("shared replicas preserve authored atoms, validate batches and never echo r
 });
 
 test("reject an incompatible delta before the live binding can repair or echo it", () => {
-  const source = createCollaborativeDocument({
+  const source = openReplica({
     blocks: [{ id: "p", type: "paragraph" }],
     definition: handbook,
   });
-  const target = createCollaborativeDocument({
+  const target = openReplica({
     definition: comments,
     update: source.snapshot(),
   });

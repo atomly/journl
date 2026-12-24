@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, refuseSaves, test } from "~/testing/browser/fixtures";
 
 const COMMITS = "**/api/trpc/*document.commit**";
 const body = (page: Page) => page.locator(".better-editor-tiptap").first();
@@ -19,15 +19,16 @@ async function createPage(page: Page, title: string) {
 function keptRecords(page: Page) {
   return page.evaluate(async () => {
     const databases = await indexedDB.databases();
-    if (!databases.some(({ name }) => name === "journl-local-edits")) return 0;
+    if (!databases.some(({ name }) => name === "better-editor-unsent-edits"))
+      return 0;
     return new Promise<number>((resolve, reject) => {
-      const opening = indexedDB.open("journl-local-edits");
+      const opening = indexedDB.open("better-editor-unsent-edits");
       opening.onerror = () => reject(opening.error);
       opening.onsuccess = () => {
         const database = opening.result;
         const counting = database
-          .transaction("records")
-          .objectStore("records")
+          .transaction("edits")
+          .objectStore("edits")
           .count();
         counting.onsuccess = () => {
           database.close();
@@ -203,38 +204,38 @@ test("an expired session keeps the edits for when the same account signs in", as
   );
 });
 
-test("restored edits too old to merge still offer copy or discard", async ({
+test("restored edits that can never be saved can be copied or discarded", async ({
   page,
 }) => {
-  const path = await createPage(page, "Too old to merge");
-  await typeUnsent(page, path, " Too old.");
+  const path = await createPage(page, "Refused after a reload");
+  await typeUnsent(page, path, " Refused.");
   await page.unroute(COMMITS);
-  // How the server answers edits it can no longer merge.
-  await page.route(COMMITS, (route) => {
-    const paths = new URL(route.request().url()).pathname
-      .slice("/api/trpc/".length)
-      .split(",");
-    return route.fulfill({
-      json: paths.map((each) => ({
-        error: {
-          json: {
-            code: -32009,
-            data: { code: "CONFLICT", httpStatus: 409, path: each },
-            message: "This document changed too much while you were away.",
-          },
-        },
-      })),
-      status: 409,
-    });
-  });
+  await refuseSaves(page);
 
   await page.reload();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("changed too much");
-  await expect(body(page)).toContainText("Too old.");
+  await expect(dialog).toContainText("could not be saved");
+  await expect(body(page)).toContainText("Refused.");
   await dialog
     .getByRole("button", { name: "Discard unsaved edits and reopen" })
     .click();
   await expect(body(page)).toHaveText("Saved first.");
   await expect.poll(() => keptRecords(page)).toBe(0);
+});
+
+test("edits of a note are saved after a restart, even if nobody opens it", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const path = await createPage(page, "Never opened again");
+  await typeUnsent(page, path, " Sent from elsewhere.");
+  await page.close();
+
+  const other = await context.newPage();
+  await other.goto("/pages");
+  await expect.poll(() => keptRecords(other)).toBe(0);
+  expect(await savedText(browser, context, path)).toBe(
+    "Saved first. Sent from elsewhere.",
+  );
 });

@@ -1,8 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  createCollaborativeDocument,
-  createReplica,
-} from "../engine/collaboration";
+import { createReplica, openReplica } from "../engine/collaboration";
 import {
   type DocumentOperation,
   parseBlock,
@@ -16,7 +13,7 @@ test("any two overlapping edits merge into a valid document with both writers' t
     seed = (seed * 48271) % 2147483647;
     return seed % limit;
   };
-  const original = createCollaborativeDocument({
+  const original = openReplica({
     blocks: ["a", "b", "c", "d"].map((id) =>
       parseBlock({
         children:
@@ -35,7 +32,7 @@ test("any two overlapping edits merge into a valid document with both writers' t
 
   /** Make a few random edits. Returns the update and the text it added. */
   function write(name: string) {
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: testDocument,
       update: ancestor,
     });
@@ -124,7 +121,7 @@ function mergedLetters(result: string, text: string) {
 }
 
 test("typing in a block that the other side removed keeps exactly the typed letters", () => {
-  const original = createCollaborativeDocument({
+  const original = openReplica({
     blocks: [
       parseBlock({ content: "nested", id: "n", type: "paragraph" }),
       parseBlock({ content: "other", id: "o", type: "paragraph" }),
@@ -134,7 +131,7 @@ test("typing in a block that the other side removed keeps exactly the typed lett
   const ancestor = original.snapshot();
   original.destroy();
   const edit = (operations: DocumentOperation[]) => {
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: testDocument,
       update: ancestor,
     });

@@ -3,7 +3,7 @@ import { expect, test } from "~/testing/browser/fixtures";
 
 const commitRoute = "**/api/trpc/*document.commit**";
 
-const openRoute = "**/api/trpc/*journal.open*";
+const lookUpRoute = "**/api/trpc/*journal.getByDate*";
 
 /** A date no other test writes on, per project and repeat. */
 function dateFor(info: TestInfo, month: string) {
@@ -11,17 +11,17 @@ function dateFor(info: TestInfo, month: string) {
   return `${2091 + info.repeatEachIndex}-${month}-${day}`;
 }
 
-/** Hold back `journal.open` on one tab until `release` is called. */
-async function holdOpen(page: Page) {
+/** Hold back requests of one tab until `release` is called. */
+async function hold(page: Page, pattern: string) {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(openRoute, async (route) => {
+  await page.route(pattern, async (route) => {
     await waiting;
     await route.continue();
   });
-  // Later opens pass straight through once released.
+  // Later requests pass straight through once released.
   return { release };
 }
 
@@ -98,33 +98,34 @@ async function leaveForJournal(page: Page, isMobile: boolean) {
   await expect(page).toHaveURL(/\/journal$/);
 }
 
-test("an empty date takes typing before the server reserves its entry", async ({
+test("an empty date takes typing at once and becomes an entry", async ({
   page,
 }, info) => {
   const date = dateFor(info, "01");
-  const text = `Typed before the server answered ${info.project.name}`;
-  const open = await holdOpen(page);
-  const opening = page.waitForRequest(openRoute);
+  const text = `Typed on an empty date ${info.project.name}`;
+  const actions = page.getByRole("button", { name: "Convert entry to page" });
+  const saves = await hold(page, commitRoute);
+  await page.goto(`/journal/${date}`);
+  const editor = entryEditor(page);
   try {
-    await page.goto(`/journal/${date}`);
-    await opening;
-    const editor = entryEditor(page);
     await expect(editor).toBeEditable();
     await editor.focus();
     await page.keyboard.insertText(text);
     await expect(editor).toHaveText(text);
+    // It is not an entry before something is saved.
+    await expect(actions).toHaveCount(0);
   } finally {
-    open.release();
+    saves.release();
   }
   await expectSaved(page);
+  await expect(actions).toBeVisible();
 
   await page.reload();
-  const editor = entryEditor(page);
   await expect(editor).toHaveText(text);
   await expect(editor.locator("p")).toHaveCount(1);
 });
 
-test("a saved entry takes typing while its session opens", async ({
+test("going back to an entry shows its latest text and takes typing", async ({
   isMobile,
   page,
 }, info) => {
@@ -134,7 +135,7 @@ test("a saved entry takes typing while its session opens", async ({
   await expectSaved(page);
   await leaveForJournal(page, isMobile);
 
-  const open = await holdOpen(page);
+  const reads = await hold(page, "**/api/trpc/*document.read*");
   try {
     await page.goBack();
     const editor = entryEditor(page);
@@ -143,7 +144,7 @@ test("a saved entry takes typing while its session opens", async ({
     await typeAtEnd(page, " and more");
     await expect(editor).toHaveText("Saved entry and more");
   } finally {
-    open.release();
+    reads.release();
   }
   await expectSaved(page);
 
@@ -151,64 +152,7 @@ test("a saved entry takes typing while its session opens", async ({
   await expect(entryEditor(page)).toHaveText("Saved entry and more");
 });
 
-test("two tabs typing on one empty date make one entry with both texts", async ({
-  page,
-  context,
-}, info) => {
-  const date = dateFor(info, "03");
-  const peer = await context.newPage();
-  try {
-    const first = await holdOpen(page);
-    const second = await holdOpen(peer);
-    let focusedWhenSwitched: () => Promise<boolean>;
-    try {
-      for (const [tab, text] of [
-        [page, "Written in the first tab"],
-        [peer, "Written in the second tab"],
-      ] as const) {
-        const opening = tab.waitForRequest(openRoute);
-        await tab.goto(`/journal/${date}`);
-        await opening;
-        const editor = entryEditor(tab);
-        await expect(editor).toBeEditable();
-        await editor.focus();
-        await tab.keyboard.insertText(text);
-        await expect(editor).toHaveText(text);
-      }
-      focusedWhenSwitched = await watchFocusWhenShown(
-        peer,
-        "Written in the first tab",
-      );
-      // The first tab reserves the date. The second tab proposed another
-      // document, so the server names the first one instead.
-      first.release();
-      await expectSaved(page);
-    } finally {
-      first.release();
-      second.release();
-    }
-    // The second tab now shows the first tab's document. Typing goes on where
-    // it was, without clicking back into the editor.
-    expect(await focusedWhenSwitched()).toBe(true);
-    await peer.keyboard.insertText(" and still typing");
-    await expectSaved(peer);
-    for (const tab of [page, peer])
-      await expect(entryEditor(tab).locator("p")).toHaveText([
-        "Written in the first tab",
-        "Written in the second tab and still typing",
-      ]);
-
-    await page.reload();
-    await expect(entryEditor(page).locator("p")).toHaveText([
-      "Written in the first tab",
-      "Written in the second tab and still typing",
-    ]);
-  } finally {
-    await peer.close();
-  }
-});
-
-test("typing on a date that became a page lands in the date's new entry", async ({
+test("typing in an entry that became a page stays with the page", async ({
   isMobile,
   page,
   context,
@@ -237,35 +181,38 @@ test("typing on a date that became a page lands in the date's new entry", async 
     await expect(entryEditor(peer)).toHaveText("Kept with the entry");
 
     // This tab still shows the entry it remembers, and takes typing on it.
-    const open = await holdOpen(page);
+    // Asking for the date again fails at first.
+    const lookUp = await hold(page, lookUpRoute);
+    await page.route(lookUpRoute, (route) => route.abort(), { times: 1 });
+    const failed = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("journal.getByDate"),
+    );
     let focusedWhenMoved: () => Promise<boolean>;
     try {
       await page.goBack();
       await expect(entryEditor(page)).toHaveText("Kept with the entry");
       await expect(entryEditor(page)).toBeEditable();
       await typeAtEnd(page, " and typed after the move");
+      await failed;
+      await expectSaved(page);
       focusedWhenMoved = await watchFocusWhenShown(page, `Moved ${date}`);
     } finally {
-      open.release();
+      lookUp.release();
     }
-    // Converting left a reference to the page in the date's new entry. The
-    // edited paragraph follows it there, and typing goes on without a click.
+    // The date shows its new entry, a reference to the page. Typing can go on
+    // there without a click.
     expect(await focusedWhenMoved()).toBe(true);
-    const reference = entryEditor(page).getByRole("link", {
-      name: `Moved ${date}`,
-    });
-    await page.keyboard.insertText(" without a click");
-    await expectSaved(page);
-    const carried = entryEditor(page).locator("p", {
-      hasText: "Kept with the entry and typed after the move without a click",
-    });
-    await expect(carried).toHaveCount(1);
+    const text = "Kept with the entry and typed after the move";
+    await expect(entryEditor(peer)).toHaveText(text);
+    await expect(entryEditor(page)).not.toContainText(text);
 
     await page.reload();
-    await expect(reference).toBeVisible();
-    await expect(carried).toHaveCount(1);
+    await expect(
+      entryEditor(page).getByRole("link", { name: `Moved ${date}` }),
+    ).toBeVisible();
+    await expect(entryEditor(page)).not.toContainText(text);
     await peer.reload();
-    await expect(entryEditor(peer)).toHaveText("Kept with the entry");
+    await expect(entryEditor(peer)).toHaveText(text);
   } finally {
     await peer.close();
   }

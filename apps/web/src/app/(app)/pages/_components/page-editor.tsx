@@ -1,44 +1,36 @@
 "use client";
 
+import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { Page } from "@acme/db/schema";
 import type { Editor } from "@tiptap/core";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
-import type { DocumentSource } from "~/components/editor/document-session";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
-import { useDocumentSession } from "~/components/editor/use-document-session";
+import { useDocument } from "~/components/editor/use-document";
 import { usePageTitle } from "~/components/editor/use-page-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
-import { documentProtocol } from "~/documents/protocol";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { PageSkeleton } from "./page-skeleton";
 import { PageTitleTextarea } from "./page-title-textarea";
 
 /** A page: its title, its document and the notes that link to it. */
-export function PageEditor({ page }: { page: Page }) {
+export function PageEditor({
+  page,
+}: {
+  page: Page & { document: DocumentSnapshot };
+}) {
   const { id, document_id: documentId } = page;
   const title = usePageTitle(page);
-  const source = useMemo<DocumentSource>(
-    () => ({
-      href: `/pages/${id}`,
-      id: `page:${id}`,
-      open: (api) =>
-        api.document.open.mutate({ documentId, protocol: documentProtocol }),
-    }),
-    [documentId, id],
-  );
-  const live = useDocumentSession(source, {
-    event(event) {
+  const { document, editable, writer } = useDocument(page.document, {
+    href: `/pages/${id}`,
+    onEvent(event) {
       if (event.type === "title")
         title.receive({ title: event.title, updated_at: event.updatedAt });
     },
   });
   const editor = useRef<Editor>(undefined);
   useAgentPageView(id, title);
-
-  if (!live.doc && live.status === "connecting") return <PageSkeleton />;
 
   const heading = (
     <div data-editor-heading className="flex items-start gap-3">
@@ -53,33 +45,29 @@ export function PageEditor({ page }: { page: Page }) {
 
   return (
     <section className="flex min-w-0 flex-none flex-col gap-4">
-      {live.doc ? (
-        <div
-          className="flex flex-1 flex-col pb-52"
-          data-page-writing-canvas=""
-          onPointerDown={(event) =>
-            focusEmptyEditor(event, editor.current, "[data-page-backlinks]")
-          }
+      <div
+        className="flex flex-1 flex-col pb-52"
+        data-page-writing-canvas=""
+        onPointerDown={(event) =>
+          focusEmptyEditor(event, editor.current, "[data-page-backlinks]")
+        }
+      >
+        <ConnectedDocumentEditor
+          agentEditorId={`page:${id}`}
+          writer={writer}
+          showToolbar
+          editable={editable}
+          document={document}
+          onReady={(instance) => {
+            editor.current = instance;
+          }}
         >
-          <ConnectedDocumentEditor
-            agentEditorId={`page:${id}`}
-            writer={live.writer}
-            showToolbar
-            editable={live.editable}
-            document={live.doc}
-            onReady={(instance) => {
-              editor.current = instance;
-            }}
-          >
-            {heading}
-          </ConnectedDocumentEditor>
-          <div data-page-backlinks>
-            <ReferenceBacklinks documentId={documentId} />
-          </div>
+          {heading}
+        </ConnectedDocumentEditor>
+        <div data-page-backlinks>
+          <ReferenceBacklinks documentId={documentId} />
         </div>
-      ) : (
-        heading
-      )}
+      </div>
     </section>
   );
 }

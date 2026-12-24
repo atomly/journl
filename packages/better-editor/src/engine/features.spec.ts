@@ -10,7 +10,7 @@ import { custom, testDocument } from "../testing/contract";
 import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { tableCells } from "../testing/table";
 import { tablePresentationExtensions } from "../ui/table-presentation";
-import { createCollaborativeDocument } from "./collaboration";
+import { openReplica } from "./collaboration";
 import { createCollaborativeEditor, createDocumentEditor } from "./editor";
 
 const table = {
@@ -156,7 +156,7 @@ test.each([
   Mark.create({ name: "foreign" }),
 ])("reject a nested $type before binding a shared document", (extra) => {
   const definition = compose(paragraph);
-  const shared = createCollaborativeDocument({
+  const shared = openReplica({
     blocks: [{ content: "Keep this", id: "a", type: "paragraph" }],
     definition,
   });

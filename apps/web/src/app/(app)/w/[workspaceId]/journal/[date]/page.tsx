@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
   JournalEntryAgentView,
@@ -33,10 +32,6 @@ function JournalEntryFallback() {
 
 async function SuspendedJournalEntry({ date }: { date: string }) {
   const entry = await api.journal.getByDate({ date });
-
-  if (!entry) {
-    notFound();
-  }
 
   return (
     <JournalEntryProvider entry={entry}>

@@ -1,5 +1,5 @@
 import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { table } from "@acme/better-editor/nodes/table";
 import { compose } from "@acme/better-editor/spec/compose";
@@ -11,7 +11,7 @@ import { tableCells } from "../testing/table";
 test.each([true, false])(
   "a mention follows a moved callout, move first %s",
   async (moveFirst) => {
-    const base = createCollaborativeDocument({
+    const base = openReplica({
       blocks: [
         { id: "a", props: { tone: "note" }, type: "callout" },
         { id: "b", type: "paragraph" },
@@ -20,11 +20,11 @@ test.each([true, false])(
     });
     const ancestor = base.snapshot();
     base.destroy();
-    const moved = createCollaborativeDocument({
+    const moved = openReplica({
       definition: handbook,
       update: ancestor,
     });
-    const typed = createCollaborativeDocument({
+    const typed = openReplica({
       definition: handbook,
       update: ancestor,
     });
@@ -72,7 +72,7 @@ test.each([true, false])(
 test.each(["b", "c"])(
   "concurrent moves keep equal mentions from both authors when %s saves first",
   async (first) => {
-    const source = createCollaborativeDocument({
+    const source = openReplica({
       blocks: [
         { id: "a", props: { tone: "note" }, type: "callout" },
         { id: "b", type: "paragraph" },
@@ -87,7 +87,7 @@ test.each(["b", "c"])(
       type: "mention" as const,
     };
     function write(parentId: string) {
-      const peer = createCollaborativeDocument({
+      const peer = openReplica({
         definition: handbook,
         update: ancestor,
       });
@@ -132,7 +132,7 @@ test.each([true, false])(
       rows: [{ cells }],
       type: "tableContent",
     });
-    const source = createCollaborativeDocument({
+    const source = openReplica({
       blocks: [
         { content: "Intro", id: "p", type: "paragraph" },
         { content: grid(tableCells("one", "two")), id: "grid", type: "table" },
@@ -141,11 +141,11 @@ test.each([true, false])(
     });
     const ancestor = source.snapshot();
     source.destroy();
-    const styled = createCollaborativeDocument({
+    const styled = openReplica({
       definition,
       update: ancestor,
     });
-    const typed = createCollaborativeDocument({ definition, update: ancestor });
+    const typed = openReplica({ definition, update: ancestor });
     try {
       const props = { backgroundColor: "blue" };
       const content = grid([

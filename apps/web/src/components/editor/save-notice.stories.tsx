@@ -18,7 +18,7 @@ const paused: SaveProblem = {
   write: {
     ...unsavedPage,
     issue:
-      "This document changed too much while you were away. Your unsaved edits are still in the editor.",
+      "These edits could not be saved. You can copy them from the editor before you discard them.",
     status: "conflict",
   },
 };
@@ -53,7 +53,7 @@ export const Offline = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: "Offline" }));
     const page = within(canvasElement.ownerDocument.body);
     await expect(await page.findByRole("dialog")).toHaveTextContent(
-      "You can continue once the connection is back.",
+      "You can keep writing.",
     );
   },
 });
@@ -67,7 +67,9 @@ export const OfflineWithUnsavedEdits = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: "Offline" }));
     const page = within(canvasElement.ownerDocument.body);
     const details = await page.findByRole("dialog");
-    await expect(details).toHaveTextContent("Keep this tab open.");
+    await expect(details).toHaveTextContent(
+      "Your edits will be saved once the connection is back.",
+    );
     await expect(
       within(details).getByRole("link", { name: "Open document" }),
     ).toHaveAttribute("href", "/pages/1");
@@ -112,7 +114,7 @@ export const EditingPaused = meta.story({
   play: async ({ args, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     const dialog = await page.findByRole("alertdialog");
-    await expect(dialog).toHaveTextContent("changed too much");
+    await expect(dialog).toHaveTextContent("could not be saved");
     await userEvent.click(
       page.getByRole("button", { name: "Review my edits first" }),
     );
@@ -121,12 +123,7 @@ export const EditingPaused = meta.story({
 });
 
 export const ReviewingPausedEdits = meta.story({
-  args: {
-    problem: {
-      ...paused,
-      write: { ...unsavedPage, ...paused.write, minimized: true },
-    },
-  },
+  args: { minimized: true, problem: paused },
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.queryByRole("alertdialog")).toBeNull();

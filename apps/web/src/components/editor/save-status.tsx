@@ -2,9 +2,10 @@
 
 import { CloudCheckIcon, LoaderCircleIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useOnline } from "~/hooks/use-online";
 import {
+  saveProblem,
   useEditorWrites,
-  useSaveProblem,
   useWriteStatuses,
 } from "./editor-writes";
 import { describeProblem, SaveNotice } from "./save-notice";
@@ -18,7 +19,7 @@ import { describeProblem, SaveNotice } from "./save-notice";
 export function SaveStatus() {
   const store = useEditorWrites();
   const writes = useWriteStatuses();
-  const problem = useSaveProblem();
+  const problem = saveProblem(writes, useOnline());
   const pathname = usePathname();
   const unsaved = problem?.write?.busy ? problem.write.href : undefined;
   const saving = writes.some((entry) => entry.busy);
@@ -26,10 +27,7 @@ export function SaveStatus() {
     ? describeProblem(problem).title
     : saving
       ? "Saving…"
-      : writes.some(
-            (entry) =>
-              entry.status !== "connecting" && entry.status !== "local",
-          )
+      : writes.length
         ? "Saved"
         : "Autosave on";
   const Icon = saving ? LoaderCircleIcon : CloudCheckIcon;
@@ -46,8 +44,9 @@ export function SaveStatus() {
         <SaveNotice
           problem={problem}
           documentHref={unsaved === pathname ? undefined : unsaved}
+          minimized={store?.isMinimized(problem.write)}
           onMinimize={(minimized) =>
-            problem.write && store?.minimize(problem.write.id, minimized)
+            problem.write && store?.minimize(problem.write, minimized)
           }
           onReload={() => window.location.reload()}
         />

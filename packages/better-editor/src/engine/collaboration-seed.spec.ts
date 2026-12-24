@@ -2,13 +2,10 @@
 
 import { expect, test } from "vitest";
 import { handbook } from "../testing/handbook";
-import {
-  createCollaborativeDocument,
-  seedCollaborationState,
-} from "./collaboration";
+import { openReplica, seedCollaborationState } from "./collaboration";
 import { createCollaborativeEditor } from "./editor";
 
-type Doc = ReturnType<typeof createCollaborativeDocument<typeof handbook>>;
+type Doc = ReturnType<typeof openReplica<typeof handbook>>;
 
 const seed = (id: string) =>
   seedCollaborationState({
@@ -16,7 +13,7 @@ const seed = (id: string) =>
     definition: handbook,
   });
 const open = (update: Uint8Array) =>
-  createCollaborativeDocument({ definition: handbook, update });
+  openReplica({ definition: handbook, update });
 const paragraph = (id: string, content: string) => ({
   content,
   id,

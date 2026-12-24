@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
-  createCollaborativeDocument,
   mergeCollaborationUpdates,
+  openReplica,
   seedCollaborationState,
 } from "../engine/collaboration";
 import {
@@ -51,7 +51,7 @@ function edit(
   { documentId, revision, state }: DocumentSnapshot,
   ...operations: DocumentOperation[]
 ): DocumentWrite {
-  const tab = createCollaborativeDocument({
+  const tab = openReplica({
     definition: testDocument,
     update: decodeBytes(state),
   });
@@ -70,7 +70,7 @@ function edit(
 
 /** What a reader sees after adding `updates` to its copy. */
 function textOf(...states: (string | undefined)[]) {
-  const copy = createCollaborativeDocument({
+  const copy = openReplica({
     definition: testDocument,
     update: mergeCollaborationUpdates(
       states.filter((state) => state !== undefined).map(decodeBytes),
@@ -209,7 +209,7 @@ test("refuses what it can never save, and changes nothing", async () => {
   const before = await documents.load("note");
   const late = edit(snapshot, say("a", "late"));
   const damaged = encodeBytes(new Uint8Array([1, 2, 3]));
-  const unsaved = createCollaborativeDocument({
+  const unsaved = openReplica({
     definition: testDocument,
     update: decodeBytes(snapshot.state),
   });

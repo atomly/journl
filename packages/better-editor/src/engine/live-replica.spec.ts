@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { AdapterReadError } from "../serialization/tiptap";
 import { handbook } from "../testing/handbook";
-import { createCollaborativeDocument } from "./collaboration";
+import { openReplica } from "./collaboration";
 
 // Count full-document reads without changing them.
 vi.mock("@tiptap/y-tiptap", { spy: true });
@@ -44,7 +44,7 @@ function refuses(document: Shared, update: Uint8Array) {
 }
 
 test("a remote node the definition lacks is refused, inside a block or as a new one", () => {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks: paragraphs(3),
     definition: handbook,
   });
@@ -67,7 +67,7 @@ test("a remote node the definition lacks is refused, inside a block or as a new 
 });
 
 test("a remote update that repeats a block ID is refused", () => {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks: paragraphs(3),
     definition: handbook,
   });
@@ -84,7 +84,7 @@ test("a remote update that repeats a block ID is refused", () => {
 });
 
 test("a block added locally counts when a remote update repeats its ID", () => {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks: paragraphs(2),
     definition: handbook,
   });
@@ -110,11 +110,11 @@ test("a block added locally counts when a remote update repeats its ID", () => {
 });
 
 test("valid updates still apply after a refused one, and a removed ID can return", () => {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks: paragraphs(3),
     definition: handbook,
   });
-  const writer = createCollaborativeDocument({
+  const writer = openReplica({
     definition: handbook,
     update: document.snapshot(),
   });
@@ -163,11 +163,11 @@ test("valid updates still apply after a refused one, and a removed ID can return
 });
 
 test("typing in one block does not reread the whole document", () => {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks: paragraphs(50),
     definition: handbook,
   });
-  const writer = createCollaborativeDocument({
+  const writer = openReplica({
     definition: handbook,
     update: document.snapshot(),
   });

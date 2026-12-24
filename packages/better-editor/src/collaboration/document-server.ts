@@ -1,7 +1,7 @@
 import { diffUpdate, encodeStateVectorFromUpdate } from "yjs";
 import {
-  createCollaborativeDocument,
   diffCollaborationSnapshots,
+  openReplica,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
@@ -217,7 +217,7 @@ export function createDocumentServer<const D extends DocumentDefinition>({
       const { revision, state } = await adapter.load(documentId);
       // The document that is edited must stay as the agent read it.
       const openCopy = () =>
-        createCollaborativeDocument({ definition, update: decodeBytes(state) });
+        openReplica({ definition, update: decodeBytes(state) });
       const copy = openCopy();
       const blocks = copy.blocks();
       copy.destroy();

@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "@acme/db";
+import { eq, inArray } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import { documentProtocol } from "~/documents/protocol";
 import { createPostgresFixture } from "~/testing/postgres";
 import { listWorkspaces } from "~/workspaces/server";
 import { type BlockTransaction, saveBlocks } from "../shared/block-transaction";
@@ -21,6 +20,7 @@ vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
   return {
+    accountProcedure: t.procedure,
     protectedProcedure: t.procedure,
     usageGuard: t.middleware(({ next }) => next()),
   };
@@ -139,9 +139,14 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
   const first = await caller.journal.getEntries({ limit: 1 });
   expect(first.nextPage).toBe("2020-01-31");
   expect(first.timeline[0]).toMatchObject({
-    initial: { documentId: docs[0], state: expect.any(String) },
+    document: { documentId: docs[0], state: expect.any(String) },
   });
-  expect(await db.select().from(schema.DocumentCollaboration)).toHaveLength(1);
+  // Only what was asked for is converted.
+  const converted = await db
+    .select({ id: schema.DocumentCollaboration.document_id })
+    .from(schema.DocumentCollaboration)
+    .where(inArray(schema.DocumentCollaboration.document_id, docs));
+  expect(converted).toEqual([{ id: docs[0] }]);
   const second = await caller.journal.getEntries({
     cursor: first.nextPage,
     limit: 1,
@@ -158,7 +163,7 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
   });
   expect(third.timeline[0]).toMatchObject({
     date: "2020-01-29",
-    initial: { documentId: docs[2], state: expect.any(String) },
+    document: { documentId: docs[2], state: expect.any(String) },
   });
   expect(third.nextPage).toBeNull();
   const timeline = await caller.journal.getTimeline({
@@ -169,9 +174,10 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     first.timeline[0],
     second.timeline[0],
     third.timeline[0],
-    { date: "2020-01-28" },
+    // A day without writing has an empty document to type in.
+    { date: "2020-01-28", document: expect.any(Object) },
   ]);
-  expect(second.timeline[0]).not.toHaveProperty("initial");
+  expect(second.timeline[0]).not.toHaveProperty("document");
   expect(JSON.stringify(second)).not.toContain("Original stored writing");
   expect(
     await db.select().from(schema.BlockNode).orderBy(schema.BlockNode.id),
@@ -224,10 +230,9 @@ const save = (documentId: string, transactions: BlockTransaction[]) =>
 
 /** Returns the document of a journal entry with the given blocks. */
 async function journalFixture(transactions: BlockTransaction[]) {
-  const { documentId } = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
+  const { document } = await caller.journal.getByDate({ date });
+  if (!document) throw new Error("Missing document");
+  const { documentId } = document;
   await save(documentId, transactions);
   return documentId;
 }
@@ -502,30 +507,17 @@ test("a saved date transfers its shared content once and verifies the revision b
   });
   const entry = page.timeline[0];
   expect(entry).not.toHaveProperty("blocks");
-  if (!entry || !("initial" in entry) || !entry.initial)
-    throw new Error("Missing saved state");
-  const initial = entry.initial;
-  expect(initial).toMatchObject({
+  expect(entry?.document).toEqual({
     documentId,
-    guardedRevision: 0,
     revision: 0,
     state: expect.any(String),
   });
+  // Later reads get everything in one query, so scrolling back stays fast.
   queries.length = 0;
-  const timeline = await caller.journal.getTimeline({
-    cursor: new Date(`${date}T12:00:00`).getTime(),
-    limit: 2,
+  const later = await caller.journal.getEntries({
+    cursor: "2026-10-02",
+    limit: 1,
   });
-  expect(timeline.timeline).toEqual([entry, { date: "2026-09-30" }]);
+  expect(later.timeline).toEqual([entry]);
   expect(queries).toHaveLength(1);
-  queries.length = 0;
-  const confirmed = await caller.journal.open({
-    date,
-    known: { documentId, revision: initial.revision },
-    protocol: documentProtocol,
-  });
-  expect(confirmed).toEqual({ ...initial, persisted: true, state: null });
-  expect(queries).toHaveLength(1);
-  expect(queries[0]).not.toContain('"state"');
-  expect(await db.select().from(schema.JournalReservation)).toHaveLength(0);
 });

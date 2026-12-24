@@ -1,7 +1,7 @@
 import {
   createLiveReplica,
   diffCollaborationSnapshots,
-  type CollaborativeDocument as Replica,
+  type Replica,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
 import { AdapterReadError } from "../serialization/tiptap";
@@ -26,6 +26,11 @@ const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 15_000;
 /** How long edits wait for what closed tabs left. */
 const MAX_TAKE_MS = 2000;
+/**
+ * Documents that stay in memory after they closed. The page they were on can
+ * still hold an older copy, for example when someone goes back to it.
+ */
+const MAX_RECENT = 32;
 
 export type CollaborativeDocumentOptions<D extends DocumentDefinition> = {
   definition: D;
@@ -167,8 +172,10 @@ function find(document: object) {
 /** Everything in this tab that uses one storage. */
 type Shared = {
   documents: Map<string, WeakRef<Live>>;
-  /** Shown, or with unsent edits. Others can be collected as garbage. */
+  /** Shown, or with unsent edits. */
   active: Set<Live>;
+  /** The last ones opened, oldest first. Others can be collected as garbage. */
+  recent: Set<Live>;
   /** What closed tabs left, by document, until that document opens. */
   left: Promise<Map<string, UnsentEdits[]>>;
   listeners: Set<() => void>;
@@ -184,11 +191,13 @@ function share(storage: EditStorage): Shared {
     documents: new Map(),
     left: Promise.resolve(new Map()),
     listeners: new Set(),
+    recent: new Set(),
     state: { unsaved: false },
   };
   sharedBy.set(storage, shared);
   storage.onClear(() => {
     shared.left = Promise.resolve(new Map());
+    shared.recent.clear();
     for (const live of [...shared.active]) live.drop();
   });
   takeLeft(storage, shared);
@@ -263,15 +272,19 @@ export async function sendUnsentEdits<const D extends DocumentDefinition>({
 
 function findLive(options: Options): Live {
   if (!options.storage) return openLive(options);
-  const { documents } = share(options.storage);
+  const { documents, recent } = share(options.storage);
   const { documentId } = options.snapshot;
-  const existing = documents.get(documentId)?.deref();
-  if (existing && !existing.ended) {
-    existing.offer(options.snapshot);
-    return existing;
+  let live = documents.get(documentId)?.deref();
+  if (live && !live.ended) live.offer(options.snapshot);
+  else {
+    if (live) recent.delete(live);
+    live = openLive(options);
+    documents.set(documentId, new WeakRef(live));
   }
-  const live = openLive(options);
-  documents.set(documentId, new WeakRef(live));
+  recent.delete(live);
+  recent.add(live);
+  const [oldest] = recent;
+  if (oldest && recent.size > MAX_RECENT) recent.delete(oldest);
   return live;
 }
 
@@ -710,9 +723,15 @@ function openLive({
     sync() {
       views++;
       automatic = true;
+      let wasConnected = false;
       stopFollowing ??= transport.subscribe?.(documentId, {
         connected(connected) {
-          if (!connected || !isUnsaved()) return;
+          // It can drop because the document is gone or the session ended.
+          // Only a request can tell.
+          const dropped = wasConnected && !connected;
+          wasConnected = connected;
+          if (dropped) unread = true;
+          else if (!connected || !isUnsaved()) return;
           retryMs = FIRST_RETRY_MS;
           schedule(0);
         },

@@ -3,7 +3,7 @@ import { getSession } from "~/auth/server";
 import { AuthPageShell } from "~/components/auth/auth-page-shell";
 import { AuthView } from "~/components/auth/auth-view";
 import { parseInviteCodeString } from "~/components/auth/invite-code";
-import { ForgetLocalEdits } from "~/components/editor/local-edits/forget-local-edits";
+import { ForgetUnsentEdits } from "~/components/editor/forget-unsent-edits";
 import { requireSignUpInvite } from "~/lib/auth/require-sign-up-invite";
 
 async function AuthPage({
@@ -37,7 +37,7 @@ export default async function AuthRoute(props: Parameters<typeof AuthPage>[0]) {
     const session = await getSession();
     return (
       <main className="grid min-h-svh place-items-center">
-        {session && <ForgetLocalEdits user={session.user.id} />}
+        {session && <ForgetUnsentEdits user={session.user.id} />}
         <AuthView pathname="sign-out" />
       </main>
     );

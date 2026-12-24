@@ -114,25 +114,23 @@ test.describe("after the session ends on the server", () => {
     await expect(page).toHaveURL(signInURL(path));
   });
 
-  test("a tab with unsaved edits does not leave them behind", async ({
+  test("a tab with unsaved edits signs in again, and then saves them", async ({
     page,
+    baseURL,
   }) => {
     const { path } = await openPage(page, "Saved.");
     await page.route("**/api/trpc/document.commit*", (route) => route.abort());
     await page.keyboard.insertText(" Not saved yet.");
-    await expect(page.locator("[data-save-status]")).not.toContainText("Saved");
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
     await endSession(page);
-    const check = page.waitForResponse((response) =>
-      response.url().includes(GET_SESSION),
-    );
     await focusTab(page);
-    expect(await (await check).json()).toBeNull();
+    await expect(page).toHaveURL(signInURL(path));
+
     await page.unroute("**/api/trpc/document.commit*");
-    await expect(
-      page.getByRole("alertdialog").filter({ hasText: "Editing paused" }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(path);
+    await signIn(page, baseURL ?? "", browserFixture.email);
+    await page.goto(path);
     await expect(page.getByText("Saved. Not saved yet.")).toBeVisible();
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
   });
 });
 

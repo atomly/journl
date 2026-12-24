@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { listEntries, releaseSnapshots } from "./list-entries";
+import { listEntries, recordEntry } from "./list-entries";
 
 const pages = [
   { timeline: [{ date: "2026-01-03" }, { date: "2026-01-02" }] },
@@ -30,24 +30,31 @@ test("today is not repeated when the server sent it", () => {
   ]);
 });
 
-test("older pages drop saved state once, and the latest page keeps it", () => {
-  const initial = {
-    documentId: "document",
-    guardedRevision: 0,
-    revision: 3,
-    state: "saved",
-  };
-  const feed = {
-    pages: [
-      { timeline: [{ date: "2026-01-03", document_id: "a", initial }] },
-      { timeline: [{ date: "2026-01-02", document_id: "b", initial }] },
-    ],
-  };
-  const released = releaseSnapshots(feed);
-  expect(released?.pages.map((page) => page.timeline)).toEqual([
-    [{ date: "2026-01-03", document_id: "a" }],
-    [{ date: "2026-01-02", document_id: "b", initial }],
+test("today starts with the document that the server prepared for it", () => {
+  const document = { documentId: "today", revision: 0, state: "" };
+  const [first, ...rest] = pages;
+  if (!first) throw new Error("Missing page");
+  const feed = [
+    {
+      ...first,
+      upcoming: [{ date: "2026-01-04", document }, { date: "2026-01-05" }],
+    },
+    ...rest,
+  ];
+  const entries = listEntries(feed, "2026-01-04");
+  expect(entries[0]).toEqual({ date: "2026-01-04", document });
+  // Days after today are never shown.
+  expect(entries.slice(1)).toEqual(listEntries(pages, "2026-01-03"));
+});
+
+test("a changed date replaces its row, or starts the list if it had none", () => {
+  const changed = { date: "2025-12-25", document_id: "written" };
+  expect(recordEntry({ pages }, changed).pages).toEqual([
+    pages[0],
+    { timeline: [changed] },
   ]);
-  // Returning a new feed every time would update the cache in a loop.
-  expect(released && releaseSnapshots(released)).toBe(released);
+  const today = { date: "2026-01-04", document_id: "today" };
+  expect(
+    listEntries(recordEntry({ pages }, today).pages, "2026-01-04")[0],
+  ).toBe(today);
 });

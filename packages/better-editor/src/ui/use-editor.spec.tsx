@@ -6,7 +6,7 @@ import { act, startTransition, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test, vi } from "vitest";
 import { z } from "zod/v4";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import { openReplica } from "../engine/collaboration";
 import type { EditorCommit } from "../engine/editor";
 import { defineBlock } from "../spec/block";
 import { compose } from "../spec/compose";
@@ -346,7 +346,7 @@ test("a suspended key change cannot redirect the current draft's writes", async 
 });
 
 test("a nested collaboration extension cannot take ownership of a draft", async () => {
-  const shared = createCollaborativeDocument({
+  const shared = openReplica({
     blocks: [{ content: "Shared", id: "a", type: "paragraph" }],
     definition: handbook,
   });

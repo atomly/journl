@@ -32,6 +32,7 @@ export function connectDocument(...ids: string[]) {
       reads: 0,
       refuse: undefined as "refused" | "missing" | "outdated" | undefined,
     };
+    const own = new Set<DocumentListener>();
     const travel = async () => {
       if (latency) await new Promise((done) => setTimeout(done, latency));
       if (!network.online) throw new TypeError("Failed to fetch");
@@ -63,21 +64,29 @@ export function connectDocument(...ids: string[]) {
         return server.read(id, stateVector);
       },
       subscribe(_id, listener) {
-        const own: DocumentListener = {
+        const mine: DocumentListener = {
           connected: (connected) => listener.connected(connected),
           update(update) {
             if (network.online) listener.update(update);
           },
         };
-        listeners.add(own);
+        listeners.add(mine);
+        own.add(mine);
         listener.connected(network.online);
         void adapter.load(documentId).then(({ revision }) => {
-          if (listeners.has(own)) own.update({ documentId, revision });
+          if (listeners.has(mine)) mine.update({ documentId, revision });
         });
-        return () => listeners.delete(own);
+        return () => {
+          listeners.delete(mine);
+          own.delete(mine);
+        };
       },
     };
     return {
+      /** Only the live connection drops. Requests still work. */
+      drop() {
+        for (const listener of own) listener.connected(false);
+      },
       network,
       /** The connection is back, and tells what was missed. */
       async reconnect() {

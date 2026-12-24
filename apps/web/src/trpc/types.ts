@@ -1,17 +1,8 @@
 import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
 import type { ApiRouter } from "./procedures";
 
+export type { JournalRow } from "./procedures/journal-content";
 export type { BlockTransaction } from "./shared/block-transaction";
-
-export type TimelineEntry = inferProcedureOutput<
-  ApiRouter["journal"]["getTimeline"]
->["timeline"][number];
-
-export type JournalEntry = inferProcedureOutput<
-  ApiRouter["journal"]["getEntries"]
->["timeline"][number];
-
-export type JournalListEntry = TimelineEntry | JournalEntry;
 
 export type Subscription = inferProcedureOutput<
   ApiRouter["subscription"]["getSubscription"]

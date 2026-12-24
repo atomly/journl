@@ -1,4 +1,4 @@
-import { seedCollaborationState } from "@acme/better-editor/engine/collaboration";
+import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
 import { journlDocument } from "./definition";
 import { parseBlock } from "./schema";
 
@@ -28,18 +28,17 @@ export function emptyParagraphId(documentId: string) {
 }
 
 /**
- * The shared state of a document that has no blocks yet: one empty paragraph.
+ * The saved copy of a document that has no blocks yet: one empty paragraph.
  *
- * The server and every browser compute the same bytes for the same document
- * ID. A browser can show a new date and accept typing before the server
- * reserves its document, and the first keystrokes in two tabs still land in
- * one paragraph.
+ * It is the same every time for the same document ID. The first keystrokes in
+ * two tabs land in one paragraph. The paragraph is stored with the first edit.
  */
-export function emptyDocumentState(documentId: string) {
-  return seedCollaborationState({
+export function emptyDocument(documentId: string) {
+  return createDocumentSnapshot({
     blocks: [
       parseBlock({ id: emptyParagraphId(documentId), type: "paragraph" }),
     ],
     definition: journlDocument,
+    documentId,
   });
 }

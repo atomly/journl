@@ -24,7 +24,6 @@ function readRevisions(userId: string, documentIds: string[]) {
   return db
     .select({
       documentId: Document.id,
-      guardedRevision: DocumentCollaboration.structure_revision,
       revision: DocumentCollaboration.revision,
     })
     .from(DocumentCollaboration)
@@ -97,11 +96,11 @@ async function readEdits(
 ): Promise<DocumentEvent[]> {
   const rows = await readRevisions(userId, [...waiting.keys()]);
   if (rows.length !== waiting.size) throw new DocumentUnavailable();
-  return rows.flatMap(({ documentId, guardedRevision }) => {
+  return rows.flatMap(({ documentId }) => {
     const last = sent.get(documentId) ?? -1;
     const edits = waiting.get(documentId)?.after(last) ?? [];
     sent.set(documentId, edits.at(-1)?.revision ?? last);
-    return edits.map((edit) => ({ ...edit, guardedRevision }));
+    return edits;
   });
 }
 

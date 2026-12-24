@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import {
   createCollaborativeEditor,
   createDocumentEditor,
@@ -10,7 +10,7 @@ import { expect, test, vi } from "vitest";
 import { handbook } from "../testing/handbook";
 
 test("invalid rich paste cannot publish to a shared document or replace the selection", () => {
-  const shared = createCollaborativeDocument({
+  const shared = openReplica({
     blocks: [{ content: "Keep this", id: "p", type: "paragraph" }],
     definition: handbook,
   });

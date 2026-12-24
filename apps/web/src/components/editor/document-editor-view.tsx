@@ -1,9 +1,9 @@
 "use client";
 import "./reference.css";
 
+import type { SyncedDocument } from "@acme/better-editor/collaboration/collaborative-document";
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
-import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
@@ -69,7 +69,7 @@ type ViewProps = {
 const EmbeddedContent = createContext(false);
 
 export type DocumentEditorProps = ViewProps & {
-  document: CollaborativeDocument<typeof journlDocument>;
+  document: SyncedDocument<typeof journlDocument>;
   editable: boolean;
 };
 

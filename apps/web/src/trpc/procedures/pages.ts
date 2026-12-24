@@ -27,6 +27,7 @@ import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { models } from "~/ai/models";
+import { documentServer } from "~/documents/document-adapter";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -430,9 +431,14 @@ export const pagesRouter = {
         : null;
 
       const { block_nodes, block_edges, ...page } = result;
+      const { documentId, revision, state } = await documentServer(ctx).load(
+        page.document_id,
+      );
       return {
         ...page,
         blocks: documentBlocks(block_nodes, block_edges),
+        /** The saved copy that an editor opens. */
+        document: { documentId, revision, state },
         edge_id: edge?.id ?? null,
         node_id: node?.id ?? null,
         parent_node_id: edge?.parent_node_id ?? null,

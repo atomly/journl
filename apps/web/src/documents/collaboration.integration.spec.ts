@@ -1,14 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import {
-  emptyDocumentState,
-  emptyParagraphId,
-} from "@acme/document/empty-document";
+import { emptyDocument, emptyParagraphId } from "@acme/document/empty-document";
 import { initTRPC } from "@trpc/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
@@ -38,6 +36,7 @@ vi.mock("~/trpc/trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
   return {
+    accountProcedure: t.procedure,
     protectedProcedure: t.procedure,
     usageGuard: t.middleware(({ next }) => next()),
   };
@@ -176,43 +175,65 @@ async function openPage() {
       })),
     ]),
   );
-  const opened = await caller.document.open({
-    documentId: document.id,
-    protocol: documentProtocol,
-  });
+  const opened = await reopen(document.id);
   return { documentId: document.id, first, opened, page, second, third };
 }
 
-/** Commit block operations the way a browser tab with `opened` state would. */
-function commitFrom(
-  opened: { documentId: string; revision: number; state: string | null },
-  operations: DocumentOperation[],
-  id = randomUUID(),
-) {
-  if (opened.state === null) throw new Error("Expected a full document");
-  const replica = createCollaborativeDocument({
+const input = { account: owner, protocol: documentProtocol };
+
+/** One edit to `opened`, in the form that BetterEditor sends. */
+function writeFrom(opened: DocumentSnapshot, operations: DocumentOperation[]) {
+  const tab = openReplica({
     definition: journlDocument,
     update: bytes(opened.state),
   });
-  try {
-    const update = replica.edit(operations);
-    if (!update) throw new Error("Missing local edit");
-    return caller.document.commit({
-      base: opened.revision,
-      documentId: opened.documentId,
-      id,
-      protocol: documentProtocol,
-      update: Buffer.from(update).toString("base64"),
-    });
-  } finally {
-    replica.destroy();
-  }
+  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
+  const update = tab.edit(operations);
+  tab.destroy();
+  if (!update) throw new Error("Missing local edit");
+  return {
+    base: opened.revision,
+    documentId: opened.documentId,
+    id: randomUUID(),
+    stateVector,
+    update: Buffer.from(update).toString("base64"),
+  };
+}
+
+/** Save an edit the way a browser tab that shows `opened` would. */
+async function commitFrom(
+  opened: DocumentSnapshot,
+  operations: DocumentOperation[],
+  id = randomUUID(),
+) {
+  const write = { ...input, ...writeFrom(opened, operations), id };
+  const receipt = await caller.document.commit(write);
+  if (receipt.saved) return receipt.latest;
+  const retried = await caller.document.commit({
+    ...write,
+    baseState: opened.state,
+  });
+  expect(retried.saved).toBe(true);
+  return retried.latest;
 }
 
 const savedBlocks = async (pageId: string) =>
   (await caller.pages.getById({ id: pageId }))?.blocks;
-const reopen = (documentId: string) =>
-  caller.document.open({ documentId, protocol: documentProtocol });
+
+/** What someone gets who opens the document now. */
+async function reopen(id: string): Promise<DocumentSnapshot> {
+  const { documentId, revision, state } = await documentServer(
+    contextFor(owner),
+  ).load(id);
+  return { documentId, revision, state };
+}
+
+/** What someone gets who opens the journal on the test's date. */
+async function openDate(as = caller) {
+  const row = await as.journal.getByDate({ date });
+  if (!row.document) throw new Error("Missing document");
+  return { ...row, document: row.document };
+}
 
 test.each([
   ["heading", "structure first"],
@@ -262,10 +283,9 @@ test.each(["move first", "text first"] as const)(
     };
     const typing = rewrite(first, "Typed while moving");
     const [one, two] = order === "move first" ? [move, typing] : [typing, move];
-    expect(await commitFrom(opened, [one])).toMatchObject({
-      appliedAsSent: true,
-    });
-    expect(await commitFrom(opened, [two])).not.toHaveProperty("appliedAsSent");
+    // The first edit is saved as it was sent, so the answer is empty.
+    expect(await commitFrom(opened, [one])).not.toHaveProperty("update");
+    expect(await commitFrom(opened, [two])).toHaveProperty("update");
 
     const expected = [
       { id: second },
@@ -273,18 +293,17 @@ test.each(["move first", "text first"] as const)(
       { id: third },
     ];
     expect(await savedBlocks(page.id)).toMatchObject(expected);
-    const tab = createCollaborativeDocument({
+    const tab = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
     });
     try {
-      const missing = await caller.document.sync({
+      const missing = await caller.document.read({
+        ...input,
         documentId: opened.documentId,
-        protocol: documentProtocol,
-        revision: opened.revision,
-        vector: Buffer.from(tab.stateVector()).toString("base64"),
+        stateVector: Buffer.from(tab.stateVector()).toString("base64"),
       });
-      expect(missing.guardedRevision).toBeGreaterThan(opened.revision);
+      expect(missing.revision).toBe(opened.revision + 2);
       if (!missing.update) throw new Error("Missing update");
       tab.applyUpdate(bytes(missing.update));
       expect(tab.blocks()).toMatchObject(expected);
@@ -368,27 +387,29 @@ test.each(["agent", "person"] as const)(
 
 test("typing into a block that was just removed stays, however long it goes on", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
-  const typist = createCollaborativeDocument({
+  const typist = openReplica({
     definition: journlDocument,
     update: bytes(opened.state),
   });
   const start = typist.stateVector();
-  const type = (text: string, resumes?: string, id = randomUUID()) => {
+  const type = async (text: string, resumes?: string) => {
     typist.edit([rewrite(second, text)]);
     const update = Buffer.from(typist.updateSince(start)).toString("base64");
-    const saved = caller.document.commit({
+    await caller.document.commit({
+      ...input,
       base: opened.revision,
+      baseState: opened.state,
       documentId,
-      id,
-      protocol: documentProtocol,
+      id: randomUUID(),
       resumes,
+      stateVector: Buffer.from(start).toString("base64"),
       update,
     });
-    return saved.then(() => update);
+    return update;
   };
   try {
     await commitFrom(opened, [{ id: second, type: "remove" }]);
-    // Each write is sent before the tab has read what the last one became.
+    // A closed tab left these, each one made on top of the one before.
     const one = await type("Second, on");
     const two = await type("Second, once more", one);
     await type("Second, once more, and done", two);
@@ -421,7 +442,7 @@ test("two people changing one heading are merged letter by letter", async () => 
   };
   expect(await savedBlocks(page.id)).toMatchObject([expected, {}, {}]);
   // Every tab ends up with the same document.
-  const reopened = createCollaborativeDocument({
+  const reopened = openReplica({
     definition: journlDocument,
     update: bytes((await reopen(documentId)).state),
   });
@@ -442,7 +463,7 @@ test("removing the last blocks from two tabs at once still leaves a document", a
   expect((await savedBlocks(page.id))?.length).toBe(1);
 });
 
-test("a slow agent still merges after more commits than the server keeps", async () => {
+test("a slow agent still merges after many other saves", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
   const agent = await documentServer(contextFor(owner)).open(documentId);
   let current = opened;
@@ -459,28 +480,6 @@ test("a slow agent still merges after more commits than the server keeps", async
     third,
   ]);
 });
-
-/** One edit to `opened`, in the form that BetterEditor sends. */
-function writeFrom(
-  opened: { documentId: string; revision: number; state: string },
-  operations: DocumentOperation[],
-) {
-  const tab = createCollaborativeDocument({
-    definition: journlDocument,
-    update: bytes(opened.state),
-  });
-  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
-  const update = tab.edit(operations);
-  tab.destroy();
-  if (!update) throw new Error("Missing local edit");
-  return {
-    base: opened.revision,
-    documentId: opened.documentId,
-    id: randomUUID(),
-    stateVector,
-    update: Buffer.from(update).toString("base64"),
-  };
-}
 
 test("an offline edit merges however much was saved since, once its base is sent", async () => {
   const { documentId, first, page, second, third } = await openPage();
@@ -568,31 +567,27 @@ test("clearing a document leaves one empty paragraph to type in", async () => {
 });
 
 test("an agent without changes saves nothing", async () => {
-  const { documentId } = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
+  const { document, ...row } = await openDate();
+  const { documentId } = document;
   const agent = await documentServer(contextFor(owner)).open(documentId);
   expect(await agent.save([])).toEqual({
     changed: false,
     revision: 0,
   });
-  expect(await caller.journal.getByDate({ date })).toEqual({ date });
+  expect(row).toEqual({ date });
+  expect(await openDate()).toEqual({ date, document });
 });
 
 test("a document cannot be opened, read, written or followed by someone else", async () => {
-  const { documentId, opened } = await openPage();
+  const { documentId, first, opened } = await openPage();
   const other = router.createCaller(contextFor(stranger));
-  const input = { documentId, protocol: documentProtocol };
+  const theirs = { account: stranger, protocol: documentProtocol };
   for (const attempt of [
-    () => other.document.open(input),
-    () => other.document.sync({ ...input, revision: -1 }),
+    () => other.document.read({ ...theirs, documentId, stateVector: "AA==" }),
     () =>
       other.document.commit({
-        ...input,
-        base: opened.revision,
-        id: randomUUID(),
-        update: opened.state,
+        ...theirs,
+        ...writeFrom(opened, [rewrite(first, "Theirs")]),
       }),
   ])
     await expect(attempt()).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -602,14 +597,24 @@ test("a document cannot be opened, read, written or followed by someone else", a
   expect(await followed(stranger, [documentId])).toBe(404);
 });
 
+test("edits typed by one account are not saved as another that signed in since", async () => {
+  const { documentId, first, opened } = await openPage();
+  const next = router.createCaller(contextFor(stranger));
+  await expect(
+    next.document.commit({
+      ...input,
+      ...writeFrom(opened, [rewrite(first, "Typed before")]),
+    }),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(await reopen(documentId)).toEqual(opened);
+});
+
 test("an unreadable edit is refused without changing the document", async () => {
-  const { documentId, opened } = await openPage();
+  const { documentId, first, opened } = await openPage();
   await expect(
     caller.document.commit({
-      base: opened.revision,
-      documentId,
-      id: randomUUID(),
-      protocol: documentProtocol,
+      ...input,
+      ...writeFrom(opened, [rewrite(first, "Unreadable")]),
       update: Buffer.from("not an update").toString("base64"),
     }),
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -619,28 +624,21 @@ test("an unreadable edit is refused without changing the document", async () => 
 test("a tab with an outdated editor is asked to reload", async () => {
   const { documentId } = await openPage();
   await expect(
-    caller.document.open({ documentId, protocol: documentProtocol - 1 }),
-  ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-});
-
-test("a stale Journal tab must reload before opening an empty date", async () => {
-  // @ts-expect-error Simulate a tab opened before Journal sent its protocol.
-  await expect(caller.journal.open({ date })).rejects.toMatchObject({
-    code: "PRECONDITION_FAILED",
-  });
-  await expect(
-    caller.journal.open({ date, protocol: documentProtocol - 1 }),
+    caller.document.read({
+      ...input,
+      documentId,
+      protocol: documentProtocol - 1,
+      stateVector: "AA==",
+    }),
   ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 });
 
 test("two tabs write the first lines of an empty date into one entry", async () => {
-  const [one, two] = await Promise.all([
-    caller.journal.open({ date, protocol: documentProtocol }),
-    caller.journal.open({ date, protocol: documentProtocol }),
-  ]);
+  const [one, two] = await Promise.all([openDate(), openDate()]);
   expect(one).toEqual(two);
-  expect(one.persisted).toBe(false);
-  expect(await caller.journal.getByDate({ date })).toEqual({ date });
+  // Nothing is written yet, so it is not an entry.
+  expect(one).not.toHaveProperty("document_id");
+  const { documentId } = one.document;
 
   const insert = (content: string): DocumentOperation => ({
     afterId: null,
@@ -649,135 +647,78 @@ test("two tabs write the first lines of an empty date into one entry", async () 
     type: "insert",
   });
   await Promise.all([
-    commitFrom(one, [insert("Left")]),
-    commitFrom(two, [insert("Right")]),
+    commitFrom(one.document, [insert("Left")]),
+    commitFrom(two.document, [insert("Right")]),
   ]);
-  const entry = await caller.journal.getByDate({ date });
-  expect(entry).toMatchObject({ document_id: one.documentId });
-  if (!("blocks" in entry)) throw new Error("Missing entry");
-  expect(entry.blocks).toHaveLength(3);
+  const entry = await openDate();
+  expect(entry).toMatchObject({
+    document: { revision: 2 },
+    document_id: documentId,
+  });
+  const blocks = await dateBlocks();
+  expect(blocks).toHaveLength(3);
   for (const text of ["Left", "Right"])
-    expect(entry.blocks).toContainEqual(
+    expect(blocks).toContainEqual(
       expect.objectContaining({ content: [expect.objectContaining({ text })] }),
     );
-  expect(
-    await caller.journal.open({ date, protocol: documentProtocol }),
-  ).toMatchObject({
-    documentId: one.documentId,
-    persisted: true,
-    revision: 2,
-  });
 });
 
-test("a browser's proposed document becomes the date's entry, starting from the paragraph it showed", async () => {
-  const proposed = randomUUID();
-  // The browser shows and types into its own copy before the server answers.
-  const seeded = Buffer.from(emptyDocumentState(proposed)).toString("base64");
-  const browser = { documentId: proposed, revision: 0, state: seeded };
+/** The stored block rows of the test's date. */
+async function dateBlocks() {
+  const [entry] = await caller.journal.getBetween({ from: date, to: date });
+  return entry?.blocks;
+}
 
-  const opened = await caller.journal.open({
-    date,
-    propose: proposed,
-    protocol: documentProtocol,
-  });
-  expect(opened).toMatchObject({
-    documentId: proposed,
-    persisted: false,
-    revision: 0,
-    state: seeded,
-  });
-  const later = await caller.journal.open({
-    date,
-    propose: randomUUID(),
-    protocol: documentProtocol,
-  });
-  expect(later.documentId).toBe(proposed);
-
-  await commitFrom(browser, [
-    {
-      data: { content: "Typed at once", type: "paragraph" },
-      id: emptyParagraphId(proposed),
-      type: "update",
-    },
+test("typing on an empty date fills the paragraph it starts with", async () => {
+  const { document } = await openDate();
+  const { documentId } = document;
+  expect(document).toEqual(emptyDocument(documentId));
+  await commitFrom(document, [
+    rewrite(emptyParagraphId(documentId), "The first line"),
   ]);
-  const entry = await caller.journal.getByDate({ date });
-  if (!("blocks" in entry)) throw new Error("Missing entry");
-  expect(entry).toMatchObject({ document_id: proposed });
-  // One paragraph: the server's empty document was the browser's.
-  expect(entry.blocks).toEqual([
+  expect(await dateBlocks()).toEqual([
     expect.objectContaining({
-      content: [expect.objectContaining({ text: "Typed at once" })],
-      id: emptyParagraphId(proposed),
+      content: [expect.objectContaining({ text: "The first line" })],
+      id: emptyParagraphId(documentId),
     }),
   ]);
 });
 
-test("a proposed ID that is already in use is never reused", async () => {
-  const { documentId: taken } = await openPage();
+test("the feed gives every day a document to type in, and lists only days with writing", async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const { document } = await openDate();
+  await commitFrom(document, [
+    rewrite(emptyParagraphId(document.documentId), "Written"),
+  ]);
+
+  const entries = await caller.journal.getEntries({});
+  expect(entries.timeline.map((row) => row.date)).toEqual([date]);
+  const mine = entries.upcoming.find((row) => row.date === today);
+  expect(mine).toEqual({ date: today, document: expect.any(Object) });
+
+  // Both feeds and every tab agree on the document of a day.
+  const [one, two] = await Promise.all([
+    caller.journal.getTimeline({}),
+    caller.journal.getTimeline({}),
+  ]);
+  expect(one.timeline).toEqual(two.timeline);
+  expect(one.timeline).toContainEqual(mine);
+  const ids = one.timeline.map((row) => row.document?.documentId);
+  expect(ids).not.toContain(undefined);
+  expect(new Set(ids).size).toBe(one.timeline.length);
+
   const other = router.createCaller(contextFor(stranger));
-  const opened = await other.journal.open({
-    date,
-    propose: taken,
-    protocol: documentProtocol,
-  });
-  expect(opened.documentId).not.toBe(taken);
-  expect(opened.state).toBe(
-    Buffer.from(emptyDocumentState(opened.documentId)).toString("base64"),
+  const theirs = await other.journal.getEntries({});
+  expect(theirs.timeline).toEqual([]);
+  expect(theirs.upcoming.map((row) => row.document?.documentId)).not.toContain(
+    mine?.document?.documentId,
   );
 });
 
-test("a feed snapshot cannot confirm a stale revision, another owner or a converted date", async () => {
-  const opened = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
-  const id = randomUUID();
-  await commitFrom(opened, [
-    {
-      afterId: null,
-      block: { content: "Original", id, type: "paragraph" },
-      parentId: null,
-      type: "insert",
-    },
-  ]);
-  const feed = await caller.journal.getEntries({
-    cursor: "2026-10-02",
-    limit: 1,
-  });
-  const row = feed.timeline[0];
-  if (!row || !("initial" in row) || !row.initial)
-    throw new Error("Expected saved state");
-  const { documentId, revision } = row.initial;
-  const request = {
-    date,
-    known: { documentId, revision },
-    protocol: documentProtocol,
-  };
-  const other = router.createCaller(contextFor(stranger));
-  expect(
-    (await other.journal.getEntries({ cursor: "2026-10-02", limit: 1 }))
-      .timeline,
-  ).toEqual([]);
-  const separate = await other.journal.open(request);
-  expect(separate.documentId).not.toBe(documentId);
-  expect(separate.persisted).toBe(false);
-  await commitFrom(row.initial, [rewrite(id, "Typed before subscription")]);
-  const latest = await caller.journal.open(request);
-  expect(latest.revision).toBe(revision + 1);
-  expect(latest.state).toEqual(expect.any(String));
-  await caller.journal.convertToPage({ date, documentId, title: "Moved" });
-  const replacement = await caller.journal.open(request);
-  expect(replacement.documentId).not.toBe(documentId);
-  expect(replacement.state).toEqual(expect.any(String));
-});
-
 test("a tab that still shows a converted journal entry keeps writing to the page", async () => {
-  const opened = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
+  const { document } = await openDate();
   const block = randomUUID();
-  await commitFrom(opened, [
+  await commitFrom(document, [
     {
       afterId: null,
       block: { content: "Draft", id: block, type: "paragraph" },
@@ -785,20 +726,20 @@ test("a tab that still shows a converted journal entry keeps writing to the page
       type: "insert",
     },
   ]);
-  const tab = await caller.journal.open({ date, protocol: documentProtocol });
+  const tab = await openDate();
   const { page } = await caller.journal.convertToPage({
     date,
-    documentId: opened.documentId,
+    documentId: document.documentId,
     title: "Moved",
   });
-  await commitFrom(tab, [rewrite(block, "Typed after the move")]);
+  await commitFrom(tab.document, [rewrite(block, "Typed after the move")]);
   expect((await savedBlocks(page.id))?.[0]).toMatchObject({
     content: [{ text: "Typed after the move" }],
     id: block,
   });
-  const next = await caller.journal.open({ date, protocol: documentProtocol });
-  expect(next.documentId).not.toBe(opened.documentId);
-  expect(next.persisted).toBe(true);
+  const next = await openDate();
+  expect(next.document_id).toBe(next.document.documentId);
+  expect(next.document_id).not.toBe(document.documentId);
 });
 
 test("a burst of edits starts one embedding run", async () => {
@@ -887,7 +828,7 @@ test("one stream carries edits, renames and moves, starting with the current sta
     const edit = tab.received[2];
     if (edit?.type !== "revision" || !edit.update)
       throw new Error("The edit was not streamed");
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
     });
@@ -963,7 +904,7 @@ async function receivedAfterWaiting(texts: string[]) {
 test("a tab that falls behind receives every edit, not just the last revision", async () => {
   const { edits, opened } = await receivedAfterWaiting(["One", "Two", "Three"]);
   expect(edits.map(({ revision }) => revision)).toEqual([1, 2, 3]);
-  const replica = createCollaborativeDocument({
+  const replica = openReplica({
     definition: journlDocument,
     update: bytes(opened.state),
   });
@@ -994,10 +935,7 @@ test.each([
 });
 
 test("converting a journal entry tells the tabs that show it", async () => {
-  const opened = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
+  const { document: opened } = await openDate();
   await commitFrom(opened, [
     {
       afterId: null,
@@ -1089,7 +1027,7 @@ test.each(["move first", "paste first"])(
     expect(await commitFrom(opened, [late], receiptId)).toEqual(receipt);
     const reopened = await reopen(documentId);
     expect(reopened.revision).toBe(opened.revision + 2);
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: journlDocument,
       update: bytes(reopened.state),
     });

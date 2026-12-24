@@ -4,12 +4,9 @@ import {
   type DocumentChange,
   type StoredDocument,
 } from "@acme/better-editor/collaboration/document-server";
-import {
-  DocumentError,
-  encodeBytes,
-} from "@acme/better-editor/collaboration/document-transport";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
-import { and, eq, isNotNull, lte, sql } from "@acme/db";
+import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
+import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
+import { and, eq } from "@acme/db";
 import {
   BlockEdge,
   BlockNode,
@@ -19,7 +16,7 @@ import {
 } from "@acme/db/schema";
 import { documentBlocks } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { emptyDocumentState } from "@acme/document/empty-document";
+import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
 import { lockExploreOwner } from "~/explore/refresh";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
@@ -31,9 +28,6 @@ import {
 import { editableDocument } from "./access";
 import { publishDocumentEvent } from "./publish-event";
 import { documentSaveTransactions } from "./save-transactions";
-
-/** Recent commits that keep the state before them, for tabs that cannot send it. */
-const RETAINED_STATES = 32;
 
 type Database = TRPCContext["db"];
 export type DocumentContext = Pick<
@@ -64,11 +58,7 @@ export function documentAdapter(
         embed = false;
         return run({
           hasWrite: (writeId) => hasCommit(tx, documentId, writeId),
-          async load() {
-            const stored = await readStored(tx, documentId, userId);
-            if (!stored) throw new DocumentError("missing");
-            return stored;
-          },
+          load: () => readOrCreate(tx, documentId, userId),
           async save(change, writeId) {
             embed = await saveChange(tx, document, change, writeId);
           },
@@ -143,45 +133,38 @@ async function loadDocument(
   if (stored) return stored;
   return db.transaction(async (tx) => {
     await lockDocument(tx, documentId, userId);
-    const created = await readStored(tx, documentId, userId);
-    if (created) return created;
-    const nodes = await tx
-      .select()
-      .from(BlockNode)
-      .where(eq(BlockNode.document_id, documentId));
-    const edges = await tx
-      .select()
-      .from(BlockEdge)
-      .where(eq(BlockEdge.document_id, documentId));
-    const state = encodeBytes(
-      firstState(documentBlocks(nodes, edges), documentId),
-    );
-    await tx
-      .insert(DocumentCollaboration)
-      .values({ document_id: documentId, state });
-    return { documentId, revision: 0, state, structureRevision: 0 };
+    return readOrCreate(tx, documentId, userId);
   });
 }
 
-/**
- * The first shared state of a document. Without blocks, it is the seeded empty
- * document that browsers also build, so a browser can type before this runs
- * and every tab's first keystrokes land in one paragraph.
- */
-function firstState(
-  blocks: ReturnType<typeof documentBlocks>,
+/** Only call this while holding the document's lock. */
+async function readOrCreate(
+  tx: Database,
   documentId: string,
-) {
-  if (!blocks) return emptyDocumentState(documentId);
-  const shared = createCollaborativeDocument({
-    blocks,
-    definition: journlDocument,
-  });
-  try {
-    return shared.snapshot();
-  } finally {
-    shared.destroy();
-  }
+  userId: string,
+): Promise<StoredDocument> {
+  const stored = await readStored(tx, documentId, userId);
+  if (stored) return stored;
+  const nodes = await tx
+    .select()
+    .from(BlockNode)
+    .where(eq(BlockNode.document_id, documentId));
+  const edges = await tx
+    .select()
+    .from(BlockEdge)
+    .where(eq(BlockEdge.document_id, documentId));
+  const blocks = documentBlocks(nodes, edges);
+  const snapshot = blocks
+    ? createDocumentSnapshot({
+        blocks,
+        definition: journlDocument,
+        documentId,
+      })
+    : emptyDocument(documentId);
+  await tx
+    .insert(DocumentCollaboration)
+    .values({ document_id: documentId, state: snapshot.state });
+  return { ...snapshot, structureRevision: 0 };
 }
 
 async function hasCommit(tx: Database, documentId: string, id: string) {
@@ -210,7 +193,6 @@ async function saveChange(
   id: string,
 ) {
   const { revision, state, structureRevision } = stored;
-  const collaboration = eq(DocumentCollaboration.document_id, document.id);
   // A new document starts with a paragraph that only exists in the shared
   // state. Save it along with the first edit.
   const isFirst = revision === 1 && !(await hasBlocks(tx, document.id));
@@ -220,26 +202,11 @@ async function saveChange(
   const embed =
     rows.length > 0 &&
     (await queueDocumentEmbedding(tx, await saveBlocks(tx, document, rows)));
-  await tx.insert(DocumentCommit).values({
-    document_id: document.id,
-    id,
-    previous_state: sql`(select ${DocumentCollaboration.state} from ${DocumentCollaboration} where ${collaboration})`,
-    revision,
-  });
+  await tx.insert(DocumentCommit).values({ document_id: document.id, id });
   await tx
     .update(DocumentCollaboration)
     .set({ revision, state, structure_revision: structureRevision })
-    .where(collaboration);
-  await tx
-    .update(DocumentCommit)
-    .set({ previous_state: null })
-    .where(
-      and(
-        eq(DocumentCommit.document_id, document.id),
-        lte(DocumentCommit.revision, revision - RETAINED_STATES),
-        isNotNull(DocumentCommit.previous_state),
-      ),
-    );
+    .where(eq(DocumentCollaboration.document_id, document.id));
   await publishDocumentEvent(tx, {
     documentId: document.id,
     revision,

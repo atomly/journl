@@ -1,17 +1,16 @@
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { decodeBytes } from "@acme/better-editor/collaboration/document-transport";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { expect, test } from "vitest";
 import { journlDocument } from "./definition";
-import { emptyDocumentState, emptyParagraphId } from "./empty-document";
+import { emptyDocument, emptyParagraphId } from "./empty-document";
 
 const documentId = "3f2b8c1e-9a4d-4e7f-b2c6-1d0e5a7f9b3c";
 
 test("every process builds the same empty document for an ID", () => {
-  expect(emptyDocumentState(documentId)).toEqual(
-    emptyDocumentState(documentId),
-  );
-  const doc = createCollaborativeDocument({
+  expect(emptyDocument(documentId)).toEqual(emptyDocument(documentId));
+  const doc = openReplica({
     definition: journlDocument,
-    update: emptyDocumentState(documentId),
+    update: decodeBytes(emptyDocument(documentId).state),
   });
   expect(doc.blocks()).toEqual([
     expect.objectContaining({

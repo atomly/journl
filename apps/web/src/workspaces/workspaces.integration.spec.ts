@@ -1,4 +1,5 @@
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import * as schema from "@acme/db/schema";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -83,14 +84,13 @@ test("initialization converges, order belongs to the account and the last worksp
 });
 test("one journal date per workspace, and no cross-account access by forged header", async () => {
   const work = await createWork();
-  const date = { date: "2026-12-19", protocol: documentProtocol };
-  const first = await personal.journal.open(date);
-  const second = await caller(work.id).journal.open(date);
+  const first = await openDay(personal);
+  const second = await openDay(caller(work.id));
   expect(first.documentId).not.toBe(second.documentId);
-  expect((await personal.journal.open(date)).documentId).toBe(first.documentId);
-  await expect(caller(work.id, "pat").journal.open(date)).rejects.toMatchObject(
-    { code: "NOT_FOUND" },
-  );
+  expect((await openDay(personal)).documentId).toBe(first.documentId);
+  await expect(openDay(caller(work.id, "pat"))).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
 });
 test("move a folder tree, preserving document IDs, child order and links while discovery stays local", async () => {
   const work = await createWork();
@@ -229,18 +229,23 @@ test("a failed move rolls back both lists and the document's home", async () => 
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
 
-const day = { date: "2026-12-19", protocol: documentProtocol };
-/** Write a paragraph the way a browser tab with `opened` state would. */
+const day = { date: "2026-12-19" };
+async function openDay(from: typeof personal) {
+  const { document } = await from.journal.getByDate(day);
+  if (!document) throw new Error("Missing document");
+  return document;
+}
+/** Write a paragraph the way a browser tab that shows `opened` would. */
 async function write(
   from: typeof personal,
-  opened: { documentId: string; revision: number; state: string | null },
+  opened: DocumentSnapshot,
   content: string,
 ) {
-  if (opened.state === null) throw new Error("Missing saved state");
-  const tab = createCollaborativeDocument({
+  const tab = openReplica({
     definition: journlDocument,
     update: Buffer.from(opened.state, "base64"),
   });
+  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
   const update = tab.edit([
     {
       afterId: null,
@@ -251,36 +256,39 @@ async function write(
   ]);
   tab.destroy();
   if (!update) throw new Error("Missing local edit");
-  await from.document.commit({
+  const { saved } = await from.document.commit({
+    account: "sam",
     base: opened.revision,
     documentId: opened.documentId,
     id: crypto.randomUUID(),
     protocol: documentProtocol,
+    stateVector,
     update: Buffer.from(update).toString("base64"),
   });
+  expect(saved).toBe(true);
 }
 
 test("move a journal entry to the same empty day in another workspace", async () => {
   const work = await createWork();
   const other = caller(work.id);
-  const opened = await personal.journal.open(day);
+  const opened = await openDay(personal);
   await write(personal, opened, "Quarterly review");
   // Looking at the empty day there must not get in the way.
-  const blank = await other.journal.open(day);
+  const blank = await openDay(other);
   await personal.journal.move({
     date: day.date,
     documentId: opened.documentId,
     workspaceId: work.id,
   });
-  expect(await personal.journal.getByDate(day)).toEqual({ date: day.date });
+  expect(await personal.journal.getByDate(day)).not.toHaveProperty(
+    "document_id",
+  );
   expect(await other.journal.getByDate(day)).toMatchObject({
     document_id: opened.documentId,
   });
   expect(await personal.journal.getWorkspacesByDate(day)).toEqual([work.id]);
-  expect((await other.journal.open(day)).documentId).toBe(opened.documentId);
-  expect((await personal.journal.open(day)).documentId).not.toBe(
-    opened.documentId,
-  );
+  expect((await openDay(other)).documentId).toBe(opened.documentId);
+  expect((await openDay(personal)).documentId).not.toBe(opened.documentId);
   expect(
     await db.query.Document.findFirst({ where: { id: blank.documentId } }),
   ).toBeUndefined();
@@ -292,16 +300,18 @@ test("move a journal entry to the same empty day in another workspace", async ()
   );
   // A tab that still shows the entry in its old place can finish saving.
   await write(personal, opened, "Late edit");
-  expect(JSON.stringify(await other.journal.getByDate(day))).toContain(
-    "Late edit",
-  );
+  expect(
+    JSON.stringify(
+      await other.journal.getBetween({ from: day.date, to: day.date }),
+    ),
+  ).toContain("Late edit");
 });
 
 test("moving a journal entry never replaces or merges writing", async () => {
   const work = await createWork();
   const other = caller(work.id);
-  const mine = await personal.journal.open(day);
-  const theirs = await other.journal.open(day);
+  const mine = await openDay(personal);
+  const theirs = await openDay(other);
   await write(personal, mine, "Personal");
   await write(other, theirs, "Work");
   const move = {
@@ -317,10 +327,11 @@ test("moving a journal entry never replaces or merges writing", async () => {
     personal.journal.move({ ...move, workspaceId: "pat" }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
-    caller("pat", "pat").document.sync({
+    caller("pat", "pat").document.read({
+      account: "pat",
       documentId: mine.documentId,
       protocol: documentProtocol,
-      revision: -1,
+      stateVector: "AA==",
     }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(await personal.journal.getByDate(day)).toMatchObject({

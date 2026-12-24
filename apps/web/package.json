@@ -124,7 +124,6 @@
     "@vitest/browser-playwright": "catalog:",
     "dotenv-cli": "catalog:",
     "drizzle-kit": "catalog:",
-    "fake-indexeddb": "^6.2.9",
     "jiti": "~2.7.0",
     "jsdom": "catalog:",
     "playwright": "catalog:",

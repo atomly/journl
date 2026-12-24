@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { connectDocument } from "../testing/connected-documents";
 import { type DocumentOperation, testDocument } from "../testing/contract";
@@ -145,6 +147,26 @@ describe("saving", () => {
     mine.sync();
     await settle();
     expect(texts(mine)).toEqual(["a", "Newer", "c"]);
+  });
+
+  test("a dropped connection asks once if the note is still there", async () => {
+    const { connect, snapshot } = setUp();
+    const { drop, network, reconnect, transport } = connect();
+    const storage = createDevice().openTab();
+    open(snapshot, transport, storage).sync();
+    await settle();
+    expect(network.reads).toBe(0);
+    drop();
+    await settle();
+    expect(network.reads).toBe(1);
+    expect(saveStateOf(storage).error).toBeUndefined();
+
+    await reconnect();
+    network.refuse = "missing";
+    drop();
+    await settle();
+    expect(network.reads).toBe(2);
+    expect(saveStateOf(storage).error).toMatchObject({ kind: "missing" });
   });
 
   test("edits made before a view closes are still sent", async () => {
@@ -362,6 +384,29 @@ describe("views of one document", () => {
       "c",
     ]);
   });
+});
+
+test("a note that was closed a moment ago opens as it was, not as an older page had it", async () => {
+  vi.useRealTimers();
+  setFlagsFromString("--expose_gc");
+  const collectGarbage: () => void = runInNewContext("gc");
+  const { connect, snapshot } = setUp();
+  const storage = createDevice().openTab();
+  const { transport } = connect();
+  await (async () => {
+    const note = open(snapshot, transport, storage);
+    note.edit([say("a", "Newer")]);
+    await note.flush();
+  })();
+  // What nobody holds on to is gone after this.
+  await new Promise((resolve) => setTimeout(resolve));
+  collectGarbage();
+
+  expect(texts(open(snapshot, transport, storage))).toEqual([
+    "Newer",
+    "b",
+    "c",
+  ]);
 });
 
 describe("edits kept on the device", () => {

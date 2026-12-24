@@ -13,10 +13,7 @@ import {
 } from "react";
 import { authClient } from "~/auth/client";
 import { AuthProvider } from "~/components/auth/auth-provider";
-import {
-  askBeforeDroppingKeptEdits,
-  useUnsavedWrites,
-} from "~/components/editor/editor-writes";
+import { useSignOut } from "~/components/editor/editor-writes";
 import { themePlugin } from "~/lib/auth/theme-plugin";
 import { createQueryClient } from "~/trpc/query-client";
 
@@ -44,17 +41,17 @@ const SIGN_OUT_PATH = "/auth/sign-out";
 const plugins = [themePlugin()];
 
 function AuthLink(props: ComponentProps<typeof NextLink>) {
-  const hasUnsavedWrites = useUnsavedWrites();
+  const signOut = useSignOut();
+  const router = useRouter();
   return (
     <NextLink
       {...props}
       onNavigate={(event) => {
-        if (props.href !== SIGN_OUT_PATH || !hasUnsavedWrites()) return;
-        // Signing out would drop these edits, even those kept on this
-        // device. Loading the page makes the browser ask first.
+        if (props.href !== SIGN_OUT_PATH) return;
         event.preventDefault();
-        askBeforeDroppingKeptEdits();
-        window.location.assign(SIGN_OUT_PATH);
+        void signOut(SIGN_OUT_PATH, {
+          open: () => router.push(SIGN_OUT_PATH),
+        });
       }}
     />
   );
@@ -69,7 +66,7 @@ export function BetterAuthProvider({
   const pathname = usePathname();
   const router = useRouter();
   const [queryClient] = useState(getQueryClient);
-  const hasUnsavedWrites = useUnsavedWrites();
+  const signOut = useSignOut();
 
   // Avatars are embedded in user.image; replacements leave no stored file.
   return (
@@ -94,20 +91,15 @@ export function BetterAuthProvider({
           navigate={({ to, replace }) => {
             // The destination can come from the address, so keep it on this site.
             const path = getSafeRedirectTo(to, window.location.origin);
-            // Load sign-in in full, to drop the private caches. Signing out
-            // drops them itself, but with unsaved edits it loads in full too,
-            // so that the browser asks first, as in `AuthLink`.
-            const loadsInFull =
-              path === SIGN_OUT_PATH
-                ? hasUnsavedWrites()
-                : path.startsWith("/auth/sign-");
-            if (loadsInFull && path === SIGN_OUT_PATH)
-              askBeforeDroppingKeptEdits();
-            if (loadsInFull)
+            const open = () =>
+              replace ? router.replace(path) : router.push(path);
+            if (path === SIGN_OUT_PATH) void signOut(path, { open });
+            // Load sign-in in full, to drop the private caches.
+            else if (path.startsWith("/auth/sign-"))
               replace
                 ? window.location.replace(path)
                 : window.location.assign(path);
-            else replace ? router.replace(path) : router.push(path);
+            else open();
           }}
           redirectTo="/journal"
           socialProviders={["google", "github"]}

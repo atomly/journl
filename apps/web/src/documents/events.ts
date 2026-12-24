@@ -12,8 +12,6 @@ export const zDocumentEvent = z.discriminatedUnion("type", [
   /** The writing changed. */
   z.object({
     documentId: z.uuid(),
-    /** Latest revision that older pending edits must be checked against. */
-    guardedRevision: z.number().int().nonnegative().optional(),
     revision: z.number().int().nonnegative(),
     type: z.literal("revision"),
     /** Yjs update from the previous revision. Absent when the browser must sync. */

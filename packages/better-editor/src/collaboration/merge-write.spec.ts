@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
-  createCollaborativeDocument,
   mergeCollaborationUpdates,
+  openReplica,
 } from "../engine/collaboration";
 import {
   type DocumentOperation,
@@ -41,7 +41,7 @@ const write = (id: string, content: string): DocumentOperation => ({
 });
 
 function createState(...blocks: Block[]) {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     blocks,
     definition: testDocument,
   });
@@ -52,7 +52,7 @@ function createState(...blocks: Block[]) {
 
 /** Edit a copy of `state`, as one writer who has not seen anyone else's edits. */
 function edit(state: Uint8Array, ...operations: DocumentOperation[]) {
-  const document = createCollaborativeDocument({
+  const document = openReplica({
     definition: testDocument,
     update: state,
   });
@@ -225,7 +225,7 @@ test("no pair of edits to nested blocks loses a block or typed text", async () =
 
   /** A few random edits on one copy, and the text that must survive. */
   function someone() {
-    const document = createCollaborativeDocument({
+    const document = openReplica({
       definition: testDocument,
       update: base,
     });

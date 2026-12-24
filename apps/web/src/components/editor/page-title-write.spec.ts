@@ -2,11 +2,13 @@ import { expect, test, vi } from "vitest";
 import { EditorWrites } from "./editor-writes";
 import { PageTitleWrite } from "./page-title-write";
 
+vi.mock("~/env", () => ({ env: {} }));
+
 const first = { title: "First", updated_at: "v1" };
 const second = { title: "Second", updated_at: "v2" };
 
 test("Back navigation uses the acknowledged title until a newer page arrives", async () => {
-  const writes = new EditorWrites();
+  const writes = new EditorWrites("ada");
   const title = new PageTitleWrite(
     first,
     async () => second,

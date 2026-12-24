@@ -148,6 +148,26 @@ export const test = base.extend<
 });
 export { expect };
 
+/** Answer every save the way the server does for edits it can never store. */
+export async function refuseSaves(page: Page) {
+  await page.route("**/api/trpc/*document.commit**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    const paths = pathname.slice("/api/trpc/".length).split(",");
+    return route.fulfill({
+      json: paths.map((path) => ({
+        error: {
+          json: {
+            code: -32600,
+            data: { code: "BAD_REQUEST", httpStatus: 400, path },
+            message: "The document could not be read or saved: refused.",
+          },
+        },
+      })),
+      status: 400,
+    });
+  });
+}
+
 /** The seeded "Browser folder" in the page tree, expanded or not. */
 export function browserFolder(page: Page) {
   return page.getByRole("button", {

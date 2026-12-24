@@ -55,7 +55,11 @@ export type DocumentReceipt = {
 
 /** Follows one document. */
 export type DocumentListener = {
-  /** The connection opened or dropped. Unsent edits are tried again at once. */
+  /**
+   * The connection opened or dropped. Unsent edits are tried again when it
+   * opens. After it drops, the document is read once, which shows whether it
+   * still exists.
+   */
   connected(connected: boolean): void;
   /**
    * Somebody saved. Also call this with the latest revision after each

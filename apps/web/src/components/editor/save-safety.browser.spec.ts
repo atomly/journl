@@ -505,7 +505,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
   const waiting = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  await page.route("**/api/trpc/*journal.open*", async (route) => {
+  await page.route("**/api/trpc/*document.read*", async (route) => {
     await waiting;
     await route.continue();
   });
@@ -537,23 +537,4 @@ test("returning to a journal row shows its cached text while merging offscreen e
   await expect(editor).toHaveText(remote);
   await expect(editor).toHaveAttribute("contenteditable", "true");
   expect(await headingOffset()).toBeCloseTo(pendingOffset, 0);
-});
-
-test("a transient Journal open failure retries after reload", async ({
-  page,
-}, info) => {
-  await page.goto(
-    `/journal/${2082 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`,
-  );
-  const editor = page.locator(".better-editor-tiptap").first();
-  const text = "Saved before the failed open";
-  await editor.fill(text);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
-  const open = "**/api/trpc/*journal.open*";
-  await page.route(open, (route) => route.abort(), { times: 1 });
-  const opening = page.waitForRequest(open);
-  await page.reload();
-  await opening;
-  await expect(editor).toBeEditable();
-  await expect(editor).toHaveText(text);
 });

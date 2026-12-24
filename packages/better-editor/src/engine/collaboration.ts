@@ -195,7 +195,7 @@ export function diffCollaborationSnapshots(
  * @param initial - Blocks for a new document, or the snapshot of an existing one.
  * @throws If the snapshot is damaged or incomplete.
  */
-export type CollaborativeDocument<D extends DocumentDefinition> = TypedReplica<
+export type Replica<D extends DocumentDefinition> = TypedReplica<
   BlockOf<D>,
   OperationOf<D>
 > & { definition: D };
@@ -210,10 +210,10 @@ type TypedReplica<Block, Operation> = Omit<
 type Initial<Block> =
   | { blocks: readonly Block[] }
   | { update: CollaborationUpdate };
-export function createCollaborativeDocument<const D extends DocumentDefinition>(
+export function openReplica<const D extends DocumentDefinition>(
   initial: { definition: D } & Initial<BlockOf<NoInfer<D>>>,
-): CollaborativeDocument<D>;
-export function createCollaborativeDocument(
+): Replica<D>;
+export function openReplica(
   initial: Initial<unknown> & { definition: DocumentDefinition },
 ): unknown {
   return createLiveReplica(initial);
@@ -782,7 +782,7 @@ export function createReplica(
       );
       if (operations.length) edit(operations);
     },
-    /** The complete document. Pass it to `createCollaborativeDocument` to copy it. */
+    /** The complete document. Pass it to `openReplica` to copy it. */
     snapshot: () => Y.encodeStateAsUpdate(doc),
     /** Compact summary of the edits this copy has. See `updateSince`. */
     stateVector: () => Y.encodeStateVector(doc),

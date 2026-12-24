@@ -8,15 +8,12 @@ import {
   inArray,
   lt,
   lte,
-  type SQL,
   sql,
 } from "@acme/db";
 import {
   Document,
-  DocumentCollaboration,
   DocumentEmbedding,
   JournalEntry,
-  JournalReservation,
   Page,
   TreeNode,
   zJournalEntryDate,
@@ -27,66 +24,15 @@ import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
 import { models } from "~/ai/models";
-import { canEditDocument } from "~/documents/access";
-import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
 import { moveJournalEntry } from "~/workspaces/move";
-import { requireWorkspace, workspaceOwner } from "~/workspaces/server";
+import { requireWorkspace } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
-import { editProcedure } from "../shared/edit-procedure";
-import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
-import { readJournalContent } from "./journal-content";
+import { protectedProcedure, usageGuard } from "../trpc";
+import { type JournalRow, readEntries, reserveDates } from "./journal-content";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
-
-type JournalContentEntries = (
-  | { date: string; document_id?: string }
-  | Awaited<ReturnType<typeof readJournalContent>>
-)[];
-
-type WorkspaceContext = Pick<TRPCContext, "db"> & {
-  session: { user: { id: string } };
-  workspaceId: string;
-};
-
-/** Read only the shared state. Block rows are needed once, on the first open. */
-function feedRows(ctx: WorkspaceContext, dates: SQL | undefined) {
-  return ctx.db
-    .select({
-      date: JournalEntry.date,
-      document_id: JournalEntry.document_id,
-      initial: {
-        documentId: DocumentCollaboration.document_id,
-        guardedRevision: DocumentCollaboration.structure_revision,
-        revision: DocumentCollaboration.revision,
-        state: DocumentCollaboration.state,
-      },
-    })
-    .from(JournalEntry)
-    .innerJoin(Document, eq(Document.id, JournalEntry.document_id))
-    .leftJoin(
-      DocumentCollaboration,
-      eq(DocumentCollaboration.document_id, Document.id),
-    )
-    .where(
-      and(
-        eq(JournalEntry.workspace_id, ctx.workspaceId),
-        canEditDocument(ctx.session.user.id),
-        dates,
-      ),
-    )
-    .orderBy(desc(JournalEntry.date));
-}
-
-function loadEntries(
-  ctx: TRPCContext,
-  rows: Awaited<ReturnType<typeof feedRows>>,
-) {
-  return Promise.all(
-    rows.map((row) => readJournalContent(row, (id) => openDocument(ctx, id))),
-  );
-}
 
 function formatDateKey(date: Date) {
   const year = date.getFullYear();
@@ -95,8 +41,9 @@ function formatDateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+const HOUR_MS = 60 * 60 * 1000;
 /** The furthest ahead of UTC that a time zone can be. */
-const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000;
+const MAX_UTC_OFFSET_MS = 14 * HOUR_MS;
 
 /**
  * The newest date that is already today for someone. The server does not know
@@ -107,52 +54,13 @@ function getLatestTodayKey() {
   return new Date(Date.now() + MAX_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/**
- * Find or create the document that an empty date will use.
- *
- * @param proposed - The ID a browser already shows for the date. It is used if
- *   the date has no reservation and no document has that ID yet.
- */
-async function reserveDocument(
-  tx: TRPCContext["db"],
-  owner: string,
-  date: string,
-  proposed?: string,
-) {
-  const [reserved] = await tx
-    .select({ documentId: JournalReservation.document_id })
-    .from(JournalReservation)
-    .where(
-      and(
-        eq(JournalReservation.workspace_id, owner),
-        eq(JournalReservation.date, date),
-      ),
-    );
-  if (reserved) return reserved.documentId;
-  const home = { user_id: workspaceOwner(owner), workspace_id: owner };
-  const [taken] = proposed
-    ? await tx
-        .insert(Document)
-        .values({ ...home, id: proposed })
-        .onConflictDoNothing()
-        .returning({ id: Document.id })
-    : [];
-  // An ID in use, by anyone, is never reused. The browser carries its edits over.
-  const [document] = taken
-    ? [taken]
-    : await tx.insert(Document).values(home).returning({ id: Document.id });
-  if (!document)
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Failed to create document",
-    });
-  await tx.insert(JournalReservation).values({
-    date,
-    document_id: document.id,
-    user_id: workspaceOwner(owner),
-    workspace_id: owner,
-  });
-  return document.id;
+/** Days that can be today for someone within a week, or for a tab left open. */
+function getUpcomingKeys() {
+  // The time zone furthest behind UTC.
+  const earliest = Date.now() - 12 * HOUR_MS;
+  return Array.from({ length: 10 }, (_, day) =>
+    new Date(earliest + day * 24 * HOUR_MS).toISOString().slice(0, 10),
+  );
 }
 
 export const journalRouter = {
@@ -316,44 +224,18 @@ export const journalRouter = {
         blocks: documentBlocks(block_nodes, block_edges),
       }));
     }),
+  /** One date, with or without writing. */
   getByDate: protectedProcedure
-    .input(
-      z.object({
-        date: zJournalEntryDate,
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      try {
-        const result = await ctx.db.query.JournalEntry.findFirst({
-          where: { date: input.date, workspace_id: ctx.workspaceId },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
-
-        if (!result) {
-          return {
-            date: input.date,
-          };
-        }
-
-        const { block_nodes, block_edges, ...entry } = result;
-
-        return {
-          ...entry,
-          blocks: documentBlocks(block_nodes, block_edges),
-        };
-      } catch (error) {
-        if (error instanceof TRPCError) {
-          throw error;
-        }
-        console.error("Database error in journal.getByDate:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch journal entry",
-        });
-      }
+    .input(z.object({ date: zJournalEntryDate }))
+    .query(async ({ ctx, input: { date } }): Promise<JournalRow> => {
+      const read = () => readEntries(ctx, eq(JournalEntry.date, date));
+      const [entry] = await read();
+      if (entry) return entry;
+      const [empty] = await reserveDates(ctx, [date]);
+      if (empty) return empty;
+      // Someone started writing in between.
+      const [created] = await read();
+      return created ?? { date };
     }),
   getEntries: protectedProcedure
     .input(
@@ -373,28 +255,23 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const results = await feedRows(
-          ctx,
-          input.cursor
-            ? lt(JournalEntry.date, input.cursor)
-            : lte(JournalEntry.date, getLatestTodayKey()),
-        ).limit(input.limit + 1);
+        const [results, upcoming] = await Promise.all([
+          readEntries(
+            ctx,
+            input.cursor
+              ? lt(JournalEntry.date, input.cursor)
+              : lte(JournalEntry.date, getLatestTodayKey()),
+            input.limit + 1,
+          ),
+          input.cursor ? [] : reserveDates(ctx, getUpcomingKeys()),
+        ]);
 
         const hasMore = results.length > input.limit;
-        const pageResults = hasMore ? results.slice(0, input.limit) : results;
-
-        const timeline: JournalContentEntries = await loadEntries(
-          ctx,
-          pageResults,
-        );
-
-        const nextPage = hasMore
-          ? (pageResults[pageResults.length - 1]?.date ?? null)
-          : null;
-
+        const timeline = results.slice(0, input.limit);
         return {
-          nextPage,
+          nextPage: hasMore ? (timeline.at(-1)?.date ?? null) : null,
           timeline,
+          upcoming,
         };
       } catch (error) {
         console.error("Database error in journal.getEntries:", error);
@@ -499,41 +376,32 @@ export const journalRouter = {
         const fromKey = formatDateKey(from);
         const toKey = formatDateKey(to);
 
-        const results = await feedRows(
+        // Newest first, one row for every day.
+        const dates: string[] = [];
+        for (
+          const day = new Date(from);
+          day >= to;
+          day.setDate(day.getDate() - 1)
+        )
+          dates.push(formatDateKey(day));
+
+        const entries = await readEntries(
           ctx,
           and(gte(JournalEntry.date, toKey), lte(JournalEntry.date, fromKey)),
         );
-        const entries = await loadEntries(ctx, results);
-        const entriesByDate = new Map(
-          entries.map((entry) => [entry.date, entry]),
+        const written = new Set(entries.map((entry) => entry.date));
+        const empty = await reserveDates(ctx, [
+          ...new Set([
+            ...dates.filter((date) => !written.has(date)),
+            ...(input.cursor ? [] : getUpcomingKeys()),
+          ]),
+        ]);
+        const rows = new Map(
+          [...empty, ...entries].map((row) => [row.date, row]),
         );
-
-        // Generate all dates in the range and fill missing days with placeholders
-        // Start from the newest date and work backwards for descending order
-        const timeline: JournalContentEntries = [];
-        const currentDate = new Date(from);
-        const endDate = new Date(to);
-
-        while (currentDate >= endDate) {
-          const dateKey = formatDateKey(currentDate);
-
-          if (!dateKey) continue;
-
-          const entry = entriesByDate.get(dateKey);
-
-          if (entry) {
-            // Use actual entry
-            timeline.push(entry);
-          } else {
-            // Create placeholder entry
-            timeline.push({
-              date: dateKey,
-            });
-          }
-
-          // Move to previous day
-          currentDate.setDate(currentDate.getDate() - 1);
-        }
+        const timeline = dates.map(
+          (date): JournalRow => rows.get(date) ?? { date },
+        );
 
         // Calculate next page cursor: continue from where this page ends
         // If current page is July 8th to July 2nd, next page should start July 1st
@@ -543,6 +411,7 @@ export const journalRouter = {
         return {
           nextPage: nextPageDate.getTime(),
           timeline,
+          upcoming: input.cursor ? [] : empty,
         };
       } catch (error) {
         console.error("Database error in journal.getTimeline:", error);
@@ -589,82 +458,5 @@ export const journalRouter = {
         dispatchExploreRefresh(ctx.workspaceId),
         dispatchExploreRefresh(destination),
       ]);
-    }),
-  /**
-   * Open a date for editing and return its document with the saved state.
-   *
-   * An empty date gets a reserved document, so several tabs can edit it
-   * together. It is listed as an entry only after the first write.
-   */
-  open: editProcedure
-    .input(
-      z.object({
-        date: z.iso.date(),
-        known: z
-          .object({
-            documentId: z.uuid(),
-            revision: z.number().int().nonnegative(),
-          })
-          .optional(),
-        /** A new document ID the browser already shows, for an empty date. */
-        propose: z.uuid().optional(),
-      }),
-    )
-    .mutation(async ({ ctx, input: { date, known, propose } }) => {
-      const owner = ctx.workspaceId;
-      // A feed or cached snapshot can be stale, including after conversion to a page.
-      // Resolve the date under the current owner before trusting the client's cursor.
-      const [entry] = await ctx.db
-        .select({
-          documentId: JournalEntry.document_id,
-          guardedRevision: DocumentCollaboration.structure_revision,
-          revision: DocumentCollaboration.revision,
-        })
-        .from(JournalEntry)
-        .innerJoin(Document, eq(Document.id, JournalEntry.document_id))
-        .leftJoin(
-          DocumentCollaboration,
-          eq(DocumentCollaboration.document_id, Document.id),
-        )
-        .where(
-          and(
-            eq(JournalEntry.date, date),
-            eq(JournalEntry.workspace_id, owner),
-            canEditDocument(ctx.session.user.id),
-          ),
-        );
-      if (entry) {
-        if (
-          known?.documentId === entry.documentId &&
-          known.revision === entry.revision &&
-          entry.guardedRevision !== null
-        )
-          return {
-            documentId: entry.documentId,
-            guardedRevision: entry.guardedRevision,
-            persisted: true,
-            revision: known.revision,
-            state: null,
-          };
-        return {
-          ...(await openDocument(ctx, entry.documentId)),
-          persisted: true,
-        };
-      }
-      return ctx.db.transaction(async (tx) => {
-        // First writes take the same lock, so the date cannot gain an entry here.
-        await lockExploreOwner(tx, owner);
-        const created = await tx.query.JournalEntry.findFirst({
-          columns: { document_id: true },
-          where: { date, workspace_id: owner },
-        });
-        const documentId =
-          created?.document_id ??
-          (await reserveDocument(tx, owner, date, propose));
-        return {
-          ...(await openDocument({ ...ctx, db: tx }, documentId)),
-          persisted: Boolean(created),
-        };
-      });
     }),
 } satisfies TRPCRouterRecord;

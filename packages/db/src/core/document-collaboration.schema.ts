@@ -1,4 +1,4 @@
-import { index, primaryKey, snakeCase } from "drizzle-orm/pg-core";
+import { primaryKey, snakeCase } from "drizzle-orm/pg-core";
 import { Document } from "./document.schema.ts";
 
 /**
@@ -42,15 +42,6 @@ export const DocumentCommit = snakeCase.table.withRLS(
         onDelete: "cascade",
       }),
     id: t.uuid().notNull(),
-    /**
-     * Shared state before this commit. Kept for recent commits only, to merge
-     * late structural edits of a browser that cannot send the state itself.
-     */
-    previous_state: t.text(),
-    revision: t.integer().notNull(),
   }),
-  (t) => [
-    primaryKey({ columns: [t.document_id, t.id] }),
-    index().on(t.document_id, t.revision),
-  ],
+  (t) => [primaryKey({ columns: [t.document_id, t.id] })],
 );

@@ -11,6 +11,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 
 import { protectedProcedure } from "../trpc";
 
@@ -30,16 +31,19 @@ export const referenceNeighborsProcedures = {
         direction: z.enum(["incoming", "outgoing", "both"]).default("both"),
         documentId: z.uuid(),
         limit: z.number().min(1).max(20).default(10),
+        readFrom: zReadFrom,
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaces = await readableWorkspaces(ctx, input.readFrom);
+      const workspaceIds = workspaces.map(({ id }) => id);
       const [seed] = await ctx.db
         .select({ id: Document.id })
         .from(Document)
         .where(
           and(
             eq(Document.id, input.documentId),
-            eq(Document.workspace_id, ctx.workspaceId),
+            inArray(Document.workspace_id, workspaceIds),
           ),
         )
         .limit(1);
@@ -71,7 +75,7 @@ export const referenceNeighborsProcedures = {
               .from(DocumentReference)
               .where(
                 and(
-                  eq(DocumentReference.workspace_id, ctx.workspaceId),
+                  inArray(DocumentReference.workspace_id, workspaceIds),
                   eq(DocumentReference.source_document_id, input.documentId),
                   input.blockId
                     ? eq(DocumentReference.source_block_id, input.blockId)
@@ -86,7 +90,7 @@ export const referenceNeighborsProcedures = {
               .from(DocumentReference)
               .where(
                 and(
-                  eq(DocumentReference.workspace_id, ctx.workspaceId),
+                  inArray(DocumentReference.workspace_id, workspaceIds),
                   eq(DocumentReference.target_document_id, input.documentId),
                   input.blockId
                     ? eq(DocumentReference.target_block_id, input.blockId)
@@ -168,11 +172,12 @@ export const referenceNeighborsProcedures = {
                 documentId: Page.document_id,
                 id: Page.id,
                 title: Page.title,
+                workspaceId: Page.workspace_id,
               })
               .from(Page)
               .where(
                 and(
-                  eq(Page.workspace_id, ctx.workspaceId),
+                  inArray(Page.workspace_id, workspaceIds),
                   inArray(Page.document_id, sourceDocumentIds),
                 ),
               )
@@ -182,12 +187,12 @@ export const referenceNeighborsProcedures = {
               .select({
                 date: JournalEntry.date,
                 documentId: JournalEntry.document_id,
-                id: JournalEntry.id,
+                workspaceId: JournalEntry.workspace_id,
               })
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.workspace_id, ctx.workspaceId),
+                  inArray(JournalEntry.workspace_id, workspaceIds),
                   inArray(JournalEntry.document_id, sourceDocumentIds),
                 ),
               )
@@ -198,7 +203,7 @@ export const referenceNeighborsProcedures = {
               .from(BlockNode)
               .where(
                 and(
-                  eq(BlockNode.workspace_id, ctx.workspaceId),
+                  inArray(BlockNode.workspace_id, workspaceIds),
                   inArray(BlockNode.document_id, sourceDocumentIds),
                 ),
               )
@@ -210,13 +215,13 @@ export const referenceNeighborsProcedures = {
       >();
       for (const page of sourcePages)
         sourceMeta.set(page.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${page.workspaceId}/pages/${page.id}`,
           kind: "page",
           title: page.title,
         });
       for (const entry of sourceEntries)
         sourceMeta.set(entry.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${entry.workspaceId}/journal/${entry.date}`,
           kind: "journal",
           title: entry.date,
         });
@@ -226,7 +231,12 @@ export const referenceNeighborsProcedures = {
           const preview =
             group.target.kind === "external"
               ? await externalPreview(group.target.url, ctx.workspaceId)
-              : await resolveInternal(ctx.db, ctx.workspaceId, group.target);
+              : await resolveInternal(
+                  ctx.db,
+                  ctx.workspaceId,
+                  group.target,
+                  workspaces,
+                );
           const occurrences = group.occurrences
             .slice(0, 3)
             .flatMap((occurrence) => {
@@ -276,10 +286,12 @@ export const referenceNeighborsProcedures = {
                 JSON.stringify({ key: last, scope: cursorScope }),
               ).toString("base64url")
             : null,
-        seed: await resolveInternal(ctx.db, ctx.workspaceId, {
-          documentId: input.documentId,
-          kind: "document",
-        }),
+        seed: await resolveInternal(
+          ctx.db,
+          ctx.workspaceId,
+          { documentId: input.documentId, kind: "document" },
+          workspaces,
+        ),
         truncated,
       };
     }),

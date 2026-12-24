@@ -12,12 +12,13 @@ Use when the user asks to:
 
 Returns multiple relevant results from different pages that should be analyzed and synthesized.`,
   execute: async ({ limit, query, threshold }, context) => {
-    const api = await workspaceReader(context?.requestContext);
-    if (!api) return [];
-    const result = await api.pages.getRelevantPages({
-      limit: limit,
-      query: query,
-      threshold: threshold,
+    const reader = await workspaceReader(context?.requestContext);
+    if (!reader) return [];
+    const result = await reader.api.pages.getRelevantPages({
+      limit,
+      query,
+      readFrom: reader.readFrom,
+      threshold,
     });
 
     return result.map((result) => ({

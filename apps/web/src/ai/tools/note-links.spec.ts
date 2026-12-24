@@ -7,11 +7,14 @@ const queries = vi.hoisted(() => ({
 }));
 vi.mock("./workspace-reader", () => ({
   workspaceReader: async () => ({
-    journal: {
-      getBetween: queries.journalBetween,
-      getRelevantEntries: queries.journalRelevant,
+    api: {
+      journal: {
+        getBetween: queries.journalBetween,
+        getRelevantEntries: queries.journalRelevant,
+      },
+      pages: { getRelevantPages: queries.pageRelevant },
     },
-    pages: { getRelevantPages: queries.pageRelevant },
+    readFrom: ["work", "personal"],
   }),
 }));
 

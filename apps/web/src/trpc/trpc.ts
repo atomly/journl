@@ -32,8 +32,6 @@ import { requireWorkspace } from "~/workspaces/server";
 export type TRPCContext = {
   /** The workspace that the request is about. See `protectedProcedure`. */
   workspaceId?: string;
-  /** What Ask Journl may read. It still writes only in `workspaceId`. */
-  readWorkspaceIds?: string[];
   authApi: Auth["api"];
   db: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
   session: Awaited<ReturnType<Auth["api"]["getSession"]>>;

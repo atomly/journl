@@ -4,6 +4,7 @@ import {
   type CollaborativeDocument as Replica,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
+import { AdapterReadError } from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import {
@@ -152,6 +153,11 @@ export function onDiscard(document: object, listener: () => void) {
   return () => void discarded.delete(listener);
 }
 
+/** Show a newer saved copy, for example from a page query that ran again. */
+export function offerSnapshot(document: object, snapshot: DocumentSnapshot) {
+  find(document).offer(snapshot);
+}
+
 function find(document: object) {
   const live = liveBehind.get(document);
   if (!live) throw new TypeError("Not a collaborative document");
@@ -276,12 +282,14 @@ function openLive({
   transport,
 }: Options) {
   const { documentId } = initial;
-  const shared = storage && share(storage);
   /** What the editor shows: the saved copy with every unsent edit. */
-  const doc = createLiveReplica({
-    definition,
-    update: decodeBytes(initial.state),
-  });
+  let doc: ReturnType<typeof createLiveReplica>;
+  try {
+    doc = createLiveReplica({ definition, update: decodeBytes(initial.state) });
+  } catch (cause) {
+    throw AdapterReadError.from(initial, cause);
+  }
+  const shared = storage && share(storage);
   /**
    * The latest saved copy that this tab knows. It only changes together with
    * `queue`, and never while an edit made on it may have been sent.

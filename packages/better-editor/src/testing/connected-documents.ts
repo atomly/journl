@@ -1,30 +1,21 @@
 import { createDocumentServer } from "../collaboration/document-server";
+import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import {
   DocumentError,
   type DocumentListener,
-  type DocumentSnapshot,
   type DocumentTransport,
-  encodeBytes,
 } from "../collaboration/document-transport";
-import { seedCollaborationState } from "../engine/collaboration";
 import { parseBlock, testDocument } from "./contract";
 import { createMemoryAdapter } from "./memory-adapter";
 
 /** One saved document, and browsers with a connection that can fail. */
 export function connectDocument(...ids: string[]) {
   const documentId = "note";
-  const snapshot: DocumentSnapshot = {
+  const snapshot = createDocumentSnapshot({
+    blocks: ids.map((id) => parseBlock({ content: id, id, type: "paragraph" })),
+    definition: testDocument,
     documentId,
-    revision: 0,
-    state: encodeBytes(
-      seedCollaborationState({
-        blocks: ids.map((id) =>
-          parseBlock({ content: id, id, type: "paragraph" }),
-        ),
-        definition: testDocument,
-      }),
-    ),
-  };
+  });
   const { adapter, changes } =
     createMemoryAdapter<typeof testDocument>(snapshot);
   const server = createDocumentServer({ adapter, definition: testDocument });

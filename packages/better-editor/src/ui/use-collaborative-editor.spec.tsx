@@ -4,7 +4,8 @@ import { EditorView } from "@tiptap/pm/view";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test, vi } from "vitest";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import { createCollaborativeDocument } from "../collaboration/collaborative-document";
+import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import { handbook } from "../testing/handbook";
 import {
   type UseCollaborativeEditorOptions,
@@ -13,7 +14,23 @@ import {
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-test("only the session supplies collaborative content and commits", () => {
+const never = () => new Promise<never>(() => {});
+type Blocks = Parameters<
+  typeof createDocumentSnapshot<typeof handbook>
+>[0]["blocks"];
+/** A document that nobody saves. */
+const open = (documentId: string, blocks: Blocks) =>
+  createCollaborativeDocument({
+    definition: handbook,
+    snapshot: createDocumentSnapshot({
+      blocks,
+      definition: handbook,
+      documentId,
+    }),
+    transport: { commit: never, read: never },
+  });
+
+test("only the document supplies collaborative content and commits", () => {
   type Options = UseCollaborativeEditorOptions<typeof handbook>;
   expectTypeOf<
     Extract<keyof Options, "initialBlocks" | "definition" | "onCommit">
@@ -24,14 +41,12 @@ test("only the session supplies collaborative content and commits", () => {
 });
 
 test("switching documents only replaces the view and never sends edits to the old document", async () => {
-  const first = createCollaborativeDocument({
-    blocks: [{ content: "draft", id: "p", type: "paragraph" }],
-    definition: handbook,
-  });
-  const second = createCollaborativeDocument({
-    blocks: [{ content: "other", id: "q", type: "paragraph" }],
-    definition: handbook,
-  });
+  const first = open("first", [
+    { content: "draft", id: "p", type: "paragraph" },
+  ]);
+  const second = open("second", [
+    { content: "other", id: "q", type: "paragraph" },
+  ]);
   const root = createRoot(document.createElement("div"));
   let mounted: Editor | undefined;
   function View({ doc, editable }: { doc: typeof first; editable: boolean }) {
@@ -65,27 +80,21 @@ test("switching documents only replaces the view and never sends edits to the ol
       { content: [{ text: "Bother" }], id: "q" },
     ]);
   } finally {
-    first.destroy();
-    second.destroy();
+    vi.restoreAllMocks();
   }
 });
 
 test("a focused view hands its caret to the view of the next document", async () => {
-  const first = createCollaborativeDocument({
-    blocks: [{ content: "typed here", id: "shared", type: "paragraph" }],
-    definition: handbook,
-  });
-  const same = createCollaborativeDocument({
-    blocks: [
-      { content: "before", id: "other", type: "paragraph" },
-      { content: "typed here", id: "shared", type: "paragraph" },
-    ],
-    definition: handbook,
-  });
-  const elsewhere = createCollaborativeDocument({
-    blocks: [{ content: "no such block", id: "new", type: "paragraph" }],
-    definition: handbook,
-  });
+  const first = open("first", [
+    { content: "typed here", id: "shared", type: "paragraph" },
+  ]);
+  const same = open("same", [
+    { content: "before", id: "other", type: "paragraph" },
+    { content: "typed here", id: "shared", type: "paragraph" },
+  ]);
+  const elsewhere = open("elsewhere", [
+    { content: "no such block", id: "new", type: "paragraph" },
+  ]);
   const root = createRoot(document.createElement("div"));
   let mounted: Editor | undefined;
   function View({ doc }: { doc: typeof first }) {
@@ -130,8 +139,5 @@ test("a focused view hands its caret to the view of the next document", async ()
   } finally {
     vi.restoreAllMocks();
     await act(async () => root.unmount());
-    first.destroy();
-    same.destroy();
-    elsewhere.destroy();
   }
 });

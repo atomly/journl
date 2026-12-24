@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./fixtures": "./src/fixtures.ts",
-    "./definition": "./src/definition.ts"
+    "./definition": "./src/definition.ts",
+    "./empty-document": "./src/empty-document.ts"
   },
   "scripts": {
     "check": "biome check",

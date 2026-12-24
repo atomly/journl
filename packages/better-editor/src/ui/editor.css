@@ -450,7 +450,7 @@
   height: 22px;
 }
 .better-editor-block-drop-indicator {
-  position: fixed;
+  position: absolute;
   height: 2px;
   background: var(--ring);
   border-radius: 2px;

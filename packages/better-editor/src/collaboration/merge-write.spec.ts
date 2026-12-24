@@ -69,16 +69,16 @@ async function saveBoth(
   first: Uint8Array,
   second: Uint8Array,
 ) {
-  const saved = await mergeWrite({
-    ancestor: () => base,
+  const saved = mergeWrite({
+    ancestor: base,
     definition: testDocument,
     stale: false,
     state: base,
     structureChanged: false,
     update: first,
   });
-  const merged = await mergeWrite({
-    ancestor: () => base,
+  const merged = mergeWrite({
+    ancestor: base,
     definition: testDocument,
     stale: true,
     state: saved.state,
@@ -162,8 +162,8 @@ test("a writer moves a block it saved earlier, before seeing the text typed in i
   const typed = edit(added.state, write("new", "new and typed"));
   const moved = edit(added.state, move("new", null));
 
-  const { after } = await mergeWrite({
-    ancestor: () => base,
+  const { after } = mergeWrite({
+    ancestor: base,
     definition: testDocument,
     resumes: added.update,
     stale: true,

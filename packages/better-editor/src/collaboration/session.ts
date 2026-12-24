@@ -342,8 +342,8 @@ export function openCollaborationSession(
     const next = reopen(ancestor);
     try {
       next.applyUpdate(result.update);
-      const merged = await mergeWrite({
-        ancestor: () => ancestor,
+      const merged = mergeWrite({
+        ancestor,
         definition,
         resumes,
         stale: true,

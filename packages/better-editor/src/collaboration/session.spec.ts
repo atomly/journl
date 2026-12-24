@@ -453,8 +453,8 @@ test("steady typing in a block someone removed keeps saving past the server's re
         save(other.snapshot(), true);
         other.destroy();
       }
-      const merged = await mergeWrite({
-        ancestor: () => states.get(write.base),
+      const merged = mergeWrite({
+        ancestor: states.get(write.base),
         definition: testDocument,
         resumes: write.resumes,
         stale: write.base < revision,

@@ -53,10 +53,10 @@ function createServer(content: string[], { retained = 32 } = {}) {
     if (repeated !== undefined) return { revision: repeated };
     for (;;) {
       const start = revision;
-      let merged: Awaited<ReturnType<typeof mergeWrite<typeof testDocument>>>;
+      let merged: ReturnType<typeof mergeWrite<typeof testDocument>>;
       try {
-        merged = await mergeWrite({
-          ancestor: () => states.get(write.base),
+        merged = mergeWrite({
+          ancestor: states.get(write.base),
           definition: testDocument,
           resumes: write.resumes,
           stale: write.base < revision,

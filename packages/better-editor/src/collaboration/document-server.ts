@@ -126,7 +126,7 @@ export function createDocumentServer<const D extends DocumentDefinition>({
   adapter: DocumentAdapter<D>;
 }): DocumentServer<D> {
   /** @returns The change, or undefined if merging needs the base of the write. */
-  async function merge(
+  function merge(
     stored: StoredDocument,
     write: Omit<DocumentWrite, "stateVector">,
   ) {
@@ -140,10 +140,10 @@ export function createDocumentServer<const D extends DocumentDefinition>({
     if (base && !refuseDamaged(() => includes(state, base)))
       throw new DocumentError("refused");
     const stale = write.base < stored.revision;
-    let merged: Awaited<ReturnType<typeof mergeWrite<D>>>;
+    let merged: ReturnType<typeof mergeWrite<D>>;
     try {
-      merged = await mergeWrite<D>({
-        ancestor: () => base,
+      merged = mergeWrite<D>({
+        ancestor: base,
         definition,
         resumes,
         stale,
@@ -184,7 +184,7 @@ export function createDocumentServer<const D extends DocumentDefinition>({
       const stored = await transaction.load();
       if (await transaction.hasWrite(write.id))
         return { asSent: false, saved: true, stored };
-      const merged = await merge(stored, write);
+      const merged = merge(stored, write);
       if (!merged) return { asSent: false, saved: false, stored };
       await transaction.save(merged.change, write.id);
       // Throwing here undoes it.

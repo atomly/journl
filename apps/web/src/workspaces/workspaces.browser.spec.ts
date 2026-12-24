@@ -58,9 +58,13 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await other.goto(personal);
 
   await openNavigation(page, isMobile);
-  await page
-    .getByRole("button", { exact: true, name: "New workspace" })
-    .click();
+  // With one workspace the menu still offers more than editing it.
+  await page.getByRole("button", { name: "Personal workspace" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit workspace",
+    "New workspace",
+  ]);
+  await page.getByRole("menuitem", { name: "New workspace" }).click();
   const create = page.getByRole("dialog", { name: "New workspace" });
   await create.getByRole("textbox", { name: "Name" }).fill("Garden");
   await create.getByRole("button", { exact: true, name: "Sprout" }).click();
@@ -122,7 +126,16 @@ test("reorder, rename and permanently delete a workspace", async ({
   await openNavigation(page, isMobile);
   await expect.poll(() => tabNames(page)).toEqual(order);
 
-  await tab(page, "Research notes for a very long project").click();
+  // The menu on the name switches too, and shows which one is open.
+  await heading("Personal").click();
+  await expect(
+    page.getByRole("menuitemradio", { exact: true, name: "Personal" }),
+  ).toBeChecked();
+  await page
+    .getByRole("menuitemradio", {
+      name: "Research notes for a very long project",
+    })
+    .click();
   await heading("Research notes for a very long project").click();
   await page.getByRole("menuitem", { name: "Edit workspace" }).click();
   const edit = page.getByRole("dialog", { name: "Edit workspace" });

@@ -8,14 +8,7 @@ import { accountProcedure } from "../trpc";
  * workspace, see `canEditDocument`. A tab that is too old is told to reload.
  */
 export const editProcedure = accountProcedure
-  .input(
-    z.object({
-      protocol: z.preprocess(
-        (version: number) => version ?? 0,
-        z.number().int(),
-      ),
-    }),
-  )
+  .input(z.object({ protocol: z.number().int() }))
   .use(({ input, next }) => {
     if (input.protocol !== documentProtocol)
       throw new TRPCError({

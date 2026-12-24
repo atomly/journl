@@ -192,20 +192,14 @@ test("an @ in ordinary text stays text", async ({ page }) => {
   await expect(editor).toContainText(`me@example.com @sam @${word}`);
 });
 
-test("the toolbar searches for the selected words", async ({
+test("a tap or a click picks a note, and undo brings back the text", async ({
   page,
   isMobile,
 }) => {
   const word = unique();
   await addPage(page, `${word} balcony`);
   const editor = page.locator(".better-editor-tiptap");
-  await editor.pressSequentially(isMobile ? "See " : `See ${word}`);
-  if (!isMobile)
-    for (const _ of word) await page.keyboard.press("Shift+ArrowLeft");
-  await page
-    .getByRole("button", { exact: true, name: "Link to a note" })
-    .click();
-  if (isMobile) await editor.pressSequentially(word);
+  await editor.pressSequentially(`See @${word}`);
   await menu(page)
     .getByRole("option", { name: `${word} balcony` })
     .click();

@@ -54,7 +54,6 @@ import {
 import { CellSelection } from "@tiptap/pm/tables";
 import {
   AlignLeft,
-  AtSign,
   Bold,
   Code,
   Copy,
@@ -73,7 +72,6 @@ import { type ReactNode, useState } from "react";
 import { copyTextToClipboard } from "~/lib/clipboard";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
-import { canOpenNoteLinks, openNoteLinks } from "./note-links";
 import {
   type InsertReference,
   ReferenceDisplayControl,
@@ -285,7 +283,6 @@ export function EditorToolbarItems({
       formattable:
         instance.state.selection instanceof CellSelection ||
         instance.can().setMark("bold"),
-      noteLinks: canOpenNoteLinks(instance),
       redo: instance.can().redo(),
       undo: instance.can().undo(),
     };
@@ -547,15 +544,6 @@ export function EditorToolbarItems({
       >
         <Copy />
       </EditorTool>
-      {capabilities?.noteLinks !== undefined && (
-        <EditorTool
-          label="Link to a note"
-          disabled={!editable || !capabilities.noteLinks}
-          onClick={() => openNoteLinks(editor)}
-        >
-          <AtSign />
-        </EditorTool>
-      )}
       <LinkMenu
         editor={editor}
         open={linkOpen}

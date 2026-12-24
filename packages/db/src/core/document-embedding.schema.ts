@@ -28,12 +28,8 @@ export const DocumentEmbedding = snakeCase.table.withRLS(
       .notNull()
       .references(() => Document.id, { onDelete: "cascade" }),
     vector: vector({ dimensions: VECTOR_DIMENSIONS }).notNull(),
-    /**
-     * Model that made the vector. Only vectors from the same model compare.
-     * The default labels rows saved before this column existed. Remove it
-     * before changing the model.
-     */
-    model: text().notNull().default("openai/text-embedding-3-small"),
+    /** Model that made the vector. Only vectors from the same model compare. */
+    model: text().notNull(),
     chunk_id: t.integer().notNull(),
     chunk_markdown_text: text("chunk_markdown_text").notNull(),
     chunk_raw_text: text("chunk_raw_text").notNull(),
@@ -70,8 +66,6 @@ export type DocumentEmbedding = typeof DocumentEmbedding.$inferSelect;
 
 export const zInsertDocumentEmbedding = createInsertSchema(DocumentEmbedding, {
   metadata: zMetadata,
-  // Required despite the default, so new rows always name their real model.
-  model: z.string(),
 }).pick({
   user_id: true,
   workspace_id: true,

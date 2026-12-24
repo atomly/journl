@@ -53,7 +53,7 @@ const meta = preview.meta({
   render: (args) => <Beside {...args} />,
 });
 
-const option = (name: string) => screen.findByRole("treeitem", { name });
+const option = (name: string) => screen.findByRole("option", { name });
 
 export const PagesAndFolders = meta.story({
   play: async ({ args, userEvent }) => {
@@ -69,6 +69,15 @@ export const PagesAndFolders = meta.story({
       "aria-selected",
       "true",
     );
+    // The arrow button is for pointers. It leaves the focus in the field.
+    const toggle = document.querySelector('[data-toggle-folders="Work"]');
+    if (!toggle) throw new Error("Missing the button of Work");
+    await userEvent.click(toggle);
+    await expect(await option("Clients")).toBeVisible();
+    await userEvent.click(toggle);
+    await expect(screen.queryByRole("option", { name: "Clients" })).toBeNull();
+    await expect(search).toHaveFocus();
+    await userEvent.hover(await option("Personal"));
     // Down past the current place and the other folders, then into Work.
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}");
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");

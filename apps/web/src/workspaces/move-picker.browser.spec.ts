@@ -18,8 +18,8 @@ const names = (page: Page) =>
 const search = (page: Page) => page.getByRole("combobox", { name: /^Move / });
 const option = (page: Page, name: string | RegExp) =>
   page
-    .getByRole("tree", { name: "Places" })
-    .getByRole("treeitem", { exact: true, name });
+    .getByRole("listbox", { name: "Places" })
+    .getByRole("option", { exact: true, name });
 const toast = (page: Page) => page.locator('[data-slot="toast"]');
 
 async function openPicker(scope: Page | Locator, page: Page, name: string) {

@@ -255,14 +255,14 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const move = page
     .locator(`[data-journal-day="${date}"]`)
     .getByRole("button", { name: "Move entry to workspace" });
-  const places = page.getByRole("tree", { name: "Places" });
+  const places = page.getByRole("listbox", { name: "Places" });
   const toast = page.locator('[data-slot="toast"]');
   const moveToWork = async () => {
     await move.click();
     await expect(
-      places.getByRole("treeitem", { name: "Personal Here now" }),
+      places.getByRole("option", { name: "Personal Here now" }),
     ).toBeDisabled();
-    await places.getByRole("treeitem", { exact: true, name: "Work" }).click();
+    await places.getByRole("option", { exact: true, name: "Work" }).click();
     await expect(toast).toContainText("Moved to Work");
     await expect(page).toHaveURL(`/w/${work.id}${day}`);
     await expect(editor).toHaveText(text);
@@ -281,7 +281,7 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   await editor.fill("Another day");
   await move.click();
   await expect(
-    places.getByRole("treeitem", { name: "Work Already has an entry" }),
+    places.getByRole("option", { name: "Work Already has an entry" }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(places).toHaveCount(0);
@@ -324,8 +324,8 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
     await actions.press("Enter");
     await page.getByRole("menuitem", { name: "Move to…" }).click();
     await page
-      .getByRole("tree", { name: "Places" })
-      .getByRole("treeitem", { exact: true, name: to })
+      .getByRole("listbox", { name: "Places" })
+      .getByRole("option", { exact: true, name: to })
       .click();
   };
   const toast = page.locator('[data-slot="toast"]');

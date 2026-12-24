@@ -1,6 +1,18 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
+import {
+  Command,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "@acme/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "@acme/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@acme/ui/input-group";
 import { Popover, PopoverContent, PopoverTitle } from "@acme/ui/popover";
 import { cn } from "@acme/ui/utils";
 import { ChevronDown, Folder, Search } from "lucide-react";
@@ -9,7 +21,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -18,7 +29,6 @@ import {
   firstMoveRow,
   listMoveRows,
   type MoveGroup,
-  type MoveRow,
 } from "~/lib/move-destinations";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 
@@ -46,7 +56,7 @@ function MoveList({
   onChoose,
   status,
 }: MoveListProps) {
-  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
@@ -59,16 +69,18 @@ function MoveList({
     firstMoveRow(rows, query);
   const hasFolders = groups.some((group) => group.folders);
 
-  const reveal = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follow the active row.
+  // Command gives its rows their ids. The focus stays in the search field.
   useEffect(() => {
-    // A row under the pointer is in view already.
-    if (reveal.current)
-      list.current
-        ?.querySelector('[aria-selected="true"]')
-        ?.scrollIntoView({ block: "nearest" });
-    reveal.current = false;
-  }, [active?.id]);
+    const option = [
+      ...(list.current?.querySelectorAll<HTMLElement>("[cmdk-item]") ?? []),
+    ].find((item) => item.dataset.value === active?.id);
+    const point = (name: string, to: HTMLElement | null | undefined) =>
+      to
+        ? input.current?.setAttribute(name, to.id)
+        : input.current?.removeAttribute(name);
+    point("aria-controls", list.current);
+    point("aria-activedescendant", option);
+  });
 
   const expand = (workspaceId: string, open: boolean) =>
     setExpanded((before) => {
@@ -77,147 +89,134 @@ function MoveList({
       else next.delete(workspaceId);
       return next;
     });
-  const choose = (row: MoveRow | undefined) => {
-    if (row && !row.disabled)
-      onChoose({ folderId: row.folderId, workspace: row.group.workspace });
-  };
   const onKeyDown = (event: KeyboardEvent) => {
-    // An input method uses these keys to pick its own suggestions.
-    if (event.nativeEvent.isComposing) return;
-    const { key } = event;
-    if (key === "ArrowDown" || key === "ArrowUp") {
-      const free = rows.filter((row) => !row.disabled);
-      const at = free.findIndex((row) => row.id === active?.id);
-      const step = key === "ArrowDown" ? 1 : -1;
-      const next = free[(at + step + free.length) % free.length];
-      reveal.current = true;
-      setChosen(next?.id);
-    } else if (key === "Enter") choose(active);
-    else if (key === "ArrowLeft" && !query && active) {
-      const { workspace } = active.group;
-      if (!expanded.has(workspace.id)) return;
+    if (query || !active || event.nativeEvent.isComposing) return;
+    const { workspace } = active.group;
+    if (event.key === "ArrowLeft" && expanded.has(workspace.id)) {
       expand(workspace.id, false);
       setChosen(`${workspace.id}/`);
-    } else if (key === "ArrowRight" && !query && active?.expanded === false)
-      expand(active.group.workspace.id, true);
+    } else if (event.key === "ArrowRight" && active.expanded === false)
+      expand(workspace.id, true);
     else return;
     event.preventDefault();
   };
 
-  const note = (row: MoveRow) =>
-    row.here ? "Here now" : row.folderId === null && row.group.unavailable;
-
   return (
-    <>
-      <div className="flex h-11 pointer-coarse:h-13 shrink-0 items-center gap-2 border-b px-3.5 text-muted-foreground">
-        <Search aria-hidden className="size-[15px] shrink-0" />
-        <input
+    <Command
+      className="h-auto min-h-0 rounded-none! bg-transparent p-0"
+      loop
+      onKeyDown={onKeyDown}
+      onValueChange={setChosen}
+      shouldFilter={false}
+      value={active?.id ?? ""}
+    >
+      <InputGroup className="h-11 pointer-coarse:h-13 shrink-0 rounded-none border-0 border-border border-b bg-transparent has-[[data-slot=input-group-control]:focus-visible]:border-border has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent">
+        <InputGroupInput
+          ref={input}
           role="combobox"
-          aria-activedescendant={active && `${id}-${active.id}`}
           aria-autocomplete="list"
-          aria-controls={id}
-          aria-expanded
-          aria-haspopup="tree"
+          aria-expanded={rows.length > 0}
           aria-label={`Move ${label} to`}
           autoComplete="off"
-          className="h-full min-w-0 flex-1 text-ellipsis bg-transparent pointer-coarse:text-base text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground"
+          className="text-ellipsis pointer-fine:text-sm"
           onChange={(event) => {
             setQuery(event.target.value);
             setChosen(undefined);
           }}
-          onKeyDown={onKeyDown}
           placeholder={`Move “${label}” to…`}
           spellCheck={false}
           value={query}
         />
-      </div>
-      <div
-        ref={list}
-        id={id}
-        role="tree"
-        aria-label="Places"
-        className="min-h-0 overflow-y-auto overscroll-contain p-1.5"
-      >
-        {rows.map((row) => (
-          // biome-ignore lint/a11y/useKeyWithClickEvents: focus stays in the search field, which handles the keys.
-          <div
-            key={row.id}
-            id={`${id}-${row.id}`}
-            role="treeitem"
-            aria-disabled={row.disabled || undefined}
-            aria-expanded={row.expanded}
-            aria-labelledby={`${id}-${row.id}-name ${id}-${row.id}-note`}
-            aria-level={row.depth + 1}
-            aria-selected={row === active}
-            tabIndex={-1}
-            onClick={() => choose(row)}
-            // Pressing a row doesn't take focus away from the search field.
-            onMouseDown={(event) => event.preventDefault()}
-            onPointerMove={() => {
-              if (!row.disabled && row !== active) setChosen(row.id);
-            }}
-            className="flex h-[34px] pointer-coarse:h-[46px] cursor-pointer items-center gap-2 rounded-lg pr-2 pl-[calc(8px+var(--depth)*14px)] pointer-coarse:text-[15px] text-[13.5px] outline-none aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-selected:bg-foreground/7 dark:aria-selected:bg-foreground/11 [&:not(:first-child)[data-workspace]]:mt-1"
-            data-workspace={row.folderId === null || undefined}
-            style={{ "--depth": row.depth }}
-          >
-            {row.folderId === null ? (
-              <WorkspaceIcon
-                icon={row.group.workspace.icon}
-                className="size-[15px]"
-              />
-            ) : (
-              <Folder
-                aria-hidden
-                className="size-[15px] shrink-0 text-muted-foreground"
-              />
-            )}
-            <span
-              id={`${id}-${row.id}-name`}
-              className={cn(
-                "min-w-0 truncate",
-                row.folderId === null && "font-semibold",
-              )}
-            >
-              {row.label}
-            </span>{" "}
-            <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 text-[11.5px] text-muted-foreground">
-              <span id={`${id}-${row.id}-note`}>{note(row)}</span>
+        <InputGroupAddon className="pl-3.5">
+          <Search aria-hidden />
+        </InputGroupAddon>
+      </InputGroup>
+      {rows.length > 0 && (
+        <CommandList
+          ref={list}
+          className="max-h-none min-h-0 overscroll-contain p-1"
+          label="Places"
+          // Pressing a row doesn't take focus away from the search field.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {rows.map((row) => (
+            <div key={row.id} role="presentation" className="relative">
+              <CommandItem
+                aria-description={
+                  row.expanded === undefined
+                    ? undefined
+                    : row.expanded
+                      ? "Left arrow hides its folders"
+                      : "Right arrow shows its folders"
+                }
+                className={cn(
+                  "min-h-9 pointer-coarse:min-h-11 cursor-pointer pl-[calc(var(--spacing)*(2+var(--level)*3.5))] data-[disabled=true]:text-muted-foreground data-[disabled=true]:opacity-100",
+                  row.expanded !== undefined && "pointer-coarse:pr-12 pr-10",
+                )}
+                disabled={row.disabled}
+                onSelect={() =>
+                  onChoose({
+                    folderId: row.folderId,
+                    workspace: row.group.workspace,
+                  })
+                }
+                style={{ "--level": row.depth }}
+                value={row.id}
+              >
+                {row.folderId === null ? (
+                  <WorkspaceIcon icon={row.group.workspace.icon} />
+                ) : (
+                  <Folder aria-hidden className="text-muted-foreground" />
+                )}
+                <span
+                  className={cn(
+                    "min-w-0 truncate",
+                    row.folderId === null && "font-semibold",
+                  )}
+                >
+                  {row.label}
+                </span>{" "}
+                <CommandShortcut className="shrink-0 pl-2 tracking-normal">
+                  {row.here
+                    ? "Here now"
+                    : row.folderId === null && row.group.unavailable}
+                </CommandShortcut>
+              </CommandItem>
               {row.expanded !== undefined && (
-                <button
-                  type="button"
-                  // The arrow keys do this from the search field.
+                // A list may only contain its rows, so this is for pointers.
+                // The arrow keys do the same from the search field.
+                <Button
+                  aria-hidden
+                  className="absolute inset-y-0 right-1 my-auto text-muted-foreground"
+                  data-toggle-folders={row.label}
+                  onClick={() => expand(row.group.workspace.id, !row.expanded)}
+                  size="icon-sm"
                   tabIndex={-1}
-                  aria-label={`${row.expanded ? "Hide" : "Show"} folders in ${row.label}`}
-                  className="-mr-1 flex pointer-coarse:size-10 size-[26px] items-center justify-center rounded-md hover:bg-foreground/10"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    expand(row.group.workspace.id, !row.expanded);
-                  }}
+                  variant="ghost"
                 >
                   <ChevronDown
-                    aria-hidden
                     className={cn(
-                      "size-[13px] transition-transform duration-150 motion-reduce:transition-none",
+                      "transition-transform motion-reduce:transition-none",
                       !row.expanded && "-rotate-90",
                     )}
                   />
-                </button>
+                </Button>
               )}
-            </span>
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </CommandList>
+      )}
       {(status || !rows.length) && (
         <p
           role="status"
-          className="shrink-0 px-3.5 pb-3.5 text-[13.5px] text-muted-foreground"
+          className="shrink-0 px-3.5 py-3.5 text-muted-foreground text-sm"
         >
           {rows.length
             ? status
             : `No ${hasFolders ? "folder or " : ""}workspace by that name`}
         </p>
       )}
-    </>
+    </Command>
   );
 }
 
@@ -269,7 +268,7 @@ export function MovePicker({
         align={side === "right" ? "start" : "end"}
         alignOffset={side === "right" ? -6 : 0}
         anchor={anchor}
-        className="max-h-[min(430px,var(--available-height))] w-[300px] gap-0 overflow-hidden p-0"
+        className="flex max-h-[min(--spacing(108),var(--available-height))] w-75 flex-col gap-0 overflow-hidden p-0"
         collisionPadding={12}
         finalFocus={finalFocus}
         side={side}

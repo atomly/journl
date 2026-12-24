@@ -32,6 +32,7 @@ import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
 import { compileSchema } from "./compile";
 import { blockAt } from "./identity";
+import { matchingLetters } from "./matching-letters";
 import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
 
 // Yjs tags every change with an origin, so listeners can tell who made it.
@@ -41,6 +42,8 @@ const remote = Symbol("remote collaboration update");
 const local = Symbol("local collaboration update");
 /** Name of the only shared type in a document. Part of the stored format. */
 const field = "body";
+/** Name of the node that holds a block. Part of the stored format. */
+const BLOCK = "betterEditorBlock";
 
 /** Binary Yjs update. Applying the same one twice is harmless. */
 export type CollaborationUpdate = Uint8Array;
@@ -65,7 +68,7 @@ function cursorBlock(state: EditorState) {
   const $pos = selection.$head;
   if (!$pos.parent.isTextblock) return;
   for (let depth = $pos.depth; depth > 0; depth--)
-    if ($pos.node(depth).type.name === "betterEditorBlock") {
+    if ($pos.node(depth).type.name === BLOCK) {
       const text = $pos.parent.content;
       return {
         after: text.textBetween($pos.parentOffset, text.size, "", LEAF),
@@ -363,7 +366,7 @@ function createUpdateCheck(replica: ReturnType<typeof createReplica>) {
     const ids: string[] = [];
     const visit = (element: Y.XmlElement) => {
       const id = element.getAttribute("id");
-      if (element.nodeName === "betterEditorBlock" && id) ids.push(id);
+      if (element.nodeName === BLOCK && id) ids.push(id);
       for (const child of element.toArray())
         if (child instanceof Y.XmlElement) visit(child);
     };
@@ -435,6 +438,85 @@ export function seedCollaborationState(initial: {
     return seed.snapshot();
   } finally {
     seed.destroy();
+  }
+}
+
+/**
+ * Change the text of blocks to what `target` holds, letter by letter.
+ *
+ * `updateYFragment` replaces everything from the first change to the last one.
+ * Two people who each add a word at both ends of a sentence would both retype
+ * the sentence, and end up with it twice. After this, it finds the text equal
+ * and only updates styles and structure.
+ */
+function writeLetters(fragment: Y.XmlFragment, target: Node) {
+  const bodies = new Map<string, Node>();
+  target.descendants((node) => {
+    if (node.type.name === BLOCK && node.firstChild)
+      bodies.set(blockId(node), node.firstChild);
+    return !node.isTextblock;
+  });
+
+  function write(element: Y.XmlElement, node: Node) {
+    if (element.nodeName !== node.type.name) return;
+    // Yjs keeps neighboring text with different styles in one node.
+    const children: (string | Node)[] = [];
+    node.forEach((child) => {
+      const last = children.at(-1);
+      if (!child.isText) children.push(child);
+      else if (typeof last === "string")
+        children[children.length - 1] = last + (child.text ?? "");
+      else children.push(child.text ?? "");
+    });
+    const shared = element.toArray();
+    if (shared.length !== children.length) return;
+    shared.forEach((child, index) => {
+      const next = children[index];
+      if (child instanceof Y.XmlText && typeof next === "string")
+        writeText(child, next);
+      else if (
+        child instanceof Y.XmlElement &&
+        next &&
+        typeof next !== "string"
+      )
+        write(child, next);
+    });
+  }
+
+  function visit(parent: Y.XmlFragment) {
+    for (const child of parent.toArray()) {
+      if (!(child instanceof Y.XmlElement)) continue;
+      const id = child.nodeName === BLOCK && child.getAttribute("id");
+      const body = id ? bodies.get(id) : undefined;
+      const [shared] = body ? child.toArray() : [];
+      if (body && shared instanceof Y.XmlElement) write(shared, body);
+      visit(child);
+    }
+  }
+  visit(fragment);
+}
+
+function writeText(shared: Y.XmlText, text: string) {
+  const current = shared
+    .toDelta()
+    .map(({ insert }: { insert: unknown }) => insert)
+    .join("");
+  if (current === text) return;
+  // Code points, so an emoji is never cut in half.
+  const before = Array.from<string>(current);
+  const after = Array.from(text);
+  let [i, j, at] = [0, 0, 0];
+  for (const [nextI, nextJ] of [
+    ...matchingLetters(before, after),
+    [before.length, after.length] as const,
+  ]) {
+    const removed = before.slice(i, nextI).join("").length;
+    const added = after.slice(j, nextJ).join("");
+    if (removed) shared.delete(at, removed);
+    if (added) shared.insert(at, added);
+    at += added.length + (before[nextI]?.length ?? 0);
+    i = nextI + 1;
+    j = nextJ + 1;
   }
 }
 
@@ -539,7 +621,7 @@ export function createReplica(
         const child = parent.get(index);
         if (child instanceof Y.XmlElement) {
           const id = child.getAttribute("id");
-          if (child.nodeName === "betterEditorBlock" && id) {
+          if (child.nodeName === BLOCK && id) {
             if (seen.has(id)) {
               parent.delete(index, 1);
               continue;
@@ -564,7 +646,7 @@ export function createReplica(
     const identities = new Map<string, string>();
     function visit(element: Y.XmlElement) {
       const id = element.getAttribute("id");
-      if (element.nodeName === "betterEditorBlock" && id) {
+      if (element.nodeName === BLOCK && id) {
         const body = element.get(0);
         const wrapperId = Y.createRelativePositionFromTypeIndex(
           element,
@@ -614,10 +696,10 @@ export function createReplica(
     };
     doc.on("update", capture);
     try {
-      doc.transact(
-        () => updateYFragment(doc, fragment, transaction.doc, meta),
-        local,
-      );
+      doc.transact(() => {
+        writeLetters(fragment, transaction.doc);
+        updateYFragment(doc, fragment, transaction.doc, meta);
+      }, local);
     } finally {
       doc.off("update", capture);
     }

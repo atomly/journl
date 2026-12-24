@@ -88,6 +88,15 @@ async function saveBoth(
   return merged.after;
 }
 
+const plain = (content: Block["content"]) =>
+  Array.isArray(content)
+    ? content
+        .map((part) =>
+          typeof part === "object" && "text" in part ? part.text : "",
+        )
+        .join("")
+    : content;
+
 const idsOf = (blocks: Block[]) => ordered(blocks).map(({ id }) => id);
 
 test("two people each nest a first block under the same block", async () => {
@@ -176,6 +185,26 @@ test("a writer moves a block it saved earlier, before seeing the text typed in i
     { content: [{ text: "new and typed" }], id: "new" },
     { id: "a" },
     { id: "b" },
+  ]);
+});
+
+test("two people each move a short block and add to it", async () => {
+  const base = createState(block("a"), block("buy milk"), block("c"));
+  const first = edit(
+    base,
+    move("buy milk", null),
+    write("buy milk", "On Monday, buy milk and bread"),
+  );
+  const second = edit(
+    base,
+    { afterId: "c", id: "buy milk", parentId: null, type: "move" },
+    write("buy milk", "Remember to buy milk for the cake"),
+  );
+  const blocks = await saveBoth(base, first.update, second.update);
+  expect(blocks.map(({ content }) => plain(content))).toEqual([
+    "On Monday, Remember to buy milk and bread for the cake",
+    "a",
+    "c",
   ]);
 });
 

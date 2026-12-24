@@ -8,7 +8,7 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 - Each app and package exports one `env` from its `env.ts`. Other code reads settings from it and never chooses between them. Pass values worked out from other settings through `runtimeEnv` and declare them in the schema.
 - Run the existing Playwright tests directly. Install their browser binaries and OS dependencies when needed. Do not create Docker validation wrappers, copied CI workspaces, custom test images, or global npm tool installs.
 - Use Docker only for test services that need it. Preserve running workloads, database volumes, Workflow data, and useful failure evidence. Inspect stopped containers before removing them; never blanket-prune volumes.
-- Stop builds and servers before cleaning caches. Keep persistent Workflow state outside `.next`. Preserve `.workflow-data` and any legacy `.next/workflow-data` before builds or cleanup. Keep reports once, avoid nested artifact copies, and remove temporary resources after success, failure, or cancellation.
+- Stop builds and servers before cleaning caches. Keep persistent Workflow state outside `.next`. Preserve `.workflow-data` during cleanup. Keep reports once, avoid nested artifact copies, and remove temporary resources after success, failure, or cancellation.
 - Cache production output only. Exclude `.next/dev` and Workflow state from Turbo caches and build artifacts.
 - Before Next.js changes, read the installed guides in `apps/web/node_modules/next/dist/docs`. Keep Next-generated guidance out of the change set.
 - Use Turbopack. Do not add Webpack overrides or loader/watch-path patches to conceal unsupported dependency layouts. Verify production builds after toolchain changes.

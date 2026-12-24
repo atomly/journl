@@ -42,47 +42,20 @@ test("CI remains available to Next configuration", async () => {
 });
 
 test.each([
-  {
-    data: undefined,
-    deployment: undefined,
-    expected: ".workflow-data",
-    local: true,
-    world: undefined,
-  },
-  {
-    data: "/tmp/custom-workflows",
-    deployment: undefined,
-    expected: "/tmp/custom-workflows",
-    local: true,
-    world: "local",
-  },
-  {
-    data: "/tmp/custom-workflows",
-    deployment: undefined,
-    expected: ".workflow-data",
-    local: false,
-    world: "custom-world",
-  },
-  {
-    data: undefined,
-    deployment: "deployment-id",
-    expected: ".workflow-data",
-    local: false,
-    world: undefined,
-  },
+  { deployment: undefined, expected: "local", world: undefined },
+  { deployment: undefined, expected: "custom-world", world: "custom-world" },
+  // On Vercel, the SDK chooses.
+  { deployment: "deployment-id", expected: undefined, world: undefined },
 ])(
-  "Workflow configuration preserves the selected World: $world, deployment: $deployment",
-  async ({ world, deployment, data, expected, local }) => {
+  "Workflow World $world with deployment $deployment becomes $expected",
+  async ({ world, deployment, expected }) => {
     vi.stubEnv("CI", "1");
     vi.stubEnv("WORKFLOW_TARGET_WORLD", world);
-    vi.stubEnv("WORKFLOW_LOCAL_DATA_DIR", data);
     vi.stubEnv("VERCEL_DEPLOYMENT_ID", deployment);
     const { loadWorkflowEnvironmentVariables } = await import("./env");
-    expect(loadWorkflowEnvironmentVariables()).toBe(expected);
+    loadWorkflowEnvironmentVariables();
     // biome-ignore lint/style/noProcessEnv: Assert the environment read directly by the Workflow SDK.
-    expect(process.env.WORKFLOW_TARGET_WORLD).toBe(local ? "local" : world);
-    // biome-ignore lint/style/noProcessEnv: Assert the environment read directly by the Workflow SDK.
-    expect(process.env.WORKFLOW_LOCAL_DATA_DIR).toBe(local ? expected : data);
+    expect(process.env.WORKFLOW_TARGET_WORLD).toBe(expected);
   },
 );
 

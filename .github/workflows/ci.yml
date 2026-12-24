@@ -179,7 +179,7 @@ jobs:
       # .next/node_modules into the pnpm store. A tar file keeps those links;
       # a plain artifact upload would copy the packages without their dependencies.
       - name: Pack the app build
-        run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev --exclude=.next/workflow-data .next
+        run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev .next
       - uses: actions/upload-artifact@v7
         with:
           name: web-preview-build

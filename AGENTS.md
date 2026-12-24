@@ -19,8 +19,6 @@ Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRI
 
 - Avoid type casts (`value as Type`). Narrow with `instanceof` or `in`, validate with Zod, annotate, or use `satisfies`. Biome reports casts as errors, except in tests and stories, where they are warnings. If a cast can't be avoided, add a `biome-ignore` comment that says why.
 
-- Leave one blank line after the last top-level import. Biome's `organizeImports` adds it, except before an exported declaration such as `export const`, and it doesn't check Markdown. Add the line by hand in those two cases.
-
 - Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.
 
 - Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.

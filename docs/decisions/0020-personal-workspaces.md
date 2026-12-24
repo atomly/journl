@@ -161,9 +161,6 @@ workspace. A pending save continues after a switch.
   uses. A query without one is a bug, even if it checks the account.
 - A person with one workspace sees few new controls. Journl hides the move
   actions and the assistant's source selection until there is a second one.
-- Everything written before workspaces is in Personal. A
-  [one-time upgrade](https://github.com/atomly/journl/pull/692) moved it there
-  and checked every count, owner and order. Its code has since been removed.
 - Explore keeps a column named `user_id` that now holds a workspace ID. A
   rename needs the [migration process](https://github.com/atomly/journl/issues/636).
 

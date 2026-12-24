@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, scrollPagesTo, test } from "~/testing/browser/fixtures";
 
 type Workspace = { id: string; isOriginal: boolean; name: string };
 
@@ -190,6 +190,84 @@ test("a tablet opens with the sidebar closed and the workspace in the header", a
   ).toBeVisible();
   // The server drew the sidebar open. React must still accept its markup.
   expect(errors).toEqual([]);
+});
+
+test("a journal entry moves to the same day elsewhere, but never over another entry", async ({
+  page,
+  isMobile,
+}) => {
+  const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
+  const day = `/journal/2098-11-${isMobile ? "17" : "16"}`;
+  const text = isMobile ? "Zebra from a phone" : "Zebra from a desk";
+  await page.goto(`/w/${browserFixture.owner}${day}`);
+  const editor = page.locator(".better-editor-tiptap").first();
+  await expect(editor).toBeEditable();
+  await editor.fill(text);
+  const move = page.getByRole("button", { name: "Move entry to workspace" });
+  await move.click();
+  const dialog = page.getByRole("dialog", { name: "Move to workspace" });
+  await dialog.getByRole("button", { exact: true, name: "Work" }).click();
+  await dialog.getByRole("button", { name: "Move to Work" }).click();
+  await expect(page.locator('[data-slot="toast"]')).toContainText(
+    "Moved to Work",
+  );
+  await expect(page).toHaveURL(`/w/${work.id}${day}`);
+  await expect(editor).toHaveText(text);
+
+  await page.goto(`/w/${browserFixture.owner}${day}`);
+  await expect(editor).toBeEditable();
+  await expect(editor).toHaveText("");
+  await editor.fill("Another day");
+  await move.click();
+  await expect(
+    dialog.getByRole("button", { name: "Work Already has an entry" }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("a moved page keeps its place on screen, and the list offers to open it", async ({
+  page,
+  isMobile,
+}) => {
+  const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
+  const title = isMobile ? "Phone plans" : "Desk plans";
+  const created = await page.request.post("/api/trpc/tree.createPage", {
+    data: { json: { destination: { parent_node_id: null }, title } },
+    headers: { "x-workspace-id": browserFixture.owner },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { page: note } = (await created.json()).result.data.json;
+  const move = async (to: string) => {
+    await openNavigation(page, isMobile);
+    const actions = page.getByRole("button", {
+      exact: true,
+      name: `Actions for ${title}`,
+    });
+    await scrollPagesTo(page.getByRole("link", { exact: true, name: title }));
+    await actions.focus();
+    await actions.press("Enter");
+    await page.getByRole("menuitem", { name: "Move to…" }).click();
+    await page.getByRole("button", { name: "Move to workspace…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Move to workspace" });
+    await dialog.getByRole("button", { exact: true, name: to }).click();
+    await dialog.getByRole("button", { name: `Move to ${to}` }).click();
+  };
+  const toast = page.locator('[data-slot="toast"]');
+
+  await page.goto(`/w/${browserFixture.owner}/journal`);
+  await move("Work");
+  await expect(toast).toContainText("Moved to Work");
+  await expect(page).toHaveURL(`/w/${browserFixture.owner}/journal`);
+  await toast.getByRole("button", { name: "Open" }).click();
+  await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
+
+  await page.goto(`/w/${work.id}/pages/${note.id}`);
+  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
+  await move("Personal");
+  await expect(page).toHaveURL(`/w/${browserFixture.owner}/pages/${note.id}`);
+  // A link from before the move still finds it.
+  await page.goto(`/w/${work.id}/pages/${note.id}`);
+  await expect(page).toHaveURL(`/w/${browserFixture.owner}/pages/${note.id}`);
 });
 
 test.describe("many workspaces", () => {

@@ -18,7 +18,8 @@ import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
-import { workspaceOwner } from "~/workspaces/server";
+import { moveJournalEntry } from "~/workspaces/move";
+import { requireWorkspace, workspaceOwner } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
 import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
@@ -496,6 +497,44 @@ export const journalRouter = {
           message: "Failed to fetch journal entries",
         });
       }
+    }),
+  /** Which of the account's workspaces have an entry on a date. */
+  getWorkspacesByDate: protectedProcedure
+    .input(z.object({ date: zJournalEntryDate }))
+    .query(async ({ ctx, input }) => {
+      const rows = await ctx.db
+        .select({ id: JournalEntry.workspace_id })
+        .from(JournalEntry)
+        .where(
+          and(
+            eq(JournalEntry.user_id, ctx.session.user.id),
+            eq(JournalEntry.date, input.date),
+          ),
+        );
+      return rows.map((row) => row.id);
+    }),
+  /** Move an entry to the same date in another workspace. */
+  move: protectedProcedure
+    .input(
+      z.object({
+        date: zJournalEntryDate,
+        documentId: z.uuid(),
+        workspaceId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input: { workspaceId, ...entry } }) => {
+      const destination = await requireWorkspace(
+        ctx.db,
+        ctx.session.user.id,
+        workspaceId,
+      );
+      await ctx.db.transaction((tx) =>
+        moveJournalEntry(tx, ctx.workspaceId, destination, entry),
+      );
+      await Promise.all([
+        dispatchExploreRefresh(ctx.workspaceId),
+        dispatchExploreRefresh(destination),
+      ]);
     }),
   /**
    * Open a date for editing and return its document with the saved state.

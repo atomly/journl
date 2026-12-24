@@ -407,6 +407,39 @@ function createUpdateCheck(replica: ReturnType<typeof createReplica>) {
 }
 
 /**
+ * Whether updates only type in, or style, the text of existing blocks.
+ *
+ * Yjs merges such updates right on its own. This does not read the blocks, so
+ * it is much cheaper than comparing them. Text in tables does not count,
+ * because a table merges as one unit.
+ *
+ * @param state - The document before the updates.
+ * @returns False if the updates do not fit the document.
+ */
+export function changesOnlyText(
+  state: CollaborationUpdate,
+  updates: readonly CollaborationUpdate[],
+) {
+  const doc = new Y.Doc();
+  const isBlockText = (type: unknown) =>
+    type instanceof Y.XmlText &&
+    type.parent?.parent instanceof Y.XmlElement &&
+    type.parent.parent.nodeName === BLOCK;
+  try {
+    doc.getXmlFragment(field);
+    Y.applyUpdate(doc, state);
+    let onlyText = true;
+    doc.on("afterTransaction", ({ changed }: Y.Transaction) => {
+      for (const type of changed.keys()) onlyText &&= isBlockText(type);
+    });
+    for (const update of updates) Y.applyUpdate(doc, update);
+    return onlyText && !doc.store.pendingStructs && !doc.store.pendingDs;
+  } finally {
+    doc.destroy();
+  }
+}
+
+/**
  * Yjs client that writes seeded states. A replica opened from a seed edits as
  * its own random client, so this client never writes anything else.
  */

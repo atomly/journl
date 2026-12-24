@@ -1,3 +1,4 @@
+import { encodeStateVectorFromUpdate } from "yjs";
 import { z } from "zod/v4";
 
 /**
@@ -52,6 +53,36 @@ export type DocumentReceipt = {
   latest: DocumentUpdate;
 };
 
+/** Follows one document. */
+export type DocumentListener = {
+  /** The connection opened or dropped. Unsent edits are tried again at once. */
+  connected(connected: boolean): void;
+  /**
+   * Somebody saved. Also call this with the latest revision after each
+   * connection, so that nothing saved in the meantime is missed.
+   *
+   * `update` is the change since the revision before. Leave it out if it is
+   * large, and the document reads it.
+   */
+  update(update: DocumentUpdate): void;
+};
+
+/**
+ * How a browser reaches the server. Throw a `DocumentError` if trying again
+ * cannot help. Anything else that is thrown is tried again later.
+ */
+export type DocumentTransport = {
+  /**
+   * What the reader is missing.
+   *
+   * @param stateVector - What it has.
+   */
+  read(documentId: string, stateVector: string): Promise<DocumentUpdate>;
+  commit(write: DocumentWrite): Promise<DocumentReceipt>;
+  /** @returns A function that stops following. */
+  subscribe?(documentId: string, listener: DocumentListener): () => void;
+};
+
 /**
  * Trying again cannot help.
  *
@@ -76,3 +107,17 @@ export const encodeBytes = (bytes: Uint8Array) =>
 
 /** @throws If the text is not base64. */
 export const decodeBytes = (text: string) => z.util.base64ToUint8Array(text);
+
+const stateVectors = new WeakMap<DocumentSnapshot, string>();
+
+/** What someone who has exactly this copy has. */
+export function stateVectorOf(snapshot: DocumentSnapshot) {
+  let vector = stateVectors.get(snapshot);
+  if (vector === undefined) {
+    vector = encodeBytes(
+      encodeStateVectorFromUpdate(decodeBytes(snapshot.state)),
+    );
+    stateVectors.set(snapshot, vector);
+  }
+  return vector;
+}

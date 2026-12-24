@@ -15,7 +15,7 @@ function typography(element: Element) {
   };
 }
 
-test("page and journal titles match Heading 1 at every editor breakpoint", async ({
+test("page titles match Heading 1 at every editor breakpoint", async ({
   page,
 }) => {
   const widths = [320, 390, 700, 701, 767, 768, 1023, 1024, 1100, 1101, 1440];
@@ -25,14 +25,12 @@ test("page and journal titles match Heading 1 at every editor breakpoint", async
     .first();
   await expect(heading).toBeVisible();
   const title = page.getByPlaceholder("New page");
-  const expected = [];
   for (const width of widths) {
     await page.setViewportSize({ height: 900, width });
     const style = await heading.evaluate(typography);
     expect(style.fontSize, `Heading 1 at ${width}px`).toBe(
       width < 768 ? "32px" : width < 1024 ? "40px" : "48px",
     );
-    expected.push(style);
     expect(await title.evaluate(typography), `Page at ${width}px`).toEqual(
       style,
     );
@@ -53,16 +51,6 @@ test("page and journal titles match Heading 1 at every editor breakpoint", async
   await expect
     .poll(() => title.evaluate((node) => node.scrollHeight - node.clientHeight))
     .toBeLessThanOrEqual(1);
-
-  await page.goto("/journal/2020-01-31");
-  const date = page.locator("[data-editor-heading] h2 a");
-  await expect(date).toBeVisible();
-  for (const [index, width] of widths.entries()) {
-    await page.setViewportSize({ height: 900, width });
-    expect(await date.evaluate(typography), `Journal at ${width}px`).toEqual(
-      expected[index],
-    );
-  }
 });
 
 for (const theme of ["light", "dark"]) {

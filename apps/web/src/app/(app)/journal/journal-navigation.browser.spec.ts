@@ -1,0 +1,240 @@
+import type { Page, TestInfo } from "@playwright/test";
+import {
+  expect,
+  journalEditor,
+  observePageErrors,
+  test,
+} from "~/testing/browser/fixtures";
+
+const day = (page: Page, date: string) =>
+  page.locator(`[data-journal-day="${date}"]`);
+const header = (page: Page) => page.locator("header[data-hidden]");
+
+/** How far below the top of the page a day starts. */
+async function top(page: Page, date: string) {
+  const scroller = await page.locator("[data-app-container]").boundingBox();
+  const box = await day(page, date).boundingBox();
+  return box && scroller ? box.y - scroller.y : Number.NaN;
+}
+
+/** Scrolling can round a position to a whole pixel. */
+const expectTop = (page: Page, date: string, expected: number) =>
+  expect
+    .poll(async () => Math.abs((await top(page, date)) - expected))
+    .toBeLessThanOrEqual(1.5);
+
+/** The calendar opens from the date on phones, and beside Ask Journl. */
+async function openCalendar(page: Page, isMobile: boolean) {
+  await header(page)
+    .getByRole(
+      "button",
+      isMobile
+        ? { name: /, open calendar$/ }
+        : { exact: true, name: "Calendar" },
+    )
+    .click();
+  await expect(page.getByRole("grid")).toBeVisible();
+}
+
+async function pick(page: Page, isMobile: boolean, name: RegExp) {
+  await openCalendar(page, isMobile);
+  await page.getByRole("grid").getByRole("button", { name }).click();
+  await expect(page.getByRole("grid")).toBeHidden();
+}
+
+/** A year that no other test, browser or repeat writes in. */
+const ownYear = (info: TestInfo) =>
+  2031 +
+  info.repeatEachIndex * 2 +
+  (info.project.name === "desktop-chromium" ? 0 : 1);
+
+async function write(page: Page, date: string, text: string) {
+  await page.goto(`/journal/${date}`);
+  await expect(journalEditor(page, date)).toBeEditable();
+  await journalEditor(page, date).fill(text);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+}
+
+test.describe("with saved writing", () => {
+  test.use({ journalPagination: true });
+
+  test("a picked day opens in place, and Back, Forward and reload return to it", async ({
+    page,
+    isMobile,
+  }) => {
+    const errors = await observePageErrors(page);
+    await page.goto("/journal/2020-01-31");
+    await expect(journalEditor(page, "2020-01-31")).toBeEditable();
+    const start = isMobile ? 54 : 14;
+    await expectTop(page, "2020-01-31", start);
+
+    await pick(page, isMobile, /January 26, 2020, has writing/);
+    await expect(page).toHaveURL(/\/journal\/2020-01-26$/);
+    await expectTop(page, "2020-01-26", start);
+    await expect(header(page)).toContainText(
+      isMobile ? "Jan 26, 2020" : "January 26, 2020",
+    );
+    // Picking a written day is for reading. It must not open a keyboard.
+    await expect(journalEditor(page, "2020-01-26")).toBeEditable();
+    if (isMobile)
+      await expect(journalEditor(page, "2020-01-26")).not.toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/journal\/2020-01-31$/);
+    await expectTop(page, "2020-01-31", start);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/journal\/2020-01-26$/);
+    await expectTop(page, "2020-01-26", start);
+
+    // A reload returns to the line being read, not only to the day.
+    const saved = () =>
+      page.evaluate(() => JSON.stringify(window.history.state.journalPosition));
+    const arrived = await saved();
+    await page.locator("[data-app-container]").evaluate((element) => {
+      element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      // Further than the phone header, which hides and gives its space back.
+      element.scrollTop += 160;
+    });
+    await expect.poll(saved).not.toBe(arrived);
+    const place = await top(page, "2020-01-26");
+    expect(place).toBeLessThan(start - 50);
+    await page.reload();
+    await expect(journalEditor(page, "2020-01-26")).toBeEditable();
+    await expectTop(page, "2020-01-26", place);
+    expect(errors).toEqual([]);
+  });
+
+  test("days on both sides of an opened date load while scrolling", async ({
+    page,
+  }) => {
+    await page.goto("/journal/2020-01-24");
+    await expect(journalEditor(page, "2020-01-24")).toBeEditable();
+    await expect.poll(() => top(page, "2020-01-24")).toBeGreaterThan(0);
+    for (const [step, text] of [
+      [-300, "Pagination entry 1"],
+      [300, "Pagination entry 12"],
+    ] as const)
+      await expect(async () => {
+        await page
+          .locator("[data-app-container]")
+          .evaluate((element, distance) => {
+            element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+            element.scrollTop += distance;
+          }, step);
+        await expect(page.getByText(text, { exact: true })).toBeInViewport({
+          timeout: 300,
+        });
+      }).toPass({ intervals: [50], timeout: 30_000 });
+  });
+
+  test("a long time without writing opens in the calendar", async ({
+    page,
+  }) => {
+    await page.goto("/journal/2020-01-31");
+    await expect(journalEditor(page, "2020-01-31")).toBeEditable();
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: /^Feb 1, 2020 – .* days without writing$/ })
+      .click();
+    const grid = page.getByRole("grid");
+    await expect(grid).toBeVisible();
+    // It opens where the gap ends, to look back from there.
+    await expect(grid).not.toHaveAccessibleName(/January 2020/);
+    await expect(page).toHaveURL(/\/journal\/2020-01-31$/);
+  });
+});
+
+test("an empty day is ready for writing, and is saved only once written on", async ({
+  page,
+  isMobile,
+}, info) => {
+  const year = ownYear(info);
+  await write(page, `${year}-03-10`, "The first note of spring");
+  await pick(page, isMobile, new RegExp(`March 5, ${year}$`));
+  const date = `${year}-03-05`;
+  await expect(page).toHaveURL(new RegExp(`/journal/${date}$`));
+  const editor = journalEditor(page, date);
+  await expect(editor).toBeEditable();
+  const hint = page.getByText("Nothing is saved until you write.");
+  await expect(day(page, date).getByText(/^Nothing is saved/)).toBeVisible();
+  // On phones the keyboard waits for a tap.
+  if (isMobile) await editor.tap();
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Written later");
+  await expect(day(page, date).getByText(/^Nothing is saved/)).toHaveCount(0);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await openCalendar(page, isMobile);
+  await expect(
+    page.getByRole("grid").getByRole("button", {
+      name: new RegExp(`March 5, ${year}, has writing$`),
+    }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("grid")).toBeHidden();
+
+  // Looking at an empty day leaves nothing behind.
+  await pick(page, isMobile, new RegExp(`March 20, ${year}$`));
+  await expect(journalEditor(page, `${year}-03-20`)).toBeEditable();
+  await expect(hint).toBeVisible();
+  await page.goto(`/journal/${date}`);
+  await expect(editor).toHaveText("Written later");
+  await expect(day(page, `${year}-03-20`)).toHaveCount(0);
+});
+
+test("days without writing fold into one line, which offers each of them", async ({
+  page,
+}, info) => {
+  const year = ownYear(info);
+  await write(page, `${year}-06-10`, "After the break");
+  await write(page, `${year}-06-05`, "Before the break");
+  const gap = page.getByRole("button", {
+    name: `Jun 6 – 9, ${year} 4 days without writing`,
+  });
+  // While writing on a phone, the toolbar floats over this line.
+  await journalEditor(page, `${year}-06-05`).blur();
+  await expect(gap).toHaveAttribute("aria-expanded", "false");
+  await gap.click();
+  await expect(gap).toHaveAttribute("aria-expanded", "true");
+  const days = page.locator(".journal-gap li button");
+  await expect(days).toHaveCount(4);
+  await page
+    .getByRole("button", { name: new RegExp(`^8 .*, June ${year}$`) })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/journal/${year}-06-08$`));
+  await expect(journalEditor(page, `${year}-06-08`)).toBeEditable();
+  // The day it opened splits the line in two.
+  await expect(
+    page.getByRole("button", { name: `Jun 9, ${year} nothing written` }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: `Jun 6 – 7, ${year} 2 days without writing`,
+    }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(gap).toBeVisible();
+});
+
+test("later days stay folded above today until asked for", async ({
+  page,
+}, info) => {
+  const year = ownYear(info);
+  await write(page, `${year}-09-01`, "Something to look forward to");
+  await page.goto("/journal");
+  const days = page.locator("[data-journal-day]");
+  await expect(days.first()).toContainText("· Today");
+  await page.getByRole("button", { name: /^Upcoming/ }).click();
+  await expect(days.filter({ hasText: "· Upcoming" }).last()).toBeInViewport();
+  await expect(page).toHaveURL(/\/journal$/);
+  await header(page)
+    .getByRole("button", { exact: true, name: "Today" })
+    .click();
+  await expect(days.first()).toContainText("· Today");
+  await expect(days.first()).toBeInViewport();
+});
+
+test("an address that is not a date has no journal", async ({ page }) => {
+  await page.goto("/journal/2020-02-31");
+  await expect(page.locator("[data-journal-day]")).toHaveCount(0);
+  await expect(page.locator(".journal-layout")).toHaveCount(0);
+});

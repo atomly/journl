@@ -10,10 +10,11 @@ import {
 } from "@acme/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { journalTitle } from "~/lib/journal-date";
 import { JournalCalendar } from "./journal-calendar";
-import { longDate, shortDate } from "./journal-dates";
+import { shortDate } from "./journal-dates";
 import { useJournal, useJournalReading } from "./journal-provider";
 
 /** The day being read. On phones it opens the calendar. */
@@ -31,7 +32,7 @@ export function JournalCrumbs() {
           /
         </span>
         <span className="min-w-0 truncate font-medium">
-          {longDate(reading)}
+          {journalTitle(reading)}
         </span>
       </>
     );
@@ -43,7 +44,7 @@ export function JournalCrumbs() {
           <Button
             variant="ghost"
             className="journl-crumb-current h-11 shrink-0 gap-1.5 rounded-lg px-2 font-semibold text-[15px]"
-            aria-label={`${longDate(reading)}, open calendar`}
+            aria-label={`${journalTitle(reading)}, open calendar`}
             data-journal-date
           >
             {shortDate(reading, today)}
@@ -66,6 +67,9 @@ export function JournalHeaderActions() {
   const { openDay, today } = useJournal();
   const { calendarBeside, calendarOpen, reading, setCalendarOpen } =
     useJournalReading();
+  useEffect(() => {
+    if (calendarOpen) picked.current = false;
+  }, [calendarOpen]);
   if (!reading) return null;
   const atToday = reading === today;
   const Arrow = reading < today ? ArrowUp : ArrowDown;

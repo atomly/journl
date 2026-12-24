@@ -12,9 +12,9 @@ export function weekday(date: string) {
   return format(date, { weekday: "long" });
 }
 
-/** `December 24, 2026` */
-export function longDate(date: string) {
-  return format(date, { day: "numeric", month: "long", year: "numeric" });
+/** `December 2026` */
+export function monthName(date: string) {
+  return format(date, { month: "long", year: "numeric" });
 }
 
 /** `Dec 24`, or `Jan 8, 2027` in another year than the reader's. */

@@ -2,7 +2,13 @@
 
 import { CalendarDays, ChevronUp } from "lucide-react";
 import { addDays } from "~/lib/local-date";
-import { dateRange, dayOf, shortDate, weekday } from "./journal-dates";
+import {
+  dateRange,
+  dayOf,
+  monthName,
+  shortDate,
+  weekday,
+} from "./journal-dates";
 import type { JournalRow } from "./journal-rows";
 
 /** A longer gap opens in the calendar instead. */
@@ -30,7 +36,7 @@ export function JournalGap({
         onClick={onToggle}
       >
         <span>
-          <b>{dateRange(from, to, today)}</b>
+          <b>{dateRange(from, to, today)}</b>{" "}
           {days === 1 ? "nothing written" : `${days} days without writing`}
         </span>
       </button>
@@ -38,14 +44,15 @@ export function JournalGap({
         <ul>
           {Array.from({ length: days }, (_, index) => {
             const date = addDays(to, -index);
+            const day = `${dayOf(date).getDate()} ${weekday(date).slice(0, 3)}`;
             return (
               <li key={date}>
                 <button
                   type="button"
-                  aria-label={`${weekday(date)}, ${shortDate(date, today)}`}
+                  aria-label={`${day}, ${monthName(date)}`}
                   onClick={() => onPick(date)}
                 >
-                  {dayOf(date).getDate()} {weekday(date).slice(0, 3)}
+                  {day}
                 </button>
               </li>
             );
@@ -70,7 +77,7 @@ export function JournalUpcoming({
     <button type="button" className="journal-upcoming" onClick={onOpen}>
       <CalendarDays aria-hidden="true" />
       <span>
-        <b>Upcoming</b>
+        <b>Upcoming</b>{" "}
         {dates.map((date) => shortDate(date, today)).join(" · ")}
       </span>
       <ChevronUp aria-hidden="true" />

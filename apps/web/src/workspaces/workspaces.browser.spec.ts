@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, scrollPagesTo, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  journalEditor,
+  scrollPagesTo,
+  test,
+} from "~/testing/browser/fixtures";
 
 type Workspace = { id: string; isOriginal: boolean; name: string };
 
@@ -51,7 +56,8 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   context,
   isMobile,
 }) => {
-  const day = `/journal/2098-12-${isMobile ? "17" : "16"}`;
+  const date = `2098-12-${isMobile ? "17" : "16"}`;
+  const day = `/journal/${date}`;
   const personal = `/w/${browserFixture.owner}${day}`;
   await page.goto(personal);
   const other = await context.newPage();
@@ -71,8 +77,8 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
 
   const garden = page.url().replace("/journal", day);
   await page.goto(garden);
-  const work = page.locator(".better-editor-tiptap").first();
-  const original = other.locator(".better-editor-tiptap").first();
+  const work = journalEditor(page, date);
+  const original = journalEditor(other, date);
   await Promise.all([
     expect(work).toBeEditable(),
     expect(original).toBeEditable(),
@@ -197,13 +203,16 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   isMobile,
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
-  const day = `/journal/2098-11-${isMobile ? "17" : "16"}`;
+  const date = `2098-11-${isMobile ? "17" : "16"}`;
+  const day = `/journal/${date}`;
   const text = isMobile ? "Zebra from a phone" : "Zebra from a desk";
   await page.goto(`/w/${browserFixture.owner}${day}`);
-  const editor = page.locator(".better-editor-tiptap").first();
+  const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.fill(text);
-  const move = page.getByRole("button", { name: "Move entry to workspace" });
+  const move = page
+    .locator(`[data-journal-day="${date}"]`)
+    .getByRole("button", { name: "Move entry to workspace" });
   await move.click();
   const dialog = page.getByRole("dialog", { name: "Move to workspace" });
   await dialog.getByRole("button", { exact: true, name: "Work" }).click();

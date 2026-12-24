@@ -25,10 +25,11 @@ import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { documentProtocol } from "~/documents/protocol";
 import { formatDate } from "~/lib/format-date";
+import { journalTitle } from "~/lib/journal-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
-import { longDate, weekday } from "./journal-dates";
+import { weekday } from "./journal-dates";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntryMove } from "./journal-entry-move";
 import { useJournal } from "./journal-provider";
@@ -92,7 +93,7 @@ export function JournalEntryWrapper({
 
   return (
     <section
-      aria-label={longDate(date)}
+      aria-label={journalTitle(date)}
       data-journal-day={date}
       data-journal-entry
       data-reading-surface
@@ -131,7 +132,7 @@ export function JournalEntryHeader({
               openDay(date);
             }}
           >
-            {longDate(date)}
+            {journalTitle(date)}
           </Link>
         </h2>
       </div>
@@ -221,7 +222,7 @@ export function JournalEntryEditor({
     // A row mounts again when the reader scrolls back. Only go to a linked
     // block on arrival, or it would pull them away from what they read.
     revealLinkedBlock: arriving !== undefined,
-    showToolbar: true,
+    showToolbar: "writing" as const,
   };
   return (
     <JournalEntryContext.Provider

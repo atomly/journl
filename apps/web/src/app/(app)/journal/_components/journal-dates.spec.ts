@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
-import { dateRange, longDate, shortDate, weekday } from "./journal-dates";
+import { dateRange, shortDate, weekday } from "./journal-dates";
 
 const today = "2026-12-24";
 
 test("dates name the year only when it is not the reader's", () => {
-  expect(longDate(today)).toBe("December 24, 2026");
   expect(weekday(today)).toBe("Thursday");
   expect(shortDate("2026-12-31", today)).toBe("Dec 31");
   expect(shortDate("2027-01-08", today)).toBe("Jan 8, 2027");

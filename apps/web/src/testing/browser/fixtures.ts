@@ -192,20 +192,11 @@ export async function createPageFromSidebar(page: Page) {
   ).toBeEditable();
 }
 
-export async function selectJournalView(
-  page: Page,
-  name: "Entries" | "Timeline",
-) {
-  const menu = page.getByRole("button", {
-    exact: true,
-    name: "Journal route menu",
-  });
-  const mode = page.getByRole("button", { exact: true, name });
-  await expect(menu.or(mode)).toBeEnabled();
-  const compact = await menu.isVisible();
-  if (compact) await menu.click();
-  if ((await mode.getAttribute("aria-pressed")) !== "true") await mode.click();
-  else if (compact) await page.keyboard.press("Escape");
+/** The editor of one day. The journal shows the days around it as well. */
+export function journalEditor(page: Page, date: string) {
+  return page
+    .locator(`[data-journal-day="${date}"]`)
+    .getByRole("textbox", { exact: true, name: "Document editor" });
 }
 
 export async function focusNewPageEditor(editor: Locator) {

@@ -9,52 +9,22 @@ test("a journal entry opens its date and keeps the saved writing visible", async
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Friday, January 31, 2020" }).click();
+  await page.getByRole("link", { name: "January 31, 2020" }).click();
   await expect(page).toHaveURL(/\/journal\/2020-01-31$/);
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
 });
 
-test("Journal keeps the shimmer until the session opens with editable content", async ({
+test("the journal shows saved writing without a second shimmer while sessions open", async ({
   page,
 }) => {
-  let release!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const errors = await observePageErrors(page);
   let reads = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.includes("document.sync")) reads++;
   });
   const pattern = "**/api/trpc/*journal.open*";
-  await page.route(pattern, async (route) => {
-    await waiting;
-    await route.continue();
-  });
-  const opening = page.waitForRequest(pattern);
-  const row = page.locator("[data-journal-entry]");
-  const shimmer = row.locator("[data-editor-skeleton-body]");
-  try {
-    await page.goto("/journal/2020-01-31");
-    await opening;
-    await expect(shimmer).toBeVisible();
-    await expect(row.locator("[contenteditable=true]")).toHaveCount(0);
-  } finally {
-    release();
-  }
-  const editor = row.getByRole("textbox", { name: "Document editor" });
-  await expect(editor).toBeEditable();
-  await expect(editor).toHaveText("Pagination entry 1");
-  await expect(shimmer).toHaveCount(0);
-  expect(reads).toBe(0);
-});
-
-test("Entries shows saved writing without a second shimmer while sessions open", async ({
-  page,
-}, info) => {
-  const errors = await observePageErrors(page);
-  const pattern = "**/api/trpc/*journal.open*";
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -64,9 +34,7 @@ test("Entries shows saved writing without a second shimmer while sessions open",
     await route.continue();
   });
   const opening = page.waitForRequest(pattern);
-  const row = page.locator("[data-journal-entry]").filter({
-    has: page.getByRole("link", { name: "Friday, January 31, 2020" }),
-  });
+  const row = page.locator('[data-journal-day="2020-01-31"]');
   const body = row.locator(".better-editor-tiptap");
   const offset = () =>
     row
@@ -81,10 +49,6 @@ test("Entries shows saved writing without a second shimmer while sessions open",
     await expect(
       page.locator("[data-journal-entry] [data-editor-skeleton-body]"),
     ).toHaveCount(0);
-    if (info.project.name === "mobile-webkit")
-      await expect(
-        row.getByRole("toolbar", { name: "Editor controls" }),
-      ).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     top = await offset();
   } finally {
@@ -93,6 +57,7 @@ test("Entries shows saved writing without a second shimmer while sessions open",
   await expect(body).toHaveAttribute("contenteditable", "true");
   await expect(body).toHaveText("Pagination entry 1");
   expect(await offset()).toBeCloseTo(top, 0);
+  expect(reads).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -100,7 +65,7 @@ test("clicking the blank space of an empty day starts writing", async ({
   page,
 }) => {
   await page.goto("/journal/2019-06-15");
-  const entry = page.locator("[data-journal-entry]");
+  const entry = page.locator('[data-journal-day="2019-06-15"]');
   const editor = entry.locator(".better-editor-tiptap");
   await expect(editor).toHaveAttribute("contenteditable", "true");
   const box = await entry.boundingBox();

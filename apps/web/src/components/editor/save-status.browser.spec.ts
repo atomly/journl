@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
+import { expect, test } from "~/testing/browser/fixtures";
 
 const COMMITS = "**/api/trpc/*document.commit**";
 const TITLES = "**/api/trpc/*pages.updateTitle**";
@@ -105,7 +105,6 @@ test("the journal shows a lost connection once, not for every entry", async ({
   context,
 }) => {
   await page.goto("/journal");
-  await selectJournalView(page, "Timeline");
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
   await context.setOffline(true);
   await expect(icon(page, "Offline")).toBeVisible();

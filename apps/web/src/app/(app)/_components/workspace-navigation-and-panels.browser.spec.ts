@@ -94,58 +94,45 @@ test("Journal date controls open the calendar and navigate to today", async ({
   await expect(
     page.getByRole("button", { exact: true, name: "Search notes" }),
   ).toBeInViewport();
-  if (page.viewportSize()?.width !== 390)
+  const header = page.locator("header[data-hidden]");
+  const calendar = page.getByRole("grid");
+  if (isMobile) {
+    await header
+      .getByRole("button", { name: "January 1, 2000, open calendar" })
+      .click();
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toBeHidden();
+  } else {
     await expect(
       page.getByRole("link", { exact: true, name: "Journal" }),
     ).toHaveAttribute("aria-current", "page");
-  if (!isMobile) {
-    const header = page.locator("header[data-hidden]");
-    const modes = header
-      .locator('[data-slot="header-actions"]')
-      .getByRole("group", { name: "Journal view" });
-    await expect(modes.getByRole("button", { name: "Entries" })).toBeVisible();
-    await expect(modes.getByRole("button", { name: "Timeline" })).toBeVisible();
-    const date = header.getByRole("button", { name: "Browse journal dates" });
-    await expect(date).toHaveText("Jan 1");
-    await date.click();
-    await expect(page.getByRole("grid")).toBeVisible();
-    await expect(
-      page.getByRole("button", { exact: true, name: "Today" }),
-    ).toBeVisible();
-
-    await page.setViewportSize({ height: 900, width: 620 });
-    await expect(page.getByRole("grid")).toBeHidden();
+    await expect(header).toContainText("January 1, 2000");
+    // Next to Ask Journl the calendar opens from the header.
+    const button = header.getByRole("button", {
+      exact: true,
+      name: "Calendar",
+    });
+    await expect(calendar).toBeHidden();
+    await button.click();
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toBeHidden();
+    await expect(button).toBeFocused();
+    await page
+      .getByRole("button", { exact: true, name: "Close assistant" })
+      .click();
+    await expect(calendar).toBeVisible();
+    await expect(button).toHaveCount(0);
+    await page.setViewportSize({ height: 900, width: 900 });
+    await expect(calendar).toBeHidden();
+    await expect(button).toBeVisible();
   }
-  await page
-    .getByRole("button", { exact: true, name: "Journal route menu" })
-    .click();
-  const menu = page.getByRole("dialog", { name: "Journal" });
-  await expect(menu).toBeVisible();
-  const modes = menu.getByRole("group", { name: "Journal view" });
-  await expect(modes.getByRole("button", { name: "Entries" })).toBeVisible();
-  await page
-    .getByRole("button", { exact: true, name: "Browse dates / history" })
-    .click();
-  await expect(page.getByRole("grid")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page
-    .getByRole("button", { exact: true, name: "Journal route menu" })
-    .click();
-  await expect(
-    page.getByRole("button", { exact: true, name: "Timeline" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { exact: true, name: "Today" }),
-  ).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "Today" }).click();
-  await expect(page).not.toHaveURL(/2000-01-01/);
-  if (!isMobile) {
-    await page.setViewportSize({ height: 1080, width: 1920 });
-    const back = page.getByRole("link", { name: "Back to Journal" });
-    await back.click();
-    await expect(page).toHaveURL(/\/journal$/);
-    await expect(back).toHaveCount(0);
-  }
+  await header.getByRole("button", { exact: true, name: "Today" }).click();
+  await expect(page).toHaveURL(/\/journal$/);
+  await expect(page.locator("[data-journal-day]").first()).toContainText(
+    "· Today",
+  );
 
   await page.goto("/explore");
   const exploreHeader = page.locator("header[data-hidden]");

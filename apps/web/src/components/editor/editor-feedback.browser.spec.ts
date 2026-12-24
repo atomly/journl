@@ -88,10 +88,14 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   const errors = await observePageErrors(page);
   // Both projects use the same owner/database. Conversion consumes the entry,
   // so each browser needs its own source date.
-  const day = info.project.name === "desktop-chromium" ? "24" : "25";
-  const date = `${1988 + info.repeatEachIndex}-08-${day}`;
+  const date = `${1988 + info.repeatEachIndex}-08-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
   await page.goto(`/journal/${date}`);
-  const editor = page.locator(".better-editor-tiptap").first();
+  const day = page.locator(`[data-journal-day="${date}"]`);
+  const editor = page
+    .locator("[data-page-writing-canvas]")
+    .or(day)
+    .locator(".better-editor-tiptap")
+    .first();
   await editor.fill("Entry to move");
   const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
   await expect(paragraphs).toHaveCount(1);
@@ -113,7 +117,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     .evaluateAll((nodes) =>
       nodes.map((node) => (node as HTMLElement).dataset.blockId),
     );
-  await page
+  await day
     .getByRole("button", { exact: true, name: "Convert entry to page" })
     .click();
   await page

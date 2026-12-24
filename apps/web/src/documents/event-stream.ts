@@ -1,23 +1,18 @@
 import { once } from "node:events";
-import { diffCollaborationSnapshots } from "@acme/better-editor/engine/collaboration";
 import { and, eq, inArray } from "@acme/db";
 import { db } from "@acme/db/client";
-import {
-  Document,
-  DocumentCollaboration,
-  DocumentCommit,
-  Page,
-} from "@acme/db/schema";
+import { Document, DocumentCollaboration, Page } from "@acme/db/schema";
 import { canEditDocument } from "./access";
 import { subscribeToDocuments } from "./event-hub";
 import type { DocumentEvent, DocumentEventType } from "./events";
+import type { DocumentSignal } from "./publish-event";
 
 /** Close before the hosting platform's 60 second limit and ask the browser to reconnect. */
 const STREAM_LIFETIME_MS = 50_000;
 /** Tell the browser the stream is alive. It reconnects after 30 silent seconds. */
 const HEARTBEAT_INTERVAL_MS = 12_000;
-/** Larger updates are left for the browser to fetch through `document.sync`. */
-const MAX_UPDATE_BYTES = 48 * 1024;
+/** A browser that falls further behind than this reads the edits itself. */
+const MAX_WAITING_CHARACTERS = 48 * 1024;
 
 /** Thrown when a document was deleted or the user lost access to it. */
 class DocumentUnavailable extends Error {}
@@ -29,6 +24,7 @@ function readRevisions(userId: string, documentIds: string[]) {
   return db
     .select({
       documentId: Document.id,
+      guardedRevision: DocumentCollaboration.structure_revision,
       revision: DocumentCollaboration.revision,
     })
     .from(DocumentCollaboration)
@@ -52,61 +48,61 @@ async function readTitles(
   return rows.map((row) => ({ ...row, type: "title" }));
 }
 
-/**
- * Read the latest revision of each document, skipping those already sent.
- *
- * @param sent - Last revision sent per document. Updated by this function. When
- *   the browser is exactly one revision behind, the event carries the edit.
- *   Otherwise it only carries the number, and the browser syncs.
- */
-async function readNewRevisions(
-  userId: string,
-  documentIds: string[],
-  sent: Map<string, number>,
-): Promise<DocumentEvent[]> {
-  const rows = await db
-    .select({
-      documentId: Document.id,
-      guardedRevision: DocumentCollaboration.structure_revision,
-      previous: DocumentCommit.previous_state,
-      revision: DocumentCollaboration.revision,
-      state: DocumentCollaboration.state,
-    })
-    .from(DocumentCollaboration)
-    .innerJoin(Document, eq(Document.id, DocumentCollaboration.document_id))
-    .leftJoin(
-      DocumentCommit,
-      and(
-        eq(DocumentCommit.document_id, DocumentCollaboration.document_id),
-        eq(DocumentCommit.revision, DocumentCollaboration.revision),
-      ),
-    )
-    .where(visible(userId, documentIds));
-  if (rows.length !== documentIds.length) throw new DocumentUnavailable();
-  return rows.flatMap(({ previous, state, ...cursor }) => {
-    const last = sent.get(cursor.documentId);
-    if (last === cursor.revision) return [];
-    sent.set(cursor.documentId, cursor.revision);
-    const update =
-      last === cursor.revision - 1 && previous
-        ? smallUpdate(previous, state)
-        : undefined;
-    return [{ ...cursor, type: "revision" as const, update }];
-  });
+/** Edits of one document that a browser has not received, oldest first. */
+class WaitingEdits {
+  private edits: Extract<DocumentSignal, { type: "revision" }>[] = [];
+
+  add(edit: Extract<DocumentSignal, { type: "revision" }>) {
+    this.edits.push(edit);
+    const size = this.edits.reduce(
+      (sum, { update = "" }) => sum + update.length,
+      0,
+    );
+    // Without the edits before it, this one only says what the revision is.
+    if (size > MAX_WAITING_CHARACTERS)
+      this.edits = [{ ...edit, update: undefined }];
+  }
+
+  /**
+   * @param last - Last revision the browser received.
+   * @returns Every edit after `last`, or only the newest revision if one of
+   *   them is missing. The browser then reads what it lacks.
+   */
+  after(last: number) {
+    const edits = this.edits
+      .filter(({ revision }) => revision > last)
+      .sort((a, b) => a.revision - b.revision);
+    const complete = edits.every(
+      ({ revision, update }, index) => update && revision === last + 1 + index,
+    );
+    return complete ? edits : edits.slice(-1).map(withoutUpdate);
+  }
 }
 
-/** The edit between two saved states, if it is small enough to stream. */
-function smallUpdate(previous: string, state: string) {
-  try {
-    const update = diffCollaborationSnapshots(
-      Buffer.from(previous, "base64"),
-      Buffer.from(state, "base64"),
-    );
-    if (update.byteLength <= MAX_UPDATE_BYTES)
-      return Buffer.from(update).toString("base64");
-  } catch {
-    // The revision number is enough for the browser to sync.
-  }
+const withoutUpdate = ({
+  update: _,
+  ...signal
+}: Extract<DocumentSignal, { type: "revision" }>) => signal;
+
+/**
+ * Turn waiting edits into events, after checking that this person may still
+ * see the documents.
+ *
+ * @param sent - Last revision sent per document. Updated by this function.
+ */
+async function readEdits(
+  userId: string,
+  waiting: ReadonlyMap<string, WaitingEdits>,
+  sent: Map<string, number>,
+): Promise<DocumentEvent[]> {
+  const rows = await readRevisions(userId, [...waiting.keys()]);
+  if (rows.length !== waiting.size) throw new DocumentUnavailable();
+  return rows.flatMap(({ documentId, guardedRevision }) => {
+    const last = sent.get(documentId) ?? -1;
+    const edits = waiting.get(documentId)?.after(last) ?? [];
+    sent.set(documentId, edits.at(-1)?.revision ?? last);
+    return edits.map((edit) => ({ ...edit, guardedRevision }));
+  });
 }
 
 const frame = (events: readonly DocumentEvent[]) =>
@@ -134,15 +130,24 @@ export async function streamDocumentEvents(options: {
   const { userId } = options;
   const documentIds = [...new Set(options.documentIds)];
 
-  // Repeated signals collapse into one entry, so a slow browser cannot make
-  // this grow. Whatever is read later is always the latest state.
-  const pending = new Map<DocumentEventType, Set<string>>();
+  // Repeated signals collapse into one entry, and edits have a limit, so a slow
+  // browser cannot make this grow.
+  const pending = new Map<
+    Exclude<DocumentEventType, "revision">,
+    Set<string>
+  >();
+  let waiting = new Map<string, WaitingEdits>();
   const wake = new EventTarget();
   const { ready, lost, unsubscribe } = subscribeToDocuments(
     documentIds,
-    ({ type, documentId }) => {
-      const ids = pending.get(type) ?? new Set();
-      pending.set(type, ids.add(documentId));
+    (signal) => {
+      const { documentId, type } = signal;
+      if (type === "revision") {
+        const edits = waiting.get(documentId) ?? new WaitingEdits();
+        edits.add(signal);
+        waiting.set(documentId, edits);
+      } else
+        pending.set(type, (pending.get(type) ?? new Set()).add(documentId));
       wake.dispatchEvent(new Event("signal"));
     },
   );
@@ -172,7 +177,11 @@ export async function streamDocumentEvents(options: {
     }
     for (const row of revisions) sent.set(row.documentId, row.revision);
     baseline = [
-      ...revisions.map((row) => ({ ...row, type: "revision" as const })),
+      ...revisions.map(({ documentId, revision }) => ({
+        documentId,
+        revision,
+        type: "revision" as const,
+      })),
       ...titles,
     ];
   } catch (error) {
@@ -183,14 +192,15 @@ export async function streamDocumentEvents(options: {
 
   /** Read current data for every pending signal. Ignores documents the user cannot see. */
   async function readPending(): Promise<DocumentEvent[]> {
-    const idsOf = (type: DocumentEventType) =>
+    const idsOf = (type: "title" | "moved") =>
       [...(pending.get(type) ?? [])].filter((id) => sent.has(id));
-    const revisions = idsOf("revision");
+    const edits = new Map([...waiting].filter(([id]) => sent.has(id)));
+    waiting = new Map();
     const titles = idsOf("title");
     const moved = idsOf("moved");
     pending.clear();
     const [changed, renamed] = await Promise.all([
-      revisions.length ? readNewRevisions(userId, revisions, sent) : [],
+      edits.size ? readEdits(userId, edits, sent) : [],
       titles.length ? readTitles(userId, titles) : [],
     ]);
     return [
@@ -207,9 +217,9 @@ export async function streamDocumentEvents(options: {
   async function nextChunk(): Promise<string | undefined> {
     while (!signal.aborted) {
       const heartbeat = Date.now() >= nextHeartbeat;
-      if (heartbeat || pending.size) {
+      if (heartbeat || pending.size || waiting.size) {
         if (!(await options.isSignedIn()) || signal.aborted) return;
-        const events = pending.size ? await readPending() : [];
+        const events = await readPending();
         if (signal.aborted) return;
         if (heartbeat) nextHeartbeat = Date.now() + HEARTBEAT_INTERVAL_MS;
         if (events.length) return frame(events);

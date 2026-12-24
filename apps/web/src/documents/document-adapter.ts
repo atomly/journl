@@ -206,7 +206,7 @@ async function hasCommit(tx: Database, documentId: string, id: string) {
 async function saveChange(
   tx: Database,
   document: Document,
-  { after, before, stored }: DocumentChange<typeof journlDocument>,
+  { after, before, stored, update }: DocumentChange<typeof journlDocument>,
   id: string,
 ) {
   const { revision, state, structureRevision } = stored;
@@ -242,7 +242,9 @@ async function saveChange(
     );
   await publishDocumentEvent(tx, {
     documentId: document.id,
+    revision,
     type: "revision",
+    update,
   });
   return embed;
 }

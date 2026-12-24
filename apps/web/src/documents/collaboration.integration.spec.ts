@@ -19,6 +19,7 @@ import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
 import { listWorkspaces } from "~/workspaces/server";
 import { documentServer } from "./document-adapter";
+import { subscribeToDocuments } from "./event-hub";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
 import { documentProtocol } from "./protocol";
@@ -831,12 +832,20 @@ test("an embedding run that could not start is tried again on the next edit", as
   }
 });
 
-/** Follow documents like a browser. Returns the HTTP status if refused. */
-async function followed(userId: string, documentIds: string[]) {
+/**
+ * Follow documents like a browser. Returns the HTTP status if refused.
+ *
+ * @param isSignedIn - The stream waits for this before it sends anything new.
+ */
+async function followed(
+  userId: string,
+  documentIds: string[],
+  isSignedIn: () => Promise<boolean> = async () => true,
+) {
   const disconnect = new AbortController();
   const stream = await streamDocumentEvents({
     documentIds,
-    isSignedIn: async () => true,
+    isSignedIn,
     signal: disconnect.signal,
     userId,
   });
@@ -909,6 +918,79 @@ test("one stream carries edits, renames and moves, starting with the current sta
   } finally {
     await tab.close();
   }
+});
+
+/**
+ * Save edits one after another while the stream of a tab is held back.
+ *
+ * @returns What the tab receives once the stream goes on.
+ */
+async function receivedAfterWaiting(texts: string[]) {
+  const { documentId, first, opened } = await openPage();
+  let release = (_signedIn: boolean) => {};
+  const released = new Promise<boolean>((resolve) => {
+    release = resolve;
+  });
+  const tab = await followed(owner, [documentId], () => released);
+  if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
+  // Told right after the stream, so the stream has every edit once this has.
+  const announced: number[] = [];
+  const { unsubscribe } = subscribeToDocuments([documentId], (signal) => {
+    if (signal.type === "revision") announced.push(signal.revision);
+  });
+  const documents = documentServer(contextFor(owner));
+  try {
+    for (const text of texts)
+      await (await documents.open(documentId)).save([rewrite(first, text)]);
+    await expect.poll(() => announced.at(-1)).toBe(texts.length);
+    release(true);
+    await expect
+      .poll(() => tab.received)
+      .toContainEqual(expect.objectContaining({ revision: texts.length }));
+    return {
+      edits: tab.received.flatMap((event) =>
+        event.type === "revision" && event.revision > 0 ? [event] : [],
+      ),
+      opened,
+    };
+  } finally {
+    unsubscribe();
+    release(true);
+    await tab.close();
+  }
+}
+
+test("a tab that falls behind receives every edit, not just the last revision", async () => {
+  const { edits, opened } = await receivedAfterWaiting(["One", "Two", "Three"]);
+  expect(edits.map(({ revision }) => revision)).toEqual([1, 2, 3]);
+  const replica = createCollaborativeDocument({
+    definition: journlDocument,
+    update: bytes(opened.state),
+  });
+  try {
+    for (const { update } of edits) {
+      if (!update) throw new Error("The edit was not streamed");
+      replica.applyUpdate(bytes(update));
+    }
+    expect(replica.blocks()[0]).toMatchObject({ content: [{ text: "Three" }] });
+  } finally {
+    replica.destroy();
+  }
+});
+
+test.each([
+  // PostgreSQL refuses notifications of 8000 bytes or more.
+  ["an edit is too large for a notification", ["x".repeat(8000)]],
+  // The server must not keep an endless list for a slow tab.
+  [
+    "too much waits for a slow tab",
+    Array.from({ length: 12 }, (_, i) => String(i % 10).repeat(5000)),
+  ],
+])("a tab only learns the latest revision when %s", async (_reason, texts) => {
+  const { edits } = await receivedAfterWaiting(texts);
+  expect(
+    edits.map(({ revision, update }) => [revision, Boolean(update)]),
+  ).toEqual([[texts.length, false]]);
 });
 
 test("converting a journal entry tells the tabs that show it", async () => {

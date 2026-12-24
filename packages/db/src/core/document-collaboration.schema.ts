@@ -44,7 +44,7 @@ export const DocumentCommit = snakeCase.table.withRLS(
     id: t.uuid().notNull(),
     /**
      * Shared state before this commit. Kept for recent commits only, to merge
-     * late structural edits and to send small updates over the event stream.
+     * late structural edits of a browser that cannot send the state itself.
      */
     previous_state: t.text(),
     revision: t.integer().notNull(),

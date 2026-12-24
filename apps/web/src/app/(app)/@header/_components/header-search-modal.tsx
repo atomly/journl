@@ -127,7 +127,7 @@ export function HeaderSearchButton({
       />
       <DialogContent
         id={dialogId}
-        className="flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border bg-popover p-0 ring-0 sm:max-w-[560px]"
+        className="flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-xl border bg-popover p-0 ring-0 sm:max-w-[560px]"
         initialFocus={inputRef}
         data-shell-search
         showCloseButton={false}

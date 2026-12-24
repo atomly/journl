@@ -14,15 +14,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { Document } from "./document.schema.ts";
 import { Workspace } from "./workspace.schema.ts";
-import { workspaceRollout } from "./workspace-rollout.ts";
 
-// Keep the existing physical key for snapshots during the workspace rollout.
-const owner = () => {
-  const key = text("user_id").notNull();
-  if (!workspaceRollout.expanding)
-    key.references(() => Workspace.id, { onDelete: "cascade" });
-  return key;
-};
+// The column is still named user_id, but it holds a workspace ID.
+const owner = () =>
+  text("user_id")
+    .notNull()
+    .references(() => Workspace.id, { onDelete: "cascade" });
 const time = () =>
   timestamp({ mode: "string", withTimezone: true }).notNull().defaultNow();
 
@@ -131,14 +128,10 @@ export const ExploreClusterMember = snakeCase.table.withRLS(
   },
   (t) => [
     primaryKey({ columns: [t.snapshot_id, t.cluster_id, t.document_id] }),
-    ...(workspaceRollout.expanding
-      ? []
-      : [
-          foreignKey({
-            columns: [t.workspace_id, t.document_id],
-            foreignColumns: [Document.workspace_id, Document.id],
-          }).onDelete("cascade"),
-        ]),
+    foreignKey({
+      columns: [t.workspace_id, t.document_id],
+      foreignColumns: [Document.workspace_id, Document.id],
+    }).onDelete("cascade"),
     check("explore_member_role", sql`${t.role} in ('primary', 'related')`),
     foreignKey({
       columns: [t.workspace_id, t.snapshot_id, t.cluster_id],

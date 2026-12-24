@@ -161,9 +161,6 @@ workspace. A pending save continues after a switch.
   uses. A query without one is a bug, even if it checks the account.
 - A person with one workspace sees few new controls. Journl hides the move
   actions and the assistant's source selection until there is a second one.
-- An existing database needs a [staged upgrade](../../README.md#upgrading-a-database-with-existing-notes).
-  It puts all existing writing in Personal and stops if a count, an owner or an
-  order does not match.
 - Explore keeps a column named `user_id` that now holds a workspace ID. A
   rename needs the [migration process](https://github.com/atomly/journl/issues/636).
 
@@ -183,9 +180,8 @@ original.
   [data](https://github.com/atomly/journl/issues/568),
   [switching](https://github.com/atomly/journl/issues/569) and
   [search and AI](https://github.com/atomly/journl/issues/570).
-- [Workspace and membership](../../packages/db/src/core/workspace.schema.ts),
-  [upgrade](../../packages/db/src/backfill-workspaces.ts) and
-  [moves](../../apps/web/src/workspaces/move.ts).
+- [Workspace and membership](../../packages/db/src/core/workspace.schema.ts)
+  and [moves](../../apps/web/src/workspaces/move.ts).
 - [Workspace from the URL](../../apps/web/src/workspaces/paths.ts),
   [document access](../../apps/web/src/documents/access.ts) and
   [assistant scope](../../apps/web/src/ai/workspace-scope.ts).

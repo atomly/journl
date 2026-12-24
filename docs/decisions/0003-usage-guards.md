@@ -43,7 +43,8 @@ holds these rules, including what happens between a renewal and its webhook.
 
 The accounting path can create a period. It groups quantities by unit and
 selects the latest applicable price for that model, provider and unit at the
-event date. A missing unit price produces a warning and that unit contributes
+event date. The [gateway decision](0021-ai-gateway.md) explains how model names
+match stored prices. A missing unit price produces a warning and that unit contributes
 no cost. The workflow adds the calculated amount to the existing aggregate
 in PostgreSQL, so concurrent increments need no client-side read and rewrite.
 

@@ -22,14 +22,17 @@ import { listWorkspaces } from "~/workspaces/server";
 import type { TRPCContext } from "../trpc";
 import { notesRouter } from "./notes";
 
-vi.mock("~/env", () => ({ env: { OPENAI_API_KEY: "unused" } }));
+vi.mock("~/env", () => ({ env: { AI_GATEWAY_API_KEY: "unused" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   return {
     protectedProcedure: initTRPC.context<TRPCContext>().create().procedure,
   };
 });
-vi.mock("ai", () => ({ embed: vi.fn() }));
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("ai")>()),
+  embed: vi.fn(),
+}));
 
 const { db } = createPostgresFixture({
   BlockNode,

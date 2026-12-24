@@ -9,7 +9,7 @@ import {
   type JournlAgentContext,
   zJournlAgentContext,
 } from "~/ai/mastra/agents/journl-agent-context";
-import { miniModel, nanoModel } from "~/ai/providers/openai/text";
+import { models } from "~/ai/models";
 import type { ResearchCache } from "~/ai/tools/research";
 import { research as webSearch } from "~/ai/tools/research";
 import { createPage } from "../../tools/create-page/tool";
@@ -168,7 +168,7 @@ export const journlNano = new Agent({
   id: "journl-nano",
   instructions,
   memory: journlMemory,
-  model: nanoModel,
+  model: models.lookup,
   name: JOURNL_AGENT_NAME,
   tools: tools,
 });
@@ -179,7 +179,7 @@ export const journlMini = new Agent({
   id: "journl-mini",
   instructions,
   memory: journlMemory,
-  model: miniModel,
+  model: models.chat,
   name: JOURNL_AGENT_NAME,
   tools: tools,
 });

@@ -21,8 +21,8 @@ import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
 import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
 import { listWorkspaces } from "../../workspaces/server";
 import { createTestTables } from "../postgres-schema";
+import { startAIGatewayStub } from "./ai-gateway";
 import { browserFixture as data, fixtureId } from "./data";
-import { startOpenAIStub } from "./openai";
 
 /**
  * How the app runs during browser tests, chosen with `BROWSER_TEST_SERVER`.
@@ -55,10 +55,6 @@ if (serverMode === "build")
     );
   });
 
-// Paid provider calls require an explicit opt-in.
-// biome-ignore lint/style/noProcessEnv: Only read by this test server.
-const liveOpenAIKey = process.env.BROWSER_TEST_OPENAI_API_KEY;
-
 // Preserve developer history before the child selects disposable test storage.
 prepareLocalWorkflowStorage(process.cwd(), ".workflow-data");
 
@@ -68,7 +64,7 @@ const container = await new PostgreSqlContainer("pgvector/pgvector:pg17")
   .withStartupTimeout(120000)
   .start();
 const client = postgres(container.getConnectionUri(), { max: 1 });
-const openai = await startOpenAIStub();
+const aiGateway = await startAIGatewayStub();
 let child: ReturnType<typeof spawn> | undefined;
 let stopping = false;
 let workflowDataDir: string | undefined;
@@ -79,7 +75,7 @@ async function cleanup() {
     child.kill("SIGTERM");
     await once(child, "exit");
   }
-  openai.close();
+  aiGateway.close();
   try {
     await client.end({ timeout: 5 });
   } finally {
@@ -783,6 +779,9 @@ try {
       env: {
         // biome-ignore lint/style/noProcessEnv: Preserve runtime PATH while replacing every application credential below.
         ...process.env,
+        // Always the stand-in, so tests never pay for a model call.
+        AI_GATEWAY_API_KEY: "unused",
+        AI_GATEWAY_URL: aiGateway.url,
         AUTH_DEV_ORIGINS: "",
         AUTH_DEV_PROXY_URL: "",
         AUTH_GITHUB_ID: "fixture",
@@ -796,10 +795,6 @@ try {
         CRON_SECRET: "disposable-browser-cron-secret",
         NEXT_TELEMETRY_DISABLED: "1",
         NODE_ENV: serverMode === "build" ? "production" : "development",
-        OPENAI_API_KEY: liveOpenAIKey ?? "unused",
-        OPENAI_API_URL: liveOpenAIKey
-          ? "https://api.openai.com/v1/"
-          : openai.url,
         POSTGRES_LISTEN_URL: container.getConnectionUri(),
         POSTGRES_SSL_MODE: "disable",
         POSTGRES_URL: container.getConnectionUri(),

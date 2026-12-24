@@ -1,8 +1,7 @@
 import "server-only";
 
 import { Memory } from "@mastra/memory";
-import { model as embedder } from "~/ai/providers/openai/embedding";
-import { miniModel } from "~/ai/providers/openai/text";
+import { models } from "~/ai/models";
 import { journlStore } from "./store";
 import { journlVector } from "./vector";
 
@@ -27,12 +26,12 @@ const JOURNL_WORKING_MEMORY_TEMPLATE = `## Preferences
 `;
 
 export const journlMemory = new Memory({
-  embedder: embedder,
+  embedder: models.embedding,
   options: {
     lastMessages: JOURNL_MEMORY_LAST_MESSAGES,
     observationalMemory: {
       enabled: false,
-      model: miniModel,
+      model: models.chat,
       observation: {
         // when to run the Observer
         messageTokens: JOURNL_OBSERVATIONAL_TOKENS,

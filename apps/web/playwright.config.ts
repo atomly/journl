@@ -4,10 +4,9 @@ import {
   type ReporterDescription,
 } from "@playwright/test";
 
-const { BROWSER_TEST_OPENAI_API_KEY, BROWSER_TEST_SERVER, CI } =
+const { BROWSER_TEST_SERVER, CI } =
   // biome-ignore lint/style/noProcessEnv: Playwright runner flags are separate from app configuration.
   process.env;
-const liveAI = Boolean(BROWSER_TEST_OPENAI_API_KEY);
 
 const reporter: ReporterDescription[] = CI
   ? [["list"], ["json", { outputFile: "test-results/summary.json" }]]
@@ -26,7 +25,6 @@ export default defineConfig({
   ],
   reporter,
   testDir: "./src",
-  testIgnore: liveAI ? [] : ["**/*.live.browser.spec.ts"],
   testMatch: "**/*.browser.spec.ts",
   timeout: 120_000,
   use: {

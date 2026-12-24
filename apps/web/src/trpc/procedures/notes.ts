@@ -19,7 +19,7 @@ import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
-import { model } from "~/ai/providers/openai/embedding";
+import { models } from "~/ai/models";
 import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
@@ -176,7 +176,10 @@ export const notesRouter = {
         }
         if (textNotes.length >= end) return textResults;
 
-        const { embedding } = await embed({ model, value: input.query });
+        const { embedding } = await embed({
+          model: models.embedding,
+          value: input.query,
+        });
         const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
 
         const matches = await ctx.db

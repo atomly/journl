@@ -383,7 +383,7 @@
   body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] button {
     width: 24px;
     min-width: 24px;
-    translate: -4px;
+    translate: -6px;
     justify-content: flex-start;
     padding: 0;
   }

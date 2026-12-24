@@ -96,6 +96,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     .or(day)
     .locator(".better-editor-tiptap")
     .first();
+  await expect(editor).toHaveAttribute("contenteditable", "true");
   await editor.fill("Entry to move");
   const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
   await expect(paragraphs).toHaveCount(1);

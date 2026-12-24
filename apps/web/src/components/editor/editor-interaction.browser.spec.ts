@@ -284,7 +284,8 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
         parent.scrollHeight > parent.clientHeight &&
         /auto|scroll/.test(getComputedStyle(parent).overflowY)
       ) {
-        parent.scrollTop += Math.min(32, Math.max(0, top - 100));
+        // Less than a line, so the last tap stays over the same block.
+        parent.scrollTop += Math.min(16, Math.max(0, top - 100));
         break;
       }
     }

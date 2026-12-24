@@ -281,7 +281,7 @@ test.describe("document editor", () => {
     await expect(editor).toBeVisible();
     const status = page.locator("[data-save-status]");
     await expect(page.locator("header [data-save-status]")).toBeVisible();
-    const scroller = page.locator("div.overflow-auto").filter({ has: editor });
+    const scroller = page.locator("[data-app-container]");
     let release!: () => void;
     let started!: () => void;
     const startedSaving = new Promise<void>((resolve) => {
@@ -340,9 +340,8 @@ test.describe("document editor", () => {
     await page.screenshot({
       path: info.outputPath("journal-failed-at-top.png"),
     });
-    await scroller.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
+    // The end of this day. Older days can follow it.
+    await editor.evaluate((element) => element.scrollIntoView(false));
     expect(
       await scroller.evaluate((element) => element.scrollTop),
     ).toBeGreaterThan(1000);

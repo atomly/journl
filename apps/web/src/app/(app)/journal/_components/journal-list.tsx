@@ -55,8 +55,10 @@ const DAY_OFFSET = 14;
 const PHONE_DAY_OFFSET = 54;
 /** A day counts as being read from here, just before it reaches the top. */
 const READING_LINE = 110;
-/** The page counts as still after half a second without movement. */
+/** A day has arrived after half a second in its place. */
 const ARRIVED_FRAMES = 30;
+/** Stop trying after ten seconds, for a place that no longer exists. */
+const MAX_ARRIVING_FRAMES = 600;
 /** Wait for scrolling to stop before remembering the place. */
 const SAVE_POSITION_MS = 100;
 /** Virtuoso needs a positive index for the first row, however many are added above. */
@@ -266,7 +268,14 @@ function JournalList({
     <Virtuoso
       // Virtuoso does not accept undefined for either of these.
       {...(initialRow
-        ? { initialTopMostItemIndex: initialRow }
+        ? {
+            initialTopMostItemIndex: {
+              ...initialRow,
+              // How tall the day is shows once it is there. Until then, a place
+              // further down could be past it.
+              offset: Math.min(initialRow.offset, 0),
+            },
+          }
         : { initialItemCount: Math.min(2, rows.length) })}
       components={listParts}
       computeItemKey={(_, row) => row.key}
@@ -462,7 +471,7 @@ function useRecordEntry(around: string | null) {
 
 /**
  * Hold the day someone came for in its place while the days around it load.
- * Ends once the page is still, or as soon as the reader takes over.
+ * Ends once it stays there, or as soon as the reader takes over.
  *
  * @param offset - How far the day is scrolled past the top. Undefined opens the
  *   list at its very top.
@@ -481,13 +490,22 @@ function useArrival(
     }
     arriving.current = true;
     let frameId: number;
-    let still = 0;
+    let frames = 0;
+    let inPlace = 0;
+    let previous: number | null = null;
     const hold = () => {
       const day = findDay(scroller, date);
-      const before = scroller.scrollTop;
-      if (day) scroller.scrollTop += offset - scrolledPast(scroller, day);
-      still = day && Math.abs(scroller.scrollTop - before) < 1 ? still + 1 : 0;
-      if (still < ARRIVED_FRAMES) frameId = requestAnimationFrame(hold);
+      const distance =
+        day && Math.min(offset, day.clientHeight) - scrolledPast(scroller, day);
+      // The list also moves itself when it measures a row above the day.
+      // Correct only what it leaves, or the page moves twice as far.
+      if (distance && distance === previous) scroller.scrollTop += distance;
+      previous = distance;
+      // Until the text below has loaded, the page may be too short to reach it.
+      inPlace = distance !== null && Math.abs(distance) < 1 ? inPlace + 1 : 0;
+      frames++;
+      if (inPlace < ARRIVED_FRAMES && frames < MAX_ARRIVING_FRAMES)
+        frameId = requestAnimationFrame(hold);
       else arriving.current = false;
     };
     frameId = requestAnimationFrame(hold);
@@ -516,7 +534,7 @@ function scrolledPast(scroller: HTMLElement, day: Element) {
 
 /** Follow the day being read, and remember the place for Back and reload. */
 function useReadingPosition(scroller: HTMLElement) {
-  const { leaving, setReading } = useJournal();
+  const { arriving, leaving, setReading } = useJournal();
   useEffect(() => {
     let frameId: number | undefined;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -533,13 +551,15 @@ function useReadingPosition(scroller: HTMLElement) {
     };
     const save = () => {
       clearTimeout(timeoutId);
+      // On the way to a day the page passes others. Those are not being read.
+      if (arriving.current) return;
       const position = read();
       if (position) savePosition(position);
     };
     const onScroll = () => {
       frameId ??= requestAnimationFrame(() => {
         frameId = undefined;
-        const position = read();
+        const position = arriving.current ? undefined : read();
         if (position) setReading(position.date);
       });
       clearTimeout(timeoutId);
@@ -553,5 +573,5 @@ function useReadingPosition(scroller: HTMLElement) {
       clearTimeout(timeoutId);
       if (frameId !== undefined) cancelAnimationFrame(frameId);
     };
-  }, [leaving, scroller, setReading]);
+  }, [arriving, leaving, scroller, setReading]);
 }

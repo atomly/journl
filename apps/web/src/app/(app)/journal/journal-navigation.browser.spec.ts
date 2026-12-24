@@ -1,4 +1,5 @@
 import type { Page, TestInfo } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
   journalEditor,
@@ -142,6 +143,37 @@ test.describe("with saved writing", () => {
     await expect(grid).not.toHaveAccessibleName(/January 2020/);
     await expect(page).toHaveURL(/\/journal\/2020-01-31$/);
   });
+
+  test("a long entry above many short ones keeps the place of a day and of a line in it", async ({
+    page,
+    isMobile,
+  }, info) => {
+    // The list guesses the height of a row until it has measured it, and then
+    // moves the page itself.
+    const year = ownYear(info) - 10;
+    await write(page, `${year}-06-10`, "A long entry above. ".repeat(400));
+    const date = `${year}-06-01`;
+    await page.goto(`/journal/${date}`);
+    await expect(journalEditor(page, date)).toBeEditable();
+    await expect(day(page, `${year}-06-10`)).toBeAttached();
+    await expectTop(page, date, isMobile ? 54 : 14);
+    await expect(journalEditor(page, date)).toBeInViewport();
+
+    // A reload far down the long entry must not end up past it.
+    const long = `${year}-06-10`;
+    await page.goto(`/journal/${long}`);
+    await expect(journalEditor(page, long)).toBeEditable();
+    await page.locator("[data-app-container]").evaluate((element) => {
+      element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      element.scrollTop += 900;
+    });
+    await page.waitForTimeout(500);
+    const place = await top(page, long);
+    expect(place).toBeLessThan(-500);
+    await page.reload();
+    await expect(journalEditor(page, long)).toBeEditable();
+    await expectTop(page, long, place);
+  });
 });
 
 test("an empty day is ready for writing, and is saved only once written on", async ({
@@ -231,6 +263,36 @@ test("later days stay folded above today until asked for", async ({
     .click();
   await expect(days.first()).toContainText("· Today");
   await expect(days.first()).toBeInViewport();
+});
+
+test("a day below a long entry keeps its place, also while the page reloads", async ({
+  page,
+}, info) => {
+  // Older than the long entry, so that one loads above it.
+  const date = `${1960 + (ownYear(info) - 2031)}-04-01`;
+  await page.addInitScript(() => {
+    const places: unknown[] = [];
+    const replace = window.history.replaceState.bind(window.history);
+    window.history.replaceState = (state, ...rest) => {
+      if (state?.journalPosition) places.push(state.journalPosition.date);
+      replace(state, ...rest);
+    };
+    Object.assign(window, { savedPlaces: places });
+  });
+  await write(page, date, "Below a long entry");
+  await expect(day(page, browserFixture.longJournalDate)).toBeAttached();
+  const place = await top(page, date);
+  await page.reload();
+  await expect(journalEditor(page, date)).toBeEditable();
+  await expectTop(page, date, place);
+  await expect(header(page)).toContainText(`${date.slice(0, 4)}`);
+  // An in-between place would open the wrong day if the page reloaded again.
+  await page.waitForTimeout(1000);
+  const places = await page.evaluate(
+    () => (window as typeof window & { savedPlaces: string[] }).savedPlaces,
+  );
+  expect(places.filter((other) => other !== date)).toEqual([]);
+  await expectTop(page, date, place);
 });
 
 test("an address that is not a date has no journal", async ({ page }) => {

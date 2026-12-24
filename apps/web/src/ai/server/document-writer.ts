@@ -250,6 +250,9 @@ export async function streamDocumentWriter({
                 lastMessages: false,
                 readOnly: true,
                 semanticRecall: false,
+                ...(request.workspace
+                  ? { workingMemory: { enabled: false } }
+                  : {}),
               },
               resource: user.id,
               thread: getChatRootThreadId(user.id),

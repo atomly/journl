@@ -223,6 +223,20 @@ test("a journal entry moves to the same day elsewhere, but never over another en
     dialog.getByRole("button", { name: "Work Already has an entry" }),
   ).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // Search stays in this workspace until it is asked to look everywhere.
+  await page.getByRole("button", { name: "Search notes" }).click();
+  const search = page.getByRole("dialog", { name: "Search your notebook" });
+  const searched = page.waitForResponse(/notes\.getSimilarNotes/);
+  await search.getByRole("combobox", { name: "Search notes" }).fill("zebra");
+  const result = search.getByRole("option", { name: new RegExp(text) });
+  await searched;
+  await expect(result).toHaveCount(0);
+  await search.getByRole("combobox", { name: "Search in" }).click();
+  await page.getByRole("option", { name: "All workspaces" }).click();
+  await expect(result).toContainText("Work");
+  await result.click();
+  await expect(page).toHaveURL(`/w/${work.id}${day}`);
 });
 
 test("a moved page keeps its place on screen, and the list offers to open it", async ({
@@ -268,6 +282,45 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   // A link from before the move still finds it.
   await page.goto(`/w/${work.id}/pages/${note.id}`);
   await expect(page).toHaveURL(`/w/${browserFixture.owner}/pages/${note.id}`);
+});
+
+test("Ask Journl shows what it reads, once there is a choice", async ({
+  page,
+  isMobile,
+}) => {
+  const openAssistant = async () => {
+    if (isMobile)
+      await page.getByRole("button", { name: "Toggle Chat Drawer" }).click();
+    await expect(
+      page
+        .getByRole("textbox", { exact: true, name: "Message" })
+        .filter({ visible: true }),
+    ).toBeEnabled();
+  };
+  const sources = page
+    .getByRole("button", { name: /^Read from/ })
+    .filter({ visible: true });
+  await page.goto("/journal");
+  await openAssistant();
+  await expect(sources).toHaveCount(0);
+
+  await addWorkspace(page, "Work", "BriefcaseBusiness");
+  await page.reload();
+  await openAssistant();
+  await expect(sources).toHaveText("All workspaces");
+  await sources.click();
+  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
+  await expect(page.getByRole("menu")).toContainText(
+    "Select Personal to let Journl edit here.",
+  );
+  await expect(sources).toHaveText("Work");
+  await expect(
+    page
+      .getByText("Journl can’t edit here, because Personal isn’t selected.")
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
+  await expect(sources).toHaveText("All workspaces");
 });
 
 test.describe("many workspaces", () => {

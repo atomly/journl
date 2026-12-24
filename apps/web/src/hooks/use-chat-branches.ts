@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { getChatRootThreadId } from "~/ai/chat-thread";
+import type { WorkspaceSelection } from "~/ai/workspace-scope";
 import { useTRPCClient } from "~/trpc/react";
 
 /** Mastra owns saved history. AI SDK owns the active branch's streaming state. */
@@ -15,8 +16,10 @@ export function useChatBranches(
   chat: Chat<UIMessage>,
   owner: string,
   thread: RefObject<string>,
+  workspace?: RefObject<WorkspaceSelection>,
 ) {
   const client = useTRPCClient();
+  const initialClient = useRef(client);
   const root = getChatRootThreadId(owner);
   const [threadId, setThreadId] = useState(root);
   const [loading, setLoading] = useState(true);
@@ -49,11 +52,11 @@ export function useChatBranches(
     pending.current = true;
     const createInitialChat = () => {
       if (!initialCreation.current)
-        initialCreation.current = client.chat.create.mutate();
+        initialCreation.current = initialClient.current.chat.create.mutate();
       return initialCreation.current;
     };
     // Each application load gets a new thread. Saved transcripts are not
-    // resumed automatically; resource-scoped working memory remains shared.
+    // resumed automatically. Changing the workspace keeps this conversation.
     void createInitialChat()
       .then((history) => {
         if (!current) return;
@@ -72,7 +75,7 @@ export function useChatBranches(
       current = false;
       mounted.current = false;
     };
-  }, [activate, client]);
+  }, [activate]);
 
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -150,6 +153,7 @@ export function useChatBranches(
                   .join("\n"),
               }
             : undefined;
+        const origin = workspace?.current;
         const branch = await client.chat.branch.mutate({
           kind,
           messageId,
@@ -157,12 +161,16 @@ export function useChatBranches(
           threadId: thread.current,
         });
         if (!mounted.current) return;
+        if (workspace?.current !== origin)
+          throw new Error(
+            "The workspace changed. Retry from the original workspace.",
+          );
         activate(branch.threadId, branch.messages, branch.hasMore);
         if (kind === "edit")
           void chat.sendMessage({ text: text ?? "" }).catch(() => {});
         else void chat.regenerate().catch(() => {});
       }),
-    [activate, chat, client, run, thread],
+    [activate, chat, client, run, thread, workspace],
   );
 
   const editMessage = useCallback(

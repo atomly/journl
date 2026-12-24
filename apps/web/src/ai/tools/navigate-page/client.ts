@@ -2,15 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zNavigatePageInput } from "./schema";
 
-export function useNavigatePageTool() {
+export function useNavigatePageTool(workspaceId = "", isCurrent = () => true) {
   const router = useRouter();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const tool = createClientTool({
     execute: async (toolCall, chat) => {
-      const page = `/pages/${toolCall.input.id}`;
+      const page = workspacePath(`/pages/${toolCall.input.id}`, workspaceId);
       router.push(page);
       try {
         await whenEditorReady(`page:${toolCall.input.id}`);
@@ -25,6 +26,7 @@ export function useNavigatePageTool() {
         });
         return;
       }
+      if (!isCurrent()) return;
       if (!prepareEdits(`page:${toolCall.input.id}`))
         throw new Error("The destination changed before writing became ready.");
       void chat.addToolOutput({

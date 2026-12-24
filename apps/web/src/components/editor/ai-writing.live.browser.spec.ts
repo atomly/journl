@@ -4,6 +4,7 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { parseJsonEventStream, uiMessageChunkSchema } from "ai";
 import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+import { workspaceIdFromPath } from "~/workspaces/paths";
 
 // Explicit opt-in: the ordinary browser suite uses no paid provider credentials.
 // Auth, chat, generation, streaming, editor transactions and persistence are real.
@@ -184,6 +185,7 @@ test("live tools keep the current write contract despite obsolete calls in histo
   );
   test.setTimeout(120_000);
   const target = fixtureId(1);
+  await page.goto(`/pages/${target}`);
   const response = await page.request.post("/api/ai/journl-agent", {
     data: {
       context: {
@@ -232,6 +234,10 @@ test("live tools keep the current write contract despite obsolete calls in histo
           role: "user",
         },
       ],
+      workspace: {
+        activeId: workspaceIdFromPath(new URL(page.url()).pathname),
+        readFrom: "all",
+      },
     },
     timeout: 120_000,
   });

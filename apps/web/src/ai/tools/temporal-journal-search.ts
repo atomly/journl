@@ -1,7 +1,8 @@
 import { documentMarkdown } from "@acme/document";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { api } from "~/trpc/server";
+import { workspacePath } from "~/workspaces/paths";
+import { workspaceReader } from "./workspace-reader";
 
 export const temporalJournalSearch = createTool({
   description: `Search journal entries between two dates.
@@ -12,7 +13,9 @@ Use for:
 - single-day lookups by setting from and to to the same date
 
 Compose with semantic search when topical filtering is also needed.`,
-  execute: async ({ from, to }) => {
+  execute: async ({ from, to }, context) => {
+    const api = await workspaceReader(context?.requestContext);
+    if (!api) return [];
     const results = await api.journal.getBetween({
       from: from,
       to: to,
@@ -27,7 +30,7 @@ Compose with semantic search when topical filtering is also needed.`,
           content: markdown,
           date: result.date,
           id: result.id,
-          link: `/journal/${result.date}`,
+          link: workspacePath(`/journal/${result.date}`, result.workspace_id),
         };
       }),
     );

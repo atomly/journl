@@ -1,12 +1,13 @@
 "use client";
 import { getLastUserMessage } from "~/ai/mastra/agents/journl-agent-intent";
 import { getOpenAIReasoningEffort } from "~/ai/mastra/agents/journl-agent-reasoning";
+import type { WorkspaceSelection } from "~/ai/workspace-scope";
 import { getWritingContext } from "~/ai/writing-context";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zWriteInput } from "./schema";
 
-export function useWriteTool() {
+export function useWriteTool(workspace?: WorkspaceSelection) {
   const { getEditors, getEditTarget, getReasoning, claimWriteRun } =
     useJournlAgent();
   return createClientTool({
@@ -28,6 +29,7 @@ export function useWriteTool() {
         target && getEditors().get(target.id) === target ? target : undefined;
       const output = entry
         ? await entry.session.run({
+            ...(workspace ? { workspace } : {}),
             conversation: getWritingContext(chat.messages),
             instruction: getLastUserMessage(chat.messages),
             reasoningEffort: getOpenAIReasoningEffort(getReasoning()),

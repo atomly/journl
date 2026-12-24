@@ -91,8 +91,8 @@ function blockOrder(rows: BlockRows) {
  * Yjs always produces *a* result, but it can silently drop text typed into a
  * block that the other writer moved, retyped or deleted. This replays each side
  * from their common ancestor. If they touched different blocks and none of them
- * went missing, the Yjs result is right. Otherwise the blocks are merged by `mergeBlocks`, and the candidate
- * is changed to match.
+ * went missing, the Yjs result is right. Otherwise the blocks are merged by
+ * `mergeBlocks`, and the candidate is changed to match.
  *
  * @param options.ancestor - Shared state both edits started from, if still available.
  * @param options.current - Saved document before the incoming update.

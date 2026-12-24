@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "@acme/db";
+import { and, eq, inArray, type SQLWrapper, sql } from "@acme/db";
 import {
   BlockEdge,
   BlockNode,
@@ -26,6 +26,17 @@ import {
 } from "~/trpc/procedures/tree-helpers";
 import type { TRPCContext } from "~/trpc/trpc";
 
+/**
+ * Change only where a row belongs. Without its own `updated_at`, every row
+ * would count as edited just now, and search would list it as such.
+ */
+function rehome(table: { updated_at: SQLWrapper }, workspaceId: string) {
+  return {
+    updated_at: sql<string>`${table.updated_at}`,
+    workspace_id: workspaceId,
+  };
+}
+
 /** Give documents, and everything stored with them, a new home. */
 async function moveDocuments(
   tx: TRPCContext["db"],
@@ -33,7 +44,6 @@ async function moveDocuments(
   destination: string,
   documents: string[],
 ) {
-  const set = { workspace_id: destination };
   // Snapshot memberships use a composite FK to the document's current home.
   await tx
     .delete(ExploreClusterMember)
@@ -45,7 +55,7 @@ async function moveDocuments(
     );
   const moved = await tx
     .update(Document)
-    .set({ ...set, updated_at: sql`${Document.updated_at}` })
+    .set(rehome(Document, destination))
     .where(
       and(eq(Document.workspace_id, source), inArray(Document.id, documents)),
     )
@@ -60,7 +70,7 @@ async function moveDocuments(
   ]) {
     await tx
       .update(table)
-      .set(set)
+      .set(rehome(table, destination))
       .where(
         and(
           eq(table.workspace_id, source),
@@ -70,7 +80,7 @@ async function moveDocuments(
   }
   await tx
     .update(DocumentReference)
-    .set(set)
+    .set(rehome(DocumentReference, destination))
     .where(
       and(
         eq(DocumentReference.workspace_id, source),
@@ -128,11 +138,10 @@ export async function moveSubtree(
   const previous = placeOf(
     await detachEdge({ db: tx, edgeId: root.edge, workspaceId: source }),
   );
-  const set = { workspace_id: destination };
   if (folders.length) {
     const moved = await tx
       .update(Folder)
-      .set({ ...set, updated_at: sql`${Folder.updated_at}` })
+      .set(rehome(Folder, destination))
       .where(and(eq(Folder.workspace_id, source), inArray(Folder.id, folders)))
       .returning({ id: Folder.id });
     if (moved.length !== folders.length)
@@ -141,7 +150,7 @@ export async function moveSubtree(
   if (pages.length) {
     const rows = await tx
       .update(Page)
-      .set({ ...set, updated_at: sql`${Page.updated_at}` })
+      .set(rehome(Page, destination))
       .where(and(eq(Page.workspace_id, source), inArray(Page.id, pages)))
       .returning({ id: Page.document_id });
     if (rows.length !== pages.length) throw new TRPCError({ code: "CONFLICT" });
@@ -150,11 +159,11 @@ export async function moveSubtree(
   }
   await tx
     .update(TreeNode)
-    .set(set)
+    .set(rehome(TreeNode, destination))
     .where(and(eq(TreeNode.workspace_id, source), inArray(TreeNode.id, ids)));
   await tx
     .update(TreeEdge)
-    .set(set)
+    .set(rehome(TreeEdge, destination))
     .where(
       and(eq(TreeEdge.workspace_id, source), inArray(TreeEdge.node_id, ids)),
     );
@@ -206,10 +215,7 @@ export async function moveJournalEntry(
     });
   const [moved] = await tx
     .update(JournalEntry)
-    .set({
-      updated_at: sql`${JournalEntry.updated_at}`,
-      workspace_id: destination,
-    })
+    .set(rehome(JournalEntry, destination))
     .where(
       and(
         eq(JournalEntry.workspace_id, source),

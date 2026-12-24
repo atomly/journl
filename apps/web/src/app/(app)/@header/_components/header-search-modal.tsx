@@ -286,7 +286,9 @@ export function HeaderSearchButton({
                                 {note.header}
                               </HighlightedText>
                             ) : (
-                              new Date(note.date).toLocaleDateString()
+                              new Date(
+                                `${note.date}T00:00`,
+                              ).toLocaleDateString()
                             )}
                             {" · "}
                             {note.type === "journal" ? "Journal" : "Page"}

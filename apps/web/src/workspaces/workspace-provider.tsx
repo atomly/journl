@@ -162,8 +162,6 @@ export function WorkspaceProvider({
       const item = index === undefined ? undefined : latest.current.list[index];
       if (!item) return;
       event.preventDefault();
-      // Don't pull the page away from under an open dialog.
-      if (document.querySelector('[data-slot="dialog-content"]')) return;
       latest.current.select(item.id);
     };
     window.addEventListener("keydown", onKeyDown);

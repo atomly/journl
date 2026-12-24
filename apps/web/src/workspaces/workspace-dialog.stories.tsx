@@ -57,6 +57,23 @@ export const Create = meta.story({
   },
 });
 
+/** A mistake in the emoji field can't block saving from the other tab. */
+export const InvalidEmoji = meta.story({
+  args: { view: { item: work, kind: "edit" } },
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole("button", { name: "Emoji" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Another emoji" }),
+      "abc",
+    );
+    await expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter one emoji.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Icons" }));
+    await expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  },
+});
+
 /** The dialog stays open with what was typed. */
 export const SaveError = meta.story({
   args: {

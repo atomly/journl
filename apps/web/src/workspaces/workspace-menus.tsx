@@ -10,8 +10,11 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import {
@@ -35,44 +38,90 @@ import { WorkspaceIcon } from "./workspace-icon";
 
 type Item = { id: string; name: string; icon: string };
 
-/** The workspace's name above everything it contains, with its own actions. */
+type WorkspaceMenuProps = {
+  items: Item[];
+  current: Item;
+  onSelect: (id: string) => void;
+  onEdit: (item: Item) => void;
+  onCreate: () => void;
+};
+
+/** The workspace's name above everything it contains, with a menu. */
 export function WorkspaceHeading({
-  item,
+  items,
+  current,
+  onSelect,
   onEdit,
+  onCreate,
   onDelete,
-}: {
-  item: Item;
-  onEdit: () => void;
-  /** Leave out for the only workspace, which can't be deleted. */
-  onDelete?: () => void;
-}) {
+}: WorkspaceMenuProps & { onDelete: (item: Item) => void }) {
+  const mac = useIsMac();
+  // The only workspace can't be deleted, and there is nowhere to switch to.
+  const several = items.length > 1;
   return (
     <h2 className="journl-workspace-heading">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={
-            <button type="button" aria-label={`${item.name} workspace`}>
+            <button type="button" aria-label={`${current.name} workspace`}>
               <span className="journl-workspace-heading-icon">
-                <WorkspaceIcon icon={item.icon} className="size-[18px]" />
+                <WorkspaceIcon icon={current.icon} className="size-[18px]" />
               </span>
-              <span className="truncate">{item.name}</span>
+              <span className="truncate">{current.name}</span>
               <Ellipsis aria-hidden className="journl-workspace-heading-more" />
             </button>
           }
         />
         <DropdownMenuContent className="w-(--anchor-width) rounded-md p-1.5">
-          <DropdownMenuGroup>
-            <DropdownMenuItem onClick={onEdit}>
-              <Pencil />
-              Edit workspace
+          <DropdownMenuItem onClick={() => onEdit(current)}>
+            <Pencil />
+            Edit workspace
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="mx-2 my-1.5" />
+          {several && (
+            <>
+              <DropdownMenuRadioGroup
+                aria-label="Switch workspace"
+                value={current.id}
+                onValueChange={(id: string) => onSelect(id)}
+              >
+                {items.map((item, index) => {
+                  const shortcut = shortcutFor(index, mac);
+                  return (
+                    <DropdownMenuRadioItem
+                      key={item.id}
+                      value={item.id}
+                      closeOnClick
+                      aria-keyshortcuts={shortcut?.aria}
+                      className="journl-workspace-heading-choice"
+                    >
+                      <WorkspaceIcon icon={item.icon} />
+                      <span className="truncate">{item.name}</span>
+                      {shortcut && (
+                        <DropdownMenuShortcut aria-hidden>
+                          {shortcut.label}
+                        </DropdownMenuShortcut>
+                      )}
+                    </DropdownMenuRadioItem>
+                  );
+                })}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator className="mx-2 my-1.5" />
+            </>
+          )}
+          <DropdownMenuItem onClick={onCreate}>
+            <Plus />
+            New workspace
+          </DropdownMenuItem>
+          {several && (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => onDelete(current)}
+            >
+              <Trash2 />
+              Delete workspace…
             </DropdownMenuItem>
-            {onDelete && (
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 />
-                Delete workspace…
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuGroup>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </h2>
@@ -86,13 +135,7 @@ export function WorkspaceMenu({
   onSelect,
   onEdit,
   onCreate,
-}: {
-  items: Item[];
-  current: Item;
-  onSelect: (id: string) => void;
-  onEdit: (item: Item) => void;
-  onCreate: () => void;
-}) {
+}: WorkspaceMenuProps) {
   const [open, setOpen] = useState(false);
   const mobile = useIsMobile();
   const mac = useIsMac();

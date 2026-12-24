@@ -26,6 +26,7 @@ import {
   useWorkspaceId,
   workspacePath,
 } from "./navigation";
+import { usePreloadTrees } from "./use-preload-trees";
 import { shortcutIndex, useIsMac } from "./use-shortcuts";
 import { useWorkspaces } from "./use-workspaces";
 import {
@@ -41,6 +42,8 @@ const WorkspaceContext = createContext<{
   /** The workspace on screen, or the one that is opening. */
   current: Workspace | undefined;
   dialog: ReactNode;
+  /** Load what the sidebar needs, because a switch is likely. */
+  preload: (id: string) => void;
   select: (id: string) => void;
   show: (view: WorkspaceDialogView) => void;
   reorder: (ids: string[]) => void;
@@ -52,7 +55,13 @@ const WorkspaceContext = createContext<{
  * Mount it once, around both. It also handles the shortcuts, remembers the
  * last workspace used, and follows changes made in other tabs.
  */
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider({
+  children,
+  owner,
+}: {
+  children: ReactNode;
+  owner: string;
+}) {
   const account = useAccountTRPC();
   const trpc = useTRPC();
   const client = useQueryClient();
@@ -70,6 +79,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     // Always count again: this is what the user agrees to delete.
     gcTime: 0,
     staleTime: 0,
+  });
+  const preload = usePreloadTrees({
+    current: routeId,
+    ids: list.map((item) => item.id),
+    owner,
   });
   const [currentId, setCurrentId] = useOptimistic(active?.id);
   const listKey = account.workspace.list.queryKey();
@@ -203,6 +217,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         })),
       [list, pathname],
     ),
+    preload,
     reorder,
     select,
     show: setView,

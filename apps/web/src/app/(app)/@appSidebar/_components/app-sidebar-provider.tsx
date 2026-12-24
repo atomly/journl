@@ -18,7 +18,13 @@ import { WorkspaceProvider } from "~/workspaces/workspace-provider";
 const NavigationSidebar = React.createContext<ReturnType<
   typeof useSidebar
 > | null>(null);
-function NavigationScope({ children }: { children: React.ReactNode }) {
+function NavigationScope({
+  children,
+  owner,
+}: {
+  children: React.ReactNode;
+  owner: string;
+}) {
   const sidebar = useSidebar();
   const pathname = useWorkspacePathname();
   const { setOpenMobile } = sidebar;
@@ -30,7 +36,7 @@ function NavigationScope({ children }: { children: React.ReactNode }) {
   }, [pathname, setOpenMobile]);
   return (
     <NavigationSidebar value={sidebar}>
-      <WorkspaceProvider>{children}</WorkspaceProvider>
+      <WorkspaceProvider owner={owner}>{children}</WorkspaceProvider>
     </NavigationSidebar>
   );
 }
@@ -46,10 +52,11 @@ export function useNavigationSidebar() {
 type AppSidebarProviderProps = Omit<
   React.ComponentProps<typeof SidebarProvider>,
   "open" | "onOpenChange" | "initialWidthRem" | "onResizeEnd"
->;
+> & { owner: string };
 
 export function AppSidebarProvider({
   children,
+  owner,
   ...props
 }: AppSidebarProviderProps) {
   const { preferences, updatePreferences } = useAppPreferences();
@@ -99,7 +106,7 @@ export function AppSidebarProvider({
       initialWidthRem={preferences.appSidebarWidthRem}
       onResizeEnd={handleResizeEnd}
     >
-      <NavigationScope>{children}</NavigationScope>
+      <NavigationScope owner={owner}>{children}</NavigationScope>
     </SidebarProvider>
   );
 }

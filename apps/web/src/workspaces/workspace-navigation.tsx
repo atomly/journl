@@ -30,7 +30,7 @@ export function SidebarWorkspaceHeading() {
 }
 
 export function SidebarWorkspaceTabs() {
-  const { items, current, dialog, reorder, select, show } =
+  const { items, current, dialog, preload, reorder, select, show } =
     useWorkspaceSwitcher();
   return (
     <>
@@ -38,6 +38,7 @@ export function SidebarWorkspaceTabs() {
         items={items}
         currentId={current?.id}
         onCreate={() => show({ kind: "create" })}
+        onIntent={preload}
         onReorder={reorder}
         onSelect={select}
       />

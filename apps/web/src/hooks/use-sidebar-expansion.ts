@@ -33,6 +33,20 @@ export function readSidebarExpansion(
   }
 }
 
+/** The folders that were left open, as node IDs. */
+export function savedOpenFolders(owner: string) {
+  try {
+    return new Set(
+      Object.keys(
+        readSidebarExpansion(localStorage.getItem(storageKey(owner))),
+      ),
+    );
+  } catch {
+    // Storage can be disabled.
+    return new Set<string>();
+  }
+}
+
 /** Saved opens < active ancestors < manual choices for the current navigation target. */
 export function useSidebarExpansion(
   owner: string | undefined,

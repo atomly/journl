@@ -15,6 +15,17 @@ export function workspacePath(path: string, workspaceId: string) {
   return `/w/${encodeURIComponent(workspaceId)}${path}`;
 }
 
+/**
+ * How much of a page a link preloads, for `prefetch` on a Next.js link. Pages
+ * and Explore load their content in the browser, so the whole page can be
+ * preloaded without showing old content. Others stop at their loading file.
+ */
+export function linkPrefetch(href: string) {
+  return /^\/(?:pages(?:\?.*)?|explore)$/.test(withinWorkspace(href))
+    ? true
+    : undefined;
+}
+
 /** Keep the view, never a source workspace's entity ID, filter or block selection. */
 export function switchWorkspacePath(pathname: string, workspaceId: string) {
   const url = new URL(withinWorkspace(pathname), "https://journl.invalid");

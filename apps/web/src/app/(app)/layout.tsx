@@ -42,7 +42,7 @@ async function AppLayout({
       workspaces={workspaces}
     >
       <AppProgressBar className="fixed top-0 left-0 z-4 h-1 w-full" />
-      <AppSidebarProvider>
+      <AppSidebarProvider owner={owner.id}>
         {appSidebar}
         <SidebarInset className="flex max-h-dvh min-w-0 flex-col gap-y-4">
           <AppLayoutProvider>

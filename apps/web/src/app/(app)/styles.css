@@ -450,7 +450,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 
 @media (pointer: coarse) {
   [data-slot="header-actions"] button,
-  [data-sidebar="footer"] button,
+  [data-sidebar="footer"] button:not(.journl-workspace-dots button),
   [data-sidebar="menu-button"] {
     min-width: 44px;
     min-height: 44px;
@@ -874,6 +874,418 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   }
   .journl-navigation-create > [data-slot="button"]:disabled {
     color: GrayText;
+  }
+}
+
+/* Workspace switcher. */
+.journl-workspace-heading {
+  flex-shrink: 0;
+  margin: 0 8px 6px;
+}
+.journl-workspace-heading > button {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 2px;
+  border-radius: 10px;
+  color: var(--foreground);
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  text-align: left;
+}
+.journl-workspace-heading > button:is(:hover, [data-popup-open]) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.journl-workspace-heading-icon,
+.journl-workspace-preview {
+  --tile: color-mix(in srgb, var(--foreground) 9%, transparent);
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--tile);
+}
+.journl-workspace-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+.journl-workspace-heading-more {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .journl-workspace-heading
+    > button:not(:hover, :focus-visible, [data-popup-open])
+    > .journl-workspace-heading-more {
+    opacity: 0;
+  }
+}
+
+/* Four icons fill the strip. Tabs share its width, so a narrow panel shrinks
+   their hit areas instead of cutting one off. */
+.journl-workspace-tabs {
+  --tab: 32px;
+  --tile: 26px;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.journl-workspace-strip-area {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+.journl-workspace-strip {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: calc(var(--visible) * var(--tab));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.journl-workspace-strip[data-dragging] {
+  scroll-snap-type: none;
+}
+.journl-workspace-slot,
+.journl-workspace-spacer {
+  --slot: calc(100% / var(--visible));
+  flex: 0 0 var(--slot);
+}
+.journl-workspace-slot {
+  margin-left: calc(var(--offset, 0) * var(--slot));
+}
+.journl-workspace-slot[data-group-start] {
+  scroll-margin-left: calc(var(--offset, 0) * var(--tab));
+  scroll-snap-align: start;
+}
+.journl-workspace-spacer {
+  flex-basis: calc(var(--offset, 0) * var(--slot));
+}
+.journl-workspace-tab,
+.journl-workspace-add {
+  display: grid;
+  width: 100%;
+  height: var(--tab);
+  place-items: center;
+  color: var(--muted-foreground);
+  -webkit-touch-callout: none;
+  touch-action: pan-x;
+  user-select: none;
+}
+.journl-workspace-add {
+  width: var(--tab);
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.journl-workspace-add > svg {
+  width: 16px;
+  height: 16px;
+}
+.journl-workspace-add:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+.journl-workspace-tile {
+  display: grid;
+  width: var(--tile);
+  height: var(--tile);
+  place-items: center;
+  border-radius: 8px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.journl-workspace-tile > svg {
+  opacity: 0.8;
+}
+.journl-workspace-tile > svg[data-emoji] {
+  filter: grayscale(1);
+}
+.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile {
+  color: var(--foreground);
+}
+.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile > svg {
+  filter: none;
+  opacity: 1;
+}
+.journl-workspace-tab[aria-current] .journl-workspace-tile {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.journl-workspace-lifted {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  margin: 1px auto;
+  place-items: center;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 9px;
+  background: var(--popover);
+  box-shadow: 0 6px 16px #0006;
+  color: var(--foreground);
+}
+:is(.journl-workspace-tab, .journl-workspace-add):focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.journl-workspace-dots {
+  display: grid;
+  height: 14px;
+  place-items: center;
+}
+.journl-workspace-dots > div {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  touch-action: none;
+  transition:
+    height 0.18s,
+    padding 0.18s,
+    background 0.18s;
+}
+/* A finger needs more room than the dots show. */
+.journl-workspace-dots > div::before {
+  position: absolute;
+  inset: -6px -10px;
+  content: "";
+}
+.journl-workspace-dots button {
+  position: relative;
+  display: grid;
+  height: 100%;
+  padding: 0 3px;
+  place-items: center;
+  border-radius: 99px;
+  transition: padding 0.18s;
+}
+.journl-workspace-dots button::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--foreground);
+  content: "";
+  opacity: 0.3;
+  transition:
+    width 0.18s,
+    height 0.18s,
+    opacity 0.12s;
+}
+.journl-workspace-dots button[aria-current]::before {
+  opacity: 1;
+}
+.journl-workspace-dots button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.journl-workspace-dots[data-pressed] > div {
+  height: 24px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--foreground) 16%, var(--popover));
+  box-shadow: 0 4px 14px #0004;
+}
+.journl-workspace-dots[data-pressed] button {
+  padding: 0 4.5px;
+}
+.journl-workspace-dots[data-pressed] button::before {
+  width: 7px;
+  height: 7px;
+}
+
+/* Header: one line that reads workspace / folder / page. */
+.journl-crumb-workspace {
+  display: flex;
+  height: 32px;
+  min-width: 0;
+  max-width: 45%;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+button.journl-crumb-workspace {
+  margin-left: -8px;
+  padding: 0 6px 0 8px;
+  border-radius: 8px;
+  color: var(--foreground);
+}
+.journl-crumb-separator {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  opacity: 0.6;
+}
+.journl-workspace-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+.journl-workspace-list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+/* The whole row switches, including the shortcut beside the name. */
+.journl-workspace-list > li > button:first-child::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.journl-workspace-list button {
+  display: flex;
+  min-width: 0;
+  height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.journl-workspace-list button:first-child {
+  flex: 1;
+  text-align: left;
+}
+div.journl-workspace-list > button {
+  width: 100%;
+}
+.journl-workspace-list :is(li, div > button):hover {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.journl-workspace-list button > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.journl-workspace-list button[aria-current] {
+  font-weight: 600;
+}
+.journl-workspace-list button[aria-current] > svg {
+  color: inherit;
+}
+.journl-workspace-list kbd {
+  margin-right: 8px;
+  color: var(--muted-foreground);
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+}
+.journl-workspace-list button[data-edit] {
+  position: relative;
+  justify-content: center;
+}
+.journl-workspace-list button[data-edit] > svg {
+  width: 14px;
+  height: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .journl-workspace-list button[data-edit] {
+    position: absolute;
+    right: 0;
+    opacity: 0;
+  }
+  .journl-workspace-list > li:is(:hover, :focus-within) button[data-edit] {
+    opacity: 1;
+  }
+  .journl-workspace-list > li:is(:hover, :focus-within) kbd {
+    visibility: hidden;
+  }
+}
+/* The rail has room for the main links and the account only. */
+[data-state="collapsed"]
+:is(.journl-workspace-heading, .journl-workspace-tabs) {
+  display: none;
+}
+@media (width <= 700px), (pointer: coarse) {
+  .journl-workspace-tabs {
+    --tab: 44px;
+    --tile: 32px;
+  }
+}
+@media (width <= 700px) {
+  .journl-workspace-heading > button {
+    height: 52px;
+    font-size: 17px;
+  }
+  .journl-workspace-heading-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .journl-workspace-tile,
+  .journl-workspace-lifted {
+    border-radius: 10px;
+  }
+  .journl-workspace-tile > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .journl-workspace-dots {
+    height: 18px;
+  }
+  .journl-workspace-dots > div {
+    height: 28px;
+  }
+  .journl-workspace-dots button {
+    padding: 0 4px;
+  }
+  .journl-workspace-dots button::before {
+    width: 6px;
+    height: 6px;
+  }
+  .journl-workspace-dots[data-pressed] button {
+    padding: 0 6px;
+  }
+  .journl-workspace-dots[data-pressed] button::before {
+    width: 8px;
+    height: 8px;
+  }
+  .journl-crumb-workspace {
+    height: 44px;
+    max-width: 60%;
+  }
+  .journl-workspace-list {
+    padding: 10px;
+  }
+  .journl-workspace-list button {
+    height: 48px;
+    font-size: 15px;
+  }
+  .journl-workspace-list button[data-edit] {
+    width: 48px;
+  }
+  .journl-workspace-list kbd {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .journl-workspace-tab[aria-current] .journl-workspace-tile {
+    outline: 2px solid Highlight;
+  }
+  .journl-workspace-dots button::before {
+    background: ButtonText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journl-workspace-tile,
+  .journl-workspace-dots :is(div, button, button::before) {
+    transition: none;
   }
 }
 

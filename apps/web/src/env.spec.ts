@@ -6,7 +6,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test("validates app env schema with mocked variables", async () => {
+function stubRequiredSettings() {
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("CI", "");
   vi.stubEnv("AUTH_GITHUB_ID", "test-github-id");
@@ -15,15 +15,24 @@ test("validates app env schema with mocked variables", async () => {
   vi.stubEnv("AUTH_GOOGLE_SECRET", "test-google-secret");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_test_123");
-  vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
-  vi.stubEnv("OPENAI_API_URL", "https://api.openai.com/v1/");
   vi.stubEnv("POSTGRES_URL", "https://example.com/postgres");
   vi.stubEnv("PUBLIC_WEB_URL", "https://example.com");
   vi.stubEnv("SUPABASE_SECRET", "test-supabase-secret");
+}
 
+test("validates app env schema with mocked variables", async () => {
+  stubRequiredSettings();
   await expect(import("./env")).resolves.toMatchObject({
     env: { PUBLIC_WEB_URL: "https://example.com" },
   });
+});
+
+test("research refuses a model that cannot use OpenAI's web search", async () => {
+  stubRequiredSettings();
+  vi.stubEnv("AI_RESEARCH_MODEL", "anthropic/claude-haiku-4.5");
+  await expect(import("./env")).rejects.toThrow(
+    "AI_RESEARCH_MODEL: Research needs an OpenAI model",
+  );
 });
 
 test("CI remains available to Next configuration", async () => {

@@ -6,12 +6,17 @@ import {
   InvalidDocumentWriterRequest,
   parseDocumentWriterRequest,
 } from "~/ai/server/document-writer-request";
+import {
+  includesActiveWorkspace,
+  resolveWorkspaceScope,
+} from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
 import { openServerDraft } from "~/documents/collaboration";
 import { documentProtocol } from "~/documents/protocol";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
+import { listWorkspaces } from "~/workspaces/server";
 
 export const maxDuration = 300;
 
@@ -28,12 +33,33 @@ const handler = withAuthGuard(
         }
         const request = parseDocumentWriterRequest(body);
         req.signal.throwIfAborted();
+        if (!request.workspace) throw new InvalidDocumentWriterRequest();
+        const workspace = resolveWorkspaceScope(
+          await listWorkspaces(db, user.id),
+          request.workspace,
+        );
+        if (!workspace?.active || !includesActiveWorkspace(request.workspace))
+          return Response.json(
+            { error: "Workspace not available for writing" },
+            { status: 403 },
+          );
+        const workspaceId = workspace.active.id;
         if (request.saveTo) {
           const { documentId, protocol, runId } = request.saveTo;
           if (protocol !== documentProtocol)
             return Response.json(
               { error: "Reload to update the editor." },
               { status: 412 },
+            );
+          // The assistant only writes in the workspace that is on screen.
+          const target = await db.query.Document.findFirst({
+            columns: { id: true },
+            where: { id: documentId, workspace_id: workspaceId },
+          });
+          if (!target)
+            return Response.json(
+              { error: "Document not found" },
+              { status: 404 },
             );
           const draft = await openServerDraft(
             { afterResponse: after, db, session },
@@ -52,6 +78,7 @@ const handler = withAuthGuard(
             where: {
               id: request.targetEditor.slice("page:".length),
               user_id: user.id,
+              workspace_id: workspaceId,
             },
           });
           if (!page)

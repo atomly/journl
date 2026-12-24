@@ -15,7 +15,7 @@ import { FatalError, sleep } from "workflow";
 import { start } from "workflow/api";
 import { z } from "zod/v4";
 
-import { model } from "~/ai/providers/openai/embedding";
+import { models } from "~/ai/models";
 import { startModelUsage } from "./model-usage";
 import { createTransaction } from "./utils/transaction";
 
@@ -144,14 +144,14 @@ async function embedDocument(
 
   const { embeddings, usage } = await embedMany({
     maxRetries: 5,
-    model,
+    model: models.embedding,
     values: chunks.map((chunk) => chunk.text),
   });
 
   await startModelUsage({
     metrics: [{ quantity: usage.tokens, unit: USAGE_UNITS.TOKENS }],
-    modelId: model.modelId,
-    modelProvider: model.provider,
+    modelId: models.embedding.modelId,
+    modelProvider: models.embedding.provider,
     userId: document.user_id,
   });
 
@@ -183,6 +183,7 @@ async function embedDocument(
       },
       user_id: document.user_id,
       vector: embedding,
+      workspace_id: document.workspace_id,
     });
   }
 
@@ -214,6 +215,7 @@ async function replaceEmbeddings(
         and(
           eq(Document.id, document.id),
           eq(Document.user_id, document.user_id),
+          eq(Document.workspace_id, document.workspace_id),
         ),
       )
       .for("update");

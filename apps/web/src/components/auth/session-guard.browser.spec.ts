@@ -22,7 +22,7 @@ async function openPage(page: Page, text: string) {
     data: { json: { title: text } },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  const path = `/pages/${(await response.json()).result.data.json.id}`;
+  const path = `/w/${browserFixture.owner}/pages/${(await response.json()).result.data.json.id}`;
   await page.goto(path);
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();

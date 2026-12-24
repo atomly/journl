@@ -10,7 +10,10 @@ const fixture = vi.hoisted(() => ({
   createPage: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/journal",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("~/app/(app)/@appSidebar/_components/app-sidebar-provider", () => ({
   useNavigationSidebar: () => ({ isMobile: false, setOpenMobile: vi.fn() }),
 }));
@@ -66,7 +69,7 @@ test.each([
   ["New folder", "click"],
   ["New page", "Enter"],
   ["New folder", "Enter"],
-])("Library %s runs its creation action via %s", async (label, activation) => {
+])("%s runs its creation action via %s", async (label, activation) => {
   const onCreateStart = vi.fn();
   await act(async () => {
     root.render(

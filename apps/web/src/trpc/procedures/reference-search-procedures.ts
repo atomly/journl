@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, ilike, inArray, lt, or } from "@acme/db";
+import { and, asc, desc, eq, gt, ilike, inArray, lt, or, sql } from "@acme/db";
 import { BlockSearchText, JournalEntry, Page } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure } from "../trpc";
 
 import { truncate } from "./reference-api-helpers";
@@ -21,9 +22,13 @@ export const referenceSearchProcedures = {
         cursor: z.string().optional(),
         limit: z.number().min(1).max(50).default(20),
         query: z.string().min(1).max(200),
+        workspaceId: z.string().min(1).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaceId = input.workspaceId
+        ? await requireWorkspace(ctx.db, ctx.session.user.id, input.workspaceId)
+        : ctx.workspaceId;
       let after: { documentId: string; blockId: string } | undefined;
       if (input.cursor) {
         try {
@@ -51,7 +56,7 @@ export const referenceSearchProcedures = {
         .from(BlockSearchText)
         .where(
           and(
-            eq(BlockSearchText.user_id, ctx.session.user.id),
+            eq(BlockSearchText.workspace_id, workspaceId),
             ilike(BlockSearchText.search_text, pattern),
             after
               ? or(
@@ -79,7 +84,7 @@ export const referenceSearchProcedures = {
               .from(Page)
               .where(
                 and(
-                  eq(Page.user_id, ctx.session.user.id),
+                  eq(Page.workspace_id, workspaceId),
                   inArray(Page.document_id, documentIds),
                 ),
               )
@@ -94,7 +99,7 @@ export const referenceSearchProcedures = {
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  eq(JournalEntry.workspace_id, workspaceId),
                   inArray(JournalEntry.document_id, documentIds),
                 ),
               )
@@ -121,8 +126,8 @@ export const referenceSearchProcedures = {
         const snippet = truncate(match.snippet, 160).text;
         const href =
           note.kind === "page"
-            ? `${env.PUBLIC_WEB_URL}/pages/${note.entityId}#block=${match.blockId}`
-            : `${env.PUBLIC_WEB_URL}/journal/${note.title}#block=${match.blockId}`;
+            ? `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${note.entityId}#block=${match.blockId}`
+            : `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${note.title}#block=${match.blockId}`;
         return [
           {
             blockId: match.blockId,
@@ -154,13 +159,17 @@ export const referenceSearchProcedures = {
         cursor: z.string().optional(),
         limit: z.number().min(1).max(50).default(20),
         query: z.string().max(200),
+        workspaceId: z.string().min(1).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaceId = input.workspaceId
+        ? await requireWorkspace(ctx.db, ctx.session.user.id, input.workspaceId)
+        : ctx.workspaceId;
       const cursorScope = JSON.stringify({
         limit: input.limit,
         query: input.query,
-        userId: ctx.session.user.id,
+        workspaceId,
       });
       let pageAfter: z.infer<typeof zSearchAfter> | undefined;
       let journalAfter: z.infer<typeof zSearchAfter> | undefined;
@@ -200,7 +209,7 @@ export const referenceSearchProcedures = {
         .from(Page)
         .where(
           and(
-            eq(Page.user_id, ctx.session.user.id),
+            eq(Page.workspace_id, workspaceId),
             ilike(Page.title, pattern),
             pageAfter
               ? or(
@@ -225,8 +234,8 @@ export const referenceSearchProcedures = {
         .from(JournalEntry)
         .where(
           and(
-            eq(JournalEntry.user_id, ctx.session.user.id),
-            ilike(JournalEntry.date, pattern),
+            eq(JournalEntry.workspace_id, workspaceId),
+            ilike(sql`${JournalEntry.date}::text`, pattern),
             journalAfter
               ? or(
                   lt(JournalEntry.updated_at, journalAfter.updatedAt),
@@ -244,7 +253,7 @@ export const referenceSearchProcedures = {
         ...pages.map((page) => ({
           documentId: page.documentId,
           entityId: page.entityId,
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.entityId}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${page.entityId}`,
           kind: "page" as const,
           title: page.title,
           updatedAt: page.updatedAt,
@@ -252,7 +261,7 @@ export const referenceSearchProcedures = {
         ...entries.map((entry) => ({
           documentId: entry.documentId,
           entityId: entry.entityId,
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${entry.date}`,
           kind: "journal" as const,
           title: entry.date,
           updatedAt: entry.updatedAt,

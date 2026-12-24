@@ -17,6 +17,7 @@ import {
   user,
 } from "@acme/db/schema";
 import { beforeAll, expect, test, vi } from "vitest";
+import { listWorkspaces } from "~/workspaces/server";
 import { createPostgresFixture } from "../testing/postgres";
 import { markExploreDirty } from "./refresh";
 import {
@@ -74,12 +75,16 @@ beforeAll(async () => {
         name: "Explore integration fixture",
       })),
     );
-    await tx.insert(Document).values(ids.map((id) => ({ id, user_id: owner })));
+    for (const account of [owner, other]) await listWorkspaces(tx, account);
+    await tx
+      .insert(Document)
+      .values(ids.map((id) => ({ id, user_id: owner, workspace_id: owner })));
     await tx.insert(Page).values(
       ids.map((id, i) => ({
         document_id: id,
         title: i === 0 ? "Testing threads" : `Fixture note ${i}`,
         user_id: owner,
+        workspace_id: owner,
       })),
     );
     await tx.insert(BlockNode).values(
@@ -91,6 +96,7 @@ beforeAll(async () => {
         document_id: ids[i]!,
         id,
         user_id: owner,
+        workspace_id: owner,
       })),
     );
     await tx.insert(BlockSearchText).values(
@@ -99,6 +105,7 @@ beforeAll(async () => {
         document_id: ids[i]!,
         search_text: "A supporting passage",
         user_id: owner,
+        workspace_id: owner,
       })),
     );
     await tx.insert(DocumentReference).values([
@@ -112,6 +119,7 @@ beforeAll(async () => {
         target_key: `document:${ids[1]}#block:${blocks[1]}`,
         target_kind: "document",
         user_id: owner,
+        workspace_id: owner,
       },
       {
         occurrence_path: "/1",
@@ -122,6 +130,7 @@ beforeAll(async () => {
         target_kind: "external",
         target_url: "https://example.com/resource",
         user_id: owner,
+        workspace_id: owner,
       },
     ]);
     await markExploreDirty(tx, owner);
@@ -209,7 +218,7 @@ integration(
         document_id: ids[2]!,
         role: "primary",
         snapshot_id: originalSnapshot,
-        user_id: other,
+        workspace_id: other,
       }),
     ).rejects.toThrow();
     await expect(
@@ -218,7 +227,7 @@ integration(
         document_id: ids[0]!,
         role: "primary",
         snapshot_id: originalSnapshot,
-        user_id: owner,
+        workspace_id: owner,
       }),
     ).rejects.toThrow();
   },
@@ -230,7 +239,7 @@ integration(
     const [before] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     await expect(
       db.transaction(async (tx) => {
         await markExploreDirty(tx, owner);
@@ -240,13 +249,13 @@ integration(
     const [after] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(after?.source_revision).toBe(before?.source_revision);
     expect(
       await db
         .select()
         .from(ExploreRefreshOutbox)
-        .where(eq(ExploreRefreshOutbox.user_id, owner)),
+        .where(eq(ExploreRefreshOutbox.workspace_id, owner)),
     ).toEqual([]);
   },
   30000,
@@ -262,13 +271,13 @@ integration(
           lease_token: randomUUID(),
           lease_until: sql`now() + interval '1 minute'`,
         })
-        .where(eq(ExploreState.user_id, owner));
+        .where(eq(ExploreState.workspace_id, owner));
     });
     expect(await refreshExploreSnapshot(owner)).toBe("busy");
     await db
       .update(ExploreState)
       .set({ lease_until: sql`now() - interval '1 second'` })
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(await refreshExploreSnapshot(owner)).toBe("published");
     const summary = await getCluster(db, owner, clusterId);
     expect(summary.summary?.id).toBe(clusterId);
@@ -284,7 +293,7 @@ integration(
       .where(
         and(
           eq(ExploreCluster.id, clusterId),
-          eq(ExploreCluster.user_id, owner),
+          eq(ExploreCluster.workspace_id, owner),
         ),
       );
     const oldPage = await listClusterMembers(db, owner, {
@@ -303,7 +312,7 @@ integration(
       .delete(ExploreSnapshot)
       .where(
         and(
-          eq(ExploreSnapshot.user_id, owner),
+          eq(ExploreSnapshot.workspace_id, owner),
           eq(ExploreSnapshot.id, oldPage.snapshotId!),
         ),
       );
@@ -324,17 +333,21 @@ integration(
     const ancestor = randomUUID();
     const intermediate = randomUUID();
     await db.insert(ExploreCluster).values([
-      { id: ancestor, retired_at: new Date().toISOString(), user_id: owner },
+      {
+        id: ancestor,
+        retired_at: new Date().toISOString(),
+        workspace_id: owner,
+      },
       {
         id: intermediate,
         retired_at: new Date().toISOString(),
-        user_id: owner,
+        workspace_id: owner,
       },
     ]);
     await db.insert(ExploreClusterLineage).values([
-      { from_id: ancestor, to_id: intermediate, user_id: owner },
-      { from_id: intermediate, to_id: clusterId, user_id: owner },
-      { from_id: intermediate, to_id: ancestor, user_id: owner },
+      { from_id: ancestor, to_id: intermediate, workspace_id: owner },
+      { from_id: intermediate, to_id: clusterId, workspace_id: owner },
+      { from_id: intermediate, to_id: ancestor, workspace_id: owner },
     ]);
     expect((await getCluster(db, owner, ancestor)).successors).toEqual([
       { id: clusterId, name: "My chosen name" },
@@ -353,12 +366,14 @@ integration(
     const [state] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     const snapshotId = state?.active_snapshot_id;
     if (!snapshotId) throw new Error("Fixture snapshot missing");
     await db
       .insert(ExploreCluster)
-      .values([ancestor, ...successors].map((id) => ({ id, user_id: owner })));
+      .values(
+        [ancestor, ...successors].map((id) => ({ id, workspace_id: owner })),
+      );
     await db.insert(ExploreClusterSnapshot).values(
       successors.map((id, i) => ({
         cluster_id: id,
@@ -368,7 +383,7 @@ integration(
         representatives: [],
         snapshot_id: snapshotId,
         source_count: 0,
-        user_id: owner,
+        workspace_id: owner,
       })),
     );
     await db.insert(ExploreClusterLineage).values(
@@ -376,7 +391,7 @@ integration(
         from_id: ancestor,
         kind: "split" as const,
         to_id: id,
-        user_id: owner,
+        workspace_id: owner,
       })),
     );
     const first = await getCluster(db, owner, ancestor);
@@ -390,14 +405,14 @@ integration(
         kind: "merge",
         source_revision: first.revision + 1,
         to_id: clusterId,
-        user_id: owner,
+        workspace_id: owner,
       },
       {
         from_id: successors[0]!,
         kind: "merge",
         source_revision: first.revision + 1,
         to_id: clusterId,
-        user_id: owner,
+        workspace_id: owner,
       },
     ]);
     const second = await getCluster(
@@ -461,7 +476,7 @@ integration(
         .from(ExploreClusterSnapshot)
         .where(
           and(
-            eq(ExploreClusterSnapshot.user_id, owner),
+            eq(ExploreClusterSnapshot.workspace_id, owner),
             eq(ExploreClusterSnapshot.snapshot_id, threads.snapshotId!),
           ),
         ),

@@ -1,7 +1,6 @@
 "use client";
 
 import { PanelLeft } from "lucide-react";
-import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import {
@@ -13,13 +12,15 @@ import {
   useIsMobile,
   useShellViewport,
 } from "~/components/ui/use-shell-viewport";
+import { useWorkspacePathname } from "~/workspaces/navigation";
+import { WorkspaceProvider } from "~/workspaces/workspace-provider";
 
 const NavigationSidebar = React.createContext<ReturnType<
   typeof useSidebar
 > | null>(null);
 function NavigationScope({ children }: { children: React.ReactNode }) {
   const sidebar = useSidebar();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const { setOpenMobile } = sidebar;
   // Account links used to unmount the workspace and its navigation sheet.
   React.useEffect(() => {
@@ -27,7 +28,11 @@ function NavigationScope({ children }: { children: React.ReactNode }) {
       setOpenMobile(false);
     }
   }, [pathname, setOpenMobile]);
-  return <NavigationSidebar value={sidebar}>{children}</NavigationSidebar>;
+  return (
+    <NavigationSidebar value={sidebar}>
+      <WorkspaceProvider>{children}</WorkspaceProvider>
+    </NavigationSidebar>
+  );
 }
 export function useNavigationSidebar() {
   const sidebar = React.useContext(NavigationSidebar);

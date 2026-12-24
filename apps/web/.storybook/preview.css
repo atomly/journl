@@ -1,4 +1,5 @@
 @import "../src/app/styles.css";
+@import "../src/app/(app)/styles.css";
 
 /* next/font is not available here; load the same Inter file directly. */
 @font-face {

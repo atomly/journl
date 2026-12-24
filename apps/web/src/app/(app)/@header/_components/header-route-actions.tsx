@@ -23,18 +23,36 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  Ellipsis,
   FileText,
   Folder,
   XIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { localDate } from "~/lib/local-date";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "~/workspaces/navigation";
+
+function CrumbSeparator({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("journl-crumb-separator", className)}>
+      /
+    </span>
+  );
+}
 
 function RouteDisclosure({
   open,
@@ -43,7 +61,6 @@ function RouteDisclosure({
   title,
   trigger,
   children,
-  suppressed = false,
   journal = false,
 }: {
   open: boolean;
@@ -52,24 +69,18 @@ function RouteDisclosure({
   title: string;
   trigger: React.ReactElement;
   children: React.ReactNode;
-  /** A menu with nothing to choose from never opens; the trigger stays an identity control. */
-  suppressed?: boolean;
   journal?: boolean;
 }) {
   const mobile = useIsMobile();
   const ready = useShellReady();
-  const handleOpenChange = (value: boolean) => {
-    if (suppressed) return;
-    onOpenChange(value);
-  };
   if (mobile)
     return (
-      <Dialog open={suppressed ? false : open} onOpenChange={handleOpenChange}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTrigger render={trigger} aria-label={label} disabled={!ready} />
         <DialogContent
           data-shell-menu
           data-journal-route-menu={journal || undefined}
-          data-library-route-menu={!journal || undefined}
+          data-pages-route-menu={!journal || undefined}
           className="flex max-h-[65dvh] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
         >
           <Surface
@@ -88,13 +99,13 @@ function RouteDisclosure({
       </Dialog>
     );
   return (
-    <Popover open={suppressed ? false : open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} aria-label={label} disabled={!ready} />
       <PopoverContent
         align="start"
         data-shell-route-popover
         data-journal-route-menu={journal || undefined}
-        data-library-route-menu={!journal || undefined}
+        data-pages-route-menu={!journal || undefined}
         className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
       >
         <Surface
@@ -124,9 +135,16 @@ function RouteDisclosure({
   );
 }
 
-export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
+/** One line that says where you are, plus the actions that belong there. */
+export function HeaderRouteActions({
+  workspace,
+  actions,
+}: {
+  workspace?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  const pathname = useWorkspacePathname();
+  const router = useWorkspaceRouter();
   const trpc = useTRPC();
   const agent = useJournlAgent();
   const currentTitle = useSyncExternalStore(
@@ -171,62 +189,21 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
     return () => observer.disconnect();
   }, [journal, mobile]);
   const inlineJournal = journal && !mobile && wideJournal;
-  const library = pathname === "/library";
   const explore =
     pathname.startsWith("/explore") || pathname.startsWith("/graph");
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
-  const label =
-    account || subscription
-      ? "Account & plan"
-      : journal
-        ? "Journal"
-        : library
-          ? "All pages"
-          : explore
-            ? "Explore"
-            : "Library";
   const { preferences, updatePreferences } = useAppPreferences();
   const date = /^\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(pathname)?.[1];
-  const detail = subscription
-    ? "Subscription"
-    : account
-      ? pathname === "/account/security"
-        ? "Security"
-        : "Settings"
-      : journal
-        ? date
-          ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })
-          : preferences.journalTimelineView === "entries"
-            ? "Entries"
-            : "Timeline"
-        : library
-          ? "Browse pages and folders"
-          : explore
-            ? "Threads and connections"
-            : path
-                ?.map((item) =>
-                  item.id === pageId && currentTitle !== null
-                    ? currentTitle || "Untitled"
-                    : item.name || "Untitled",
-                )
-                .join(" / ") ||
-              currentTitle ||
-              "";
   const navigate = (url: string) => {
     router.push(url);
     closeMenu();
     setDateOpen(false);
   };
-  // Notebook identity routes repeat the breadcrumb across the trigger and
-  // the menu; the header shows the section instead, and a path with only the
-  // current node has nothing to choose from, so its menu never opens.
-  const identityRoute = Boolean(pageId || folderId);
-  const identityMenuSuppressed = identityRoute && (path?.length ?? 2) <= 1;
+  const ancestors = path?.slice(0, -1) ?? [];
+  const nameOf = (item: { id: string; name: string | null }) =>
+    (item.id === pageId && currentTitle !== null ? currentTitle : item.name) ||
+    "Untitled";
   const journalModes = (
     <fieldset className="journal-route-modes">
       <legend className="sr-only">Journal view</legend>
@@ -247,6 +224,10 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
     </fieldset>
   );
   const selectedDate = date ? new Date(`${date}T12:00:00`) : undefined;
+  const shortDate = selectedDate?.toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+  });
   const journalCalendar = (
     <Calendar
       key={date}
@@ -289,124 +270,158 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
       {browseDates && journalCalendar}
     </>
   );
-  return (
-    <div ref={headerContent} className="flex min-w-0 flex-1 items-center gap-2">
-      {inlineJournal || library || explore || account || subscription ? (
-        <div className="min-w-0">
-          <span className="block truncate font-semibold">{label}</span>
-          <span className="block truncate text-muted-foreground text-xs">
-            {detail}
-          </span>
-        </div>
-      ) : (
+  const pathMenu = path?.map((item) => {
+    const active = item.id === (pageId ?? folderId);
+    const Icon = item.node_type === "page" ? FileText : Folder;
+    return (
+      <Link
+        key={item.node_id}
+        onClick={closeMenu}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          buttonVariants({ size: "sm", variant: "ghost" }),
+          "h-auto min-h-9 pointer-coarse:min-h-11 w-full justify-start gap-2.5 whitespace-normal px-2.5 py-1.5 text-left aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
+        )}
+        href={
+          item.node_type === "page"
+            ? `/pages/${item.id}`
+            : `/folders/${item.id}`
+        }
+      >
+        <Icon aria-hidden="true" className="text-muted-foreground" />
+        <span className="wrap-anywhere min-w-0 flex-1">{nameOf(item)}</span>
+        {active && (
+          <Check aria-hidden="true" className="text-muted-foreground" />
+        )}
+      </Link>
+    );
+  });
+  const crumbTrigger = (text: string) => (
+    <Button
+      variant="ghost"
+      className="journl-crumb-current h-8 min-w-0 shrink gap-1.5 rounded-lg px-1.5 text-[13px] max-[701px]:h-11"
+    >
+      <span className="truncate">{text}</span>
+      <ChevronDown className="size-3.5 text-muted-foreground" />
+    </Button>
+  );
+  let current: React.ReactNode;
+  if (journal && !inlineJournal) {
+    current = (
+      <RouteDisclosure
+        open={open}
+        onOpenChange={setOpen}
+        label="Journal route menu"
+        title="Journal"
+        journal
+        trigger={crumbTrigger(
+          !shortDate ? "Journal" : mobile ? shortDate : `Journal, ${shortDate}`,
+        )}
+      >
+        {journalActions}
+      </RouteDisclosure>
+    );
+  } else if (pageId || folderId) {
+    const here = path?.at(-1);
+    const name = here ? nameOf(here) : currentTitle || "";
+    const nested = ancestors.length > 0;
+    // Two folders fit in the line. Phones and deeper paths open a menu.
+    const inMenu = mobile ? 0 : ancestors.length > 2 ? 1 : 2;
+    current =
+      mobile && nested ? (
         <RouteDisclosure
           open={open}
           onOpenChange={setOpen}
-          label={identityMenuSuppressed ? label : `${label} route menu`}
-          title={identityRoute || journal ? label : detail || label}
-          journal={journal}
-          suppressed={identityMenuSuppressed}
-          trigger={
-            <Button
-              variant="ghost"
-              className="h-auto min-h-11 min-w-0 max-w-full shrink justify-start justify-self-start px-0 text-left"
-            >
-              <span className="min-w-0">
-                <span
-                  className={
-                    pageId
-                      ? "block truncate font-normal text-[13px]"
-                      : "block font-semibold"
-                  }
-                >
-                  {pageId ? (
-                    <>
-                      {path && path.length > 1 && (
-                        <span className="hidden text-muted-foreground min-[701px]:inline">
-                          {path
-                            .slice(0, -1)
-                            .map((item) => item.name || "Untitled")
-                            .join(" / ")}
-                          {" / "}
-                        </span>
-                      )}
-                      <span className="font-medium">
-                        {currentTitle === null
-                          ? path?.at(-1)?.name || "Page"
-                          : currentTitle || "Untitled"}
-                      </span>
-                    </>
-                  ) : (
-                    label
-                  )}
-                </span>
-                <span
-                  className={
-                    pageId
-                      ? "sr-only"
-                      : "block max-w-80 truncate font-normal text-muted-foreground text-xs"
-                  }
-                >
-                  {detail}
-                </span>
-              </span>
-              {!identityMenuSuppressed && <ChevronDown />}
-            </Button>
-          }
+          label={`${name}, show path`}
+          title="Path"
+          trigger={crumbTrigger(name)}
         >
-          {journal
-            ? journalActions
-            : path?.map((item) => (
-                <Link
-                  key={item.node_id}
-                  onClick={closeMenu}
-                  aria-current={
-                    item.id === (pageId ?? folderId) ? "page" : undefined
-                  }
-                  className={cn(
-                    buttonVariants({ size: "sm", variant: "ghost" }),
-                    "h-auto min-h-9 pointer-coarse:min-h-11 w-full justify-start gap-2.5 whitespace-normal px-2.5 py-1.5 text-left aria-[current=page]:bg-secondary aria-[current=page]:font-semibold",
-                  )}
-                  href={
-                    item.node_type === "page"
-                      ? `/pages/${item.id}`
-                      : `/folders/${item.id}`
-                  }
-                >
-                  {item.node_type === "page" ? (
-                    <FileText
-                      aria-hidden="true"
-                      className="text-muted-foreground"
-                    />
-                  ) : (
-                    <Folder
-                      aria-hidden="true"
-                      className="text-muted-foreground"
-                    />
-                  )}
-                  <span className="wrap-anywhere min-w-0 flex-1">
-                    {item.id === pageId && currentTitle !== null
-                      ? currentTitle || "Untitled"
-                      : item.name || "Untitled"}
-                  </span>
-                  {item.id === (pageId ?? folderId) && (
-                    <Check
-                      aria-hidden="true"
-                      className="text-muted-foreground"
-                    />
-                  )}
-                </Link>
-              ))}
+          {pathMenu}
         </RouteDisclosure>
-      )}
+      ) : (
+        <>
+          {ancestors.length > 2 && !mobile && (
+            <>
+              <RouteDisclosure
+                open={open}
+                onOpenChange={setOpen}
+                label="Show path"
+                title="Path"
+                trigger={
+                  <Button
+                    variant="ghost"
+                    className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground"
+                  >
+                    <Ellipsis />
+                  </Button>
+                }
+              >
+                {pathMenu}
+              </RouteDisclosure>
+              <CrumbSeparator />
+            </>
+          )}
+          {ancestors.slice(-inMenu).map((item) => (
+            <Fragment key={item.node_id}>
+              <Link
+                href={`/folders/${item.id}`}
+                className="min-w-8 shrink-[3] truncate rounded-sm text-muted-foreground hover:text-foreground"
+              >
+                {nameOf(item)}
+              </Link>
+              <CrumbSeparator />
+            </Fragment>
+          ))}
+          <span className="min-w-0 truncate font-medium">{name}</span>
+        </>
+      );
+  } else if (account || subscription) {
+    current = (
+      <>
+        <span className="shrink-0 text-muted-foreground max-[701px]:hidden">
+          Account & plan
+        </span>
+        <CrumbSeparator className="max-[701px]:hidden" />
+        <span className="min-w-0 truncate font-medium">
+          {subscription
+            ? "Subscription"
+            : pathname === "/account/security"
+              ? "Security"
+              : "Settings"}
+        </span>
+      </>
+    );
+  } else {
+    current = (
+      <span className="min-w-0 truncate font-medium">
+        {journal ? "Journal" : explore ? "Explore" : "Pages"}
+      </span>
+    );
+  }
+  return (
+    <div
+      ref={headerContent}
+      data-page-header={pageId ? "" : undefined}
+      className="flex min-w-0 flex-1 items-center gap-2"
+    >
+      <div
+        data-slot="header-crumbs"
+        className="flex min-w-0 flex-1 items-center gap-2 text-[13px] max-[701px]:gap-1 min-[701px]:pl-1.5"
+      >
+        {workspace}
+        {current}
+      </div>
       <div
         data-slot="header-actions"
-        className="ml-auto flex shrink-0 items-center gap-0 min-[701px]:gap-2"
+        className="flex shrink-0 items-center gap-0 min-[701px]:gap-2"
       >
         {date && (
           <Link
             href="/journal"
-            className={buttonVariants({ size: "icon", variant: "ghost" })}
+            className={cn(
+              buttonVariants({ size: "icon", variant: "ghost" }),
+              "max-[701px]:hidden",
+            )}
             data-journal-back
             aria-label="Back to Journal"
             title="Back to Journal"
@@ -427,13 +442,12 @@ export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  title={selectedDate ? detail : undefined}
+                  title={selectedDate?.toLocaleDateString("en-US", {
+                    dateStyle: "long",
+                  })}
                 >
                   <CalendarDays aria-hidden="true" />
-                  {selectedDate?.toLocaleDateString("en-US", {
-                    day: "numeric",
-                    month: "short",
-                  }) ?? "Browse dates"}
+                  {shortDate ?? "Browse dates"}
                   <ChevronDown aria-hidden="true" />
                 </Button>
               }

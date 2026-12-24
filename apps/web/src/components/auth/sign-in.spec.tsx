@@ -43,7 +43,7 @@ async function submit() {
 }
 
 beforeEach(async () => {
-  window.history.replaceState(null, "", "/auth/sign-in?redirectTo=%2Flibrary");
+  window.history.replaceState(null, "", "/auth/sign-in?redirectTo=%2Fpages");
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(async () =>
@@ -92,7 +92,7 @@ test("an unverified email goes to verification and keeps the return address", as
   await submit();
   await vi.waitFor(() =>
     expect(navigate).toHaveBeenCalledWith({
-      to: "/auth/verify-email?redirectTo=%2Flibrary",
+      to: "/auth/verify-email?redirectTo=%2Fpages",
     }),
   );
 });

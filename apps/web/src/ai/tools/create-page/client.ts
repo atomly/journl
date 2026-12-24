@@ -8,10 +8,11 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { insertItem } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
+import { workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zCreatePageInput } from "./schema";
 
-export function useCreatePageTool() {
+export function useCreatePageTool(workspaceId = "", isCurrent = () => true) {
   const router = useRouter();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const trpc = useTRPC();
@@ -28,6 +29,7 @@ export function useCreatePageTool() {
         destination: { parent_node_id: null },
         title: toolCall.input.title,
       });
+      if (!isCurrent()) return;
       insertItem({
         item: newPage,
         queryClient,
@@ -41,7 +43,7 @@ export function useCreatePageTool() {
           title: toolCall.input.title,
         }),
       );
-      const link = `/pages/${newPage.page.id}`;
+      const link = workspacePath(`/pages/${newPage.page.id}`, workspaceId);
       router.push(link);
       try {
         await whenEditorReady(`page:${newPage.page.id}`);
@@ -50,6 +52,7 @@ export function useCreatePageTool() {
       }
       // Always replace the previous target, including on a loading timeout or
       // a route change between the readiness notification and this continuation.
+      if (!isCurrent()) return;
       const editorReady = prepareEdits(`page:${newPage.page.id}`);
       void chat.addToolOutput({
         output: {

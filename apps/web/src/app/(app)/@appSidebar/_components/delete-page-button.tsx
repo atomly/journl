@@ -13,11 +13,14 @@ import {
 } from "@acme/ui/dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { removeNode, removePageFromNestedPages } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "~/workspaces/navigation";
 
 type DeletePageDialogProps = {
   page: Page;
@@ -67,8 +70,8 @@ export function DeletePageDialog({
   onOpenChange,
   finalFocus,
 }: DeletePageDialogProps) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = useWorkspacePathname();
+  const router = useWorkspaceRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();

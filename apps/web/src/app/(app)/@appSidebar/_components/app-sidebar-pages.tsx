@@ -7,17 +7,17 @@ import {
 } from "@acme/ui/collapsible";
 import { cn } from "@acme/ui/utils";
 import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
-  BookOpen,
+  ChevronDown,
   ChevronRight,
+  Files,
   FolderClosed,
   FolderOpen,
   Loader2,
 } from "lucide-react";
-import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -57,6 +57,8 @@ import {
 } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceId, useWorkspacePathname } from "~/workspaces/navigation";
 import { AppSidebarPageItem } from "./app-sidebar-page-item";
 import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 import { AppSidebarTreeActions } from "./app-sidebar-tree-actions";
@@ -225,7 +227,7 @@ function DraggableFolderRow({
   showBeforeLine?: boolean;
 }) {
   const { shouldSuppressClick } = useSidebarTreeInteractions();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const depth = useContext(TreeDepth);
   const { isMobile, setOpenMobile } = useSidebar();
   const itemRef: TreeItemRef = {
@@ -293,7 +295,7 @@ function DraggableFolderRow({
           DEFAULT_TREE_ITEM_CLASSNAME,
         )}
       >
-        <div className="relative py-0.5">
+        <div className="relative pointer-coarse:py-0.5">
           <TreeInsertDropBands
             activeDragId={activeDragId}
             afterSiblingDropId={afterSiblingDropId}
@@ -545,20 +547,22 @@ function SidebarTree({
   );
 }
 
-export const AppSidebarPages = ({
+export function AppSidebarPages(props: AppSidebarPagesProps) {
+  const id = useWorkspaceId();
+  const owner = id && props.owner ? `${props.owner}:${id}` : props.owner;
+  return <WorkspacePages key={owner} {...props} owner={owner} />;
+}
+
+const WorkspacePages = ({
   defaultOpen = true,
   owner,
 }: AppSidebarPagesProps) => {
   const pagesContentId = useId();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const params = useParams<{ id?: string }>();
   const trpc = useTRPC();
-  const { isMobile, state, setOpen } = useSidebar();
+  const { isMobile, state, setOpenMobile } = useSidebar();
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const rootTreeQueryKey = trpc.tree.getChildrenPaginated.infiniteQueryKey(
-    getInfiniteSidebarTreeQueryOptions(null),
-  );
-  const isRootFetching = useIsFetching({ queryKey: rootTreeQueryKey });
   // Auto-expand ancestor folders on navigation
   const activePageId = pathname.startsWith("/pages/")
     ? (params.id ?? null)
@@ -618,17 +622,8 @@ export const AppSidebarPages = ({
     };
   }, [ancestorPath, queryClient, trpc, ancestorIds]);
 
-  const handlePagesClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (!isMobile && state === "collapsed") {
-      setOpen(true);
-      setIsOpen(true);
-    } else {
-      setIsOpen((prev) => !prev);
-    }
-  };
+  const collapsed = !isMobile && state === "collapsed";
+  const active = pathname === "/pages";
 
   return (
     <Collapsible
@@ -636,44 +631,42 @@ export const AppSidebarPages = ({
       onOpenChange={setIsOpen}
       className="group/collapsible flex min-h-0 flex-1 flex-col"
     >
-      <div className="group/tree-row relative">
-        <h2>
-          <CollapsibleTrigger
-            aria-controls={pagesContentId}
-            render={
-              <SidebarMenuButton
-                className="journl-library-heading h-11 min-h-11 gap-2 border-0 pr-2 pl-2"
-                tooltip="Library"
-                onClick={handlePagesClick}
-              >
-                {isRootFetching > 0 ? (
-                  <Loader2 className="size-3 animate-spin" />
-                ) : (
-                  <BookOpen className="hidden group-data-[collapsible=icon]:block" />
-                )}
-                <span className="group-data-[collapsible=icon]:sr-only">
-                  Library
-                </span>
-                <ChevronRight className="ml-auto transition-transform duration-200 group-data-[collapsible=icon]:hidden group-data-[open]/collapsible:rotate-90" />
-              </SidebarMenuButton>
-            }
+      <div className="journl-navigation-pages-row">
+        <SidebarMenuButton
+          tooltip="Pages"
+          isActive={active}
+          className="journl-navigation-row"
+          render={
+            <Link
+              href="/pages"
+              aria-current={active ? "page" : undefined}
+              onClick={() => setOpenMobile(false)}
+            >
+              <Files />
+              <span className="group-data-[collapsible=icon]:sr-only">
+                Pages
+              </span>
+            </Link>
+          }
+        />
+        <CollapsibleTrigger
+          aria-controls={pagesContentId}
+          aria-label="Show pages"
+          className="journl-navigation-row-action"
+        >
+          <ChevronDown
+            aria-hidden
+            className="transition-transform duration-200 group-not-data-[open]/collapsible:-rotate-90 motion-reduce:transition-none"
           />
-        </h2>
+        </CollapsibleTrigger>
+      </div>
+      {(isOpen || collapsed) && (
         <AppSidebarTreeActions
-          className="right-8"
           kind="root"
           parentNodeId={null}
-          onCreateStart={() => {
-            if (!isMobile && state === "collapsed") {
-              setOpen(true);
-            }
-            setIsOpen(true);
-          }}
-          onCreateSuccess={() => {
-            setIsOpen(true);
-          }}
+          triggerMode="row"
         />
-      </div>
+      )}
 
       <CollapsibleContent
         id={pagesContentId}

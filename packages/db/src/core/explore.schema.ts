@@ -12,20 +12,24 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "../auth/user.schema.ts";
 import { Document } from "./document.schema.ts";
+import { Workspace } from "./workspace.schema.ts";
+import { workspaceRollout } from "./workspace-rollout.ts";
 
-const owner = () =>
-  text()
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" });
+// Keep the existing physical key for snapshots during the workspace rollout.
+const owner = () => {
+  const key = text("user_id").notNull();
+  if (!workspaceRollout.expanding)
+    key.references(() => Workspace.id, { onDelete: "cascade" });
+  return key;
+};
 const time = () =>
   timestamp({ mode: "string", withTimezone: true }).notNull().defaultNow();
 
 export const ExploreState = snakeCase.table.withRLS(
   "explore_state",
   {
-    user_id: owner().primaryKey(),
+    workspace_id: owner().primaryKey(),
     source_revision: integer().notNull().default(0),
     published_revision: integer().notNull().default(-1),
     active_snapshot_id: uuid(),
@@ -36,8 +40,8 @@ export const ExploreState = snakeCase.table.withRLS(
   (t) => [
     foreignKey({
       name: "explore_state_snapshot_owner_fk",
-      columns: [t.user_id, t.active_snapshot_id],
-      foreignColumns: [ExploreSnapshot.user_id, ExploreSnapshot.id],
+      columns: [t.workspace_id, t.active_snapshot_id],
+      foreignColumns: [ExploreSnapshot.workspace_id, ExploreSnapshot.id],
     }),
   ],
 );
@@ -46,7 +50,7 @@ export const ExploreSnapshot = snakeCase.table.withRLS(
   "explore_snapshot",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
-    user_id: owner(),
+    workspace_id: owner(),
     source_revision: integer().notNull(),
     algorithm_version: text().notNull(),
     // Only complete calculations are persisted; failures leave the previous ready snapshot.
@@ -56,9 +60,9 @@ export const ExploreSnapshot = snakeCase.table.withRLS(
   },
   (t) => [
     check("explore_snapshot_ready", sql`${t.status} = 'ready'`),
-    uniqueIndex("explore_snapshot_owner_id").on(t.user_id, t.id),
+    uniqueIndex("explore_snapshot_owner_id").on(t.workspace_id, t.id),
     uniqueIndex("explore_snapshot_revision").on(
-      t.user_id,
+      t.workspace_id,
       t.source_revision,
       t.algorithm_version,
     ),
@@ -69,17 +73,17 @@ export const ExploreCluster = snakeCase.table.withRLS(
   "explore_cluster",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
-    user_id: owner(),
+    workspace_id: owner(),
     manual_name: text(),
     retired_at: timestamp({ mode: "string", withTimezone: true }),
   },
-  (t) => [uniqueIndex("explore_cluster_owner_id").on(t.user_id, t.id)],
+  (t) => [uniqueIndex("explore_cluster_owner_id").on(t.workspace_id, t.id)],
 );
 
 export const ExploreClusterSnapshot = snakeCase.table.withRLS(
   "explore_cluster_snapshot",
   {
-    user_id: owner(),
+    workspace_id: owner(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     generated_name: text().notNull(),
@@ -92,20 +96,20 @@ export const ExploreClusterSnapshot = snakeCase.table.withRLS(
   (t) => [
     primaryKey({ columns: [t.snapshot_id, t.cluster_id] }),
     uniqueIndex("explore_summary_owner_key").on(
-      t.user_id,
+      t.workspace_id,
       t.snapshot_id,
       t.cluster_id,
     ),
     foreignKey({
-      columns: [t.user_id, t.snapshot_id],
-      foreignColumns: [ExploreSnapshot.user_id, ExploreSnapshot.id],
+      columns: [t.workspace_id, t.snapshot_id],
+      foreignColumns: [ExploreSnapshot.workspace_id, ExploreSnapshot.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [t.user_id, t.cluster_id],
-      foreignColumns: [ExploreCluster.user_id, ExploreCluster.id],
+      columns: [t.workspace_id, t.cluster_id],
+      foreignColumns: [ExploreCluster.workspace_id, ExploreCluster.id],
     }).onDelete("cascade"),
     index("explore_summary_activity").on(
-      t.user_id,
+      t.workspace_id,
       t.snapshot_id,
       t.last_activity.desc(),
       t.cluster_id,
@@ -116,7 +120,7 @@ export const ExploreClusterSnapshot = snakeCase.table.withRLS(
 export const ExploreClusterMember = snakeCase.table.withRLS(
   "explore_cluster_member",
   {
-    user_id: owner(),
+    workspace_id: owner(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     document_id: uuid()
@@ -127,15 +131,19 @@ export const ExploreClusterMember = snakeCase.table.withRLS(
   },
   (t) => [
     primaryKey({ columns: [t.snapshot_id, t.cluster_id, t.document_id] }),
-    foreignKey({
-      columns: [t.user_id, t.document_id],
-      foreignColumns: [Document.user_id, Document.id],
-    }).onDelete("cascade"),
+    ...(workspaceRollout.expanding
+      ? []
+      : [
+          foreignKey({
+            columns: [t.workspace_id, t.document_id],
+            foreignColumns: [Document.workspace_id, Document.id],
+          }).onDelete("cascade"),
+        ]),
     check("explore_member_role", sql`${t.role} in ('primary', 'related')`),
     foreignKey({
-      columns: [t.user_id, t.snapshot_id, t.cluster_id],
+      columns: [t.workspace_id, t.snapshot_id, t.cluster_id],
       foreignColumns: [
-        ExploreClusterSnapshot.user_id,
+        ExploreClusterSnapshot.workspace_id,
         ExploreClusterSnapshot.snapshot_id,
         ExploreClusterSnapshot.cluster_id,
       ],
@@ -144,12 +152,12 @@ export const ExploreClusterMember = snakeCase.table.withRLS(
       .on(t.snapshot_id, t.document_id)
       .where(sql`${t.role} = 'primary'`),
     index("explore_member_document").on(
-      t.user_id,
+      t.workspace_id,
       t.snapshot_id,
       t.document_id,
     ),
     index("explore_member_cluster").on(
-      t.user_id,
+      t.workspace_id,
       t.snapshot_id,
       t.cluster_id,
       t.role,
@@ -161,7 +169,7 @@ export const ExploreClusterMember = snakeCase.table.withRLS(
 export const ExploreClusterSource = snakeCase.table.withRLS(
   "explore_cluster_source",
   {
-    user_id: owner(),
+    workspace_id: owner(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     target_key: text().notNull(),
@@ -171,9 +179,9 @@ export const ExploreClusterSource = snakeCase.table.withRLS(
   (t) => [
     primaryKey({ columns: [t.snapshot_id, t.cluster_id, t.target_key] }),
     foreignKey({
-      columns: [t.user_id, t.snapshot_id, t.cluster_id],
+      columns: [t.workspace_id, t.snapshot_id, t.cluster_id],
       foreignColumns: [
-        ExploreClusterSnapshot.user_id,
+        ExploreClusterSnapshot.workspace_id,
         ExploreClusterSnapshot.snapshot_id,
         ExploreClusterSnapshot.cluster_id,
       ],
@@ -184,7 +192,7 @@ export const ExploreClusterSource = snakeCase.table.withRLS(
 export const ExploreClusterLineage = snakeCase.table.withRLS(
   "explore_cluster_lineage",
   {
-    user_id: owner(),
+    workspace_id: owner(),
     from_id: uuid().notNull(),
     to_id: uuid().notNull(),
     source_revision: integer().notNull().default(0),
@@ -199,18 +207,18 @@ export const ExploreClusterLineage = snakeCase.table.withRLS(
       name: "explore_cluster_lineage_revision_kind_pk",
       columns: [t.from_id, t.to_id, t.source_revision, t.kind],
     }),
-    index("explore_lineage_owner_from").on(t.user_id, t.from_id),
+    index("explore_lineage_owner_from").on(t.workspace_id, t.from_id),
     check(
       "explore_lineage_kind",
       sql`${t.kind} in ('split', 'merge', 'replacement')`,
     ),
     foreignKey({
-      columns: [t.user_id, t.from_id],
-      foreignColumns: [ExploreCluster.user_id, ExploreCluster.id],
+      columns: [t.workspace_id, t.from_id],
+      foreignColumns: [ExploreCluster.workspace_id, ExploreCluster.id],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [t.user_id, t.to_id],
-      foreignColumns: [ExploreCluster.user_id, ExploreCluster.id],
+      columns: [t.workspace_id, t.to_id],
+      foreignColumns: [ExploreCluster.workspace_id, ExploreCluster.id],
     }).onDelete("cascade"),
   ],
 );
@@ -218,7 +226,7 @@ export const ExploreClusterLineage = snakeCase.table.withRLS(
 export const ExploreRefreshOutbox = snakeCase.table.withRLS(
   "explore_refresh_outbox",
   {
-    user_id: owner().primaryKey(),
+    workspace_id: owner().primaryKey(),
     revision: integer().notNull(),
     requested_at: time(),
     dispatched_at: timestamp({ mode: "string", withTimezone: true }),

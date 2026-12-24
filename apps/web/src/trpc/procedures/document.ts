@@ -40,44 +40,44 @@ export const documentRouter = {
     .input(zDocument.pick({ id: true }))
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, ctx.session.user.id);
-        await lockExploreOwner(tx, ctx.session.user.id);
+        await lockTreeOwner(tx, ctx.workspaceId);
+        await lockExploreOwner(tx, ctx.workspaceId);
         const [owned] = await tx
           .select({ id: Document.id })
           .from(Document)
           .where(
             and(
               eq(Document.id, input.id),
-              eq(Document.user_id, ctx.session.user.id),
+              eq(Document.workspace_id, ctx.workspaceId),
             ),
           )
           .for("update");
         if (!owned) return [];
 
         // Cascading deletion clears foreign keys but cannot reconnect sibling edges.
-        await detachDocumentPageEdges(tx, input.id, ctx.session.user.id);
+        await detachDocumentPageEdges(tx, input.id, ctx.workspaceId);
 
         await tx
           .delete(DocumentReference)
           .where(
             and(
-              eq(DocumentReference.user_id, ctx.session.user.id),
+              eq(DocumentReference.workspace_id, ctx.workspaceId),
               eq(DocumentReference.target_document_id, input.id),
               eq(DocumentReference.target_identity, "route"),
             ),
           );
-        await markExploreDirty(tx, ctx.session.user.id);
+        await markExploreDirty(tx, ctx.workspaceId);
         return await tx
           .delete(Document)
           .where(
             and(
               eq(Document.id, input.id),
-              eq(Document.user_id, ctx.session.user.id),
+              eq(Document.workspace_id, ctx.workspaceId),
             ),
           )
           .returning();
       });
-      await dispatchExploreRefresh(ctx.session.user.id);
+      await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
   /** Start editing a document. Returns its complete saved state. */

@@ -1,6 +1,7 @@
 import { primaryKey, snakeCase } from "drizzle-orm/pg-core";
 import { user } from "../auth/user.schema.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 /**
  * The document that an empty journal date will use once something is written.
@@ -18,10 +19,11 @@ export const JournalReservation = snakeCase.table.withRLS(
       .notNull()
       .unique()
       .references(() => Document.id, { onDelete: "cascade" }),
+    workspace_id: workspaceKey(),
     user_id: t
       .text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   }),
-  (t) => [primaryKey({ columns: [t.user_id, t.date] })],
+  (t) => [primaryKey({ columns: [t.user_id, t.workspace_id, t.date] })],
 );

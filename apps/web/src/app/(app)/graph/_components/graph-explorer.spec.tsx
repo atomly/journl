@@ -74,6 +74,7 @@ const edges = [edge("a", "b"), edge("b", "c"), edge("b", "external")];
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
+    usePathname: () => "/explore",
     useRouter: () => ({
       push: (href: string) => {
         mock.pushes.push(href);

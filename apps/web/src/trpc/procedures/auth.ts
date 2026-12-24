@@ -1,9 +1,9 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 
-import { protectedProcedure, publicProcedure } from "../trpc";
+import { accountProcedure, publicProcedure } from "../trpc";
 
 export const authRouter = {
-  getSecretMessage: protectedProcedure.query(() => {
+  getSecretMessage: accountProcedure.query(() => {
     return "Hello World";
   }),
   getSession: publicProcedure.query(({ ctx }) => {

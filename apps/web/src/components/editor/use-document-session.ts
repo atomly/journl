@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
 import type { DocumentEvent } from "~/documents/events";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
+import { useWorkspaceId, workspacePath } from "~/workspaces/navigation";
 import {
   type DocumentSession,
   type DocumentSource,
@@ -34,6 +35,7 @@ export function useDocumentSession(
     saved?(): void;
   } = {},
 ): DocumentView & { flush(): Promise<void> } {
+  const workspaceId = useWorkspaceId();
   const api = useTRPCClient();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -52,7 +54,13 @@ export function useDocumentSession(
         invalidateDocumentReferences(queryClient, trpc);
         handlers.current.saved?.();
       },
-      source,
+      source: workspaceId
+        ? {
+            ...source,
+            href: workspacePath(source.href, workspaceId),
+            id: workspaceId + ":" + source.id,
+          }
+        : source,
       writes,
     });
     session.current = current;
@@ -60,7 +68,7 @@ export function useDocumentSession(
       event: (event) => handlers.current.event?.(event),
       view: setView,
     });
-  }, [api, queryClient, source, trpc, writes]);
+  }, [api, queryClient, source, trpc, writes, workspaceId]);
 
   return {
     ...view,

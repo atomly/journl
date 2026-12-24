@@ -1,4 +1,4 @@
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   mockChatHistory,
@@ -40,7 +40,9 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   const href = await selected.evaluate((node) =>
     node.closest("a")?.getAttribute("href"),
   );
-  expect(href).toMatch(/^\/(pages|journal)\//);
+  expect(href).toMatch(
+    new RegExp(`^/w/${browserFixture.owner}/(pages|journal)/`),
+  );
   await input.press("Enter");
   await expect(dialog).not.toBeVisible();
   await expect(page).toHaveURL(new URL(href ?? "", page.url()).href);
@@ -90,7 +92,9 @@ test("search explains the AI limit and still lets users open text matches", asyn
   await dialog
     .getByRole("option", { name: /Controlled result: Browser note 25/ })
     .click();
-  await expect(page).toHaveURL(`/pages/${fixtureId(25)}`);
+  await expect(page).toHaveURL(
+    `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,
+  );
 });
 
 test("reopening a conversation restores its draft and reading position across collapse", async ({

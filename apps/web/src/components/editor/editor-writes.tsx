@@ -89,7 +89,7 @@ export function saveProblem(
 export class EditorWrites {
   /** @param owner - The signed-in account. */
   constructor(readonly owner?: string) {}
-  /** Titles that are not saved yet, by page ID. */
+  /** Unsaved titles by workspace and page URL. A move changes the destination. */
   readonly titles = new Map<string, PageTitleWrite>();
   private acknowledged = new Map<string, Title>();
   /** Pick the newer of a loaded title and one this tab saved. */
@@ -136,19 +136,19 @@ export class EditorWrites {
     if (!this.entries.get(id)?.busy && this.entries.delete(id)) this.publish();
   }
   /** Follow a title until it is saved. */
-  trackTitle(pageId: string, write: PageTitleWrite) {
-    const id = `title:${pageId}`;
+  trackTitle(href: string, write: PageTitleWrite) {
+    const id = `title:${href}`;
     const { state } = write.getSnapshot();
     if (state === "saved") {
-      this.acknowledged.set(pageId, write.acknowledged);
-      this.titles.delete(pageId);
+      this.acknowledged.set(href, write.acknowledged);
+      this.titles.delete(href);
       if (this.entries.delete(id)) this.publish();
       return;
     }
-    this.titles.set(pageId, write);
+    this.titles.set(href, write);
     this.track({
       busy: true,
-      href: `/pages/${pageId}`,
+      href,
       id,
       retry: () => void write.retry(),
       status: state === "saving" ? "ready" : "failed",

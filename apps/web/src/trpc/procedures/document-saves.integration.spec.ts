@@ -5,6 +5,7 @@ import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
 import { createPostgresFixture } from "~/testing/postgres";
+import { listWorkspaces } from "~/workspaces/server";
 import { type BlockTransaction, saveBlocks } from "../shared/block-transaction";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
@@ -58,7 +59,11 @@ const caller = initTRPC
     journal: initTRPC.context<TRPCContext>().create().router(journalRouter),
     pages: initTRPC.context<TRPCContext>().create().router(pagesRouter),
   })
-  .createCaller({ db, session: { user: { id: owner } } } as TRPCContext);
+  .createCaller({
+    db,
+    session: { user: { id: owner } },
+    workspaceId: owner,
+  } as TRPCContext);
 const date = "2026-10-01";
 const changes = (id: string, text: string) => [
   {
@@ -76,16 +81,20 @@ beforeEach(async () => {
   await db
     .insert(schema.user)
     .values({ email: "save@example.invalid", id: owner, name: "Save fixture" });
+  await listWorkspaces(db, owner);
 });
 
 test("real Entries pagination isolates ambiguous sibling ordering without rewriting saved rows", async () => {
   const docs = [randomUUID(), randomUUID(), randomUUID()];
   for (const [index, documentId] of docs.entries()) {
-    await db.insert(schema.Document).values({ id: documentId, user_id: owner });
+    await db
+      .insert(schema.Document)
+      .values({ id: documentId, user_id: owner, workspace_id: owner });
     await db.insert(schema.JournalEntry).values({
       date: `2020-01-${31 - index}`,
       document_id: documentId,
       user_id: owner,
+      workspace_id: owner,
     });
     const blocks = Array.from({ length: index === 1 ? 3 : 1 }, () =>
       randomUUID(),
@@ -96,6 +105,7 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
         document_id: documentId,
         id,
         user_id: owner,
+        workspace_id: owner,
       })),
     );
     if (index === 1)
@@ -106,6 +116,7 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
           to_id: blocks[1] as string,
           type: "sibling",
           user_id: owner,
+          workspace_id: owner,
         },
         {
           document_id: documentId,
@@ -113,6 +124,7 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
           to_id: blocks[2] as string,
           type: "sibling",
           user_id: owner,
+          workspace_id: owner,
         },
       ]);
   }
@@ -172,12 +184,17 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
 async function pageFixture() {
   const [document] = await db
     .insert(schema.Document)
-    .values({ user_id: owner })
+    .values({ user_id: owner, workspace_id: owner })
     .returning();
   if (!document) throw new Error("Document fixture missing");
   const [page] = await db
     .insert(schema.Page)
-    .values({ document_id: document.id, title: "Before", user_id: owner })
+    .values({
+      document_id: document.id,
+      title: "Before",
+      user_id: owner,
+      workspace_id: owner,
+    })
     .returning();
   if (!page) throw new Error("Page fixture missing");
   const [node] = await db
@@ -186,16 +203,23 @@ async function pageFixture() {
       node_type: "page",
       page_id: page.id,
       user_id: owner,
+      workspace_id: owner,
     })
     .returning();
   if (!node) throw new Error("Page tree node fixture missing");
-  await db.insert(schema.TreeEdge).values({ node_id: node.id, user_id: owner });
+  await db
+    .insert(schema.TreeEdge)
+    .values({ node_id: node.id, user_id: owner, workspace_id: owner });
   return page;
 }
 
 const save = (documentId: string, transactions: BlockTransaction[]) =>
   db.transaction((tx) =>
-    saveBlocks(tx, { id: documentId, user_id: owner }, transactions),
+    saveBlocks(
+      tx,
+      { id: documentId, user_id: owner, workspace_id: owner },
+      transactions,
+    ),
   );
 
 /** Returns the document of a journal entry with the given blocks. */
@@ -366,7 +390,7 @@ test("converting a journal entry transfers its document and leaves an indexed pa
       .where(eq(schema.BlockEdge.document_id, documentId)),
   ).toEqual(originalEdges);
   expect(moved.entry.blocks[0]).toMatchObject({
-    props: { documentId, url: `/pages/${moved.page.id}` },
+    props: { documentId, url: `/w/${owner}/pages/${moved.page.id}` },
     type: "referenceCard",
   });
   expect(await caller.pages.getById({ id: moved.page.id })).toMatchObject({
@@ -398,14 +422,18 @@ test("stale and foreign journal conversions cannot create a page or overwrite th
     id: "other-owner",
     name: "Other",
   });
+  await listWorkspaces(db, "other-owner");
   const [foreign] = await db
     .insert(schema.Document)
-    .values({ user_id: "other-owner" })
+    .values({ user_id: "other-owner", workspace_id: "other-owner" })
     .returning();
   if (!foreign) throw new Error("Missing foreign document");
-  await db
-    .insert(schema.JournalEntry)
-    .values({ date, document_id: foreign.id, user_id: "other-owner" });
+  await db.insert(schema.JournalEntry).values({
+    date,
+    document_id: foreign.id,
+    user_id: "other-owner",
+    workspace_id: "other-owner",
+  });
   await expect(
     caller.journal.convertToPage({
       date,
@@ -452,15 +480,21 @@ test("a delayed rename cannot undo an acknowledged revert", async () => {
 
 test("a saved date transfers its shared content once and verifies the revision before editing", async () => {
   const documentId = randomUUID();
-  await db.insert(schema.Document).values({ id: documentId, user_id: owner });
   await db
-    .insert(schema.JournalEntry)
-    .values({ date, document_id: documentId, user_id: owner });
+    .insert(schema.Document)
+    .values({ id: documentId, user_id: owner, workspace_id: owner });
+  await db.insert(schema.JournalEntry).values({
+    date,
+    document_id: documentId,
+    user_id: owner,
+    workspace_id: owner,
+  });
   await db.insert(schema.BlockNode).values({
     data: { content: "Saved writing", type: "paragraph" },
     document_id: documentId,
     id: randomUUID(),
     user_id: owner,
+    workspace_id: owner,
   });
   const page = await caller.journal.getEntries({
     cursor: "2026-10-02",

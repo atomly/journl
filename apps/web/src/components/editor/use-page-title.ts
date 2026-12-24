@@ -8,6 +8,7 @@ import {
   updatePageTitleInNestedPages,
 } from "~/trpc/cache/tree-cache";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
+import { workspacePath } from "~/workspaces/paths";
 import { useEditorWrites } from "./editor-writes";
 import { PageTitleWrite } from "./page-title-write";
 
@@ -22,10 +23,11 @@ export function usePageTitle(page: Page) {
   const queryClient = useQueryClient();
   const [write] = useState(() => {
     if (!writes) throw new Error("Page titles require an editor owner");
+    const href = workspacePath(`/pages/${page.id}`, page.workspace_id);
     return (
-      writes.titles.get(page.id) ??
+      writes.titles.get(href) ??
       new PageTitleWrite(
-        writes.titleFor(page.id, {
+        writes.titleFor(href, {
           title: page.title,
           updated_at: page.updated_at,
         }),
@@ -43,7 +45,7 @@ export function usePageTitle(page: Page) {
           return { title: saved.title, updated_at: saved.updated_at };
         },
         (write) => {
-          writes.trackTitle(page.id, write);
+          writes.trackTitle(href, write);
           if (write.getSnapshot().state !== "saved") return;
           const saved = write.acknowledged;
           queryClient.setQueryData(

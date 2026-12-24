@@ -56,6 +56,10 @@ vi.mock("~/app/(app)/@appSidebar/_components/delete-page-button", async () => {
     },
   };
 });
+vi.mock("~/workspaces/use-workspaces", () => ({
+  useTopLevelName: () => "Personal",
+  useWorkspaces: () => ({ active: undefined, list: [] }),
+}));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     folders: { getByUser: { queryOptions: () => ({}) } },

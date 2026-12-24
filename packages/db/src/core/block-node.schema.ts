@@ -12,11 +12,13 @@ import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { JSONB_LIMITS } from "../constants/resource-limits.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const BlockNode = snakeCase.table.withRLS(
   "block_node",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -68,6 +70,7 @@ export const BlockEdge = snakeCase.table.withRLS(
   "block_edge",
   (t) => ({
     type: BlockEdgeType(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

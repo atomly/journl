@@ -1,7 +1,3 @@
-.journl-navigation-create > button > svg {
-  width: 16px;
-  height: 16px;
-}
 /* The approved shell uses a consistent light icon stroke. */
 [data-slot="sidebar-inset"] > header svg {
   stroke-width: 1.65;
@@ -14,10 +10,6 @@
   )
   svg {
   stroke-width: 1.65;
-}
-.journl-chat-input [aria-label="Reasoning mode"] svg {
-  width: 13px;
-  height: 13px;
 }
 /* Quiet icon ink stays separate from selected labels and action fills. */
 :is([data-side="left"], [data-mobile="true"])
@@ -130,7 +122,9 @@ The only component we need to edit in this file is the overlay.
 The rest of the components are set by the Tailwind CSS classes, or by our editor framework.
 
 - Progress Bar (`z-index`: 7000)
+- Notifications (`z-index`: 6500)
 - Sidebar Drag Handle Tooltips/Popover (`z-index`: 6000)
+- Select list inside a dialog (`z-index`: 5600)
 - Dialog Content (Billing Modal, Auth Modal, etc.) (`z-index`: 5500)
 - Dialog Overlays (Billing Modal, Auth Modal, etc.) (`z-index`: 5000)
 - Header Search Modal and Overlay (`z-index`: 5000)
@@ -158,6 +152,11 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 
 [data-slot="dialog-overlay"] {
   z-index: 5000;
+}
+
+/* A notification can offer an action while a sheet or dialog is open. */
+[data-slot="toast-viewport"] {
+  z-index: 6500;
 }
 
 /* Sets the z-index of the drawer and sheet overlay */
@@ -189,6 +188,12 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 [data-slot="navigation-menu-positioner"],
 [data-slot="dropdown-menu-positioner"] {
   z-index: 4600 !important;
+}
+
+/* A list that was opened from a dialog belongs above it. */
+body:has([data-slot="dialog-content"][data-open])
+[data-slot="select-positioner"] {
+  z-index: 5600 !important;
 }
 
 /* Popup-level z-index remains useful for stacking within each positioner. */
@@ -450,7 +455,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 
 @media (pointer: coarse) {
   [data-slot="header-actions"] button,
-  [data-sidebar="footer"] button,
+  [data-sidebar="footer"] button:not(.journl-workspace-dots button),
   [data-sidebar="menu-button"] {
     min-width: 44px;
     min-height: 44px;
@@ -655,38 +660,26 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 }
 
 /* Shell account composition retains the native account menu and real identity. */
-.journl-navigation-account .text-sm {
-  font-size: 13px;
-}
-.journl-navigation-account .text-xs,
-.journl-navigation-account
-  :is([data-slot="avatar"], [data-slot="avatar-fallback"]) {
-  font-size: 11px;
-}
-.journl-navigation-account .font-medium {
-  font-weight: 400;
-}
 .journl-navigation-account [data-slot="avatar"] {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 .journl-navigation-account [data-slot="avatar-fallback"] {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
-  font-size: 10px;
+  font-size: 11px;
+}
+@media (width <= 700px) {
+  .journl-navigation-account [data-slot="avatar"] {
+    width: 34px;
+    height: 34px;
+  }
+  .journl-navigation-account [data-slot="avatar-fallback"] {
+    font-size: 12.5px;
+  }
 }
 .journl-navigation-account [data-slot="avatar"]::after {
   border: 0;
-}
-.journl-navigation-account:is(:hover, [data-popup-open])
-  :is(.text-foreground, .text-muted-foreground):not([data-slot]) {
-  color: var(--foreground);
-}
-[data-navigation-account-wrapper]:has(
-    > .journl-navigation-account:is(:hover, [data-popup-open])
-  )
-  > svg {
-  color: var(--foreground);
 }
 
 [data-slot="header-actions"] > [data-slot="button"] {
@@ -783,97 +776,518 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   height: 32px;
 }
 
-/* Navigation uses the approved row insets without changing tree actions. */
-[data-side="left"] {
-  --navigation-create-background: #daf3e9;
-  --navigation-create-foreground: #24594c;
-}
-.dark [data-side="left"] {
-  --navigation-create-background: #213e39;
-  --navigation-create-foreground: #ace8d3;
-}
 .journl-navigation-header {
   padding: 12px 14px 0;
   margin-bottom: 14px;
 }
 .journl-navigation-shortcuts {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 8px 0;
+  padding: 4px 8px 12px;
 }
 .journl-navigation-shortcuts [data-sidebar="menu-button"] {
   margin: 0;
 }
-.journl-navigation-primary {
+
+/* The workspace: its name on top, then everything that belongs to it. */
+.journl-navigation-workspace {
+  padding-top: 8px;
+  border-top: 1px solid var(--sidebar-border);
+}
+.journl-navigation-primary,
+.journl-navigation-pages {
   gap: 0;
   padding-block: 0;
 }
-.journl-navigation-library {
-  margin-block-start: 8px;
-  padding-block: 8px 0;
-  border-block-start: 1px solid var(--sidebar-border);
+.journl-navigation-divider {
+  width: calc(100% - 32px);
+  margin: 10px 16px;
+  background: var(--sidebar-border);
 }
-.journl-navigation-primary .journl-navigation-label {
-  height: auto;
-  min-height: 17px;
-  margin: 20px 0 4px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.09em;
-  line-height: 17px;
-  text-transform: uppercase;
-}
-.journl-navigation-library .journl-library-heading[data-sidebar="menu-button"] {
+[data-sidebar="menu-button"].journl-navigation-row > svg {
   color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
 }
-.journl-navigation-create > [data-slot="button"] {
-  height: 36px;
-  min-height: 36px;
-  justify-content: flex-start;
-  padding-inline: 8px;
+[data-sidebar="menu-button"][data-active="true"].journl-navigation-row > svg {
+  color: inherit;
+}
+.journl-navigation-pages-row,
+.journl-navigation-new {
+  position: relative;
+  flex-shrink: 0;
+}
+.journl-navigation-pages-row {
+  margin-bottom: 4px;
+}
+.journl-navigation-new [data-sidebar="menu-button"] {
+  color: var(--muted-foreground);
+}
+.journl-navigation-new [data-sidebar="menu-button"]:hover {
+  color: var(--foreground);
+}
+/* The tree is denser than the main links. Touch rows keep their size. */
+@media (width > 700px) and (pointer: fine) {
+  .journl-navigation-new [data-sidebar="menu-button"],
+  [data-side="left"] .journl-navigation-pages [data-sidebar="menu-sub-button"] {
+    height: 32px;
+    min-height: 32px;
+  }
+}
+.journl-navigation-row-action {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  translate: 0 -50%;
+}
+.journl-navigation-row-action:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--foreground);
+}
+.journl-navigation-row-action > svg {
+  width: 14px;
+  height: 14px;
+}
+[data-active="true"] + .journl-navigation-row-action {
+  color: var(--sidebar-accent-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .journl-navigation-new:not(:hover, :focus-within)
+    > .journl-navigation-row-action {
+    opacity: 0;
+  }
+}
+
+.journl-workspace-heading {
+  flex-shrink: 0;
+  margin: 0 8px 6px;
+}
+.journl-workspace-heading > button {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 2px;
+  border-radius: 10px;
+  color: var(--foreground);
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  text-align: left;
+}
+.journl-workspace-heading > button:is(:hover, [data-popup-open]) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.journl-workspace-heading-icon,
+.journl-workspace-preview {
+  --tile: color-mix(in srgb, var(--foreground) 9%, transparent);
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--tile);
+}
+.journl-workspace-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+.journl-workspace-heading-more {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .journl-workspace-heading
+    > button:not(:hover, :focus-visible, [data-popup-open])
+    > .journl-workspace-heading-more {
+    opacity: 0;
+  }
+}
+
+/* Four icons fill the strip. Tabs share its width, so a narrow panel shrinks
+   their hit areas instead of cutting one off. */
+.journl-workspace-tabs {
+  --tab: 32px;
+  --tile: 26px;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.journl-workspace-strip-area {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+.journl-workspace-strip {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: calc(var(--visible) * var(--tab));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.journl-workspace-strip[data-dragging] {
+  scroll-snap-type: none;
+}
+.journl-workspace-slot,
+.journl-workspace-spacer {
+  --slot: calc(100% / var(--visible));
+  flex: 0 0 var(--slot);
+}
+.journl-workspace-slot {
+  margin-left: calc(var(--offset, 0) * var(--slot));
+}
+.journl-workspace-slot[data-group-start] {
+  scroll-margin-left: calc(var(--offset, 0) * var(--tab));
+  scroll-snap-align: start;
+}
+.journl-workspace-spacer {
+  flex-basis: calc(var(--offset, 0) * var(--slot));
+}
+.journl-workspace-tab,
+.journl-workspace-add {
+  display: grid;
+  width: 100%;
+  height: var(--tab);
+  place-items: center;
+  color: var(--muted-foreground);
+  -webkit-touch-callout: none;
+  touch-action: pan-x;
+  user-select: none;
+}
+.journl-workspace-add {
+  width: var(--tab);
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.journl-workspace-add > svg {
+  width: 16px;
+  height: 16px;
+}
+.journl-workspace-add:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+.journl-workspace-tile {
+  display: grid;
+  width: var(--tile);
+  height: var(--tile);
+  place-items: center;
+  border-radius: 8px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.journl-workspace-tile > svg {
+  opacity: 0.8;
+}
+.journl-workspace-tile > svg[data-emoji] {
+  filter: grayscale(1);
+}
+.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile {
+  color: var(--foreground);
+}
+.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile > svg {
+  filter: none;
+  opacity: 1;
+}
+.journl-workspace-tab[aria-current] .journl-workspace-tile {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.journl-workspace-lifted {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  margin: 1px auto;
+  place-items: center;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 9px;
+  background: var(--popover);
+  box-shadow: 0 6px 16px #0006;
+  color: var(--foreground);
+}
+:is(.journl-workspace-tab, .journl-workspace-add):focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.journl-workspace-dots {
+  display: grid;
+  height: 14px;
+  place-items: center;
+}
+.journl-workspace-dots > div {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  touch-action: none;
+  transition:
+    height 0.18s,
+    padding 0.18s,
+    background 0.18s;
+}
+/* A finger needs more room than the dots show. */
+.journl-workspace-dots > div::before {
+  position: absolute;
+  inset: -6px -10px;
+  content: "";
+}
+.journl-workspace-dots button {
+  position: relative;
+  display: grid;
+  height: 100%;
+  padding: 0 3px;
+  place-items: center;
+  border-radius: 99px;
+  transition: padding 0.18s;
+}
+.journl-workspace-dots button::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--foreground);
+  content: "";
+  opacity: 0.3;
+  transition:
+    width 0.18s,
+    height 0.18s,
+    opacity 0.12s;
+}
+.journl-workspace-dots button[aria-current]::before {
+  opacity: 1;
+}
+.journl-workspace-dots button:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.journl-workspace-dots[data-pressed] > div {
+  height: 24px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--foreground) 16%, var(--popover));
+  box-shadow: 0 4px 14px #0004;
+}
+.journl-workspace-dots[data-pressed] button {
+  padding: 0 4.5px;
+}
+.journl-workspace-dots[data-pressed] button::before {
+  width: 7px;
+  height: 7px;
+}
+
+/* Header: one line that reads workspace / folder / page. */
+.journl-crumb-workspace {
+  display: flex;
+  height: 32px;
+  min-width: 0;
+  max-width: 45%;
+  flex-shrink: 1;
+  align-items: center;
   gap: 8px;
-  border-radius: 7px;
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 400;
-  background: var(--navigation-create-background);
-  color: var(--navigation-create-foreground);
 }
-.journl-navigation-create > [data-slot="button"]:hover {
-  background: color-mix(
-    in srgb,
-    var(--navigation-create-background),
-    var(--navigation-create-foreground) 8%
-  );
-  box-shadow: none;
+button.journl-crumb-workspace {
+  margin-left: -8px;
+  padding: 0 6px 0 8px;
+  border-radius: 8px;
+  color: var(--foreground);
 }
-.journl-navigation-create > [data-slot="button"]:disabled {
-  background: var(--disabled);
-  color: var(--disabled-foreground);
+.journl-crumb-separator {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  opacity: 0.6;
+}
+.journl-workspace-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+.journl-workspace-list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+/* The whole row switches, including the shortcut beside the name. */
+.journl-workspace-list > li > button:first-child::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.journl-workspace-list button {
+  display: flex;
+  min-width: 0;
+  height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.journl-workspace-list button:first-child {
+  flex: 1;
+  text-align: left;
+}
+div.journl-workspace-list > button {
+  width: 100%;
+}
+.journl-workspace-list :is(li, div > button):hover {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.journl-workspace-list button > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.journl-workspace-list button[aria-current] {
+  font-weight: 600;
+}
+.journl-workspace-list button[aria-current] > svg {
+  color: inherit;
+}
+.journl-workspace-list kbd {
+  margin-right: 8px;
+  color: var(--muted-foreground);
+  font:
+    11px var(--font-mono, ui-monospace),
+    monospace;
+}
+.journl-workspace-list button[data-edit] {
+  position: relative;
+  justify-content: center;
+}
+.journl-workspace-list button[data-edit] > svg {
+  width: 14px;
+  height: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .journl-workspace-list button[data-edit] {
+    position: absolute;
+    right: 0;
+    opacity: 0;
+  }
+  .journl-workspace-list > li:is(:hover, :focus-within) button[data-edit] {
+    opacity: 1;
+  }
+  .journl-workspace-list > li:is(:hover, :focus-within) kbd {
+    visibility: hidden;
+  }
+}
+/* The rail has room for the main links and the account only. */
+[data-state="collapsed"]
+:is(
+  .journl-workspace-heading,
+  .journl-workspace-tabs,
+  .journl-navigation-row-action
+) {
+  display: none;
+}
+@media (width <= 700px), (pointer: coarse) {
+  .journl-navigation-row-action {
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .journl-workspace-tabs {
+    --tab: 44px;
+    --tile: 32px;
+  }
 }
 @media (width <= 700px) {
-  .journl-navigation-create > [data-slot="button"] {
+  .journl-navigation-workspace {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .journl-navigation-divider {
+    margin-block: 6px;
+  }
+  .journl-navigation-new > .journl-navigation-row-action > svg {
+    width: 16px;
+    height: 16px;
+  }
+  .journl-workspace-heading > button {
+    height: 52px;
+    font-size: 17px;
+  }
+  .journl-workspace-heading-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .journl-workspace-tile,
+  .journl-workspace-lifted {
+    border-radius: 10px;
+  }
+  .journl-workspace-tile > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .journl-workspace-dots {
+    height: 18px;
+  }
+  .journl-workspace-dots > div {
+    height: 28px;
+  }
+  .journl-workspace-dots button {
+    padding: 0 4px;
+  }
+  .journl-workspace-dots button::before {
+    width: 6px;
+    height: 6px;
+  }
+  .journl-workspace-dots[data-pressed] button {
+    padding: 0 6px;
+  }
+  .journl-workspace-dots[data-pressed] button::before {
+    width: 8px;
+    height: 8px;
+  }
+  .journl-crumb-workspace {
     height: 44px;
-    min-height: 44px;
+    max-width: 60%;
+  }
+  .journl-workspace-list {
+    padding: 10px;
+  }
+  .journl-workspace-list button {
+    height: 48px;
+    font-size: 15px;
+  }
+  .journl-workspace-list button[data-edit] {
+    width: 48px;
+  }
+  .journl-workspace-list kbd {
+    display: none;
   }
 }
 @media (forced-colors: active) {
-  .journl-navigation-create > [data-slot="button"] {
-    background: ButtonFace;
-    color: ButtonText;
-    border-color: ButtonText;
+  .journl-workspace-tab[aria-current] .journl-workspace-tile {
+    outline: 2px solid Highlight;
   }
-  .journl-navigation-create > [data-slot="button"]:hover {
-    background: Highlight;
-    color: HighlightText;
+  .journl-workspace-dots button::before {
+    background: ButtonText;
   }
-  .journl-navigation-create > [data-slot="button"]:disabled {
-    color: GrayText;
+}
+@media (prefers-reduced-motion: reduce) {
+  .journl-workspace-tile,
+  .journl-workspace-dots :is(div, button, button::before) {
+    transition: none;
   }
 }
 
@@ -951,14 +1365,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 [data-side="left"] [data-sidebar="menu-sub"] {
   padding-inline: 3px;
 }
-[data-mobile="true"] {
-  --navigation-create-background: #daf3e9;
-  --navigation-create-foreground: #24594c;
-}
-.dark [data-mobile="true"] {
-  --navigation-create-background: #213e39;
-  --navigation-create-foreground: #ace8d3;
-}
 [data-side="left"] [data-sidebar="menu-sub-button"]:has(:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
@@ -997,22 +1403,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 [data-state="collapsed"] .journl-navigation-toggle {
   width: 40px;
   height: 40px;
-}
-[data-state="collapsed"] .journl-navigation-create {
-  display: block;
-}
-[data-state="collapsed"] .journl-navigation-create > button {
-  justify-content: flex-start;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0 12px;
-  background: transparent;
-  /* Match the rail's muted icon ink; the inherited foreground read near-black. */
-  color: var(--muted-foreground);
-}
-[data-state="collapsed"] .journl-navigation-create > button > span {
-  display: none;
 }
 /* App launcher keeps unread status accessible without an always-present dot. */
 .journl-agent-launcher {
@@ -1103,20 +1493,11 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   .journl-navigation-shortcuts
   [data-sidebar="menu-button"],
 [data-state="collapsed"]
-  :is(.journl-navigation-primary, .journl-navigation-library)
+  :is(.journl-navigation-primary, .journl-navigation-pages)
   [data-sidebar="menu-button"] {
   width: 40px !important;
   height: 40px !important;
   padding: 0 11px !important;
-}
-[data-state="collapsed"] .journl-navigation-primary {
-  padding-top: 4px;
-}
-[data-state="collapsed"] .journl-navigation-primary .journl-navigation-label {
-  height: 0;
-  min-height: 0;
-  margin: 0;
-  visibility: hidden;
 }
 /* Tree indentation belongs to the label, so row fills share the panel inset. */
 :is([data-side="left"], [data-mobile="true"]) [data-sidebar="menu-sub"] {
@@ -1211,11 +1592,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background: #91b8ef30;
 }
 @media (min-width: 701px) {
-  [data-side="left"][data-state="expanded"]
-    .journl-navigation-primary
-    .journl-navigation-label {
-    margin: 22px 0 6px;
-  }
   [data-slot="header-actions"]
     > :is(
       button:not([data-slot="header-subscription-button"]),
@@ -1237,9 +1613,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   }
   .journl-navigation-shortcuts {
     padding-top: 2px;
-  }
-  .journl-navigation-primary .journl-navigation-label {
-    margin-top: 8px;
   }
 }
 :is(
@@ -1330,20 +1703,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   [data-side="left"][data-state="collapsed"] .journl-navigation-header {
     height: 94px;
   }
-  [data-side="left"][data-state="expanded"]
-    .journl-navigation-primary
-    .journl-navigation-label {
-    height: 17px;
-  }
 }
 @media (width >= 701px) and (prefers-reduced-motion: no-preference) {
   [data-side="left"]
     :is(
       .journl-navigation-header,
       .journl-navigation-primary,
-      .journl-navigation-label,
-      [data-sidebar="menu-button"],
-      .journl-navigation-create > button
+      [data-sidebar="menu-button"]
     ) {
     transition:
       height 200ms linear,
@@ -1374,11 +1740,39 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   font-size: 14px;
   line-height: 1.55;
 }
-.journl-chat-input [aria-label="Reasoning mode"] {
+/* What the assistant reads, and how long it thinks. */
+.journl-chat-input .journl-chat-chip {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  height: 32px;
   width: auto;
-  min-width: 72px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #575a60;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dark .journl-chat-input .journl-chat-chip {
+  color: #aeb0b6;
+}
+.journl-chat-input
+  .journl-chat-chip:is(:hover, [data-popup-open]):not(:disabled) {
+  background: #17191e0d;
+  color: var(--foreground);
+}
+.dark
+  .journl-chat-input
+  .journl-chat-chip:is(:hover, [data-popup-open]):not(:disabled) {
+  background: #ffffff12;
+}
+.journl-chat-chip svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
   width: 34px;
@@ -1388,6 +1782,9 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 @media (pointer: coarse), (width <= 700px) {
   .journl-chat-input textarea {
     font-size: 16px;
+  }
+  .journl-chat-input .journl-chat-chip {
+    height: 44px;
   }
   .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
     width: 44px;
@@ -1410,17 +1807,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 }
 .dark .journl-chat-input .journl-chat-send:disabled {
   background: #2d3b50;
-  color: #aeb0b6;
-}
-.journl-chat-input [aria-label="Reasoning mode"] {
-  background: #ffffff;
-  border: 1px solid #858990;
-  border-radius: 7px;
-  color: #575a60;
-}
-.dark .journl-chat-input [aria-label="Reasoning mode"] {
-  background: #0b0b0c;
-  border-color: #757880;
   color: #aeb0b6;
 }
 /* Floating selection quote affordance (design review: the composer citation
@@ -1575,7 +1961,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   [data-mobile="true"]
     :is(
       .journl-navigation-primary,
-      .journl-navigation-library,
+      .journl-navigation-pages,
       .journl-navigation-shortcuts
     ) {
     padding-inline: 9px;
@@ -1591,17 +1977,17 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   font-weight: 650;
 }
 
-/* Approved workspace v2: Library index surface (All pages plates). */
-.journl-library {
+/* Approved workspace v2: the Pages screen. */
+.journl-pages {
   padding-block: 32px 64px;
 }
-.journl-library-tools {
+.journl-pages-tools {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.journl-library-search {
+.journl-pages-search {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1613,24 +1999,24 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   font-size: 12px;
   color: #575a60;
 }
-.dark .journl-library-search {
+.dark .journl-pages-search {
   border-color: #757880;
   color: #aeb0b6;
 }
-.journl-library-search:focus-within {
+.journl-pages-search:focus-within {
   outline: 2px solid #304eb4;
   outline-offset: 1px;
 }
-.dark .journl-library-search:focus-within {
+.dark .journl-pages-search:focus-within {
   outline-color: #aec0ff;
 }
-.journl-library-search svg {
+.journl-pages-search svg {
   width: 16px;
   height: 16px;
   stroke-width: 1.65;
   flex: none;
 }
-.journl-library-search input {
+.journl-pages-search input {
   min-width: 0;
   flex: 1;
   border: 0;
@@ -1639,7 +2025,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   font: inherit;
   outline: none;
 }
-.journl-library-new-page > [data-slot="button"] {
+.journl-pages-new-page > [data-slot="button"] {
   height: 32px;
   min-height: 32px;
   width: auto;
@@ -1652,68 +2038,68 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background: #273f9d;
   color: #fcfdff;
 }
-.journl-library-new-page > [data-slot="button"]:hover {
+.journl-pages-new-page > [data-slot="button"]:hover {
   background: #304eb4;
   box-shadow: none;
 }
-.dark .journl-library-new-page > [data-slot="button"] {
+.dark .journl-pages-new-page > [data-slot="button"] {
   background: #c4ceff;
   color: #141f31;
 }
-.dark .journl-library-new-page > [data-slot="button"]:hover {
+.dark .journl-pages-new-page > [data-slot="button"]:hover {
   background: #d9dfff;
 }
-.journl-library-new-page > [data-slot="button"]:disabled {
+.journl-pages-new-page > [data-slot="button"]:disabled {
   background: #dce4f0;
   color: #575a60;
 }
-.dark .journl-library-new-page > [data-slot="button"]:disabled {
+.dark .journl-pages-new-page > [data-slot="button"]:disabled {
   background: #2d3b50;
   color: #aeb0b6;
 }
-.journl-library-tabs {
+.journl-pages-tabs {
   display: flex;
   gap: 4px;
   margin-top: 20px;
   border-bottom: 1px solid #d9dade;
 }
-.dark .journl-library-tabs {
+.dark .journl-pages-tabs {
   border-color: #2c2c30;
 }
-.journl-library-tab {
+.journl-pages-tab {
   padding: 7px 12px;
   border-bottom: 2px solid transparent;
   font-size: 14px;
   color: #575a60;
 }
-.dark .journl-library-tab {
+.dark .journl-pages-tab {
   color: #aeb0b6;
 }
-.journl-library-tab:hover {
+.journl-pages-tab:hover {
   color: inherit;
 }
-.dark .journl-library-tab:hover {
+.dark .journl-pages-tab:hover {
   color: inherit;
 }
-.journl-library-tab[aria-current="page"] {
+.journl-pages-tab[aria-current="page"] {
   border-color: #273f9d;
   color: #273f9d;
   font-weight: 700;
 }
-.dark .journl-library-tab[aria-current="page"] {
+.dark .journl-pages-tab[aria-current="page"] {
   border-color: #c4ceff;
   color: #c4ceff;
 }
-.journl-library-table {
+.journl-pages-table {
   margin-top: 14px;
   border: 1px solid #d9dade;
   border-radius: 10px;
   padding: 4px 6px;
 }
-.dark .journl-library-table {
+.dark .journl-pages-table {
   border-color: #2c2c30;
 }
-.journl-library-grid {
+.journl-pages-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 32px;
   align-items: center;
@@ -1724,63 +2110,63 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   margin-block: 2px;
   border-radius: 7px;
 }
-.journl-library-grid + .journl-library-grid {
+.journl-pages-grid + .journl-pages-grid {
   box-shadow: 0 -1px 0 #d9dade;
 }
-.dark .journl-library-grid + .journl-library-grid {
+.dark .journl-pages-grid + .journl-pages-grid {
   box-shadow: 0 -1px 0 #2c2c30;
 }
-.journl-library-grid-head {
+.journl-pages-grid-head {
   min-height: 34px;
   font-size: 11px;
   font-weight: 750;
   color: #575a60;
 }
-.dark .journl-library-grid-head {
+.dark .journl-pages-grid-head {
   color: #aeb0b6;
 }
-.journl-library-row:hover,
-.journl-library-row:focus-within {
+.journl-pages-row:hover,
+.journl-pages-row:focus-within {
   background: #abcbf04d;
 }
-.dark .journl-library-row:hover,
-.dark .journl-library-row:focus-within {
+.dark .journl-pages-row:hover,
+.dark .journl-pages-row:focus-within {
   background: #91b8ef30;
 }
-.journl-library-row[data-active="true"] {
+.journl-pages-row[data-active="true"] {
   background: #d9dfff;
 }
-.dark .journl-library-row[data-active="true"] {
+.dark .journl-pages-row[data-active="true"] {
   background: #303f72;
 }
-.journl-library-name {
+.journl-pages-name {
   min-width: 0;
 }
-.journl-library-name a {
+.journl-pages-name a {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   color: inherit;
 }
-.journl-library-name svg {
+.journl-pages-name svg {
   width: 16px;
   height: 16px;
   stroke-width: 1.65;
   flex: none;
   color: #575a60;
 }
-.dark .journl-library-name svg {
+.dark .journl-pages-name svg {
   color: #aeb0b6;
 }
-.journl-library-name strong {
+.journl-pages-name strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 650;
 }
-.journl-library-badge {
+.journl-pages-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1792,76 +2178,76 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   background: #d9dfff;
   color: #273f9d;
 }
-.dark .journl-library-badge {
+.dark .journl-pages-badge {
   background: #303f72;
   color: #c4ceff;
 }
-.journl-library-badge.mint {
+.journl-pages-badge.mint {
   background: #daf3e9;
   color: #24594c;
 }
-.dark .journl-library-badge.mint {
+.dark .journl-pages-badge.mint {
   background: #213e39;
   color: #ace8d3;
 }
-.journl-library-badge.peach {
+.journl-pages-badge.peach {
   background: #fae6dc;
   color: #793e2e;
 }
-.dark .journl-library-badge.peach {
+.dark .journl-pages-badge.peach {
   background: #4a342d;
   color: #ffcbaf;
 }
-.journl-library-meta {
+.journl-pages-meta {
   color: #575a60;
   font-size: 12px;
 }
-.dark .journl-library-meta {
+.dark .journl-pages-meta {
   color: #aeb0b6;
 }
-.journl-library-rename-error {
+.journl-pages-rename-error {
   color: #832b29;
   font-size: 12px;
 }
-.dark .journl-library-rename-error {
+.dark .journl-pages-rename-error {
   color: #ffbcb6;
 }
-.journl-library-actions {
+.journl-pages-actions {
   width: 32px;
   height: 32px;
   min-width: 32px;
   min-height: 32px;
   border-radius: 8px;
 }
-.journl-library-actions:hover {
+.journl-pages-actions:hover {
   background: #abcbf04d;
 }
-.dark .journl-library-actions:hover {
+.dark .journl-pages-actions:hover {
   background: #91b8ef30;
 }
 @media (pointer: coarse) {
-  .journl-library-actions {
+  .journl-pages-actions {
     min-width: 44px;
     min-height: 44px;
   }
 }
 @media (width <= 700px) {
-  .journl-library {
+  .journl-pages {
     padding-block: 24px 80px;
   }
-  .journl-library-search,
-  .journl-library-new-page > [data-slot="button"] {
+  .journl-pages-search,
+  .journl-pages-new-page > [data-slot="button"] {
     min-height: 44px;
     height: 44px;
     font-size: 16px;
   }
-  .journl-library-actions {
+  .journl-pages-actions {
     min-width: 44px;
     min-height: 44px;
   }
 }
 @media (forced-colors: active) {
-  .journl-library-badge {
+  .journl-pages-badge {
     background: Canvas;
     color: CanvasText;
     border: 1px solid CanvasText;
@@ -1892,7 +2278,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 .journal-header-controls .journal-route-modes > button {
   height: 28px;
 }
-:is([data-journal-route-menu], [data-library-route-menu])
+:is([data-journal-route-menu], [data-pages-route-menu])
   [data-route-menu-heading] {
   min-height: 44px;
   padding-block: 4px;
@@ -1901,16 +2287,16 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   box-shadow: none;
   backdrop-filter: none;
 }
-:is([data-journal-route-menu], [data-library-route-menu])
+:is([data-journal-route-menu], [data-pages-route-menu])
   :is([data-slot="dialog-title"], [data-slot="popover-title"]) {
   font-size: 14px;
 }
-:is([data-journal-route-menu], [data-library-route-menu])
+:is([data-journal-route-menu], [data-pages-route-menu])
   [data-route-menu-close] {
   width: 32px;
   height: 32px;
 }
-:is([data-journal-route-menu], [data-library-route-menu])
+:is([data-journal-route-menu], [data-pages-route-menu])
   [data-slot="dialog-close"] {
   top: 0;
   right: 6px;
@@ -1919,18 +2305,18 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   border: 0;
   border-radius: 8px;
 }
-:is([data-journal-route-menu], [data-library-route-menu])
+:is([data-journal-route-menu], [data-pages-route-menu])
   :is([data-slot="dialog-close"], [data-route-menu-close]):focus-visible {
   box-shadow: none;
   outline: 2px solid var(--ring);
   outline-offset: -4px;
 }
-[data-shell-route-popover][data-library-route-menu] {
+[data-shell-route-popover][data-pages-route-menu] {
   width: 240px;
   max-width: var(--available-width, 100vw);
   border-radius: 14px;
 }
-[data-library-route-menu] .journl-route-menu {
+[data-pages-route-menu] .journl-route-menu {
   padding: 6px;
   gap: 2px;
 }
@@ -2008,7 +2394,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
    Fixed left insets mean nothing reflows while the panel width animates. */
 [data-state="collapsed"] .journl-navigation-shortcuts,
 [data-state="collapsed"]
-  :is(.journl-navigation-primary, .journl-navigation-library) {
+  :is(.journl-navigation-primary, .journl-navigation-pages) {
   padding-inline: 12px;
 }
 [data-state="collapsed"] .journl-navigation-account {
@@ -2033,10 +2419,6 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   > svg {
   width: 16px;
   height: 16px;
-}
-[data-mobile="true"] .journl-navigation-create > [data-slot="button"] {
-  height: 44px;
-  min-height: 44px;
 }
 
 ::view-transition-group(.dashboard-view),

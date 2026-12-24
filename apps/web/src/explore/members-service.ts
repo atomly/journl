@@ -18,14 +18,14 @@ import {
 
 export async function listClusterMembers(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { clusterId: string; role: "primary" | "related" },
   fixedContext?: Awaited<ReturnType<typeof exploreContext>>,
 ) {
   const scope = `members:${input.clusterId}:${input.role}`;
   const context =
     fixedContext ??
-    (await exploreContext(database, userId, input.cursor, scope));
+    (await exploreContext(database, workspaceId, input.cursor, scope));
   if (!context.snapshotId)
     return {
       ...metadata(context),
@@ -34,7 +34,7 @@ export async function listClusterMembers(
       total: 0,
     };
   const condition = and(
-    eq(ExploreClusterMember.user_id, userId),
+    eq(ExploreClusterMember.workspace_id, workspaceId),
     eq(ExploreClusterMember.snapshot_id, context.snapshotId),
     eq(ExploreClusterMember.cluster_id, input.clusterId),
     eq(ExploreClusterMember.role, input.role),
@@ -59,7 +59,7 @@ export async function listClusterMembers(
   const visible = rows.slice(0, input.limit);
   const notes = await loadNotes(
     database,
-    userId,
+    workspaceId,
     visible.map((m) => m.document_id),
   );
   const byId = new Map(notes.map((n) => [n.id, n]));
@@ -79,7 +79,7 @@ export async function listClusterMembers(
         .from(DocumentReference)
         .where(
           and(
-            eq(DocumentReference.user_id, userId),
+            eq(DocumentReference.workspace_id, workspaceId),
             inArray(DocumentReference.id, evidenceIds),
           ),
         )
@@ -100,13 +100,13 @@ export async function listClusterMembers(
         .from(BlockSearchText)
         .where(
           and(
-            eq(BlockSearchText.user_id, userId),
+            eq(BlockSearchText.workspace_id, workspaceId),
             inArray(BlockSearchText.block_id, sourceBlocks),
             inArray(BlockSearchText.document_id, sourceIds),
           ),
         )
     : [];
-  const sourceNotes = await loadNotes(database, userId, sourceIds);
+  const sourceNotes = await loadNotes(database, workspaceId, sourceIds);
   const notesById = new Map(sourceNotes.map((note) => [note.id, note]));
   const passagesByBlock = new Map(
     passages.map((passage) => [
@@ -160,7 +160,7 @@ export async function listClusterMembers(
       rows.length > input.limit && last
         ? encodeExploreCursor({
             after: last.document_id,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: context.snapshotId,
           })
@@ -171,14 +171,14 @@ export async function listClusterMembers(
 
 export async function listClusterSources(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { clusterId: string },
   fixedContext?: Awaited<ReturnType<typeof exploreContext>>,
 ) {
   const scope = `sources:${input.clusterId}`;
   const context =
     fixedContext ??
-    (await exploreContext(database, userId, input.cursor, scope));
+    (await exploreContext(database, workspaceId, input.cursor, scope));
   if (!context.snapshotId)
     return {
       ...metadata(context),
@@ -187,7 +187,7 @@ export async function listClusterSources(
       total: 0,
     };
   const condition = and(
-    eq(ExploreClusterSource.user_id, userId),
+    eq(ExploreClusterSource.workspace_id, workspaceId),
     eq(ExploreClusterSource.snapshot_id, context.snapshotId),
     eq(ExploreClusterSource.cluster_id, input.clusterId),
   );
@@ -222,7 +222,7 @@ export async function listClusterSources(
       rows.length > input.limit && last
         ? encodeExploreCursor({
             after: last.target_key,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: context.snapshotId,
           })
@@ -233,11 +233,16 @@ export async function listClusterSources(
 
 export async function listSourceContexts(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { clusterId: string; key: string },
 ) {
   const scope = `source-context:${input.clusterId}:${input.key}`;
-  const context = await exploreContext(database, userId, input.cursor, scope);
+  const context = await exploreContext(
+    database,
+    workspaceId,
+    input.cursor,
+    scope,
+  );
   if (!context.snapshotId)
     return {
       ...metadata(context),
@@ -254,7 +259,7 @@ export async function listSourceContexts(
     .innerJoin(
       ExploreClusterMember,
       and(
-        eq(ExploreClusterMember.user_id, userId),
+        eq(ExploreClusterMember.workspace_id, workspaceId),
         eq(ExploreClusterMember.snapshot_id, context.snapshotId),
         eq(ExploreClusterMember.cluster_id, input.clusterId),
         eq(
@@ -266,14 +271,14 @@ export async function listSourceContexts(
     .innerJoin(
       BlockSearchText,
       and(
-        eq(BlockSearchText.user_id, userId),
+        eq(BlockSearchText.workspace_id, workspaceId),
         eq(BlockSearchText.block_id, DocumentReference.source_block_id),
         eq(BlockSearchText.document_id, DocumentReference.source_document_id),
       ),
     )
     .where(
       and(
-        eq(DocumentReference.user_id, userId),
+        eq(DocumentReference.workspace_id, workspaceId),
         eq(DocumentReference.target_key, input.key),
         context.decoded
           ? gt(DocumentReference.source_block_id, context.decoded.after)
@@ -285,7 +290,7 @@ export async function listSourceContexts(
   const visible = rows.slice(0, input.limit);
   const notes = await loadNotes(
     database,
-    userId,
+    workspaceId,
     visible.map((r) => r.documentId),
   );
   const byId = new Map(notes.map((n) => [n.id, n]));
@@ -309,7 +314,7 @@ export async function listSourceContexts(
       rows.length > input.limit && last
         ? encodeExploreCursor({
             after: last.blockId,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: context.snapshotId,
           })

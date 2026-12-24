@@ -4,7 +4,7 @@ Accepted · 2025-08-30 · Retrospective
 
 ## Context
 
-A page has a title and a place in the library. A journal entry belongs to a
+A page has a title and a place in the page tree. A journal entry belongs to a
 date. Both hold nested writing that a user can move, link to or edit a block at
 a time.
 
@@ -21,7 +21,7 @@ entry per user and date.
 
 ## How identity and order work
 
-A page ID selects the page in the Library. Its document ID identifies the
+A page ID selects the page. Its document ID identifies the
 writing. A block ID identifies a particular piece of that writing. An editor
 position, such as “third paragraph”, can change without changing any of these
 identities.

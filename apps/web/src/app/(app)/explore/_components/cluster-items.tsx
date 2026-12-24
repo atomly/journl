@@ -3,10 +3,10 @@ import { Button } from "@acme/ui/button";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { type ListPage, useExploreState } from "./explore-state";
 

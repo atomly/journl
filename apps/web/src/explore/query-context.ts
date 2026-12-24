@@ -17,22 +17,22 @@ export type ExploreInput = { cursor?: string; limit: number };
 
 export async function exploreContext(
   database: Database,
-  userId: string,
+  workspaceId: string,
   cursor: string | undefined,
   scope: string,
   requestedSnapshot?: string,
 ) {
-  const state = await ensureExploreState(database, userId);
+  const state = await ensureExploreState(database, workspaceId);
   if (state.published_revision < state.source_revision) {
     await database
       .insert(ExploreRefreshOutbox)
-      .values({ revision: state.source_revision, user_id: userId })
+      .values({ revision: state.source_revision, workspace_id: workspaceId })
       .onConflictDoNothing();
-    await dispatchExploreRefresh(userId);
+    await dispatchExploreRefresh(workspaceId);
   }
   let decoded: ReturnType<typeof decodeExploreCursor>;
   try {
-    decoded = decodeExploreCursor(cursor, userId, scope);
+    decoded = decodeExploreCursor(cursor, workspaceId, scope);
   } catch {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -54,7 +54,7 @@ export async function exploreContext(
       .where(
         and(
           eq(ExploreSnapshot.id, snapshotId),
-          eq(ExploreSnapshot.user_id, userId),
+          eq(ExploreSnapshot.workspace_id, workspaceId),
         ),
       )
       .limit(1);
@@ -94,7 +94,7 @@ export function metadata(context: Awaited<ReturnType<typeof exploreContext>>) {
 
 export async function loadNotes(
   database: Database,
-  userId: string,
+  workspaceId: string,
   ids: string[],
 ) {
   if (!ids.length) return [];
@@ -109,16 +109,21 @@ export async function loadNotes(
     .from(Document)
     .leftJoin(
       Page,
-      and(eq(Page.document_id, Document.id), eq(Page.user_id, userId)),
+      and(
+        eq(Page.document_id, Document.id),
+        eq(Page.workspace_id, workspaceId),
+      ),
     )
     .leftJoin(
       JournalEntry,
       and(
         eq(JournalEntry.document_id, Document.id),
-        eq(JournalEntry.user_id, userId),
+        eq(JournalEntry.workspace_id, workspaceId),
       ),
     )
-    .where(and(eq(Document.user_id, userId), inArray(Document.id, ids)));
+    .where(
+      and(eq(Document.workspace_id, workspaceId), inArray(Document.id, ids)),
+    );
   return rows
     .filter((r) => r.pageId || r.date)
     .map((r) => ({

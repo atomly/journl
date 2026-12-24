@@ -2,11 +2,11 @@ import { fixtureId } from "~/testing/browser/data";
 import {
   browserFolder,
   expect,
-  scrollLibraryTo,
+  scrollPagesTo,
   test,
 } from "~/testing/browser/fixtures";
 
-test("Library expansion reveals a paginated folder and keyboard actions remain available", async ({
+test("a folder reveals its pages and keyboard actions remain available", async ({
   page,
 }, info) => {
   await page.goto("/explore");
@@ -17,16 +17,14 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
     const drawer = page.getByRole("dialog", { name: "Notebook navigation" });
     await expect(drawer).toBeVisible();
     await expect(
-      drawer.getByRole("button", { name: "Search workspace" }),
-    ).toHaveCount(0);
-    await expect(
-      drawer.getByRole("heading", { exact: true, name: "Navigation" }),
+      drawer.getByRole("heading", { name: "Personal" }),
     ).toBeVisible();
+    // Phones search from the header, so the sheet does not repeat it.
     await expect(
-      drawer.getByRole("heading", { name: "Library" }),
-    ).toBeVisible();
+      drawer.getByRole("button", { name: "Search notes" }),
+    ).toBeHidden();
   }
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   const folder = page.getByRole("button", {
     exact: true,
     name: "Expand Browser folder",
@@ -54,7 +52,7 @@ test("Library expansion reveals a paginated folder and keyboard actions remain a
       node.scrollTop = 0;
     });
     await expect(create).toBeInViewport();
-    // The drawer can still be growing as the library renders, and a scroll
+    // The drawer can still be growing as the pages render, and a scroll
     // before it overflows does nothing. Scroll again until it moves.
     await expect(async () => {
       await scroller.evaluate((node) => {
@@ -97,7 +95,7 @@ test("explicit expansion survives navigation and reload", async ({
   };
   await page.goto("/explore");
   await showSidebar();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await page
     .getByRole("button", { exact: true, name: "Expand Browser folder" })
     .click();
@@ -106,7 +104,7 @@ test("explicit expansion survives navigation and reload", async ({
   ).toBeVisible();
   await page.reload();
   await showSidebar();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -118,20 +116,22 @@ test("explicit expansion survives navigation and reload", async ({
     .click();
   await expect(page).toHaveURL(/\/pages\//);
   await showSidebar();
-  await scrollLibraryTo(browserFolder(page));
-  const library = page.getByRole("group", { exact: true, name: "Library" });
-  const toggle = library.getByRole("button", { exact: true, name: "Library" });
-  const note = library.getByRole("link", {
+  await scrollPagesTo(browserFolder(page));
+  const pages = page.getByRole("group", { exact: true, name: "Pages" });
+  const toggle = pages.getByRole("button", { exact: true, name: "Show pages" });
+  const note = pages.getByRole("link", {
     exact: true,
     name: "Browser note 01",
   });
   await expect(note).toHaveAttribute("aria-current", "page");
   await expect(
-    library.locator(
+    pages.locator(
       '[data-sidebar="menu-sub-button"][data-active="true"]:visible',
     ),
   ).toContainText("Browser note 01");
-  await expect(toggle).toHaveAttribute("data-active", "false");
+  await expect(
+    pages.getByRole("link", { exact: true, name: "Pages" }),
+  ).not.toHaveAttribute("aria-current", "page");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(note).toBeHidden();
@@ -139,7 +139,7 @@ test("explicit expansion survives navigation and reload", async ({
     page.getByRole("link", { exact: true, name: "Journal" }),
   ).toBeVisible();
   await toggle.click();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -157,7 +157,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
   };
   await page.goto(`/pages/${fixtureId(1)}`);
   await showSidebar();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -169,7 +169,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
   ).toBeVisible();
   await page.goto(`/pages/${fixtureId(2)}`);
   await showSidebar();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await expect(
     page.getByRole("button", { exact: true, name: "Collapse Browser folder" }),
   ).toBeVisible();
@@ -181,7 +181,7 @@ test("page actions appear on hover or focus and delete stays inside the menu", a
   await page.goto("/explore");
   if (info.project.name === "mobile-webkit")
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
-  await scrollLibraryTo(browserFolder(page));
+  await scrollPagesTo(browserFolder(page));
   await page
     .getByRole("button", { exact: true, name: "Expand Browser folder" })
     .click();
@@ -232,7 +232,7 @@ test.describe("wide touchscreens", () => {
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .tap();
-    await scrollLibraryTo(browserFolder(page));
+    await scrollPagesTo(browserFolder(page));
     await page
       .getByRole("button", { exact: true, name: "Expand Browser folder" })
       .tap();
@@ -269,7 +269,7 @@ test.describe("native touch swipe", () => {
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .click();
-    await scrollLibraryTo(browserFolder(page));
+    await scrollPagesTo(browserFolder(page));
     await page
       .getByRole("button", { exact: true, name: "Expand Browser folder" })
       .click();

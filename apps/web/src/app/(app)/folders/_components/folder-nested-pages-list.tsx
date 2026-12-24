@@ -25,8 +25,6 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   createContext,
   type RefObject,
@@ -65,6 +63,8 @@ import {
   updatePageTitleInNestedPages,
 } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspacePathname } from "~/workspaces/navigation";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import { DeleteFolderDialog } from "../../@appSidebar/_components/delete-folder-button";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
@@ -183,7 +183,7 @@ function DraggablePageRow({
   const { shouldSuppressClick } = useFolderTreeInteractions();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(page.title);
@@ -512,7 +512,7 @@ function DraggableFolderRow({
   const { shouldSuppressClick } = useFolderTreeInteractions();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const { isMobile, openMobile, setOpenMobile } = useNavigationSidebar();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);

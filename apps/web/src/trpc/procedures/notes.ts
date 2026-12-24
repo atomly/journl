@@ -1,4 +1,14 @@
-import { and, cosineDistance, desc, eq, gt, ilike, or, sql } from "@acme/db";
+import {
+  and,
+  cosineDistance,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "@acme/db";
 import {
   BlockSearchText,
   DocumentEmbedding,
@@ -9,13 +19,15 @@ import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
-import { model } from "~/ai/providers/openai/embedding";
+import { models } from "~/ai/models";
+import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
   | {
       type: "page";
       id: string;
+      workspaceId: string;
       content: string;
       created_at: string;
       header: string;
@@ -25,6 +37,7 @@ type Note =
   | {
       type: "journal";
       id: string;
+      workspaceId: string;
       date: string;
       content: string;
       created_at: string;
@@ -35,7 +48,7 @@ type Note =
 /** Matches query terms against the owner's stored block search text. */
 async function textSimilarNotes(
   db: TRPCContext["db"],
-  userId: string,
+  workspaceIds: string[],
   query: string,
 ): Promise<Note[]> {
   const terms = [
@@ -58,7 +71,7 @@ async function textSimilarNotes(
     .from(BlockSearchText)
     .where(
       and(
-        eq(BlockSearchText.user_id, userId),
+        inArray(BlockSearchText.workspace_id, workspaceIds),
         or(
           ...terms.map((term) =>
             ilike(
@@ -98,6 +111,7 @@ async function textSimilarNotes(
         similarity: 0,
         type: "page",
         updated_at: result.search.updated_at,
+        workspaceId: result.search.workspace_id,
       });
     }
 
@@ -110,6 +124,7 @@ async function textSimilarNotes(
         similarity: 0,
         type: "journal",
         updated_at: result.search.updated_at,
+        workspaceId: result.search.workspace_id,
       });
     }
   }
@@ -125,12 +140,29 @@ export const notesRouter = {
         offset: z.number().min(0).default(0),
         query: z.string().max(10000),
         threshold: z.number().min(0).max(1).default(0.3),
+        workspaceId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('A workspace, or "all". The current one if absent.'),
       }),
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      const workspaceIds =
+        input.workspaceId === "all"
+          ? (await listWorkspaces(ctx.db, userId)).map(({ id }) => id)
+          : [
+              input.workspaceId
+                ? await requireWorkspace(ctx.db, userId, input.workspaceId)
+                : ctx.workspaceId,
+            ];
       const end = input.offset + input.limit;
-      const textNotes = await textSimilarNotes(ctx.db, userId, input.query);
+      const textNotes = await textSimilarNotes(
+        ctx.db,
+        workspaceIds,
+        input.query,
+      );
       const textResults = {
         aiUsageLimitReached: false,
         notes: textNotes.slice(input.offset, end),
@@ -144,7 +176,10 @@ export const notesRouter = {
         }
         if (textNotes.length >= end) return textResults;
 
-        const { embedding } = await embed({ model, value: input.query });
+        const { embedding } = await embed({
+          model: models.embedding,
+          value: input.query,
+        });
         const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
 
         const matches = await ctx.db
@@ -157,7 +192,7 @@ export const notesRouter = {
           .from(DocumentEmbedding)
           .where(
             and(
-              eq(DocumentEmbedding.user_id, userId),
+              inArray(DocumentEmbedding.workspace_id, workspaceIds),
               gt(embeddingSimilarity, input.threshold),
             ),
           )
@@ -187,6 +222,7 @@ export const notesRouter = {
               similarity: result.similarity,
               type: "page",
               updated_at: result.embedding.updated_at,
+              workspaceId: result.embedding.workspace_id,
             });
           }
 
@@ -199,6 +235,7 @@ export const notesRouter = {
               similarity: result.similarity,
               type: "journal",
               updated_at: result.embedding.updated_at,
+              workspaceId: result.embedding.workspace_id,
             });
           }
         }

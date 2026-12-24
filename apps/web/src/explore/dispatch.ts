@@ -5,14 +5,14 @@ import { start } from "workflow/api";
 import { runExploreRefresh } from "~/workflows/explore-refresh";
 
 /** Outbox survives enqueue failures. Reads and cron both recover abandoned requests. */
-export async function dispatchExploreRefresh(userId: string) {
+export async function dispatchExploreRefresh(workspaceId: string) {
   try {
     const [request] = await db
       .update(ExploreRefreshOutbox)
       .set({ dispatched_at: sql`now()` })
       .where(
         and(
-          eq(ExploreRefreshOutbox.user_id, userId),
+          eq(ExploreRefreshOutbox.workspace_id, workspaceId),
           or(
             sql`${ExploreRefreshOutbox.dispatched_at} is null`,
             lt(
@@ -25,14 +25,14 @@ export async function dispatchExploreRefresh(userId: string) {
       .returning();
     if (!request) return;
     try {
-      await start(runExploreRefresh, [userId]);
+      await start(runExploreRefresh, [workspaceId]);
     } catch (error) {
       await db
         .update(ExploreRefreshOutbox)
         .set({ dispatched_at: null })
         .where(
           and(
-            eq(ExploreRefreshOutbox.user_id, userId),
+            eq(ExploreRefreshOutbox.workspace_id, workspaceId),
             eq(ExploreRefreshOutbox.revision, request.revision),
           ),
         );
@@ -47,7 +47,7 @@ export async function dispatchExploreRefresh(userId: string) {
 
 export async function recoverExploreOutbox() {
   const requests = await db
-    .select({ userId: ExploreRefreshOutbox.user_id })
+    .select({ workspaceId: ExploreRefreshOutbox.workspace_id })
     .from(ExploreRefreshOutbox)
     .where(
       or(
@@ -60,5 +60,6 @@ export async function recoverExploreOutbox() {
     )
     .orderBy(ExploreRefreshOutbox.requested_at)
     .limit(100);
-  for (const request of requests) await dispatchExploreRefresh(request.userId);
+  for (const request of requests)
+    await dispatchExploreRefresh(request.workspaceId);
 }

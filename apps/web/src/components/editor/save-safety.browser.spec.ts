@@ -48,7 +48,10 @@ test.describe("document editor", () => {
         .getByRole("button", { exact: true, name: "Toggle Sidebar" })
         .first()
         .click();
-    await page.locator('a[href="/journal"]').first().click();
+    await page
+      .locator(`a[href="/w/${browserFixture.owner}/journal"]`)
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/journal$/);
     await expect(page.locator("[data-save-status]")).toContainText(
       /Offline|The title was not saved/,
@@ -407,7 +410,10 @@ test.describe("document editor", () => {
         .getByRole("button", { exact: true, name: "Toggle Sidebar" })
         .first()
         .click();
-    await page.locator('a[href="/journal"]').first().click();
+    await page
+      .locator(`a[href="/w/${browserFixture.owner}/journal"]`)
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/journal$/);
     release();
     await expect(page.locator("[data-save-status]")).toContainText("Saved");

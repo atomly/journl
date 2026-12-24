@@ -1,11 +1,18 @@
-import { ChevronRight, Loader2 } from "lucide-react";
+import { Files } from "lucide-react";
+import { SidebarMenuButton } from "~/components/ui/sidebar";
+import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 
 export const AppSidebarPagesSkeleton = () => {
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 text-foreground text-sm">
-      <Loader2 className="size-3 animate-spin" />
-      <span className="group-data-[collapsible=icon]:sr-only">Library</span>
-      <ChevronRight className="ml-auto size-5 opacity-50 group-data-[collapsible=icon]:hidden" />
+    <div aria-hidden>
+      <SidebarMenuButton disabled className="journl-navigation-row">
+        <Files />
+        <span className="group-data-[collapsible=icon]:sr-only">Pages</span>
+      </SidebarMenuButton>
+      <ul className="group-data-[collapsible=icon]:hidden">
+        <AppSidebarPageItemSkeleton />
+        <AppSidebarPageItemSkeleton />
+      </ul>
     </div>
   );
 };

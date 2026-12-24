@@ -11,9 +11,11 @@ import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { useId } from "react";
 import { useChatActions, useComposerDraft } from "./chat-presentation";
 import {
+  ComposerReadOnlyNote,
   ComposerReasoning,
   ComposerReasoningContent,
   ComposerReasoningTrigger,
+  ComposerSources,
 } from "./composer-context";
 
 export function ChatQuotaNotice() {
@@ -90,7 +92,8 @@ export function ChatComposer() {
               }}
               className="max-h-28 min-h-11 overflow-y-auto"
             />
-            <InputGroupAddon align="block-end">
+            <InputGroupAddon align="block-end" className="min-w-0 gap-0.5">
+              <ComposerSources disabled={busy || unavailable} />
               <ComposerReasoning>
                 <ComposerReasoningTrigger />
                 <ComposerReasoningContent />
@@ -118,6 +121,7 @@ export function ChatComposer() {
           </InputGroup>
         </Field>
       </FieldGroup>
+      <ComposerReadOnlyNote />
     </form>
   );
 }

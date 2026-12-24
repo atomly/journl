@@ -4,6 +4,11 @@ import { z } from "zod";
 
 const DEFAULT_WORKFLOW_DATA_DIR = ".workflow-data";
 
+/** A model in AI Gateway, such as `openai/gpt-5-mini`. */
+const zGatewayModel = z
+  .string()
+  .regex(/^[^/\s]+\/[^/\s]+$/, "Expected provider/model");
+
 /** Choose the URLs of this environment. Nobody sets these by hand. */
 function resolveUrls() {
   const {
@@ -66,6 +71,18 @@ export const env = createEnv({
     ...resolveUrls(),
   },
   server: {
+    AI_CHAT_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
+    AI_CHECKER_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
+    /** Not needed on Vercel, where deployments sign in to the gateway themselves. */
+    AI_GATEWAY_API_KEY: z.string().optional(),
+    /** Points at another gateway, such as the stand-in for browser tests. */
+    AI_GATEWAY_URL: z.url().optional(),
+    AI_LOOKUP_MODEL: zGatewayModel.default("openai/gpt-5-nano"),
+    /** Research uses OpenAI's own web search, so other providers can't do it. */
+    AI_RESEARCH_MODEL: zGatewayModel
+      .startsWith("openai/", "Research needs an OpenAI model")
+      .default("openai/gpt-5-mini"),
+    AI_WRITER_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
     /** Where better-auth runs. Each preview signs in on its own deployment. */
     AUTH_BASE_URL: z.url(),
     /** Where Google and GitHub return after sign-in. They only accept registered URLs. */
@@ -77,8 +94,6 @@ export const env = createEnv({
     /** The one origin that may call the API from another site. */
     CORS_ORIGIN: z.url(),
     CRON_SECRET: z.string().min(16).optional(),
-    OPENAI_API_KEY: z.string(),
-    OPENAI_API_URL: z.string().url().default("https://api.openai.com/v1/"),
     /** Whether people can set a password and sign in with it. */
     PASSWORDS_ALLOWED: z.boolean(),
     POSTGRES_URL: z.string().url(),

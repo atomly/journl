@@ -153,7 +153,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await expect(
     editor.locator(".content-reference-card-heading a"),
   ).toHaveJSProperty("href", new URL(pagePath, page.url()).href);
-  await page
+  await editor
     .getByRole("button", { exact: true, name: "Reference actions" })
     .click();
   // Links and previews refresh shortly after a save. WebKit reports an error if

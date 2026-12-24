@@ -206,10 +206,21 @@ export function JournalEntryEditor({
   const arrival = useRef(arriving);
   useEffect(() => {
     if (!arrival.current || !editable || !editor?.isEditable) return;
-    if (arrival.current === "picked" && editor.isEmpty)
-      editor.commands.focus(undefined, { scrollIntoView: false });
-    arrival.current = undefined;
-    onArrived?.();
+    let frameId: number;
+    const arrive = () => {
+      // The list hides its rows until it has reached the day, and a hidden
+      // editor cannot take the focus.
+      if (!editor.view.dom.checkVisibility({ visibilityProperty: true })) {
+        frameId = requestAnimationFrame(arrive);
+        return;
+      }
+      if (arrival.current === "picked" && editor.isEmpty)
+        editor.commands.focus(undefined, { scrollIntoView: false });
+      arrival.current = undefined;
+      onArrived?.();
+    };
+    frameId = requestAnimationFrame(arrive);
+    return () => cancelAnimationFrame(frameId);
   }, [editable, editor, onArrived]);
 
   const view = {

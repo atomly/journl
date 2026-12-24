@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ListRange, Virtuoso } from "react-virtuoso";
+import { type ListRange, Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
 import { useAssistantPanelOpen } from "~/app/(app)/@chatSidebar/_components/chat-sidebar-provider";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
@@ -59,6 +59,8 @@ const READING_LINE = 110;
 const ARRIVED_FRAMES = 30;
 /** Stop trying after ten seconds, for a place that no longer exists. */
 const MAX_ARRIVING_FRAMES = 600;
+/** Look for a day that has been off the page for this many frames. */
+const LOST_FRAMES = 10;
 /** Wait for scrolling to stop before remembering the place. */
 const SAVE_POSITION_MS = 100;
 /** Virtuoso needs a positive index for the first row, however many are added above. */
@@ -231,7 +233,15 @@ function JournalList({
             visit.start.offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET),
         },
   );
-  useArrival(scroller, visit.start.date, initialRow?.offset);
+  const list = useRef<VirtuosoHandle>(null);
+  useArrival({
+    date: visit.start.date,
+    findRow: () =>
+      list.current?.scrollToIndex({ align: "start", index: start }),
+    loading,
+    offset: initialRow?.offset,
+    scroller,
+  });
   useReadingPosition(scroller);
 
   const [range, setRange] = useState<ListRange>();
@@ -324,6 +334,7 @@ function JournalList({
         )
       }
       rangeChanged={setRange}
+      ref={list}
     />
   );
 }
@@ -473,14 +484,27 @@ function useRecordEntry(around: string | null) {
  * Hold the day someone came for in its place while the days around it load.
  * Ends once it stays there, or as soon as the reader takes over.
  *
- * @param offset - How far the day is scrolled past the top. Undefined opens the
- *   list at its very top.
+ * @param options.findRow - Scroll to roughly where the day is.
+ * @param options.offset - How far the day is scrolled past the top. Undefined
+ *   opens the list at its very top.
  */
-function useArrival(
-  scroller: HTMLElement,
-  date: string,
-  offset: number | undefined,
-) {
+function useArrival({
+  date,
+  findRow,
+  loading,
+  offset,
+  scroller,
+}: {
+  date: string;
+  findRow: () => void;
+  loading: boolean;
+  offset: number | undefined;
+  scroller: HTMLElement;
+}) {
+  const latest = useRef({ findRow, loading });
+  useLayoutEffect(() => {
+    latest.current = { findRow, loading };
+  });
   const { arriving } = useJournal();
   useLayoutEffect(() => {
     // The page keeps its scroll position between visits.
@@ -492,6 +516,7 @@ function useArrival(
     let frameId: number;
     let frames = 0;
     let inPlace = 0;
+    let lost = 0;
     let previous: number | null = null;
     const hold = () => {
       const day = findDay(scroller, date);
@@ -501,10 +526,14 @@ function useArrival(
       // Correct only what it leaves, or the page moves twice as far.
       if (distance && distance === previous) scroller.scrollTop += distance;
       previous = distance;
+      // Rows that load above can push the day off the page.
+      lost = day ? 0 : lost + 1;
+      if (lost && lost % LOST_FRAMES === 0) latest.current.findRow();
       // Until the text below has loaded, the page may be too short to reach it.
       inPlace = distance !== null && Math.abs(distance) < 1 ? inPlace + 1 : 0;
       frames++;
-      if (inPlace < ARRIVED_FRAMES && frames < MAX_ARRIVING_FRAMES)
+      const arrived = inPlace >= ARRIVED_FRAMES && !latest.current.loading;
+      if (!arrived && frames < MAX_ARRIVING_FRAMES)
         frameId = requestAnimationFrame(hold);
       else arriving.current = false;
     };

@@ -27,9 +27,7 @@ export function AssistantIdentity() {
           year: "numeric",
         });
       if (view.name === "journal") return "Journal";
-      return pathname.startsWith("/explore") || pathname.startsWith("/graph")
-        ? "Explore"
-        : "Your notebook";
+      return pathname.startsWith("/explore") ? "Explore" : "Your notebook";
     },
     () => "Your notebook",
   );

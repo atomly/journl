@@ -97,17 +97,9 @@ resolveUsagePeriod.maxRetries = 5;
  * Find whose price applies. The gateway calls itself the provider and puts the
  * vendor in the model ID, as in `openai/gpt-5-mini`.
  */
-function pricedModel(input: { modelId: string; modelProvider: string }) {
-  const slash = input.modelId.indexOf("/");
-  if (slash > 0)
-    return {
-      model: input.modelId.slice(slash + 1),
-      vendor: input.modelId.slice(0, slash),
-    };
-  return {
-    model: input.modelId,
-    vendor: input.modelProvider.split(".")[0] ?? input.modelProvider,
-  };
+function pricedModel(modelId: string) {
+  const slash = modelId.indexOf("/");
+  return { model: modelId.slice(slash + 1), vendor: modelId.slice(0, slash) };
 }
 
 async function determineUsageCost(input: {
@@ -129,7 +121,7 @@ async function determineUsageCost(input: {
   }
 
   const units = [...quantitiesByUnit.keys()];
-  const { model, vendor } = pricedModel(input);
+  const { model, vendor } = pricedModel(input.modelId);
 
   const pricingRecords = await db
     .select({

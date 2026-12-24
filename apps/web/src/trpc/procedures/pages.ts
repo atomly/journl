@@ -24,6 +24,7 @@ import {
   dispatchDocumentEmbedding,
   queueDocumentEmbedding,
 } from "~/workflows/document-embedding-outbox";
+import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { rebuildReferenceProjection } from "../shared/block-transaction";
 import { protectedProcedure, usageGuard } from "../trpc";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
@@ -440,10 +441,12 @@ export const pagesRouter = {
       z.object({
         limit: z.number().min(1).max(20).default(5),
         query: z.string().max(10000),
+        readFrom: zReadFrom,
         threshold: z.number().min(0).max(1).default(0.3),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaces = await readableWorkspaces(ctx, input.readFrom);
       try {
         const { sameModel, similarity } = await embedQuery(input.query);
 
@@ -463,7 +466,7 @@ export const pagesRouter = {
               eq(DocumentEmbedding.user_id, ctx.session.user.id),
               inArray(
                 DocumentEmbedding.workspace_id,
-                ctx.readWorkspaceIds ?? [ctx.workspaceId],
+                workspaces.map(({ id }) => id),
               ),
             ),
           )

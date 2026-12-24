@@ -10,15 +10,16 @@ Use after semantic or temporal search when the user asks how a note connects to 
     { blockId, cursor, direction, documentId, limit },
     context,
   ) => {
-    const api = await workspaceReader(context?.requestContext, documentId);
-    if (!api)
+    const reader = await workspaceReader(context?.requestContext);
+    if (!reader)
       throw new Error("This note is unavailable in the selected workspaces.");
-    return await api.references.queryNeighbors({
+    return await reader.api.references.queryNeighbors({
       blockId,
       cursor,
       direction,
       documentId,
       limit,
+      readFrom: reader.readFrom,
     });
   },
   id: "query-note-references",

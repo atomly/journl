@@ -16,7 +16,11 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import { type Editor, isMacOS } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { GripVertical, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,6 +44,9 @@ import { inToolbarCorridor } from "./pointer-corridor";
 import { BLOCK_DRAG_DISTANCE, TouchBlockDrag } from "./touch-block-drag";
 import { useEditorEditable } from "./use-editor-editable";
 import { useEditorSnapshot } from "./use-editor-snapshot";
+
+/** The caret of a tap arrives well within this time, also on a slow phone. */
+const TAP_CARET_MS = 500;
 
 /** A handle selects the complete BetterEditor wrapper, including descendants. Native
  * ProseMirror drag/drop owns moves; the identity adapter gives copies fresh IDs. */
@@ -76,6 +83,10 @@ export function TiptapSideMenu({
     activeId.current = value;
     setIdState(value);
   }, []);
+  /** The block of the last tap, until the caret of that tap arrives. */
+  const tapped = useRef<{ id: string; at: number } | undefined>(undefined);
+  /** The block that the handle is drawn beside. It trails `id` by a frame. */
+  const drawnId = useRef<string | undefined>(undefined);
   const floating = useFloating({
     middleware: [
       offset(4),
@@ -207,11 +218,23 @@ export function TiptapSideMenu({
       if (row)
         setId(row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId);
     };
-    const focus = () => {
+    const focus = ({ transaction }: { transaction: Transaction }) => {
       if (open || pressed || frozen.current || nativeBlockDragActive(editor))
         return;
       const target = selectedBlock(editor.state);
-      if (target) setId(target.id);
+      if (!target) return;
+      // Browsers can still report the caret from before a tap after that tap.
+      // Following it would put another block under the finger.
+      const tap = tapped.current;
+      if (
+        tap &&
+        tap.id !== target.id &&
+        performance.now() - tap.at < TAP_CARET_MS &&
+        !transaction.docChanged
+      )
+        return;
+      tapped.current = undefined;
+      setId(target.id);
     };
     document.addEventListener("pointermove", move);
     editor.on("focus", focus);
@@ -231,8 +254,11 @@ export function TiptapSideMenu({
       const row = event.target.closest<HTMLElement>(
         "[data-better-editor-body]",
       );
-      if (row?.closest(".better-editor-tiptap") === root)
-        setId(row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId);
+      if (row?.closest(".better-editor-tiptap") !== root) return;
+      const block =
+        row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+      tapped.current = block ? { at: performance.now(), id: block } : undefined;
+      setId(block);
     };
     root.addEventListener("pointerup", tap);
     return () => {
@@ -260,6 +286,7 @@ export function TiptapSideMenu({
     floating.refs.setPositionReference({
       contextElement: node,
       getBoundingClientRect() {
+        drawnId.current = id;
         const rect = body.getBoundingClientRect();
         const codeHeader =
           body.dataset.betterEditorBody === "codeBlock"
@@ -436,6 +463,8 @@ export function TiptapSideMenu({
                     y: event.clientY,
                   };
                   consumedClick.current = false;
+                  // Take the block that the person sees the handle beside.
+                  if (drawnId.current) setId(drawnId.current);
                   touchOwner.current = event.pointerType === "touch";
                   setPressed(true);
                 }}

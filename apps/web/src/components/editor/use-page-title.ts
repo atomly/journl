@@ -40,25 +40,14 @@ export function usePageTitle(page: Page) {
           return { title: saved.title, updated_at: saved.updated_at };
         },
         async () => {
-          const saved = await api.pages.getById.query({ id: page.id });
+          const saved = await api.pages.getTitle.query({ id: page.id });
           if (!saved) throw new Error("Page not found");
-          return { title: saved.title, updated_at: saved.updated_at };
+          return saved;
         },
         (write) => {
           writes.trackTitle(href, write);
           if (write.getSnapshot().state !== "saved") return;
           const saved = write.acknowledged;
-          queryClient.setQueryData(
-            trpc.pages.getById.queryKey({ id: page.id }),
-            (old) =>
-              old
-                ? {
-                    ...old,
-                    title: saved.title,
-                    updated_at: saved.updated_at,
-                  }
-                : old,
-          );
           if (page.node_id)
             updateNode({
               nodeId: page.node_id,

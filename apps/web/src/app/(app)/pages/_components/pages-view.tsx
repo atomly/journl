@@ -1,11 +1,7 @@
 "use client";
 
 import { Skeleton } from "@acme/ui/skeleton";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FolderClosed, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
@@ -34,7 +30,6 @@ const SKELETON_ROW_KEYS = ["one", "two", "three", "four"] as const;
 
 export function PagesView({ tab }: { tab: "pages" | "folders" }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const { setView } = useJournlAgent();
   const [search, setSearch] = useState("");
   const [committedSearch, setCommittedSearch] = useState("");
@@ -52,11 +47,14 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
   const pagesQuery = useQuery({
     ...trpc.pages.getAll.queryOptions(getPageListQueryOptions(committedSearch)),
     placeholderData: keepPreviousData,
+    // Writing and renaming happen on other screens and change this list.
+    refetchOnMount: "always",
   });
   // Folder counts come from the unfiltered list, not the visible search result.
-  const allPagesQuery = useQuery(
-    trpc.pages.getAll.queryOptions(getPageListQueryOptions()),
-  );
+  const allPagesQuery = useQuery({
+    ...trpc.pages.getAll.queryOptions(getPageListQueryOptions()),
+    refetchOnMount: "always",
+  });
   const foldersQuery = useQuery(trpc.folders.getByUser.queryOptions());
 
   const items = pagesQuery.data?.items ?? [];
@@ -302,14 +300,7 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
               destination: { parent_node_id: parentId, position: "after" },
               node_id: moving.node_id,
             },
-            {
-              onSuccess: () => {
-                setMoving(null);
-                void queryClient.invalidateQueries({
-                  queryKey: trpc.pages.getAll.pathKey(),
-                });
-              },
-            },
+            { onSuccess: () => setMoving(null) },
           );
         }}
       />

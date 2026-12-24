@@ -41,21 +41,6 @@ export function FolderTitleInput({
     }
 
     queryClient.setQueryData(
-      trpc.folders.getById.queryOptions({ id: folder.id }).queryKey,
-      (old) => {
-        if (!old) {
-          return old;
-        }
-
-        return {
-          ...old,
-          name: newTitle,
-          updated_at: new Date().toISOString(),
-        };
-      },
-    );
-
-    queryClient.setQueryData(
       trpc.folders.getByUser.queryOptions().queryKey,
       (old) => {
         if (!old) {
@@ -93,10 +78,6 @@ export function FolderTitleInput({
       },
       {
         onError: () => {
-          void queryClient.invalidateQueries({
-            queryKey: trpc.folders.getById.queryOptions({ id: folder.id })
-              .queryKey,
-          });
           void queryClient.invalidateQueries({
             queryKey: trpc.folders.getByUser.queryOptions().queryKey,
           });

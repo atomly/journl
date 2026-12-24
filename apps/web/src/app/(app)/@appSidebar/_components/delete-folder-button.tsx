@@ -86,9 +86,6 @@ export function DeleteFolderDialog({
   const nestedFolderPagesQueryFilter =
     trpc.tree.getNestedPagesPaginated.infiniteQueryFilter();
   const foldersByUserQueryKey = trpc.folders.getByUser.queryOptions().queryKey;
-  const folderByIdQueryKey = trpc.folders.getById.queryOptions({
-    id: folder.id,
-  }).queryKey;
 
   const getContainerQueryKey = (targetParentNodeId: string | null) => {
     return trpc.tree.getChildrenPaginated.infiniteQueryKey(
@@ -106,7 +103,6 @@ export function DeleteFolderDialog({
           queryClient.cancelQueries(treeQueryFilter),
           queryClient.cancelQueries(nestedFolderPagesQueryFilter),
           queryClient.cancelQueries({ queryKey: foldersByUserQueryKey }),
-          queryClient.cancelQueries({ queryKey: folderByIdQueryKey }),
         ]);
 
         const folderNodeId = folder.node_id ?? null;
@@ -118,11 +114,6 @@ export function DeleteFolderDialog({
               old?.filter((currentFolder) => currentFolder.id !== folder.id) ??
               old,
           );
-
-          queryClient.removeQueries({
-            exact: true,
-            queryKey: folderByIdQueryKey,
-          });
           return;
         }
 
@@ -186,18 +177,13 @@ export function DeleteFolderDialog({
               (currentFolder) => !folderIdsToRemove.has(currentFolder.id),
             ) ?? old,
         );
-
-        queryClient.removeQueries({
-          exact: true,
-          queryKey: folderByIdQueryKey,
-        });
       },
       onSettled: () =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: trpc.tree.pathKey() }),
           queryClient.invalidateQueries({ queryKey: trpc.folders.pathKey() }),
           queryClient.invalidateQueries({
-            queryKey: trpc.pages.getById.pathKey(),
+            queryKey: trpc.pages.getAll.pathKey(),
           }),
         ]),
       onSuccess: () => {

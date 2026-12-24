@@ -81,8 +81,12 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
     .getAttribute("data-block-id");
   await selectEditorText(editor);
   await page.keyboard.press("Alt+F10");
+  await expect(
+    page.getByRole("button", { exact: true, name: "Copy block link" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { exact: true, name: "More actions" }).click();
   await page
-    .getByRole("button", { exact: true, name: "Copy block link" })
+    .getByRole("menuitem", { exact: true, name: "Copy block link" })
     .click();
   await expect
     .poll(() =>
@@ -104,13 +108,7 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
     ).toBeVisible();
   }
   await page.getByRole("button", { exact: true, name: "More actions" }).click();
-  for (const name of [
-    "Turn into",
-    "Indent",
-    "Outdent",
-    "Copy block link",
-    "Display as",
-  ])
+  for (const name of ["Turn into", "Indent", "Outdent", "Display as"])
     await expect(page.getByRole("menuitem", { exact: true, name })).toHaveCount(
       0,
     );

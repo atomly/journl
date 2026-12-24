@@ -301,7 +301,7 @@ export function WorkspaceDialog({
       }}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-1.5rem)] max-w-[340px] grid-cols-1 overflow-y-auto rounded-[20px] p-5 sm:max-w-[340px]"
+        className="max-h-[calc(100dvh-1.5rem)] max-w-[340px] grid-cols-1 overflow-y-auto rounded-xl p-5 sm:max-w-[340px]"
         showCloseButton={false}
       >
         {shown?.kind === "delete" ? (

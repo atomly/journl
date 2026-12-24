@@ -106,7 +106,7 @@ function RouteDisclosure({
         data-shell-route-popover
         data-journal-route-menu={journal || undefined}
         data-pages-route-menu={!journal || undefined}
-        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
+        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-xl p-0"
       >
         <Surface
           material="glass"

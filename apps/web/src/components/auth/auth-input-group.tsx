@@ -19,7 +19,7 @@ export function AuthInputGroup({
   return (
     <InputGroup
       className={cn(
-        "h-[50px] rounded-[12px] bg-field! has-disabled:bg-disabled!",
+        "h-[50px] rounded-sm bg-field! has-disabled:bg-disabled!",
         className,
       )}
       {...props}

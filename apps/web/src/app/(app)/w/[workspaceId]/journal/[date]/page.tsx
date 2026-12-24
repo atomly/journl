@@ -1,51 +1,21 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import {
-  JournalEntryAgentView,
-  JournalEntryHeader,
-  JournalEntryProvider,
-  JournalEntryWrapper,
-} from "~/app/(app)/journal/_components/journal-entry-editor";
-import { DynamicJournalEntryEditor } from "~/app/(app)/journal/_components/journal-entry-editor.dynamic";
-import { JournalEntrySkeleton } from "~/app/(app)/journal/_components/journal-entry-skeleton";
-import { api } from "~/trpc/server";
+import { z } from "zod/v4";
+import { withAuth } from "~/app/_guards/page-guards";
+import { journalFeedOptions } from "~/trpc/options/journal-entries-query-options";
+import { HydrateClient, prefetchInfinite, workspaceTRPC } from "~/trpc/server";
 
-export default async function Page({
+/** Loads the journal around a day. The layout shows it. */
+export default withAuth(async function JournalDayPage({
   params,
 }: {
-  params: Promise<{ date: string }>;
+  params: Promise<{ date: string; workspaceId: string }>;
 }) {
-  const { date } = await params;
+  const { date, workspaceId } = await params;
+  if (!z.iso.date().safeParse(date).success) notFound();
+  const trpc = workspaceTRPC(workspaceId);
   return (
-    <Suspense fallback={<JournalEntryFallback />}>
-      <SuspendedJournalEntry date={date} />
-    </Suspense>
+    <HydrateClient queryKey={prefetchInfinite(journalFeedOptions(trpc, date))}>
+      {null}
+    </HydrateClient>
   );
-}
-
-function JournalEntryFallback() {
-  return (
-    <div data-reading-surface className="pt-8 pb-20">
-      <JournalEntrySkeleton hasContent />
-    </div>
-  );
-}
-
-async function SuspendedJournalEntry({ date }: { date: string }) {
-  const entry = await api.journal.getByDate({ date });
-
-  if (!entry) {
-    notFound();
-  }
-
-  return (
-    <JournalEntryProvider entry={entry}>
-      <JournalEntryWrapper className="pt-8 pb-20">
-        <DynamicJournalEntryEditor>
-          <JournalEntryHeader data-editor-heading linkDate />
-        </DynamicJournalEntryEditor>
-      </JournalEntryWrapper>
-      <JournalEntryAgentView />
-    </JournalEntryProvider>
-  );
-}
+});

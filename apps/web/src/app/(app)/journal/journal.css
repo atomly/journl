@@ -1,0 +1,431 @@
+/* The journal: one column of days, with a calendar beside it when it fits. */
+.journal-layout {
+  display: grid;
+  height: 100%;
+}
+.journal-layout[data-calendar-beside="true"] {
+  grid-template-columns: minmax(0, 1fr) 292px;
+}
+.journal-layout > aside {
+  position: sticky;
+  top: 28px;
+  width: 256px;
+  height: max-content;
+  margin: 28px 0 0 12px;
+}
+
+/* Text, folded days and the editor share one measure and both gutters. The
+   gutters leave room for the block handle. */
+.journal-column {
+  --workspace-gutter-start: 54px;
+  --workspace-gutter-end: 54px;
+  --better-editor-gutter-start: var(--workspace-gutter-start);
+  width: 100%;
+  max-width: calc(
+    576px +
+    var(--workspace-gutter-start) +
+    var(--workspace-gutter-end)
+  );
+  margin-inline: auto;
+}
+.journal-column-start {
+  padding-top: 36px;
+}
+.journal-column-end {
+  /* The oldest day can still scroll up to where a day is read. */
+  min-height: calc(100dvh - 320px);
+  padding-top: 20px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+
+.journal-day {
+  padding-block: 12px 30px;
+}
+.journal-day-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.journal-day-heading p {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.journal-day-heading .journl-editor-title {
+  margin-top: 5px;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+/* A day shows only its writing. Its controls appear once someone turns to it. */
+.journal-day:not(:hover, :focus-within) [data-journal-day-actions] {
+  opacity: 0;
+  pointer-events: none;
+}
+.journal-column.journal-day
+  :is(.journl-editor-title, .journl-document-editor .better-editor-tiptap) {
+  color: var(--journal-ink);
+}
+.journal-day .journl-document-editor .better-editor-tiptap {
+  min-height: 28px;
+  line-height: 1.7;
+}
+.journal-day .better-editor-tiptap [data-better-editor-body="paragraph"] {
+  min-height: 0;
+  padding-block: 0 10px;
+}
+.journal-day .journl-document-editor > .better-editor-tiptap-host,
+.journal-day [data-editor-skeleton-body] {
+  min-height: 28px;
+  margin-top: 12px;
+}
+.journal-day-hint {
+  margin-top: 4px;
+  padding-inline: var(--workspace-gutter-start) var(--workspace-gutter-end);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+[data-journal-empty] {
+  --journal-placeholder: "Start writing";
+}
+[data-journal-empty="upcoming"] {
+  --journal-placeholder: "Write something for this day";
+}
+[data-journal-empty]
+  .better-editor-tiptap
+  [data-better-editor-body="paragraph"]:only-child::before {
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  content: var(--journal-placeholder);
+  pointer-events: none;
+}
+
+/* On phones the editor's toolbar sits in the space above the day being
+   written, so the text does not move when it appears. */
+@media (width <= 767px) {
+  .journal-day .journl-editor-toolbar-row {
+    margin: -54px var(--workspace-gutter-end) 0 var(--workspace-gutter-start);
+  }
+  .journal-day:not(
+      :focus-within,
+      :has(.journl-editor-toolbar-row [aria-expanded="true"])
+    )
+    .journl-editor-toolbar-row {
+    visibility: hidden;
+  }
+  .journal-column [data-editor-skeleton-toolbar] {
+    display: none;
+  }
+}
+
+/* Days without writing. */
+.journal-gap {
+  padding-inline: var(--workspace-gutter-start) var(--workspace-gutter-end);
+  padding-bottom: 14px;
+}
+.journal-gap > button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  text-align: left;
+}
+.journal-gap > button::after {
+  height: 1px;
+  flex: 1;
+  background: var(--journal-line);
+  content: "";
+}
+.journal-gap > button:hover {
+  color: var(--foreground);
+}
+.journal-gap b,
+.journal-upcoming b {
+  margin-right: 6px;
+  font-weight: 550;
+}
+.journal-gap ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 8px;
+}
+.journal-gap li button {
+  height: 32px;
+  padding-inline: 10px;
+  border: 1px solid var(--journal-line);
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.journal-gap li button:hover,
+.journal-upcoming:hover {
+  background: var(--journal-hover);
+}
+.journal-upcoming {
+  display: flex;
+  width: calc(
+    100% -
+    var(--workspace-gutter-start) -
+    var(--workspace-gutter-end)
+  );
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--workspace-gutter-end) 22px var(--workspace-gutter-start);
+  padding-inline: 12px;
+  border: 1px solid var(--journal-line);
+  border-radius: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.journal-upcoming b {
+  color: var(--foreground);
+}
+.journal-upcoming:hover {
+  color: var(--foreground);
+}
+.journal-upcoming svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.65;
+}
+.journal-upcoming svg:last-child {
+  margin-left: auto;
+}
+.journal-layout :is(.journal-gap, .journal-upcoming, a):focus-visible,
+.journal-gap button:focus-visible,
+.journal-upcoming:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+:root {
+  --journal-ink: #202124;
+  --journal-line: #d9dade;
+  --journal-hover: #17191e0d;
+  --journal-selected: #d9dfff;
+  --journal-selected-ink: #273f9d;
+  --journal-tile: #17191e14;
+}
+.dark {
+  --journal-ink: #f2f2f3;
+  --journal-line: #2c2c30;
+  --journal-hover: #ffffff12;
+  --journal-selected: #303f72;
+  --journal-selected-ink: #c4ceff;
+  --journal-tile: #ffffff1f;
+}
+
+/* Header. */
+[data-slot="header-actions"] > [data-journal-today] {
+  height: 32px;
+  gap: 6px;
+  padding-inline: 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
+}
+[data-slot="header-actions"] > [data-journal-today="away"] {
+  background: var(--journal-tile);
+}
+[data-slot="header-actions"] > [data-journal-today="here"] {
+  color: var(--muted-foreground);
+  font-weight: 450;
+  opacity: 1;
+}
+
+/* Calendar. */
+.journal-calendar {
+  --cell-size: 36px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+}
+.journal-calendar .rdp-month {
+  gap: 4px;
+}
+.journal-calendar .rdp-month_caption {
+  height: 36px;
+  justify-content: flex-start;
+  padding: 0;
+}
+.journal-calendar .rdp-dropdowns {
+  width: auto;
+  height: 36px;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.journal-calendar .rdp-dropdown_root {
+  padding: 5px 6px;
+}
+.journal-calendar .rdp-dropdown_root:hover {
+  background: var(--journal-hover);
+}
+.journal-calendar .rdp-dropdown_root:focus-within {
+  outline: 2px solid var(--ring);
+}
+.journal-calendar .rdp-caption_label svg {
+  display: none;
+}
+.journal-calendar .rdp-nav {
+  right: 0;
+  left: auto;
+  width: auto;
+  height: 36px;
+  gap: 0;
+}
+.journal-calendar .rdp-nav button {
+  width: 32px;
+  height: 32px;
+  color: var(--muted-foreground);
+}
+.journal-calendar .rdp-weekday {
+  height: 26px;
+  font-size: 11px;
+  line-height: 26px;
+}
+.journal-calendar .rdp-week {
+  margin-top: 0;
+}
+.journal-calendar .rdp-day {
+  height: 36px;
+  aspect-ratio: auto;
+}
+.journal-calendar .rdp-day button {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.journal-calendar .rdp-day button:not(:focus-visible) {
+  --tw-ring-shadow: 0 0 #0000;
+}
+.journal-calendar .rdp-day button:hover {
+  background: var(--journal-hover);
+}
+.journal-calendar .rdp-day.rdp-today {
+  background: none;
+}
+.journal-calendar .rdp-today button {
+  box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
+}
+.journal-calendar .journal-calendar-written button {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.journal-calendar .journal-calendar-written button::after {
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.journal-calendar .rdp-day.rdp-selected button {
+  background: var(--journal-selected);
+  color: var(--journal-selected-ink);
+  font-weight: 650;
+}
+.journal-popover {
+  width: 288px;
+  padding: 12px;
+  border-color: var(--journal-line);
+  border-radius: 16px;
+}
+
+@media (width <= 700px) {
+  .journal-column {
+    --workspace-gutter-start: 20px;
+    --workspace-gutter-end: 20px;
+  }
+  .journal-column-start {
+    padding-top: 26px;
+  }
+  .journal-day-heading .journl-editor-title {
+    font-size: 24px;
+  }
+  .journal-gap > button,
+  .journal-gap li button,
+  .journal-upcoming {
+    min-height: 44px;
+  }
+  [data-slot="header-actions"] > [data-journal-today] {
+    height: 44px;
+  }
+  /* The date and the way back to today come first where space is short. */
+  [data-slot="header-actions"]:has(> [data-journal-today])
+  [data-slot="header-subscription-button"],
+  [data-slot="header-crumbs"]:has(> [data-journal-date])
+    .journl-crumb-separator {
+    display: none;
+  }
+  /* The block handle fits in the margin, and keeps off the text. */
+  body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] button {
+    width: 24px;
+    min-width: 24px;
+    justify-content: flex-start;
+    padding: 0;
+  }
+  body:has(.journal-layout)
+    .better-editor-side-menu[data-touch="true"]
+    button
+    svg {
+    width: 14px;
+    height: 18px;
+  }
+  .journal-sheet[data-slot="drawer-content"] {
+    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: var(--popover);
+  }
+  .journal-sheet::before {
+    width: 36px;
+    height: 4px;
+    flex: none;
+    margin: 0 auto 8px;
+    border-radius: 9px;
+    background: var(--journal-line);
+    content: "";
+  }
+  .journal-calendar {
+    --cell-size: 44px;
+  }
+  .journal-calendar
+    :is(.rdp-month_caption, .rdp-dropdowns, .rdp-nav, .rdp-day) {
+    height: 44px;
+  }
+  .journal-calendar .rdp-dropdowns {
+    font-size: 17px;
+  }
+  .journal-calendar .rdp-nav button {
+    width: 44px;
+    height: 44px;
+  }
+  .journal-calendar .rdp-day button {
+    font-size: 15px;
+  }
+  .journal-calendar .journal-calendar-written button::after {
+    bottom: 7px;
+  }
+}

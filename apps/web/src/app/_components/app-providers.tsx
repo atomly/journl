@@ -3,6 +3,7 @@
 import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
 import { type ContextType, useState } from "react";
+import { JournalProvider } from "~/app/(app)/journal/_components/journal-provider";
 import { ErrorToaster } from "~/components/auth/error-toaster";
 import { recheckSession, SessionGuard } from "~/components/auth/session-guard";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
@@ -49,22 +50,24 @@ export function AppProviders({
             <LoadedWorkspaces value={workspaces}>
               <ErrorToaster />
               <AppPreferencesProvider initialPreferences={initialPreferences}>
-                <DrawerProvider>
-                  <JournlAgentProvider>
-                    <JournlChatProvider
-                      owner={owner}
-                      transport={{
-                        api: "/api/ai/journl-agent",
-                      }}
-                      messages={[]}
-                    >
-                      <ChatPresentationProvider>
-                        <SessionGuard owner={owner} />
-                        {children}
-                      </ChatPresentationProvider>
-                    </JournlChatProvider>
-                  </JournlAgentProvider>
-                </DrawerProvider>
+                <JournalProvider>
+                  <DrawerProvider>
+                    <JournlAgentProvider>
+                      <JournlChatProvider
+                        owner={owner}
+                        transport={{
+                          api: "/api/ai/journl-agent",
+                        }}
+                        messages={[]}
+                      >
+                        <ChatPresentationProvider>
+                          <SessionGuard owner={owner} />
+                          {children}
+                        </ChatPresentationProvider>
+                      </JournlChatProvider>
+                    </JournlAgentProvider>
+                  </DrawerProvider>
+                </JournalProvider>
               </AppPreferencesProvider>
             </LoadedWorkspaces>
           </TRPCReactProvider>

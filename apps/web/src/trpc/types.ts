@@ -3,15 +3,10 @@ import type { ApiRouter } from "./procedures";
 
 export type { BlockTransaction } from "./shared/block-transaction";
 
-export type TimelineEntry = inferProcedureOutput<
-  ApiRouter["journal"]["getTimeline"]
->["timeline"][number];
-
-export type JournalEntry = inferProcedureOutput<
-  ApiRouter["journal"]["getEntries"]
->["timeline"][number];
-
-export type JournalListEntry = TimelineEntry | JournalEntry;
+/** A day in the journal. Without writing, it is only a date. */
+export type JournalListEntry =
+  | { date: string }
+  | inferProcedureOutput<ApiRouter["journal"]["getFeed"]>["entries"][number];
 
 export type Subscription = inferProcedureOutput<
   ApiRouter["subscription"]["getSubscription"]

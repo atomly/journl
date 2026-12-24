@@ -8,11 +8,18 @@ import { useNavigateJournalEntryTool } from "./navigate-journal-entry/client";
 import { useNavigatePageTool } from "./navigate-page/client";
 
 const mocks = vi.hoisted(() => ({
+  journal: {
+    openDay: vi.fn(),
+    visit: undefined as { path: string } | undefined,
+  },
   prepare: vi.fn(() => true),
   push: vi.fn(),
   ready: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("~/app/(app)/journal/_components/journal-provider", () => ({
+  useJournal: () => mocks.journal,
+}));
 vi.mock("~/hooks/use-journl-agent", () => ({
   useJournlAgent: () => ({
     prepareEdits: mocks.prepare,
@@ -21,6 +28,7 @@ vi.mock("~/hooks/use-journl-agent", () => ({
 }));
 afterEach(() => {
   vi.clearAllMocks();
+  mocks.journal.visit = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -92,3 +100,33 @@ for (const kind of ["page", "journal"] as const) {
     }
   });
 }
+
+test("the open journal goes to the day itself, unless the day is in another workspace", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  mocks.ready.mockResolvedValue(undefined);
+  mocks.journal.visit = { path: "/w/home/journal" };
+  const tools: ReturnType<typeof useNavigateJournalEntryTool>[] = [];
+  function Mount() {
+    tools[0] = useNavigateJournalEntryTool("home");
+    tools[1] = useNavigateJournalEntryTool("work");
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Mount />));
+  const chat = { addToolOutput: vi.fn() } as unknown as Chat<UIMessage>;
+  const call = {
+    input: { date: "2026-01-01" },
+    toolCallId: "navigation",
+    toolName: "navigateJournalEntry",
+  } as const;
+  try {
+    await tools[0]?.execute(call, chat);
+    expect(mocks.journal.openDay).toHaveBeenCalledWith("2026-01-01");
+    expect(mocks.push).not.toHaveBeenCalled();
+    await tools[1]?.execute(call, chat);
+    expect(mocks.push).toHaveBeenCalledWith("/w/work/journal/2026-01-01");
+    expect(mocks.journal.openDay).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

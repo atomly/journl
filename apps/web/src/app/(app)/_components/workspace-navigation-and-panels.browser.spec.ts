@@ -254,7 +254,6 @@ test("live pointer resize overlays before the center minimum and cancellation re
           appSidebarWidthRem: 13.5,
           chatSidebarOpen: true,
           chatSidebarWidthRem: 32.5,
-          journalTimelineView: "entries",
         }),
       ),
     },

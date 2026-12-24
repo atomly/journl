@@ -4,6 +4,7 @@ import { SidebarInset } from "~/components/ui/sidebar";
 import { getAppPreferences } from "~/preferences/get-preferences";
 import { routeWorkspaces } from "~/workspaces/legacy-page";
 import "./styles.css";
+import "./journal/journal.css";
 import { AppLayoutProvider } from "../_components/app-layout-provider";
 import { AppProviders } from "../_components/app-providers";
 import { AppSidebarProvider } from "./@appSidebar/_components/app-sidebar-provider";

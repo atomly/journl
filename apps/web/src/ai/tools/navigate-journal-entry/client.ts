@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { workspacePath } from "~/workspaces/paths";
+import { workspaceIdFromPath, workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zNavigateJournalEntryInput } from "./schema";
 
@@ -11,6 +12,7 @@ export function useNavigateJournalEntryTool(
   isCurrent = () => true,
 ) {
   const router = useRouter();
+  const { openDay, visit } = useJournal();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const tool = createClientTool({
     execute: async (toolCall, chat) => {
@@ -18,7 +20,10 @@ export function useNavigateJournalEntryTool(
         `/journal/${toolCall.input.date}`,
         workspaceId,
       );
-      router.push(entry);
+      // The open journal can go to any of its days, also the one in the address.
+      if (visit && workspaceIdFromPath(visit.path) === workspaceId)
+        openDay(toolCall.input.date);
+      else router.push(entry);
       try {
         await whenEditorReady(`journal-entry:${toolCall.input.date}`);
       } catch {

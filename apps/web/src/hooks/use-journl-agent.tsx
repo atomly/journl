@@ -88,7 +88,15 @@ export function JournlAgentProvider({
         title: view.name === "page" && view.id === page[1] ? view.title : "",
       };
     const entry = pathname?.match(/^\/journal\/(\d{4}-\d{2}-\d{2})\/?$/);
-    if (entry) return { date: entry[1] ?? "", name: "journal-entry" };
+    if (entry) {
+      // The other days are in the same list. Follow the one being edited.
+      const { editors, focused } = state.current;
+      const day =
+        focused && editors.has(focused)
+          ? /^journal-entry:(.+)$/.exec(focused)?.[1]
+          : undefined;
+      return { date: day ?? entry[1] ?? "", name: "journal-entry" };
+    }
     return pathname === "/journal" ? { name: "journal" } : { name: "other" };
   }, []);
   const getEditors = useCallback(() => {
@@ -114,6 +122,7 @@ export function JournlAgentProvider({
   useLayoutEffect(() => {
     if (state.current.pathname === pathname) return;
     state.current.pathname = pathname;
+    state.current.focused = undefined;
     for (const { session } of state.current.editors.values())
       if (["prepared", "generating"].includes(session.getSnapshot().status))
         session.cancel();
@@ -203,6 +212,8 @@ export function JournlAgentProvider({
       },
       whenEditorReady: (id) =>
         new Promise<void>((resolve, reject) => {
+          // Another day of the journal may still have the focus.
+          state.current.focused = undefined;
           let timer: ReturnType<typeof setTimeout>;
           const cleanup = () => {
             clearTimeout(timer);

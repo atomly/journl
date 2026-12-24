@@ -2,22 +2,14 @@ import type { useTRPC } from "~/trpc/react";
 
 type TRPC = ReturnType<typeof useTRPC>;
 
-export function journalTimelineOptions(trpc: TRPC) {
-  return trpc.journal.getTimeline.infiniteQueryOptions(
-    { limit: 7 },
+/** The journal around a date, or around today when there is no date. */
+export function journalFeedOptions(trpc: TRPC, around: string | null) {
+  return trpc.journal.getFeed.infiniteQueryOptions(
+    { around },
     {
-      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
-      initialCursor: 0,
-    },
-  );
-}
-
-export function journalEntriesOptions(trpc: TRPC) {
-  return trpc.journal.getEntries.infiniteQueryOptions(
-    { limit: 10 },
-    {
-      getNextPageParam: ({ nextPage }) => nextPage ?? undefined,
-      initialCursor: null,
+      getNextPageParam: ({ older }) => (older ? { before: older } : undefined),
+      getPreviousPageParam: ({ newer }) =>
+        newer ? { after: newer } : undefined,
     },
   );
 }

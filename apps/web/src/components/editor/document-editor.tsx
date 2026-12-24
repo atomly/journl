@@ -24,15 +24,22 @@ import { createNoteLinks } from "./note-links";
 import { ReferenceClientContext } from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
-export function ConnectedDocumentEditor(
-  props: DocumentEditorProps & {
+type LinkedBlockProps = {
+  /** Go to the block in the address, if this document has it. On by default. */
+  revealLinkedBlock?: boolean;
+};
+
+export function ConnectedDocumentEditor({
+  revealLinkedBlock = true,
+  ...props
+}: DocumentEditorProps &
+  LinkedBlockProps & {
     agentEditorId?: JournlAgentContext["activeEditors"][number];
     /** Lets the assistant save whole-document edits on the server. */
     writer?: DocumentWriter;
     /** The note being edited, which `@` leaves out of its suggestions. */
     documentId?: string;
-  },
-) {
+  }) {
   const references = useReferenceClient();
   const { registerEditor } = useJournlAgent();
   const [mounted, setMounted] = useState<{
@@ -71,7 +78,7 @@ export function ConnectedDocumentEditor(
         services={services}
         onReady={(editor) => {
           setMounted({ document: props.document, editor });
-          revealLinkedBlock(editor);
+          if (revealLinkedBlock) goToLinkedBlock(editor);
           props.onReady?.(editor);
         }}
       />
@@ -88,7 +95,10 @@ export function ConnectedDocumentEditor(
   );
 }
 
-export function ConnectedDocumentPreview(props: DocumentPreviewProps) {
+export function ConnectedDocumentPreview({
+  revealLinkedBlock = true,
+  ...props
+}: DocumentPreviewProps & LinkedBlockProps) {
   const references = useReferenceClient();
   const services = useDocumentServices(props.services);
   return (
@@ -98,7 +108,7 @@ export function ConnectedDocumentPreview(props: DocumentPreviewProps) {
         className={cn("journl-document-editor", props.className)}
         services={services}
         onReady={(editor) => {
-          revealLinkedBlock(editor);
+          if (revealLinkedBlock) goToLinkedBlock(editor);
           props.onReady?.(editor);
         }}
       />
@@ -106,7 +116,7 @@ export function ConnectedDocumentPreview(props: DocumentPreviewProps) {
   );
 }
 
-function revealLinkedBlock(editor: Editor) {
+function goToLinkedBlock(editor: Editor) {
   const targetId = new URLSearchParams(window.location.hash.slice(1)).get(
     "block",
   );

@@ -24,7 +24,7 @@ import { z } from "zod/v4";
 import { env } from "~/env";
 import { nearbyDates } from "~/lib/journal-date";
 import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 /** The last result of one kind on a page of results. */
 const zSearchAfter = z.object({
@@ -38,7 +38,7 @@ const ParentNode = alias(TreeNode, "parent_node");
 const journalDateText = sql`concat_ws(' | ', ${JournalEntry.date}::text, to_char(${JournalEntry.date}::timestamp, 'FMDay, FMMonth FMDD, YYYY | Dy, Mon FMDD, YYYY | FMDD FMMonth YYYY | FMDD Mon YYYY'))`;
 
 export const referenceSearchProcedures = {
-  searchTargets: protectedProcedure
+  searchTargets: workspaceProcedure
     .input(
       z.object({
         cursor: z.string().optional(),

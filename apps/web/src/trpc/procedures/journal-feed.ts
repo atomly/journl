@@ -3,7 +3,7 @@ import { JournalEntry } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { addDays } from "~/lib/local-date";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 import {
   type JournalContext,
   type JournalListEntry,
@@ -73,7 +73,7 @@ export type JournalFeedPage = {
 
 export const journalFeedProcedures = {
   /** The dates with an entry, oldest first. */
-  getDates: protectedProcedure
+  getDates: workspaceProcedure
     .input(
       z.object({
         from: z.iso.date(),
@@ -103,7 +103,7 @@ export const journalFeedProcedures = {
    * `newer` are those days when there is more to load past them, and null when
    * there is not. Days in between without an entry are left out.
    */
-  getFeed: protectedProcedure
+  getFeed: workspaceProcedure
     .input(
       z.object({
         /** The date to start from. Today by default. */

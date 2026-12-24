@@ -17,7 +17,7 @@ import {
   lockAccount,
   requireWorkspace,
 } from "~/workspaces/server";
-import { accountProcedure, protectedProcedure } from "../trpc";
+import { authenticatedProcedure, workspaceProcedure } from "../trpc";
 import { zTreeDestination } from "./tree-helpers";
 
 const id = z.uuid();
@@ -30,7 +30,7 @@ function conflict(): never {
 }
 
 export const workspaceRouter = {
-  counts: accountProcedure.input(target).query(async ({ ctx, input }) => {
+  counts: authenticatedProcedure.input(target).query(async ({ ctx, input }) => {
     await requireWorkspace(ctx.db, ctx.session.user.id, input.id);
     const count = (table: typeof JournalEntry | typeof Folder | typeof Page) =>
       ctx.db.$count(table, eq(table.workspace_id, input.id));
@@ -41,18 +41,23 @@ export const workspaceRouter = {
     ]);
     return { entries, folders, pages };
   }),
-  create: accountProcedure.input(workspaceIdentity).mutation(({ ctx, input }) =>
-    ctx.db.transaction(async (tx) => {
-      const userId = ctx.session.user.id;
-      await lockAccount(tx, userId);
-      const { id } = await createWorkspace(tx, { ...input, owner_id: userId });
-      return { id };
-    }),
-  ),
-  list: accountProcedure.query(({ ctx }) =>
+  create: authenticatedProcedure
+    .input(workspaceIdentity)
+    .mutation(({ ctx, input }) =>
+      ctx.db.transaction(async (tx) => {
+        const userId = ctx.session.user.id;
+        await lockAccount(tx, userId);
+        const { id } = await createWorkspace(tx, {
+          ...input,
+          owner_id: userId,
+        });
+        return { id };
+      }),
+    ),
+  list: authenticatedProcedure.query(({ ctx }) =>
     listWorkspaces(ctx.db, ctx.session.user.id),
   ),
-  move: protectedProcedure
+  move: workspaceProcedure
     .input(
       z.object({
         destination: zTreeDestination.optional(),
@@ -75,7 +80,7 @@ export const workspaceRouter = {
       ]);
       return moved;
     }),
-  remove: accountProcedure
+  remove: authenticatedProcedure
     .input(target.extend({ name: z.string() }))
     .mutation(({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -99,7 +104,7 @@ export const workspaceRouter = {
         return { workspaceId: fallback.id };
       }),
     ),
-  reorder: accountProcedure
+  reorder: authenticatedProcedure
     .input(z.object({ ids: z.array(id).min(1) }))
     .mutation(({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
@@ -127,7 +132,7 @@ export const workspaceRouter = {
         }
       }),
     ),
-  update: accountProcedure
+  update: authenticatedProcedure
     .input(workspaceIdentity.extend({ id }))
     .mutation(async ({ ctx, input }) => {
       await requireWorkspace(ctx.db, ctx.session.user.id, input.id);
@@ -143,7 +148,7 @@ export const workspaceRouter = {
         .returning({ id: Workspace.id });
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
     }),
-  visit: protectedProcedure.mutation(async ({ ctx }) => {
+  visit: workspaceProcedure.mutation(async ({ ctx }) => {
     await ctx.db
       .update(WorkspaceMember)
       .set({ last_used_at: sql`now()` })

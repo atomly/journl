@@ -26,7 +26,7 @@ vi.mock("~/env", () => ({ env: { AI_GATEWAY_API_KEY: "unused" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   return {
-    protectedProcedure: initTRPC.context<TRPCContext>().create().procedure,
+    workspaceProcedure: initTRPC.context<TRPCContext>().create().procedure,
   };
 });
 vi.mock("ai", async (importOriginal) => ({

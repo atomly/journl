@@ -17,14 +17,14 @@ import {
   listSourceContexts,
   listThreadConnections,
 } from "~/explore/service";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 const page = z.object({
   cursor: z.string().max(2048).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
 export const exploreRouter = {
-  getCluster: protectedProcedure
+  getCluster: workspaceProcedure
     .input(
       z.object({
         clusterId: z.uuid(),
@@ -34,12 +34,12 @@ export const exploreRouter = {
     .query(({ ctx, input }) =>
       getCluster(ctx.db, ctx.workspaceId, input.clusterId, input.cursor),
     ),
-  getClusterMap: protectedProcedure
+  getClusterMap: workspaceProcedure
     .input(z.object({ clusterId: z.uuid() }))
     .query(({ ctx, input }) =>
       getClusterMap(ctx.db, ctx.workspaceId, input.clusterId),
     ),
-  listClusterMembers: protectedProcedure
+  listClusterMembers: workspaceProcedure
     .input(
       page.extend({
         clusterId: z.uuid(),
@@ -49,12 +49,12 @@ export const exploreRouter = {
     .query(({ ctx, input }) =>
       listClusterMembers(ctx.db, ctx.workspaceId, input),
     ),
-  listClusterSources: protectedProcedure
+  listClusterSources: workspaceProcedure
     .input(page.extend({ clusterId: z.uuid() }))
     .query(({ ctx, input }) =>
       listClusterSources(ctx.db, ctx.workspaceId, input),
     ),
-  listClusters: protectedProcedure
+  listClusters: workspaceProcedure
     .input(
       page.extend({
         limit: z.number().int().min(1).max(24).default(12),
@@ -62,7 +62,7 @@ export const exploreRouter = {
       }),
     )
     .query(({ ctx, input }) => listClusters(ctx.db, ctx.workspaceId, input)),
-  listRecentNotes: protectedProcedure
+  listRecentNotes: workspaceProcedure
     .input(
       page.extend({
         sort: z.enum(["latest", "oldest"]).default("latest"),
@@ -70,21 +70,21 @@ export const exploreRouter = {
       }),
     )
     .query(({ ctx, input }) => listRecentNotes(ctx.db, ctx.workspaceId, input)),
-  listSourceContexts: protectedProcedure
+  listSourceContexts: workspaceProcedure
     .input(
       page.extend({ clusterId: z.uuid(), key: z.string().min(1).max(2100) }),
     )
     .query(({ ctx, input }) =>
       listSourceContexts(ctx.db, ctx.workspaceId, input),
     ),
-  listThreadConnections: protectedProcedure
+  listThreadConnections: workspaceProcedure
     .input(
       page.extend({ clusterId: z.uuid(), snapshotId: z.uuid().optional() }),
     )
     .query(({ ctx, input }) =>
       listThreadConnections(ctx.db, ctx.workspaceId, input),
     ),
-  memberships: protectedProcedure
+  memberships: workspaceProcedure
     .input(z.object({ documentId: z.uuid() }))
     .query(async ({ ctx, input }) => {
       return ctx.db
@@ -131,7 +131,7 @@ export const exploreRouter = {
         )
         .limit(4);
     }),
-  renameCluster: protectedProcedure
+  renameCluster: workspaceProcedure
     .input(
       z.object({
         clusterId: z.uuid(),

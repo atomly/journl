@@ -17,7 +17,7 @@ import {
   recoverFolderDeletionOutbox,
 } from "~/workflows/folder-deletion-outbox";
 import { queueFolderDeletionCleanup } from "~/workflows/folder-deletion-queue";
-import { protectedProcedure, type TRPCContext } from "../trpc";
+import { type TRPCContext, workspaceProcedure } from "../trpc";
 import { ancestorNodeIds as readAncestorNodeIds } from "./tree-ancestors";
 import {
   detachEdge,
@@ -70,7 +70,7 @@ async function getFolderNodeByFolderId({
 }
 
 export const treeRouter = {
-  createFolder: protectedProcedure
+  createFolder: workspaceProcedure
     .input(
       z.object({
         destination: zTreeDestination,
@@ -139,7 +139,7 @@ export const treeRouter = {
         };
       });
     }),
-  createPage: protectedProcedure
+  createPage: workspaceProcedure
     .input(
       z.object({
         destination: zTreeDestination,
@@ -227,7 +227,7 @@ export const treeRouter = {
       await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
-  deleteFolder: protectedProcedure
+  deleteFolder: workspaceProcedure
     .input(
       z.object({
         folder_id: z.uuid(),
@@ -409,7 +409,7 @@ export const treeRouter = {
         deleted_folder_id: input.folder_id,
       };
     }),
-  getAncestorPath: protectedProcedure
+  getAncestorPath: workspaceProcedure
     .input(
       z.object({
         folder_id: z.uuid().optional(),
@@ -547,7 +547,7 @@ export const treeRouter = {
 
       return ancestors;
     }),
-  getChildrenPaginated: protectedProcedure
+  getChildrenPaginated: workspaceProcedure
     .input(
       z.object({
         cursor: z.string().max(128).optional(),
@@ -680,7 +680,7 @@ export const treeRouter = {
         resetRequired,
       };
     }),
-  getNestedPagesPaginated: protectedProcedure
+  getNestedPagesPaginated: workspaceProcedure
     .input(
       z.object({
         cursor: z.string().optional(),
@@ -844,7 +844,7 @@ export const treeRouter = {
           : undefined,
       };
     }),
-  moveItem: protectedProcedure
+  moveItem: workspaceProcedure
     .input(
       z.object({
         destination: zTreeDestination,

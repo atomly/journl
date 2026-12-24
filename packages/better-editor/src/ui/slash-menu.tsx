@@ -1,5 +1,6 @@
 "use client";
 
+import { CommandGroup, CommandItem } from "@acme/ui/command";
 import {
   autoUpdate,
   flip,
@@ -9,13 +10,10 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
-import { cn } from "cn";
 import {
   type ComponentProps,
-  Fragment,
   type ReactNode,
   useEffect,
-  useId,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -27,6 +25,7 @@ import {
 } from "../engine/slash-items";
 import { slashKey } from "../engine/suggestions";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
+import { SuggestionList } from "./suggestion-list";
 
 export function useSlashMenu({
   editor: explicit,
@@ -112,7 +111,27 @@ export function useSlashMenu({
   };
 }
 
-export type SlashMenuProps = Omit<ComponentProps<"div">, "children"> & {
+/** Items in their order, split where the name of the group changes. */
+function groupItems(items: readonly SlashMenuItem[]) {
+  const groups: { group?: string; items: SlashMenuItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && last.group === item.group) last.items.push(item);
+    else groups.push({ group: item.group, items: [item] });
+  }
+  return groups;
+}
+
+export type SlashMenuProps = Omit<
+  ComponentProps<typeof SuggestionList>,
+  | "active"
+  | "busy"
+  | "children"
+  | "editor"
+  | "label"
+  | "onActiveChange"
+  | "status"
+> & {
   editor?: Editor;
   items: SlashItemSource;
   renderItem?: (item: SlashMenuItem, state: { active: boolean }) => ReactNode;
@@ -131,7 +150,6 @@ export function SlashMenu({
   errorContent = "Commands could not be loaded",
   onError,
   portalContainer,
-  className,
   ...props
 }: SlashMenuProps) {
   const { editor, query, loading, error, select } = useSlashMenu({
@@ -139,7 +157,6 @@ export function SlashMenu({
     items,
     onError,
   });
-  const id = useId();
   const floating = useFloating({
     middleware: [
       offset(4),
@@ -173,77 +190,47 @@ export function SlashMenu({
       },
     });
     floating.update();
-    const dom = editor.view.dom;
-    dom.setAttribute("aria-controls", id);
-    dom.setAttribute("aria-autocomplete", "list");
-    if (query.index >= 0)
-      dom.setAttribute("aria-activedescendant", `${id}-${query.index}`);
-    else dom.removeAttribute("aria-activedescendant");
-    floating.refs.floating.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest" });
-    return () => {
-      dom.removeAttribute("aria-controls");
-      dom.removeAttribute("aria-autocomplete");
-      dom.removeAttribute("aria-activedescendant");
-    };
-  }, [editor, query, id, floating.refs, floating.update]);
+  }, [editor, query, floating.refs, floating.update]);
   if (!editor || !query || editor.view.composing) return null;
+  const status = loading
+    ? loadingContent
+    : error
+      ? errorContent
+      : query.items.length
+        ? undefined
+        : empty;
   return createPortal(
-    <div
+    <SuggestionList
       {...props}
       ref={floating.refs.setFloating}
-      id={id}
-      role="listbox"
-      aria-label={props["aria-label"] ?? "Block commands"}
-      aria-busy={loading}
+      active={query.items[query.index]?.id}
+      busy={loading}
       data-tiptap-controls=""
       data-tiptap-owner={editor.instanceId}
-      className={cn(
-        "z-50 w-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-        className,
-      )}
+      editor={editor}
+      label={props["aria-label"] ?? "Block commands"}
+      status={status}
       style={{ ...floating.floatingStyles, ...props.style }}
     >
-      {loading ? (
-        <div role="status">{loadingContent}</div>
-      ) : error ? (
-        <div role="status">{errorContent}</div>
-      ) : !query.items.length ? (
-        <div role="status">{empty}</div>
-      ) : (
-        query.items.map((item, index) => (
-          <Fragment key={item.id}>
-            {item.group && query.items[index - 1]?.group !== item.group && (
-              <div
-                role="presentation"
-                aria-hidden="true"
-                className="px-3 py-1 text-muted-foreground text-xs"
+      {status === undefined &&
+        groupItems(query.items).map(({ group, items }) => (
+          <CommandGroup key={items[0]?.id} className="p-0" heading={group}>
+            {items.map((item) => (
+              <CommandItem
+                key={item.id}
+                className="px-3 py-2"
+                disabled={item.disabled}
+                onSelect={() => select(item.id)}
+                value={item.id}
               >
-                {item.group}
-              </div>
-            )}
-            <button
-              id={`${id}-${index}`}
-              type="button"
-              role="option"
-              aria-label={
-                item.group ? `${item.group}: ${item.title}` : item.title
-              }
-              disabled={item.disabled}
-              aria-selected={index === query.index}
-              tabIndex={-1}
-              className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-accent aria-selected:bg-accent"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => select(item.id)}
-            >
-              {renderItem?.(item, { active: index === query.index }) ??
-                item.title}
-            </button>
-          </Fragment>
-        ))
-      )}
-    </div>,
+                {renderItem?.(item, {
+                  active: item === query.items[query.index],
+                }) ?? item.title}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+    </SuggestionList>,
     portalContainer ?? document.body,
   );
 }

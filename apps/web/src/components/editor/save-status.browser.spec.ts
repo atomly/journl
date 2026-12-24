@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, refuseSaves, test } from "~/testing/browser/fixtures";
 
 const COMMITS = "**/api/trpc/*document.commit**";
 const TITLES = "**/api/trpc/*pages.updateTitle**";
@@ -17,26 +17,6 @@ async function openLongPage(page: Page) {
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
   await body(page).fill(LINES.join("\n"));
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
-}
-
-/** Answer every save the way the server does for edits too old to merge. */
-async function refuseSaves(page: Page) {
-  await page.route(COMMITS, (route) => {
-    const { pathname } = new URL(route.request().url());
-    const paths = pathname.slice("/api/trpc/".length).split(",");
-    return route.fulfill({
-      json: paths.map((path) => ({
-        error: {
-          json: {
-            code: -32009,
-            data: { code: "CONFLICT", httpStatus: 409, path },
-            message: "This document changed too much while you were away.",
-          },
-        },
-      })),
-      status: 409,
-    });
-  });
 }
 
 test("a lost connection shows in the header and never moves the text", async ({
@@ -73,31 +53,38 @@ test("a lost connection shows in the header and never moves the text", async ({
   }
 });
 
-test("trying to write while offline explains why once, then points to the icon", async ({
+test("without storage on the device, writing goes on offline, and leaving asks first", async ({
   page,
   context,
 }) => {
+  // Some private modes refuse IndexedDB. Edits cannot outlast a reload there.
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "indexedDB", { value: undefined }),
+  );
   await openLongPage(page);
   await context.setOffline(true);
-  await expect(body(page)).toHaveAttribute("contenteditable", "false");
-  const details = page.getByRole("dialog");
-  const line = body(page).getByText("Line 20 of a page", { exact: true });
-  await expect(details).toBeHidden();
-  await line.click();
-  await expect(details).toContainText(
-    "You can continue once the connection is back.",
+  await expect(icon(page, "Offline")).toBeVisible();
+  await expect(body(page)).toHaveAttribute("contenteditable", "true");
+  await body(page).locator("p").last().click();
+  await page.keyboard.insertText(" Written offline.");
+  const leavingAsks = () =>
+    page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  await expect.poll(leavingAsks).toBe(true);
+
+  await icon(page, "Offline").click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Your edits will be saved once the connection is back.",
   );
   await page.keyboard.press("Escape");
-  await expect(details).toBeHidden();
-
-  await line.click();
-  expect(
-    await icon(page, "Offline").evaluate((button) => {
-      const flashing = button.parentElement?.getAnimations() ?? [];
-      return flashing.length;
-    }),
-  ).toBe(1);
-  await expect(details).toBeHidden();
+  await context.setOffline(false);
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  expect(await leavingAsks()).toBe(false);
+  await page.reload();
+  await expect(body(page)).toContainText("Written offline.");
 });
 
 test("the journal shows a lost connection once, not for every entry", async ({

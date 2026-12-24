@@ -93,10 +93,6 @@ export function JournalEntryConvertToPage({
                   parentNodeId,
                   title: name,
                 });
-                queryClient.setQueryData(
-                  trpc.journal.getByDate.queryKey({ date }),
-                  result.entry,
-                );
                 await Promise.all(
                   [
                     trpc.journal.getFeed.infiniteQueryKey(),

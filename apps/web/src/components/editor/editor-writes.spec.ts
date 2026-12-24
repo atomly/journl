@@ -1,5 +1,11 @@
+import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
 import { describe, expect, test, vi } from "vitest";
+import { createTestDocumentSync } from "~/testing/document-sync";
 import { EditorWrites, saveProblem, type WriteStatus } from "./editor-writes";
+
+vi.mock("~/env", () => ({ env: {} }));
+
+const NOTE = "3f2b8c1e-9a4d-4e7f-b2c6-1d0e5a7f9b3c";
 
 function write(change: Partial<WriteStatus>): WriteStatus {
   return { busy: false, href: "/", id: "page:1", status: "ready", ...change };
@@ -46,30 +52,67 @@ describe("the problem shown in the header", () => {
 
   test("is about unsaved edits before anything else of its kind", () => {
     const viewed = write({ id: "a", status: "conflict" });
-    const seen = write({
-      busy: true,
-      id: "b",
-      minimized: true,
-      status: "conflict",
-    });
-    const unseen = write({ busy: true, id: "c", status: "conflict" });
-    expect(saveProblem([viewed, seen], true)?.write).toBe(seen);
-    expect(saveProblem([viewed, seen, unseen], true)?.write).toBe(unseen);
+    const edited = write({ busy: true, id: "b", status: "conflict" });
+    expect(saveProblem([viewed, edited], true)?.write).toBe(edited);
   });
 });
 
-test("a closed dialog stays closed until there is a new problem", () => {
-  const writes = new EditorWrites();
+test("a note that cannot be saved leads back to where it was open, and can be discarded", async () => {
+  const documents = createTestDocumentSync();
+  const writes = new EditorWrites("ada", documents.sync);
   const changed = vi.fn();
   writes.subscribe(changed);
-  const paused = write({ busy: true, issue: "Too old", status: "conflict" });
-  writes.track(paused);
-  writes.minimize(paused.id, true);
-  // The session reports the same state again after every change.
-  writes.track({ ...paused });
-  expect(writes.getSnapshot()).toMatchObject([{ minimized: true }]);
-  expect(changed).toHaveBeenCalledTimes(2);
+  const close = writes.open(NOTE, "/w/home/pages/1");
+  const note = documents.type(NOTE, "Not saved yet");
+  expect(writes.getSnapshot().some((entry) => entry.busy)).toBe(true);
+  expect(writes.hasProblem()).toBe(false);
 
-  writes.track({ ...paused, issue: "No longer available" });
-  expect(writes.getSnapshot()[0]?.minimized).toBeUndefined();
+  documents.failWith(new DocumentError("refused"));
+  await expect(note.flush()).rejects.toThrow("refused");
+  close();
+  expect(changed).toHaveBeenCalled();
+  const problem = saveProblem(writes.getSnapshot(), true);
+  expect(problem).toMatchObject({
+    kind: "conflict",
+    unsaved: true,
+    write: { href: "/w/home/pages/1" },
+  });
+
+  problem?.write?.discard?.();
+  expect(writes.getSnapshot()).toEqual([]);
+});
+
+test.each([
+  ["missing", "conflict"],
+  ["outdated", "reload"],
+] as const)("a note that is %s shows as %s", async (reason, kind) => {
+  const documents = createTestDocumentSync();
+  const writes = new EditorWrites("ada", documents.sync);
+  documents.failWith(new DocumentError(reason));
+  await expect(documents.type(NOTE, "Text").flush()).rejects.toThrow(reason);
+  expect(saveProblem(writes.getSnapshot(), true)?.kind).toBe(kind);
+});
+
+test("a closed dialog stays closed until there is a new problem", () => {
+  const writes = new EditorWrites("ada", createTestDocumentSync().sync);
+  const unreadable = write({ issue: "Damaged", status: "unavailable" });
+  const shown = () => {
+    const problem = saveProblem(writes.getSnapshot(), true)?.write;
+    return problem && !writes.isMinimized(problem);
+  };
+  writes.track(unreadable);
+  expect(shown()).toBe(true);
+  writes.minimize(unreadable, true);
+  writes.track({ ...unreadable });
+  expect(shown()).toBe(false);
+
+  writes.track({ ...unreadable, issue: "No longer available" });
+  expect(shown()).toBe(true);
+
+  // Solved, and then the same problem again.
+  writes.minimize({ ...unreadable, issue: "No longer available" }, true);
+  writes.release(unreadable.id);
+  expect(shown()).toBeUndefined();
+  writes.track({ ...unreadable, issue: "No longer available" });
+  expect(shown()).toBe(true);
 });

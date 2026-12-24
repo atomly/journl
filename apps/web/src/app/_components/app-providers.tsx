@@ -4,9 +4,11 @@ import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
 import { type ContextType, useState } from "react";
 import { JournalProvider } from "~/app/(app)/journal/_components/journal-provider";
+import { recheckSession } from "~/auth/recheck-session";
 import { ErrorToaster } from "~/components/auth/error-toaster";
-import { recheckSession, SessionGuard } from "~/components/auth/session-guard";
+import { SessionGuard } from "~/components/auth/session-guard";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
+import { DocumentSaves } from "~/components/editor/document-saves";
 import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { AppEventProvider } from "~/components/events/app-event-context";
 import { AppPreferencesProvider } from "~/components/preferences/app-preferences-provider";
@@ -49,6 +51,7 @@ export function AppProviders({
           >
             <LoadedWorkspaces value={workspaces}>
               <ErrorToaster />
+              <DocumentSaves />
               <AppPreferencesProvider initialPreferences={initialPreferences}>
                 <JournalProvider>
                   <DrawerProvider>

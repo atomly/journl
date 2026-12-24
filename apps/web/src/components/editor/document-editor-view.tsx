@@ -1,9 +1,9 @@
 "use client";
 import "./reference.css";
 
+import type { CollaborativeDocument } from "@acme/better-editor/collaboration/collaborative-document";
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
-import type { Replica } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
@@ -20,9 +20,9 @@ import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
 import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
+import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
 import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
-import { useSessionEditor } from "@acme/better-editor/ui/use-session-editor";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { ReferenceClient } from "@acme/references";
@@ -75,7 +75,7 @@ type ViewProps = {
 const EmbeddedContent = createContext(false);
 
 export type DocumentEditorProps = ViewProps & {
-  document: Replica<typeof journlDocument>;
+  document: CollaborativeDocument<typeof journlDocument>;
   editable: boolean;
 };
 
@@ -89,7 +89,7 @@ export function DocumentEditor({
   ...props
 }: DocumentEditorProps) {
   const { options, ...view } = useDocumentOptions(props);
-  const binding = useSessionEditor({ ...options, document, editable });
+  const binding = useCollaborativeEditor({ ...options, document, editable });
   return <EditorView {...props} {...view} binding={binding} />;
 }
 

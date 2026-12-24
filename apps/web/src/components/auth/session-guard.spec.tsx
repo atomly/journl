@@ -2,7 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { recheckSession, SessionGuard } from "./session-guard";
+import { recheckSession } from "~/auth/recheck-session";
+import { SessionGuard } from "./session-guard";
 
 const PAGE = "https://journl.test/pages/abc?view=full#line";
 const SIGN_IN =
@@ -14,9 +15,9 @@ const getSession = vi.hoisted(() => {
   globalThis.fetch = fetch;
   return fetch;
 });
-const fixture = vi.hoisted(() => ({ busy: false, draft: "" }));
+const fixture = vi.hoisted(() => ({ draft: "", unsavedTitle: false }));
 vi.mock("~/components/editor/editor-writes", () => ({
-  useWriteStatuses: () => [{ busy: fixture.busy }],
+  useHasUnsavedTitle: () => fixture.unsavedTitle,
 }));
 vi.mock("~/components/chat/chat-presentation", () => ({
   useComposerDraft: () => ({ draft: fixture.draft }),
@@ -55,7 +56,7 @@ async function recheck(trigger: () => void = recheckSession) {
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("location", location);
-  fixture.busy = false;
+  fixture.unsavedTitle = false;
   fixture.draft = "";
   getSession.mockImplementation(signedInAs("alice"));
   root = createRoot(document.createElement("div"));
@@ -79,14 +80,14 @@ test("an ended session goes to sign-in once and keeps the full address", async (
 });
 
 test("an answer from before the page opened is ignored", async () => {
-  fixture.busy = true;
+  fixture.unsavedTitle = true;
   await render();
   getSession.mockImplementation(signedOut);
   await recheck();
   await act(() => root.unmount());
 
   // Signing in again can open the page without reloading the app.
-  fixture.busy = false;
+  fixture.unsavedTitle = false;
   getSession.mockImplementation(signedInAs("alice"));
   root = createRoot(document.createElement("div"));
   await render();
@@ -124,10 +125,10 @@ test("another user's session reloads the page", async () => {
 });
 
 test.each([
-  ["edits", { busy: true, draft: "" }],
-  ["a chat message", { busy: false, draft: "Unsent question" }],
+  ["page title", { draft: "", unsavedTitle: true }],
+  ["chat message", { draft: "Unsent question", unsavedTitle: false }],
 ])(
-  "unsaved %s keep the page open until nothing is unsaved",
+  "an unsaved %s keeps the page open until nothing is unsaved",
   async (_name, unsaved) => {
     Object.assign(fixture, unsaved);
     await render();
@@ -135,7 +136,7 @@ test.each([
     await recheck();
     expect(location.replace).not.toHaveBeenCalled();
 
-    Object.assign(fixture, { busy: false, draft: "" });
+    Object.assign(fixture, { draft: "", unsavedTitle: false });
     await render();
     expect(location.replace).toHaveBeenCalledOnce();
   },

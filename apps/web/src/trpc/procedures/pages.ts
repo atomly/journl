@@ -10,11 +10,11 @@ import {
   TreeNode,
   zInsertPage,
 } from "@acme/db/schema";
-import { documentBlocks } from "@acme/document";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
+import { documentServer } from "~/documents/document-adapter";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -392,35 +392,34 @@ export const pagesRouter = {
   getById: protectedProcedure
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      const result = await ctx.db.query.Page.findFirst({
+      const page = await ctx.db.query.Page.findFirst({
         where: { id: input.id, workspace_id: ctx.workspaceId },
-        with: {
-          block_edges: true,
-          block_nodes: true,
-        },
       });
 
-      if (!result) {
+      if (!page) {
         return null;
       }
 
-      const node = await ctx.db.query.TreeNode.findFirst({
-        where: {
-          node_type: "page",
-          page_id: result.id,
-          workspace_id: ctx.workspaceId,
-        },
-      });
+      const [document, node] = await Promise.all([
+        documentServer(ctx).load(page.document_id),
+        ctx.db.query.TreeNode.findFirst({
+          where: {
+            node_type: "page",
+            page_id: page.id,
+            workspace_id: ctx.workspaceId,
+          },
+        }),
+      ]);
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
             where: { node_id: node.id, workspace_id: ctx.workspaceId },
           })
         : null;
 
-      const { block_nodes, block_edges, ...page } = result;
       return {
         ...page,
-        blocks: documentBlocks(block_nodes, block_edges),
+        /** The saved copy that an editor opens. */
+        document,
         edge_id: edge?.id ?? null,
         node_id: node?.id ?? null,
         parent_node_id: edge?.parent_node_id ?? null,

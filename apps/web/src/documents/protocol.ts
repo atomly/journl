@@ -5,4 +5,4 @@
  * documents. The server then asks that tab to reload instead of letting its
  * older editor drop content that it does not understand.
  */
-export const documentProtocol = 3;
+export const documentProtocol = 4;

@@ -1,6 +1,10 @@
 # 0014 · Use one document session for pages, journals and agents
 
-Accepted · 2026-12-18 · Retrospective
+Accepted · 2026-12-18 · Retrospective · Partly superseded by [0018](0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it)
+
+The single document writer described here stays. The browser session does not.
+Since the revision of 0018, BetterEditor runs the browser side, unsent edits stay
+on the device, and the server never refuses an edit for being old.
 
 ## Context
 
@@ -66,11 +70,12 @@ saved state. A repaired merge can contain changes the sender has never seen.
 
 ### What each layer owns
 
-The [document source](../../apps/web/src/components/editor/document-session.ts)
-knows how to open a route and where to send a user who needs to resolve a
-save problem. BetterEditor batches pending changes and tracks acknowledgements.
+A page query or a journal row returns the document's saved copy. BetterEditor
+opens it, batches changes, retries and keeps unsent edits. Journl supplies
+[the server calls and the account](../../apps/web/src/components/editor/document-sync.ts),
+and knows where to send a person who needs to resolve a save problem.
 The server owns authorization, locking and durable storage. A server agent
-edits a replica of the saved base and submits an ordinary update.
+edits a draft of the saved copy and submits an ordinary update.
 
 The first open initializes shared state from [block rows](0001-block-storage.md).
 Subsequent writes can reorganize Yjs internally without changing a visible
@@ -82,10 +87,8 @@ same transaction as the block edits.
 ## Consequences
 
 An editor can retry a lost response without applying an edit twice. A new
-editing surface supplies a way to open its document. Writing block rows
-independently would leave open sessions out of sync. Unsaved edits live only in
-the open session. A cached saved revision can speed up reopening, but a reload
-can lose pending edits.
+editing surface only needs a query that returns the saved copy. Writing block rows
+independently would leave open documents out of sync.
 
 See [event delivery](0010-document-events.md) for reconnects,
 [access checks](0012-database-access.md) for ownership and
@@ -99,7 +102,7 @@ See [event delivery](0010-document-events.md) for reconnects,
 | Update is malformed or references a future revision | Refuse it without advancing stored state |
 | A client uses an incompatible editing protocol | Ask it to reload before accepting incompatible content |
 | The server exits after commit but before scheduling embeddings | Recover the pending work through the [outbox](0002-app-workflows.md) |
-| A network gap lasts longer than retained merge history | Pause only if reconciliation requires a missing starting state |
+| An edit arrives after a long time offline | [Merge it](0018-better-editor-definitions.md#an-edit-is-never-too-old). Ask for the version it was typed on only if blocks moved since |
 
 The owner lock orders writers against graph publication. It also means two
 edits to different documents owned by one user can wait on each other.
@@ -118,4 +121,4 @@ routing and concurrency rules every time a new writer was introduced.
 - [#542](https://github.com/atomly/journl/pull/542) switched both editors.
 - [#554](https://github.com/atomly/journl/pull/554) unified the implementations and removed draft restoration.
 - [#555](https://github.com/atomly/journl/pull/555) covered the common path against PostgreSQL.
-- See the [server writer](../../apps/web/src/documents/collaboration.ts), [browser session](../../apps/web/src/components/editor/document-session.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).
+- See the [server writer](../../apps/web/src/documents/document-adapter.ts), [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).

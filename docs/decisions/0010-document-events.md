@@ -11,10 +11,11 @@ listener can miss notifications even if the browser stays connected.
 ## Decision
 
 Publish the document ID and change kind through PostgreSQL `NOTIFY` inside the
-transaction. Each server process shares a dedicated `LISTEN` connection. Check
-access before reading content for a browser’s server-sent events stream. One
-stream can follow several documents. Send a small update directly when the
-client is one revision behind. Otherwise the revision tells the client to sync.
+transaction. An edit also carries its revision and the change itself. Each
+server process shares a dedicated `LISTEN` connection. Check access before
+passing anything to a browser’s server-sent events stream. One stream can follow
+several documents. Send the edits when they follow the client’s revision without
+a gap. Otherwise the latest revision tells the client to sync.
 
 ## Delivery and recovery
 
@@ -26,20 +27,27 @@ sequenceDiagram
     Tab->>Web: Subscribe to visible document IDs
     Web->>DB: Listen and read authorized current revisions
     Web-->>Tab: Current revisions and titles
-    DB-->>Web: Committed document ID and event kind
-    Web->>DB: Recheck access and read latest state
-    alt One revision ahead and small enough
-        Web-->>Tab: Revision and update
-    else Missing revisions or large update
+    DB-->>Web: Committed document ID, event kind and small edits
+    Web->>DB: Recheck access
+    alt Every edit since the last revision sent
+        Web-->>Tab: Each revision with its edit
+    else An edit is missing or too large
         Web-->>Tab: Revision number
         Tab->>Web: Sync from revision and optional Yjs vector
         Web-->>Tab: Missing changes or full saved state
     end
 ```
 
-The PostgreSQL signal contains no document body. This keeps it small and
-leaves the access check on the server before any content crosses the user
-boundary. A tab can follow several journal dates in one stream. The process
+PostgreSQL refuses a notification of 8,000 bytes or more. A larger edit, such as
+a long paste, is announced without its content. The signal stays between the
+database and the server. The access check still runs before any content crosses
+the user boundary. A tab that falls behind receives the edits it missed, up to
+48 KB for each document. Beyond that it only receives the latest revision.
+
+Signals used to carry no content. The server then compared the last two complete
+states of the document for each edit and each open tab, which meant keeping the
+earlier one. Two quick edits also counted as a gap, so the tab had to sync. A
+tab can follow several journal dates in one stream. The process
 shares a database listener across those streams. Renames and moves use the
 same channel with different event kinds.
 
@@ -73,7 +81,7 @@ event arriving before its own write acknowledgement.
 ## Evidence
 
 - [Event hub](../../apps/web/src/documents/event-hub.ts) manages the shared listener.
-- [Session tests](../../packages/better-editor/src/collaboration/session.spec.ts) exercise missed and reordered events.
+- [Browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) exercise missed and reordered events.
 - [#533](https://github.com/atomly/journl/pull/533) added transport callbacks and reconnection.
 - [#537](https://github.com/atomly/journl/pull/537) introduced PostgreSQL notifications and server-sent events.
 - [#553](https://github.com/atomly/journl/pull/553) made listener disconnects observable.

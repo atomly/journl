@@ -3,21 +3,20 @@
 import { getReauthenticationSignInURL } from "@better-auth-ui/core";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "~/auth/client";
+import { recheckSession } from "~/auth/recheck-session";
 import { useComposerDraft } from "~/components/chat/chat-presentation";
-import { useWriteStatuses } from "~/components/editor/editor-writes";
+import { useHasUnsavedTitle } from "~/components/editor/editor-writes";
 
 const SIGN_IN_PATH = "/auth/sign-in";
 
-/** Ask the server again whether this browser is still signed in. */
-export function recheckSession() {
-  authClient.$store.notify("$sessionSignal");
-}
-
-/** Whether leaving the page now would lose something the user wrote. */
+/**
+ * Whether leaving the page now would lose something the user wrote. Edits of
+ * documents stay on this device and are sent after signing in again.
+ */
 function useHasUnsavedText() {
-  const writes = useWriteStatuses();
+  const hasUnsavedTitle = useHasUnsavedTitle();
   const { draft } = useComposerDraft();
-  return writes.some((write) => write.busy) || draft.trim() !== "";
+  return hasUnsavedTitle || draft.trim() !== "";
 }
 
 /**
@@ -32,7 +31,7 @@ function useHasUnsavedText() {
  * - Another user signed in: reload the page as that user.
  * - The check failed, for example offline: stay, because the session may be
  *   fine.
- * - Unsaved text: stay until it is saved.
+ * - Text that is only in this tab: stay until it is saved or sent.
  *
  * @param owner - The user this page was rendered for.
  */

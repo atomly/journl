@@ -3,8 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import { writeToDocument } from "~/testing/browser/document-writer";
 
-// tRPC can batch the sync with other reads, in either order.
-const syncRoute = /\/api\/trpc\/(?:[^?]+,)?document\.sync(?:,|\?|$)/;
+// tRPC can batch reads of several documents.
+const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
+const eventsRoute = "**/api/collaboration/events?*";
 
 async function expectSaved(page: Page) {
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
@@ -56,19 +57,12 @@ test("a second tab catches up in place and follows later edits and renames", asy
   await expect(second).toHaveText("Original paragraph");
 
   // Isolate one tab's transport rather than dropping the shared browser context offline.
-  await tab.route(syncRoute, (route) => route.abort());
+  await tab.route(eventsRoute, (route) => route.abort());
+  await tab.route(readRoute, (route) => route.abort());
+  const dropped = tab.waitForEvent("requestfailed");
   await tab.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(
-    tab.getByRole("status").filter({ hasText: "Offline" }),
-  ).toBeVisible();
-  await expect(
-    tab.getByRole("document", { name: "Document content" }),
-  ).toHaveAttribute("contenteditable", "false");
-
-  if (info.project.name === "mobile-webkit") {
-    // The controls stay in the layout but are inert during catch-up.
-    await expect(tab.locator('[role="toolbar"]')).toBeVisible();
-  }
+  await dropped;
+  await expect(second).toBeEditable();
 
   // WebKit's End key depends on the platform.
   async function focusEnd() {
@@ -89,7 +83,9 @@ test("a second tab catches up in place and follows later edits and renames", asy
   tab.on("framenavigated", (frame) => {
     if (frame === tab.mainFrame()) navigations++;
   });
-  await tab.unroute(syncRoute);
+  await expect(second).toHaveText("Original paragraph");
+  await tab.unroute(eventsRoute);
+  await tab.unroute(readRoute);
   await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(second).toBeEditable();
   await expect(second).toContainText("from the other tab");
@@ -142,26 +138,6 @@ test("a second tab catches up in place and follows later edits and renames", asy
   await page.keyboard.insertText("Shared heading");
   await expect(second.getByRole("heading", { level: 2 })).toHaveText(
     "Shared heading",
-  );
-
-  const saved = await page.request.get("/api/trpc/pages.getById", {
-    params: { input: JSON.stringify({ json: { id } }) },
-  });
-  expect(saved.ok(), await saved.text()).toBe(true);
-  const {
-    result: {
-      data: {
-        json: { blocks },
-      },
-    },
-  } = await saved.json();
-  expect(blocks).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        content: [expect.objectContaining({ text: "Shared heading" })],
-        type: "heading",
-      }),
-    ]),
   );
 
   await tab.reload();
@@ -372,14 +348,11 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
       .getByRole("textbox", { name: "Document editor" })
       .or(page.getByRole("document", { name: "Document content" }));
     const guestBody = guest.getByRole("textbox", { name: "Document editor" });
-    const offline = page
-      .getByRole("status")
-      .filter({ hasText: /^Offline\. Edits are paused\./ });
+    const offline = page.getByRole("status").filter({ hasText: /^Offline/ });
     await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     await expect(guestBody).toBeEditable();
     const commitIds: string[] = [];
     let disconnected = false;
-    let syncDisconnected = false;
     await page.route("**/api/trpc/document.commit?*", async (route) => {
       if (disconnected) {
         await route.abort();
@@ -395,8 +368,8 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
         await route.continue();
       }
     });
-    await page.route(syncRoute, (route) =>
-      syncDisconnected ? route.abort() : route.continue(),
+    await page.route(readRoute, (route) =>
+      disconnected ? route.abort() : route.continue(),
     );
 
     await ownerBody.focus();
@@ -420,18 +393,17 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
       await placeCaret(ownerBody.locator("p"));
       disconnected = true;
       await page.keyboard.insertText(text);
-      syncDisconnected = true;
       await expect(ownerBody).toContainText(text.trim());
       await expect(offline).toBeVisible();
     }
     async function reconnect() {
       disconnected = false;
-      syncDisconnected = false;
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
     }
 
     await queueOfflineEdit(" offline writing");
-    await expect(ownerBody).toHaveAttribute("contenteditable", "false");
+    // This device keeps the edits, so writing can go on.
+    await expect(ownerBody).toHaveAttribute("contenteditable", "true");
     await placeCaret(guestBody.locator("p"));
     await guest.keyboard.insertText(" guest writing");
     await expectSaved(guest);
@@ -538,9 +510,9 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       .poll(() => revisions)
       .toContainEqual({ documentId, revision: 0, type: "revision" });
 
-    let syncRequests = 0;
+    let reads = 0;
     peer.on("request", (request) => {
-      if (syncRoute.test(request.url())) syncRequests++;
+      if (readRoute.test(request.url())) reads++;
     });
     await editor.focus();
     await page.keyboard.insertText("Arrived through SSE");
@@ -548,13 +520,12 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       .poll(() => revisions)
       .toContainEqual({
         documentId,
-        guardedRevision: 0,
         revision: 1,
         type: "revision",
         update: expect.any(String),
       });
     await expect(replica).toHaveText("Arrived through SSE", { timeout: 5_000 });
-    expect(syncRequests).toBe(0);
+    expect(reads).toBe(0);
 
     const documentTimeOrigin = await peer.evaluate(
       () => performance.timeOrigin,
@@ -591,14 +562,13 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       .poll(() => revisions)
       .toContainEqual({ documentId, revision: 1, type: "revision" });
     await expect(replica).toBeEditable();
-    const eventsRoute = "**/api/collaboration/events?*";
     let rejectedAttempts = 0;
     await peer.route(eventsRoute, async (route) => {
       await route.fulfill({ status: 503 });
       rejectedAttempts++;
     });
     const checkedAccess = peer.waitForResponse((response) =>
-      syncRoute.test(response.url()),
+      readRoute.test(response.url()),
     );
     await peer.evaluate(() => {
       const stream = (
@@ -612,7 +582,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await expect.poll(() => rejectedAttempts).toBeGreaterThan(0);
     expect((await checkedAccess).ok()).toBe(true);
     await expect(replica).toBeEditable();
-    const readsAfterDisconnect = syncRequests;
+    const readsAfterDisconnect = reads;
     const lastParagraph = editor.locator("p").last();
     await lastParagraph.click();
     await lastParagraph.evaluate((element) => {
@@ -626,7 +596,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     // Observe a real failed reconnect after the write, even on slow runners.
     const attemptsAtCommit = rejectedAttempts;
     await expect.poll(() => rejectedAttempts).toBeGreaterThan(attemptsAtCommit);
-    expect(syncRequests).toBe(readsAfterDisconnect);
+    expect(reads).toBe(readsAfterDisconnect);
     await expect(replica).toHaveText("Arrived through SSE");
     await peer.unroute(eventsRoute);
     await expect(replica).toHaveText(
@@ -751,4 +721,56 @@ test("typing in a removed block survives silently, and the block can still be re
   await page.reload();
   await expect(body.locator("[data-block-id]")).toHaveCount(1);
   await expect(line).toHaveText(`${words.trim()}!`);
+});
+
+test("a page stays editable while it catches up, and typing meanwhile is saved", async ({
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  await signIn(page, origin);
+  const { documentId, id } = await createPage(page, "Catching up while typing");
+  await page.goto(`/pages/${id}`);
+  const editor = page.getByRole("textbox", { name: "Document editor" });
+  await expect(editor).toBeEditable();
+  await editor.focus();
+  await page.keyboard.insertText("Before");
+  await expectSaved(page);
+
+  // Someone writes while this tab is disconnected. Hold the read that brings
+  // it here, so the catch-up stays in progress.
+  await page.route(eventsRoute, (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await writeToDocument(page.request, documentId, ([block]) => [
+    {
+      afterId: block?.id ?? null,
+      block: { content: "From elsewhere", id: randomUUID(), type: "paragraph" },
+      parentId: null,
+      type: "insert",
+    },
+  ]);
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(readRoute, async (route) => {
+    held++;
+    await waiting;
+    await route.continue();
+  });
+  await page.unroute(eventsRoute);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await expect(editor).toBeEditable();
+  await expect(editor).toHaveText("Before");
+  await page.keyboard.insertText(" and during catch-up");
+  release();
+  const both = ["Before and during catch-up", "From elsewhere"];
+  await expect(editor.locator("p")).toHaveText(both);
+  await expectSaved(page);
+  await page.unroute(readRoute);
+
+  await page.reload();
+  await expect(editor.locator("p")).toHaveText(both);
 });

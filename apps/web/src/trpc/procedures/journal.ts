@@ -3,7 +3,6 @@ import {
   Document,
   DocumentEmbedding,
   JournalEntry,
-  JournalReservation,
   Page,
   TreeNode,
   zJournalEntryDate,
@@ -13,51 +12,20 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
 import { moveJournalEntry } from "~/workspaces/move";
-import { requireWorkspace, workspaceOwner } from "~/workspaces/server";
+import { requireWorkspace } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
-import { editProcedure } from "../shared/edit-procedure";
-import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
+import { protectedProcedure, usageGuard } from "../trpc";
+import {
+  type JournalListEntry,
+  readEntries,
+  reserveDates,
+} from "./journal-content";
 import { journalFeedProcedures } from "./journal-feed";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
-
-/** Find or create the document that an empty date will use. */
-async function reserveDocument(
-  tx: TRPCContext["db"],
-  owner: string,
-  date: string,
-) {
-  const [reserved] = await tx
-    .select({ documentId: JournalReservation.document_id })
-    .from(JournalReservation)
-    .where(
-      and(
-        eq(JournalReservation.workspace_id, owner),
-        eq(JournalReservation.date, date),
-      ),
-    );
-  if (reserved) return reserved.documentId;
-  const [document] = await tx
-    .insert(Document)
-    .values({ user_id: workspaceOwner(owner), workspace_id: owner })
-    .returning({ id: Document.id });
-  if (!document)
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Failed to create document",
-    });
-  await tx.insert(JournalReservation).values({
-    date,
-    document_id: document.id,
-    user_id: workspaceOwner(owner),
-    workspace_id: owner,
-  });
-  return document.id;
-}
 
 export const journalRouter = {
   ...journalFeedProcedures,
@@ -175,19 +143,11 @@ export const journalRouter = {
             type: "block_upsert",
           },
         ]);
-        const entry = await tx.query.JournalEntry.findFirst({
-          where: { id: current.id },
-        });
-        if (!entry)
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to update journal",
-          });
         await publishDocumentEvent(tx, {
           documentId: original.id,
           type: "moved",
         });
-        return { entry: { ...entry, blocks: [reference] }, page };
+        return { page };
       });
       await dispatchExploreRefresh(owner);
       return result;
@@ -221,44 +181,18 @@ export const journalRouter = {
         blocks: documentBlocks(block_nodes, block_edges),
       }));
     }),
+  /** One date, with or without writing. */
   getByDate: protectedProcedure
-    .input(
-      z.object({
-        date: zJournalEntryDate,
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      try {
-        const result = await ctx.db.query.JournalEntry.findFirst({
-          where: { date: input.date, workspace_id: ctx.workspaceId },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
-
-        if (!result) {
-          return {
-            date: input.date,
-          };
-        }
-
-        const { block_nodes, block_edges, ...entry } = result;
-
-        return {
-          ...entry,
-          blocks: documentBlocks(block_nodes, block_edges),
-        };
-      } catch (error) {
-        if (error instanceof TRPCError) {
-          throw error;
-        }
-        console.error("Database error in journal.getByDate:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch journal entry",
-        });
-      }
+    .input(z.object({ date: zJournalEntryDate }))
+    .query(async ({ ctx, input: { date } }): Promise<JournalListEntry> => {
+      const read = () => readEntries(ctx, eq(JournalEntry.date, date));
+      const [entry] = await read();
+      if (entry) return entry;
+      const [empty] = await reserveDates(ctx, [date]);
+      if (empty) return empty;
+      // Someone started writing in between.
+      const [created] = await read();
+      return created ?? { date };
     }),
   getRelevantEntries: protectedProcedure
     .use(usageGuard)
@@ -358,38 +292,5 @@ export const journalRouter = {
         dispatchExploreRefresh(ctx.workspaceId),
         dispatchExploreRefresh(destination),
       ]);
-    }),
-  /**
-   * Open a date for editing and return its document with the saved state.
-   *
-   * An empty date gets a reserved document, so several tabs can edit it
-   * together. It is listed as an entry only after the first write.
-   */
-  open: editProcedure
-    .input(z.object({ date: z.iso.date() }))
-    .mutation(async ({ ctx, input: { date } }) => {
-      const owner = ctx.workspaceId;
-      const findEntry = (db: TRPCContext["db"]) =>
-        db.query.JournalEntry.findFirst({
-          columns: { document_id: true },
-          where: { date, workspace_id: owner },
-        });
-      const entry = await findEntry(ctx.db);
-      if (entry)
-        return {
-          ...(await openDocument(ctx, entry.document_id)),
-          persisted: true,
-        };
-      return ctx.db.transaction(async (tx) => {
-        // First writes take the same lock, so the date cannot gain an entry here.
-        await lockExploreOwner(tx, owner);
-        const created = await findEntry(tx);
-        const documentId =
-          created?.document_id ?? (await reserveDocument(tx, owner, date));
-        return {
-          ...(await openDocument({ ...ctx, db: tx }, documentId)),
-          persisted: Boolean(created),
-        };
-      });
     }),
 } satisfies TRPCRouterRecord;

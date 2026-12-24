@@ -47,11 +47,11 @@ export function describeProblem({
     case "offline":
       return {
         description: unsaved
-          ? "Keep this tab open. Your last edits will be saved once the connection is back."
-          : "You can continue once the connection is back.",
+          ? "Your edits will be saved once the connection is back."
+          : "You can keep writing. Your edits will be saved once the connection is back.",
         icon: CloudOffIcon,
         label: "Offline",
-        title: "Offline. Edits are paused.",
+        title: "Offline",
       };
     case "reload":
       return {
@@ -88,6 +88,8 @@ type SaveNoticeProps = {
   problem: SaveProblem;
   /** Where the unsaved changes are, if that is not the current page. */
   documentHref?: string;
+  /** The user closed the dialog about this problem without resolving it. */
+  minimized?: boolean;
   /** The user closed the dialog without deciding, or opened it again. */
   onMinimize(minimized: boolean): void;
   onReload(): void;
@@ -118,7 +120,7 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
     if (next) explained.current = true;
     setOpen(next);
   };
-  useWritingAttempt(kind === "offline" || kind === "reload", () => {
+  useWritingAttempt(kind === "reload", () => {
     if (explained.current) flash(icon.current);
     else showDetails(true);
   });
@@ -155,10 +157,15 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
 
 /**
  * Edits from several people merge on their own. This is for the exceptions,
- * such as edits too old to merge. After closing the dialog, the user can still
+ * such as a document that was deleted meanwhile. After closing the dialog, the user can still
  * read and copy the unsaved edits, and open it again from the icon.
  */
-function EditingPaused({ problem, documentHref, onMinimize }: SaveNoticeProps) {
+function EditingPaused({
+  problem,
+  documentHref,
+  minimized = false,
+  onMinimize,
+}: SaveNoticeProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
   useWritingAttempt(true, () => flash(icon.current));
@@ -169,10 +176,7 @@ function EditingPaused({ problem, documentHref, onMinimize }: SaveNoticeProps) {
       <span ref={icon} className="inline-flex rounded-full">
         <ProblemIcon problem={problem} onClick={() => onMinimize(false)} />
       </span>
-      <AlertDialog
-        open={!write?.minimized}
-        onOpenChange={(open) => onMinimize(!open)}
-      >
+      <AlertDialog open={!minimized} onOpenChange={(open) => onMinimize(!open)}>
         {/* It can open in the middle of a sentence. Focus the dialog instead of
             a button, or the next space would press that button. */}
         <AlertDialogContent

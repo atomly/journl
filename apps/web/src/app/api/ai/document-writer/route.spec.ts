@@ -31,12 +31,12 @@ vi.mock("@acme/db/usage", async (original) => ({
 vi.mock("~/ai/server/document-writer", () => ({
   streamDocumentWriter: mocks.stream,
 }));
-vi.mock("~/documents/collaboration", () => ({
-  openServerDraft: mocks.draft,
+vi.mock("~/documents/document-adapter", () => ({
+  documentServer: () => ({ open: mocks.draft }),
 }));
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 
-import { TRPCError } from "@trpc/server";
+import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
 import { documentProtocol } from "~/documents/protocol";
 import { POST } from "./route";
 
@@ -152,8 +152,8 @@ test("does not start generation for an aborted request", async () => {
 
 test("writes to the saved document through a server draft", async () => {
   const saved = [{ content: "Saved", id: "a", type: "paragraph" }];
-  const commit = vi.fn();
-  mocks.draft.mockResolvedValue({ blocks: saved, commit });
+  const save = vi.fn();
+  mocks.draft.mockResolvedValue({ blocks: saved, save });
   const runId = "00000000-0000-4000-8000-000000000003";
   const body = {
     ...input,
@@ -169,7 +169,7 @@ test("writes to the saved document through a server draft", async () => {
   const options = mocks.stream.mock.calls[0]?.[0];
   expect(options.request.blocks).toEqual(saved);
   await options.commit([]);
-  expect(commit).toHaveBeenCalledWith(runId, [], req.signal);
+  expect(save).toHaveBeenCalledWith([], { id: runId, signal: req.signal });
 
   expect(mocks.document.mock.calls[0]?.[0].where).toEqual({
     id: body.saveTo.documentId,
@@ -179,7 +179,7 @@ test("writes to the saved document through a server draft", async () => {
   expect((await POST(request(body))).status).toBe(404);
   expect(mocks.draft).toHaveBeenCalledOnce();
 
-  mocks.draft.mockRejectedValue(new TRPCError({ code: "NOT_FOUND" }));
+  mocks.draft.mockRejectedValue(new DocumentError("missing"));
   expect((await POST(request(body))).status).toBe(404);
   const outdated = { ...body.saveTo, protocol: documentProtocol - 1 };
   expect((await POST(request({ ...body, saveTo: outdated }))).status).toBe(412);

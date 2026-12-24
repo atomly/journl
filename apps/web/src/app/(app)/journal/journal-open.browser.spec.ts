@@ -82,10 +82,19 @@ async function expectSaved(page: Page) {
 }
 
 /** Leave the date with a soft navigation, so its saved copy stays in memory. */
-async function leaveForJournal(page: Page) {
-  await page
-    .getByRole("link", { exact: true, name: "Back to Journal" })
-    .click();
+async function leaveForJournal(page: Page, isMobile: boolean) {
+  // Phones have no back arrow in the header. The sidebar opens over the page.
+  if (isMobile)
+    await page
+      .locator("header")
+      .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+      .click();
+  await (isMobile
+    ? page
+        .getByRole("dialog", { name: "Notebook navigation" })
+        .getByRole("link", { exact: true, name: "Journal" })
+    : page.getByRole("link", { exact: true, name: "Back to Journal" })
+  ).click();
   await expect(page).toHaveURL(/\/journal$/);
 }
 
@@ -116,13 +125,14 @@ test("an empty date takes typing before the server reserves its entry", async ({
 });
 
 test("a saved entry takes typing while its session opens", async ({
+  isMobile,
   page,
 }, info) => {
   const date = dateFor(info, "02");
   await page.goto(`/journal/${date}`);
   await entryEditor(page).fill("Saved entry");
   await expectSaved(page);
-  await leaveForJournal(page);
+  await leaveForJournal(page, isMobile);
 
   const open = await holdOpen(page);
   try {
@@ -199,6 +209,7 @@ test("two tabs typing on one empty date make one entry with both texts", async (
 });
 
 test("typing on a date that became a page lands in the date's new entry", async ({
+  isMobile,
   page,
   context,
 }, info) => {
@@ -206,7 +217,7 @@ test("typing on a date that became a page lands in the date's new entry", async 
   await page.goto(`/journal/${date}`);
   await entryEditor(page).fill("Kept with the entry");
   await expectSaved(page);
-  await leaveForJournal(page);
+  await leaveForJournal(page, isMobile);
 
   // Another tab moves the entry to a page while this one is away.
   const peer = await context.newPage();

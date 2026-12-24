@@ -27,7 +27,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { LibraryPage } from "~/trpc";
+import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
 import { useWorkspacePathname } from "~/workspaces/navigation";
@@ -35,7 +35,7 @@ import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-butt
 
 export type FolderTone = "mint" | "peach" | "neutral";
 
-export type LibraryRowMove = {
+export type PagesRowMove = {
   label: string;
   node_id: string;
   parent_node_id: string | null;
@@ -43,17 +43,17 @@ export type LibraryRowMove = {
 
 const MAX_PAGE_TITLE_LENGTH = 500;
 
-type LibraryPageRowProps = {
-  page: LibraryPage;
+type PagesViewRowProps = {
+  page: PageListItem;
   tone: FolderTone;
-  onMoveToFolder: (item: LibraryRowMove) => void;
+  onMoveToFolder: (item: PagesRowMove) => void;
 };
 
-export function LibraryPageRow({
+export function PagesViewRow({
   page,
   tone,
   onMoveToFolder,
-}: LibraryPageRowProps) {
+}: PagesViewRowProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const pathname = useWorkspacePathname();
@@ -148,7 +148,7 @@ export function LibraryPageRow({
             variant="ghost"
             size="icon"
             aria-label={`Actions for ${page.title || "New page"}`}
-            className="journl-library-actions group-focus-within/library-row:pointer-events-auto group-focus-within/library-row:opacity-100 group-hover/library-row:pointer-events-auto group-hover/library-row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
+            className="journl-pages-actions group-focus-within/pages-row:pointer-events-auto group-focus-within/pages-row:opacity-100 group-hover/pages-row:pointer-events-auto group-hover/pages-row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
           >
             <MoreHorizontal />
           </Button>
@@ -179,7 +179,7 @@ export function LibraryPageRow({
             }}
           >
             <FolderInput />
-            Move to folder
+            Move to…
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={isDuplicating}
@@ -241,7 +241,7 @@ export function LibraryPageRow({
         className="h-8 w-full"
       />
       {titleError ? (
-        <span role="alert" className="journl-library-rename-error">
+        <span role="alert" className="journl-pages-rename-error">
           Title not saved. Your draft is kept; copy it before leaving.
         </span>
       ) : null}
@@ -273,15 +273,15 @@ export function LibraryPageRow({
       <div
         role="row"
         data-active={isActive || undefined}
-        className="journl-library-grid journl-library-row group/library-row"
+        className="journl-pages-grid journl-pages-row group/pages-row"
       >
-        <div role="cell" className="journl-library-name">
+        <div role="cell" className="journl-pages-name">
           {nameCell}
         </div>
         <div role="cell">
           {page.folder_name ? (
             <span
-              className={cn("journl-library-badge", tone !== "neutral" && tone)}
+              className={cn("journl-pages-badge", tone !== "neutral" && tone)}
             >
               {page.folder_name}
             </span>

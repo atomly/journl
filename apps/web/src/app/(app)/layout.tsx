@@ -2,6 +2,7 @@ import { withAuth } from "~/app/_guards/page-guards";
 import { getUser } from "~/auth/server";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { getAppPreferences } from "~/preferences/get-preferences";
+import { routeWorkspaces } from "~/workspaces/legacy-page";
 import "./styles.css";
 import { AppLayoutProvider } from "../_components/app-layout-provider";
 import { AppProviders } from "../_components/app-providers";
@@ -27,13 +28,18 @@ async function AppLayout({
   chatSidebar,
   header,
 }: AppLayoutProps) {
-  const [preferences, owner] = await Promise.all([
+  const [preferences, owner, workspaces] = await Promise.all([
     getAppPreferences(),
     getUser(),
+    routeWorkspaces(),
   ]);
 
   return (
-    <AppProviders initialPreferences={preferences} owner={owner.id}>
+    <AppProviders
+      initialPreferences={preferences}
+      owner={owner.id}
+      workspaces={workspaces}
+    >
       <AppProgressBar className="fixed top-0 left-0 z-4 h-1 w-full" />
       <AppSidebarProvider>
         {appSidebar}

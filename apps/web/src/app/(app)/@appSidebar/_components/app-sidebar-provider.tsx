@@ -13,6 +13,7 @@ import {
   useShellViewport,
 } from "~/components/ui/use-shell-viewport";
 import { useWorkspacePathname } from "~/workspaces/navigation";
+import { WorkspaceProvider } from "~/workspaces/workspace-provider";
 
 const NavigationSidebar = React.createContext<ReturnType<
   typeof useSidebar
@@ -27,7 +28,11 @@ function NavigationScope({ children }: { children: React.ReactNode }) {
       setOpenMobile(false);
     }
   }, [pathname, setOpenMobile]);
-  return <NavigationSidebar value={sidebar}>{children}</NavigationSidebar>;
+  return (
+    <NavigationSidebar value={sidebar}>
+      <WorkspaceProvider>{children}</WorkspaceProvider>
+    </NavigationSidebar>
+  );
 }
 export function useNavigationSidebar() {
   const sidebar = React.useContext(NavigationSidebar);

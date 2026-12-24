@@ -264,7 +264,7 @@ export function useTreeController(expansion?: {
                 : anchor.page.title
               : folder?.kind === "folder"
                 ? folder.folder.name
-                : "Library";
+                : "the top level";
             return anchor
               ? `Place ${target.type} ${label || "item"}.`
               : `Place in ${label || "folder"}.`;

@@ -26,7 +26,7 @@ for (const theme of ["light", "dark"]) {
         }),
       ).toBeVisible();
       const hero = page.getByRole("img", {
-        name: "Journl All pages workspace with sample notes",
+        name: "Journl pages with sample notes",
       });
       await expect(hero).toHaveCount(1);
       await expect(hero).toHaveAttribute(

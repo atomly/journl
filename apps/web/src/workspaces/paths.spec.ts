@@ -12,7 +12,6 @@ test("adds the current workspace only to content links", () => {
     "/journal/2026-01-15",
     "/pages/id#block=anchor",
     "/folders/id",
-    "/library?tab=folders",
     "/pages?tab=folders",
     "/explore/notes/id?thread=topic",
   ]) {

@@ -3,17 +3,14 @@ import { expect, test } from "~/testing/browser/fixtures";
 
 test.use({ workspaceReview: true });
 
-test("Library filters pages and shows their folder counts", async ({
+test("Pages filters by name and shows folder counts", async ({
   page,
   isMobile,
 }) => {
   if (!isMobile) await page.setViewportSize({ height: 1080, width: 1920 });
-  await page.goto("/library");
+  await page.goto("/pages");
   const header = page.locator("header[data-hidden]");
-  await expect(header.getByText("All pages", { exact: true })).toBeVisible();
-  await expect(
-    header.getByRole("button", { name: "All pages route menu" }),
-  ).toHaveCount(0);
+  await expect(header.getByText("Pages", { exact: true })).toBeVisible();
   const pages = page.getByRole("table", { name: "Pages" });
   const garden = pages.getByRole("link", { name: "Small balcony garden" });
   const lentils = pages.getByRole("link", { name: "Lemon & herb lentils" });
@@ -22,7 +19,7 @@ test("Library filters pages and shows their folder counts", async ({
   await search.fill("garden");
   await expect(garden).toBeVisible();
   const gardenUrl = await garden.getAttribute("href");
-  if (!gardenUrl) throw new Error("The Library page link is missing a URL");
+  if (!gardenUrl) throw new Error("The page link is missing a URL");
   await expect(lentils).toHaveCount(0);
   await search.clear();
   await expect(lentils).toBeVisible();
@@ -42,48 +39,41 @@ test("Library filters pages and shows their folder counts", async ({
   await expect(title).toHaveValue("Projects", { timeout: 60_000 });
   await page.goto(gardenUrl);
   await expect(page).toHaveURL(/\/pages\//);
-  const identity = header.getByRole("button", { name: "Library route menu" });
-  await expect(identity).toContainText("Small balcony garden");
-  if (isMobile) {
-    await expect(
-      identity.getByText("Projects /", { exact: true }),
-    ).toBeHidden();
-  } else {
-    await expect(
-      identity.getByText("Projects /", { exact: true }),
-    ).toBeVisible();
-  }
+  await expect(header).toContainText("Small balcony garden");
+  const folder = header.getByRole("link", { exact: true, name: "Projects" });
+  await expect(folder).toHaveCount(isMobile ? 0 : 1);
   await expect(header.locator("[data-save-status]")).toContainText("Saved");
-  await expect(
-    header.getByRole("button", { name: "Search notes" }),
-  ).toBeVisible();
 });
 
-test("Library breadcrumb marks the current page and opens its parent folder", async ({
+test("the header leads from a page to its folder", async ({
   page,
+  isMobile,
 }) => {
   await page.goto(`/pages/${fixtureId(1610)}`);
-  const trigger = page.getByRole("button", {
-    exact: true,
-    name: "Library route menu",
-  });
-  await trigger.click({ timeout: 60_000 });
-  const breadcrumb = page.getByRole("dialog", { name: "Library" });
-  await expect(
-    breadcrumb.getByRole("link", { name: "Small balcony garden" }),
-  ).toHaveAttribute("aria-current", "page");
-  await breadcrumb.getByRole("link", { name: "Projects" }).click();
+  const header = page.locator("header[data-hidden]");
+  const path = page.getByRole("dialog", { name: "Path" });
+  if (isMobile) {
+    await header
+      .getByRole("button", { name: "Small balcony garden, show path" })
+      .click({ timeout: 60_000 });
+    await expect(
+      path.getByRole("link", { name: "Small balcony garden" }),
+    ).toHaveAttribute("aria-current", "page");
+  }
+  await (isMobile ? path : header)
+    .getByRole("link", { exact: true, name: "Projects" })
+    .click();
   await expect(page).toHaveURL(
     `/w/${browserFixture.workspaceOwner}/folders/${fixtureId(1601)}`,
   );
-  await expect(breadcrumb).toBeHidden();
+  await expect(path).toBeHidden();
   await expect(page.getByPlaceholder("New folder")).toHaveValue("Projects", {
     timeout: 60_000,
   });
 });
 
-test("Library lets users cancel a rename and a deletion", async ({ page }) => {
-  await page.goto("/library");
+test("a rename and a deletion can be canceled", async ({ page }) => {
+  await page.goto("/pages");
   const row = page
     .getByRole("table", { name: "Pages" })
     .getByRole("row")
@@ -114,7 +104,7 @@ test("Library lets users cancel a rename and a deletion", async ({ page }) => {
 });
 
 test("a page that cannot be duplicated says so", async ({ page }) => {
-  await page.goto("/library");
+  await page.goto("/pages");
   const row = page
     .getByRole("table", { name: "Pages" })
     .getByRole("row")

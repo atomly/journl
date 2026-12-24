@@ -9,7 +9,7 @@ import { getUser } from "~/auth/server";
 import { workspacePath } from "./paths";
 import { listWorkspaces } from "./server";
 
-type Section = "journal" | "library" | "pages" | "folders" | "explore";
+type Section = "journal" | "pages" | "folders" | "explore";
 type Search = Record<string, string | string[] | undefined>;
 
 export const routeWorkspaces = cache(async () => {

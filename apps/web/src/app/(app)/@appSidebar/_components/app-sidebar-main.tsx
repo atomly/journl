@@ -46,13 +46,13 @@ export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
   };
 
   return (
-    <SidebarMenu className="gap-2">
+    <SidebarMenu className="gap-1">
       {items.map((item) => (
         <SidebarMenuItem key={item.title}>
           <SidebarMenuButton
             tooltip={item.title}
             isActive={isActive(item.url)}
-            className="h-11 gap-2 rounded-[12px] border-0 px-4 text-sm [&>svg]:size-5"
+            className="journl-navigation-row"
             render={
               <Link
                 href={item.url}

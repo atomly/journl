@@ -25,6 +25,10 @@ vi.mock("~/hooks/use-move-tree-item", () => ({
     mutate: fixture.move,
   }),
 }));
+vi.mock("~/workspaces/use-workspaces", () => ({
+  useTopLevelName: () => "Personal",
+  useWorkspaces: () => ({ active: undefined, list: [] }),
+}));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({ folders: { getByUser: { queryOptions: () => ({}) } } }),
 }));
@@ -108,7 +112,7 @@ async function openPickerAndMove() {
   return fixture.move.mock.calls[0]?.[1] as { onSuccess: () => void };
 }
 
-test("cross-parent optimistic removal keeps picker mounted and restores focus to the stable library", async () => {
+test("cross-parent optimistic removal keeps picker mounted and restores focus to the stable tree", async () => {
   const callbacks = await openPickerAndMove();
   const dialog = document.querySelector<HTMLElement>("[role=dialog]");
   expect(dialog?.textContent).toContain("Move Source page");
@@ -126,7 +130,7 @@ test("cross-parent optimistic removal keeps picker mounted and restores focus to
   });
   expect(document.querySelector("[role=dialog]")).toBeNull();
   expect(document.activeElement).toBe(
-    container.querySelector("section[aria-label='Library content']"),
+    container.querySelector("section[aria-label='Page tree']"),
   );
 });
 

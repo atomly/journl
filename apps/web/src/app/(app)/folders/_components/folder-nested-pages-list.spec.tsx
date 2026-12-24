@@ -40,6 +40,10 @@ vi.mock("~/app/(app)/@appSidebar/_components/delete-page-button", () => ({
     </div>
   ),
 }));
+vi.mock("~/workspaces/use-workspaces", () => ({
+  useTopLevelName: () => "Personal",
+  useWorkspaces: () => ({ active: undefined, list: [] }),
+}));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => {
     const mutation = { mutationKey: () => [], mutationOptions: () => ({}) };

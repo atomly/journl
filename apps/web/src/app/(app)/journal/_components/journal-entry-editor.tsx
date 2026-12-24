@@ -211,6 +211,7 @@ export function JournalEntryEditor({
           {...view}
           agentEditorId={`journal-entry:${entry.date}`}
           document={live.doc}
+          documentId={documentId ?? undefined}
           editable={live.status === "ready"}
           writer={live.writer}
         />

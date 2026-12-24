@@ -63,6 +63,7 @@ export function PageEditor({ page }: { page: Page }) {
         >
           <ConnectedDocumentEditor
             agentEditorId={`page:${id}`}
+            documentId={documentId}
             writer={live.writer}
             showToolbar
             editable={live.status === "ready"}

@@ -16,6 +16,8 @@ export type ReferencePreviewData = {
   compactLabel?: string;
   sourceStatus?: string;
   contentUpdatedAt?: string;
+  /** Where the note lives, when the reader is in another workspace. */
+  workspace?: { icon: string; name: string };
 };
 export type ExternalDescription = {
   provider: string;

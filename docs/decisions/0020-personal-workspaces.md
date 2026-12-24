@@ -126,6 +126,7 @@ remove the last two.
 | --- | --- | --- |
 | Explore, backlinks and page lists | The open workspace. A link can lead to another one. | — |
 | Search | The open workspace. **All workspaces** is a choice in the dialog and resets when it closes. | — |
+| Linking to a note with `@` | The open workspace. **Search all workspaces** is the last row of the list and resets when it closes. A link to another workspace names it in its preview. | — |
 | Ask Journl | Every workspace by default. The composer shows the selection and can narrow it. | Only the open workspace, and only while it is selected |
 
 ![Ask Journl with a menu that selects the workspaces it reads](../design/2026-12-workspaces/screenshots/assistant-light.png)

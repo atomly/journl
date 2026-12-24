@@ -54,6 +54,15 @@
   overflow-wrap: anywhere;
 }
 
+.content-reference-home {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.125rem;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+}
+
 .content-reference-preview-footer {
   display: flex;
   align-items: center;

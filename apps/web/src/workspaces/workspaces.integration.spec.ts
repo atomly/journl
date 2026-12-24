@@ -329,3 +329,91 @@ test("moving a journal entry never replaces or merges writing", async () => {
     document_id: theirs.documentId,
   });
 });
+
+test("a link search covers one workspace or all of them, and never another account", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const folder = await personal.tree.createFolder({
+    destination,
+    name: "Home",
+  });
+  await personal.tree.createPage({
+    destination: { parent_node_id: folder.node_id },
+    title: "Balcony garden",
+  });
+  await other.tree.createPage({ destination, title: "Balcony launch" });
+  await caller("pat", "pat").tree.createPage({
+    destination,
+    title: "Balcony secrets",
+  });
+  const search = { query: "balcony" };
+  expect((await personal.references.searchTargets(search)).items).toMatchObject(
+    [{ folder: "Home", title: "Balcony garden", workspaceId: "sam" }],
+  );
+  const { items } = await personal.references.searchTargets({
+    ...search,
+    workspaceId: "all",
+  });
+  expect(items).toHaveLength(2);
+  expect(items).toContainEqual(
+    expect.objectContaining({
+      folder: null,
+      href: expect.stringContaining(`/w/${work.id}/pages/`),
+      title: "Balcony launch",
+      workspaceId: work.id,
+    }),
+  );
+  await expect(
+    caller("pat", "pat").references.searchTargets({
+      ...search,
+      workspaceId: work.id,
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+  const [linked] = items.filter((item) => item.workspaceId === work.id);
+  const targets = [
+    { documentId: linked?.documentId ?? "", kind: "document" as const },
+  ];
+  const [away, home] = await Promise.all(
+    [personal, other].map((from) => from.references.getPreviews({ targets })),
+  );
+  expect(away?.items[0]?.preview).toMatchObject({
+    title: "Balcony launch",
+    workspace: { icon: "BriefcaseBusiness", name: "Work" },
+  });
+  expect(home?.items[0]?.preview).toMatchObject({
+    title: "Balcony launch",
+    workspace: undefined,
+  });
+});
+
+test("a link search finds a journal entry however its date is written", async () => {
+  await personal.workspace.list();
+  for (const date of ["2026-12-18", "2026-11-02"]) {
+    const [document] = await db
+      .insert(schema.Document)
+      .values({ user_id: "sam", workspace_id: "sam" })
+      .returning();
+    await db.insert(schema.JournalEntry).values({
+      date,
+      document_id: document?.id ?? "",
+      user_id: "sam",
+      workspace_id: "sam",
+    });
+  }
+  const find = async (query: string, today = "2026-12-19") =>
+    (await personal.references.searchTargets({ query, today })).items.map(
+      (item) => item.title,
+    );
+  for (const query of [
+    "2026-12-18",
+    "December 18",
+    "dec 18, 2026",
+    "18 dec",
+    "friday",
+    "yes",
+  ])
+    expect(await find(query), query).toEqual(["2026-12-18"]);
+  expect(await find("yesterday", "2026-12-25")).toEqual([]);
+  expect(await find("")).toHaveLength(2);
+});

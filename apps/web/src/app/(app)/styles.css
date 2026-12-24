@@ -124,6 +124,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 - Progress Bar (`z-index`: 7000)
 - Notifications (`z-index`: 6500)
 - Sidebar Drag Handle Tooltips/Popover (`z-index`: 6000)
+- Label of a dragged page or folder (`z-index`: 6000)
 - Select list inside a dialog (`z-index`: 5600)
 - Dialog Content (Billing Modal, Auth Modal, etc.) (`z-index`: 5500)
 - Dialog Overlays (Billing Modal, Auth Modal, etc.) (`z-index`: 5000)
@@ -933,7 +934,7 @@ body:has([data-slot="dialog-content"][data-open])
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 100;
+  z-index: 6000;
   pointer-events: none;
 }
 .journl-tree-ghost > span {

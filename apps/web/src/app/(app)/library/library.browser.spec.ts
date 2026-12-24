@@ -1,4 +1,4 @@
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
 test.use({ workspaceReview: true });
@@ -73,7 +73,9 @@ test("Library breadcrumb marks the current page and opens its parent folder", as
     breadcrumb.getByRole("link", { name: "Small balcony garden" }),
   ).toHaveAttribute("aria-current", "page");
   await breadcrumb.getByRole("link", { name: "Projects" }).click();
-  await expect(page).toHaveURL(`/folders/${fixtureId(1601)}`);
+  await expect(page).toHaveURL(
+    `/w/${browserFixture.workspaceOwner}/folders/${fixtureId(1601)}`,
+  );
   await expect(breadcrumb).toBeHidden();
   await expect(page.getByPlaceholder("New folder")).toHaveValue("Projects", {
     timeout: 60_000,

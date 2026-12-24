@@ -16,8 +16,7 @@ import {
   FolderOpen,
   Loader2,
 } from "lucide-react";
-import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -57,6 +56,8 @@ import {
 } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceId, useWorkspacePathname } from "~/workspaces/navigation";
 import { AppSidebarPageItem } from "./app-sidebar-page-item";
 import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 import { AppSidebarTreeActions } from "./app-sidebar-tree-actions";
@@ -225,7 +226,7 @@ function DraggableFolderRow({
   showBeforeLine?: boolean;
 }) {
   const { shouldSuppressClick } = useSidebarTreeInteractions();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const depth = useContext(TreeDepth);
   const { isMobile, setOpenMobile } = useSidebar();
   const itemRef: TreeItemRef = {
@@ -545,12 +546,18 @@ function SidebarTree({
   );
 }
 
-export const AppSidebarPages = ({
+export function AppSidebarPages(props: AppSidebarPagesProps) {
+  const id = useWorkspaceId();
+  const owner = id && props.owner ? `${props.owner}:${id}` : props.owner;
+  return <WorkspacePages key={owner} {...props} owner={owner} />;
+}
+
+const WorkspacePages = ({
   defaultOpen = true,
   owner,
 }: AppSidebarPagesProps) => {
   const pagesContentId = useId();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const params = useParams<{ id?: string }>();
   const trpc = useTRPC();
   const { isMobile, state, setOpen } = useSidebar();

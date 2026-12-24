@@ -374,7 +374,7 @@ test("converting a journal entry transfers its document and leaves an indexed pa
       .where(eq(schema.BlockEdge.document_id, documentId)),
   ).toEqual(originalEdges);
   expect(moved.entry.blocks[0]).toMatchObject({
-    props: { documentId, url: `/pages/${moved.page.id}` },
+    props: { documentId, url: `/w/${owner}/pages/${moved.page.id}` },
     type: "referenceCard",
   });
   expect(await caller.pages.getById({ id: moved.page.id })).toMatchObject({

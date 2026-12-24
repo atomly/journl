@@ -126,8 +126,8 @@ export const referenceSearchProcedures = {
         const snippet = truncate(match.snippet, 160).text;
         const href =
           note.kind === "page"
-            ? `${env.PUBLIC_WEB_URL}/pages/${note.entityId}#block=${match.blockId}`
-            : `${env.PUBLIC_WEB_URL}/journal/${note.title}#block=${match.blockId}`;
+            ? `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${note.entityId}#block=${match.blockId}`
+            : `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${note.title}#block=${match.blockId}`;
         return [
           {
             blockId: match.blockId,
@@ -253,7 +253,7 @@ export const referenceSearchProcedures = {
         ...pages.map((page) => ({
           documentId: page.documentId,
           entityId: page.entityId,
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.entityId}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${page.entityId}`,
           kind: "page" as const,
           title: page.title,
           updatedAt: page.updatedAt,
@@ -261,7 +261,7 @@ export const referenceSearchProcedures = {
         ...entries.map((entry) => ({
           documentId: entry.documentId,
           entityId: entry.entityId,
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${entry.date}`,
           kind: "journal" as const,
           title: entry.date,
           updatedAt: entry.updatedAt,

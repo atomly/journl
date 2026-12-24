@@ -1,15 +1,16 @@
 "use client";
 import type { ReferenceClient, ReferenceTarget } from "@acme/references";
 import { QueryObserver, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { useTRPC } from "~/trpc/react";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
+import { withinWorkspace } from "~/workspaces/paths";
 
 /** App-owned queries and navigation; editor packages receive only this interface. */
 export function useReferenceClient(): ReferenceClient {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const router = useWorkspaceRouter();
   return useMemo<ReferenceClient>(
     () => ({
       async loadEmbedContent(target, cursor) {
@@ -47,8 +48,9 @@ export function useReferenceClient(): ReferenceClient {
             try {
               const route = new URL(destination, window.location.origin);
               if (
+                route.origin === window.location.origin &&
                 /^\/(pages\/[0-9a-f-]{36}|journal\/\d{4}-\d{2}-\d{2})\/?$/i.test(
-                  route.pathname,
+                  withinWorkspace(route.pathname),
                 )
               )
                 router.push(`${route.pathname}${route.search}${route.hash}`);

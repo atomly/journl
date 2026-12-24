@@ -129,7 +129,9 @@ test("signing out asks before it drops unsaved edits", async ({
   await dialog.dismiss();
   await click;
 
-  await expect(page).toHaveURL(`/pages/${fixtureId(25)}`);
+  await expect(page).toHaveURL(
+    `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,
+  );
   await expect(editor).toContainText(writing);
   const session = await page.request.get("/api/auth/get-session");
   expect(await session.json()).not.toBeNull();

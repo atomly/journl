@@ -189,14 +189,14 @@ export const referenceBacklinksProcedures = {
       >();
       for (const page of pages) {
         sourceTitle.set(page.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.entityId}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.entityId}`,
           kind: "page",
           title: page.title,
         });
       }
       for (const entry of entries) {
         sourceTitle.set(entry.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.title}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.title}`,
           kind: "journal",
           title: entry.title,
         });
@@ -327,12 +327,12 @@ export const referenceBacklinksProcedures = {
       const sourceMeta = new Map<string, { href: string; title: string }>();
       for (const source of sourcePages)
         sourceMeta.set(source.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/pages/${source.id}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${source.id}`,
           title: source.title,
         });
       for (const source of sourceEntries)
         sourceMeta.set(source.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/journal/${source.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${source.date}`,
           title: source.date,
         });
       const blocksById = new Map(

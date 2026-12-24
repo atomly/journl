@@ -256,8 +256,8 @@ export async function resolveInternal(
   const kind = page ? ("page" as const) : ("journal" as const);
   const entityId = page?.id ?? entry?.id;
   const href = page
-    ? `${env.PUBLIC_WEB_URL}/pages/${page.id}`
-    : `${env.PUBLIC_WEB_URL}/journal/${entry?.date}`;
+    ? `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${page.id}`
+    : `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${entry?.date}`;
   return {
     contentUpdatedAt: document.updated_at,
     documentId: document.id,

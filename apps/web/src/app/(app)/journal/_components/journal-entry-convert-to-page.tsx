@@ -11,10 +11,10 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@acme/ui/tooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileOutput } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { folderDestinationLabels } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
 
 export function JournalEntryConvertToPage({
   date,
@@ -41,7 +41,7 @@ export function JournalEntryConvertToPage({
     enabled: open,
   });
   const labels = folderDestinationLabels(folders.data ?? []);
-  const router = useRouter();
+  const router = useWorkspaceRouter();
   const convert = useMutation(trpc.journal.convertToPage.mutationOptions());
   return (
     <>

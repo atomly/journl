@@ -1,9 +1,8 @@
 "use client";
 import { buttonVariants } from "@acme/ui/button";
 import { cn } from "cn";
-
-import Link from "next/link";
 import { useEffect } from "react";
+import Link from "~/workspaces/link";
 
 export default function FolderDetailsError({
   error,

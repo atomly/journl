@@ -167,13 +167,13 @@ export const referenceGraphProcedures = {
       >();
       for (const page of pages)
         docs.set(page.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
           kind: "page",
           title: truncate(page.title, 160).text,
         });
       for (const entry of entries)
         docs.set(entry.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
           kind: "journal",
           title: entry.date,
         });
@@ -249,13 +249,13 @@ export const referenceGraphProcedures = {
         ]);
         for (const page of adjacentPages)
           docs.set(page.documentId, {
-            href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+            href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
             kind: "page",
             title: truncate(page.title, 160).text,
           });
         for (const entry of adjacentEntries)
           docs.set(entry.documentId, {
-            href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+            href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
             kind: "journal",
             title: entry.date,
           });
@@ -420,7 +420,7 @@ export const referenceGraphProcedures = {
                 .limit(1);
               if (page)
                 nodes.set(`document:${ownedTarget.id}`, {
-                  href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+                  href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
                   key: `document:${ownedTarget.id}`,
                   kind: "page",
                   target: { documentId: ownedTarget.id, kind: "document" },
@@ -428,7 +428,7 @@ export const referenceGraphProcedures = {
                 });
               if (entry)
                 nodes.set(`document:${ownedTarget.id}`, {
-                  href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+                  href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
                   key: `document:${ownedTarget.id}`,
                   kind: "journal",
                   target: { documentId: ownedTarget.id, kind: "document" },

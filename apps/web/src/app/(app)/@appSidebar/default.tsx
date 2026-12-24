@@ -19,8 +19,6 @@ import {
   APP_SIDEBAR_WIDTH_REM_MAX,
   APP_SIDEBAR_WIDTH_REM_MIN,
 } from "~/preferences/app-preferences";
-import { infiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
-import { prefetch, trpc } from "~/trpc/server";
 import { HeaderSearchButton } from "../@header/_components/header-search-modal";
 import { DynamicAppSidebarDevtools } from "./_components/app-sidebar-devtools.dynamic";
 import { AppSidebarNavigation } from "./_components/app-sidebar-main";
@@ -52,14 +50,6 @@ const navigationItems = [
 
 export default async function AppSidebar() {
   const owner = await getUser();
-  prefetch(
-    trpc.tree.getChildrenPaginated.infiniteQueryOptions(
-      infiniteSidebarTreeQueryOptions,
-      {
-        getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
-      },
-    ),
-  );
   return (
     <Sidebar
       collapsible="icon"

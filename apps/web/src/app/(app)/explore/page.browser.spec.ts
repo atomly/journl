@@ -103,6 +103,12 @@ test.describe("owner isolation", () => {
     );
     await page.goto(`/explore/clusters/${browserFixture.cluster}`);
     await expect(
+      page.getByRole("region", { name: "Page not found" }),
+    ).toBeVisible();
+    await page.goto(
+      `/w/${browserFixture.otherOwner}/explore/clusters/${browserFixture.cluster}`,
+    );
+    await expect(
       page
         .getByRole("alert")
         .getByText("Could not load this exploration.", { exact: true }),

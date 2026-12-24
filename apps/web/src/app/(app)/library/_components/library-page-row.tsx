@@ -20,8 +20,6 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
@@ -31,6 +29,8 @@ import {
 } from "react";
 import type { LibraryPage } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspacePathname } from "~/workspaces/navigation";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
 
 export type FolderTone = "mint" | "peach" | "neutral";
@@ -56,7 +56,7 @@ export function LibraryPageRow({
 }: LibraryPageRowProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(page.title);

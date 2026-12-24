@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   SidebarMenu,
@@ -9,6 +7,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "~/components/ui/sidebar";
+import Link from "~/workspaces/link";
+import { useWorkspacePathname } from "~/workspaces/navigation";
 
 type AppSidebarNavigationLink = {
   title: string;
@@ -32,7 +32,7 @@ type AppSidebarNavigationProps = {
 };
 
 export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
 
   const isActive = (url: string) =>

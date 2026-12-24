@@ -20,7 +20,6 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useAppEventEmitter } from "~/components/events/app-event-context";
 import { PageCreatedEvent } from "~/events/page-created-event";
@@ -35,6 +34,7 @@ import {
 } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
+import { useWorkspaceId, useWorkspaceRouter } from "~/workspaces/navigation";
 import { useNavigationSidebar } from "./app-sidebar-provider";
 import { DeleteFolderDialog } from "./delete-folder-button";
 
@@ -61,7 +61,8 @@ export function AppSidebarTreeActions({
   triggerMode = "menu",
   triggerVariant = "sidebar",
 }: AppSidebarTreeActionsProps) {
-  const router = useRouter();
+  const router = useWorkspaceRouter();
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
@@ -118,7 +119,7 @@ export function AppSidebarTreeActions({
             parent_node_id: parentId,
             updated_at: now,
             user_id: "",
-            workspace_id: "",
+            workspace_id: workspaceId,
           },
           kind: "folder",
           node_id: optimisticNodeId,
@@ -218,7 +219,7 @@ export function AppSidebarTreeActions({
             title: variables.title,
             updated_at: now,
             user_id: "",
-            workspace_id: "",
+            workspace_id: workspaceId,
           },
           parent_node_id: parentId,
           pending: true,

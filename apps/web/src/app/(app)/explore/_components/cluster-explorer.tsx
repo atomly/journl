@@ -17,8 +17,6 @@ import { Skeleton } from "@acme/ui/skeleton";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pencil, X } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   type ExploreEdge,
@@ -27,6 +25,8 @@ import {
 } from "~/references/explore-graph";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
 import { ExploreCanvas } from "../../graph/_components/explore-canvas";
 import type { ExploreCamera } from "../../graph/_components/explore-flow";
 import {
@@ -50,7 +50,7 @@ type SuccessorViewState = {
 
 export function ClusterExplorer({ clusterId }: { clusterId: string }) {
   const trpc = useTRPC();
-  const router = useRouter();
+  const router = useWorkspaceRouter();
   const cache = useQueryClient();
   const mobile = useIsMobile();
   const [view, setView] = useExploreState<ClusterViewState>(

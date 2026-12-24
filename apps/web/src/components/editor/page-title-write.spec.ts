@@ -11,13 +11,14 @@ test("Back navigation uses the acknowledged title until a newer page arrives", a
     first,
     async () => second,
     async () => first,
-    (current) => writes.trackTitle("page", current),
+    (current) => writes.trackTitle("/w/home/pages/page", current),
   );
   title.update("Second", 60_000);
   await title.flush();
-  expect(writes.titleFor("page", first)).toEqual(second);
+  expect(writes.titleFor("/w/home/pages/page", first)).toEqual(second);
+  expect(writes.titleFor("/w/other/pages/page", first)).toEqual(first);
   const newer = { title: "Third", updated_at: "v3" };
-  expect(writes.titleFor("page", newer)).toEqual(newer);
+  expect(writes.titleFor("/w/home/pages/page", newer)).toEqual(newer);
   expect(writes.getSnapshot().some((entry) => entry.busy)).toBe(false);
 });
 

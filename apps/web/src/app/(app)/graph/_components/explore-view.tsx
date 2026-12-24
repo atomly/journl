@@ -19,8 +19,6 @@ import { Skeleton } from "@acme/ui/skeleton";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Compass, X } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ExploreEdge,
@@ -35,6 +33,8 @@ import {
   sortExploreNotes,
 } from "~/references/explore-note-list";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
 import { useExploreState } from "../../explore/_components/explore-state";
 import { ExploreCanvas } from "./explore-canvas";
 import type { ExploreCamera } from "./explore-flow";
@@ -62,7 +62,7 @@ export function ExploreView({
   onExplore(node: ExploreNode): void;
 }) {
   const trpc = useTRPC();
-  const router = useRouter();
+  const router = useWorkspaceRouter();
   const mobile = useIsMobile();
   const focusKey = documentId ? `document:${documentId}` : undefined;
   const [stored, setStored] = useExploreState<Snapshot>(

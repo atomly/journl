@@ -5,25 +5,14 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@acme/ui/select";
-import { cn } from "@acme/ui/utils";
-import { ChevronDown, Layers } from "lucide-react";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useContext,
-  useSyncExternalStore,
-} from "react";
+import { Brain, ChevronDown, Layers } from "lucide-react";
+import { useContext, useSyncExternalStore } from "react";
+import { type ChatModel, zChatModel } from "~/ai/chat-models";
 import type { JournlReasoning } from "~/ai/mastra/agents/journl-agent-reasoning";
 import { useChatActions } from "~/components/chat/chat-presentation";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
@@ -32,82 +21,71 @@ import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { ChatSurfaceContext } from "./chat-surface";
 
+const MODEL_LABELS = {
+  "openai/gpt-5-mini": "GPT-5 Mini",
+  "openai/gpt-6-luna": "GPT-6 Luna",
+} satisfies Record<ChatModel, string>;
+
 const REASONING_MODES = ["instant", "thinking"] satisfies JournlReasoning[];
 
 const REASONING_MODE_LABELS = {
   instant: "Instant",
   thinking: "Thinking",
-} as const;
+} satisfies Record<JournlReasoning, string>;
 
-type ComposerReasoningProps = {
-  children: ReactNode;
-};
-
-export function ComposerReasoning({ children }: ComposerReasoningProps) {
-  const { getReasoning, setReasoning, subscribe } = useJournlAgent();
+/** Choose the model that answers and writes, and whether it thinks first. */
+export function ComposerModel() {
+  const { getModel, getReasoning, setModel, setReasoning, subscribe } =
+    useJournlAgent();
+  const model = useSyncExternalStore(subscribe, getModel, getModel);
   const reasoning = useSyncExternalStore(subscribe, getReasoning, getReasoning);
   const { exceeded } = useChatActions();
-  function handleReasoningModeChange(value: JournlReasoning) {
-    setReasoning(value);
-  }
-
-  return (
-    <Select
-      items={REASONING_MODE_LABELS}
-      disabled={Boolean(exceeded)}
-      value={reasoning}
-      onValueChange={(value) => {
-        if (value) handleReasoningModeChange(value);
-      }}
-    >
-      {children}
-    </Select>
-  );
-}
-
-type ComposerReasoningTriggerProps = Omit<
-  ComponentProps<typeof SelectTrigger>,
-  "children"
->;
-
-export function ComposerReasoningTrigger({
-  className,
-  size = "sm",
-  "aria-label": ariaLabel = "Reasoning mode",
-  ...props
-}: ComposerReasoningTriggerProps) {
-  return (
-    <SelectTrigger
-      size={size}
-      aria-label={ariaLabel}
-      className={cn(
-        "journl-chat-chip shadow-none focus-visible:ring-0",
-        className,
-      )}
-      {...props}
-    >
-      <SelectValue />
-    </SelectTrigger>
-  );
-}
-
-type ComposerReasoningContentProps = Omit<
-  ComponentProps<typeof SelectContent>,
-  "children"
->;
-
-export function ComposerReasoningContent(props: ComposerReasoningContentProps) {
   const container = useContext(ChatSurfaceContext);
+  const label = MODEL_LABELS[model];
+  const thinking = reasoning === "thinking";
   return (
-    <SelectContent container={container ?? undefined} {...props}>
-      <SelectGroup>
-        {REASONING_MODES.map((reasoning) => (
-          <SelectItem key={reasoning} value={reasoning}>
-            {REASONING_MODE_LABELS[reasoning]}
-          </SelectItem>
-        ))}
-      </SelectGroup>
-    </SelectContent>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={Boolean(exceeded)}
+        aria-label={`Model: ${label}${thinking ? ", thinking" : ""}`}
+        className="journl-chat-chip shrink-0"
+      >
+        {thinking && <Brain aria-hidden />}
+        <span className="whitespace-nowrap">{label}</span>
+        <ChevronDown aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        container={container ?? undefined}
+        className="w-62 rounded-xl"
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Model</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={model} onValueChange={setModel}>
+            {zChatModel.options.map((option) => (
+              <DropdownMenuRadioItem key={option} value={option} closeOnClick>
+                {MODEL_LABELS[option]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Answer</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={reasoning}
+            onValueChange={setReasoning}
+          >
+            {REASONING_MODES.map((mode) => (
+              <DropdownMenuRadioItem key={mode} value={mode} closeOnClick>
+                {REASONING_MODE_LABELS[mode]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

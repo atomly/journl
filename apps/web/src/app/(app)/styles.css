@@ -1934,12 +1934,7 @@ div.journl-workspace-list > button {
   .journl-agent-sheet {
     padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
-  .journl-chat-input
-    :is(
-      [aria-label="Send message"],
-      [aria-label="Cancel"],
-      [aria-label="Reasoning mode"]
-    ) {
+  .journl-chat-input :is([aria-label="Send message"], [aria-label="Cancel"]) {
     min-width: 44px;
     min-height: 44px;
   }

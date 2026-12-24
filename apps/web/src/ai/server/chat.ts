@@ -119,13 +119,17 @@ export async function streamJournlChat({
     user: { name: user.name },
   } satisfies JournlAgentContext);
   if (workspace) agentContext.set("workspace", workspace);
+  agentContext.set("chatModel", request.model);
   agentContext.set("researchUserId", user.id);
   agentContext.set("researchCache", new Map());
   const stream = await handleChatStream({
     agentId: journlAgent.id,
     mastra,
+    // Searches don't use the chosen model, so changing it would not help.
     onError: () =>
-      "The assistant could not complete this request. Please retry.",
+      intent === "search"
+        ? "The assistant could not complete this request. Please retry."
+        : "This model couldn’t answer. Try again, or choose another model.",
     params: {
       abortSignal: signal,
       maxSteps: JOURNL_AGENT_MAX_STEPS,
@@ -148,7 +152,7 @@ export async function streamJournlChat({
           const { modelId, provider } =
             step.model?.provider && step.model.modelId
               ? { modelId: step.model.modelId, provider: step.model.provider }
-              : await journlAgent.getModel();
+              : await journlAgent.getModel({ requestContext: agentContext });
 
           const metrics: Array<{ quantity: number; unit: UsageUnit }> = [
             {

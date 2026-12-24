@@ -31,7 +31,7 @@ export const journlMemory = new Memory({
     lastMessages: JOURNL_MEMORY_LAST_MESSAGES,
     observationalMemory: {
       enabled: false,
-      model: models.chat,
+      model: models.lookup,
       observation: {
         // when to run the Observer
         messageTokens: JOURNL_OBSERVATIONAL_TOKENS,

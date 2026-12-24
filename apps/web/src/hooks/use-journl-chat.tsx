@@ -60,6 +60,7 @@ export function JournlChatProvider({
     getEditors,
     getEditTarget,
     getView,
+    getModel,
     getReasoning,
     prepareEdits,
     beginEditRequest,
@@ -188,6 +189,7 @@ export function JournlChatProvider({
               // Mastra owns canonical history. Send only new input or the
               // current assistant tool continuation, never restored history.
               messages: messages.slice(-1),
+              model: getModel(),
               threadId: thread.current,
               trigger,
               workspace: selection,

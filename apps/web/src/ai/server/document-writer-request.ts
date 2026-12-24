@@ -1,5 +1,6 @@
 import { documentRows, zDocumentBlock } from "@acme/document";
 import { z } from "zod";
+import { zChatModel } from "../chat-models";
 import { zJournlEditorId } from "../mastra/agents/journl-agent-context";
 import { zOpenAIReasoningEffort } from "../mastra/agents/journl-agent-reasoning";
 import { zWorkspaceSelection } from "../workspace-scope";
@@ -26,6 +27,7 @@ const requestSchema = z
       )
       .optional(),
     instruction: z.string().trim().min(1).max(20_000),
+    model: zChatModel.optional(),
     reasoningEffort: zOpenAIReasoningEffort.optional(),
     /**
      * Present when the server should write to the saved document itself, instead

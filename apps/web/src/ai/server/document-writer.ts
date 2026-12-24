@@ -10,6 +10,7 @@ import {
 } from "@acme/document";
 import { Agent } from "@mastra/core/agent";
 import { StreamErrorRetryProcessor } from "@mastra/core/processors";
+import { RequestContext } from "@mastra/core/request-context";
 import { TRPCError } from "@trpc/server";
 import {
   APICallError,
@@ -19,6 +20,7 @@ import {
 } from "ai";
 import type { User } from "better-auth";
 import { z } from "zod/v4";
+import type { ChatModel } from "~/ai/chat-models";
 import { getChatRootThreadId } from "~/ai/chat-thread";
 import { zDocumentWriterOperation } from "~/ai/document-writer-operation";
 import { models } from "~/ai/models";
@@ -119,7 +121,8 @@ Do not add assistant signatures, acknowledgements, or commentary.
 These operations are a proposal. Do not claim that changes were applied or saved.`,
   maxRetries: 0,
   memory: async () => (await import("~/ai/mastra/memory/memory")).journlMemory,
-  model: models.writer,
+  model: ({ requestContext }) =>
+    models.chat(requestContext.get<"chatModel", ChatModel>("chatModel")),
   name: "Document writer",
   tools: {},
 });
@@ -149,6 +152,8 @@ export async function streamDocumentWriter({
   let validationFeedback: string | undefined;
   let finishReason: string | undefined;
   const startedAt = performance.now();
+  const requestContext = new RequestContext();
+  requestContext.set("chatModel", request.model);
   let firstOutputAt: number | undefined;
   let firstPreviewAt: number | undefined;
   let generationFinishedAt: number | undefined;
@@ -327,6 +332,7 @@ Regenerate the complete operation batch against the original supplied document. 
                 strictJsonSchema: true,
               },
             },
+            requestContext,
             structuredOutput: {
               errorStrategy: "strict",
               // Constrain the provider grammar, then validate domain rules.
@@ -588,7 +594,9 @@ Regenerate the complete operation batch against the original supplied document. 
           });
           try {
             const totalUsage = await result.totalUsage;
-            const { modelId, provider } = await documentWriter.getModel();
+            const { modelId, provider } = await documentWriter.getModel({
+              requestContext,
+            });
             await startModelUsage({
               metrics: [
                 {

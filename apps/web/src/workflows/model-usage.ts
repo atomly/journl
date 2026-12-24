@@ -1,7 +1,11 @@
 import { and, desc, eq, like, lte, or, sql } from "@acme/db";
 import { db } from "@acme/db/client";
 import { ModelPricing, UsageAggregate } from "@acme/db/schema";
-import { ensureUsagePeriodAtDate, zUsageUnit } from "@acme/db/usage";
+import {
+  ensureUsagePeriodAtDate,
+  USAGE_UNITS,
+  zUsageUnit,
+} from "@acme/db/usage";
 import { inArray } from "drizzle-orm";
 import { FatalError } from "workflow";
 import { start } from "workflow/api";
@@ -116,6 +120,8 @@ async function determineUsageCost(input: {
 
   const quantitiesByUnit = new Map<string, number>();
   for (const metric of input.metrics) {
+    // Output tokens already include the reasoning tokens, at the same price.
+    if (metric.unit === USAGE_UNITS.REASONING_TOKENS) continue;
     quantitiesByUnit.set(
       metric.unit,
       (quantitiesByUnit.get(metric.unit) ?? 0) + metric.quantity,

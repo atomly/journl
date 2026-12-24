@@ -26,6 +26,7 @@ vi.mock("~/hooks/use-journl-agent", () => ({
     getEditors: () =>
       fixture.active ? new Map([["page:one", fixture.entry]]) : new Map(),
     getEditTarget: () => fixture.entry,
+    getModel: () => "openai/gpt-6-luna",
     getReasoning: () => "instant",
   }),
 }));
@@ -89,6 +90,7 @@ test("the real SDK queue completes one writing run and rejects repeated calls", 
     expect(fixture.run).toHaveBeenCalledExactlyOnceWith({
       conversation: [],
       instruction: "Rewrite this paragraph",
+      model: "openai/gpt-6-luna",
       reasoningEffort: "low",
     });
     expect(chat.lastMessage?.parts).toContainEqual(

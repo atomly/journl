@@ -53,13 +53,16 @@ test("AI Elements render messages, reasoning, tools, markdown and sources in des
   context,
 }, info) => {
   const errors = await observePageErrors(page);
-  await page.route("**/api/ai/journl-agent", async (route) =>
-    route.fulfill({
+  const requested: [model: string, reasoning: string][] = [];
+  await page.route("**/api/ai/journl-agent", async (route) => {
+    const { context, model } = route.request().postDataJSON();
+    requested.push([model, context.reasoning]);
+    await route.fulfill({
       body: await responseBody(),
       contentType: "text/event-stream",
       headers: { "x-vercel-ai-ui-message-stream": "v1" },
-    }),
-  );
+    });
+  });
   if (info.project.name === "desktop-chromium")
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/journal/1987-03-06");
@@ -127,13 +130,31 @@ test("AI Elements render messages, reasoning, tools, markdown and sources in des
       "## Useful answer",
     );
   }
-  await panel
-    .getByRole("combobox", { exact: true, name: "Reasoning mode" })
+  const model = panel.getByRole("button", { name: /^Model: / });
+  await expect(model).toHaveAccessibleName("Model: GPT-5 Mini");
+  await model.click();
+  await page
+    .getByRole("menuitemradio", { exact: true, name: "GPT-6 Luna" })
     .click();
-  await page.getByRole("option", { exact: true, name: "Thinking" }).click();
+  await expect(model).toHaveAccessibleName("Model: GPT-6 Luna");
+  await model.click();
+  await page
+    .getByRole("menuitemradio", { exact: true, name: "Thinking" })
+    .click();
+  await expect(model).toHaveAccessibleName("Model: GPT-6 Luna, thinking");
+  await composer.fill("Ask the other model");
+  await panel
+    .getByRole("button", { exact: true, name: "Send message" })
+    .click();
+  await expect
+    .poll(() => requested)
+    .toEqual([
+      ["openai/gpt-5-mini", "instant"],
+      ["openai/gpt-6-luna", "thinking"],
+    ]);
   await expect(
-    panel.getByRole("combobox", { exact: true, name: "Reasoning mode" }),
-  ).toContainText("Thinking");
+    panel.getByRole("button", { exact: true, name: "Send message" }),
+  ).toBeVisible();
   await response
     .getByRole("link", { exact: true, name: "Open journal" })
     .click();

@@ -48,6 +48,7 @@ test.each([
   { ...input, tools: { execute: "untrusted" } },
   { ...input, userId: "another-owner" },
   { ...input, reasoningEffort: "unbounded" },
+  { ...input, model: "openai/gpt-6-astra" },
   { ...input, scope: "invalid" },
   { ...input, scope: undefined },
   { ...input, blocks: [], scope: "inline" },

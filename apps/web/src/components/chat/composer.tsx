@@ -11,10 +11,8 @@ import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { useId } from "react";
 import { useChatActions, useComposerDraft } from "./chat-presentation";
 import {
+  ComposerModel,
   ComposerReadOnlyNote,
-  ComposerReasoning,
-  ComposerReasoningContent,
-  ComposerReasoningTrigger,
   ComposerSources,
 } from "./composer-context";
 
@@ -94,10 +92,7 @@ export function ChatComposer() {
             />
             <InputGroupAddon align="block-end" className="min-w-0 gap-0.5">
               <ComposerSources disabled={busy || unavailable} />
-              <ComposerReasoning>
-                <ComposerReasoningTrigger />
-                <ComposerReasoningContent />
-              </ComposerReasoning>
+              <ComposerModel />
               {busy ? (
                 <InputGroupButton
                   className="ml-auto"

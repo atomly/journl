@@ -53,6 +53,8 @@ beforeEach(async () => {
     .insert(ModelPricing)
     .values([
       price("openai.responses", "gpt-5-mini", USAGE_UNITS.INPUT_TOKENS),
+      price("openai.responses", "gpt-5-mini", USAGE_UNITS.OUTPUT_TOKENS),
+      price("openai.responses", "gpt-5-mini", USAGE_UNITS.REASONING_TOKENS),
       price("openai.embedding", "text-embedding-3-small", USAGE_UNITS.TOKENS),
       price("anthropic", "claude-haiku-4.5", USAGE_UNITS.INPUT_TOKENS),
       price("openaix.responses", "gpt-other", USAGE_UNITS.INPUT_TOKENS),
@@ -88,3 +90,17 @@ test.each([
     expect(Number(total?.total_cost ?? 0)).toBeCloseTo(cost);
   },
 );
+
+test("reasoning is charged once, as part of the output", async () => {
+  const result = await runModelUsage({
+    metrics: [
+      { quantity: 1000, unit: USAGE_UNITS.INPUT_TOKENS },
+      { quantity: 2000, unit: USAGE_UNITS.OUTPUT_TOKENS },
+      { quantity: 1500, unit: USAGE_UNITS.REASONING_TOKENS },
+    ],
+    modelId: "openai/gpt-5-mini",
+    modelProvider: "gateway",
+    userId: OWNER,
+  });
+  expect(result.costAdded).toBeCloseTo(3);
+});

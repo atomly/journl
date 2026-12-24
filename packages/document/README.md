@@ -4,13 +4,13 @@
 row/edge reconstruction, headless operations, and lossy Markdown/HTML exports.
 The [document definition](src/definition.ts) composes built-in blocks and
 Journl references. Import it from `@acme/document/definition` for browser
-editing, shared sessions and server replay. Headless edits and exports use
+editing, shared documents and server merges. Headless edits and exports use
 the same validators through framework-free BetterEditor modules. Reading
 rows never starts a browser editor or opens a database connection. The app
 reads block rows and sibling edges to initialize a shared document. After
 that, the [document writer](../../apps/web/src/documents/document-adapter.ts)
 updates the rows and shared state in one transaction. See
-[ADR 0014](../../docs/decisions/0014-document-sessions.md).
+[ADR 0018](../../docs/decisions/0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it).
 
 Tables use `tableCell` objects for every cell, including unformatted text.
 For the storage and recovery requirements, see [ADR 0019](../../docs/decisions/0019-structured-table-cells.md).

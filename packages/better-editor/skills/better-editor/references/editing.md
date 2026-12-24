@@ -1,7 +1,7 @@
 # Mount an editor
 
 Use a standalone editor when the host owns the save queue. For shared editing,
-use the document from the [collaboration session](collaboration.md).
+use a [shared document](collaboration.md), which saves itself.
 The examples use the [handbook definition](definitions.md).
 
 ## Mount a standalone editor
@@ -113,9 +113,9 @@ to them and warns during development. Finish pending writes before changing
 the key. A new key resets selection and local undo history.
 Change `editable` to update permissions without remounting.
 
-For [shared editing](transport.md#attach-a-react-view), pass the session's
-document to `useCollaborativeEditor`. Replacing the document replaces the
-view automatically. The session owns recovery and retries.
+For [shared editing](transport.md#attach-a-react-view), pass the document from
+`useCollaborativeDocument` to `useCollaborativeEditor`. Replacing the document
+replaces the view automatically. The document retries and recovers by itself.
 
 | `error.kind` | What to do |
 | --- | --- |

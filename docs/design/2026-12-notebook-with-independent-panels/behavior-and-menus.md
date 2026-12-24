@@ -57,13 +57,12 @@ Local undo/redo and input/clipboard behavior remain the editor engine's responsi
 ## Saving and AI review
 
 Pages and Journal use [document sessions](../../decisions/0014-document-sessions.md).
-The header shows save status. Pending edits can survive navigation within the
-app and resume on reconnect. Reloading the tab can lose unsaved edits.
+The header shows save status. Pending edits stay on the device, survive a reload
+and are sent once the connection is back.
 
 Titles save independently of the body. Both [merge overlapping edits](../../decisions/0015-merge-overlapping-edits.md)
-automatically when possible. If a document change needs a starting revision
-that is no longer available, pause editing and keep the unsaved text available
-to copy before discarding it.
+automatically, however late they arrive. If the server refuses an edit for good,
+pause editing and keep the unsaved text available to copy before discarding it.
 
 AI compatibility illustrations cover loading, proposal review, apply, reject, cancellation, retry/error, stale selection and missing target. Unaccepted proposals stay outside accepted saves, derived search and embedding content. Apply commits once and has one undo group. Reject/cancel preserves the original without silently replacing newer writing. The images do not establish backend/adapter acceptance for A01–A05 or make a live model call.
 

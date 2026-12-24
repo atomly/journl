@@ -1,154 +1,114 @@
 # Connect two clients to one document
 
-This example runs in one browser tab. Each client has its own session.
-A small service stores the shared state in memory. Use it to test the
-save and notification paths before you connect a database.
+This example runs in one browser tab. Two clients edit the same document, and
+a small service keeps it in memory. Use it to test saving and live updates
+before you connect a database.
 
 1. Save the [handbook definition](definitions.md) as `definition.ts`.
-2. Save [the session adapter](collaboration.md#open-one-browser-session-per-document) as `connect.ts`.
+2. Save [the client](collaboration.md#open-a-saved-copy-and-edit-it) as `connect.ts`.
 3. Save [the document server](collaboration.md#save-documents-on-a-server) as `server.ts`.
 4. Put the following files in the same directory.
 
 ## Create a document once
 
-Save this file as `memory.ts`. The service starts at revision zero.
-Each transaction waits for the previous one. A repeated write ID is saved
-once. A revision event tells the clients to read again.
+Save this file as `memory.ts`. The document starts at revision zero.
+Each transaction waits for the one before it. After each save, the service
+tells every client what changed.
 
 ```ts
 import type {
   DocumentAdapter,
   StoredDocument,
 } from "@acme/better-editor/collaboration/document-server";
-import {
-  decodeBytes,
-  encodeBytes,
+import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
+import type {
+  DocumentListener,
+  DocumentTransport,
 } from "@acme/better-editor/collaboration/document-transport";
-import type { SessionEvents } from "@acme/better-editor/collaboration/session";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
-import type { Transport } from "./connect";
 import { definition } from "./definition";
 import { createServer } from "./server";
 
-const documentId = "handbook";
-/** A state vector that has nothing. This session reads the rest itself. */
-const nothing = encodeBytes(new Uint8Array([0]));
-
-export function memory(): Transport {
-  const seed = createCollaborativeDocument({
-    definition,
+export function memory() {
+  const snapshot = createDocumentSnapshot({
     blocks: [{ id: "intro", type: "paragraph", content: "Start" }],
+    definition,
+    documentId: "handbook",
   });
-  let stored: StoredDocument = {
-    documentId,
-    revision: 0,
-    state: encodeBytes(seed.snapshot()),
-    structureRevision: 0,
-  };
-  seed.destroy();
-
-  const history = new Map([[0, stored.state]]);
-  const listeners = new Set<SessionEvents>();
+  let stored: StoredDocument = { ...snapshot, structureRevision: 0 };
+  let last: Promise<unknown> = Promise.resolve();
+  const listeners = new Set<DocumentListener>();
   const writes = new Set<string>();
-  let last = Promise.resolve();
 
   const adapter: DocumentAdapter<typeof definition> = {
     load: async () => stored,
-    transaction(_documentId, run) {
+    transaction(documentId, run) {
       const result = last.then(() =>
         run({
-          load: async () => stored,
           hasWrite: async (writeId) => writes.has(writeId),
+          load: async () => stored,
           async save(change, writeId) {
             stored = change.stored;
             writes.add(writeId);
-            history.set(stored.revision, stored.state);
+            const { revision } = stored;
+            const { update } = change;
+            for (const listener of listeners)
+              listener.update({ documentId, revision, update });
           },
         }),
       );
-      last = result.then(() => {}, () => {});
+      last = result.catch(() => {});
       return result;
     },
   };
   const server = createServer(adapter);
 
-  return {
-    async commit({ id, base, update, resumes }) {
-      const write = {
-        id,
-        base,
-        documentId,
-        stateVector: nothing,
-        update: encodeBytes(update),
-        resumes: resumes && encodeBytes(resumes),
-      };
-      let receipt = await server.commit(write);
-      if (!receipt.saved)
-        receipt = await server.commit({ ...write, baseState: history.get(base) });
-      if (!receipt.saved) throw new Error("Unknown revision");
-      const { revision, update: missing } = receipt.latest;
-      for (const client of listeners) client.revision({ revision });
-      return { revision, appliedAsSent: missing === undefined };
+  const transport: DocumentTransport = {
+    commit: (write) => server.commit(write),
+    read: (documentId, stateVector) => server.read(documentId, stateVector),
+    subscribe(documentId, listener) {
+      listeners.add(listener);
+      listener.connected(true);
+      listener.update({ documentId, revision: stored.revision });
+      return () => listeners.delete(listener);
     },
-    async catchUp() {
-      return {
-        revision: stored.revision,
-        guardedRevision: stored.structureRevision,
-        update: decodeBytes(stored.state),
-      };
-    },
-    subscribe(events) {
-      listeners.add(events);
-      events.connection(true);
-      return () => listeners.delete(events);
-    },
-    classifyError: () => "blocked",
   };
+  return { snapshot, transport };
 }
 ```
 
-The session does not keep the version that an edit was made on, so this service
-keeps old versions in `history` for `baseState`. This adapter also cannot undo a
-save. In a database, the transaction does that.
-
-The service returns the full snapshot on each read. For large documents, call
-`server.read` with the state vector from the request, if there is one.
+This adapter cannot undo a save, and it announces a change right away. With a
+database, the transaction undoes it, and you announce after the commit.
 
 ## Send an edit and read it on the second client
 
-Save this file as `demo.ts`. Call `await demo()` in a visible browser tab.
-The first flush waits for the initial read. The second flush waits for
-the writer's receipt and the reader's synchronization.
+Save this file as `demo.ts`. Call `await demo()` in a browser tab.
 
 ```ts
 import { connect } from "./connect";
 import { memory } from "./memory";
 
 export async function demo() {
-  const service = memory();
-  const open = () => connect(service, () => {}, () => {});
-  const writer = open();
-  const reader = open();
+  const { snapshot, transport } = memory();
+  const writer = connect(snapshot, transport);
+  const reader = connect(snapshot, transport);
+  const stop = [writer.sync(), reader.sync()];
   try {
-    const initial = await Promise.all([writer.flush(), reader.flush()]);
-    if (initial.some((revision) => revision !== 0)) throw new Error("Open failed");
-    writer.document.edit([{
+    writer.edit([{
       type: "update",
       id: "intro",
       data: { type: "paragraph", content: "Edited" },
     }]);
-    if (await writer.flush() !== 1) throw new Error("Save failed");
-    if (await reader.flush() !== 1) throw new Error("Read failed");
-    return reader.document.blocks();
+    await writer.flush();
+    return reader.blocks();
   } finally {
-    writer.close();
-    reader.close();
+    for (const it of stop) it();
   }
 }
 ```
 
-The editor accepts plain text as input. After the round trip, the paragraph
-contains a sequence of text nodes. In this example the text has no marks.
+The clients pass no `storage`, so each one has its own edits, as two browsers
+would. The editor accepts plain text as input. After the round trip, the
+paragraph contains a sequence of text nodes. In this example the text has no marks.
 
 ```json
 [{
@@ -158,50 +118,59 @@ contains a sequence of text nodes. In this example the text has no marks.
 }]
 ```
 
-The demo discards
-its test data on failure. For user data, keep a failed session open.
-
 ## Attach a React view
 
-For an interactive app, keep the session in a service that outlives the
-views. Send `onStatus` and `onBusy` to the app's state store. Pass the current
-values to the view. Mount the view after the initial read.
-The hook takes `UseCollaborativeEditorOptions<D>`. The document supplies its
-own definition and history. A new document instance replaces the editor view.
-Keep the previous session alive until its pending writes finish.
+`useCollaborativeDocument` follows the document while the component is mounted.
+`useCollaborativeEditor` shows it. The document can be edited at once, so
+there is no loading state.
 
 ```tsx
-import type { SessionStatus } from "@acme/better-editor/collaboration/session";
+import type {
+  DocumentSnapshot,
+  DocumentTransport,
+} from "@acme/better-editor/collaboration/document-transport";
+import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
+import { useCollaborativeDocument } from "@acme/better-editor/ui/use-collaborative-document";
 import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
-import type { connect } from "./connect";
+import { useSaveState } from "@acme/better-editor/ui/use-save-state";
+import { definition } from "./definition";
 
 type Props = {
-  session: ReturnType<typeof connect>;
-  status: SessionStatus;
-  busy: boolean;
+  snapshot: DocumentSnapshot;
+  transport: DocumentTransport;
+  storage: EditStorage;
   canWrite: boolean;
 };
 
-export function SharedEditor({ session, status, busy, canWrite }: Props) {
-  const { editor, host, error } = useCollaborativeEditor({
-    document: session.document,
-    editable: canWrite && (status === "ready" || status === "local"),
+export function SharedEditor({ snapshot, transport, storage, canWrite }: Props) {
+  const document = useCollaborativeDocument({
+    definition,
+    snapshot,
+    storage,
+    transport,
   });
+  const { editor, host, error } = useCollaborativeEditor({
+    document,
+    editable: canWrite,
+  });
+  const { unsaved } = useSaveState(storage);
   return (
     <EditorRoot editor={editor}>
-      <p role="status">{status}{busy && " · Unsaved edits"}</p>
-      {error && <p role="alert">Editing stopped. Keep this document open.</p>}
+      <p role="status">{unsaved ? "Saving" : "Saved"}</p>
+      {error && <p role="alert">This document cannot be shown.</p>}
       <EditorContent ref={host} aria-label="Shared draft" />
     </EditorRoot>
   );
 }
 ```
 
-Use a separate React key for each session. Two views of the same document
-in one app can use the same session. To test two independent writers, give
-each view its own session against the same service.
+- Keep `transport` and `storage` the same between renders.
+- A snapshot with another `documentId` switches to that document. The edits
+  of the previous one are still sent.
+- A newer snapshot of the same document is taken over. An older one is ignored.
+- Two views of one document share their edits if they use the same `storage`.
 
 ## Replace the service
 
@@ -209,11 +178,11 @@ each view its own session against the same service.
 | --- | --- |
 | One closure per document | Bind each request and subscription to an authorized user and document. |
 | Promise queue | Lock the document in a storage transaction, across all server processes. |
-| History and write IDs | Store both in the same transaction as the document. |
-| Listener set | Publish after commit. Forward connection changes and unsubscribe on teardown. |
-| Typed arrays | Use binary messages or encode the byte arrays for JSON. Decode them before merging. |
-| Every failure stops retries | [Classify errors](collaboration.md#save-edits) so temporary failures can recover. |
+| Document and write IDs | Store both in the same transaction. |
+| Listener set | Publish after commit. [Forward connection changes](collaboration.md#follow-other-writers) and unsubscribe on teardown. |
+| Direct calls | Send the same objects as JSON. Validate them on the server. |
+| Errors pass through | [Throw a `DocumentError`](collaboration.md#say-which-failures-are-final) if trying again cannot help. |
 
-Test a lost response after storage succeeds. Retry with the same ID.
-Check that the revision advances only once. Then disconnect a reader,
-edit on the writer and reconnect the reader. Compare both block trees.
+Test a lost response after storage succeeds. The client sends the same ID
+again, and the revision advances only once. Then disconnect a reader, edit on
+the writer and reconnect the reader. Compare both block trees.

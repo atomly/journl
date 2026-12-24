@@ -111,7 +111,7 @@ overwrite content that a newer version of the app understands.
 ## Mount the editor and save one version at a time
 
 Use `useEditor` for a local draft or read-only preview. Its options type is
-`UseEditorOptions<typeof note>`. If you have a collaboration session, use
+`UseEditorOptions<typeof note>`. If several people can edit it, use
 [the shared view](transport.md#attach-a-react-view) instead.
 
 Save this component as `note-editor.tsx`. The host supplies a save function
@@ -235,7 +235,7 @@ this array. PUT accepts the same shape.
 
 This example keeps pending edits in component state. A reload loses them.
 For navigation guards, expose the pending and saving flags to the router.
-If another tab can write, use conditional writes or shared sessions.
+If another tab can write, use conditional writes or [a shared document](collaboration.md).
 
 The React key resets the component and its save state for a different ID.
 A new `initialBlocks` value alone does not replace an open note.

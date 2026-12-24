@@ -1,4 +1,4 @@
-# 0015 · Merge overlapping edits in the session and on the server
+# 0015 · Merge overlapping edits in the browser and on the server
 
 Accepted · 2026-12-18 · Retrospective
 
@@ -57,7 +57,7 @@ The second tab may already be typing more before it sees that result. Its
 next update can include previously acknowledged changes. The `resumes`
 field identifies that repeated portion. Merging on receipt of a newer saved
 state advances the local base even if typing never pauses. Without that step
-the same original base ages out of the server’s retained history.
+each write would repeat more of the text that is already saved.
 
 ### Titles use a separate retry
 
@@ -93,5 +93,5 @@ still changes what the writer edits next.
 - [Title tests](../../apps/web/src/components/editor/page-title-write.spec.ts) cover retries independently of the editor.
 - [#556](https://github.com/atomly/journl/pull/556) added text, table and block merges.
 - [#557](https://github.com/atomly/journl/pull/557) applied the rules to complete writes.
-- [#558](https://github.com/atomly/journl/pull/558) adopted the merge in Journl and the browser session.
-- See [mergeWrite](../../packages/better-editor/src/collaboration/merge-write.ts), the [session tests](../../packages/better-editor/src/collaboration/session.spec.ts) and [title handling](../../apps/web/src/components/editor/page-title-write.ts).
+- [#558](https://github.com/atomly/journl/pull/558) adopted the merge in Journl and the browser.
+- See [mergeWrite](../../packages/better-editor/src/collaboration/merge-write.ts), the [browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) and [title handling](../../apps/web/src/components/editor/page-title-write.ts).

@@ -81,7 +81,7 @@ event arriving before its own write acknowledgement.
 ## Evidence
 
 - [Event hub](../../apps/web/src/documents/event-hub.ts) manages the shared listener.
-- [Session tests](../../packages/better-editor/src/collaboration/session.spec.ts) exercise missed and reordered events.
+- [Browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) exercise missed and reordered events.
 - [#533](https://github.com/atomly/journl/pull/533) added transport callbacks and reconnection.
 - [#537](https://github.com/atomly/journl/pull/537) introduced PostgreSQL notifications and server-sent events.
 - [#553](https://github.com/atomly/journl/pull/553) made listener disconnects observable.

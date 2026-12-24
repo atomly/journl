@@ -1,6 +1,6 @@
 # 0018 · Compose document definitions and keep application behavior outside BetterEditor
 
-Accepted · 2026-12-18 · Revision proposed 2026-12-24
+Accepted · 2026-12-18 · Revised 2026-12-24
 
 [0019](0019-structured-table-cells.md) supersedes the table cell compatibility rule.
 
@@ -23,11 +23,10 @@ presets. Remove BetterEditor's dependency on Journl's document and
 reference packages. Preserve the stored format and
 recovery guarantees of [0005](0005-document-contract.md).
 
-The examples show the accepted design for implementation. The
+The examples show the accepted design. The
 [integration guide](../../packages/better-editor/skills/better-editor/SKILL.md) describes the available API. The snippets omit unrelated imports and application wiring.
-The proposed revision covers [opening and saving](#open-a-saved-copy-and-edit-it) and
-[how the server saves](#the-server-saves-in-one-transaction). The server
-part exists, except `createDocumentSnapshot`. The browser part does not exist yet.
+The revision covers [opening and saving](#open-a-saved-copy-and-edit-it) and
+[how the server saves](#the-server-saves-in-one-transaction). Journl uses both.
 
 Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
 [editing and React](#from-a-paste-to-a-visible-reference),
@@ -576,10 +575,11 @@ damaged one is reported through the view's existing read error. `indexedDbStorag
 returns the same object for the same account, so a component can call it freely.
 
 An editor that is not collaborative needs no document. It passes `initialBlocks`
-and `onCommit` to `useEditor`. The document that only lives in memory, which
-Journl creates today to do its own saving, becomes private to BetterEditor. A
-separate public name for it would describe a gap in the API, not a need of the
-application.
+and `onCommit` to `useEditor`.
+
+The last 32 documents stay in memory after their views close. A page that comes
+back from the router's cache can hold an older saved copy than the document had
+when it closed. Without this, going back showed the old text for a moment.
 
 We considered a collection that opens documents, as in `documents.open(saved)`.
 It gave the shared settings one home, but every view then depended on one object
@@ -659,7 +659,8 @@ type DocumentWrite = {
   base: number
   stateVector: string
   update: string
-  baseState?: string
+  baseState?: string // The saved copy at `base`, on a second attempt.
+  resumes?: string // The part of `update` that an earlier write already saved.
 }
 
 type DocumentUpdate = { documentId: string; revision: number; update?: string }
@@ -676,6 +677,10 @@ procedures, and those call the functions with the same names on the
 
 `stateVector` says what the reader has, so the answer holds only the rest. A
 live event may leave `update` out when it is large. The reader then calls `read`.
+
+When the live connection drops, the document is read once. A note that was
+deleted or a sign-in that ended closes the connection too, and only a request
+says which one it was. Hiding the page also closes the connection, but causes no read.
 
 The transport throws a `DocumentError` with the reason `outdated`, `refused` or
 `missing` when trying again cannot help. Anything else is retried. An expired
@@ -728,13 +733,21 @@ The reservation takes the owner lock and checks again before it inserts. A
 first write can otherwise turn the reservation into an entry in between, and
 the date would get a second document.
 
-### An empty document has no blocks
+### An empty document has one paragraph
 
-An editor needs a paragraph to type in. If each tab saved one, two tabs would
-leave two. So the paragraph exists only on screen until the first edit, which
-saves it with the text, under the ID already on screen. Opening, focusing or
-selecting writes nothing. Two tabs that type at the same moment produce two
-paragraphs, in the same order everywhere.
+An editor needs a paragraph to type in. If each tab made its own, two tabs that
+start the same day would leave two. The saved copy of a new document therefore
+already holds one empty paragraph, and its ID follows from the document's ID.
+The same blocks give the same bytes, so a second copy made anywhere still merges.
+Two tabs that type at the same moment type in the same paragraph.
+
+Opening, focusing or selecting writes nothing. The paragraph's row and the
+journal entry are stored with the first edit.
+
+We considered an empty document with no blocks, where the paragraph exists only
+on screen until the first edit. It keeps the saved copy empty, but the editor
+then has to show a block that no document contains. Two tabs that type at the
+same moment also end up with two paragraphs.
 
 ### An edit stays with its document
 
@@ -1084,6 +1097,10 @@ editing protocol. The costs and limits are:
 - Safari deletes stored data for sites not used for seven days, including
   unsent edits.
 - Undoing the first line of an empty note also removes what others added to that line.
+- If a write is refused while its note is closed, Journl can say so, but has nothing yet
+  to show or copy that text without opening the note.
+- Moving a journal entry to a blank date deletes the document that was reserved for
+  that date. Text typed there on another device at that moment is reported as `missing`.
 - Merging keeps the text of both writers. It cannot know what they meant together.
 - If a note was deleted before a closed tab's edits were sent, their text cannot be shown again.
 
@@ -1108,7 +1125,7 @@ as the design is implemented.
 | Check validator output | Reject values that lose information in JSON. Verify that both resolving and rejecting async validators fail synchronously without an unhandled rejection. |
 | Exercise competing paste and drop handlers | A recognized URL inserts one reference. A declined rich paste preserves formatting and refreshes nested IDs. A native move retains the originals. |
 | Round-trip the [stored content fixtures](../../packages/document/src/fixtures.ts) | Compare stored rows, headless edits, [editor conversion](../../apps/web/src/documents/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
-| Paste the reference and move P in both commit orders | The [session](../../packages/better-editor/src/collaboration/session.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
+| Paste the reference and move P in both commit orders | The [browser document](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
 | [Merge random edits](../../packages/better-editor/src/collaboration/merge-write.spec.ts) from several writers | Check that every block and every typed letter is present. Include nested blocks. Counting refused writes misses text that a merge drops silently. |
 | Send a wrong base state | A damaged one, or one with unsaved edits, is refused and changes nothing. Another note's copy never removes text that others saved. |
 | Restore edits after a reload | Type offline, join two lines and reload. Repeat with two closed tabs, a lost receipt, a changed block type and a saved copy older than the edit. |
@@ -1121,7 +1138,7 @@ as the design is implemented.
 ## Evidence
 
 - [#431](https://github.com/atomly/journl/pull/431) established consumer composition. The [Journl editor](../../apps/web/src/components/editor/document-editor-view.tsx) shows how the application assembles controls and extensions.
-- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaces the [application session](../../apps/web/src/components/editor/document-session.ts). The transaction stays in the [document adapter](../../apps/web/src/documents/document-adapter.ts).
-- [#672](https://github.com/atomly/journl/issues/672) and [#585](https://github.com/atomly/journl/issues/585) set the goals for the revision. [#688](https://github.com/atomly/journl/pull/688) holds its first pass and discussion.
+- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaced the application's session with the [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts). Journl [supplies the transport and the storage](../../apps/web/src/components/editor/document-sync.ts). The transaction stays in the [document adapter](../../apps/web/src/documents/document-adapter.ts).
+- [#672](https://github.com/atomly/journl/issues/672) and [#585](https://github.com/atomly/journl/issues/585) set the goals for the revision. [#688](https://github.com/atomly/journl/pull/688) made the change.
 - [#556](https://github.com/atomly/journl/pull/556), [#557](https://github.com/atomly/journl/pull/557) and [#558](https://github.com/atomly/journl/pull/558) established the [shared merge](../../packages/better-editor/src/collaboration/merge-write.ts) and [structural replay](../../packages/better-editor/src/collaboration/reconcile.ts).
 - [Reference insertion tests](../../apps/web/src/components/editor/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.

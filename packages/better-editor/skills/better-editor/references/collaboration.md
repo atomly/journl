@@ -1,206 +1,178 @@
 # Synchronize a shared document
 
 Use the same trusted definition on the client and server. The examples use
-the [handbook definition](definitions.md). Keep updates as `Uint8Array` values
-inside BetterEditor. Encode or decode them at the transport boundary.
+the [handbook definition](definitions.md).
 
-A replica is a local copy of the document with its shared identities.
-A snapshot captures the state of a replica. A session owns the browser
-replica and its pending writes.
+A **snapshot** is a saved copy of one document. It is plain JSON, with the
+document's ID, its revision and its content. The browser opens it, and
+BetterEditor sends the edits, tries again after a failure, merges what others
+saved and restores unsent edits after a reload.
 
-## Open one browser session per document
+## Open a saved copy and edit it
 
-Save this module as `connect.ts`. Bind the transport to one document.
-Open the session in a client event handler or a service outside React.
-Try it with [two clients](transport.md) before adding a network connection.
+Save this module as `connect.ts`. Try it with [two clients](transport.md) before
+adding a network connection.
 
 ```ts
 import {
-  openCollaborationSession,
-  type SessionStatus,
-} from "@acme/better-editor/collaboration/session";
+  createCollaborativeDocument,
+  type SyncedDocument,
+} from "@acme/better-editor/collaboration/collaborative-document";
+import type {
+  DocumentSnapshot,
+  DocumentTransport,
+} from "@acme/better-editor/collaboration/document-transport";
+import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { definition } from "./definition";
 
-type Options = Parameters<typeof openCollaborationSession<typeof definition>>[0];
-export type Transport = Pick<Options, "commit" | "catchUp" | "subscribe"> &
-  Required<Pick<Options, "classifyError">>;
+export type Handbook = SyncedDocument<typeof definition>;
 
-export function connect(
-  transport: Transport,
-  onStatus: (status: SessionStatus) => void,
-  onBusy: (busy: boolean) => void,
-) {
-  return openCollaborationSession({
-    definition,
-    commit: (write) => transport.commit(write),
-    catchUp: (request) => transport.catchUp(request),
-    subscribe: (events) => transport.subscribe(events),
-    classifyError: (error) => transport.classifyError(error),
-    onStatus,
-    onBusy,
-  });
-}
+export const connect = (
+  snapshot: DocumentSnapshot,
+  transport: DocumentTransport,
+  storage?: EditStorage,
+): Handbook =>
+  createCollaborativeDocument({ definition, snapshot, storage, transport });
 ```
 
-### Read changes
+Send the snapshot with the data of the page that shows the document. The
+document can then be read and edited at once, with or without a connection.
 
-- For a new client, return a full snapshot from `catchUp`.
-- For an existing client, use its revision and optional state vector to identify missing changes.
-  Return the saved revision and the missing update.
-- Pass a cached snapshot as `initial` only if it belongs to the same document.
-  The session shows it at once with the status `local`, and sends nothing
-  until the first read answers.
-- Return `guardedRevision` when the client must reconcile earlier edits before it advances.
+| Function | Use |
+| --- | --- |
+| `blocks()` | Read the document as it is on screen |
+| `edit(operations)` | Apply all operations or none. It says whether anything changed. |
+| `sync()` | Follow other writers. It returns a function that stops following. |
+| `flush()` | Wait until every edit made so far is saved. It throws if that fails, and the edits stay queued. |
 
-### Receive events
+Edits are sent even after `sync` stops, so closing a view loses nothing. In
+React, use [`useCollaborativeDocument`](transport.md#attach-a-react-view).
+It takes the same options.
 
-Use `subscribe` to forward connection changes and saved revisions.
-Return a function that removes the subscription.
+### Reach the server
+
+`DocumentTransport` has two required functions. Pass the objects to the
+[functions with the same names](#save-documents-on-a-server) on the server.
+
+- `read(documentId, stateVector)` returns what the client is missing.
+- `commit(write)` saves one batch of edits. Pass every field on unchanged.
+  BetterEditor sends the same write again after a lost response.
+
+### Say which failures are final
+
+Throw a `DocumentError` if trying again cannot help. Anything else that is
+thrown is tried again later.
+
+| Reason | Meaning |
+| --- | --- |
+| `missing` | The document does not exist, or this person may not edit it |
+| `refused` | This can never be saved, for example because it is damaged |
+| `outdated` | This client must reload before it can save |
+
+If a sign-in expires, throw the original error and send the person to sign in.
+With `storage`, their edits wait on the device.
+
+### Follow other writers
+
+Add `subscribe(documentId, listener)` to show edits while others make them.
+
+- Call `listener.connected` when the connection opens or drops. Unsent edits
+  are tried again when it opens. After it drops, the document is read once.
+- Call `listener.update` after each save, and with the latest revision after
+  each connection. Leave `update` out if it is large, and the document reads it.
+- Return a function that removes the subscription.
 
 For server-sent events, `createSseTransport` from `collaboration/sse` can
 share a stream across documents. The host supplies the URL and decodes the events.
 
-### Save edits
+### Keep unsent edits across reloads
 
-Preserve the write ID, `base`, `update` and `resumes` on every retry.
-Return the committed revision from `commit`. Set `appliedAsSent` only if the
-server applied the exact update to its original base.
+Pass `indexedDbStorage(accountId)` from `collaboration/indexed-db-storage` as
+`storage`. It keeps only documents with unsent edits, and separates accounts.
+The same account always gets the same object. For another place, implement
+`EditStorage` from `collaboration/edit-storage`.
 
-| Failure | Return from `classifyError` |
+- Opening a document restores the edits that closed tabs left.
+- `sendUnsentEdits({ definition, storage, transport })` sends them for
+  documents that nobody opens again. Call it once when the app starts.
+- Before signing out, check `storage.count()` and ask first. `storage.clear()`
+  deletes the edits in every tab.
+
+### Say whether edits are saved
+
+`useSaveState(storage)` covers every document that uses `storage`. Outside React,
+use `saveStateOf(storage)` and `onSaveState(storage, listener)`.
+
+`unsaved` is true while an edit is on its way. If there is an `error`, its
+`kind` says what to offer:
+
+| `error.kind` | What the host should do |
 | --- | --- |
-| Temporary interruption | `retry` |
-| Permanent refusal | `blocked` |
-| Incompatible client | `reload` |
+| `unreachable` | Say that edits are not saved yet. Typing continues, and BetterEditor tries again. |
+| `outdated` | Offer to reload. Edits in `storage` come back. |
+| `refused`, `missing` | Let the person copy the text from `error.blocks()`. Then call `error.discard()`. |
 
-Show the user when edits are pending. Give the user a way to recover
-unsaved edits before a reload.
+### Create a document
 
-### Keep unsent writes across reloads
-
-The session holds unsent writes in memory. To keep them, pass `onPending`
-and store what it reports. It receives every write the server has not
-confirmed, oldest first, as plain `SessionWrite` data. Replace the stored
-list each time. An empty list means nothing is unsent.
-
-It reports shortly after typing, after each receipt, when the page is hidden
-or left, and when the session closes. With `onPending`, the session stops
-asking before the page unloads, because the host keeps the writes.
-
-To restore them, open the next session with
-`initial: { revision, snapshot, pending }`. Use a saved snapshot that is at
-least as new as the one the writes were typed on. The writes show at once and
-are sent unchanged after the first read. They keep their IDs, so a write the
-server already saved is not saved twice, even when two tabs restore it. A
-write too old to merge stops the session with `conflict`, and stays in the
-document and in the next report.
-
-BetterEditor does not choose where writes are stored, who may read them or
-when to delete them. Those decisions belong to the host.
-
-### Show a new document before the server creates it
-
-A browser can show and edit a new document before the server has stored it.
-Both sides must start from the same bytes, or the first keystrokes of two
-copies land in separate blocks. Seed the first state from the same blocks on
-both sides with `seedCollaborationState`:
+`createDocumentSnapshot` makes the first saved copy. Store it, then send it to
+the browser like any other.
 
 ```ts
-import { seedCollaborationState } from "@acme/better-editor/engine/collaboration";
+import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
 import { definition } from "./definition";
 
-export function emptyState(paragraphId: string) {
-  return seedCollaborationState({
+export const emptyDocument = (documentId: string) =>
+  createDocumentSnapshot({
+    blocks: [{ id: `${documentId}-start`, type: "paragraph", content: "" }],
     definition,
-    blocks: [{ id: paragraphId, type: "paragraph", content: "" }],
+    documentId,
   });
+```
+
+The same blocks always give the same snapshot, so a browser and a server that
+both call this still merge. Derive block IDs from the document ID, because they
+must be unique among all documents.
+
+### Attach a view without React
+
+`createCollaborativeEditor` shows the same document in a DOM element. Give it
+`replicaOf(document)`, the shared state that an editor binds to. It installs the collaboration extension. Leave it out of `extensions`, including
+extension bundles.
+
+```ts
+import { replicaOf } from "@acme/better-editor/collaboration/collaborative-document";
+import { createCollaborativeEditor } from "@acme/better-editor/engine/editor";
+import type { Handbook } from "./connect";
+
+export function attach(element: HTMLElement, document: Handbook, editable: boolean) {
+  const stop = document.sync();
+  const editor = createCollaborativeEditor({
+    document: replicaOf(document),
+    editable,
+    element,
+    extensions: [],
+  });
+  return () => {
+    editor.destroy();
+    stop();
+  };
 }
 ```
 
-Derive the block IDs from the document ID, because block IDs must be unique
-across a store. Use the same function on the server when it creates the
-document's first state. Pass the seed as `initial` with revision `0`.
-
-### Carry edits to another document
-
-The first read can name a different document than the one shown, for
-example when another tab created it first. Nothing was sent yet. Read the
-blocks of the copy the edits were typed on and of the edited document, open
-a session on the named document, and apply what `rebaseOnto` returns:
-
-```ts
-import { rebaseOnto } from "@acme/better-editor/collaboration/rebase";
-
-const operations = rebaseOnto({
-  definition,
-  base: shownCopy.blocks(),
-  local: oldSession.document.blocks(),
-  target: newSession.document.blocks(),
-});
-if (operations.length) newSession.document.edit(operations);
-```
-
-Blocks the target has are edited in place. Added or edited blocks it lacks
-are added after its last block with new IDs. An untouched target with one
-empty block is filled instead. Moves and removals of blocks it lacks are
-dropped. The result is an ordinary edit, so the session reports and sends it
-like typing.
-
-### Attach and remove views
-
-The session creates `session.document` immediately. Without an initial
-snapshot, that object starts empty. Check the session status to see
-when the first read succeeds.
-
-1. Wait for `onDocument` before showing the document. With `initial`, it is
-   called while the session opens.
-2. Pass `document: session.document` to [`useCollaborativeEditor`](transport.md#attach-a-react-view).
-3. Track saves and retries through the session. The view has no commit callback or retry method.
-4. Enable editing only if the user can write and the status is `ready` or
-   `local`. Allow `offline` too if the host keeps unsent writes.
+Call `editor.setEditable(false)` when the person loses write access. A read-only
+view still receives remote changes.
 
 Passing another document to `useCollaborativeEditor` replaces the view. If
 the old view had focus, the new one takes it, with the caret in the same
-block, or at the end if the new document lacks that block. The new view shows
-and takes focus in one commit, so someone typing through a switch, such as
-after `rebaseOnto`, keeps typing.
-
-Outside React, attach the same document with `createCollaborativeEditor`.
-Both APIs install the collaboration extension. Leave it out of `extensions`,
-including extension bundles.
-
-```ts
-import { createCollaborativeEditor } from "@acme/better-editor/engine/editor";
-import type { connect } from "./connect";
-
-export function attach(element: HTMLElement, session: ReturnType<typeof connect>, editable: boolean) {
-  return createCollaborativeEditor({
-    element,
-    document: session.document,
-    editable,
-    extensions: [],
-  });
-}
-```
-
-Call `editor.setEditable(false)` when the user loses write access.
-Call `editor.destroy()` when the view closes.
-A read-only view still receives remote changes. Removing the view does
-not transfer ownership of the save queue. Keep the session open while
-it is busy.
-
-**Calling `close()` discards unsaved edits** after a last `onPending`
-report. Call `await session.flush()`
-before you close the session. If the result is `undefined`, the save did
-not finish. Keep the session open for recovery, or keep what `onPending`
-reported.
+block, or at the end if the new document lacks that block.
 
 ## Reject incompatible clients
 
-Choose a protocol identifier in the host app. Send it when opening a document,
-catching up and writing. Check it on the server before reading or changing
-shared state. Classify an incompatible client as `reload` and preserve pending work.
-Change the identifier when clients can no longer exchange edits safely.
-A new app build or dependency release need not change the protocol.
+Choose a protocol identifier in the host app. Send it with every page that
+returns a snapshot, and with `read` and `commit`. Check it on the server before
+reading or changing shared state, and throw `DocumentError("outdated")` in the
+transport if it does not match. Change the identifier when clients can no longer
+exchange edits safely. A new app build or dependency release need not change it.
 
 ## Save documents on a server
 
@@ -228,10 +200,8 @@ Create the adapter for one request and one person. It has two functions:
 In both, check that the person may edit the document. Throw
 `DocumentError("missing")` if they may not, or if it does not exist.
 
-If a document has blocks but no shared state yet, create the state once, under the
-lock, with `createCollaborativeDocument({ definition, blocks }).snapshot()`.
-Store it with revision `0`. Creating it again from the same blocks gives it
-different shared identities, unless both copies use `seedCollaborationState`.
+If a document has blocks but no shared state yet, create the state once, under
+the lock, with [`createDocumentSnapshot`](#create-a-document).
 
 In `save`, store `change.stored` and the write ID together. Update rows, search
 or links from `change.before` and `change.after` in the same transaction.
@@ -247,11 +217,11 @@ The server has four functions:
 | `open(documentId)` | Edit the document in this process |
 
 If `commit` returns `saved: false`, nothing was stored. Someone moved, removed
-or retyped blocks since the edit was made. Send the same write again with
-`baseState`, the saved copy at its `base`.
+or retyped blocks since the edit was made. The client then sends the same write
+again with `baseState`, the saved copy that the edit was made on.
 
 A `DocumentError` with the reason `refused` means that the write can never be
-saved. Do not retry it. Keep the edits so the person can recover them.
+saved. Answer with an error that the transport turns into the same reason.
 
 ## Edit from a server process
 
@@ -275,27 +245,13 @@ export async function edit(
 operations with everything saved in the meantime. Repeat an `id` to save the
 same work only once. An unchanged batch returns `changed: false`.
 
-## Choose the recovery action
-
-| Status | What the host should do |
-| --- | --- |
-| `connecting` | Show progress. Nothing can be shown or edited yet. |
-| `local` | Allow input. The session is catching up, or shows `initial` before the first read. Edits are sent once it has caught up. |
-| `ready` | Allow input if the user has write access. Use `onBusy` to track outstanding saves. |
-| `offline` | Show the interruption. Keep the session alive for retries. A shown document can still be edited if the host keeps unsent writes. |
-| `conflict` | Stop automatic retries. Keep a copy of the user's edits for recovery. |
-| `reload` | Preserve unsaved work before loading the compatible client. |
-
-For more detail, pass `onError` to `openCollaborationSession`.
-A ready session can still have an outstanding save. Check the result of
-`flush()` before navigation. Revision zero is a valid result.
-
 ## Test concurrent edits
 
 1. Open two clients from one snapshot.
 2. Type in a block on one client while the other client moves that block.
-3. Simulate a lost receipt. Retry the write. Reconnect the client.
-4. Open a new replica from saved state.
-5. Compare block order, IDs and text on all three replicas.
+3. Drop the response of a write that was saved. Reconnect the client.
+4. Type without a connection and reload.
+5. Open a third client from the saved copy.
+6. Compare block order, IDs and text on all three.
 
 Remote edits must not trigger another local write or become local undo entries.

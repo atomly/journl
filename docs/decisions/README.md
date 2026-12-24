@@ -41,8 +41,8 @@ is superseded.
 | [0011 · Run CI browser tests against one production build](0011-production-browser-tests.md) | 2026-12-18 | Accepted |
 | [0012 · Enable row-level security and enforce ownership in the app](0012-database-access.md) | 2026-12-18 | Accepted |
 | [0013 · Keep workspace dependencies explicit and align shared versions](0013-workspace-dependencies.md) | 2026-12-18 | Accepted |
-| [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Accepted |
-| [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
+| [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Browser session superseded by [0018](0018-better-editor-definitions.md) |
+| [0015 · Merge overlapping edits in the browser and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
 | [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |

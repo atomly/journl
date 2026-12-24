@@ -26,6 +26,8 @@
   --field: #f3f3f4;
   --border: #17191e29;
   --ring: #3156bd;
+  /* The space between a control and its focus ring. */
+  --ring-gap: var(--background);
   --link: #304d8b;
   --destructive: #a52638;
   --disabled: #dce3ef;
@@ -188,6 +190,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ring-gap: var(--ring-gap);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -217,6 +220,11 @@
   --shadow-md: var(--depth);
   --shadow-lg: var(--depth);
   --shadow-xl: var(--depth);
+}
+
+/* Focus rings inside a popup leave the popup's color in their gap. */
+@utility bg-popover {
+  --ring-gap: var(--popover);
 }
 
 @layer base {

@@ -64,7 +64,10 @@ export function InviteDeveloperTool({ className }: InviteDeveloperToolProps) {
       </p>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1 text-xs" htmlFor="invite-max-uses">
+        <label
+          className="flex flex-col gap-2 text-xs"
+          htmlFor="invite-max-uses"
+        >
           <span className="text-muted-foreground">Max uses</span>
           <Input
             id="invite-max-uses"
@@ -76,7 +79,10 @@ export function InviteDeveloperTool({ className }: InviteDeveloperToolProps) {
           />
         </label>
 
-        <label className="space-y-1 text-xs" htmlFor="invite-expires-days">
+        <label
+          className="flex flex-col gap-2 text-xs"
+          htmlFor="invite-expires-days"
+        >
           <span className="text-muted-foreground">Expires in days</span>
           <Input
             id="invite-expires-days"

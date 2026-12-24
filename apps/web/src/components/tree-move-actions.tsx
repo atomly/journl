@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@acme/ui/dialog";
 import { DropdownMenuItem } from "@acme/ui/dropdown-menu";
+import { Field, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import { ArrowDown, ArrowUp, FolderInput } from "lucide-react";
 import { type ComponentProps, useEffect, useId, useState } from "react";
@@ -91,10 +92,13 @@ export function TreeMoveDialog({
             Choose where to place this item.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
-          <label htmlFor={searchId} className="text-muted-foreground text-sm">
+        <Field>
+          <FieldLabel
+            htmlFor={searchId}
+            className="font-normal text-muted-foreground"
+          >
             Find a folder
-          </label>
+          </FieldLabel>
           <Input
             id={searchId}
             value={search}
@@ -102,7 +106,7 @@ export function TreeMoveDialog({
             placeholder="Search destinations"
             disabled={pending}
           />
-        </div>
+        </Field>
         <ul
           aria-label="Move destinations"
           className="max-h-64 space-y-1 overflow-y-auto"

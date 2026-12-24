@@ -419,6 +419,46 @@
   margin-inline: 12px 56px;
   position: relative;
 }
+/* Selected blocks. A block and what is inside it form one shape, with a gap
+   before the next block. */
+.better-editor-tiptap
+  [data-block-selected]
+  > [data-better-editor-content]
+  > [data-better-editor-body] {
+  position: relative;
+}
+/* Keeps arrows and check boxes above the text, where they can be pressed. */
+.better-editor-tiptap
+  [data-block-selected]
+  > [data-better-editor-block-controls] {
+  z-index: 1;
+}
+.better-editor-tiptap
+  [data-block-selected]
+  > [data-better-editor-content]
+  > [data-better-editor-body]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--better-editor-block-selection, rgb(80 130 245 / 25%));
+  pointer-events: none;
+}
+.better-editor-tiptap
+  [data-better-editor-block]
+  + [data-block-selected]
+  > [data-better-editor-content]
+  > [data-better-editor-body]::after {
+  top: 4px;
+}
+.better-editor-marquee {
+  position: fixed;
+  z-index: 44;
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ring) 12%, transparent);
+  pointer-events: none;
+}
 .better-editor-tiptap .selectedCell {
   position: relative;
 }

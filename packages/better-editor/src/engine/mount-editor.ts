@@ -9,6 +9,7 @@ import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { encodeBlocks } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
+import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";
 import { compileExtensions, firstBlock } from "./compile";
@@ -199,6 +200,7 @@ export function mountEditor({
       suggestionExtension(() => createEditorId()),
       identityExtension(() => createEditorId()),
       toggleExtension,
+      blockSelectionExtension,
       nativeBlockDragExtension,
       listNumberingExtension,
     ],

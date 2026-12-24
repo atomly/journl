@@ -17,7 +17,6 @@ catalog:
   '@tailwindcss/vite': '4.3.5'
   '@tiptap/core': '3.31.4'
   '@tiptap/extension-collaboration': '3.31.4'
-  '@tiptap/extension-node-range': '3.31.4'
   '@tiptap/pm': '3.31.4'
   '@tiptap/react': '3.31.4'
   '@tiptap/suggestion': '3.31.4'
@@ -62,7 +61,6 @@ catalogs:
     # Tiptap checks that these five packages use the same release.
     '@tiptap/core': '^3.31.4'
     '@tiptap/extension-collaboration': '^3.31.4'
-    '@tiptap/extension-node-range': '^3.31.4'
     '@tiptap/pm': '^3.31.4'
     '@tiptap/react': '^3.31.4'
     '@tiptap/y-tiptap': '^3.3.1'

@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { cn } from "cn";
 import { type ComponentProps, createContext, useContext } from "react";
+import { useMarqueeEditor } from "./use-marquee-editor";
 
 const ActionErrorContext = createContext<
   ((error: unknown) => void) | undefined
@@ -44,6 +45,7 @@ export function EditorRoot({
   onActionError?: (error: unknown) => void;
 }) {
   const parentError = useContext(ActionErrorContext);
+  useMarqueeEditor(editor);
   return (
     <EditorContext.Provider value={editor}>
       <ActionErrorContext.Provider value={onActionError ?? parentError}>

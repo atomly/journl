@@ -23,6 +23,8 @@ const BATCH_MS = 100;
 /** Delay before a failed request is tried again. It doubles each time. */
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 15_000;
+/** How long edits wait for what closed tabs left. */
+const MAX_TAKE_MS = 2000;
 
 export type CollaborativeDocumentOptions<D extends DocumentDefinition> = {
   definition: D;
@@ -192,8 +194,15 @@ function takeLeft(storage: EditStorage, shared: Shared) {
   const before = shared.left;
   const left = (async () => {
     const all = new Map(await before);
-    // Without storage, edits are only kept in memory.
-    for (const edits of await storage.take().catch(() => []))
+    // A device that is blocked or never answers must not hold up saving. What
+    // it hands over later is sent the next time the page loads.
+    const taken = await Promise.race([
+      storage.take().catch(() => []),
+      new Promise<UnsentEdits[]>((resolve) =>
+        setTimeout(resolve, MAX_TAKE_MS, []),
+      ),
+    ]);
+    for (const edits of taken)
       all.set(edits.documentId, [...(all.get(edits.documentId) ?? []), edits]);
     return all;
   })();

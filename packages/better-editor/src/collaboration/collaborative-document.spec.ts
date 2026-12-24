@@ -625,6 +625,21 @@ describe("edits kept on the device", () => {
     ]);
   });
 
+  test("never hold up saving if the device does not answer", async () => {
+    const { connect, saved, snapshot } = setUp();
+    const storage: EditStorage = {
+      ...createDevice().openTab(),
+      put: () => new Promise(() => {}),
+      take: () => new Promise(() => {}),
+    };
+    const mine = open(snapshot, connect().transport, storage);
+    mine.sync();
+    mine.edit([say("a", "Saved anyway")]);
+    await settle();
+    expect(await saved()).toEqual(["Saved anyway", "b", "c"]);
+    expect(saveStateOf(storage)).toEqual({ unsaved: false });
+  });
+
   test("are gone in every tab after they are cleared, and can be kept again", async () => {
     const world = setUp();
     const device = createDevice();

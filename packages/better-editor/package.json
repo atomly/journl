@@ -137,6 +137,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "catalog:",
     "prosemirror-model": "catalog:",
     "prosemirror-state": "catalog:",

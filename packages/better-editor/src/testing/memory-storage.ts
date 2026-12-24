@@ -6,8 +6,13 @@ type Kept = { edits: UnsentEdits; tab: object };
 export function createDevice() {
   const kept = new Map<string, Kept>();
   const openTabs = new Set<object>();
+  const tabs = new WeakMap<EditStorage, object>();
   const listeners = new Set<() => void>();
   return {
+    closeTab(storage: EditStorage) {
+      const tab = tabs.get(storage);
+      if (tab) openTabs.delete(tab);
+    },
     /** Every tab closes. What they kept stays. */
     closeTabs: () => openTabs.clear(),
     kept,
@@ -18,7 +23,7 @@ export function createDevice() {
     openTab({ locks = true } = {}): EditStorage {
       const tab = {};
       openTabs.add(tab);
-      return {
+      const storage: EditStorage = {
         async clear() {
           kept.clear();
           for (const listener of [...listeners]) listener();
@@ -45,6 +50,8 @@ export function createDevice() {
           return left.map(({ edits }) => structuredClone(edits));
         },
       };
+      tabs.set(storage, tab);
+      return storage;
     },
   };
 }

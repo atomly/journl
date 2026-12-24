@@ -34,6 +34,14 @@ import { browserFixture as data, fixtureId } from "./data";
  */
 const SERVER_MODES = ["dev", "build"] as const;
 
+/**
+ * How long the server keeps an idle connection open. Tests send requests of
+ * their own over connections that Playwright reuses. With the default of a few
+ * seconds, the server can hang up just as the next request arrives, and the
+ * test fails with `ECONNRESET`. This is longer than any test may take.
+ */
+const KEEP_ALIVE_MS = 180_000;
+
 const { values: server } = parseArgs({
   options: {
     hostname: { default: "127.0.0.1", type: "string" },
@@ -774,6 +782,10 @@ try {
       server.hostname,
       "--port",
       server.port,
+      // `next dev` has no such option.
+      ...(serverMode === "build"
+        ? ["--keepAliveTimeout", String(KEEP_ALIVE_MS)]
+        : []),
     ],
     {
       env: {

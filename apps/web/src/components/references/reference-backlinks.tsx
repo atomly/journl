@@ -83,7 +83,7 @@ function ReferenceBacklinksContent({
   if (!items.length) return null;
 
   return (
-    <section className="mx-auto mt-6 w-full max-w-4xl px-8 text-sm">
+    <section className="mt-6 w-full pr-(--workspace-gutter-end) pl-(--better-editor-gutter-start) text-sm">
       <div className="flex min-h-11 items-center justify-between gap-3 border-border/60 border-t">
         <button
           type="button"

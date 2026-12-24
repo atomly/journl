@@ -8,7 +8,7 @@ const fixture = vi.hoisted(() => ({
     dispatched_at: "2026-10-13T12:00:00Z",
     id: "job-1",
     payload: { documentIds: ["document"], folderIds: [], subtreeNodeIds: [] },
-    user_id: "owner",
+    workspace_id: "owner",
   },
   jobs: vi.fn(),
   release: vi.fn(),
@@ -60,7 +60,7 @@ test("enqueue failure leaves a recoverable job and does not turn committed delet
   expect(fixture.start).toHaveBeenLastCalledWith({
     ...fixture.job.payload,
     jobId: fixture.job.id,
-    userId: "owner",
+    workspaceId: "owner",
   });
   log.mockRestore();
 });

@@ -20,12 +20,17 @@ import {
 
 export async function listClusters(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { search?: string },
 ) {
   const search = input.search?.trim() ?? "";
   const scope = `clusters:${search}`;
-  const context = await exploreContext(database, userId, input.cursor, scope);
+  const context = await exploreContext(
+    database,
+    workspaceId,
+    input.cursor,
+    scope,
+  );
   if (!context.snapshotId)
     return {
       ...metadata(context),
@@ -35,7 +40,7 @@ export async function listClusters(
     };
   const name = sql<string>`coalesce(${ExploreCluster.manual_name}, ${ExploreClusterSnapshot.generated_name})`;
   const condition = and(
-    eq(ExploreClusterSnapshot.user_id, userId),
+    eq(ExploreClusterSnapshot.workspace_id, workspaceId),
     eq(ExploreClusterSnapshot.snapshot_id, context.snapshotId),
     search ? ilike(name, `%${search.replace(/[\\%_]/g, "\\$&")}%`) : undefined,
   );
@@ -62,7 +67,7 @@ export async function listClusters(
       ExploreCluster,
       and(
         eq(ExploreCluster.id, ExploreClusterSnapshot.cluster_id),
-        eq(ExploreCluster.user_id, userId),
+        eq(ExploreCluster.workspace_id, workspaceId),
       ),
     )
     .where(
@@ -87,7 +92,7 @@ export async function listClusters(
   const visible = rows.slice(0, input.limit);
   const notes = await loadNotes(
     database,
-    userId,
+    workspaceId,
     visible.flatMap((r) => r.representatives),
   );
   const byId = new Map(notes.map((n) => [n.id, n]));
@@ -105,7 +110,7 @@ export async function listClusters(
         ? encodeExploreCursor({
             after: last.id,
             date: last.lastActivity,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: context.snapshotId,
           })
@@ -116,13 +121,13 @@ export async function listClusters(
 
 export async function getCluster(
   database: Database,
-  userId: string,
+  workspaceId: string,
   clusterId: string,
   successorCursor?: string,
 ) {
   const context = await exploreContext(
     database,
-    userId,
+    workspaceId,
     successorCursor,
     `cluster:${clusterId}`,
   );
@@ -130,7 +135,10 @@ export async function getCluster(
     .select()
     .from(ExploreCluster)
     .where(
-      and(eq(ExploreCluster.user_id, userId), eq(ExploreCluster.id, clusterId)),
+      and(
+        eq(ExploreCluster.workspace_id, workspaceId),
+        eq(ExploreCluster.id, clusterId),
+      ),
     )
     .limit(1);
   if (!identity)
@@ -141,7 +149,7 @@ export async function getCluster(
         .from(ExploreClusterSnapshot)
         .where(
           and(
-            eq(ExploreClusterSnapshot.user_id, userId),
+            eq(ExploreClusterSnapshot.workspace_id, workspaceId),
             eq(ExploreClusterSnapshot.snapshot_id, context.snapshotId),
             eq(ExploreClusterSnapshot.cluster_id, clusterId),
           ),
@@ -153,17 +161,17 @@ export async function getCluster(
   const descendants = sql`
     with recursive descendants(id) as (
       select to_id from explore_cluster_lineage
-      where user_id = ${userId} and from_id = ${clusterId}::uuid
+      where user_id = ${workspaceId} and from_id = ${clusterId}::uuid
         and source_revision <= ${context.revision}
       union
       select l.to_id from explore_cluster_lineage l
-      join descendants d on l.from_id = d.id where l.user_id = ${userId}
+      join descendants d on l.from_id = d.id where l.user_id = ${workspaceId}
         and l.source_revision <= ${context.revision}
     ), active as (
       select c.id, coalesce(c.manual_name, s.generated_name) as name
-      from descendants d join explore_cluster c on c.id = d.id and c.user_id = ${userId}
+      from descendants d join explore_cluster c on c.id = d.id and c.user_id = ${workspaceId}
       join explore_cluster_snapshot s on s.cluster_id = c.id
-        and s.user_id = ${userId} and s.snapshot_id = ${context.snapshotId}::uuid
+        and s.user_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
     )`;
   const successorRows =
     !summary && context.snapshotId
@@ -189,7 +197,7 @@ export async function getCluster(
       successorRows.length > 24 && successors.at(-1) && context.snapshotId
         ? encodeExploreCursor({
             after: successors.at(-1)!.id,
-            owner: userId,
+            owner: workspaceId,
             scope: `cluster:${clusterId}`,
             snapshot: context.snapshotId,
           })
@@ -205,7 +213,7 @@ export async function getCluster(
           relatedCount: summary.related_count,
           representatives: await loadNotes(
             database,
-            userId,
+            workspaceId,
             summary.representatives,
           ),
           sourceCount: summary.source_count,
@@ -216,18 +224,23 @@ export async function getCluster(
 
 export async function listRecentNotes(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { sort: "latest" | "oldest"; unlinkedOnly: boolean },
 ) {
   const scope = `recent:${input.sort}:${input.unlinkedOnly}`;
-  const context = await exploreContext(database, userId, input.cursor, scope);
+  const context = await exploreContext(
+    database,
+    workspaceId,
+    input.cursor,
+    scope,
+  );
   const latest = input.sort === "latest";
   const updated = sql<string>`greatest(${Document.updated_at}, ${Page.updated_at})`;
   const condition = and(
-    eq(Document.user_id, userId),
+    eq(Document.workspace_id, workspaceId),
     or(sql`${Page.id} is not null`, sql`${JournalEntry.id} is not null`),
     input.unlinkedOnly
-      ? sql`not exists (select 1 from ${DocumentReference} r where r.user_id = ${userId} and (r.source_document_id = ${Document.id} or r.target_document_id = ${Document.id}))`
+      ? sql`not exists (select 1 from ${DocumentReference} r where r.workspace_id = ${workspaceId} and (r.source_document_id = ${Document.id} or r.target_document_id = ${Document.id}))`
       : undefined,
   );
   const [total] = await database
@@ -241,13 +254,16 @@ export async function listRecentNotes(
     .from(Document)
     .leftJoin(
       Page,
-      and(eq(Page.document_id, Document.id), eq(Page.user_id, userId)),
+      and(
+        eq(Page.document_id, Document.id),
+        eq(Page.workspace_id, workspaceId),
+      ),
     )
     .leftJoin(
       JournalEntry,
       and(
         eq(JournalEntry.document_id, Document.id),
-        eq(JournalEntry.user_id, userId),
+        eq(JournalEntry.workspace_id, workspaceId),
       ),
     )
     .where(
@@ -271,7 +287,7 @@ export async function listRecentNotes(
   const visible = rows.slice(0, input.limit);
   const notes = await loadNotes(
     database,
-    userId,
+    workspaceId,
     visible.map((r) => r.id),
   );
   const byId = new Map(notes.map((n) => [n.id, n]));
@@ -286,7 +302,7 @@ export async function listRecentNotes(
         ? encodeExploreCursor({
             after: last.id,
             date: last.updated,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: null,
           })

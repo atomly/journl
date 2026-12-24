@@ -183,6 +183,7 @@ async function embedDocument(
       },
       user_id: document.user_id,
       vector: embedding,
+      workspace_id: document.workspace_id,
     });
   }
 
@@ -214,6 +215,7 @@ async function replaceEmbeddings(
         and(
           eq(Document.id, document.id),
           eq(Document.user_id, document.user_id),
+          eq(Document.workspace_id, document.workspace_id),
         ),
       )
       .for("update");

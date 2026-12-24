@@ -4,11 +4,13 @@ import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const Folder = snakeCase.table.withRLS(
   "folder",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -25,7 +27,7 @@ export const Folder = snakeCase.table.withRLS(
   }),
   (t) => [
     index("folder_user_id_updated_at_desc_id_desc_index").on(
-      t.user_id,
+      t.workspace_id,
       t.updated_at.desc(),
       t.id.desc(),
     ),
@@ -46,6 +48,7 @@ export const zInsertFolder = createInsertSchema(Folder, {
   id: true,
   updated_at: true,
   user_id: true,
+  workspace_id: true,
 });
 
 export const zUpdateFolder = createInsertSchema(Folder, {

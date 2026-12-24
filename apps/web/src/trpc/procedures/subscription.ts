@@ -2,7 +2,7 @@ import { prepareCheckout } from "@acme/auth";
 import { CURRENT_STATUSES, findSubscription } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
-import { protectedProcedure } from "../trpc";
+import { accountProcedure } from "../trpc";
 
 /**
  * Create headers with only the cookie header needed for authentication
@@ -29,7 +29,7 @@ const zProPlan = z.object({
 });
 
 export const subscriptionRouter = {
-  createBillingPortal: protectedProcedure
+  createBillingPortal: accountProcedure
     .input(
       z.object({
         returnUrl: z.string(),
@@ -46,13 +46,13 @@ export const subscriptionRouter = {
       });
     }),
   /** The most recent subscription that ended, for people without a current one. */
-  getEndedSubscription: protectedProcedure.query(async ({ ctx }) => {
+  getEndedSubscription: accountProcedure.query(async ({ ctx }) => {
     const subscription = await findSubscription(ctx.db, ctx.session.user.id, [
       "canceled",
     ]);
     return subscription ?? null;
   }),
-  getProPlan: protectedProcedure.query(async ({ ctx }) => {
+  getProPlan: accountProcedure.query(async ({ ctx }) => {
     const plan = await ctx.db.query.Plan.findFirst({
       where: { active: true, name: { ilike: "%pro%" } },
       with: {
@@ -74,7 +74,7 @@ export const subscriptionRouter = {
       quota: plan.quota,
     });
   }),
-  getSubscription: protectedProcedure.query(async ({ ctx }) => {
+  getSubscription: accountProcedure.query(async ({ ctx }) => {
     const subscription = await findSubscription(
       ctx.db,
       ctx.session.user.id,
@@ -93,7 +93,7 @@ export const subscriptionRouter = {
       plan: subscription.plan,
     };
   }),
-  upgradeSubscription: protectedProcedure
+  upgradeSubscription: accountProcedure
     .input(
       z.object({
         annual: z.boolean().optional(),

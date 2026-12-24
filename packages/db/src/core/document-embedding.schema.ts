@@ -5,6 +5,7 @@ import { z } from "zod";
 import { user } from "../auth/user.schema.ts";
 import { JSONB_LIMITS } from "../constants/resource-limits.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 const VECTOR_DIMENSIONS = 1536;
 
@@ -18,6 +19,7 @@ export const DocumentEmbedding = snakeCase.table.withRLS(
   "document_embedding",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -64,6 +66,7 @@ export const zInsertDocumentEmbedding = createInsertSchema(DocumentEmbedding, {
   metadata: zMetadata,
 }).pick({
   user_id: true,
+  workspace_id: true,
   document_id: true,
   vector: true,
   chunk_id: true,

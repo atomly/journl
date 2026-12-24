@@ -4,11 +4,11 @@ import { refreshExploreSnapshot } from "~/explore/snapshots";
 import { recoverDocumentEmbeddings } from "./document-embedding-outbox";
 import { recoverFolderDeletionOutbox } from "./folder-deletion-outbox";
 
-export async function runExploreRefresh(userId: string) {
+export async function runExploreRefresh(workspaceId: string) {
   "use workflow";
   await sleep("5s");
   for (let attempt = 0; attempt < 24; attempt++) {
-    const result = await refreshStep(userId);
+    const result = await refreshStep(workspaceId);
     if (
       result === "published" ||
       result === "current" ||
@@ -19,9 +19,9 @@ export async function runExploreRefresh(userId: string) {
   }
   return "pending";
 }
-async function refreshStep(userId: string) {
+async function refreshStep(workspaceId: string) {
   "use step";
-  return refreshExploreSnapshot(userId);
+  return refreshExploreSnapshot(workspaceId);
 }
 export async function runExploreOutboxRecovery() {
   "use workflow";

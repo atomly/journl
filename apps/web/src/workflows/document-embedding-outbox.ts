@@ -66,10 +66,10 @@ export async function dispatchDocumentEmbedding(documentId: string) {
       throw error;
     }
     const [document] = await db
-      .select({ ownerId: Document.user_id })
+      .select({ workspaceId: Document.workspace_id })
       .from(Document)
       .where(eq(Document.id, documentId));
-    if (document) await dispatchExploreRefresh(document.ownerId);
+    if (document) await dispatchExploreRefresh(document.workspaceId);
   } catch (error) {
     console.error("Document embedding dispatch deferred to outbox recovery", {
       error,

@@ -67,11 +67,19 @@ function authoredText(value: unknown): string {
 
 export async function rebuildReferenceProjection(
   db: TRPCContext["db"],
-  userId: string,
+  workspaceId: string,
   documentId: string,
   blocks: BlockNode[],
   strictReferences = true,
 ) {
+  const [home] = await db
+    .select({ accountId: Document.user_id })
+    .from(Document)
+    .where(
+      and(eq(Document.id, documentId), eq(Document.workspace_id, workspaceId)),
+    );
+  if (!home) throw new TRPCError({ code: "NOT_FOUND" });
+  const { accountId } = home;
   const previousReferences = await db
     .select({
       id: DocumentReference.id,
@@ -84,7 +92,7 @@ export async function rebuildReferenceProjection(
     .from(DocumentReference)
     .where(
       and(
-        eq(DocumentReference.user_id, userId),
+        eq(DocumentReference.workspace_id, workspaceId),
         eq(DocumentReference.source_document_id, documentId),
       ),
     );
@@ -127,7 +135,7 @@ export async function rebuildReferenceProjection(
         targetDocumentIds.add(occurrence.target.documentId);
       }
       if (!occurrence.route) continue;
-      const routeKey = `${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
+      const routeKey = `${occurrence.route.workspaceId ?? accountId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
       if (routeTargets.has(routeKey)) continue;
       let resolvedDocumentId: string | undefined;
       if (occurrence.route.kind === "page") {
@@ -137,7 +145,7 @@ export async function rebuildReferenceProjection(
           .where(
             and(
               eq(Page.id, occurrence.route.entityId),
-              eq(Page.user_id, userId),
+              eq(Page.user_id, accountId),
             ),
           )
           .limit(1);
@@ -148,7 +156,7 @@ export async function rebuildReferenceProjection(
             .where(
               and(
                 eq(JournalEntry.document_id, page.documentId),
-                eq(JournalEntry.user_id, userId),
+                eq(JournalEntry.user_id, accountId),
               ),
             )
             .limit(1);
@@ -161,7 +169,11 @@ export async function rebuildReferenceProjection(
           .where(
             and(
               eq(JournalEntry.date, occurrence.route.date),
-              eq(JournalEntry.user_id, userId),
+              eq(
+                JournalEntry.workspace_id,
+                occurrence.route.workspaceId ?? accountId,
+              ),
+              eq(JournalEntry.user_id, accountId),
             ),
           )
           .limit(1);
@@ -172,7 +184,7 @@ export async function rebuildReferenceProjection(
             .where(
               and(
                 eq(Page.document_id, entry.documentId),
-                eq(Page.user_id, userId),
+                eq(Page.user_id, accountId),
               ),
             )
             .limit(1);
@@ -201,7 +213,7 @@ export async function rebuildReferenceProjection(
               .from(Document)
               .where(
                 and(
-                  eq(Document.user_id, userId),
+                  eq(Document.user_id, accountId),
                   inArray(Document.id, [...targetDocumentIds]),
                 ),
               )
@@ -215,7 +227,7 @@ export async function rebuildReferenceProjection(
     for (const occurrence of extracted) {
       let target = occurrence.target;
       if (occurrence.route) {
-        const routeKey = `${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
+        const routeKey = `${occurrence.route.workspaceId ?? accountId}:${occurrence.route.kind}:${occurrence.route.kind === "page" ? occurrence.route.entityId : occurrence.route.date}`;
         const resolvedDocumentId = routeTargets.get(routeKey) ?? undefined;
         target =
           resolvedDocumentId && lockedTargetIds.has(resolvedDocumentId)
@@ -252,7 +264,7 @@ export async function rebuildReferenceProjection(
               and(
                 eq(BlockNode.id, target.blockId),
                 eq(BlockNode.document_id, target.documentId),
-                eq(BlockNode.user_id, userId),
+                eq(BlockNode.user_id, accountId),
               ),
             )
             .limit(1);
@@ -276,7 +288,8 @@ export async function rebuildReferenceProjection(
         target_key: targetKey,
         target_kind: target.kind,
         target_url: target.kind === "external" ? target.url : null,
-        user_id: userId,
+        user_id: accountId,
+        workspace_id: workspaceId,
       });
     }
   }
@@ -285,7 +298,7 @@ export async function rebuildReferenceProjection(
     .delete(DocumentReference)
     .where(
       and(
-        eq(DocumentReference.user_id, userId),
+        eq(DocumentReference.workspace_id, workspaceId),
         eq(DocumentReference.source_document_id, documentId),
       ),
     );
@@ -297,7 +310,7 @@ export async function rebuildReferenceProjection(
     .delete(BlockSearchText)
     .where(
       and(
-        eq(BlockSearchText.user_id, userId),
+        eq(BlockSearchText.workspace_id, workspaceId),
         eq(BlockSearchText.document_id, documentId),
       ),
     );
@@ -307,11 +320,12 @@ export async function rebuildReferenceProjection(
         block_id: block.id,
         document_id: documentId,
         search_text: authoredText(block.data).slice(0, 20_000),
-        user_id: userId,
+        user_id: accountId,
+        workspace_id: workspaceId,
       })),
     );
   }
-  await markExploreDirty(db, userId);
+  await markExploreDirty(db, workspaceId);
   return {
     blockSearchTextCount: blocks.length,
     malformedCount,
@@ -373,7 +387,7 @@ function validateReferenceProps(value: unknown) {
  */
 async function createReservedEntry(
   tx: TRPCContext["db"],
-  document: Pick<Document, "id" | "user_id">,
+  document: Pick<Document, "id" | "workspace_id" | "user_id">,
 ) {
   const [reservation] = await tx
     .delete(JournalReservation)
@@ -386,6 +400,7 @@ async function createReservedEntry(
       date: reservation.date,
       document_id: document.id,
       user_id: document.user_id,
+      workspace_id: document.workspace_id,
     })
     .returning();
   return entry;
@@ -401,10 +416,11 @@ async function createReservedEntry(
  */
 export async function saveBlocks(
   db: TRPCContext["db"],
-  source: Pick<Document, "id" | "user_id">,
+  source: Pick<Document, "id" | "workspace_id" | "user_id">,
   transactions: readonly BlockTransaction[],
 ) {
-  const userId = source.user_id;
+  const workspaceId = source.workspace_id;
+  const accountId = source.user_id;
   const [page] = await db
     .select()
     .from(Page)
@@ -424,7 +440,7 @@ export async function saveBlocks(
         .delete(BlockEdge)
         .where(
           and(
-            eq(BlockEdge.user_id, userId),
+            eq(BlockEdge.workspace_id, workspaceId),
             eq(BlockEdge.document_id, source.id),
             eq(BlockEdge.from_id, change.args.from_id),
             eq(BlockEdge.to_id, change.args.to_id),
@@ -439,7 +455,7 @@ export async function saveBlocks(
         .from(BlockNode)
         .where(
           and(
-            eq(BlockNode.user_id, userId),
+            eq(BlockNode.workspace_id, workspaceId),
             eq(BlockNode.document_id, source.id),
           ),
         );
@@ -460,7 +476,7 @@ export async function saveBlocks(
         .delete(DocumentReference)
         .where(
           and(
-            eq(DocumentReference.user_id, userId),
+            eq(DocumentReference.workspace_id, workspaceId),
             eq(DocumentReference.target_document_id, source.id),
             eq(DocumentReference.target_identity, "route"),
             inArray(DocumentReference.target_block_id, [...removedIds]),
@@ -470,7 +486,7 @@ export async function saveBlocks(
         .delete(BlockNode)
         .where(
           and(
-            eq(BlockNode.user_id, userId),
+            eq(BlockNode.workspace_id, workspaceId),
             eq(BlockNode.document_id, source.id),
             eq(BlockNode.id, change.args.id),
           ),
@@ -491,7 +507,7 @@ export async function saveBlocks(
           .where(
             and(
               eq(BlockNode.id, change.args.id),
-              eq(BlockNode.user_id, userId),
+              eq(BlockNode.workspace_id, workspaceId),
               eq(BlockNode.document_id, source.id),
             ),
           )
@@ -505,7 +521,7 @@ export async function saveBlocks(
           .where(
             and(
               eq(BlockNode.id, change.args.parent_id),
-              eq(BlockNode.user_id, userId),
+              eq(BlockNode.workspace_id, workspaceId),
               eq(BlockNode.document_id, source.id),
             ),
           )
@@ -517,12 +533,13 @@ export async function saveBlocks(
         .values({
           ...change.args,
           document_id: source.id,
-          user_id: userId,
+          user_id: accountId,
+          workspace_id: workspaceId,
         })
         .onConflictDoUpdate({
           set: change.args,
           setWhere: and(
-            eq(BlockNode.user_id, userId),
+            eq(BlockNode.workspace_id, workspaceId),
             eq(BlockNode.document_id, source.id),
           ),
           target: BlockNode.id,
@@ -539,7 +556,7 @@ export async function saveBlocks(
         .where(
           and(
             inArray(BlockNode.id, [change.args.from_id, change.args.to_id]),
-            eq(BlockNode.user_id, userId),
+            eq(BlockNode.workspace_id, workspaceId),
             eq(BlockNode.document_id, source.id),
           ),
         );
@@ -549,7 +566,8 @@ export async function saveBlocks(
         from_id: change.args.from_id,
         to_id: change.args.to_id,
         type: change.args.type,
-        user_id: userId,
+        user_id: accountId,
+        workspace_id: workspaceId,
       });
     }
   }
@@ -560,7 +578,9 @@ export async function saveBlocks(
     .set({
       updated_at: sql`greatest(clock_timestamp(), ${Document.updated_at} + interval '1 microsecond', ${page?.updated_at ?? entry?.updated_at ?? null}::timestamptz + interval '1 microsecond')`,
     })
-    .where(and(eq(Document.id, source.id), eq(Document.user_id, userId)))
+    .where(
+      and(eq(Document.id, source.id), eq(Document.workspace_id, workspaceId)),
+    )
     .returning({ id: Document.id, updatedAt: Document.updated_at });
   if (!document)
     throw new TRPCError({ code: "NOT_FOUND", message: "Document not found" });
@@ -569,9 +589,12 @@ export async function saveBlocks(
     .select()
     .from(BlockNode)
     .where(
-      and(eq(BlockNode.user_id, userId), eq(BlockNode.document_id, source.id)),
+      and(
+        eq(BlockNode.workspace_id, workspaceId),
+        eq(BlockNode.document_id, source.id),
+      ),
     );
-  await rebuildReferenceProjection(db, userId, source.id, blocks);
+  await rebuildReferenceProjection(db, workspaceId, source.id, blocks);
   if (entry)
     await db
       .update(JournalEntry)

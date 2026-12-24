@@ -62,6 +62,38 @@ describe("reference URL handling", () => {
     ).toEqual({ entityId: pageId, kind: "page" });
   });
 
+  test("identifies a workspace explicitly on qualified page and journal links", () => {
+    expect(
+      classifyInternalUrl(
+        `/w/work/pages/${pageId}#block=${pageId}`,
+        [],
+        appUrl,
+      ),
+    ).toEqual({
+      blockId: pageId,
+      entityId: pageId,
+      kind: "page",
+      workspaceId: "work",
+    });
+    expect(
+      classifyInternalUrl("/w/personal/journal/2026-01-15", [], appUrl),
+    ).toEqual({
+      date: "2026-01-15",
+      kind: "journal",
+      workspaceId: "personal",
+    });
+    expect(
+      classifyInternalUrl("/w/work%2Fother/journal/2026-01-15", [], appUrl),
+    ).toBeNull();
+    expect(
+      classifyInternalUrl(
+        "https://external.example/w/work/journal/2026-01-15",
+        [],
+        appUrl,
+      ),
+    ).toBeNull();
+  });
+
   test("normalizes external identity without equating query or fragment variants", () => {
     expect(normalizeExternalUrl("https://EXAMPLE.com:443/a#one")).toBe(
       "https://example.com/a",

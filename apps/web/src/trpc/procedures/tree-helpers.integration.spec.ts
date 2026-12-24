@@ -9,6 +9,7 @@ import {
   orderedChildren,
 } from "~/trpc/procedures/tree-helpers";
 import { queueFolderDeletionCleanup } from "~/workflows/folder-deletion-queue";
+import { listWorkspaces } from "~/workspaces/server";
 import { createPostgresFixture } from "../../testing/postgres";
 import { ancestorNodeIds } from "./tree-ancestors";
 
@@ -33,19 +34,20 @@ beforeEach(async () => {
   await db
     .insert(schema.user)
     .values({ email: "tree@example.invalid", id: owner, name: "Tree fixture" });
-  await client`INSERT INTO folder (id, user_id, name) VALUES (${folderId}, ${owner}, 'Fixture folder')`;
-  await client`INSERT INTO tree_node (id, user_id, node_type, folder_id) VALUES (${folderId}, ${owner}, 'folder', ${folderId})`;
+  await listWorkspaces(db, owner);
+  await client`INSERT INTO folder (id, workspace_id,user_id, name) VALUES (${folderId}, ${owner},${owner}, 'Fixture folder')`;
+  await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, folder_id) VALUES (${folderId}, ${owner},${owner}, 'folder', ${folderId})`;
   for (const id of ids) {
-    await client`INSERT INTO document (id, user_id) VALUES (${id}, ${owner})`;
-    await client`INSERT INTO page (id, document_id, user_id, title) VALUES (${id}, ${id}, ${owner}, ${id})`;
-    await client`INSERT INTO tree_node (id, user_id, node_type, page_id) VALUES (${id}, ${owner}, 'page', ${id})`;
+    await client`INSERT INTO document (id, workspace_id,user_id) VALUES (${id}, ${owner},${owner})`;
+    await client`INSERT INTO page (id, document_id, workspace_id,user_id, title) VALUES (${id}, ${id}, ${owner},${owner}, ${id})`;
+    await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, page_id) VALUES (${id}, ${owner},${owner}, 'page', ${id})`;
     await db.transaction((tx) =>
       insertEdgeAtPosition({
         db: tx,
         nodeId: id,
         parentNodeId: null,
         position: "after",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
   }
@@ -56,7 +58,7 @@ async function read(parentNodeId: string | null = null) {
     db,
     limit: 50,
     parentNodeId,
-    userId: owner,
+    workspaceId: owner,
   });
   const edges = result.edges;
   for (const [index, edge] of edges.entries()) {
@@ -76,7 +78,7 @@ integration(
           db: tx,
           destination: { parent_node_id: parentNodeId, position: "after" },
           nodeId: ids[0] ?? "",
-          userId: owner,
+          workspaceId: owner,
         }),
       );
       expect(
@@ -145,14 +147,14 @@ integration(
       db,
       limit: 2,
       parentNodeId: null,
-      userId: owner,
+      workspaceId: owner,
     });
     await db.transaction((tx) =>
       moveNode({
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[1] ?? "",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     const second = await orderedChildren({
@@ -160,7 +162,7 @@ integration(
       db,
       limit: 2,
       parentNodeId: null,
-      userId: owner,
+      workspaceId: owner,
     });
     expect(second.resetRequired).toBe(true);
     expect(second.edges.map((edge) => edge.node_id)).toEqual([ids[0], ids[2]]);
@@ -175,21 +177,21 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[0] ?? "",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     const first = await orderedChildren({
       db,
       limit: 2,
       parentNodeId: null,
-      userId: owner,
+      workspaceId: owner,
     });
     const second = await orderedChildren({
       cursorEdgeId: first.nextCursor,
       db,
       limit: 2,
       parentNodeId: null,
-      userId: owner,
+      workspaceId: owner,
     });
     expect(
       [...first.edges, ...second.edges].map((edge) => edge.node_id),
@@ -207,7 +209,7 @@ integration(
           db: tx,
           destination: { parent_node_id: randomUUID(), position: "after" },
           nodeId: ids[0] ?? "",
-          userId: owner,
+          workspaceId: owner,
         }),
       ),
     ).rejects.toThrow("Destination parent node not found");
@@ -226,7 +228,7 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[2] ?? "",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -250,7 +252,7 @@ integration(
           position: "after",
         },
         nodeId: ids[0] ?? "",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -269,7 +271,7 @@ integration(
           db: tx,
           destination: { parent_node_id: null, position: "after" },
           nodeId: ids[0] ?? "",
-          userId: owner,
+          workspaceId: owner,
         }),
       );
     }
@@ -289,7 +291,7 @@ integration(
           db: tx,
           destination: { parent_node_id: folderId, position: "after" },
           nodeId: id,
-          userId: owner,
+          workspaceId: owner,
         }),
       );
     }
@@ -320,7 +322,7 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[0] ?? "",
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -341,7 +343,7 @@ integration(
             db: tx,
             destination: { parent_node_id: null, position: "after" },
             nodeId: id,
-            userId: owner,
+            workspaceId: owner,
           }),
         ),
       ),
@@ -361,7 +363,7 @@ integration(
         db: tx,
         destination: { parent_node_id: folderId },
         nodeId: ids[0]!,
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     expect(await ancestorNodeIds(db, owner, ids[0]!)).toEqual([
@@ -378,7 +380,7 @@ integration(
         db: tx,
         destination: { parent_node_id: null },
         nodeId: ids[0]!,
-        userId: owner,
+        workspaceId: owner,
       }),
     );
     expect(await ancestorNodeIds(db, owner, ids[0]!)).toEqual([ids[0]]);

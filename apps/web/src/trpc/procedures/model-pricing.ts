@@ -2,7 +2,7 @@ import { zInsertModelPricing } from "@acme/db/schema";
 import { zUsageUnit } from "@acme/db/usage";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
-import { protectedProcedure, publicProcedure } from "../trpc";
+import { accountProcedure, publicProcedure } from "../trpc";
 
 export const modelPricingRouter = {
   getAllPricingForModel: publicProcedure
@@ -67,7 +67,7 @@ export const modelPricingRouter = {
         });
       }
     }),
-  upsertPricing: protectedProcedure
+  upsertPricing: accountProcedure
     .input(zInsertModelPricing)
     .mutation(async () => {
       // Intentionally disabled until we add an authenticated admin-only pricing flow.

@@ -68,7 +68,7 @@ part of the same layout problem as the floating launcher.
 
 ### A page move across two views
 
-A writer filters All pages, opens a page’s [Move to folder action](../../apps/web/src/app/(app)/library/_components/library-page-row.tsx)
+A writer filters All pages, opens a page’s [Move to folder action](../../apps/web/src/app/(app)/pages/_components/pages-view-row.tsx)
 and chooses another folder. Changing the filter while the move is pending
 can remove the source row. The action needs to retain the
 target and report a failure even after that row unmounts. After the request finishes, the tree and the
@@ -111,6 +111,9 @@ focus, the last editable line, assistant draft and reading position. A
 component story can isolate a control. Only a running app exercises the
 interaction between routes, preferences and document sessions.
 
+[Workspaces](0020-personal-workspaces.md) later renamed the Library to Pages and
+changed the sidebar and header.
+
 Keep the [workspace design reference](../design/2026-12-notebook-with-independent-panels/README.md) for
 visual comparisons. It records approved states, including proposals and gaps.
 It cannot establish which features shipped. When a later choice changes
@@ -122,4 +125,4 @@ after this release.
 
 - [Release #499](https://github.com/atomly/journl/pull/499) combined the redesign on main.
 - Compare the [signed-in layout](../../apps/web/src/app/(app)/layout.tsx) with the [surface rules](../../packages/ui/src/materials.css) to see which layer owns each constraint.
-- [Workspace journeys](../../apps/web/src/app/(app)/_components/workspace-navigation-and-panels.browser.spec.ts) and [Library journeys](../../apps/web/src/app/(app)/library/library.browser.spec.ts) exercise route and panel behavior. [#485](https://github.com/atomly/journl/pull/485) explains the move toward observable actions in those tests.
+- [Workspace journeys](../../apps/web/src/app/(app)/_components/workspace-navigation-and-panels.browser.spec.ts) and [Library journeys](../../apps/web/src/app/(app)/pages/pages.browser.spec.ts) exercise route and panel behavior. [#485](https://github.com/atomly/journl/pull/485) explains the move toward observable actions in those tests.

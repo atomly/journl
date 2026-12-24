@@ -31,7 +31,7 @@ export const referenceBacklinksProcedures = {
         .where(
           and(
             eq(Document.id, input.documentId),
-            eq(Document.user_id, ctx.session.user.id),
+            eq(Document.workspace_id, ctx.workspaceId),
           ),
         )
         .limit(1);
@@ -39,7 +39,7 @@ export const referenceBacklinksProcedures = {
       const cursorScope = JSON.stringify({
         blockId: input.blockId ?? null,
         documentId: input.documentId,
-        userId: ctx.session.user.id,
+        workspaceId: ctx.workspaceId,
       });
       let after: string | undefined;
       if (input.cursor) {
@@ -66,7 +66,7 @@ export const referenceBacklinksProcedures = {
         .from(DocumentReference)
         .where(
           and(
-            eq(DocumentReference.user_id, ctx.session.user.id),
+            eq(DocumentReference.workspace_id, ctx.workspaceId),
             eq(DocumentReference.target_document_id, input.documentId),
             input.blockId
               ? eq(DocumentReference.target_block_id, input.blockId)
@@ -91,7 +91,7 @@ export const referenceBacklinksProcedures = {
               .from(Page)
               .where(
                 and(
-                  eq(Page.user_id, ctx.session.user.id),
+                  eq(Page.workspace_id, ctx.workspaceId),
                   inArray(Page.document_id, selectedIds),
                 ),
               )
@@ -106,7 +106,7 @@ export const referenceBacklinksProcedures = {
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  eq(JournalEntry.workspace_id, ctx.workspaceId),
                   inArray(JournalEntry.document_id, selectedIds),
                 ),
               )
@@ -120,7 +120,7 @@ export const referenceBacklinksProcedures = {
               .from(DocumentReference)
               .where(
                 and(
-                  eq(DocumentReference.user_id, ctx.session.user.id),
+                  eq(DocumentReference.workspace_id, ctx.workspaceId),
                   eq(DocumentReference.target_document_id, input.documentId),
                   input.blockId
                     ? eq(DocumentReference.target_block_id, input.blockId)
@@ -141,7 +141,7 @@ export const referenceBacklinksProcedures = {
                   .from(DocumentReference)
                   .where(
                     and(
-                      eq(DocumentReference.user_id, ctx.session.user.id),
+                      eq(DocumentReference.workspace_id, ctx.workspaceId),
                       eq(
                         DocumentReference.target_document_id,
                         input.documentId,
@@ -178,7 +178,7 @@ export const referenceBacklinksProcedures = {
             .from(BlockNode)
             .where(
               and(
-                eq(BlockNode.user_id, ctx.session.user.id),
+                eq(BlockNode.workspace_id, ctx.workspaceId),
                 inArray(BlockNode.id, snippetBlockIds),
               ),
             )
@@ -254,7 +254,7 @@ export const referenceBacklinksProcedures = {
         .where(
           and(
             eq(Document.id, input.documentId),
-            eq(Document.user_id, ctx.session.user.id),
+            eq(Document.workspace_id, ctx.workspaceId),
           ),
         )
         .limit(1);
@@ -264,7 +264,7 @@ export const referenceBacklinksProcedures = {
         .from(DocumentReference)
         .where(
           and(
-            eq(DocumentReference.user_id, ctx.session.user.id),
+            eq(DocumentReference.workspace_id, ctx.workspaceId),
             input.direction === "outgoing"
               ? eq(DocumentReference.source_document_id, input.documentId)
               : eq(DocumentReference.target_document_id, input.documentId),
@@ -293,7 +293,7 @@ export const referenceBacklinksProcedures = {
               .from(Page)
               .where(
                 and(
-                  eq(Page.user_id, ctx.session.user.id),
+                  eq(Page.workspace_id, ctx.workspaceId),
                   inArray(Page.document_id, sourceDocumentIds),
                 ),
               )
@@ -307,7 +307,7 @@ export const referenceBacklinksProcedures = {
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  eq(JournalEntry.workspace_id, ctx.workspaceId),
                   inArray(JournalEntry.document_id, sourceDocumentIds),
                 ),
               )
@@ -318,7 +318,7 @@ export const referenceBacklinksProcedures = {
               .from(BlockNode)
               .where(
                 and(
-                  eq(BlockNode.user_id, ctx.session.user.id),
+                  eq(BlockNode.workspace_id, ctx.workspaceId),
                   inArray(BlockNode.document_id, sourceDocumentIds),
                 ),
               )

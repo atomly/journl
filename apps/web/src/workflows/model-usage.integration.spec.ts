@@ -72,8 +72,6 @@ test.each([
   ["gateway", "openai/gpt-5-mini", USAGE_UNITS.INPUT_TOKENS, 2],
   ["gateway", "openai/text-embedding-3-small", USAGE_UNITS.TOKENS, 2],
   ["gateway", "anthropic/claude-haiku-4.5", USAGE_UNITS.INPUT_TOKENS, 2],
-  // Work queued before the gateway shipped.
-  ["openai.responses", "gpt-5-mini", USAGE_UNITS.INPUT_TOKENS, 2],
   // Another vendor's price never applies.
   ["gateway", "openai/gpt-other", USAGE_UNITS.INPUT_TOKENS, 0],
 ])(

@@ -189,8 +189,7 @@ export function HeaderRouteActions({
     return () => observer.disconnect();
   }, [journal, mobile]);
   const inlineJournal = journal && !mobile && wideJournal;
-  const explore =
-    pathname.startsWith("/explore") || pathname.startsWith("/graph");
+  const explore = pathname.startsWith("/explore");
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
   const { preferences, updatePreferences } = useAppPreferences();

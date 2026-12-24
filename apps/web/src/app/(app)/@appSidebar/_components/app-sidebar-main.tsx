@@ -37,8 +37,7 @@ export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
 
   const isActive = (url: string) =>
     pathname === url ||
-    (url === "/journal" && pathname.startsWith("/journal/")) ||
-    (url === "/explore" && pathname === "/graph");
+    (url === "/journal" && pathname.startsWith("/journal/"));
   const handleNavigationClick = () => {
     if (isMobile || openMobile) {
       setOpenMobile(false);

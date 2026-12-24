@@ -21,7 +21,7 @@ import type { User } from "better-auth";
 import { z } from "zod/v4";
 import { getChatRootThreadId } from "~/ai/chat-thread";
 import { zDocumentWriterOperation } from "~/ai/document-writer-operation";
-import { miniModel } from "~/ai/providers/openai/text";
+import { models } from "~/ai/models";
 import { startModelUsage } from "~/workflows/model-usage";
 import {
   checkDocumentEdit,
@@ -119,7 +119,7 @@ Do not add assistant signatures, acknowledgements, or commentary.
 These operations are a proposal. Do not claim that changes were applied or saved.`,
   maxRetries: 0,
   memory: async () => (await import("~/ai/mastra/memory/memory")).journlMemory,
-  model: miniModel,
+  model: models.writer,
   name: "Document writer",
   tools: {},
 });

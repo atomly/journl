@@ -1,4 +1,4 @@
-import { and, desc, eq, lte, sql } from "@acme/db";
+import { and, desc, eq, like, lte, or, sql } from "@acme/db";
 import { db } from "@acme/db/client";
 import { ModelPricing, UsageAggregate } from "@acme/db/schema";
 import { ensureUsagePeriodAtDate, zUsageUnit } from "@acme/db/usage";
@@ -89,6 +89,23 @@ async function resolveUsagePeriod(input: {
 }
 resolveUsagePeriod.maxRetries = 5;
 
+/**
+ * Find whose price applies. The gateway calls itself the provider and puts the
+ * vendor in the model ID, as in `openai/gpt-5-mini`.
+ */
+function pricedModel(input: { modelId: string; modelProvider: string }) {
+  const slash = input.modelId.indexOf("/");
+  if (slash > 0)
+    return {
+      model: input.modelId.slice(slash + 1),
+      vendor: input.modelId.slice(0, slash),
+    };
+  return {
+    model: input.modelId,
+    vendor: input.modelProvider.split(".")[0] ?? input.modelProvider,
+  };
+}
+
 async function determineUsageCost(input: {
   eventDate: string;
   metrics: Array<z.infer<typeof zUsageMetric>>;
@@ -106,6 +123,7 @@ async function determineUsageCost(input: {
   }
 
   const units = [...quantitiesByUnit.keys()];
+  const { model, vendor } = pricedModel(input);
 
   const pricingRecords = await db
     .select({
@@ -115,8 +133,12 @@ async function determineUsageCost(input: {
     .from(ModelPricing)
     .where(
       and(
-        eq(ModelPricing.model_id, input.modelId),
-        eq(ModelPricing.model_provider, input.modelProvider),
+        eq(ModelPricing.model_id, model),
+        // Prices are stored per API, such as `openai.responses`.
+        or(
+          eq(ModelPricing.model_provider, vendor),
+          like(ModelPricing.model_provider, `${vendor}.%`),
+        ),
         inArray(ModelPricing.unit_type, units),
         lte(ModelPricing.effective_date, input.eventDate),
       ),

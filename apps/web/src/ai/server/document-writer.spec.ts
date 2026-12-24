@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   stream: vi.fn(),
   usage: vi.fn(),
 }));
-vi.mock("~/env", () => ({ env: { OPENAI_API_KEY: "unused" } }));
+vi.mock("~/env", () => ({ env: { AI_WRITER_MODEL: "openai/gpt-5-mini" } }));
 vi.mock("server-only", () => ({}));
 vi.mock("@mastra/core/agent", () => ({
   Agent: class {
@@ -1310,7 +1310,7 @@ describe("document writer proposal stream", () => {
     );
     expect(mocks.agentOptions).toMatchObject({
       id: "document-writer",
-      model: { modelId: "gpt-5-mini" },
+      model: { modelId: "openai/gpt-5-mini" },
     });
     expect(Object.keys(mocks.agentOptions.tools as object)).toEqual([]);
     expect(mocks.agentOptions.memory).toEqual(expect.any(Function));

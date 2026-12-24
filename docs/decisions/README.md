@@ -15,6 +15,7 @@ Choose a path through the decisions.
   [overlapping edits](0015-merge-overlapping-edits.md).
 - **AI.** Connect [chat and writing](0009-chat-and-writing.md) to
   [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
+  See how each task [chooses its model](0021-ai-gateway.md).
 
 The retrospective records reconstruct decisions from merged pull requests and
 code. Their dates follow the merge commit’s local calendar date in Git (`%cs`).
@@ -43,6 +44,7 @@ is superseded.
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
 | [0019 · Migrate tables to one cell format](0019-structured-table-cells.md) | 2026-12-21 | Accepted |
+| [0021 · Send model calls through AI Gateway and choose a model per task](0021-ai-gateway.md) | 2026-12-24 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

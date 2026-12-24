@@ -13,7 +13,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { embed } from "ai";
 import { z } from "zod/v4";
-import { model } from "~/ai/providers/openai/embedding";
+import { models } from "~/ai/models";
 import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
@@ -341,7 +341,7 @@ export const journalRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const { embedding } = await embed({
-          model,
+          model: models.embedding,
           value: input.query,
         });
 

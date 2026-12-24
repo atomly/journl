@@ -4,10 +4,10 @@ import { expect, test } from "~/testing/browser/fixtures";
 // Native Mastra storage and real model calls: intercepted chat streams cannot
 // prove that edited text, earlier answers and tool history reach the right thread.
 // biome-ignore lint/style/noProcessEnv: Explicit opt-in to paid provider acceptance.
-const liveAI = Boolean(process.env.BROWSER_TEST_OPENAI_API_KEY);
+const liveAI = Boolean(process.env.BROWSER_TEST_AI_GATEWAY_API_KEY);
 test.skip(
   !liveAI,
-  "Set BROWSER_TEST_OPENAI_API_KEY for real conversation branching acceptance",
+  "Set BROWSER_TEST_AI_GATEWAY_API_KEY for real conversation branching acceptance",
 );
 
 test("Edit and Retry work without conversation switching and start fresh after reload", async ({

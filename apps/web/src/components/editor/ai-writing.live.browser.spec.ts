@@ -8,10 +8,10 @@ import { expect, test } from "~/testing/browser/fixtures";
 // Explicit opt-in: the ordinary browser suite uses no paid provider credentials.
 // Auth, chat, generation, streaming, editor transactions and persistence are real.
 // biome-ignore lint/style/noProcessEnv: Explicit opt-in to paid provider acceptance.
-const liveAI = Boolean(process.env.BROWSER_TEST_OPENAI_API_KEY);
+const liveAI = Boolean(process.env.BROWSER_TEST_AI_GATEWAY_API_KEY);
 test.skip(
   !liveAI,
-  "Set BROWSER_TEST_OPENAI_API_KEY to run real-provider writing acceptance",
+  "Set BROWSER_TEST_AI_GATEWAY_API_KEY to run real-provider writing acceptance",
 );
 
 test("live chat creates, edits, selects, reopens and persists structured writing", async ({

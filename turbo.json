@@ -1,6 +1,13 @@
 {
   "$schema": "https://turborepo.org/schema.json",
   "globalEnv": [
+    "AI_CHAT_MODEL",
+    "AI_CHECKER_MODEL",
+    "AI_GATEWAY_API_KEY",
+    "AI_GATEWAY_URL",
+    "AI_LOOKUP_MODEL",
+    "AI_RESEARCH_MODEL",
+    "AI_WRITER_MODEL",
     "AUTH_GITHUB_ID",
     "AUTH_GITHUB_SECRET",
     "AUTH_GOOGLE_ID",
@@ -10,8 +17,6 @@
     "AUTH_RATE_LIMIT",
     "AUTH_SECRET",
     "CRON_SECRET",
-    "OPENAI_API_KEY",
-    "OPENAI_API_URL",
     "PORT",
     "POSTGRES_LISTEN_URL",
     "POSTGRES_SSL_MODE",

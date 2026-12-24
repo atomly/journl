@@ -4,7 +4,7 @@ import { USAGE_UNITS } from "@acme/db/usage";
 import { type DocumentBlock, documentRows } from "@acme/document";
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod/v4";
-import { miniModel } from "~/ai/providers/openai/text";
+import { models } from "~/ai/models";
 import type { startModelUsage } from "~/workflows/model-usage";
 import type { DocumentWriterRequest } from "./document-writer-request";
 
@@ -28,7 +28,7 @@ An empty or unchanged proposal does not satisfy a request for additions. It can 
 Report each unmet requirement as one brief factual sentence with the expected and actual result. Do not quote document passages.
 You cannot edit, research, navigate, or apply changes.`,
   maxRetries: 0,
-  model: miniModel,
+  model: models.checker,
   name: "Document edit checker",
   tools: {},
 });
@@ -95,7 +95,14 @@ export async function checkDocumentEdit({
         maxOutputTokens: 2000,
         timeout: { stepMs: 30_000, totalMs: 30_000 },
       },
-      providerOptions: { openai: { reasoningEffort: "low", store: false } },
+      providerOptions: {
+        // Mastra only turns strict output on by itself for direct OpenAI models.
+        openai: {
+          reasoningEffort: "low",
+          store: false,
+          strictJsonSchema: true,
+        },
+      },
       structuredOutput: {
         errorStrategy: "strict",
         jsonPromptInjection: false,

@@ -1,10 +1,10 @@
 import { expect, test } from "~/testing/browser/fixtures";
 
 // biome-ignore lint/style/noProcessEnv: Explicit opt-in to paid provider acceptance.
-const liveAI = Boolean(process.env.BROWSER_TEST_OPENAI_API_KEY);
+const liveAI = Boolean(process.env.BROWSER_TEST_AI_GATEWAY_API_KEY);
 test.skip(
   !liveAI,
-  "Set BROWSER_TEST_OPENAI_API_KEY for real history acceptance",
+  "Set BROWSER_TEST_AI_GATEWAY_API_KEY for real history acceptance",
 );
 
 test("fresh chats do not restore historical messages and requests send only new input", async ({

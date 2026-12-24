@@ -1,3 +1,4 @@
+import { decodeBytes } from "@acme/better-editor/collaboration/document-transport";
 import { and, eq } from "@acme/db";
 import { Document, DocumentReference, zDocument } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
@@ -13,10 +14,7 @@ import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure } from "../trpc";
 import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
-const bytes = z
-  .base64()
-  .max(1_400_000)
-  .transform((value) => Buffer.from(value, "base64"));
+const bytes = z.base64().max(1_400_000);
 
 const documentProcedure = editProcedure.input(
   z.object({ documentId: z.uuid() }),
@@ -93,6 +91,9 @@ export const documentRouter = {
       }),
     )
     .query(({ ctx, input: { documentId, revision, vector } }) =>
-      syncDocument(ctx, documentId, { revision, vector }),
+      syncDocument(ctx, documentId, {
+        revision,
+        vector: vector === undefined ? undefined : decodeBytes(vector),
+      }),
     ),
 } satisfies TRPCRouterRecord;

@@ -63,6 +63,8 @@
     "./collaboration/rebase": "./src/collaboration/rebase.ts",
     "./collaboration/session": "./src/collaboration/session.ts",
     "./collaboration/sse": "./src/collaboration/sse.ts",
+    "./collaboration/document-server": "./src/collaboration/document-server.ts",
+    "./collaboration/document-transport": "./src/collaboration/document-transport.ts",
     "./collaboration/merge-write": "./src/collaboration/merge-write.ts",
     "./collaboration/merge-text": "./src/collaboration/merge-text.ts",
     "./spec/block": "./src/spec/block.ts",

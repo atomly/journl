@@ -122,4 +122,4 @@ routing and concurrency rules every time a new writer was introduced.
 - [#542](https://github.com/atomly/journl/pull/542) switched both editors.
 - [#554](https://github.com/atomly/journl/pull/554) unified the implementations and removed draft restoration.
 - [#555](https://github.com/atomly/journl/pull/555) covered the common path against PostgreSQL.
-- See the [server writer](../../apps/web/src/documents/collaboration.ts), [browser session](../../apps/web/src/components/editor/document-session.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).
+- See the [server writer](../../apps/web/src/documents/document-adapter.ts), [browser session](../../apps/web/src/components/editor/document-session.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).

@@ -202,79 +202,78 @@ shared state. Classify an incompatible client as `reload` and preserve pending w
 Change the identifier when clients can no longer exchange edits safely.
 A new app build or dependency release need not change the protocol.
 
-## Merge a write in a server transaction
+## Save documents on a server
 
-Save this module as `merge.ts`. The host supplies the latest saved state
-and a function that reads a previous snapshot by revision.
+`createDocumentServer` merges writes and answers readers. Give it an adapter
+that says where documents are kept. Save this module as `server.ts`.
 
 ```ts
-import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
-import type { SessionWrite } from "@acme/better-editor/collaboration/session";
+import {
+  createDocumentServer,
+  type DocumentAdapter,
+} from "@acme/better-editor/collaboration/document-server";
 import { definition } from "./definition";
 
-type Saved = {
-  state: Uint8Array;
-  revision: number;
-  structureRevision: number;
-};
-
-export function merge(
-  saved: Saved,
-  write: SessionWrite,
-  stateAt: (revision: number) => Promise<Uint8Array | undefined>,
-) {
-  return mergeWrite({
-    definition,
-    state: saved.state,
-    update: write.update,
-    resumes: write.resumes,
-    stale: write.base < saved.revision,
-    structureChanged: write.base < saved.structureRevision,
-    ancestor: () => stateAt(write.base),
-  });
-}
+export const createServer = (adapter: DocumentAdapter<typeof definition>) =>
+  createDocumentServer({ adapter, definition });
 ```
 
-1. Check the writer's permission. Serialize access to this document.
-2. Check for a receipt. For a duplicate of the same write, return the original receipt.
-3. Reject a base revision greater than the saved revision.
-4. Call `mergeWrite`. Supply the common ancestor from trusted history when the function requests it.
-5. Compare `before` and `after` to update the host's derived records.
-6. If `structural` is true, advance the structural revision.
-7. Commit the shared state, revision, changed blocks and receipt together.
-8. Announce the revision only after the transaction commits.
+Create the adapter for one request and one person. It has two functions:
 
-Save the shared state even when the visible blocks match. A replica can
-change without a visible edit. If `repaired` is true, the client must
-read the merged state.
+- `load` reads the latest version. It needs no lock.
+- `transaction` locks the document, calls `run`, and returns its result. `run`
+  receives `load`, `hasWrite` and `save` for that document. If `run` throws,
+  undo everything and pass the error on.
 
-If `mergeWrite` throws `WriteMergeError` with reason `invalid` or `too-old`,
-do not save the write. If the required base is missing, recover the edits
-before you retry.
+In both, check that the person may edit the document. Throw
+`DocumentError("missing")` if they may not, or if it does not exist.
+
+If a document has blocks but no shared state yet, create the state once, under the
+lock, with `createCollaborativeDocument({ definition, blocks }).snapshot()`.
+Store it with revision `0`. Creating it again from the same blocks gives it
+different shared identities, unless both copies use `seedCollaborationState`.
+
+In `save`, store `change.stored` and the write ID together. Update rows, search
+or links from `change.before` and `change.after` in the same transaction.
+Announce `change.update` only after the transaction commits.
+
+The server has four functions:
+
+| Function | Use |
+| --- | --- |
+| `load(documentId)` | Send the complete saved copy with a page |
+| `read(documentId, stateVector)` | Send a client what it is missing |
+| `commit(write)` | Save one write from a client. It is safe to repeat. |
+| `open(documentId)` | Edit the document in this process |
+
+If `commit` returns `saved: false`, nothing was stored. Someone moved, removed
+or retyped blocks since the edit was made. Send the same write again with
+`baseState`, the saved copy at its `base`.
+
+A `DocumentError` with the reason `refused` means that the write can never be
+saved. Do not retry it. Keep the edits so the person can recover them.
 
 ## Edit from a server process
 
-Create the first replica from blocks. Use the saved snapshot for each later
-replica. Rebuilding a replica from identical JSON gives it different shared
-identities, unless both copies use `seedCollaborationState`.
-
 ```ts
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
-import { definition, type Operation } from "./definition";
+import type { createServer } from "./server";
+import type { Operation } from "./definition";
 
-export function edit(snapshot: Uint8Array, operations: Operation[]) {
-  const replica = createCollaborativeDocument({ definition, update: snapshot });
-  try {
-    return replica.edit(operations);
-  } finally {
-    replica.destroy();
-  }
+export async function edit(
+  server: ReturnType<typeof createServer>,
+  documentId: string,
+  generate: (blocks: unknown[]) => Promise<Operation[]>,
+  signal: AbortSignal,
+) {
+  const draft = await server.open(documentId);
+  const operations = await generate(draft.blocks);
+  return draft.save(operations, { id: crypto.randomUUID(), signal });
 }
 ```
 
-An unchanged batch can return `undefined`. If the batch returns an update,
-send it through the same writer. Use the original base revision and a stable
-write ID.
+`draft.blocks` does not change while people keep typing. `save` merges the
+operations with everything saved in the meantime. Repeat an `id` to save the
+same work only once. An unchanged batch returns `changed: false`.
 
 ## Choose the recovery action
 

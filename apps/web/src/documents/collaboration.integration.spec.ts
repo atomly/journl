@@ -18,7 +18,7 @@ import { pagesRouter } from "~/trpc/procedures/pages";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
 import { listWorkspaces } from "~/workspaces/server";
-import { openServerDraft } from "./collaboration";
+import { documentServer } from "./document-adapter";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
 import { documentProtocol } from "./protocol";
@@ -304,7 +304,7 @@ test("repeating a commit returns the first result without saving it twice", asyn
 
 test("an agent and a person editing different blocks both keep their work", async () => {
   const { documentId, first, opened, page, third } = await openPage();
-  const agent = await openServerDraft(contextFor(owner), documentId);
+  const agent = await documentServer(contextFor(owner)).open(documentId);
   expect(agent.blocks[0]).toMatchObject({ id: first });
 
   // The person keeps typing while the agent writes.
@@ -325,9 +325,9 @@ test("an agent and a person editing different blocks both keep their work", asyn
     },
   ];
   const run = randomUUID();
-  const receipt = await agent.commit(run, operations);
+  const receipt = await agent.save(operations, { id: run });
   expect(receipt).toEqual({ changed: true, revision: 2 });
-  expect(await agent.commit(run, operations)).toEqual(receipt);
+  expect(await agent.save(operations, { id: run })).toEqual(receipt);
 
   expect(await savedBlocks(page.id)).toMatchObject([
     { content: [{ text: "Written by the agent" }], id: first },
@@ -341,10 +341,9 @@ test.each(["agent", "person"] as const)(
   "when a late %s removes a block that someone just typed in, the typing stays",
   async (late) => {
     const { documentId, first, opened, page, second, third } = await openPage();
-    const agent = await openServerDraft(contextFor(owner), documentId);
+    const agent = await documentServer(contextFor(owner)).open(documentId);
     const write = {
-      agent: (operations: DocumentOperation[]) =>
-        agent.commit(randomUUID(), operations),
+      agent: (operations: DocumentOperation[]) => agent.save(operations),
       person: (operations: DocumentOperation[]) =>
         commitFrom(opened, operations),
     };
@@ -444,13 +443,13 @@ test("removing the last blocks from two tabs at once still leaves a document", a
 
 test("a slow agent still merges after more commits than the server keeps", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
-  const agent = await openServerDraft(contextFor(owner), documentId);
+  const agent = await documentServer(contextFor(owner)).open(documentId);
   let current = opened;
   for (let index = 0; index < 40; index++) {
     await commitFrom(current, [rewrite(third, `Typing ${index}`)]);
     current = await reopen(documentId);
   }
-  await agent.commit(randomUUID(), [
+  await agent.save([
     { afterId: second, id: first, parentId: null, type: "move" },
   ]);
   expect((await savedBlocks(page.id))?.map((block) => block.id)).toEqual([
@@ -460,11 +459,106 @@ test("a slow agent still merges after more commits than the server keeps", async
   ]);
 });
 
+/** One edit to `opened`, in the form that BetterEditor sends. */
+function writeFrom(
+  opened: { documentId: string; revision: number; state: string },
+  operations: DocumentOperation[],
+) {
+  const tab = createCollaborativeDocument({
+    definition: journlDocument,
+    update: bytes(opened.state),
+  });
+  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
+  const update = tab.edit(operations);
+  tab.destroy();
+  if (!update) throw new Error("Missing local edit");
+  return {
+    base: opened.revision,
+    documentId: opened.documentId,
+    id: randomUUID(),
+    stateVector,
+    update: Buffer.from(update).toString("base64"),
+  };
+}
+
+test("an offline edit merges however much was saved since, once its base is sent", async () => {
+  const { documentId, first, page, second, third } = await openPage();
+  const documents = documentServer(contextFor(owner));
+  const opened = await documents.load(documentId);
+  const late = writeFrom(opened, [rewrite(first, "First, typed offline")]);
+  const move = { afterId: third, id: first, parentId: null } as const;
+  await documents.commit(writeFrom(opened, [{ ...move, type: "move" }]));
+  for (let index = 0; index < 40; index++)
+    await documents.commit(
+      writeFrom(await documents.load(documentId), [
+        rewrite(third, `Typing ${index}`),
+      ]),
+    );
+
+  expect(await documents.commit(late)).toEqual({
+    latest: { documentId, revision: 41 },
+    saved: false,
+  });
+  const { saved } = await documents.commit({
+    ...late,
+    baseState: opened.state,
+  });
+
+  expect(saved).toBe(true);
+  expect(await savedBlocks(page.id)).toMatchObject([
+    { id: second },
+    { content: [{ text: "Typing 39" }], id: third },
+    { content: [{ text: "First, typed offline" }], id: first },
+  ]);
+});
+
+test("edits that ten writers save at the same moment are all kept", async () => {
+  const { documentId, first, page } = await openPage();
+  const documents = documentServer(contextFor(owner));
+  const opened = await documents.load(documentId);
+  const ids = Array.from({ length: 10 }, () => randomUUID());
+
+  const receipts = await Promise.all(
+    ids.map((id) =>
+      documents.commit(
+        writeFrom(opened, [
+          {
+            afterId: first,
+            block: { content: id, id, type: "paragraph" },
+            parentId: null,
+            type: "insert",
+          },
+        ]),
+      ),
+    ),
+  );
+
+  expect(receipts.map(({ latest }) => latest.revision).sort()).toEqual(
+    ids.map((_, index) => index + 1).sort(),
+  );
+  const blocks = await savedBlocks(page.id);
+  expect(blocks?.map(({ id }) => id)).toEqual(expect.arrayContaining(ids));
+});
+
+test("canceling an agent undoes everything it was about to save", async () => {
+  const { documentId, first, opened, page } = await openPage();
+  const before = await savedBlocks(page.id);
+  const agent = await documentServer(contextFor(owner)).open(documentId);
+  const canceled = new AbortController();
+  canceled.abort(new Error("Stopped"));
+
+  await expect(
+    agent.save([rewrite(first, "Unwanted")], { signal: canceled.signal }),
+  ).rejects.toThrow("Stopped");
+
+  expect(await savedBlocks(page.id)).toEqual(before);
+  expect(await reopen(documentId)).toEqual(opened);
+});
+
 test("clearing a document leaves one empty paragraph to type in", async () => {
   const { documentId, first, page, second, third } = await openPage();
-  const agent = await openServerDraft(contextFor(owner), documentId);
-  await agent.commit(
-    randomUUID(),
+  const agent = await documentServer(contextFor(owner)).open(documentId);
+  await agent.save(
     [first, second, third].map((id) => ({ id, type: "remove" })),
   );
   expect(await savedBlocks(page.id)).toEqual([
@@ -477,8 +571,8 @@ test("an agent without changes saves nothing", async () => {
     date,
     protocol: documentProtocol,
   });
-  const agent = await openServerDraft(contextFor(owner), documentId);
-  expect(await agent.commit(randomUUID(), [])).toEqual({
+  const agent = await documentServer(contextFor(owner)).open(documentId);
+  expect(await agent.save([])).toEqual({
     changed: false,
     revision: 0,
   });
@@ -499,9 +593,11 @@ test("a document cannot be opened, read, written or followed by someone else", a
         id: randomUUID(),
         update: opened.state,
       }),
-    () => openServerDraft(contextFor(stranger), documentId),
   ])
     await expect(attempt()).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    documentServer(contextFor(stranger)).open(documentId),
+  ).rejects.toMatchObject({ reason: "missing" });
   expect(await followed(stranger, [documentId])).toBe(404);
 });
 

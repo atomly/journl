@@ -63,7 +63,7 @@ about read access, edits, cached state and revocation for open streams.
 
 ## Evidence
 
-- See [document locks and reads](../../apps/web/src/documents/collaboration.ts) and [stream visibility](../../apps/web/src/documents/event-stream.ts).
+- See [document locks and reads](../../apps/web/src/documents/document-adapter.ts) and [stream visibility](../../apps/web/src/documents/event-stream.ts).
 - [#553](https://github.com/atomly/journl/pull/553) enabled row-level security across the schema.
 - [#554](https://github.com/atomly/journl/pull/554) centralized document access checks.
 - See the [schema test](../../packages/db/src/schema.spec.ts), [access predicate](../../apps/web/src/documents/access.ts) and [collaboration tests](../../apps/web/src/documents/collaboration.integration.spec.ts).

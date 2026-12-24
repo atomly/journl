@@ -6,70 +6,95 @@ save and notification paths before you connect a database.
 
 1. Save the [handbook definition](definitions.md) as `definition.ts`.
 2. Save [the session adapter](collaboration.md#open-one-browser-session-per-document) as `connect.ts`.
-3. Save [the server merge function](collaboration.md#merge-a-write-in-a-server-transaction) as `merge.ts`.
+3. Save [the document server](collaboration.md#save-documents-on-a-server) as `server.ts`.
 4. Put the following files in the same directory.
 
 ## Create a document once
 
 Save this file as `memory.ts`. The service starts at revision zero.
-Each commit waits for the previous commit. A retry with the same write ID
-gets the original receipt. A revision event tells the clients to read again.
+Each transaction waits for the previous one. A repeated write ID is saved
+once. A revision event tells the clients to read again.
 
 ```ts
 import type {
-  SessionEvents,
-  SessionWrite,
-} from "@acme/better-editor/collaboration/session";
+  DocumentAdapter,
+  StoredDocument,
+} from "@acme/better-editor/collaboration/document-server";
+import {
+  decodeBytes,
+  encodeBytes,
+} from "@acme/better-editor/collaboration/document-transport";
+import type { SessionEvents } from "@acme/better-editor/collaboration/session";
 import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import type { Transport } from "./connect";
 import { definition } from "./definition";
-import { merge } from "./merge";
+import { createServer } from "./server";
+
+const documentId = "handbook";
+/** A state vector that has nothing. This session reads the rest itself. */
+const nothing = encodeBytes(new Uint8Array([0]));
 
 export function memory(): Transport {
   const seed = createCollaborativeDocument({
     definition,
     blocks: [{ id: "intro", type: "paragraph", content: "Start" }],
   });
-  let saved = { state: seed.snapshot(), revision: 0, structureRevision: 0 };
+  let stored: StoredDocument = {
+    documentId,
+    revision: 0,
+    state: encodeBytes(seed.snapshot()),
+    structureRevision: 0,
+  };
   seed.destroy();
 
-  const history = new Map([[0, saved.state]]);
+  const history = new Map([[0, stored.state]]);
   const listeners = new Set<SessionEvents>();
-  const receipts = new Map<string, { revision: number; appliedAsSent: boolean }>();
-  let queue = Promise.resolve();
+  const writes = new Set<string>();
+  let last = Promise.resolve();
 
-  async function accept(write: SessionWrite) {
-    const prior = receipts.get(write.id);
-    if (prior) return prior;
-    if (write.base > saved.revision) throw new Error("Unknown revision");
-    const result = await merge(saved, write, async (base) => history.get(base));
-    const revision = saved.revision + 1;
-    const receipt = {
-      revision,
-      appliedAsSent: write.base === saved.revision && !result.repaired,
-    };
-    saved = {
-      revision,
-      state: result.state,
-      structureRevision: result.structural ? revision : saved.structureRevision,
-    };
-    history.set(revision, saved.state);
-    receipts.set(write.id, receipt);
-    for (const client of listeners) client.revision({ revision });
-    return receipt;
-  }
+  const adapter: DocumentAdapter<typeof definition> = {
+    load: async () => stored,
+    transaction(_documentId, run) {
+      const result = last.then(() =>
+        run({
+          load: async () => stored,
+          hasWrite: async (writeId) => writes.has(writeId),
+          async save(change, writeId) {
+            stored = change.stored;
+            writes.add(writeId);
+            history.set(stored.revision, stored.state);
+          },
+        }),
+      );
+      last = result.then(() => {}, () => {});
+      return result;
+    },
+  };
+  const server = createServer(adapter);
 
   return {
-    commit(write) {
-      const result = queue.then(() => accept(write));
-      queue = result.then(() => {}, () => {});
-      return result;
+    async commit({ id, base, update, resumes }) {
+      const write = {
+        id,
+        base,
+        documentId,
+        stateVector: nothing,
+        update: encodeBytes(update),
+        resumes: resumes && encodeBytes(resumes),
+      };
+      let receipt = await server.commit(write);
+      if (!receipt.saved)
+        receipt = await server.commit({ ...write, baseState: history.get(base) });
+      if (!receipt.saved) throw new Error("Unknown revision");
+      const { revision, update: missing } = receipt.latest;
+      for (const client of listeners) client.revision({ revision });
+      return { revision, appliedAsSent: missing === undefined };
     },
     async catchUp() {
       return {
-        revision: saved.revision,
-        guardedRevision: saved.structureRevision,
-        update: saved.state.slice(),
+        revision: stored.revision,
+        guardedRevision: stored.structureRevision,
+        update: decodeBytes(stored.state),
       };
     },
     subscribe(events) {
@@ -82,9 +107,12 @@ export function memory(): Transport {
 }
 ```
 
-The service returns the full snapshot on each read. For large documents,
-open a replica from the saved state. If the request includes a state vector,
-return `replica.updateSince(vector)`. Destroy the temporary replica after the read.
+The session does not keep the version that an edit was made on, so this service
+keeps old versions in `history` for `baseState`. This adapter also cannot undo a
+save. In a database, the transaction does that.
+
+The service returns the full snapshot on each read. For large documents, call
+`server.read` with the state vector from the request, if there is one.
 
 ## Send an edit and read it on the second client
 
@@ -180,8 +208,8 @@ each view its own session against the same service.
 | In memory | In the host |
 | --- | --- |
 | One closure per document | Bind each request and subscription to an authorized user and document. |
-| Promise queue | Serialize writes in a storage transaction across all server processes. |
-| History and receipts | Store snapshots and receipts durably. Reject reuse of an ID for a different request. |
+| Promise queue | Lock the document in a storage transaction, across all server processes. |
+| History and write IDs | Store both in the same transaction as the document. |
 | Listener set | Publish after commit. Forward connection changes and unsubscribe on teardown. |
 | Typed arrays | Use binary messages or encode the byte arrays for JSON. Decode them before merging. |
 | Every failure stops retries | [Classify errors](collaboration.md#save-edits) so temporary failures can recover. |

@@ -26,7 +26,8 @@ recovery guarantees of [0005](0005-document-contract.md).
 The examples show the accepted design for implementation. The
 [integration guide](../../packages/better-editor/skills/better-editor/SKILL.md) describes the available API. The snippets omit unrelated imports and application wiring.
 The proposed revision covers [opening and saving](#open-a-saved-copy-and-edit-it) and
-[how the server saves](#the-server-saves-in-one-transaction). Those interfaces do not exist yet.
+[how the server saves](#the-server-saves-in-one-transaction). The server
+part exists, except `createDocumentSnapshot`. The browser part does not exist yet.
 
 Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definitions](#a-definition-describes-authored-content),
 [editing and React](#from-a-paste-to-a-visible-reference),
@@ -557,16 +558,17 @@ type SyncedDocument<D> = {
 }
 ```
 
-The browser, a test and a server agent use the same document. They differ
-only in the transport and storage they pass. `useCollaborativeDocument` takes
-the same options in React, and syncs while the component is mounted.
+This document belongs to the browser. It types ahead of the server, retries and
+follows other writers. `useCollaborativeDocument` takes the same options in
+React, and syncs while the component is mounted. A server agent has nothing to
+send over a network, so it [opens a draft](#server-agents-open-a-draft) instead.
 
 - **`edit`** applies every operation or none, and says whether anything changed.
   It throws after the person discarded this document's edits.
 - **`sync`** sends edits as they are made and follows other writers. It returns
   a function that stops following. Edits made before that are still sent.
 - **`flush`** resolves when every edit made so far is saved. It rejects if the
-  attempt fails, and the edits stay queued. An agent waits for it.
+  attempt fails, and the edits stay queued.
 
 Two views of one note share its edits when they pass the same `storage` and the
 snapshots have the same ID. An older snapshot never replaces a newer one. A
@@ -668,9 +670,9 @@ type DocumentListener = {
 }
 ```
 
-Journl's browser transport calls its procedures. On the server,
-`createDocumentServer` returns a transport that needs no network, for agents
-and tests.
+The transport is how a browser reaches the server. Journl's calls its
+procedures, and those call the functions with the same names on the
+[document server](#the-server-saves-in-one-transaction).
 
 `stateVector` says what the reader has, so the answer holds only the rest. A
 live event may leave `update` out when it is large. The reader then calls `read`.
@@ -791,15 +793,32 @@ owns both. Journl owns the transaction, because the note's rows, references and
 embeddings must be saved with the edit or not at all.
 
 ```ts
-type DocumentDatabase<D> = {
+const documents = createDocumentServer({
+  definition: journlDocument,
+  adapter: documentAdapter(ctx),
+})
+
+await documents.load(documentId) // The complete saved copy, for a page or a feed.
+await documents.read(documentId, stateVector) // What a browser is missing.
+await documents.commit(write) // One write from a browser.
+await documents.open(documentId) // A draft for an agent.
+```
+
+An adapter connects this to the place where an application keeps documents:
+
+```ts
+type DocumentAdapter<D> = {
   load(documentId: string): Promise<StoredDocument>
-  save(
-    write: { id: string; documentId: string },
-    merge: (
-      stored: StoredDocument,
-      repeated: boolean,
-    ) => Promise<DocumentChange<D> | undefined>,
-  ): Promise<void>
+  transaction<Result>(
+    documentId: string,
+    run: (transaction: DocumentTransaction<D>) => Promise<Result>,
+  ): Promise<Result>
+}
+
+type DocumentTransaction<D> = {
+  load(): Promise<StoredDocument>
+  hasWrite(writeId: string): Promise<boolean>
+  save(change: DocumentChange<D>, writeId: string): Promise<void>
 }
 
 type StoredDocument = DocumentSnapshot & { structureRevision: number }
@@ -807,46 +826,52 @@ type StoredDocument = DocumentSnapshot & { structureRevision: number }
 type DocumentChange<D> = {
   stored: StoredDocument
   update: string
-  before: readonly BlockOf<D>[]
-  after: readonly BlockOf<D>[]
+  before: BlockOf<D>[]
+  after: BlockOf<D>[]
 }
 ```
 
+[Journl's adapter](../../apps/web/src/documents/document-adapter.ts) is created for one request and one person:
+
 ```ts
-export const documentServer = (ctx: Context) =>
-  createDocumentServer({
-    definition: journlDocument,
-    database: {
-      load: (documentId) => readSaved(ctx.db, ctx, documentId),
-      save: (write, merge) =>
-        ctx.db.transaction(async (tx) => {
-          const document = await lockDocument(tx, ctx, write.documentId) // Checks access.
-          const stored = await readSaved(tx, ctx, document.id)
-          const change = await merge(stored, await wasSaved(tx, write))
-          if (!change) return
-          await saveBlocks(tx, document, documentSaveTransactions(change.before, change.after))
-          await storeDocument(tx, write.id, change.stored)
-          await publishDocumentEvent(tx, change)
-        }),
-    },
-  })
+const documentAdapter = (ctx: Context) => ({
+  load: (documentId) => loadDocument(ctx.db, documentId, userId),
+  transaction: (documentId, run) =>
+    ctx.db.transaction(async (tx) => {
+      const document = await lockDocument(tx, documentId, userId) // Checks access.
+      return run({
+        load: () => readStored(tx, documentId, userId),
+        hasWrite: (writeId) => hasCommit(tx, documentId, writeId),
+        save: (change, writeId) => saveChange(tx, document, change, writeId),
+      })
+    }),
+})
 ```
 
 | BetterEditor | Journl |
 | --- | --- |
-| Merges a write, counts revisions and answers repeated writes | The transaction, access check and lock order. Explore's owner lock comes before the document lock. |
-| Decides what a reader is missing | Tables, block rows, references, embeddings and the outbox |
-| `createDocumentSnapshot` makes the first saved copy from blocks | Routes, protocol check and event stream |
+| Decides what happens in a transaction, and in which order | Opens the transaction, checks access and takes the locks. Explore's owner lock comes before the document lock. |
+| Merges a write, counts revisions and answers repeated writes | Stores the change with its block rows, references, embeddings and outbox |
+| Decides what a reader is missing | Routes, protocol check and event stream |
+| `createDocumentSnapshot` makes the first saved copy from blocks | When to create a document |
 
-`merge` never touches the database. If it returns nothing, there is nothing to
-store. Journl can therefore keep its own lock order in plain sight, and run the
-transaction again after a conflict.
+Each adapter function does one thing. BetterEditor calls them in the right
+order, so an application cannot forget to check for a repeated write. If
+anything throws, the transaction undoes all of it.
 
-We considered shipping a full server instead, as Better Auth does, with a
-request handler, database adapters and hooks. Its hooks do not receive the
-transaction, so block rows could not be saved with the edit. It would also
-add a second HTTP layer beside tRPC for a single consumer. Reconsider it when a
-second application needs the same transaction.
+We considered an adapter with only `load` and `save`, where `save` fails if
+someone else saved first and BetterEditor tries again. It needs no callback, but
+people who edit the same note keep undoing each other's work. In a measurement
+with ten simultaneous writers and a note of 15,000 characters, the median save
+took 293 ms instead of 29 ms, and one write was tried 34 times. A lock makes each
+writer wait once.
+
+We also considered shipping a full server, as Better Auth does, with a request
+handler, database adapters and hooks. Better Auth's adapters have the same
+`transaction` function. Its hooks do not receive the transaction, so block rows
+could not be saved with the edit. It would also add a second HTTP layer beside
+tRPC for a single consumer. Reconsider it when a second application needs the
+same transaction.
 
 ### An edit is never too old
 
@@ -966,25 +991,21 @@ delivering content to a subscriber.
   Typing continues meanwhile. A malformed update or future revision is
   refused and never advances the saved state.
 - **Restored edits.** A later write can build on an earlier one from the same
-  closed tab. Mark the repeated part with `resumes`, or the server mistakes
+  closed tab. Mark the repeated part with `resumes`, or the merge mistakes
   the tab's own text for someone else's.
 
-### Server agents use the same path
+### Server agents open a draft
 
 ```ts
-const server = documentServer(ctx)
-const document = createCollaborativeDocument({
-  definition: journlDocument,
-  snapshot: await server.load(documentId),
-  transport: server,
-})
-document.edit(await generate(document.blocks()))
-await document.flush()
+const draft = await documents.open(documentId)
+const operations = await generate(draft.blocks)
+await draft.save(operations, { id: runId, signal })
 ```
 
-A server agent opens the document as a browser does. Without `sync`,
-the document stays at the version the agent read, so its operations still
-match. A slow agent merges like any late edit. Apply the whole operation batch
+A draft stays at the version the agent read, so its operations still
+match. The server that opened it knows that version. A slow agent therefore
+merges like any late edit, without a second request. Repeating `id` saves the
+work once, and `signal` cancels it until it is stored. Apply the whole operation batch
 or leave the original intact. Model calls stay outside the transaction. Journl
 owns authorization, quota, validation of intent, cancellation and
 [selection previews](0009-chat-and-writing.md). A preview stays local until
@@ -1100,7 +1121,7 @@ as the design is implemented.
 ## Evidence
 
 - [#431](https://github.com/atomly/journl/pull/431) established consumer composition. The [Journl editor](../../apps/web/src/components/editor/document-editor-view.tsx) shows how the application assembles controls and extensions.
-- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaces the [application session](../../apps/web/src/components/editor/document-session.ts). The transaction stays in the [server writer](../../apps/web/src/documents/collaboration.ts).
+- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaces the [application session](../../apps/web/src/components/editor/document-session.ts). The transaction stays in the [document adapter](../../apps/web/src/documents/document-adapter.ts).
 - [#672](https://github.com/atomly/journl/issues/672) and [#585](https://github.com/atomly/journl/issues/585) set the goals for the revision. [#688](https://github.com/atomly/journl/pull/688) holds its first pass and discussion.
 - [#556](https://github.com/atomly/journl/pull/556), [#557](https://github.com/atomly/journl/pull/557) and [#558](https://github.com/atomly/journl/pull/558) established the [shared merge](../../packages/better-editor/src/collaboration/merge-write.ts) and [structural replay](../../packages/better-editor/src/collaboration/reconcile.ts).
 - [Reference insertion tests](../../apps/web/src/components/editor/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.

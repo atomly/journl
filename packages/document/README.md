@@ -8,7 +8,7 @@ editing, shared sessions and server replay. Headless edits and exports use
 the same validators through framework-free BetterEditor modules. Reading
 rows never starts a browser editor or opens a database connection. The app
 reads block rows and sibling edges to initialize a shared document. After
-that, the [document writer](../../apps/web/src/documents/collaboration.ts)
+that, the [document writer](../../apps/web/src/documents/document-adapter.ts)
 updates the rows and shared state in one transaction. See
 [ADR 0014](../../docs/decisions/0014-document-sessions.md).
 

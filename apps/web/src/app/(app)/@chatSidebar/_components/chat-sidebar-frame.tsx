@@ -7,6 +7,7 @@ import {
   CHAT_SIDEBAR_WIDTH_REM_MAX,
   CHAT_SIDEBAR_WIDTH_REM_MIN,
 } from "~/preferences/app-preferences";
+
 export function ChatSidebarFrame({ children }: { children: React.ReactNode }) {
   const { preferences } = useAppPreferences();
   const expanded = preferences.chatSidebarWidthRem > CHAT_SIDEBAR_WIDTH_REM_MAX;

@@ -16,7 +16,7 @@ type BlockRows = ReturnType<typeof ordered>;
 /**
  * Compare a document with an earlier version of itself.
  *
- * - `touched`: blocks with any change.
+ * - `touched`: blocks with any change, including one that received a child.
  * - `replaced`: blocks that were removed, moved to another parent, changed type,
  *   or rebuilt as new Yjs nodes. Text typed into the old node would be lost.
  *   Tables count as replaced on any change because their cells merge as one unit.
@@ -45,7 +45,40 @@ function changesSince(
       replaced.add(old.id);
     if (changed || replaced.has(old.id)) touched.add(old.id);
   }
+  // Moving or removing a block on one side takes along what the other side just
+  // put inside it.
+  const parents = new Map(base.map((row) => [row.id, row.parent]));
+  for (const { id, parent } of rows.values())
+    if (parent !== null && parents.get(id) !== parent) touched.add(parent);
   return { replaced, touched };
+}
+
+/**
+ * Whether the Yjs result still has every block that neither side removed.
+ *
+ * Yjs merges nodes without knowing the document rules. For example, when both
+ * sides nest a first block under the same parent, the parent ends up with two
+ * child groups. That is not a valid block, so it is dropped with its children.
+ */
+function keepsBlocks(
+  base: BlockRows,
+  saved: readonly DocumentBlock[],
+  incoming: readonly DocumentBlock[],
+  candidate: SharedDocument,
+) {
+  const ids = (rows: BlockRows) => new Set(rows.map((row) => row.id));
+  let merged: Set<string>;
+  try {
+    merged = ids(ordered(candidate.blocks()));
+  } catch {
+    return false;
+  }
+  const known = ids(base);
+  const ours = ids(ordered(saved));
+  const theirs = ids(ordered(incoming));
+  const isKept = (id: string) =>
+    !known.has(id) || (ours.has(id) && theirs.has(id));
+  return [...ours, ...theirs].every((id) => merged.has(id) || !isKept(id));
 }
 
 function blockOrder(rows: BlockRows) {
@@ -57,8 +90,8 @@ function blockOrder(rows: BlockRows) {
  *
  * Yjs always produces *a* result, but it can silently drop text typed into a
  * block that the other writer moved, retyped or deleted. This replays each side
- * from their common ancestor. If they touched different blocks, the Yjs result
- * is right. Otherwise the blocks are merged by `mergeBlocks`, and the candidate
+ * from their common ancestor. If they touched different blocks and none of them
+ * went missing, the Yjs result is right. Otherwise the blocks are merged by `mergeBlocks`, and the candidate
  * is changed to match.
  *
  * @param options.ancestor - Shared state both edits started from, if still available.
@@ -84,11 +117,20 @@ export function reconcileConcurrentStructure(options: {
   try {
     const original = replay.blocks();
     const originalRows = ordered(original);
-    const identities = replay.blockIdentities();
+    const identities = new Map(replay.blockIdentities());
     const saved = current.blocks();
-    const remote = changesSince(originalRows, identities, current, saved);
     if (resumes) replay.applyUpdate(resumes);
     const base = replay.blocks();
+    // Others may already have edited a block that this writer added and saved,
+    // so those blocks count as known to both sides.
+    const resumed = replay.blockIdentities();
+    for (const row of ordered(base)) {
+      if (identities.has(row.id)) continue;
+      originalRows.push(row);
+      const identity = resumed.get(row.id);
+      if (identity !== undefined) identities.set(row.id, identity);
+    }
+    const remote = changesSince(originalRows, identities, current, saved);
     // What the writer started from, including its own edits that were saved.
     const start = replay.snapshot();
     replay.applyUpdate(update);
@@ -96,7 +138,8 @@ export function reconcileConcurrentStructure(options: {
     const local = changesSince(originalRows, identities, replay, incoming);
     const overlaps =
       [...remote.replaced].some((id) => local.touched.has(id)) ||
-      [...local.replaced].some((id) => remote.touched.has(id));
+      [...local.replaced].some((id) => remote.touched.has(id)) ||
+      !keepsBlocks(originalRows, saved, incoming, candidate);
     if (!overlaps) return true;
 
     const typed = typedText({

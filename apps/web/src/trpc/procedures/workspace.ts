@@ -8,7 +8,9 @@ import {
 } from "@acme/db/schema";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
+import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { workspaceIdentity } from "~/workspaces/identity";
+import { moveSubtree } from "~/workspaces/move";
 import {
   listWorkspaces,
   lockAccount,
@@ -74,6 +76,23 @@ export const workspaceRouter = {
   list: accountProcedure.query(({ ctx }) =>
     listWorkspaces(ctx.db, ctx.session.user.id),
   ),
+  move: protectedProcedure
+    .input(z.object({ nodeId: z.uuid(), workspaceId: id }))
+    .mutation(async ({ ctx, input }) => {
+      const dest = await requireWorkspace(
+        ctx.db,
+        ctx.session.user.id,
+        input.workspaceId,
+      );
+      const paths = await ctx.db.transaction((tx) =>
+        moveSubtree(tx, ctx.workspaceId, dest, input.nodeId),
+      );
+      await Promise.all([
+        dispatchExploreRefresh(ctx.workspaceId),
+        dispatchExploreRefresh(dest),
+      ]);
+      return { paths };
+    }),
   remove: accountProcedure
     .input(target.extend({ name: z.string() }))
     .mutation(({ ctx, input }) =>

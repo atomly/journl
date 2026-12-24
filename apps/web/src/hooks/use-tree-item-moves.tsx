@@ -18,6 +18,7 @@ import {
   isValidTreeDestination,
 } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
+import { MoveToWorkspace } from "~/workspaces/move-to-workspace";
 import { useTopLevelName } from "~/workspaces/use-workspaces";
 
 type MovingItem = {
@@ -56,6 +57,17 @@ export function TreeMoveProvider({ children }: { children: ReactNode }) {
         {children}
       </section>
       <TreeMoveDialog
+        workspaceAction={
+          item && (
+            <MoveToWorkspace
+              key={item.node_id}
+              label={item.label}
+              nodeId={item.node_id}
+              onMoved={() => setItem(null)}
+              disabled={isPending}
+            />
+          )
+        }
         open={!!item}
         onOpenChange={(open) => {
           if (!open) setItem(null);

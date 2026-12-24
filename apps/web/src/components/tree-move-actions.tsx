@@ -50,6 +50,7 @@ export type TreeMoveDestination = {
 };
 
 export function TreeMoveDialog({
+  workspaceAction,
   open,
   onOpenChange,
   itemLabel,
@@ -59,6 +60,7 @@ export function TreeMoveDialog({
   onMove,
   finalFocus,
 }: {
+  workspaceAction?: React.ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   itemLabel: string;
@@ -79,7 +81,10 @@ export function TreeMoveDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent finalFocus={finalFocus}>
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        finalFocus={finalFocus}
+      >
         <DialogHeader>
           <DialogTitle>Move {itemLabel}</DialogTitle>
           <DialogDescription>
@@ -134,6 +139,7 @@ export function TreeMoveDialog({
           ) : null}
         </ul>
         <DialogFooter>
+          {workspaceAction}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

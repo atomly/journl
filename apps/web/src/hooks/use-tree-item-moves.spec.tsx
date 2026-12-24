@@ -18,6 +18,9 @@ const fixture = vi.hoisted(() => ({
   pending: false,
   showRow: true,
 }));
+vi.mock("~/workspaces/move-to-workspace", () => ({
+  MoveToWorkspace: () => null,
+}));
 vi.mock("~/hooks/use-move-tree-item", () => ({
   useMoveTreeItem: () => ({
     isPending: fixture.pending,

@@ -19,6 +19,7 @@ import {
 import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
+import { MoveToWorkspace } from "~/workspaces/move-to-workspace";
 import { useTopLevelName } from "~/workspaces/use-workspaces";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import {
@@ -274,6 +275,17 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
         </div>
       )}
       <TreeMoveDialog
+        workspaceAction={
+          moving && (
+            <MoveToWorkspace
+              key={moving.node_id}
+              label={moving.label}
+              nodeId={moving.node_id}
+              onMoved={() => setMoving(null)}
+              disabled={isMovePending}
+            />
+          )
+        }
         open={!!moving}
         onOpenChange={(open) => {
           if (!open) setMoving(null);

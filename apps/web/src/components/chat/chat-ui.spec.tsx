@@ -36,9 +36,11 @@ vi.mock("./chat-presentation", () => ({
   },
 }));
 vi.mock("./composer-context", () => ({
+  ComposerReadOnlyNote: () => null,
   ComposerReasoning: ({ children }: { children: React.ReactNode }) => children,
   ComposerReasoningContent: () => null,
   ComposerReasoningTrigger: () => <button type="button">Reasoning mode</button>,
+  ComposerSources: () => null,
 }));
 vi.mock("@acme/ui/drawer", () => ({
   useDrawer: () => ({ closeDrawer: vi.fn() }),

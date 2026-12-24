@@ -29,6 +29,7 @@ import {
 import { mastra } from "~/ai/mastra/mastra";
 import { zWriteOutput } from "~/ai/tools/write/schema";
 import { startModelUsage } from "~/workflows/model-usage";
+import { editorContext, type WorkspaceScope } from "../workspace-scope";
 import type { JournlChatRequest } from "./chat-request";
 
 const JOURNL_AGENT_MAX_STEPS = 5;
@@ -40,10 +41,12 @@ const JOURNL_AGENT_TOOL_CALL_CONCURRENCY = 4;
  */
 export async function streamJournlChat({
   request,
+  workspace,
   user,
   signal,
 }: {
   request: JournlChatRequest;
+  workspace?: WorkspaceScope;
   user: User;
   signal: AbortSignal;
 }) {
@@ -108,9 +111,14 @@ export async function streamJournlChat({
   const journlAgent = intent === "search" ? journlNano : journlMini;
 
   const agentContext = setJournlRequestContext({
-    ...context,
+    ...editorContext(
+      context,
+      !workspace ||
+        workspace.sources.some(({ id }) => id === workspace.active?.id),
+    ),
     user: { name: user.name },
   } satisfies JournlAgentContext);
+  if (workspace) agentContext.set("workspace", workspace);
   agentContext.set("researchUserId", user.id);
   agentContext.set("researchCache", new Map());
   const stream = await handleChatStream({
@@ -122,6 +130,14 @@ export async function streamJournlChat({
       abortSignal: signal,
       maxSteps: JOURNL_AGENT_MAX_STEPS,
       memory: {
+        ...(workspace && !workspace.unrestricted
+          ? {
+              options: {
+                semanticRecall: false,
+                workingMemory: { enabled: false },
+              },
+            }
+          : {}),
         resource: user.id,
         thread: memoryThreadId,
       },

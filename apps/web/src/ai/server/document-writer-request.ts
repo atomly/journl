@@ -2,6 +2,7 @@ import { documentRows, zDocumentBlock } from "@acme/document";
 import { z } from "zod";
 import { zJournlEditorId } from "../mastra/agents/journl-agent-context";
 import { zOpenAIReasoningEffort } from "../mastra/agents/journl-agent-reasoning";
+import { zWorkspaceSelection } from "../workspace-scope";
 import {
   WRITING_CONTEXT_CHARACTERS,
   WRITING_CONTEXT_MESSAGES,
@@ -44,6 +45,7 @@ const requestSchema = z
         ? z.uuid().safeParse(target.slice(5)).success
         : z.iso.date().safeParse(target.slice("journal-entry:".length)).success,
     ),
+    workspace: zWorkspaceSelection.optional(),
   })
   .refine(({ scope, blocks }) => scope !== "inline" || blocks.length === 1)
   .refine(

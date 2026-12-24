@@ -1,13 +1,16 @@
+import { db } from "@acme/db/client";
 import { streamJournlChat } from "~/ai/server/chat";
 import {
   InvalidChatRequest,
   parseJournlChatRequest,
 } from "~/ai/server/chat-request";
 import { ChatThreadError } from "~/ai/server/chat-threads";
+import { resolveWorkspaceScope } from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
+import { listWorkspaces } from "~/workspaces/server";
 
 export const maxDuration = 30;
 
@@ -22,7 +25,22 @@ const handler = withAuthGuard(
           throw new InvalidChatRequest();
         }
         const request = await parseJournlChatRequest(body);
-        return await streamJournlChat({ request, signal: req.signal, user });
+        if (!request.workspace) throw new InvalidChatRequest();
+        const workspace = resolveWorkspaceScope(
+          await listWorkspaces(db, user.id),
+          request.workspace,
+        );
+        if (!workspace)
+          return Response.json(
+            { error: "Workspace not found" },
+            { status: 404 },
+          );
+        return await streamJournlChat({
+          request,
+          signal: req.signal,
+          user,
+          workspace,
+        });
       } catch (error) {
         if (error instanceof ChatThreadError) {
           return Response.json(

@@ -5,14 +5,14 @@ const queries = vi.hoisted(() => ({
   journalRelevant: vi.fn(),
   pageRelevant: vi.fn(),
 }));
-vi.mock("~/trpc/server", () => ({
-  api: {
+vi.mock("./workspace-reader", () => ({
+  workspaceReader: async () => ({
     journal: {
       getBetween: queries.journalBetween,
       getRelevantEntries: queries.journalRelevant,
     },
     pages: { getRelevantPages: queries.pageRelevant },
-  },
+  }),
 }));
 
 import { semanticJournalSearch } from "./semantic-journal-search";
@@ -29,6 +29,7 @@ test("note search returns same-deployment paths rather than production hostnames
       page_id: "page-one",
       page_title: "Title",
       similarity: 1,
+      workspace_id: "work",
     },
   ]);
   queries.journalRelevant.mockResolvedValue([
@@ -37,10 +38,16 @@ test("note search returns same-deployment paths rather than production hostnames
       date: "2026-11-06",
       document_id: "10000000-0000-4000-8000-000000000001",
       similarity: 1,
+      workspace_id: "work",
     },
   ]);
   queries.journalBetween.mockResolvedValue([
-    { blocks: null, date: "2026-11-06", id: "journal-one" },
+    {
+      blocks: null,
+      date: "2026-11-06",
+      id: "journal-one",
+      workspace_id: "personal",
+    },
   ]);
   const page = await semanticPageSearch.execute?.(
     {
@@ -65,12 +72,14 @@ test("note search returns same-deployment paths rather than production hostnames
     },
     {},
   );
-  expect(page).toEqual([expect.objectContaining({ link: "/pages/page-one" })]);
+  expect(page).toEqual([
+    expect.objectContaining({ link: "/w/work/pages/page-one" }),
+  ]);
   expect(journal).toEqual([
-    expect.objectContaining({ link: "/journal/2026-11-06" }),
+    expect.objectContaining({ link: "/w/work/journal/2026-11-06" }),
   ]);
   expect(temporal).toEqual([
-    expect.objectContaining({ link: "/journal/2026-11-06" }),
+    expect.objectContaining({ link: "/w/personal/journal/2026-11-06" }),
   ]);
   const preview = "https://journl-hu9hmbv85-atomly.vercel.app";
   if (!Array.isArray(page)) throw new Error("Expected page search results");

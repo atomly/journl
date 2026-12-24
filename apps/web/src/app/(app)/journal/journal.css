@@ -326,10 +326,10 @@
   [data-slot="header-crumbs"]:has(
       + [data-slot="header-actions"] > [data-journal-today]
     )
-    .journl-crumb-workspace
+    [data-slot="workspace-crumb"]
     > .truncate,
   [data-slot="header-crumbs"]:has(> [data-journal-date])
-    .journl-crumb-separator,
+    [data-slot="crumb-separator"],
   /* A date with a year leaves no room for the workspaces. The menu has them. */
   [data-slot="header-crumbs"]:has(> [data-journal-date="long"])
   > :not([data-journal-date]) {

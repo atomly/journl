@@ -39,7 +39,7 @@ export const referenceNeighborsProcedures = {
         .where(
           and(
             eq(Document.id, input.documentId),
-            eq(Document.user_id, ctx.session.user.id),
+            eq(Document.workspace_id, ctx.workspaceId),
           ),
         )
         .limit(1);
@@ -71,7 +71,7 @@ export const referenceNeighborsProcedures = {
               .from(DocumentReference)
               .where(
                 and(
-                  eq(DocumentReference.user_id, ctx.session.user.id),
+                  eq(DocumentReference.workspace_id, ctx.workspaceId),
                   eq(DocumentReference.source_document_id, input.documentId),
                   input.blockId
                     ? eq(DocumentReference.source_block_id, input.blockId)
@@ -86,7 +86,7 @@ export const referenceNeighborsProcedures = {
               .from(DocumentReference)
               .where(
                 and(
-                  eq(DocumentReference.user_id, ctx.session.user.id),
+                  eq(DocumentReference.workspace_id, ctx.workspaceId),
                   eq(DocumentReference.target_document_id, input.documentId),
                   input.blockId
                     ? eq(DocumentReference.target_block_id, input.blockId)
@@ -172,7 +172,7 @@ export const referenceNeighborsProcedures = {
               .from(Page)
               .where(
                 and(
-                  eq(Page.user_id, ctx.session.user.id),
+                  eq(Page.workspace_id, ctx.workspaceId),
                   inArray(Page.document_id, sourceDocumentIds),
                 ),
               )
@@ -187,7 +187,7 @@ export const referenceNeighborsProcedures = {
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  eq(JournalEntry.workspace_id, ctx.workspaceId),
                   inArray(JournalEntry.document_id, sourceDocumentIds),
                 ),
               )
@@ -198,7 +198,7 @@ export const referenceNeighborsProcedures = {
               .from(BlockNode)
               .where(
                 and(
-                  eq(BlockNode.user_id, ctx.session.user.id),
+                  eq(BlockNode.workspace_id, ctx.workspaceId),
                   inArray(BlockNode.document_id, sourceDocumentIds),
                 ),
               )
@@ -225,12 +225,8 @@ export const referenceNeighborsProcedures = {
         selected.map(async (group) => {
           const preview =
             group.target.kind === "external"
-              ? await externalPreview(group.target.url, ctx.session.user.id)
-              : await resolveInternal(
-                  ctx.db,
-                  ctx.session.user.id,
-                  group.target,
-                );
+              ? await externalPreview(group.target.url, ctx.workspaceId)
+              : await resolveInternal(ctx.db, ctx.workspaceId, group.target);
           const occurrences = group.occurrences
             .slice(0, 3)
             .flatMap((occurrence) => {
@@ -280,7 +276,7 @@ export const referenceNeighborsProcedures = {
                 JSON.stringify({ key: last, scope: cursorScope }),
               ).toString("base64url")
             : null,
-        seed: await resolveInternal(ctx.db, ctx.session.user.id, {
+        seed: await resolveInternal(ctx.db, ctx.workspaceId, {
           documentId: input.documentId,
           kind: "document",
         }),

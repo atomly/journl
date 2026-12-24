@@ -1,4 +1,4 @@
-import { and, eq } from "@acme/db";
+import { and, eq, inArray } from "@acme/db";
 import {
   BlockEdge,
   BlockNode,
@@ -62,7 +62,7 @@ export type GraphOccurrenceRow = Pick<
 >;
 export type GraphSourceBlock = Pick<
   typeof BlockNode.$inferSelect,
-  "data" | "document_id" | "user_id"
+  "data" | "document_id" | "workspace_id"
 >;
 export type GraphSourceNote = { href: string };
 
@@ -76,12 +76,12 @@ export function createGraphSourceExcerpt(
   occurrence: GraphOccurrenceRow,
   block: GraphSourceBlock | undefined,
   note: GraphSourceNote | undefined,
-  userId: string,
+  workspaceId: string,
 ): GraphSourceExcerpt | undefined {
   if (
     !block ||
     !note ||
-    block.user_id !== userId ||
+    block.workspace_id !== workspaceId ||
     block.document_id !== occurrence.source_document_id
   )
     return undefined;
@@ -174,14 +174,22 @@ export function externalPreview(url: string, userId: string) {
 
 export async function resolveInternal(
   db: TRPCContext["db"],
-  userId: string,
+  scopeId: string,
   target: Extract<ReferenceTarget, { kind: "document" }>,
+  accessible?: readonly { id: string; name: string }[],
 ) {
+  // Explicit links can cross owned workspaces. Graph discovery remains local.
   const [document] = await db
     .select()
     .from(Document)
     .where(
-      and(eq(Document.id, target.documentId), eq(Document.user_id, userId)),
+      and(
+        eq(Document.id, target.documentId),
+        inArray(
+          Document.workspace_id,
+          accessible?.map((space) => space.id) ?? [scopeId],
+        ),
+      ),
     )
     .limit(1);
   if (!document)
@@ -190,10 +198,16 @@ export async function resolveInternal(
       unavailableReason: "target-unavailable" as const,
     };
 
+  const workspaceId = document.workspace_id;
   const [page] = await db
     .select()
     .from(Page)
-    .where(and(eq(Page.document_id, document.id), eq(Page.user_id, userId)))
+    .where(
+      and(
+        eq(Page.document_id, document.id),
+        eq(Page.workspace_id, workspaceId),
+      ),
+    )
     .limit(1);
   const [entry] = await db
     .select()
@@ -201,7 +215,7 @@ export async function resolveInternal(
     .where(
       and(
         eq(JournalEntry.document_id, document.id),
-        eq(JournalEntry.user_id, userId),
+        eq(JournalEntry.workspace_id, workspaceId),
       ),
     )
     .limit(1);
@@ -216,7 +230,7 @@ export async function resolveInternal(
     .from(BlockNode)
     .where(
       and(
-        eq(BlockNode.user_id, userId),
+        eq(BlockNode.workspace_id, workspaceId),
         eq(BlockNode.document_id, document.id),
       ),
     );
@@ -231,7 +245,7 @@ export async function resolveInternal(
     .from(BlockEdge)
     .where(
       and(
-        eq(BlockEdge.user_id, userId),
+        eq(BlockEdge.workspace_id, workspaceId),
         eq(BlockEdge.document_id, document.id),
       ),
     );
@@ -254,7 +268,11 @@ export async function resolveInternal(
     metadataUpdatedAt: page?.updated_at ?? entry?.updated_at,
     status: "ready" as const,
     targetBlockId: target.blockId,
-    title,
+    title:
+      workspaceId === scopeId
+        ? title
+        : `${title} · ${accessible?.find((space) => space.id === workspaceId)?.name}`,
     truncated: excerpt.truncated,
+    workspaceId,
   };
 }

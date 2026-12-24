@@ -5,11 +5,13 @@ import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const Page = snakeCase.table.withRLS(
   "page",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -30,7 +32,7 @@ export const Page = snakeCase.table.withRLS(
   }),
   (t) => [
     index("page_user_id_updated_at_desc_index").on(
-      t.user_id,
+      t.workspace_id,
       t.updated_at.desc(),
     ),
   ],
@@ -58,6 +60,7 @@ export const zUpdatePage = createInsertSchema(Page, {
   id: true,
   updated_at: true,
   user_id: true,
+  workspace_id: true,
 });
 
 export const zPage = createSelectSchema(Page);

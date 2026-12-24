@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { zReferenceProps as zDocumentReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import { isRecord } from "~/lib/is-record";
+import { withinWorkspace, workspaceIdFromPath } from "~/workspaces/paths";
 
 // Storage validation and reference projection share Journl's reference contract.
 // The short-lived resolution token is consumed separately, not persisted in projections.
@@ -10,8 +11,8 @@ export const zReferenceProps = zDocumentReferenceProps
   .strip();
 
 export type CanonicalRoute =
-  | { kind: "page"; entityId: string; blockId?: string }
-  | { kind: "journal"; date: string; blockId?: string };
+  | { kind: "page"; entityId: string; blockId?: string; workspaceId?: string }
+  | { kind: "journal"; date: string; blockId?: string; workspaceId?: string };
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -54,18 +55,27 @@ export function classifyInternalUrl(
     return null;
   }
 
-  const page = parsed.pathname.match(/^\/pages\/([^/]+)\/?$/);
+  const path = withinWorkspace(parsed.pathname);
+  const workspaceId = workspaceIdFromPath(parsed.pathname);
+  const scope = workspaceId ? { workspaceId } : {};
+  const page = path.match(/^\/pages\/([^/]+)\/?$/);
   const blockFragment = parsed.hash.match(/^#block=([0-9a-f-]{36})$/i);
   if (parsed.hash && (!blockFragment || !UUID.test(blockFragment[1] ?? ""))) {
     return null;
   }
   const blockId = blockFragment?.[1];
   if (page?.[1] && UUID.test(page[1])) {
-    return { entityId: page[1], kind: "page", ...(blockId ? { blockId } : {}) };
+    return {
+      ...scope,
+      entityId: page[1],
+      kind: "page",
+      ...(blockId ? { blockId } : {}),
+    };
   }
-  const journal = parsed.pathname.match(/^\/journal\/(\d{4}-\d{2}-\d{2})\/?$/);
+  const journal = path.match(/^\/journal\/(\d{4}-\d{2}-\d{2})\/?$/);
   if (journal?.[1] && isRealDate(journal[1])) {
     return {
+      ...scope,
       date: journal[1],
       kind: "journal",
       ...(blockId ? { blockId } : {}),

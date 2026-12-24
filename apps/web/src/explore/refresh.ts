@@ -8,47 +8,50 @@ import { ALGORITHM_VERSION } from "@acme/graph/config";
 import type { TRPCContext } from "~/trpc/trpc";
 
 /** Must run in the same transaction as the authored change. */
-export async function markExploreDirty(tx: TRPCContext["db"], userId: string) {
+export async function markExploreDirty(
+  tx: TRPCContext["db"],
+  workspaceId: string,
+) {
   const [state] = await tx
     .insert(ExploreState)
-    .values({ source_revision: 1, user_id: userId })
+    .values({ source_revision: 1, workspace_id: workspaceId })
     .onConflictDoUpdate({
       set: {
         dirty_at: sql`now()`,
         source_revision: sql`${ExploreState.source_revision} + 1`,
       },
-      target: ExploreState.user_id,
+      target: ExploreState.workspace_id,
     })
     .returning({ revision: ExploreState.source_revision });
   await tx
     .insert(ExploreRefreshOutbox)
-    .values({ revision: state!.revision, user_id: userId })
+    .values({ revision: state!.revision, workspace_id: workspaceId })
     .onConflictDoUpdate({
       set: {
         requested_at: sql`now()`,
         revision: state!.revision,
       },
-      target: ExploreRefreshOutbox.user_id,
+      target: ExploreRefreshOutbox.workspace_id,
     });
 }
 
 export async function ensureExploreState(
   database: TRPCContext["db"],
-  userId: string,
+  workspaceId: string,
 ) {
   let [state] = await database
     .select()
     .from(ExploreState)
-    .where(eq(ExploreState.user_id, userId));
+    .where(eq(ExploreState.workspace_id, workspaceId));
   if (!state) {
     await database
       .insert(ExploreState)
-      .values({ user_id: userId })
+      .values({ workspace_id: workspaceId })
       .onConflictDoNothing();
     [state] = await database
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, userId));
+      .where(eq(ExploreState.workspace_id, workspaceId));
   }
   if (!state) throw new Error("Explore owner no longer exists");
   if (
@@ -60,7 +63,7 @@ export async function ensureExploreState(
       .from(ExploreSnapshot)
       .where(
         and(
-          eq(ExploreSnapshot.user_id, userId),
+          eq(ExploreSnapshot.workspace_id, workspaceId),
           eq(ExploreSnapshot.id, state.active_snapshot_id),
         ),
       );
@@ -75,7 +78,7 @@ export async function ensureExploreState(
           })
           .where(
             and(
-              eq(ExploreState.user_id, userId),
+              eq(ExploreState.workspace_id, workspaceId),
               eq(ExploreState.source_revision, previous.source_revision),
               eq(ExploreState.active_snapshot_id, previous.active_snapshot_id!),
             ),
@@ -84,14 +87,17 @@ export async function ensureExploreState(
         if (next)
           await tx
             .insert(ExploreRefreshOutbox)
-            .values({ revision: next.source_revision, user_id: userId })
+            .values({
+              revision: next.source_revision,
+              workspace_id: workspaceId,
+            })
             .onConflictDoUpdate({
               set: {
                 dispatched_at: null,
                 requested_at: sql`now()`,
                 revision: next.source_revision,
               },
-              target: ExploreRefreshOutbox.user_id,
+              target: ExploreRefreshOutbox.workspace_id,
             });
         return next;
       });
@@ -100,7 +106,7 @@ export async function ensureExploreState(
         [state] = await database
           .select()
           .from(ExploreState)
-          .where(eq(ExploreState.user_id, userId));
+          .where(eq(ExploreState.workspace_id, workspaceId));
     }
   }
   if (!state) throw new Error("Explore owner no longer exists");
@@ -108,14 +114,17 @@ export async function ensureExploreState(
 }
 
 /** Always acquire before locking documents: publication takes the same owner lock. */
-export async function lockExploreOwner(tx: TRPCContext["db"], userId: string) {
+export async function lockExploreOwner(
+  tx: TRPCContext["db"],
+  workspaceId: string,
+) {
   await tx
     .insert(ExploreState)
-    .values({ user_id: userId })
+    .values({ workspace_id: workspaceId })
     .onConflictDoNothing();
   await tx
-    .select({ id: ExploreState.user_id })
+    .select({ id: ExploreState.workspace_id })
     .from(ExploreState)
-    .where(eq(ExploreState.user_id, userId))
+    .where(eq(ExploreState.workspace_id, workspaceId))
     .for("update");
 }

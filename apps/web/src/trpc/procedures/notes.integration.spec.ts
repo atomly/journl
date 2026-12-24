@@ -11,11 +11,14 @@ import {
   UsageAggregate,
   UsagePeriod,
   user,
+  Workspace,
+  WorkspaceMember,
 } from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { embed } from "ai";
 import { expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
+import { listWorkspaces } from "~/workspaces/server";
 import type { TRPCContext } from "../trpc";
 import { notesRouter } from "./notes";
 
@@ -40,6 +43,8 @@ const { db } = createPostgresFixture({
   UsageAggregate,
   UsagePeriod,
   user,
+  Workspace,
+  WorkspaceMember,
 });
 
 test("search returns text matches without calling embeddings when AI quota is exhausted", async () => {
@@ -54,38 +59,95 @@ test("search returns text matches without calling embeddings when AI quota is ex
     id: owner,
     name: "Search owner",
   });
+  await listWorkspaces(db, owner);
   await db.insert(Plan).values({
     displayName: "Free",
     id: "free",
     name: "free",
     quota: 0,
   });
-  await db.insert(Document).values({ id: documentId, user_id: owner });
+  await db
+    .insert(Document)
+    .values({ id: documentId, user_id: owner, workspace_id: owner });
   await db.insert(Page).values({
     document_id: documentId,
     id: pageId,
     title: "Weekly plan",
     user_id: owner,
+    workspace_id: owner,
   });
   await db.insert(BlockNode).values({
     data: { content, props: {}, type: "paragraph" },
     document_id: documentId,
     id: blockId,
     user_id: owner,
+    workspace_id: owner,
   });
   await db.insert(BlockSearchText).values({
     block_id: blockId,
     document_id: documentId,
     search_text: content,
     user_id: owner,
+    workspace_id: owner,
   });
 
   const caller = initTRPC
     .context<TRPCContext>()
     .create()
     .router(notesRouter)
-    .createCaller({ db, session: { user: { id: owner } } } as TRPCContext);
+    .createCaller({
+      db,
+      session: { user: { id: owner } },
+      workspaceId: owner,
+    } as TRPCContext);
 
+  // The same words in another workspace only show up when searching them all.
+  await db
+    .insert(Workspace)
+    .values({ icon: "House", id: "other", name: "Other", owner_id: owner });
+  await db
+    .insert(WorkspaceMember)
+    .values({ position: 1, user_id: owner, workspace_id: "other" });
+  const [elsewhere] = await db
+    .insert(Document)
+    .values({ user_id: owner, workspace_id: "other" })
+    .returning();
+  if (!elsewhere) throw new Error("Missing document");
+  await db.insert(JournalEntry).values({
+    date: "2026-12-19",
+    document_id: elsewhere.id,
+    user_id: owner,
+    workspace_id: "other",
+  });
+  const [block] = await db
+    .insert(BlockNode)
+    .values({
+      data: { content: "Work", props: {}, type: "paragraph" },
+      document_id: elsewhere.id,
+      id: randomUUID(),
+      user_id: owner,
+      workspace_id: "other",
+    })
+    .returning();
+  if (!block) throw new Error("Missing block");
+  await db.insert(BlockSearchText).values({
+    block_id: block.id,
+    document_id: elsewhere.id,
+    search_text: "Work",
+    user_id: owner,
+    workspace_id: "other",
+  });
+
+  const everywhere = await caller.getSimilarNotes({
+    query: "work",
+    workspaceId: "all",
+  });
+  expect(everywhere.notes.map((note) => note.workspaceId).sort()).toEqual(
+    [owner, "other"].sort(),
+  );
+  await expect(
+    caller.getSimilarNotes({ query: "work", workspaceId: "stranger" }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
     caller.getSimilarNotes({ query: "work" }),
   ).resolves.toMatchObject({

@@ -1,34 +1,40 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, ne } from "@acme/db";
-import { Page, TreeEdge, TreeNode, user } from "@acme/db/schema";
+import { Page, TreeEdge, TreeNode, Workspace } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
+import { workspaceOwner } from "../../workspaces/server";
 import type { TRPCContext } from "../trpc";
 
 type Db = TRPCContext["db"];
 
 /** Call within a transaction, before other owner/document locks or tree reads. */
-export async function lockTreeOwner(db: Db, userId: string) {
+export async function lockTreeOwner(db: Db, workspaceId: string) {
   await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.id, userId))
+    .select({ id: Workspace.id })
+    .from(Workspace)
+    .where(eq(Workspace.id, workspaceId))
     .for("no key update");
 }
 
 export async function detachDocumentPageEdges(
   db: Db,
   documentId: string,
-  userId: string,
+  workspaceId: string,
 ) {
-  await lockTreeOwner(db, userId);
+  await lockTreeOwner(db, workspaceId);
   const pageEdges = await db
     .select({ id: TreeEdge.id })
     .from(TreeEdge)
     .innerJoin(TreeNode, eq(TreeNode.id, TreeEdge.node_id))
     .innerJoin(Page, eq(Page.id, TreeNode.page_id))
-    .where(and(eq(Page.document_id, documentId), eq(TreeEdge.user_id, userId)));
+    .where(
+      and(
+        eq(Page.document_id, documentId),
+        eq(TreeEdge.workspace_id, workspaceId),
+      ),
+    );
   for (const edge of pageEdges) {
-    await detachEdge({ db, edgeId: edge.id, userId });
+    await detachEdge({ db, edgeId: edge.id, workspaceId });
   }
 }
 
@@ -64,7 +70,7 @@ function orderSiblingEdges(edges: OrderedEdge[]) {
 
 async function repairSiblingOrder(
   db: Db,
-  userId: string,
+  workspaceId: string,
   parentNodeId: string | null,
   excludeEdgeId?: string,
 ) {
@@ -73,7 +79,7 @@ async function repairSiblingOrder(
     .from(TreeEdge)
     .where(
       and(
-        eq(TreeEdge.user_id, userId),
+        eq(TreeEdge.workspace_id, workspaceId),
         parentNodeId === null
           ? isNull(TreeEdge.parent_node_id)
           : eq(TreeEdge.parent_node_id, parentNodeId),
@@ -97,7 +103,7 @@ async function repairSiblingOrder(
     .set({ next_edge_id: null, prev_edge_id: null })
     .where(
       and(
-        eq(TreeEdge.user_id, userId),
+        eq(TreeEdge.workspace_id, workspaceId),
         inArray(
           TreeEdge.id,
           ordered.map((edge) => edge.id),
@@ -111,35 +117,37 @@ async function repairSiblingOrder(
         next_edge_id: ordered[index + 1]?.id ?? null,
         prev_edge_id: ordered[index - 1]?.id ?? null,
       })
-      .where(and(eq(TreeEdge.id, edge.id), eq(TreeEdge.user_id, userId)));
+      .where(
+        and(eq(TreeEdge.id, edge.id), eq(TreeEdge.workspace_id, workspaceId)),
+      );
   }
 }
 
 async function getNodeById({
   db,
   nodeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   nodeId: string;
-  userId: string;
+  workspaceId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: { id: nodeId, user_id: userId },
+    where: { id: nodeId, workspace_id: workspaceId },
   });
 }
 
 async function getEdgeById({
   db,
   edgeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   edgeId: string;
-  userId: string;
+  workspaceId: string;
 }) {
   return await db.query.TreeEdge.findFirst({
-    where: { id: edgeId, user_id: userId },
+    where: { id: edgeId, workspace_id: workspaceId },
   });
 }
 
@@ -147,12 +155,12 @@ async function findHeadEdge({
   db,
   excludeEdgeId,
   parentNodeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   excludeEdgeId?: string;
   parentNodeId: string | null;
-  userId: string;
+  workspaceId: string;
 }) {
   return await db.query.TreeEdge.findFirst({
     columns: {
@@ -161,7 +169,7 @@ async function findHeadEdge({
     where: {
       parent_node_id: parentNodeId ?? { isNull: true },
       prev_edge_id: { isNull: true },
-      user_id: userId,
+      workspace_id: workspaceId,
       ...(excludeEdgeId ? { id: { ne: excludeEdgeId } } : {}),
     },
   });
@@ -170,11 +178,11 @@ async function findHeadEdge({
 async function assertDestinationParent({
   db,
   parentNodeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   parentNodeId: string | null;
-  userId: string;
+  workspaceId: string;
 }) {
   if (!parentNodeId) {
     return;
@@ -183,7 +191,7 @@ async function assertDestinationParent({
   const parent = await getNodeById({
     db,
     nodeId: parentNodeId,
-    userId,
+    workspaceId,
   });
 
   if (!parent) {
@@ -208,7 +216,7 @@ async function writeEdgePlacement({
   parentNodeId,
   prevEdgeId,
   nextEdgeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   edgeId?: string;
@@ -216,7 +224,7 @@ async function writeEdgePlacement({
   parentNodeId: string | null;
   prevEdgeId: string | null;
   nextEdgeId: string | null;
-  userId: string;
+  workspaceId: string;
 }) {
   if (edgeId) {
     const [updatedEdge] = await db
@@ -227,7 +235,9 @@ async function writeEdgePlacement({
         parent_node_id: parentNodeId,
         prev_edge_id: prevEdgeId,
       })
-      .where(and(eq(TreeEdge.id, edgeId), eq(TreeEdge.user_id, userId)))
+      .where(
+        and(eq(TreeEdge.id, edgeId), eq(TreeEdge.workspace_id, workspaceId)),
+      )
       .returning();
 
     if (!updatedEdge) {
@@ -247,7 +257,8 @@ async function writeEdgePlacement({
       node_id: nodeId,
       parent_node_id: parentNodeId,
       prev_edge_id: prevEdgeId,
-      user_id: userId,
+      user_id: workspaceOwner(workspaceId),
+      workspace_id: workspaceId,
     })
     .returning();
 
@@ -264,15 +275,15 @@ async function writeEdgePlacement({
 export async function insertEdgeAtPosition(
   input: Parameters<typeof insertPreparedEdge>[0],
 ) {
-  await lockTreeOwner(input.db, input.userId);
+  await lockTreeOwner(input.db, input.workspaceId);
   await assertDestinationParent({
     db: input.db,
     parentNodeId: input.parentNodeId,
-    userId: input.userId,
+    workspaceId: input.workspaceId,
   });
   await repairSiblingOrder(
     input.db,
-    input.userId,
+    input.workspaceId,
     input.parentNodeId,
     input.edgeId,
   );
@@ -286,7 +297,7 @@ async function insertPreparedEdge({
   nodeId,
   parentNodeId,
   position = "before",
-  userId,
+  workspaceId,
 }: {
   anchorEdgeId?: string;
   db: Db;
@@ -294,7 +305,7 @@ async function insertPreparedEdge({
   nodeId: string;
   parentNodeId: string | null;
   position?: "after" | "before";
-  userId: string;
+  workspaceId: string;
 }) {
   let placingEdgeId = edgeId;
   if (!placingEdgeId) {
@@ -305,7 +316,8 @@ async function insertPreparedEdge({
         node_id: nodeId,
         parent_node_id: parentNodeId,
         prev_edge_id: null,
-        user_id: userId,
+        user_id: workspaceOwner(workspaceId),
+        workspace_id: workspaceId,
       })
       .returning({
         id: TreeEdge.id,
@@ -330,14 +342,14 @@ async function insertPreparedEdge({
               id: { ne: placingEdgeId },
               next_edge_id: { isNull: true },
               parent_node_id: parentNodeId ?? { isNull: true },
-              user_id: userId,
+              workspace_id: workspaceId,
             },
           })
         : await findHeadEdge({
             db,
             excludeEdgeId: placingEdgeId,
             parentNodeId,
-            userId,
+            workspaceId,
           });
 
     if (boundaryEdge) {
@@ -349,7 +361,10 @@ async function insertPreparedEdge({
             : { prev_edge_id: placingEdgeId }),
         })
         .where(
-          and(eq(TreeEdge.id, boundaryEdge.id), eq(TreeEdge.user_id, userId)),
+          and(
+            eq(TreeEdge.id, boundaryEdge.id),
+            eq(TreeEdge.workspace_id, workspaceId),
+          ),
         );
     }
 
@@ -360,14 +375,14 @@ async function insertPreparedEdge({
       nodeId,
       parentNodeId,
       prevEdgeId: position === "after" ? (boundaryEdge?.id ?? null) : null,
-      userId,
+      workspaceId,
     });
   }
 
   const anchorEdge = await getEdgeById({
     db,
     edgeId: anchorEdgeId,
-    userId,
+    workspaceId,
   });
 
   if (!anchorEdge) {
@@ -401,7 +416,7 @@ async function insertPreparedEdge({
         .where(
           and(
             eq(TreeEdge.id, anchorEdge.prev_edge_id),
-            eq(TreeEdge.user_id, userId),
+            eq(TreeEdge.workspace_id, workspaceId),
           ),
         );
     }
@@ -411,7 +426,12 @@ async function insertPreparedEdge({
       .set({
         prev_edge_id: placingEdgeId,
       })
-      .where(and(eq(TreeEdge.id, anchorEdge.id), eq(TreeEdge.user_id, userId)));
+      .where(
+        and(
+          eq(TreeEdge.id, anchorEdge.id),
+          eq(TreeEdge.workspace_id, workspaceId),
+        ),
+      );
 
     return await writeEdgePlacement({
       db,
@@ -420,7 +440,7 @@ async function insertPreparedEdge({
       nodeId,
       parentNodeId,
       prevEdgeId: anchorEdge.prev_edge_id ?? null,
-      userId,
+      workspaceId,
     });
   }
 
@@ -433,7 +453,7 @@ async function insertPreparedEdge({
       .where(
         and(
           eq(TreeEdge.id, anchorEdge.next_edge_id),
-          eq(TreeEdge.user_id, userId),
+          eq(TreeEdge.workspace_id, workspaceId),
         ),
       );
   }
@@ -443,7 +463,12 @@ async function insertPreparedEdge({
     .set({
       next_edge_id: placingEdgeId,
     })
-    .where(and(eq(TreeEdge.id, anchorEdge.id), eq(TreeEdge.user_id, userId)));
+    .where(
+      and(
+        eq(TreeEdge.id, anchorEdge.id),
+        eq(TreeEdge.workspace_id, workspaceId),
+      ),
+    );
 
   return await writeEdgePlacement({
     db,
@@ -452,24 +477,24 @@ async function insertPreparedEdge({
     nodeId,
     parentNodeId,
     prevEdgeId: anchorEdge.id,
-    userId,
+    workspaceId,
   });
 }
 
 export async function detachEdge({
   db,
   edgeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   edgeId: string;
-  userId: string;
+  workspaceId: string;
 }) {
-  await lockTreeOwner(db, userId);
+  await lockTreeOwner(db, workspaceId);
   const edge = await getEdgeById({
     db,
     edgeId,
-    userId,
+    workspaceId,
   });
 
   if (!edge) {
@@ -479,16 +504,16 @@ export async function detachEdge({
     });
   }
 
-  await repairSiblingOrder(db, userId, edge.parent_node_id);
-  const currentEdge = (await getEdgeById({ db, edgeId, userId })) ?? edge;
+  await repairSiblingOrder(db, workspaceId, edge.parent_node_id);
+  const currentEdge = (await getEdgeById({ db, edgeId, workspaceId })) ?? edge;
 
-  return detachPreparedEdge(db, currentEdge, userId);
+  return detachPreparedEdge(db, currentEdge, workspaceId);
 }
 
 async function detachPreparedEdge(
   db: Db,
   currentEdge: OrderedEdge,
-  userId: string,
+  workspaceId: string,
 ) {
   const edgeId = currentEdge.id;
 
@@ -499,7 +524,9 @@ async function detachPreparedEdge(
       parent_node_id: null,
       prev_edge_id: null,
     })
-    .where(and(eq(TreeEdge.id, edgeId), eq(TreeEdge.user_id, userId)));
+    .where(
+      and(eq(TreeEdge.id, edgeId), eq(TreeEdge.workspace_id, workspaceId)),
+    );
 
   if (currentEdge.prev_edge_id) {
     await db
@@ -510,7 +537,7 @@ async function detachPreparedEdge(
       .where(
         and(
           eq(TreeEdge.id, currentEdge.prev_edge_id),
-          eq(TreeEdge.user_id, userId),
+          eq(TreeEdge.workspace_id, workspaceId),
         ),
       );
   }
@@ -524,7 +551,7 @@ async function detachPreparedEdge(
       .where(
         and(
           eq(TreeEdge.id, currentEdge.next_edge_id),
-          eq(TreeEdge.user_id, userId),
+          eq(TreeEdge.workspace_id, workspaceId),
         ),
       );
   }
@@ -538,7 +565,10 @@ async function detachPreparedEdge(
     .update(TreeEdge)
     .set({ next_edge_id: null })
     .where(
-      and(eq(TreeEdge.next_edge_id, edgeId), eq(TreeEdge.user_id, userId)),
+      and(
+        eq(TreeEdge.next_edge_id, edgeId),
+        eq(TreeEdge.workspace_id, workspaceId),
+      ),
     );
 
   // Step 5: Null out stale prev_edge_id pointing to detached edge
@@ -546,7 +576,10 @@ async function detachPreparedEdge(
     .update(TreeEdge)
     .set({ prev_edge_id: null })
     .where(
-      and(eq(TreeEdge.prev_edge_id, edgeId), eq(TreeEdge.user_id, userId)),
+      and(
+        eq(TreeEdge.prev_edge_id, edgeId),
+        eq(TreeEdge.workspace_id, workspaceId),
+      ),
     );
 
   return currentEdge;
@@ -556,12 +589,12 @@ async function isNodeDescendantOf({
   db,
   maybeDescendantNodeId,
   maybeAncestorNodeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   maybeDescendantNodeId: string;
   maybeAncestorNodeId: string;
-  userId: string;
+  workspaceId: string;
 }) {
   let currentNodeId: string | null = maybeDescendantNodeId;
   const visited = new Set<string>();
@@ -582,7 +615,7 @@ async function isNodeDescendantOf({
       columns: {
         parent_node_id: true,
       },
-      where: { node_id: currentNodeId, user_id: userId },
+      where: { node_id: currentNodeId, workspace_id: workspaceId },
     });
 
     currentNodeId = parentEdge?.parent_node_id ?? null;
@@ -595,18 +628,18 @@ export async function moveNode({
   db,
   destination,
   nodeId,
-  userId,
+  workspaceId,
 }: {
   db: Db;
   destination: TreeDestination;
   nodeId: string;
-  userId: string;
+  workspaceId: string;
 }) {
-  await lockTreeOwner(db, userId);
+  await lockTreeOwner(db, workspaceId);
   const node = await getNodeById({
     db,
     nodeId,
-    userId,
+    workspaceId,
   });
 
   if (!node) {
@@ -617,7 +650,7 @@ export async function moveNode({
   }
 
   let existingEdge = await db.query.TreeEdge.findFirst({
-    where: { node_id: nodeId, user_id: userId },
+    where: { node_id: nodeId, workspace_id: workspaceId },
   });
 
   if (!existingEdge) {
@@ -627,9 +660,9 @@ export async function moveNode({
     });
   }
 
-  await repairSiblingOrder(db, userId, existingEdge.parent_node_id);
+  await repairSiblingOrder(db, workspaceId, existingEdge.parent_node_id);
   existingEdge =
-    (await getEdgeById({ db, edgeId: existingEdge.id, userId })) ??
+    (await getEdgeById({ db, edgeId: existingEdge.id, workspaceId })) ??
     existingEdge;
 
   if (node.node_type === "folder" && destination.parent_node_id) {
@@ -644,7 +677,7 @@ export async function moveNode({
       db,
       maybeAncestorNodeId: nodeId,
       maybeDescendantNodeId: destination.parent_node_id,
-      userId,
+      workspaceId,
     });
 
     if (destinationIsDescendant) {
@@ -669,7 +702,7 @@ export async function moveNode({
     const anchorEdge = await getEdgeById({
       db,
       edgeId: destination.anchor_edge_id,
-      userId,
+      workspaceId,
     });
 
     if (!anchorEdge) {
@@ -704,12 +737,12 @@ export async function moveNode({
   await assertDestinationParent({
     db,
     parentNodeId: destination.parent_node_id,
-    userId,
+    workspaceId,
   });
   if (destination.parent_node_id !== existingEdge.parent_node_id) {
-    await repairSiblingOrder(db, userId, destination.parent_node_id);
+    await repairSiblingOrder(db, workspaceId, destination.parent_node_id);
   }
-  await detachPreparedEdge(db, existingEdge, userId);
+  await detachPreparedEdge(db, existingEdge, workspaceId);
 
   return await insertPreparedEdge({
     anchorEdgeId: destination.anchor_edge_id,
@@ -718,7 +751,7 @@ export async function moveNode({
     nodeId,
     parentNodeId: destination.parent_node_id,
     position: destination.position,
-    userId,
+    workspaceId,
   });
 }
 
@@ -727,13 +760,13 @@ export async function orderedChildren({
   db,
   limit,
   parentNodeId,
-  userId,
+  workspaceId,
 }: {
   cursorEdgeId?: string;
   db: Db;
   limit: number;
   parentNodeId: string | null;
-  userId: string;
+  workspaceId: string;
 }) {
   const edges = await db
     .select({
@@ -746,7 +779,7 @@ export async function orderedChildren({
     .from(TreeEdge)
     .where(
       and(
-        eq(TreeEdge.user_id, userId),
+        eq(TreeEdge.workspace_id, workspaceId),
         parentNodeId === null
           ? isNull(TreeEdge.parent_node_id)
           : eq(TreeEdge.parent_node_id, parentNodeId),

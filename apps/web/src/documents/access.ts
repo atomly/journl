@@ -4,6 +4,9 @@ import { Document } from "@acme/db/schema";
 /**
  * The single rule for who may open and edit a document.
  *
+ * It asks for the account, not the workspace. A tab can still have edits on
+ * their way when the document moves to another workspace, and they must arrive.
+ *
  * Live collaboration never decides access. It is always on, including for one
  * person with several tabs or devices. When pages gain visibility settings,
  * extend this condition and every read, write and event stream follows it.

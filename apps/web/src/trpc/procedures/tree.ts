@@ -59,14 +59,18 @@ const zDestination = z.object({
 async function getFolderNodeByFolderId({
   db,
   folderId,
-  userId,
+  workspaceId,
 }: {
   db: TRPCContext["db"];
   folderId: string;
-  userId: string;
+  workspaceId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: { folder_id: folderId, node_type: "folder", user_id: userId },
+    where: {
+      folder_id: folderId,
+      node_type: "folder",
+      workspace_id: workspaceId,
+    },
   });
 }
 
@@ -80,15 +84,16 @@ export const treeRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       return await ctx.db.transaction(async (tx) => {
-        const userId = ctx.session.user.id;
+        const workspaceId = ctx.workspaceId;
 
-        await lockTreeOwner(tx, userId);
+        await lockTreeOwner(tx, workspaceId);
 
         const [folder] = await tx
           .insert(Folder)
           .values({
             name: input.name,
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
 
@@ -104,7 +109,8 @@ export const treeRouter = {
           .values({
             folder_id: folder.id,
             node_type: "folder",
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
 
@@ -121,7 +127,7 @@ export const treeRouter = {
           nodeId: node.id,
           parentNodeId: input.destination.parent_node_id,
           position: input.destination.position,
-          userId,
+          workspaceId,
         });
 
         return {
@@ -147,15 +153,16 @@ export const treeRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {
-        const userId = ctx.session.user.id;
+        const workspaceId = ctx.workspaceId;
 
-        await lockTreeOwner(tx, userId);
+        await lockTreeOwner(tx, workspaceId);
 
-        await markExploreDirty(tx, userId);
+        await markExploreDirty(tx, workspaceId);
         const [document] = await tx
           .insert(Document)
           .values({
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
 
@@ -171,7 +178,8 @@ export const treeRouter = {
           .values({
             document_id: document.id,
             title: input.title,
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
 
@@ -187,7 +195,8 @@ export const treeRouter = {
           .values({
             node_type: "page",
             page_id: page.id,
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
 
@@ -204,7 +213,7 @@ export const treeRouter = {
           nodeId: node.id,
           parentNodeId: input.destination.parent_node_id,
           position: input.destination.position,
-          userId,
+          workspaceId,
         });
 
         return {
@@ -220,7 +229,7 @@ export const treeRouter = {
           parent_node_id: edge.parent_node_id,
         };
       });
-      await dispatchExploreRefresh(ctx.session.user.id);
+      await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
   deleteFolder: protectedProcedure
@@ -232,12 +241,12 @@ export const treeRouter = {
     .mutation(async ({ ctx, input }) => {
       // Phase 1: Synchronous — detach edges so subtree is invisible
       const cleanupJobId = await ctx.db.transaction(async (tx) => {
-        const userId = ctx.session.user.id;
-        await lockTreeOwner(tx, userId);
+        const workspaceId = ctx.workspaceId;
+        await lockTreeOwner(tx, workspaceId);
         const folderNode = await getFolderNodeByFolderId({
           db: tx,
           folderId: input.folder_id,
-          userId,
+          workspaceId,
         });
 
         if (!folderNode) {
@@ -255,7 +264,7 @@ export const treeRouter = {
             parent_node_id: TreeEdge.parent_node_id,
           })
           .from(TreeEdge)
-          .where(eq(TreeEdge.user_id, userId));
+          .where(eq(TreeEdge.workspace_id, workspaceId));
 
         const childrenByParent = new Map<string, string[]>();
         const edgeByNodeId = new Map<string, string>();
@@ -284,12 +293,15 @@ export const treeRouter = {
         // Detach the root folder's edge (re-links external siblings)
         const rootEdgeId = edgeByNodeId.get(folderNode.id);
         if (rootEdgeId) {
-          await detachEdge({ db: tx, edgeId: rootEdgeId, userId });
+          await detachEdge({ db: tx, edgeId: rootEdgeId, workspaceId });
           // Delete the detached root edge separately from subtree bulk deletion.
           await tx
             .delete(TreeEdge)
             .where(
-              and(eq(TreeEdge.id, rootEdgeId), eq(TreeEdge.user_id, userId)),
+              and(
+                eq(TreeEdge.id, rootEdgeId),
+                eq(TreeEdge.workspace_id, workspaceId),
+              ),
             );
         }
 
@@ -309,7 +321,7 @@ export const treeRouter = {
             })
             .where(
               and(
-                eq(TreeEdge.user_id, userId),
+                eq(TreeEdge.workspace_id, workspaceId),
                 inArray(TreeEdge.node_id, innerSubtreeNodeIds),
               ),
             );
@@ -318,7 +330,7 @@ export const treeRouter = {
             .delete(TreeEdge)
             .where(
               and(
-                eq(TreeEdge.user_id, userId),
+                eq(TreeEdge.workspace_id, workspaceId),
                 inArray(TreeEdge.node_id, innerSubtreeNodeIds),
               ),
             );
@@ -334,7 +346,7 @@ export const treeRouter = {
           .from(TreeNode)
           .where(
             and(
-              eq(TreeNode.user_id, userId),
+              eq(TreeNode.workspace_id, workspaceId),
               inArray(TreeNode.id, [...subtreeNodeIds]),
             ),
           );
@@ -351,7 +363,12 @@ export const treeRouter = {
           const pages = await tx
             .select({ document_id: Page.document_id })
             .from(Page)
-            .where(and(eq(Page.user_id, userId), inArray(Page.id, pageIds)));
+            .where(
+              and(
+                eq(Page.workspace_id, workspaceId),
+                inArray(Page.id, pageIds),
+              ),
+            );
           documentIds = pages.map((page) => page.document_id);
         }
 
@@ -359,13 +376,19 @@ export const treeRouter = {
         await tx
           .delete(TreeNode)
           .where(
-            and(eq(TreeNode.id, folderNode.id), eq(TreeNode.user_id, userId)),
+            and(
+              eq(TreeNode.id, folderNode.id),
+              eq(TreeNode.workspace_id, workspaceId),
+            ),
           );
 
         await tx
           .delete(Folder)
           .where(
-            and(eq(Folder.id, input.folder_id), eq(Folder.user_id, userId)),
+            and(
+              eq(Folder.id, input.folder_id),
+              eq(Folder.workspace_id, workspaceId),
+            ),
           );
 
         // Exclude root node/folder from async cleanup (already deleted)
@@ -381,7 +404,7 @@ export const treeRouter = {
             folderIds: innerFolderIds,
             subtreeNodeIds: innerNodeIds,
           },
-          userId,
+          workspaceId,
         );
       });
 
@@ -400,7 +423,7 @@ export const treeRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
+      const workspaceId = ctx.workspaceId;
 
       // 1. Resolve starting node_id from folder_id or page_id
       let startNodeId: string | null = input.node_id ?? null;
@@ -409,14 +432,18 @@ export const treeRouter = {
         const folderNode = await getFolderNodeByFolderId({
           db: ctx.db,
           folderId: input.folder_id,
-          userId,
+          workspaceId,
         });
         startNodeId = folderNode?.id ?? null;
       }
 
       if (!startNodeId && input.page_id) {
         const pageNode = await ctx.db.query.TreeNode.findFirst({
-          where: { node_type: "page", page_id: input.page_id, user_id: userId },
+          where: {
+            node_type: "page",
+            page_id: input.page_id,
+            workspace_id: workspaceId,
+          },
         });
         startNodeId = pageNode?.id ?? null;
       }
@@ -427,7 +454,7 @@ export const treeRouter = {
 
       const ancestorNodeIds = await readAncestorNodeIds(
         ctx.db,
-        userId,
+        workspaceId,
         startNodeId,
       );
 
@@ -441,7 +468,7 @@ export const treeRouter = {
         .from(TreeNode)
         .where(
           and(
-            eq(TreeNode.user_id, userId),
+            eq(TreeNode.workspace_id, workspaceId),
             inArray(TreeNode.id, ancestorNodeIds),
           ),
         );
@@ -460,14 +487,22 @@ export const treeRouter = {
               .select()
               .from(Folder)
               .where(
-                and(eq(Folder.user_id, userId), inArray(Folder.id, folderIds)),
+                and(
+                  eq(Folder.workspace_id, workspaceId),
+                  inArray(Folder.id, folderIds),
+                ),
               )
           : Promise.resolve([]),
         pageIds.length > 0
           ? ctx.db
               .select()
               .from(Page)
-              .where(and(eq(Page.user_id, userId), inArray(Page.id, pageIds)))
+              .where(
+                and(
+                  eq(Page.workspace_id, workspaceId),
+                  inArray(Page.id, pageIds),
+                ),
+              )
           : Promise.resolve([]),
       ]);
       const foldersById = new Map(folders.map((f) => [f.id, f]));
@@ -527,16 +562,16 @@ export const treeRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
+      const workspaceId = ctx.workspaceId;
       if (!input.parent_node_id && !input.cursor && !input.cursor_edge_id) {
-        await recoverFolderDeletionOutbox(userId);
+        await recoverFolderDeletionOutbox(workspaceId);
       }
       const { edges, nextCursor, resetRequired } = await orderedChildren({
         cursorEdgeId: input.cursor ?? input.cursor_edge_id,
         db: ctx.db,
         limit: input.limit,
         parentNodeId: input.parent_node_id,
-        userId,
+        workspaceId,
       });
 
       if (edges.length === 0) {
@@ -552,7 +587,10 @@ export const treeRouter = {
         .select()
         .from(TreeNode)
         .where(
-          and(eq(TreeNode.user_id, userId), inArray(TreeNode.id, nodeIds)),
+          and(
+            eq(TreeNode.workspace_id, workspaceId),
+            inArray(TreeNode.id, nodeIds),
+          ),
         );
       const nodesById = new Map(nodes.map((node) => [node.id, node]));
 
@@ -569,14 +607,22 @@ export const treeRouter = {
               .select()
               .from(Folder)
               .where(
-                and(eq(Folder.user_id, userId), inArray(Folder.id, folderIds)),
+                and(
+                  eq(Folder.workspace_id, workspaceId),
+                  inArray(Folder.id, folderIds),
+                ),
               )
           : Promise.resolve([]),
         pageIds.length > 0
           ? ctx.db
               .select()
               .from(Page)
-              .where(and(eq(Page.user_id, userId), inArray(Page.id, pageIds)))
+              .where(
+                and(
+                  eq(Page.workspace_id, workspaceId),
+                  inArray(Page.id, pageIds),
+                ),
+              )
           : Promise.resolve([]),
       ]);
       const foldersById = new Map(folders.map((folder) => [folder.id, folder]));
@@ -648,11 +694,11 @@ export const treeRouter = {
       }),
     )
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
+      const workspaceId = ctx.workspaceId;
       const folderNode = await getFolderNodeByFolderId({
         db: ctx.db,
         folderId: input.folder_id,
-        userId,
+        workspaceId,
       });
 
       if (!folderNode) {
@@ -669,7 +715,7 @@ export const treeRouter = {
           parent_node_id: TreeEdge.parent_node_id,
         })
         .from(TreeEdge)
-        .where(eq(TreeEdge.user_id, userId));
+        .where(eq(TreeEdge.workspace_id, workspaceId));
 
       const allFolderNodes = await ctx.db
         .select({
@@ -677,7 +723,10 @@ export const treeRouter = {
         })
         .from(TreeNode)
         .where(
-          and(eq(TreeNode.user_id, userId), eq(TreeNode.node_type, "folder")),
+          and(
+            eq(TreeNode.workspace_id, workspaceId),
+            eq(TreeNode.node_type, "folder"),
+          ),
         );
       const folderNodeIdSet = new Set(allFolderNodes.map((node) => node.id));
 
@@ -733,7 +782,7 @@ export const treeRouter = {
         .from(TreeNode)
         .where(
           and(
-            eq(TreeNode.user_id, userId),
+            eq(TreeNode.workspace_id, workspaceId),
             eq(TreeNode.node_type, "page"),
             inArray(TreeNode.id, pageNodeIds),
           ),
@@ -751,7 +800,7 @@ export const treeRouter = {
         .from(Page)
         .where(
           and(
-            eq(Page.user_id, userId),
+            eq(Page.workspace_id, workspaceId),
             inArray(Page.id, [...pageIdToNodeId.keys()]),
           ),
         )
@@ -821,7 +870,7 @@ export const treeRouter = {
               db: tx,
               destination,
               nodeId: input.node_id,
-              userId: ctx.session.user.id,
+              workspaceId: ctx.workspaceId,
             });
           });
         } catch (error) {

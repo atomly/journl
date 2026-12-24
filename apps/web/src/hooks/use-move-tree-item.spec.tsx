@@ -64,6 +64,7 @@ function item(id: string): TreeItem {
       title: id,
       updated_at: "2026-01-01",
       user_id: "owner",
+      workspace_id: "owner",
     },
     parent_node_id: null,
   };

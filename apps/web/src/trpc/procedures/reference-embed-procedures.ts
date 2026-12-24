@@ -1,4 +1,4 @@
-import { and, eq } from "@acme/db";
+import { and, eq, inArray } from "@acme/db";
 import { BlockEdge, BlockNode, JournalEntry, Page } from "@acme/db/schema";
 import { documentBlocks } from "@acme/document";
 import type {
@@ -15,6 +15,7 @@ import {
   getTargetKey,
   normalizeExternalUrl,
 } from "~/references/reference-utils";
+import { listWorkspaces } from "~/workspaces/server";
 import { protectedProcedure } from "../trpc";
 
 import {
@@ -44,6 +45,7 @@ export const referenceEmbedProcedures = {
       }),
     )
     .query(async ({ ctx, input }) => {
+      const spaces = await listWorkspaces(ctx.db, ctx.session.user.id);
       const targets = input.targets.map((target) => ({
         kind: "document" as const,
         ...target,
@@ -78,8 +80,9 @@ export const referenceEmbedProcedures = {
         if (!key) continue;
         const preview = await resolveInternal(
           ctx.db,
-          ctx.session.user.id,
+          ctx.workspaceId,
           target,
+          spaces,
         );
         if (preview.status !== "ready") {
           results.push({ status: "unavailable", target });
@@ -91,7 +94,7 @@ export const referenceEmbedProcedures = {
             .from(BlockNode)
             .where(
               and(
-                eq(BlockNode.user_id, ctx.session.user.id),
+                eq(BlockNode.workspace_id, preview.workspaceId),
                 eq(BlockNode.document_id, target.documentId),
               ),
             ),
@@ -100,7 +103,7 @@ export const referenceEmbedProcedures = {
             .from(BlockEdge)
             .where(
               and(
-                eq(BlockEdge.user_id, ctx.session.user.id),
+                eq(BlockEdge.workspace_id, preview.workspaceId),
                 eq(BlockEdge.document_id, target.documentId),
               ),
             ),
@@ -167,13 +170,19 @@ export const referenceEmbedProcedures = {
   getPreviews: protectedProcedure
     .input(z.object({ targets: z.array(zTarget).max(50) }))
     .query(async ({ ctx, input }) => {
+      const spaces = await listWorkspaces(ctx.db, ctx.session.user.id);
       return {
         items: await Promise.all(
           input.targets.map(async (target) => ({
             preview:
               target.kind === "external"
-                ? await externalPreview(target.url, ctx.session.user.id)
-                : await resolveInternal(ctx.db, ctx.session.user.id, target),
+                ? await externalPreview(target.url, ctx.workspaceId)
+                : await resolveInternal(
+                    ctx.db,
+                    ctx.workspaceId,
+                    target,
+                    spaces,
+                  ),
             target,
           })),
         ),
@@ -182,6 +191,7 @@ export const referenceEmbedProcedures = {
   resolveUrls: protectedProcedure
     .input(z.object({ urls: z.array(z.string().max(2048)).max(50) }))
     .query(async ({ ctx, input }) => {
+      const spaces = await listWorkspaces(ctx.db, ctx.session.user.id);
       const uniqueUrls = [...new Set(input.urls)];
       if (uniqueUrls.length > 50) throw new TRPCError({ code: "BAD_REQUEST" });
       const items = await Promise.all(
@@ -195,7 +205,10 @@ export const referenceEmbedProcedures = {
               .where(
                 and(
                   eq(Page.id, route.entityId),
-                  eq(Page.user_id, ctx.session.user.id),
+                  inArray(
+                    Page.workspace_id,
+                    spaces.map((space) => space.id),
+                  ),
                 ),
               )
               .limit(1);
@@ -212,7 +225,14 @@ export const referenceEmbedProcedures = {
               .where(
                 and(
                   eq(JournalEntry.date, route.date),
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  inArray(
+                    JournalEntry.workspace_id,
+                    spaces.map((space) => space.id),
+                  ),
+                  eq(
+                    JournalEntry.workspace_id,
+                    route.workspaceId ?? ctx.session.user.id,
+                  ),
                 ),
               )
               .limit(1);
@@ -227,8 +247,9 @@ export const referenceEmbedProcedures = {
             return {
               preview: await resolveInternal(
                 ctx.db,
-                ctx.session.user.id,
+                ctx.workspaceId,
                 target,
+                spaces,
               ),
               target,
               url,
@@ -240,10 +261,7 @@ export const referenceEmbedProcedures = {
                 const normalized = normalizeExternalUrl(external.toString());
                 if (normalized) {
                   return {
-                    preview: await externalPreview(
-                      normalized,
-                      ctx.session.user.id,
-                    ),
+                    preview: await externalPreview(normalized, ctx.workspaceId),
                     target: { kind: "external" as const, url: normalized },
                     url,
                   };

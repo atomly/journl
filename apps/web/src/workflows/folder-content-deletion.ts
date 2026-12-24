@@ -18,7 +18,7 @@ const zFolderContentDeletionInput = z.object({
   folderIds: z.array(z.uuid()),
   jobId: z.uuid().optional(),
   subtreeNodeIds: z.array(z.uuid()),
-  userId: z.string().min(1),
+  workspaceId: z.string().min(1),
 });
 
 type FolderContentDeletionInput = z.infer<typeof zFolderContentDeletionInput>;
@@ -45,21 +45,21 @@ export async function runFolderContentDeletion(
 
   const { deletedDocuments } = await deleteDocuments({
     documentIds: payload.documentIds,
-    userId: payload.userId,
+    workspaceId: payload.workspaceId,
   });
 
   const { deletedFolders } = await deleteFolders({
     folderIds: payload.folderIds,
-    userId: payload.userId,
+    workspaceId: payload.workspaceId,
   });
 
   const { deletedTreeNodes } = await deleteTreeNodes({
     subtreeNodeIds: payload.subtreeNodeIds,
-    userId: payload.userId,
+    workspaceId: payload.workspaceId,
   });
 
-  await dispatchRefresh(payload.userId);
-  if (payload.jobId) await completeCleanup(payload.jobId, payload.userId);
+  await dispatchRefresh(payload.workspaceId);
+  if (payload.jobId) await completeCleanup(payload.jobId, payload.workspaceId);
   return {
     deletedDocuments,
     deletedFolders,
@@ -68,7 +68,7 @@ export async function runFolderContentDeletion(
   };
 }
 
-async function completeCleanup(jobId: string, userId: string) {
+async function completeCleanup(jobId: string, workspaceId: string) {
   "use step";
   await createTransaction(async (tx) => {
     await tx
@@ -76,7 +76,7 @@ async function completeCleanup(jobId: string, userId: string) {
       .where(
         and(
           eq(FolderDeletionOutbox.id, jobId),
-          eq(FolderDeletionOutbox.user_id, userId),
+          eq(FolderDeletionOutbox.workspace_id, workspaceId),
         ),
       );
   });
@@ -92,7 +92,7 @@ async function validateInput(
 
 async function deleteDocuments(input: {
   documentIds: string[];
-  userId: string;
+  workspaceId: string;
 }): Promise<{ deletedDocuments: number }> {
   "use step";
 
@@ -101,12 +101,12 @@ async function deleteDocuments(input: {
   }
 
   return await createTransaction(async (tx) => {
-    await lockExploreOwner(tx, input.userId);
+    await lockExploreOwner(tx, input.workspaceId);
     await tx
       .delete(DocumentReference)
       .where(
         and(
-          eq(DocumentReference.user_id, input.userId),
+          eq(DocumentReference.workspace_id, input.workspaceId),
           inArray(DocumentReference.target_document_id, input.documentIds),
           eq(DocumentReference.target_identity, "route"),
         ),
@@ -115,13 +115,13 @@ async function deleteDocuments(input: {
       .delete(Document)
       .where(
         and(
-          eq(Document.user_id, input.userId),
+          eq(Document.workspace_id, input.workspaceId),
           inArray(Document.id, input.documentIds),
         ),
       )
       .returning({ id: Document.id });
 
-    if (deleted.length) await markExploreDirty(tx, input.userId);
+    if (deleted.length) await markExploreDirty(tx, input.workspaceId);
     return { deletedDocuments: deleted.length };
   });
 }
@@ -129,7 +129,7 @@ deleteDocuments.maxRetries = 3;
 
 async function deleteFolders(input: {
   folderIds: string[];
-  userId: string;
+  workspaceId: string;
 }): Promise<{ deletedFolders: number }> {
   "use step";
 
@@ -142,7 +142,7 @@ async function deleteFolders(input: {
       .delete(Folder)
       .where(
         and(
-          eq(Folder.user_id, input.userId),
+          eq(Folder.workspace_id, input.workspaceId),
           inArray(Folder.id, input.folderIds),
         ),
       )
@@ -155,7 +155,7 @@ deleteFolders.maxRetries = 3;
 
 async function deleteTreeNodes(input: {
   subtreeNodeIds: string[];
-  userId: string;
+  workspaceId: string;
 }): Promise<{ deletedTreeNodes: number }> {
   "use step";
 
@@ -168,7 +168,7 @@ async function deleteTreeNodes(input: {
       .delete(TreeNode)
       .where(
         and(
-          eq(TreeNode.user_id, input.userId),
+          eq(TreeNode.workspace_id, input.workspaceId),
           inArray(TreeNode.id, input.subtreeNodeIds),
         ),
       )
@@ -179,7 +179,7 @@ async function deleteTreeNodes(input: {
 }
 deleteTreeNodes.maxRetries = 3;
 
-async function dispatchRefresh(userId: string) {
+async function dispatchRefresh(workspaceId: string) {
   "use step";
-  await dispatchExploreRefresh(userId);
+  await dispatchExploreRefresh(workspaceId);
 }

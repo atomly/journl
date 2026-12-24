@@ -23,7 +23,7 @@ import {
   matchClusterIdentities,
 } from "@acme/graph/clustering";
 
-export async function refreshExploreSnapshot(userId: string) {
+export async function refreshExploreSnapshot(workspaceId: string) {
   const token = randomUUID();
   const [lease] = await db
     .update(ExploreState)
@@ -33,7 +33,7 @@ export async function refreshExploreSnapshot(userId: string) {
     })
     .where(
       and(
-        eq(ExploreState.user_id, userId),
+        eq(ExploreState.workspace_id, workspaceId),
         or(
           sql`${ExploreState.lease_until} is null`,
           lt(ExploreState.lease_until, sql`now()`),
@@ -48,7 +48,7 @@ export async function refreshExploreSnapshot(userId: string) {
         const [state] = await tx
           .select()
           .from(ExploreState)
-          .where(eq(ExploreState.user_id, userId));
+          .where(eq(ExploreState.workspace_id, workspaceId));
         if (state!.published_revision >= state!.source_revision) {
           // A read can recreate a request after publication removed it. Consume
           // satisfied requests without removing a later edit's revision.
@@ -56,7 +56,7 @@ export async function refreshExploreSnapshot(userId: string) {
             .delete(ExploreRefreshOutbox)
             .where(
               and(
-                eq(ExploreRefreshOutbox.user_id, userId),
+                eq(ExploreRefreshOutbox.workspace_id, workspaceId),
                 lte(ExploreRefreshOutbox.revision, state!.published_revision),
               ),
             );
@@ -74,16 +74,19 @@ export async function refreshExploreSnapshot(userId: string) {
           .from(Document)
           .leftJoin(
             Page,
-            and(eq(Page.document_id, Document.id), eq(Page.user_id, userId)),
+            and(
+              eq(Page.document_id, Document.id),
+              eq(Page.workspace_id, workspaceId),
+            ),
           )
           .leftJoin(
             JournalEntry,
             and(
               eq(JournalEntry.document_id, Document.id),
-              eq(JournalEntry.user_id, userId),
+              eq(JournalEntry.workspace_id, workspaceId),
             ),
           )
-          .where(eq(Document.user_id, userId));
+          .where(eq(Document.workspace_id, workspaceId));
         const notes: ClusterNote[] = rows
           .filter((r) => r.pageId || r.date)
           .map((r) => ({
@@ -105,14 +108,14 @@ export async function refreshExploreSnapshot(userId: string) {
             url: DocumentReference.target_url,
           })
           .from(DocumentReference)
-          .where(eq(DocumentReference.user_id, userId));
+          .where(eq(DocumentReference.workspace_id, workspaceId));
         const summaries = state!.active_snapshot_id
           ? await tx
               .select()
               .from(ExploreClusterSnapshot)
               .where(
                 and(
-                  eq(ExploreClusterSnapshot.user_id, userId),
+                  eq(ExploreClusterSnapshot.workspace_id, workspaceId),
                   eq(
                     ExploreClusterSnapshot.snapshot_id,
                     state!.active_snapshot_id,
@@ -126,7 +129,7 @@ export async function refreshExploreSnapshot(userId: string) {
               .from(ExploreClusterMember)
               .where(
                 and(
-                  eq(ExploreClusterMember.user_id, userId),
+                  eq(ExploreClusterMember.workspace_id, workspaceId),
                   eq(
                     ExploreClusterMember.snapshot_id,
                     state!.active_snapshot_id,
@@ -166,7 +169,7 @@ export async function refreshExploreSnapshot(userId: string) {
       const [state] = await tx
         .select()
         .from(ExploreState)
-        .where(eq(ExploreState.user_id, userId))
+        .where(eq(ExploreState.workspace_id, workspaceId))
         .for("update");
       // Fencing token prevents an expired worker from publishing over its successor.
       if (
@@ -179,7 +182,7 @@ export async function refreshExploreSnapshot(userId: string) {
         algorithm_version: ALGORITHM_VERSION,
         id: snapshotId,
         source_revision: input.revision,
-        user_id: userId,
+        workspace_id: workspaceId,
       });
       const summaryRows: (typeof ExploreClusterSnapshot.$inferInsert)[] = [];
       const memberRows: (typeof ExploreClusterMember.$inferInsert)[] = [];
@@ -200,7 +203,7 @@ export async function refreshExploreSnapshot(userId: string) {
         const shared = {
           cluster_id: clusterId,
           snapshot_id: snapshotId,
-          user_id: userId,
+          workspace_id: workspaceId,
         };
         summaryRows.push({
           ...shared,
@@ -240,7 +243,7 @@ export async function refreshExploreSnapshot(userId: string) {
           .values(
             ids
               .slice(offset, offset + 500)
-              .map((id) => ({ id, user_id: userId })),
+              .map((id) => ({ id, workspace_id: workspaceId })),
           )
           .onConflictDoUpdate({
             set: { retired_at: null },
@@ -268,7 +271,7 @@ export async function refreshExploreSnapshot(userId: string) {
           .set({ retired_at: sql`now()` })
           .where(
             and(
-              eq(ExploreCluster.user_id, userId),
+              eq(ExploreCluster.workspace_id, workspaceId),
               inArray(ExploreCluster.id, retired),
             ),
           );
@@ -284,7 +287,7 @@ export async function refreshExploreSnapshot(userId: string) {
             lineage.slice(offset, offset + 500).map((row) => ({
               ...row,
               source_revision: input.revision,
-              user_id: userId,
+              workspace_id: workspaceId,
             })),
           )
           .onConflictDoNothing();
@@ -294,12 +297,12 @@ export async function refreshExploreSnapshot(userId: string) {
           active_snapshot_id: snapshotId,
           published_revision: input.revision,
         })
-        .where(eq(ExploreState.user_id, userId));
+        .where(eq(ExploreState.workspace_id, workspaceId));
       await tx
         .delete(ExploreRefreshOutbox)
         .where(
           and(
-            eq(ExploreRefreshOutbox.user_id, userId),
+            eq(ExploreRefreshOutbox.workspace_id, workspaceId),
             eq(ExploreRefreshOutbox.revision, input.revision),
           ),
         );
@@ -307,7 +310,7 @@ export async function refreshExploreSnapshot(userId: string) {
         .delete(ExploreSnapshot)
         .where(
           and(
-            eq(ExploreSnapshot.user_id, userId),
+            eq(ExploreSnapshot.workspace_id, workspaceId),
             lt(ExploreSnapshot.created_at, sql`now() - interval '24 hours'`),
             sql`${ExploreSnapshot.id} <> ${snapshotId}`,
           ),
@@ -321,7 +324,7 @@ export async function refreshExploreSnapshot(userId: string) {
       .set({ lease_token: null, lease_until: null })
       .where(
         and(
-          eq(ExploreState.user_id, userId),
+          eq(ExploreState.workspace_id, workspaceId),
           eq(ExploreState.lease_token, token),
         ),
       );

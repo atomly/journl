@@ -14,6 +14,7 @@ import superjson from "superjson";
 import { ZodError, z } from "zod/v4";
 import { env } from "~/env";
 import { checkUsageQuota } from "~/usage/guards";
+import { requireWorkspace } from "~/workspaces/server";
 
 /**
  * 1. CONTEXT
@@ -29,6 +30,9 @@ import { checkUsageQuota } from "~/usage/guards";
  */
 
 export type TRPCContext = {
+  workspaceId?: string;
+  /** What Ask Journl may read. It still writes only in `workspaceId`. */
+  readWorkspaceIds?: string[];
   authApi: Auth["api"];
   db: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
   session: Awaited<ReturnType<Auth["api"]["getSession"]>>;
@@ -126,7 +130,7 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  *
  * @see https://trpc.io/docs/procedures
  */
-export const protectedProcedure = t.procedure
+export const accountProcedure = t.procedure
   .use(timingMiddleware)
   .use(({ ctx, next }) => {
     if (!ctx.session?.user) {
@@ -139,6 +143,23 @@ export const protectedProcedure = t.procedure
       },
     });
   });
+
+/**
+ * For anything that stores or finds writing. It works in one workspace, which
+ * is `ctx.workspaceId`: the one named by the request, or the last one used.
+ *
+ * Use `accountProcedure` for what belongs to the person, such as billing.
+ */
+export const protectedProcedure = accountProcedure.use(
+  async ({ ctx, next }) => {
+    const workspaceId = await requireWorkspace(
+      ctx.db,
+      ctx.session.user.id,
+      ctx.workspaceId ?? ctx.headers.get("x-workspace-id"),
+    );
+    return next({ ctx: { workspaceId } });
+  },
+);
 
 /**
  * Usage middleware for user quota enforcement.

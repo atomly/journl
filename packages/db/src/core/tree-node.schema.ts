@@ -12,6 +12,7 @@ import { z } from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { Folder } from "./folder.schema.ts";
 import { Page } from "./page.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const TreeNodeType = pgEnum("tree_node_type", ["folder", "page"]);
 
@@ -19,6 +20,7 @@ export const TreeNode = snakeCase.table.withRLS(
   "tree_node",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -36,12 +38,12 @@ export const TreeNode = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    index("tree_node_user_id_id_idx").on(t.user_id, t.id),
+    index("tree_node_user_id_id_idx").on(t.workspace_id, t.id),
     uniqueIndex("tree_node_user_folder_unique_idx")
-      .on(t.user_id, t.folder_id)
+      .on(t.workspace_id, t.folder_id)
       .where(sql`${t.folder_id} is not null`),
     uniqueIndex("tree_node_user_page_unique_idx")
-      .on(t.user_id, t.page_id)
+      .on(t.workspace_id, t.page_id)
       .where(sql`${t.page_id} is not null`),
     check(
       "tree_node_exactly_one_type_target",
@@ -55,7 +57,7 @@ export const TreeNode = snakeCase.table.withRLS(
       "tree_node_page_target_matches_type",
       sql`(${t.node_type} != 'page') or (${t.page_id} is not null and ${t.folder_id} is null)`,
     ),
-    index("tree_node_user_node_type_idx").on(t.user_id, t.node_type),
+    index("tree_node_user_node_type_idx").on(t.workspace_id, t.node_type),
   ],
 );
 

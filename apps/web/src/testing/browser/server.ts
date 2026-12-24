@@ -19,6 +19,7 @@ import postgres from "postgres";
 import { MASTRA_SCHEMA } from "../../ai/mastra/memory/schema";
 import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
 import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
+import { listWorkspaces } from "../../workspaces/server";
 import { createTestTables } from "../postgres-schema";
 import { browserFixture as data, fixtureId } from "./data";
 import { startOpenAIStub } from "./openai";
@@ -128,6 +129,13 @@ try {
       name: "Pagination owner",
     },
   ]);
+  for (const account of [
+    data.workspaceOwner,
+    data.owner,
+    data.otherOwner,
+    data.paginationOwner,
+  ])
+    await listWorkspaces(db, account);
   await db.insert(schema.inviteCode).values({ code: data.inviteCode });
   await db.insert(schema.Plan).values([
     {
@@ -182,13 +190,16 @@ try {
   // by healthy content. It must not fail the page or mount an empty writable editor.
   for (let index = 0; index < 12; index++) {
     const documentId = fixtureId(900 + index);
-    await db
-      .insert(schema.Document)
-      .values({ id: documentId, user_id: data.paginationOwner });
+    await db.insert(schema.Document).values({
+      id: documentId,
+      user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
+    });
     await db.insert(schema.JournalEntry).values({
       date: `2020-01-${String(31 - index).padStart(2, "0")}`,
       document_id: documentId,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
     await db.insert(schema.BlockNode).values({
       data: {
@@ -198,31 +209,37 @@ try {
       document_id: documentId,
       id: fixtureId(950 + index),
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
   }
   // A real stored long document keeps browser acceptance focused on editing,
   // scrolling and persistence instead of racing dozens of synthetic key presses.
   const longDocumentId = fixtureId(700);
   const inventoryId = fixtureId(980);
-  await db
-    .insert(schema.Document)
-    .values({ id: inventoryId, user_id: data.paginationOwner });
+  await db.insert(schema.Document).values({
+    id: inventoryId,
+    user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
+  });
   await db.insert(schema.Page).values({
     document_id: inventoryId,
     id: inventoryId,
     title: "Tiptap preservation inventory",
     user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
   });
   await db.insert(schema.TreeNode).values({
     id: inventoryId,
     node_type: "page",
     page_id: inventoryId,
     user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
   });
   await db.insert(schema.TreeEdge).values({
     id: fixtureId(981),
     node_id: inventoryId,
     user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
   });
   const inventory = documentRows(parityBlocks);
   for (const block of inventory.blocks)
@@ -230,29 +247,35 @@ try {
       ...block,
       document_id: inventoryId,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
   await db.insert(schema.BlockEdge).values(
     inventory.edges.map((edge) => ({
       ...edge,
       document_id: inventoryId,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     })),
   );
   const structuralId = fixtureId(982);
-  await db
-    .insert(schema.Document)
-    .values({ id: structuralId, user_id: data.paginationOwner });
+  await db.insert(schema.Document).values({
+    id: structuralId,
+    user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
+  });
   await db.insert(schema.Page).values({
     document_id: structuralId,
     id: structuralId,
     title: "Structural editing",
     user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
   });
   await db.insert(schema.TreeNode).values({
     id: structuralId,
     node_type: "page",
     page_id: structuralId,
     user_id: data.paginationOwner,
+    workspace_id: data.paginationOwner,
   });
   await db.transaction((tx) =>
     insertEdgeAtPosition({
@@ -260,7 +283,7 @@ try {
       nodeId: structuralId,
       parentNodeId: null,
       position: "after",
-      userId: data.paginationOwner,
+      workspaceId: data.paginationOwner,
     }),
   );
   const structural = documentRows([
@@ -308,12 +331,14 @@ try {
       ...block,
       document_id: structuralId,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
   await db.insert(schema.BlockEdge).values(
     structural.edges.map((edge) => ({
       ...edge,
       document_id: structuralId,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     })),
   );
   for (const pageNumber of [1000, 1010]) {
@@ -329,20 +354,24 @@ try {
       if (!target) throw new Error("Writing fixture block is missing");
       return target;
     };
-    await db
-      .insert(schema.Document)
-      .values({ id, user_id: data.paginationOwner });
+    await db.insert(schema.Document).values({
+      id,
+      user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
+    });
     await db.insert(schema.Page).values({
       document_id: id,
       id,
       title: "Writing controls",
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
     await db.insert(schema.TreeNode).values({
       id,
       node_type: "page",
       page_id: id,
       user_id: data.paginationOwner,
+      workspace_id: data.paginationOwner,
     });
     await db.transaction((tx) =>
       insertEdgeAtPosition({
@@ -350,7 +379,7 @@ try {
         nodeId: id,
         parentNodeId: null,
         position: "after",
-        userId: data.paginationOwner,
+        workspaceId: data.paginationOwner,
       }),
     );
     for (const row of structural.blocks)
@@ -360,6 +389,7 @@ try {
         id: remap(row.id),
         parent_id: row.parent_id ? remap(row.parent_id) : null,
         user_id: data.paginationOwner,
+        workspace_id: data.paginationOwner,
       });
     await db.insert(schema.BlockEdge).values(
       structural.edges.map((edge) => ({
@@ -368,16 +398,20 @@ try {
         from_id: remap(edge.from_id),
         to_id: remap(edge.to_id),
         user_id: data.paginationOwner,
+        workspace_id: data.paginationOwner,
       })),
     );
   }
-  await db
-    .insert(schema.Document)
-    .values({ id: longDocumentId, user_id: data.owner });
+  await db.insert(schema.Document).values({
+    id: longDocumentId,
+    user_id: data.owner,
+    workspace_id: data.owner,
+  });
   await db.insert(schema.JournalEntry).values({
     date: data.longJournalDate,
     document_id: longDocumentId,
     user_id: data.owner,
+    workspace_id: data.owner,
   });
   const journalBlocks = Array.from({ length: 60 }, (_, index) =>
     fixtureId(701 + index),
@@ -398,6 +432,7 @@ try {
       document_id: longDocumentId,
       id,
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.BlockEdge).values(
@@ -407,35 +442,45 @@ try {
       to_id: id,
       type: "sibling" as const,
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   for (const number of [2700, 2701]) {
     const id = fixtureId(number);
-    await db.insert(schema.Document).values({ id, user_id: data.owner });
+    await db
+      .insert(schema.Document)
+      .values({ id, user_id: data.owner, workspace_id: data.owner });
     await db.insert(schema.Page).values({
       document_id: id,
       id,
       title: "Collaborative writing",
       user_id: data.owner,
+      workspace_id: data.owner,
     });
     await db.insert(schema.BlockNode).values({
       data: { content: "Original paragraph", type: "paragraph" },
       document_id: id,
       id,
       user_id: data.owner,
+      workspace_id: data.owner,
     });
   }
 
   const notes = Array.from({ length: 28 }, (_, n) => fixtureId(n + 1));
-  await db
-    .insert(schema.Document)
-    .values(notes.map((id) => ({ id, user_id: data.owner })));
+  await db.insert(schema.Document).values(
+    notes.map((id) => ({
+      id,
+      user_id: data.owner,
+      workspace_id: data.owner,
+    })),
+  );
   await db.insert(schema.Page).values(
     notes.map((id, n) => ({
       document_id: id,
       id,
       title: `Browser note ${String(n + 1).padStart(2, "0")}`,
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.BlockNode).values(
@@ -448,6 +493,7 @@ try {
       document_id: id,
       id: fixtureId(n + 101),
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.BlockSearchText).values(
@@ -456,6 +502,7 @@ try {
       document_id: id,
       search_text: `Authored passage ${n + 1}`,
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.DocumentReference).values({
@@ -468,6 +515,7 @@ try {
     target_key: `document:${notes[1]}`,
     target_kind: "document",
     user_id: data.owner,
+    workspace_id: data.owner,
   });
   for (const [owner, snapshot] of [
     [data.owner, fixtureId(301)],
@@ -477,19 +525,19 @@ try {
       algorithm_version: ALGORITHM_VERSION,
       id: snapshot,
       source_revision: 1,
-      user_id: owner,
+      workspace_id: owner,
     });
     await db.insert(schema.ExploreState).values({
       active_snapshot_id: snapshot,
       published_revision: 1,
       source_revision: 1,
-      user_id: owner,
+      workspace_id: owner,
     });
   }
   await db.insert(schema.ExploreCluster).values({
     id: data.cluster,
     manual_name: "Browser thread",
-    user_id: data.owner,
+    workspace_id: data.owner,
   });
   await db.insert(schema.ExploreClusterSnapshot).values({
     cluster_id: data.cluster,
@@ -499,7 +547,7 @@ try {
     representatives: notes.slice(0, 2),
     snapshot_id: fixtureId(301),
     source_count: 0,
-    user_id: data.owner,
+    workspace_id: data.owner,
   });
   await db.insert(schema.ExploreClusterMember).values(
     notes.slice(0, 2).map((id) => ({
@@ -508,19 +556,21 @@ try {
       evidence_ids: [fixtureId(201)],
       role: "primary",
       snapshot_id: fixtureId(301),
-      user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.Folder).values({
     id: fixtureId(401),
     name: "Browser folder",
     user_id: data.owner,
+    workspace_id: data.owner,
   });
   await db.insert(schema.TreeNode).values({
     folder_id: fixtureId(401),
     id: fixtureId(401),
     node_type: "folder",
     user_id: data.owner,
+    workspace_id: data.owner,
   });
   await db.insert(schema.TreeNode).values(
     notes.map((id) => ({
@@ -528,12 +578,14 @@ try {
       node_type: "page" as const,
       page_id: id,
       user_id: data.owner,
+      workspace_id: data.owner,
     })),
   );
   await db.insert(schema.TreeEdge).values({
     id: fixtureId(501),
     node_id: fixtureId(401),
     user_id: data.owner,
+    workspace_id: data.owner,
   });
   for (const id of notes)
     await db.transaction((tx) =>
@@ -542,7 +594,7 @@ try {
         nodeId: id,
         parentNodeId: fixtureId(401),
         position: "after",
-        userId: data.owner,
+        workspaceId: data.owner,
       }),
     );
 
@@ -564,14 +616,18 @@ try {
     [1604, "Random notes"],
   ] as const) {
     const id = fixtureId(number);
-    await db
-      .insert(schema.Folder)
-      .values({ id, name, user_id: workspaceOwner });
+    await db.insert(schema.Folder).values({
+      id,
+      name,
+      user_id: workspaceOwner,
+      workspace_id: workspaceOwner,
+    });
     await db.insert(schema.TreeNode).values({
       folder_id: id,
       id,
       node_type: "folder",
       user_id: workspaceOwner,
+      workspace_id: workspaceOwner,
     });
     await db.transaction((tx) =>
       insertEdgeAtPosition({
@@ -579,11 +635,11 @@ try {
         nodeId: id,
         parentNodeId: null,
         position: "after",
-        userId: workspaceOwner,
+        workspaceId: workspaceOwner,
       }),
     );
   }
-  // The All pages plate orders rows by recency: garden first, seed notes last.
+  // The Pages screen orders rows by recency: garden first, seed notes last.
   for (const [number, title, parent, updated] of [
     [1610, "Small balcony garden", 1601, "2026-11-21T10:00:00Z"],
     [1612, "Lemon & herb lentils", 1602, "2026-11-21T08:00:00Z"],
@@ -594,24 +650,31 @@ try {
     [1616, "Seed packet notes", 1603, "2026-11-17T11:00:00Z"],
   ] as const) {
     const id = fixtureId(number);
-    await db.insert(schema.Document).values({ id, user_id: workspaceOwner });
+    await db
+      .insert(schema.Document)
+      .values({ id, user_id: workspaceOwner, workspace_id: workspaceOwner });
     await db.insert(schema.Page).values({
       document_id: id,
       id,
       title,
       updated_at: updated,
       user_id: workspaceOwner,
+      workspace_id: workspaceOwner,
     });
-    await db
-      .insert(schema.TreeNode)
-      .values({ id, node_type: "page", page_id: id, user_id: workspaceOwner });
+    await db.insert(schema.TreeNode).values({
+      id,
+      node_type: "page",
+      page_id: id,
+      user_id: workspaceOwner,
+      workspace_id: workspaceOwner,
+    });
     await db.transaction((tx) =>
       insertEdgeAtPosition({
         db: tx,
         nodeId: id,
         parentNodeId: fixtureId(parent),
         position: "after",
-        userId: workspaceOwner,
+        workspaceId: workspaceOwner,
       }),
     );
     const texts =
@@ -642,6 +705,7 @@ try {
         ...row,
         document_id: id,
         user_id: workspaceOwner,
+        workspace_id: workspaceOwner,
       })),
     );
     if (rows.edges.length)
@@ -650,6 +714,7 @@ try {
           ...row,
           document_id: id,
           user_id: workspaceOwner,
+          workspace_id: workspaceOwner,
         })),
       );
   }

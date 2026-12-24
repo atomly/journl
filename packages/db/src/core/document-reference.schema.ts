@@ -13,11 +13,13 @@ import {
 import { user } from "../auth/user.schema.ts";
 import { BlockNode } from "./block-node.schema.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const DocumentReference = snakeCase.table.withRLS(
   "document_reference",
   () => ({
     id: uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -67,7 +69,7 @@ export const DocumentReference = snakeCase.table.withRLS(
       t.occurrence_path,
     ),
     index("document_reference_incoming_index").on(
-      t.user_id,
+      t.workspace_id,
       t.target_document_id,
       t.target_identity,
       t.target_block_id,
@@ -75,17 +77,18 @@ export const DocumentReference = snakeCase.table.withRLS(
       t.source_block_id,
     ),
     index("document_reference_outgoing_index").on(
-      t.user_id,
+      t.workspace_id,
       t.source_document_id,
       t.source_block_id,
     ),
-    index("document_reference_external_index").on(t.user_id, t.target_key),
+    index("document_reference_external_index").on(t.workspace_id, t.target_key),
   ],
 );
 
 export const BlockSearchText = snakeCase.table.withRLS(
   "block_search_text",
   () => ({
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -103,7 +106,7 @@ export const BlockSearchText = snakeCase.table.withRLS(
   }),
   (t) => [
     index("block_search_text_owner_document_block_index").on(
-      t.user_id,
+      t.workspace_id,
       t.document_id,
       t.block_id,
     ),

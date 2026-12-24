@@ -5,7 +5,7 @@ import type { UIMessage } from "ai";
 import superjson from "superjson";
 import { z } from "zod/v4";
 import type { RouterOutputs } from "~/trpc";
-import { fixtureId } from "../data";
+import { browserFixture, fixtureId } from "../data";
 
 /** Controlled browser-test responses. Never imported by application code. */
 export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes"] =
@@ -18,6 +18,7 @@ export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes
       similarity: 0.95,
       type: "page",
       updated_at: "2026-01-02T12:00:00Z",
+      workspaceId: browserFixture.owner,
     },
     {
       content: "Synthetic journal result about noticing ordinary details.",
@@ -27,6 +28,7 @@ export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes
       similarity: 0.9,
       type: "journal",
       updated_at: "2026-01-02T12:00:00Z",
+      workspaceId: browserFixture.owner,
     },
   ];
 export const chatHistory: UIMessage[] = Array.from(

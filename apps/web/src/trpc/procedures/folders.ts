@@ -9,14 +9,18 @@ import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 async function getFolderNode({
   db,
   folderId,
-  userId,
+  workspaceId,
 }: {
   db: TRPCContext["db"];
   folderId: string;
-  userId: string;
+  workspaceId: string;
 }) {
   return await db.query.TreeNode.findFirst({
-    where: { folder_id: folderId, node_type: "folder", user_id: userId },
+    where: {
+      folder_id: folderId,
+      node_type: "folder",
+      workspace_id: workspaceId,
+    },
   });
 }
 
@@ -25,12 +29,13 @@ export const foldersRouter = {
     .input(zInsertFolder)
     .mutation(async ({ ctx, input }) => {
       return await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, ctx.session.user.id);
+        await lockTreeOwner(tx, ctx.workspaceId);
         const [folder] = await tx
           .insert(Folder)
           .values({
             name: input.name,
             user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           })
           .returning();
 
@@ -47,6 +52,7 @@ export const foldersRouter = {
             folder_id: folder.id,
             node_type: "folder",
             user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           })
           .returning();
 
@@ -61,7 +67,7 @@ export const foldersRouter = {
           db: tx,
           nodeId: node.id,
           parentNodeId: null,
-          userId: ctx.session.user.id,
+          workspaceId: ctx.workspaceId,
         });
 
         return {
@@ -80,7 +86,7 @@ export const foldersRouter = {
     )
     .query(async ({ ctx, input }) => {
       const folder = await ctx.db.query.Folder.findFirst({
-        where: { id: input.id, user_id: ctx.session.user.id },
+        where: { id: input.id, workspace_id: ctx.workspaceId },
       });
 
       if (!folder) {
@@ -90,11 +96,11 @@ export const foldersRouter = {
       const node = await getFolderNode({
         db: ctx.db,
         folderId: folder.id,
-        userId: ctx.session.user.id,
+        workspaceId: ctx.workspaceId,
       });
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
-            where: { node_id: node.id, user_id: ctx.session.user.id },
+            where: { node_id: node.id, workspace_id: ctx.workspaceId },
           })
         : null;
 
@@ -109,7 +115,7 @@ export const foldersRouter = {
     const folders = await ctx.db
       .select()
       .from(Folder)
-      .where(eq(Folder.user_id, ctx.session.user.id));
+      .where(eq(Folder.workspace_id, ctx.workspaceId));
 
     if (folders.length === 0) {
       return [];
@@ -123,7 +129,7 @@ export const foldersRouter = {
       .from(TreeNode)
       .where(
         and(
-          eq(TreeNode.user_id, ctx.session.user.id),
+          eq(TreeNode.workspace_id, ctx.workspaceId),
           eq(TreeNode.node_type, "folder"),
           inArray(
             TreeNode.folder_id,
@@ -144,7 +150,7 @@ export const foldersRouter = {
             .from(TreeEdge)
             .where(
               and(
-                eq(TreeEdge.user_id, ctx.session.user.id),
+                eq(TreeEdge.workspace_id, ctx.workspaceId),
                 inArray(TreeEdge.node_id, nodeIds),
               ),
             );
@@ -184,7 +190,10 @@ export const foldersRouter = {
           name: input.name,
         })
         .where(
-          and(eq(Folder.id, input.id), eq(Folder.user_id, ctx.session.user.id)),
+          and(
+            eq(Folder.id, input.id),
+            eq(Folder.workspace_id, ctx.workspaceId),
+          ),
         )
         .returning();
 

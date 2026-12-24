@@ -91,14 +91,14 @@ export const workspaceRouter = {
         ctx.session.user.id,
         input.workspaceId,
       );
-      const paths = await ctx.db.transaction((tx) =>
+      const moved = await ctx.db.transaction((tx) =>
         moveSubtree(tx, ctx.workspaceId, dest, input.nodeId, input.destination),
       );
       await Promise.all([
         dispatchExploreRefresh(ctx.workspaceId),
         dispatchExploreRefresh(dest),
       ]);
-      return { paths };
+      return moved;
     }),
   remove: accountProcedure
     .input(target.extend({ name: z.string() }))

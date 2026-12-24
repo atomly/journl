@@ -51,6 +51,16 @@ type OrderedEdge = Pick<
   "id" | "next_edge_id" | "node_id" | "parent_node_id" | "prev_edge_id"
 >;
 
+/** Where an edge is, as the destination that puts it back there. */
+export function placeOf(edge: OrderedEdge): TreeDestination {
+  if (!edge.prev_edge_id) return { parent_node_id: edge.parent_node_id };
+  return {
+    anchor_edge_id: edge.prev_edge_id,
+    parent_node_id: edge.parent_node_id,
+    position: "after",
+  };
+}
+
 function orderSiblingEdges(edges: OrderedEdge[]) {
   const byId = new Map(edges.map((edge) => [edge.id, edge]));
   const visited = new Set<string>();
@@ -626,6 +636,7 @@ async function isNodeDescendantOf({
   return false;
 }
 
+/** @returns Its edge, and the place it had before. */
 export async function moveNode({
   db,
   destination,
@@ -666,6 +677,7 @@ export async function moveNode({
   existingEdge =
     (await getEdgeById({ db, edgeId: existingEdge.id, workspaceId })) ??
     existingEdge;
+  const previous = placeOf(existingEdge);
 
   if (node.node_type === "folder" && destination.parent_node_id) {
     if (destination.parent_node_id === nodeId) {
@@ -697,7 +709,7 @@ export async function moveNode({
       ? existingEdge.next_edge_id === null
       : existingEdge.prev_edge_id === null);
   if (isNoopMove) {
-    return existingEdge;
+    return { edge: existingEdge, previous };
   }
 
   if (destination.anchor_edge_id) {
@@ -723,7 +735,7 @@ export async function moveNode({
         (existingEdge.next_edge_id === anchorEdge.id ||
           existingEdge.id === anchorEdge.id)
       ) {
-        return existingEdge;
+        return { edge: existingEdge, previous };
       }
 
       if (
@@ -731,7 +743,7 @@ export async function moveNode({
         (existingEdge.prev_edge_id === anchorEdge.id ||
           existingEdge.id === anchorEdge.id)
       ) {
-        return existingEdge;
+        return { edge: existingEdge, previous };
       }
     }
   }
@@ -746,7 +758,7 @@ export async function moveNode({
   }
   await detachPreparedEdge(db, existingEdge, workspaceId);
 
-  return await insertPreparedEdge({
+  const edge = await insertPreparedEdge({
     anchorEdgeId: destination.anchor_edge_id,
     db,
     edgeId: existingEdge.id,
@@ -755,6 +767,7 @@ export async function moveNode({
     position: destination.position,
     workspaceId,
   });
+  return { edge, previous };
 }
 
 export async function orderedChildren({

@@ -60,26 +60,6 @@ export function getDragId(item: TreeItemRef) {
   return `drag:${item.kind}:${item.nodeId}`;
 }
 
-// Loaded ancestors are enough to leave out folders inside the one that moves.
-// The server remains authoritative for destinations whose ancestry isn't loaded.
-export function isValidTreeDestination(
-  nodeId: string,
-  parentId: string | null,
-  items: Pick<TreeItem, "node_id" | "parent_node_id">[],
-) {
-  const parents = new Map(
-    items.map((item) => [item.node_id, item.parent_node_id]),
-  );
-  let ancestorId = parentId;
-  const visited = new Set<string>();
-  while (ancestorId !== null && !visited.has(ancestorId)) {
-    if (ancestorId === nodeId) return false;
-    visited.add(ancestorId);
-    ancestorId = parents.get(ancestorId) ?? null;
-  }
-  return ancestorId === null;
-}
-
 /** Destination labels share one index and distinguish folders with the same name. */
 export function folderDestinationLabels(
   folders: readonly {

@@ -75,6 +75,8 @@ export function WorkspaceDragProvider({ children }: { children: ReactNode }) {
     }
     const moved = await move({
       destination,
+      // This is the tree they were just working in.
+      follow: true,
       from: routeId,
       nodeId: item.nodeId,
       to,

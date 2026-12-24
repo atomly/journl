@@ -31,29 +31,21 @@ import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
 import { useWorkspacePathname } from "~/workspaces/navigation";
+import type { MovingItem } from "~/workspaces/tree-move-picker";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
 
 export type FolderTone = "mint" | "peach" | "neutral";
-
-export type PagesRowMove = {
-  label: string;
-  node_id: string;
-  parent_node_id: string | null;
-};
 
 const MAX_PAGE_TITLE_LENGTH = 500;
 
 type PagesViewRowProps = {
   page: PageListItem;
   tone: FolderTone;
-  onMoveToFolder: (item: PagesRowMove) => void;
+  onMove: (item: MovingItem, anchor: Element | null) => void;
 };
 
-export function PagesViewRow({
-  page,
-  tone,
-  onMoveToFolder,
-}: PagesViewRowProps) {
+export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
+  const actionsRef = useRef<HTMLButtonElement>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const pathname = useWorkspacePathname();
@@ -140,6 +132,7 @@ export function PagesViewRow({
       <DropdownMenuTrigger
         render={
           <Button
+            ref={actionsRef}
             type="button"
             variant="ghost"
             size="icon"
@@ -167,11 +160,14 @@ export function PagesViewRow({
             disabled={!page.node_id}
             onClick={() => {
               if (!page.node_id) return;
-              onMoveToFolder({
-                label: page.title || "New page",
-                node_id: page.node_id,
-                parent_node_id: page.parent_node_id ?? null,
-              });
+              onMove(
+                {
+                  label: page.title || "New page",
+                  node_id: page.node_id,
+                  parent_node_id: page.parent_node_id ?? null,
+                },
+                actionsRef.current,
+              );
             }}
           >
             <FolderInput />

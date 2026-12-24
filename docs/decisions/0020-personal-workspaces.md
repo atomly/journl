@@ -80,11 +80,12 @@ Pages, folders and journal entries can move to another workspace. The move is
 one transaction. It locks both workspaces in a fixed order, checks both, and
 changes every affected record. A failure leaves both as they were.
 
-- A **page or folder** goes to the top of the destination, or to the exact place
-  where it was dropped. A folder takes everything in it along, in the same order.
+- A **page or folder** goes to the top of the chosen workspace or folder, or to
+  the exact place where it was dropped. A folder takes everything in it along,
+  in the same order.
 - A **journal entry** goes to the same date, and only if that day is empty
-  there. Journl never merges two entries or replaces one. The dialog shows
-  which workspaces already have an entry.
+  there. Journl never merges two entries or replaces one. The panel shows which
+  workspaces already have an entry.
 
 Suppose that Sam moves a page while a second tab still has an unsaved edit to
 it. The edit belongs to the document, so it is saved in the document's new
@@ -92,17 +93,21 @@ home. Document saves and [live updates](0010-document-events.md) therefore
 check access to the document instead of the workspace in the tab's URL. If the
 move happens during the save, the tab retries.
 
-After a move Sam stays in place and sees "Moved to Work", with a button that
-opens it. If the page on screen is the thing that moved, Journl follows it.
-Links to a page or folder from before the move open its new home.
+There are two ways to move something:
 
-Sam can also drag a page or folder there. Held over an icon, the sidebar shows
-that workspace, and Sam carries on to a place in its tree. Letting go on an icon
-means the top of that workspace. After the drop Sam is in the destination,
-because that is the tree they were just working in. "Moved to Work" has an Undo
-that puts everything back where it was, on the same screen.
+| | "Move to…" | Dragging |
+| --- | --- | --- |
+| How | One panel lists every workspace with its folders. A search looks through all of them. One press moves. | Hold a page over a workspace icon. The sidebar shows that workspace, and Sam carries on to a place in its tree. Letting go on an icon means the top. |
+| Where Sam is after it | In the same place. The message offers to open the other workspace. | In the other workspace, because that is the tree they were just working in. |
 
-Only the sidebar shows the other workspace during the drag. The address and the
+![A page is dragged from Reading to a place between two folders in Work](../design/2026-12-move-to-a-workspace/screenshots/drag-light.png)
+
+If the page on screen is the thing that moved, Journl follows it either way.
+Links to a page or folder from before the move open its new home. The message
+"Moved to Work" always has an Undo. The server returns the place an item had
+before the move, so Undo is exact even when that folder isn't loaded.
+
+Only the sidebar shows the other workspace during a drag. The address and the
 page on screen don't change until the move is saved. Escape, or letting go
 anywhere else, therefore has nothing to undo. A failed move ends the same way,
 with a message.

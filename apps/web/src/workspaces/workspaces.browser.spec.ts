@@ -9,20 +9,11 @@ import {
 import {
   addPages,
   addWorkspace,
+  openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
 
 /** Phones keep the sidebar in a sheet. */
-async function openNavigation(page: Page, isMobile: boolean) {
-  const sheet = page.getByRole("dialog", { name: "Notebook navigation" });
-  if (!isMobile || (await sheet.isVisible())) return;
-  await page
-    .locator("header")
-    .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-    .click();
-  await expect(sheet).toBeVisible();
-}
-
 const tabs = (page: Page) => page.getByRole("group", { name: "Workspaces" });
 const tab = (page: Page, name: string) =>
   tabs(page).getByRole("link", { exact: true, name });
@@ -264,15 +255,25 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const move = page
     .locator(`[data-journal-day="${date}"]`)
     .getByRole("button", { name: "Move entry to workspace" });
-  await move.click();
-  const dialog = page.getByRole("dialog", { name: "Move to workspace" });
-  await dialog.getByRole("button", { exact: true, name: "Work" }).click();
-  await dialog.getByRole("button", { name: "Move to Work" }).click();
-  await expect(page.locator('[data-slot="toast"]')).toContainText(
-    "Moved to Work",
-  );
-  await expect(page).toHaveURL(`/w/${work.id}${day}`);
+  const places = page.getByRole("tree", { name: "Places" });
+  const toast = page.locator('[data-slot="toast"]');
+  const moveToWork = async () => {
+    await move.click();
+    await expect(
+      places.getByRole("treeitem", { name: "Personal Here now" }),
+    ).toBeDisabled();
+    await places.getByRole("treeitem", { exact: true, name: "Work" }).click();
+    await expect(toast).toContainText("Moved to Work");
+    await expect(page).toHaveURL(`/w/${work.id}${day}`);
+    await expect(editor).toHaveText(text);
+  };
+  await moveToWork();
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(page).toHaveURL(`/w/${browserFixture.owner}${day}`);
   await expect(editor).toHaveText(text);
+  // A preview shows first, which can't be edited.
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await moveToWork();
 
   await page.goto(`/w/${browserFixture.owner}${day}`);
   await expect(editor).toBeEditable();
@@ -280,9 +281,10 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   await editor.fill("Another day");
   await move.click();
   await expect(
-    dialog.getByRole("button", { name: "Work Already has an entry" }),
+    places.getByRole("treeitem", { name: "Work Already has an entry" }),
   ).toBeDisabled();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Escape");
+  await expect(places).toHaveCount(0);
 
   // Search stays in this workspace until it is asked to look everywhere.
   await page.getByRole("button", { name: "Search notes" }).click();
@@ -321,10 +323,10 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
     await actions.focus();
     await actions.press("Enter");
     await page.getByRole("menuitem", { name: "Move to…" }).click();
-    await page.getByRole("button", { name: "Move to workspace…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Move to workspace" });
-    await dialog.getByRole("button", { exact: true, name: to }).click();
-    await dialog.getByRole("button", { name: `Move to ${to}` }).click();
+    await page
+      .getByRole("tree", { name: "Places" })
+      .getByRole("treeitem", { exact: true, name: to })
+      .click();
   };
   const toast = page.locator('[data-slot="toast"]');
 

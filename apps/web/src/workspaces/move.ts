@@ -21,6 +21,7 @@ import {
   detachEdge,
   insertEdgeAtPosition,
   lockTreeOwner,
+  placeOf,
   type TreeDestination,
 } from "~/trpc/procedures/tree-helpers";
 import type { TRPCContext } from "~/trpc/trpc";
@@ -85,7 +86,8 @@ async function moveDocuments(
  * workspaces must be authorized before entering this transaction.
  *
  * @param place - Where it goes there. The default is the top.
- * @returns The paths of everything that moved, starting with the item itself.
+ * @returns The paths of everything that moved, starting with the item itself,
+ * and the place it had before.
  */
 export async function moveSubtree(
   tx: TRPCContext["db"],
@@ -123,7 +125,9 @@ export async function moveSubtree(
   // It is about to belong to the destination too, so nothing else would notice.
   if (place.parent_node_id && ids.includes(place.parent_node_id))
     throw new TRPCError({ code: "BAD_REQUEST" });
-  await detachEdge({ db: tx, edgeId: root.edge, workspaceId: source });
+  const previous = placeOf(
+    await detachEdge({ db: tx, edgeId: root.edge, workspaceId: source }),
+  );
   const set = { workspace_id: destination };
   if (folders.length) {
     const moved = await tx
@@ -164,9 +168,10 @@ export async function moveSubtree(
     workspaceId: destination,
   });
   for (const id of order) await markExploreDirty(tx, id);
-  return [root, ...nodes.filter((n) => n !== root)].flatMap((n) =>
+  const paths = [root, ...nodes.filter((n) => n !== root)].flatMap((n) =>
     n.page ? [`/pages/${n.page}`] : n.folder ? [`/folders/${n.folder}`] : [],
   );
+  return { paths, previous };
 }
 
 /**

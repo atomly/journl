@@ -69,3 +69,14 @@ export async function addPages(
     await addPages(page, workspaceId, contents, folder.node_id);
   }
 }
+
+/** Show the sidebar, which phones keep closed. */
+export async function openNavigation(page: Page, isMobile: boolean) {
+  const sheet = page.getByRole("dialog", { name: "Notebook navigation" });
+  if (!isMobile || (await sheet.isVisible())) return;
+  await page
+    .locator("header")
+    .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+    .click();
+  await expect(sheet).toBeVisible();
+}

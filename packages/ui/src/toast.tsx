@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 
-const toast = ToastPrimitive.createToastManager();
+type ToastData = {
+  /** A second button. The main one belongs in `actionProps`. */
+  secondaryAction?: React.ComponentProps<typeof Button>;
+};
+
+const toast = ToastPrimitive.createToastManager<ToastData>();
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
   return <ToastPrimitive.Provider {...props} />;
@@ -174,7 +179,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
 }
 
 function ToastList() {
-  const { toasts } = ToastPrimitive.useToastManager();
+  const { toasts } = ToastPrimitive.useToastManager<ToastData>();
 
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
@@ -184,6 +189,15 @@ function ToastList() {
           <ToastTitle />
           <ToastDescription />
         </div>
+        {toastItem.data?.secondaryAction && (
+          <Button
+            data-slot="toast-secondary-action"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            {...toastItem.data.secondaryAction}
+          />
+        )}
         <ToastAction />
         <ToastClose />
       </ToastContent>

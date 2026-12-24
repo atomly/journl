@@ -819,7 +819,7 @@ export function FolderNestedPagesList({
           moveItem({ destination, node_id: item.nodeId })
         }
       >
-        <TreeMoveProvider>
+        <TreeMoveProvider side="bottom">
           <FolderTree parentNodeId={rootParentNodeId} />
         </TreeMoveProvider>
       </TreeDragProvider>

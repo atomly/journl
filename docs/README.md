@@ -7,6 +7,7 @@
 | Compare a screen to the approved design | [December 2026 · Notebook with independent panels](design/2026-12-notebook-with-independent-panels/README.md) |
 | Compare the sidebar, header and workspace switcher | [December 2026 · Workspaces](design/2026-12-workspaces/README.md) |
 | Compare the journal and its calendar | [December 2026 · One journal with a calendar](design/2026-12-one-journal/README.md) |
+| Compare dragging and the "Move to…" panel | [December 2026 · Move to a workspace or folder](design/2026-12-move-to-a-workspace/README.md) |
 | Compare the list that links to a note | [December 2026 · Link to a note with `@`](design/2026-12-link-to-a-note/README.md) |
 | Check compatibility with historical notes | [Document round-trip tests](../packages/document/src/historical-content.spec.ts) |
 | Read or transform stored blocks | [Document contract](../packages/document/README.md) |

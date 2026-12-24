@@ -41,8 +41,19 @@ scroll offset of the whole page would be wrong once other days load above it.
 ### Arriving at a day
 
 Rows change height while editors open, and more rows load above. The list holds
-the opened day in place until the page has been still for half a second, or
-until the reader scrolls, taps or types.
+the opened day in place until it has stayed there for half a second, or until
+the reader scrolls, taps or types.
+
+Virtuoso guesses the height of a row until it has measured it, and then moves
+the page itself. Two things follow from that:
+
+- We correct only the distance that is still there a frame later. Correcting in
+  the same frame moved the page twice, past the opened day, which then left the
+  page and could not be found again.
+- A place inside a long entry opens at the top of that day first, and scrolls
+  down once its height is known.
+
+Days that pass by on the way are not saved as the place being read.
 
 ### Which day is today
 

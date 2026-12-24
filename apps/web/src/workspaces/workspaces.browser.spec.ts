@@ -93,12 +93,16 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await openNavigation(page, isMobile);
   await tab(page, "Personal").click();
   await expect(page).toHaveURL(personal);
-  await expect(work).toHaveText("P");
-  // The sheet stays, to look around or switch again.
+  // On phones the sheet stays, to look around or switch again. It hides the
+  // journal behind it from assistive technology, and from roles.
+  const text = page.locator(
+    `[data-journal-day="${date}"] .better-editor-tiptap`,
+  );
+  await expect(text).toHaveText("P");
   if (isMobile) await expect(tab(page, "Personal")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(garden);
-  await expect(work).toHaveText("G");
+  await expect(text).toHaveText("G");
   await other.close();
 });
 

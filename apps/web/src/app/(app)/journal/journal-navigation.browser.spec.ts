@@ -173,6 +173,10 @@ test.describe("with saved writing", () => {
     await page.reload();
     await expect(journalEditor(page, long)).toBeEditable();
     await expectTop(page, long, place);
+
+    // Other tests expect the seeded writing right below today.
+    await journalEditor(page, long).fill("");
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
   });
 });
 

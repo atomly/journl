@@ -371,7 +371,10 @@
   [data-slot="header-actions"]:has(> [data-journal-today])
   [data-slot="header-subscription-button"],
   [data-slot="header-crumbs"]:has(> [data-journal-date])
-    .journl-crumb-separator {
+    .journl-crumb-separator,
+  /* A date with a year leaves no room for the workspaces. The menu has them. */
+  [data-slot="header-crumbs"]:has(> [data-journal-date="long"])
+  > :not([data-journal-date]) {
     display: none;
   }
   /* The block handle fits in the margin, and keeps off the text. */
@@ -379,8 +382,11 @@
     border: 0;
     background: none;
     box-shadow: none;
+    /* Its padding would cover the checkbox of a checklist item. */
+    pointer-events: none;
   }
   body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] button {
+    pointer-events: auto;
     width: 24px;
     min-width: 24px;
     translate: -6px;

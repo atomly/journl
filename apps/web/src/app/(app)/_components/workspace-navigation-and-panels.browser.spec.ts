@@ -1,4 +1,4 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 test("keyboard resizing stays within bounds for each sidebar", async ({
   page,
@@ -186,13 +186,13 @@ test("mobile assistant dismissal restores focus and retains draft and editor scr
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Mobile assistant sheet");
   await page.goto("/journal/2000-01-01");
-  const editor = page
-    .locator('.better-editor-tiptap[contenteditable="true"]')
-    .first();
-  await expect(editor).toBeVisible();
+  const editor = journalEditor(page, "2000-01-01");
+  await expect(editor).toBeEditable();
   const retainedEditor = await editor.elementHandle();
   const scroller = page.locator("[data-app-container]");
   await scroller.evaluate((element) => {
+    // The journal holds the opened day in place until someone scrolls.
+    element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
     element.scrollTop = 600;
   });
   const scrollTop = await scroller.evaluate((element) => element.scrollTop);

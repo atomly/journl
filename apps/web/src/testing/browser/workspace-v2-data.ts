@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+
 export const workspaceMessages: UIMessage[] = [
   {
     id: "garden-q1",

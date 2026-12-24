@@ -45,6 +45,7 @@
     "./ui/link-menu": "./src/ui/link-menu.tsx",
     "./ui/mark-button": "./src/ui/mark-button.tsx",
     "./ui/slash-menu": "./src/ui/slash-menu.tsx",
+    "./ui/suggestion-list": "./src/ui/suggestion-list.tsx",
     "./ui/table-actions": "./src/ui/table-actions.ts",
     "./ui/table-controls": "./src/ui/table-controls.tsx",
     "./ui/table-controls-root": "./src/ui/table-controls-root.tsx",

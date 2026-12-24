@@ -31,37 +31,16 @@ To run Supabase locally, start Docker and run
 `mise exec -- pnpm supabase:start`.
 
 Check that `POSTGRES_URL` points to the database you want to change, then
-follow the [upgrade steps](#upgrading-a-database-with-existing-notes) if it
-contains pre-workspace data. For an empty database, preview and apply the
-schema, then start development.
+apply the schema and start development.
 
 ```sh
-mise exec -- pnpm --filter @acme/db push --explain
 mise exec -- pnpm db:push
 mise run dev
 ```
 
-### Upgrading a database with existing notes
-
-Back up the database and pause the app and background jobs for both pushes.
-Review each preview before applying it. Stop if Drizzle proposes to truncate
-data. Use the schema for all structural changes.
-
-```sh
-mise exec -- pnpm --filter @acme/db push --config=drizzle.workspace-expand.config.ts --explain
-mise exec -- pnpm db:push -- --config=drizzle.workspace-expand.config.ts
-mise exec -- pnpm --filter @acme/db backfill:workspaces
-mise exec -- pnpm --filter @acme/db push --explain
-mise exec -- pnpm db:push
-```
-
-The first push adds temporary empty workspace keys and releases the old
-Explore ownership constraints. The backfill creates Personal for each account,
-fills only empty keys and checks ownership, counts, identities and page
-order in one transaction. If it fails, investigate the reported mismatch and
-rerun the backfill before the final push. That push removes the defaults and
-enforces workspace ownership. Confirm the preview reports no changes before
-restarting. Use the normal schema for all later pushes.
+To see what `db:push` would change without changing it, run
+`mise exec -- pnpm --filter @acme/db push --explain`. Make every change to the
+database this way, not with SQL by hand.
 
 ## Contributing
 

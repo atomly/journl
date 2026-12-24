@@ -18,7 +18,6 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { MASTRA_SCHEMA } from "../../ai/mastra/memory/schema";
 import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
-import { prepareLocalWorkflowStorage } from "../../workflows/local-storage";
 import { listWorkspaces } from "../../workspaces/server";
 import { createTestTables } from "../postgres-schema";
 import { startAIGatewayStub } from "./ai-gateway";
@@ -62,9 +61,6 @@ if (serverMode === "build")
       "BROWSER_TEST_SERVER=build needs a production build. Run `pnpm --filter @acme/web build` first.",
     );
   });
-
-// Preserve developer history before the child selects disposable test storage.
-prepareLocalWorkflowStorage(process.cwd(), ".workflow-data");
 
 // No environment file or supplied database URL is consulted. This server owns its database.
 const container = await new PostgreSqlContainer("pgvector/pgvector:pg17")

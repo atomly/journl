@@ -60,7 +60,7 @@ export function WorkspaceHeading({
             </button>
           }
         />
-        <DropdownMenuContent className="w-(--anchor-width) rounded-[14px] p-1.5">
+        <DropdownMenuContent className="w-(--anchor-width) rounded-md p-1.5">
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={onEdit}>
               <Pencil />
@@ -179,7 +179,7 @@ export function WorkspaceMenu({
       <PopoverContent
         align="start"
         data-workspace-menu
-        className="flex max-h-(--available-height) w-64 flex-col gap-0 overflow-hidden rounded-[14px] p-0"
+        className="flex max-h-(--available-height) w-64 flex-col gap-0 overflow-hidden rounded-md p-0"
       >
         <PopoverTitle className="sr-only">Workspaces</PopoverTitle>
         {content}

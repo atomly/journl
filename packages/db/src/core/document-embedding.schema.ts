@@ -28,6 +28,8 @@ export const DocumentEmbedding = snakeCase.table.withRLS(
       .notNull()
       .references(() => Document.id, { onDelete: "cascade" }),
     vector: vector({ dimensions: VECTOR_DIMENSIONS }).notNull(),
+    /** Model that made the vector. Only vectors from the same model compare. */
+    model: text().notNull(),
     chunk_id: t.integer().notNull(),
     chunk_markdown_text: text("chunk_markdown_text").notNull(),
     chunk_raw_text: text("chunk_raw_text").notNull(),
@@ -69,6 +71,7 @@ export const zInsertDocumentEmbedding = createInsertSchema(DocumentEmbedding, {
   workspace_id: true,
   document_id: true,
   vector: true,
+  model: true,
   chunk_id: true,
   chunk_markdown_text: true,
   chunk_raw_text: true,

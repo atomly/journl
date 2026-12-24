@@ -6,7 +6,7 @@
   "scripts": {
     "build": "NODE_ENV=production pnpm with-env next build",
     "check": "biome check --diagnostic-level=error",
-    "clean": "git clean -xdf -e .next/workflow-data/ .cache .next .turbo node_modules",
+    "clean": "git clean -xdf .cache .next .turbo node_modules",
     "dev": "NODE_ENV=development pnpm with-env next dev --turbopack",
     "shadcn": "pnpm dlx shadcn@latest add",
     "start": "NODE_ENV=production pnpm with-env next start",

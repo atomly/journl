@@ -283,7 +283,7 @@
 [data-tiptap-controls][data-slot="dropdown-menu-content"],
 [data-tiptap-controls][data-slot="popover-content"],
 [data-tiptap-controls][data-slot="select-content"],
-[data-tiptap-controls][role="listbox"] {
+[data-tiptap-controls][data-slot="command"] {
   border: 1px solid var(--better-editor-menu-border);
   border-radius: var(--radius-lg);
 }
@@ -450,7 +450,7 @@
   height: 22px;
 }
 .better-editor-block-drop-indicator {
-  position: fixed;
+  position: absolute;
   height: 2px;
   background: var(--ring);
   border-radius: 2px;

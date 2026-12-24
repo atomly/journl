@@ -196,10 +196,6 @@ export async function recordSubscriptionPeriod(
   });
 }
 
-export async function getUsagePeriod(db: DbInstance, userId: string) {
-  return await findPeriodAtDate(db, userId, new Date());
-}
-
 /** Find the period that usage at a date belongs to, and create it when needed. */
 export async function ensureUsagePeriodAtDate(
   db: DbInstance,

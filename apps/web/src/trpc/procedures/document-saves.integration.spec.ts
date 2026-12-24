@@ -455,7 +455,8 @@ test("a delayed rename cannot undo an acknowledged revert", async () => {
   await expect(caller.pages.updateTitle(rename)).rejects.toMatchObject({
     code: "CONFLICT",
   });
-  expect((await caller.pages.getById({ id: page.id }))?.title).toBe(
-    current.title,
-  );
+  expect(await caller.pages.getTitle({ id: page.id })).toEqual({
+    title: current.title,
+    updated_at: expect.any(String),
+  });
 });

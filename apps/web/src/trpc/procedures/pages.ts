@@ -1,15 +1,4 @@
-import {
-  and,
-  cosineDistance,
-  desc,
-  eq,
-  gt,
-  gte,
-  ilike,
-  inArray,
-  lte,
-  sql,
-} from "@acme/db";
+import { and, desc, eq, gt, ilike, inArray, sql } from "@acme/db";
 import {
   BlockEdge,
   BlockNode,
@@ -24,9 +13,8 @@ import {
 import { documentBlocks } from "@acme/document";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
-import { embed } from "ai";
 import { z } from "zod/v4";
-import { models } from "~/ai/models";
+import { embedQuery } from "~/ai/embed-query";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -438,47 +426,6 @@ export const pagesRouter = {
         parent_node_id: edge?.parent_node_id ?? null,
       };
     }),
-  getByUser: protectedProcedure.query(async ({ ctx }) => {
-    return await ctx.db
-      .select()
-      .from(Page)
-      .where(eq(Page.workspace_id, ctx.workspaceId))
-      .orderBy(desc(Page.updated_at));
-  }),
-  getPaginated: protectedProcedure
-    .input(
-      z.object({
-        cursor: z.string().optional(),
-        direction: z.enum(["forward", "backward"]).default("forward"),
-        limit: z.number().min(1).max(50).default(10),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const pages = await ctx.db
-        .select()
-        .from(Page)
-        .where(
-          and(
-            eq(Page.workspace_id, ctx.workspaceId),
-            input.cursor
-              ? input.direction === "forward"
-                ? lte(Page.updated_at, input.cursor)
-                : gte(Page.updated_at, input.cursor)
-              : undefined,
-          ),
-        )
-        .orderBy(desc(Page.updated_at))
-        .limit(input.limit + 1);
-
-      const items =
-        pages.length <= 1 ? pages : pages.slice(0, pages.length - 1);
-      const [nextPage] = pages.length <= 1 ? [] : pages.slice(-1);
-
-      return {
-        items,
-        nextCursor: nextPage?.updated_at,
-      };
-    }),
   getRelevantPages: protectedProcedure
     .use(usageGuard)
     .input(
@@ -490,12 +437,7 @@ export const pagesRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const { embedding } = await embed({
-          model: models.embedding,
-          value: input.query,
-        });
-
-        const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
+        const { sameModel, similarity } = await embedQuery(input.query);
 
         const distinctMatches = ctx.db
           .selectDistinctOn([DocumentEmbedding.document_id], {
@@ -503,12 +445,13 @@ export const pagesRouter = {
             document_id: DocumentEmbedding.document_id,
             page_id: Page.id,
             page_title: Page.title,
-            similarity: embeddingSimilarity.as("similarity"),
+            similarity: similarity.as("similarity"),
             workspace_id: DocumentEmbedding.workspace_id,
           })
           .from(DocumentEmbedding)
           .where(
             and(
+              sameModel,
               eq(DocumentEmbedding.user_id, ctx.session.user.id),
               inArray(
                 DocumentEmbedding.workspace_id,
@@ -517,7 +460,7 @@ export const pagesRouter = {
             ),
           )
           .innerJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
-          .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity))
+          .orderBy(DocumentEmbedding.document_id, desc(similarity))
           .as("distinct_page_matches");
 
         return await ctx.db
@@ -540,6 +483,16 @@ export const pagesRouter = {
           message: "Failed to fetch similar pages",
         });
       }
+    }),
+  /** The title alone, to merge a rename with one made elsewhere. */
+  getTitle: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const page = await ctx.db.query.Page.findFirst({
+        columns: { title: true, updated_at: true },
+        where: { id: input.id, workspace_id: ctx.workspaceId },
+      });
+      return page ?? null;
     }),
   updateTitle: protectedProcedure
     .input(

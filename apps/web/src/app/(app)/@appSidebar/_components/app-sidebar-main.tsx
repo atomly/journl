@@ -39,8 +39,7 @@ export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
 
   const isActive = (url: string) =>
     pathname === url ||
-    (url === "/journal" && pathname.startsWith("/journal/")) ||
-    (url === "/explore" && pathname === "/graph");
+    (url === "/journal" && pathname.startsWith("/journal/"));
   const handleNavigationClick = (event: MouseEvent, url: string) => {
     // From another day, Journal leads back to today.
     if (

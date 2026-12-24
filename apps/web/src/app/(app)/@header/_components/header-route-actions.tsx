@@ -92,7 +92,7 @@ function RouteDisclosure({
         align="start"
         data-shell-route-popover
         data-pages-route-menu
-        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
+        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-xl p-0"
       >
         <Surface
           material="glass"
@@ -155,8 +155,7 @@ export function HeaderRouteActions({
     enabled: Boolean(pageId || folderId),
   });
   const journal = pathname.startsWith("/journal");
-  const explore =
-    pathname.startsWith("/explore") || pathname.startsWith("/graph");
+  const explore = pathname.startsWith("/explore");
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
   const ancestors = path?.slice(0, -1) ?? [];

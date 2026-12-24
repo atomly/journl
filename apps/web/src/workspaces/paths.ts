@@ -21,7 +21,7 @@ export function switchWorkspacePath(pathname: string, workspaceId: string) {
   const path = url.pathname;
   let view = "/journal";
   if (/^\/journal\/\d{4}-\d{2}-\d{2}$/.test(path)) view = path;
-  else if (/^\/(?:explore|graph)(?:\/|$)/.test(path)) view = "/explore";
+  else if (/^\/explore(?:\/|$)/.test(path)) view = "/explore";
   else if (/^\/(?:pages|folders)(?:\/|$)/.test(path)) {
     view =
       path === "/pages" && url.searchParams.get("tab") === "folders"

@@ -181,6 +181,7 @@ async function embedDocument(
         excerptKeywords: chunk.metadata.excerptKeywords,
         sectionSummary: chunk.metadata.sectionSummary,
       },
+      model: models.embedding.modelId,
       user_id: document.user_id,
       vector: embedding,
       workspace_id: document.workspace_id,

@@ -38,6 +38,25 @@
   --ambient: #f6f6f6;
   --ambient-secondary: #cacacc;
   --depth: 0 12px 32px #17191e24, 0 2px 6px #17191e12;
+  --scrim: rgb(5 15 32 / 45%);
+  /* The open page, the chosen day and other current choices. */
+  --selected: #d9dfff;
+  --selected-foreground: #273f9d;
+  --selected-hover: #cbd4ff;
+  /* The one main action of a view, such as Send. */
+  --strong: #273f9d;
+  --strong-foreground: #fcfdff;
+  --strong-hover: #304eb4;
+  --strong-disabled: #dce4f0;
+  --row-hover: #abcbf04d;
+  --chip-hover: #17191e0d;
+  --paper: #ffffff;
+  --shell-ring: #304eb4;
+  --tag-mint: #daf3e9;
+  --tag-mint-foreground: #24594c;
+  --tag-peach: #fae6dc;
+  --tag-peach-foreground: #793e2e;
+  --panel-depth: 0 12px 30px #17191e1a;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
@@ -95,6 +114,22 @@
   --ambient: #262626;
   --ambient-secondary: #343434;
   --depth: 0 12px 32px #0006, 0 2px 6px #0003;
+  --selected: #303f72;
+  --selected-foreground: #c4ceff;
+  --selected-hover: #3a4d89;
+  --strong: #c4ceff;
+  --strong-foreground: #141f31;
+  --strong-hover: #d9dfff;
+  --strong-disabled: #2d3b50;
+  --row-hover: #91b8ef30;
+  --chip-hover: #ffffff12;
+  --paper: #0b0b0c;
+  --shell-ring: #aec0ff;
+  --tag-mint: #213e39;
+  --tag-mint-foreground: #ace8d3;
+  --tag-peach: #4a342d;
+  --tag-peach-foreground: #ffcbaf;
+  --panel-depth: 0 12px 30px #0008;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);

@@ -1,14 +1,4 @@
-import {
-  and,
-  cosineDistance,
-  desc,
-  eq,
-  gt,
-  ilike,
-  inArray,
-  or,
-  sql,
-} from "@acme/db";
+import { and, desc, eq, gt, ilike, inArray, or } from "@acme/db";
 import {
   BlockSearchText,
   DocumentEmbedding,
@@ -17,9 +7,8 @@ import {
 } from "@acme/db/schema";
 import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
-import { embed } from "ai";
 import { z } from "zod/v4";
-import { models } from "~/ai/models";
+import { embedQuery } from "~/ai/embed-query";
 import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
@@ -176,24 +165,21 @@ export const notesRouter = {
         }
         if (textNotes.length >= end) return textResults;
 
-        const { embedding } = await embed({
-          model: models.embedding,
-          value: input.query,
-        });
-        const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
+        const { sameModel, similarity } = await embedQuery(input.query);
 
         const matches = await ctx.db
           .selectDistinctOn([DocumentEmbedding.document_id], {
             embedding: DocumentEmbedding,
             journal_entry: JournalEntry,
             page: Page,
-            similarity: embeddingSimilarity,
+            similarity,
           })
           .from(DocumentEmbedding)
           .where(
             and(
+              sameModel,
               inArray(DocumentEmbedding.workspace_id, workspaceIds),
-              gt(embeddingSimilarity, input.threshold),
+              gt(similarity, input.threshold),
             ),
           )
           .leftJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
@@ -201,7 +187,7 @@ export const notesRouter = {
             JournalEntry,
             eq(DocumentEmbedding.document_id, JournalEntry.document_id),
           )
-          .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity));
+          .orderBy(DocumentEmbedding.document_id, desc(similarity));
 
         const results = matches
           // Only include results that have a raw text length greater than 1.

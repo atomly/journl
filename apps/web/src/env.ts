@@ -2,8 +2,6 @@ import { env as authEnv } from "@acme/auth/env";
 import { createEnv } from "@acme/env";
 import { z } from "zod";
 
-const DEFAULT_WORKFLOW_DATA_DIR = ".workflow-data";
-
 /** A model in AI Gateway, such as `openai/gpt-5-mini`. */
 const zGatewayModel = z
   .string()
@@ -100,8 +98,6 @@ export const env = createEnv({
     SERVER_URL: z.url(),
     VERCEL_DEPLOYMENT_ID: z.string().optional(),
     VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
-    WORKFLOW_LOCAL_DATA_DIR: z.string().optional(),
-    WORKFLOW_TARGET_WORLD: z.string().optional(),
   },
   shared: {
     NODE_ENV: z
@@ -138,22 +134,9 @@ export function parseNextDevOrigins(value?: string): Array<string> {
 }
 
 /**
- * Configure Workflow before initializing the Next.js integration.
- * Keep local state outside .next and preserve history across Worlds.
- *
- * @returns The directory to prepare for local Workflow storage.
+ * Keep local Workflow runs in `.workflow-data`, the SDK's own default. Unless a
+ * World is chosen, its Next.js plugin stores them in `.next`, which builds delete.
  */
-export function loadWorkflowEnvironmentVariables(): string {
-  const isLocalWorkflow =
-    !env.VERCEL_DEPLOYMENT_ID &&
-    (!env.WORKFLOW_TARGET_WORLD || env.WORKFLOW_TARGET_WORLD === "local");
-
-  if (isLocalWorkflow) {
-    process.env.WORKFLOW_TARGET_WORLD = "local";
-    process.env.WORKFLOW_LOCAL_DATA_DIR ??= DEFAULT_WORKFLOW_DATA_DIR;
-  }
-
-  return isLocalWorkflow
-    ? (env.WORKFLOW_LOCAL_DATA_DIR ?? DEFAULT_WORKFLOW_DATA_DIR)
-    : DEFAULT_WORKFLOW_DATA_DIR;
+export function loadWorkflowEnvironmentVariables() {
+  if (!env.VERCEL_DEPLOYMENT_ID) process.env.WORKFLOW_TARGET_WORLD ??= "local";
 }

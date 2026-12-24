@@ -8,8 +8,15 @@ import {
 } from "@dnd-kit/core";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { BlockDropLine } from "../engine/block-drop-line";
 import { blockId } from "../engine/block-id";
 import { editBlocks, selectedBlock, selectedBlocks } from "../engine/commands";
 import { blockAt } from "../engine/identity";
@@ -39,9 +46,8 @@ class ImmediateTouchSensor extends TouchSensor {
 type Drop = {
   parentId: string | null;
   afterId: string | null;
-  top: number;
-  left: number;
-  width: number;
+  /** The block that the line shows above or below. */
+  target: { after: boolean; element: HTMLElement };
 };
 function destination(
   editor: Editor,
@@ -96,10 +102,8 @@ function destination(
   }
   return {
     afterId,
-    left: rect.left,
     parentId: block.parentId,
-    top: after ? rect.bottom : rect.top,
-    width: rect.width,
+    target: { after, element: wrapper },
   };
 }
 
@@ -148,7 +152,15 @@ export function TouchBlockDrag({
   const cancelled = useRef(false);
   const stopTracking = useRef<(() => void) | undefined>(undefined);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const line = useRef<BlockDropLine>(undefined);
   useEffect(() => () => stopTracking.current?.(), []);
+  useLayoutEffect(() => {
+    line.current ??= new BlockDropLine();
+    if (drop)
+      line.current.show(editor.view, drop.target.element, drop.target.after);
+    else line.current.hide();
+  }, [drop, editor]);
+  useLayoutEffect(() => () => line.current?.hide(), []);
   const sensors = useSensors(
     useSensor(ImmediateTouchSensor, {
       activationConstraint: { distance: BLOCK_DRAG_DISTANCE },
@@ -282,15 +294,6 @@ export function TouchBlockDrag({
       <DraggableHandle editor={editor} id={id}>
         {children}
       </DraggableHandle>
-      {drop &&
-        createPortal(
-          <div
-            aria-hidden="true"
-            className="better-editor-block-drop-indicator"
-            style={{ left: drop.left, top: drop.top, width: drop.width }}
-          />,
-          document.body,
-        )}
     </DndContext>
   );
 }

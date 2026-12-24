@@ -265,10 +265,7 @@ body:has([data-slot="dialog-content"][data-open])
   /* Panels cast the approved shadow into the gutters at every shell
      width; light's 10% alpha reads as clean, dark carries the visible
      falloff. */
-  box-shadow: 0 12px 30px #17191e1a;
-}
-:where(.dark) [data-slot="sidebar-inset"] [data-app-container] {
-  box-shadow: 0 12px 30px #0008;
+  box-shadow: var(--panel-depth);
 }
 
 /* Translucent chrome samples the original page gradient in both themes. */
@@ -491,7 +488,7 @@ body:has([data-slot="dialog-content"][data-open])
 /* Backdrop blur is progressive enhancement. Keep the scrim when the renderer
    cannot paint it; never emulate the effect by filtering application content. */
 [data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
-  background: rgb(5 15 32 / 45%);
+  background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
@@ -563,7 +560,7 @@ body:has([data-slot="dialog-content"][data-open])
 [data-slot="dialog-overlay"]:has(
   ~ :is([data-shell-search], [data-shell-menu])
 ) {
-  background: rgb(5 15 32 / 45%);
+  background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
@@ -574,7 +571,7 @@ body:has([data-slot="dialog-content"][data-open])
    navigation sheet; the primitive's flat black default repaints the
    header strip a different tint than the approved plate. */
 [data-slot="drawer-overlay"]:has(~ #chat-drawer-content) {
-  background: rgb(5 15 32 / 45%);
+  background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
@@ -729,23 +726,15 @@ body:has([data-slot="dialog-content"][data-open])
 
 [data-side="left"] [data-sidebar="menu-button"]:hover,
 [data-side="left"] [data-sidebar="menu-sub-button"]:hover {
-  background: #abcbf04d;
+  background: var(--row-hover);
 }
 [data-side="left"] [data-active="true"] {
-  background: #d9dfff;
-  color: #273f9d;
+  background: var(--selected);
+  color: var(--selected-foreground);
 }
 [data-side="left"] [data-active="true"]:hover {
-  background: #cbd4ff;
-  color: #273f9d;
-}
-.dark [data-side="left"] [data-active="true"] {
-  background: #303f72;
-  color: #c4ceff;
-}
-.dark [data-side="left"] [data-active="true"]:hover {
-  background: #3a4d89;
-  color: #c4ceff;
+  background: var(--selected-hover);
+  color: var(--selected-foreground);
 }
 [data-side="left"]
   :is(
@@ -1406,20 +1395,12 @@ div.journl-workspace-list > button {
     sans-serif;
   gap: 6px;
   padding: 10px 15px;
-  background: #273f9d;
-  color: #fcfdff;
-}
-.dark .journl-agent-launcher {
-  background: #c4ceff;
-  color: #141f31;
+  background: var(--strong);
+  color: var(--strong-foreground);
 }
 .journl-agent-launcher:hover {
-  background: #304eb4;
-  color: #fcfdff;
-}
-.dark .journl-agent-launcher:hover {
-  background: #d9dfff;
-  color: #141f31;
+  background: var(--strong-hover);
+  color: var(--strong-foreground);
 }
 [data-side="left"][data-state="collapsed"]
   [data-sidebar="header"]
@@ -1446,12 +1427,8 @@ div.journl-workspace-list > button {
     overflow: visible;
   }
   [data-mobile="true"] [data-active="true"] {
-    background: #d9dfff;
-    color: #273f9d;
-  }
-  .dark [data-mobile="true"] [data-active="true"] {
-    background: #303f72;
-    color: #c4ceff;
+    background: var(--selected);
+    color: var(--selected-foreground);
   }
 }
 .dark [data-slot="sidebar-inset"] [data-app-container] {
@@ -1520,28 +1497,11 @@ div.journl-workspace-list > button {
   [data-slot="sidebar"][data-mobile="true"],
   [data-slot="sidebar-inset"] > header > div
 ) {
-  --foreground: #202124;
-  --sidebar-foreground: #202124;
-  --muted-foreground: #575a60;
-  --sidebar-accent: #d9dfff;
-  --sidebar-accent-foreground: #273f9d;
-  --sidebar-ring: #304eb4;
-  --ring: #304eb4;
+  --sidebar-accent: var(--selected);
+  --sidebar-accent-foreground: var(--selected-foreground);
+  --sidebar-ring: var(--shell-ring);
+  --ring: var(--shell-ring);
   font-family: system-ui, -apple-system, sans-serif;
-}
-.dark
-  :is(
-    [data-slot="sidebar-inner"],
-    [data-slot="sidebar"][data-mobile="true"],
-    [data-slot="sidebar-inset"] > header > div
-  ) {
-  --foreground: #f2f2f3;
-  --sidebar-foreground: #f2f2f3;
-  --muted-foreground: #aeb0b6;
-  --sidebar-accent: #303f72;
-  --sidebar-accent-foreground: #c4ceff;
-  --sidebar-ring: #aec0ff;
-  --ring: #aec0ff;
 }
 :is([data-side="left"], [data-mobile="true"]) [data-shell-tree-root] {
   margin-left: -3px;
@@ -1575,13 +1535,6 @@ div.journl-workspace-list > button {
   width: 16px;
   height: 16px;
 }
-.dark
-  [data-side="left"]
-  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]):hover:not(
-    [data-active="true"]
-  ) {
-  background: #91b8ef30;
-}
 @media (min-width: 701px) {
   [data-slot="header-actions"]
     > button:not(
@@ -1606,21 +1559,6 @@ div.journl-workspace-list > button {
     padding-top: 2px;
   }
 }
-:is(
-  [data-slot="sidebar-inner"],
-  [data-slot="sidebar"][data-mobile="true"],
-  [data-slot="sidebar-inset"] > header > div
-) {
-  --sidebar: #f3f3f4;
-}
-.dark
-  :is(
-    [data-slot="sidebar-inner"],
-    [data-slot="sidebar"][data-mobile="true"],
-    [data-slot="sidebar-inset"] > header > div
-  ) {
-  --sidebar: #101011;
-}
 /* The visual viewport, rather than the layout viewport, owns keyboard clearance. */
 .journl-agent-sheet {
   height: max(0px, calc(var(--sheet-visible-height, 100dvh) - 68px)) !important;
@@ -1629,15 +1567,7 @@ div.journl-workspace-list > button {
     calc(var(--sheet-visible-height, 100dvh) - 68px)
   ) !important;
   bottom: var(--sheet-bottom, 0px) !important;
-  --foreground: #202124;
-  --muted-foreground: #575a60;
-  --sidebar: #f3f3f4;
   font-family: system-ui, -apple-system, sans-serif;
-}
-.dark .journl-agent-sheet {
-  --foreground: #f2f2f3;
-  --muted-foreground: #aeb0b6;
-  --sidebar: #101011;
 }
 @media (width <= 700px) {
   [data-mobile="true"]
@@ -1715,13 +1645,9 @@ div.journl-workspace-list > button {
   min-height: 119px;
 }
 .journl-chat-input {
-  background: #ffffff;
-  border-color: #858990;
+  background: var(--paper);
+  border-color: var(--input);
   border-radius: 12px;
-}
-.dark .journl-chat-input {
-  background: #0b0b0c;
-  border-color: #757880;
 }
 .journl-chat-input:has(textarea:enabled) {
   opacity: 1;
@@ -1743,22 +1669,14 @@ div.journl-workspace-list > button {
   background: transparent;
   border: 0;
   border-radius: 8px;
-  color: #575a60;
+  color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 500;
 }
-.dark .journl-chat-input .journl-chat-chip {
-  color: #aeb0b6;
-}
 .journl-chat-input
   .journl-chat-chip:is(:hover, [data-popup-open]):not(:disabled) {
-  background: #17191e0d;
+  background: var(--chip-hover);
   color: var(--foreground);
-}
-.dark
-  .journl-chat-input
-  .journl-chat-chip:is(:hover, [data-popup-open]):not(:disabled) {
-  background: #ffffff12;
 }
 .journl-chat-chip svg {
   width: 14px;
@@ -1784,21 +1702,13 @@ div.journl-workspace-list > button {
   }
 }
 .journl-chat-input .journl-chat-send {
-  background: #273f9d;
-  color: #fcfdff;
+  background: var(--strong);
+  color: var(--strong-foreground);
   border-radius: 8px;
 }
-.dark .journl-chat-input .journl-chat-send {
-  background: #c4ceff;
-  color: #141f31;
-}
 .journl-chat-input .journl-chat-send:disabled {
-  background: #dce4f0;
-  color: #575a60;
-}
-.dark .journl-chat-input .journl-chat-send:disabled {
-  background: #2d3b50;
-  color: #aeb0b6;
+  background: var(--strong-disabled);
+  color: var(--muted-foreground);
 }
 /* Floating selection quote affordance (design review: the composer citation
    chip made the composer taller and shifted the chat layout; the quote now
@@ -1812,8 +1722,8 @@ div.journl-workspace-list > button {
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: #273f9d;
-  color: #fcfdff;
+  background: var(--strong);
+  color: var(--strong-foreground);
   box-shadow: var(--depth);
   z-index: 40;
   cursor: pointer;
@@ -1821,10 +1731,6 @@ div.journl-workspace-list > button {
 .journl-selection-quote-trigger svg {
   width: 18px;
   height: 18px;
-}
-.dark .journl-selection-quote-trigger {
-  background: #c4ceff;
-  color: #141f31;
 }
 .journl-selection-quote-trigger:hover {
   filter: brightness(1.08);
@@ -1860,16 +1766,11 @@ div.journl-workspace-list > button {
 .journl-selection-quote-comment {
   min-height: 2.25rem;
   padding: 0 8px;
-  border: 1px solid #858990;
+  border: 1px solid var(--input);
   border-radius: 7px;
-  background: #ffffff;
-  color: #575a60;
+  background: var(--paper);
+  color: var(--muted-foreground);
   font-size: 1rem;
-}
-.dark .journl-selection-quote-comment {
-  border-color: #757880;
-  background: #0b0b0c;
-  color: #aeb0b6;
 }
 .journl-selection-quote-actions {
   display: flex;
@@ -1902,12 +1803,8 @@ div.journl-workspace-list > button {
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: #273f9d;
-  color: #fcfdff;
-}
-.dark .journl-selection-quote-save {
-  background: #c4ceff;
-  color: #141f31;
+  background: var(--strong);
+  color: var(--strong-foreground);
 }
 .journl-selection-quote-save:focus-visible {
   outline: 2px solid var(--ring);
@@ -1979,22 +1876,15 @@ div.journl-workspace-list > button {
   gap: 6px;
   min-width: 145px;
   min-height: 32px;
-  border: 1px solid #858990;
+  border: 1px solid var(--input);
   border-radius: 7px;
   padding: 4px 8px;
   font-size: 12px;
-  color: #575a60;
-}
-.dark .journl-pages-search {
-  border-color: #757880;
-  color: #aeb0b6;
+  color: var(--muted-foreground);
 }
 .journl-pages-search:focus-within {
-  outline: 2px solid #304eb4;
+  outline: 2px solid var(--shell-ring);
   outline-offset: 1px;
-}
-.dark .journl-pages-search:focus-within {
-  outline-color: #aec0ff;
 }
 .journl-pages-search svg {
   width: 16px;
@@ -2021,69 +1911,42 @@ div.journl-workspace-list > button {
   padding: 4px 12px;
   font-size: 12px;
   font-weight: 650;
-  background: #273f9d;
-  color: #fcfdff;
+  background: var(--strong);
+  color: var(--strong-foreground);
 }
 .journl-pages-new-page > [data-slot="button"]:hover {
-  background: #304eb4;
+  background: var(--strong-hover);
   box-shadow: none;
 }
-.dark .journl-pages-new-page > [data-slot="button"] {
-  background: #c4ceff;
-  color: #141f31;
-}
-.dark .journl-pages-new-page > [data-slot="button"]:hover {
-  background: #d9dfff;
-}
 .journl-pages-new-page > [data-slot="button"]:disabled {
-  background: #dce4f0;
-  color: #575a60;
-}
-.dark .journl-pages-new-page > [data-slot="button"]:disabled {
-  background: #2d3b50;
-  color: #aeb0b6;
+  background: var(--strong-disabled);
+  color: var(--muted-foreground);
 }
 .journl-pages-tabs {
   display: flex;
   gap: 4px;
   margin-top: 20px;
-  border-bottom: 1px solid #d9dade;
-}
-.dark .journl-pages-tabs {
-  border-color: #2c2c30;
+  border-bottom: 1px solid var(--border);
 }
 .journl-pages-tab {
   padding: 7px 12px;
   border-bottom: 2px solid transparent;
   font-size: 14px;
-  color: #575a60;
-}
-.dark .journl-pages-tab {
-  color: #aeb0b6;
+  color: var(--muted-foreground);
 }
 .journl-pages-tab:hover {
   color: inherit;
 }
-.dark .journl-pages-tab:hover {
-  color: inherit;
-}
 .journl-pages-tab[aria-current="page"] {
-  border-color: #273f9d;
-  color: #273f9d;
+  border-color: var(--selected-foreground);
+  color: var(--selected-foreground);
   font-weight: 700;
-}
-.dark .journl-pages-tab[aria-current="page"] {
-  border-color: #c4ceff;
-  color: #c4ceff;
 }
 .journl-pages-table {
   margin-top: 14px;
-  border: 1px solid #d9dade;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 4px 6px;
-}
-.dark .journl-pages-table {
-  border-color: #2c2c30;
 }
 .journl-pages-grid {
   display: grid;
@@ -2097,33 +1960,20 @@ div.journl-workspace-list > button {
   border-radius: 7px;
 }
 .journl-pages-grid + .journl-pages-grid {
-  box-shadow: 0 -1px 0 #d9dade;
-}
-.dark .journl-pages-grid + .journl-pages-grid {
-  box-shadow: 0 -1px 0 #2c2c30;
+  box-shadow: 0 -1px 0 var(--border);
 }
 .journl-pages-grid-head {
   min-height: 34px;
   font-size: 11px;
   font-weight: 750;
-  color: #575a60;
-}
-.dark .journl-pages-grid-head {
-  color: #aeb0b6;
+  color: var(--muted-foreground);
 }
 .journl-pages-row:hover,
 .journl-pages-row:focus-within {
-  background: #abcbf04d;
-}
-.dark .journl-pages-row:hover,
-.dark .journl-pages-row:focus-within {
-  background: #91b8ef30;
+  background: var(--row-hover);
 }
 .journl-pages-row[data-active="true"] {
-  background: #d9dfff;
-}
-.dark .journl-pages-row[data-active="true"] {
-  background: #303f72;
+  background: var(--selected);
 }
 .journl-pages-name {
   min-width: 0;
@@ -2140,10 +1990,7 @@ div.journl-workspace-list > button {
   height: 16px;
   stroke-width: 1.65;
   flex: none;
-  color: #575a60;
-}
-.dark .journl-pages-name svg {
-  color: #aeb0b6;
+  color: var(--muted-foreground);
 }
 .journl-pages-name strong {
   min-width: 0;
@@ -2161,42 +2008,24 @@ div.journl-workspace-list > button {
   font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
-  background: #d9dfff;
-  color: #273f9d;
-}
-.dark .journl-pages-badge {
-  background: #303f72;
-  color: #c4ceff;
+  background: var(--selected);
+  color: var(--selected-foreground);
 }
 .journl-pages-badge.mint {
-  background: #daf3e9;
-  color: #24594c;
-}
-.dark .journl-pages-badge.mint {
-  background: #213e39;
-  color: #ace8d3;
+  background: var(--tag-mint);
+  color: var(--tag-mint-foreground);
 }
 .journl-pages-badge.peach {
-  background: #fae6dc;
-  color: #793e2e;
-}
-.dark .journl-pages-badge.peach {
-  background: #4a342d;
-  color: #ffcbaf;
+  background: var(--tag-peach);
+  color: var(--tag-peach-foreground);
 }
 .journl-pages-meta {
-  color: #575a60;
+  color: var(--muted-foreground);
   font-size: 12px;
-}
-.dark .journl-pages-meta {
-  color: #aeb0b6;
 }
 .journl-pages-rename-error {
-  color: #832b29;
+  color: var(--destructive);
   font-size: 12px;
-}
-.dark .journl-pages-rename-error {
-  color: #ffbcb6;
 }
 .journl-pages-actions {
   width: 32px;
@@ -2206,10 +2035,7 @@ div.journl-workspace-list > button {
   border-radius: 8px;
 }
 .journl-pages-actions:hover {
-  background: #abcbf04d;
-}
-.dark .journl-pages-actions:hover {
-  background: #91b8ef30;
+  background: var(--row-hover);
 }
 @media (pointer: coarse) {
   .journl-pages-actions {
@@ -2251,10 +2077,7 @@ div.journl-workspace-list > button {
 /* The approved hover band stays clearly distinct from the glass surface;
    the selected (pressed) row keeps its stronger fill on hover. */
 .journl-route-menu > :is(button, a):hover:not([aria-pressed="true"]) {
-  background-color: #abcbf04d;
-}
-.dark .journl-route-menu > :is(button, a):hover:not([aria-pressed="true"]) {
-  background-color: #91b8ef30;
+  background-color: var(--row-hover);
 }
 
 [data-pages-route-menu] [data-route-menu-heading] {

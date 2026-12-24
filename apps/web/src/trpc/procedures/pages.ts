@@ -4,10 +4,8 @@ import {
   desc,
   eq,
   gt,
-  gte,
   ilike,
   inArray,
-  lte,
   sql,
 } from "@acme/db";
 import {
@@ -436,47 +434,6 @@ export const pagesRouter = {
         edge_id: edge?.id ?? null,
         node_id: node?.id ?? null,
         parent_node_id: edge?.parent_node_id ?? null,
-      };
-    }),
-  getByUser: protectedProcedure.query(async ({ ctx }) => {
-    return await ctx.db
-      .select()
-      .from(Page)
-      .where(eq(Page.workspace_id, ctx.workspaceId))
-      .orderBy(desc(Page.updated_at));
-  }),
-  getPaginated: protectedProcedure
-    .input(
-      z.object({
-        cursor: z.string().optional(),
-        direction: z.enum(["forward", "backward"]).default("forward"),
-        limit: z.number().min(1).max(50).default(10),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const pages = await ctx.db
-        .select()
-        .from(Page)
-        .where(
-          and(
-            eq(Page.workspace_id, ctx.workspaceId),
-            input.cursor
-              ? input.direction === "forward"
-                ? lte(Page.updated_at, input.cursor)
-                : gte(Page.updated_at, input.cursor)
-              : undefined,
-          ),
-        )
-        .orderBy(desc(Page.updated_at))
-        .limit(input.limit + 1);
-
-      const items =
-        pages.length <= 1 ? pages : pages.slice(0, pages.length - 1);
-      const [nextPage] = pages.length <= 1 ? [] : pages.slice(-1);
-
-      return {
-        items,
-        nextCursor: nextPage?.updated_at,
       };
     }),
   getRelevantPages: protectedProcedure

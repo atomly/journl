@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { auth } from "~/auth/server";
 import type { ApiRouter } from "~/trpc";
-import { apiRouter, createTRPCContext, embedderRouter } from "~/trpc";
+import { apiRouter, createTRPCContext } from "~/trpc";
 import { createQueryClient } from "./query-client";
 import type { WorkspaceKeys } from "./react";
 
@@ -30,8 +30,6 @@ const createContext = cache(async () => {
 const getQueryClient = cache(createQueryClient);
 
 export const api = apiRouter.createCaller(createContext);
-
-export const embedder = embedderRouter.createCaller(createContext);
 
 /** Query options with the same keys as `useTRPC` in the given workspace. */
 export const workspaceTRPC = (workspaceId: string) =>

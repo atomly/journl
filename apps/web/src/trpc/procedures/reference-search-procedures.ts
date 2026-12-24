@@ -12,7 +12,6 @@ import {
   sql,
 } from "@acme/db";
 import {
-  BlockSearchText,
   Folder,
   JournalEntry,
   Page,
@@ -27,8 +26,6 @@ import { nearbyDates } from "~/lib/journal-date";
 import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure } from "../trpc";
 
-import { truncate } from "./reference-api-helpers";
-
 /** The last result of one kind on a page of results. */
 const zSearchAfter = z.object({
   documentId: z.uuid(),
@@ -41,143 +38,6 @@ const ParentNode = alias(TreeNode, "parent_node");
 const journalDateText = sql`concat_ws(' | ', ${JournalEntry.date}::text, to_char(${JournalEntry.date}::timestamp, 'FMDay, FMMonth FMDD, YYYY | Dy, Mon FMDD, YYYY | FMDD FMMonth YYYY | FMDD Mon YYYY'))`;
 
 export const referenceSearchProcedures = {
-  searchBlocks: protectedProcedure
-    .input(
-      z.object({
-        cursor: z.string().optional(),
-        limit: z.number().min(1).max(50).default(20),
-        query: z.string().min(1).max(200),
-        workspaceId: z.string().min(1).optional(),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const workspaceId = input.workspaceId
-        ? await requireWorkspace(ctx.db, ctx.session.user.id, input.workspaceId)
-        : ctx.workspaceId;
-      let after: { documentId: string; blockId: string } | undefined;
-      if (input.cursor) {
-        try {
-          after = z
-            .object({ blockId: z.string(), documentId: z.string() })
-            .parse(
-              JSON.parse(
-                Buffer.from(input.cursor, "base64url").toString("utf8"),
-              ),
-            );
-        } catch {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Invalid cursor",
-          });
-        }
-      }
-      const pattern = `%${input.query.replace(/[\\%_]/g, "\\$&")}%`;
-      const matches = await ctx.db
-        .select({
-          blockId: BlockSearchText.block_id,
-          documentId: BlockSearchText.document_id,
-          snippet: BlockSearchText.search_text,
-        })
-        .from(BlockSearchText)
-        .where(
-          and(
-            eq(BlockSearchText.workspace_id, workspaceId),
-            ilike(BlockSearchText.search_text, pattern),
-            after
-              ? or(
-                  gt(BlockSearchText.document_id, after.documentId),
-                  and(
-                    eq(BlockSearchText.document_id, after.documentId),
-                    gt(BlockSearchText.block_id, after.blockId),
-                  ),
-                )
-              : undefined,
-          ),
-        )
-        .orderBy(BlockSearchText.document_id, BlockSearchText.block_id)
-        .limit(input.limit + 1);
-      const page = matches.slice(0, input.limit);
-      const documentIds = [...new Set(page.map((match) => match.documentId))];
-      const [pages, entries] = await Promise.all([
-        documentIds.length
-          ? ctx.db
-              .select({
-                documentId: Page.document_id,
-                entityId: Page.id,
-                title: Page.title,
-              })
-              .from(Page)
-              .where(
-                and(
-                  eq(Page.workspace_id, workspaceId),
-                  inArray(Page.document_id, documentIds),
-                ),
-              )
-          : Promise.resolve([]),
-        documentIds.length
-          ? ctx.db
-              .select({
-                documentId: JournalEntry.document_id,
-                entityId: JournalEntry.id,
-                title: JournalEntry.date,
-              })
-              .from(JournalEntry)
-              .where(
-                and(
-                  eq(JournalEntry.workspace_id, workspaceId),
-                  inArray(JournalEntry.document_id, documentIds),
-                ),
-              )
-          : Promise.resolve([]),
-      ]);
-      const noteByDocument = new Map<
-        string,
-        {
-          documentId: string;
-          entityId: string;
-          kind: "page" | "journal";
-          title: string;
-        }
-      >();
-      for (const page of pages) {
-        noteByDocument.set(page.documentId, { ...page, kind: "page" });
-      }
-      for (const entry of entries) {
-        noteByDocument.set(entry.documentId, { ...entry, kind: "journal" });
-      }
-      const items = page.flatMap((match) => {
-        const note = noteByDocument.get(match.documentId);
-        if (!note) return [];
-        const snippet = truncate(match.snippet, 160).text;
-        const href =
-          note.kind === "page"
-            ? `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${note.entityId}#block=${match.blockId}`
-            : `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${note.title}#block=${match.blockId}`;
-        return [
-          {
-            blockId: match.blockId,
-            documentId: match.documentId,
-            documentTitle: note.title,
-            href,
-            kind: note.kind,
-            snippet,
-          },
-        ];
-      });
-      const last = page.at(-1);
-      return {
-        items,
-        nextCursor:
-          matches.length > input.limit && last
-            ? Buffer.from(
-                JSON.stringify({
-                  blockId: last.blockId,
-                  documentId: last.documentId,
-                }),
-              ).toString("base64url")
-            : null,
-      };
-    }),
   searchTargets: protectedProcedure
     .input(
       z.object({

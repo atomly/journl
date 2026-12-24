@@ -182,7 +182,6 @@ vi.mock("../../../../trpc/react", () => {
         items: [note],
         total: 1,
       })),
-      listRelatedThreads: make("listRelatedThreads", () => []),
       listSourceContexts: make("listSourceContexts", () => ({
         ...metadata,
         items: [

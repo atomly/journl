@@ -132,12 +132,19 @@ try {
       id: data.paginationOwner,
       name: "Pagination owner",
     },
+    {
+      email: data.scrollEmail,
+      emailVerified: true,
+      id: data.scrollOwner,
+      name: "Scroll owner",
+    },
   ]);
   for (const account of [
     data.workspaceOwner,
     data.owner,
     data.otherOwner,
     data.paginationOwner,
+    data.scrollOwner,
   ])
     await listWorkspaces(db, account);
   await db.insert(schema.inviteCode).values({ code: data.inviteCode });
@@ -179,6 +186,7 @@ try {
       data.owner,
       data.otherOwner,
       data.paginationOwner,
+      data.scrollOwner,
       data.workspaceOwner,
     ].map((id) => ({
       accountId: id,
@@ -215,6 +223,49 @@ try {
       user_id: data.paginationOwner,
       workspace_id: data.paginationOwner,
     });
+  }
+  // A long journal, with days of very different heights, for scrolling.
+  const scrollRows = Array.from({ length: 72 }, (_, index) => {
+    const documentId = fixtureId(20_000 + index);
+    const blocks = documentRows(
+      Array.from(
+        { length: [1, 9, 3, 16, 2, 6][index % 6] ?? 1 },
+        (_, line) => ({
+          content: `Day ${index + 1}, line ${line + 1}. ${"Some more writing. ".repeat((index * 5 + line * 7) % 13)}`,
+          id: fixtureId(30_000 + index * 100 + line),
+          type: line % 4 === 3 ? "bulletListItem" : "paragraph",
+        }),
+      ),
+    );
+    return {
+      blocks,
+      date: new Date(Date.UTC(2018, 11, 31 - index * 2)),
+      documentId,
+    };
+  });
+  const scrollOwned = {
+    user_id: data.scrollOwner,
+    workspace_id: data.scrollOwner,
+  };
+  await db
+    .insert(schema.Document)
+    .values(scrollRows.map((row) => ({ id: row.documentId, ...scrollOwned })));
+  await db.insert(schema.JournalEntry).values(
+    scrollRows.map((row) => ({
+      date: row.date.toISOString().slice(0, 10),
+      document_id: row.documentId,
+      ...scrollOwned,
+    })),
+  );
+  for (const row of scrollRows) {
+    const owned = { document_id: row.documentId, ...scrollOwned };
+    await db
+      .insert(schema.BlockNode)
+      .values(row.blocks.blocks.map((block) => ({ ...block, ...owned })));
+    if (row.blocks.edges.length)
+      await db
+        .insert(schema.BlockEdge)
+        .values(row.blocks.edges.map((edge) => ({ ...edge, ...owned })));
   }
   // A real stored long document keeps browser acceptance focused on editing,
   // scrolling and persistence instead of racing dozens of synthetic key presses.

@@ -10,7 +10,7 @@ async function openJournal(page: Page) {
   ).toBeVisible();
   return page
     .locator("div.overflow-auto")
-    .filter({ has: page.locator("[data-viewport-type]") });
+    .filter({ has: page.locator("[data-journal-list]") });
 }
 
 // Virtualized rows may unmount as soon as they leave a narrow viewport. Visit

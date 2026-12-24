@@ -42,22 +42,38 @@ scroll offset of the whole page would be wrong once other days load above it.
 
 Rows change height while editors open, and more rows load above. The list holds
 the opened day in place until it has stayed there for half a second, or until
-the reader scrolls, taps or types.
-
-Virtuoso guesses the height of a row until it has measured it, and then moves
-the page itself. So:
-
-- We correct only the distance that is still there a frame later. Correcting in
-  the same frame moved the page twice, past the opened day, which then left the
-  page and could not be found again.
-- A place inside a long entry opens at the top of that day first, and scrolls
-  down once its height is known.
-- Days that load above can still push the opened day off the page. We keep
-  holding while days load, and scroll back to its row when it is gone.
-- The rows stay hidden until the list has reached the day. A picked day gets the
-  cursor only then, because a hidden editor can't take it.
+the reader scrolls, taps or types. A place inside a long entry can only be
+reached once its text is there, so the list keeps correcting until then.
 
 Days that pass by on the way are not saved as the place being read.
+
+### Keeping the text in place
+
+Someone scrolls up from an old entry. Ten newer entries load above it, and each
+one grows when its editor opens. None of that may move the line they read.
+
+Browsers can do this themselves. [Scroll anchoring](https://drafts.csswg.org/css-scroll-anchoring/)
+picks something visible and adjusts the scroll position when the page changes
+above it, also while a phone still glides. Chrome has it, and Safari from
+[version 27](https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes).
+It only works for rows in the normal flow of the page.
+
+The first version used Virtuoso, which places rows itself and turns anchoring
+off. It corrected changes only while scrolling up, one frame too late. In our
+measurements the text jumped by 175 to 438 px and back while entries loaded. So
+[`anchored-list.tsx`](../../apps/web/src/app/(app)/journal/_components/anchored-list.tsx)
+replaces it:
+
+- Every loaded row stays on the page. Only rows near the visible part mount an
+  editor. The others are an empty box with the height they had, or an estimate.
+- For Safari before 27 we do the same by hand. Setting the scroll position there
+  can stop a page that still glides, so the list shifts by a margin until the
+  page has stopped.
+- Browsers can't hold a place at the very top of the page. When newer days load
+  there, the list holds the first day the way it holds an opened one.
+
+The cost is one empty element for each loaded day. Days load ten at a time, so
+that stays small.
 
 ### Which day is today
 

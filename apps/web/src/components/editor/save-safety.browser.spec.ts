@@ -215,7 +215,7 @@ test.describe("document editor", () => {
     await editor.fill(unsavedText);
     const scroller = page
       .locator("div.overflow-auto")
-      .filter({ has: page.locator("[data-viewport-type]") });
+      .filter({ has: page.locator("[data-journal-list]") });
     await expect(page.locator("[data-save-status]")).toContainText("Offline");
     await scrollUntilUnmounted(scroller, today);
     await page
@@ -465,7 +465,7 @@ test("returning to a journal row shows its cached text while merging offscreen e
   if (!path) throw new Error("Missing journal entry link");
   const scroller = page
     .locator("div.overflow-auto")
-    .filter({ has: page.locator("[data-viewport-type]") });
+    .filter({ has: page.locator("[data-journal-list]") });
   const rowHeight = await today.evaluate(
     (row) => row.getBoundingClientRect().height,
   );

@@ -309,7 +309,7 @@ body:has([data-slot="dialog-content"][data-open])
   }
 }
 
-[data-app-container]:not(:has([data-virtuoso-scroller]))::after {
+[data-app-container]:not(:has([data-journal-list]))::after {
   content: "";
   display: block;
   height: 112px;

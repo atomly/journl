@@ -156,23 +156,26 @@ export async function mockChatHistory(
     });
     const data = await response.json();
     const entries = Array.isArray(data) ? data : [data];
-    const entry = entries[0];
-    const history = superjson.deserialize<RouterOutputs["chat"]["create"]>(
-      entry.result.data,
-    );
-    if (!history.threadId || !Array.isArray(history.messages))
-      throw new Error("Unexpected chat.create response schema");
-    await respond(
-      route,
-      t.router({
-        chat: t.router({
-          create: t.procedure.mutation(() => ({
-            ...history,
-            hasMore: false,
-            messages,
-          })),
-        }),
-      }),
-    );
+    // Other requests can share the batch, such as the one that opens a day.
+    // They keep the answer of the real server.
+    const names = new URL(route.request().url()).pathname
+      .split("/trpc/")[1]
+      ?.split(",");
+    const procedures = (names ?? []).map((name, index) => {
+      const result = superjson.deserialize(entries[index].result.data);
+      if (name !== "chat.create")
+        return t.router({ [name]: t.procedure.mutation(() => result) });
+      const history = result as RouterOutputs["chat"]["create"];
+      if (!history.threadId || !Array.isArray(history.messages))
+        throw new Error("Unexpected chat.create response schema");
+      return t.router({
+        [name]: t.procedure.mutation(() => ({
+          ...history,
+          hasMore: false,
+          messages,
+        })),
+      });
+    });
+    await respond(route, t.mergeRouters(...procedures));
   });
 }

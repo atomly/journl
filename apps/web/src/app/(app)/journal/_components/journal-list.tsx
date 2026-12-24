@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import {
   type ComponentProps,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -15,7 +16,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ListRange, Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
 import { useAssistantPanelOpen } from "~/app/(app)/@chatSidebar/_components/chat-sidebar-provider";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
@@ -23,6 +23,7 @@ import { addDays } from "~/lib/local-date";
 import type { JournalListEntry } from "~/trpc";
 import { journalFeedOptions } from "~/trpc/options/journal-entries-query-options";
 import { useTRPC } from "~/trpc/react";
+import { AnchoredRow, useHeldPlace } from "./anchored-list";
 import { JournalCalendar } from "./journal-calendar";
 import {
   JournalEntryEditor,
@@ -59,13 +60,10 @@ const READING_LINE = 110;
 const ARRIVED_FRAMES = 30;
 /** Stop trying after ten seconds, for a place that no longer exists. */
 const MAX_ARRIVING_FRAMES = 600;
-/** Look for a day that has been off the page for this many frames. */
-const LOST_FRAMES = 10;
+/** Load more this far before the reader gets there. */
+const LOAD_AHEAD = 1600;
 /** Wait for scrolling to stop before remembering the place. */
 const SAVE_POSITION_MS = 100;
-/** Virtuoso needs a positive index for the first row, however many are added above. */
-const FIRST_INDEX = 1_000_000;
-
 /** The journal: every day with writing in one list, and its calendar. */
 export function Journal() {
   const { scrollElement } = useAppLayout();
@@ -218,52 +216,52 @@ function JournalList({
     [data, drafts, later, today, visit],
   );
 
-  // Rows that load above the first ones must not move them.
   const start = rows.findIndex((row) => row.key === visit.start.date);
-  const firstIndex = FIRST_INDEX - Math.max(start, 0);
   // Today opens at the very top of the list, below the later days.
   const top = visit.start.date === today && visit.start.offset === undefined;
-  const [initialRow] = useState(
-    top || start < 0
-      ? undefined
-      : {
-          align: "start" as const,
-          index: start,
-          offset:
-            visit.start.offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET),
-        },
-  );
-  const list = useRef<VirtuosoHandle>(null);
+  const [first] = useState(() => ({
+    offset:
+      top || start < 0
+        ? undefined
+        : (visit.start.offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET)),
+    row: rows[Math.max(start, 0)]?.key,
+  }));
+  const list = useRef<HTMLDivElement>(null);
+  const { arriving } = useJournal();
   useArrival({
     date: visit.start.date,
-    findRow: () =>
-      list.current?.scrollToIndex({ align: "start", index: start }),
+    firstDay: rows[0]?.key,
     loading,
-    offset: initialRow?.offset,
+    offset: first.offset,
     scroller,
   });
+  useHeldPlace(scroller, list, arriving);
   useReadingPosition(scroller);
 
-  const [range, setRange] = useState<ListRange>();
   const newer = data.pages[0]?.newer ?? null;
   const older = data.pages.at(-1)?.older ?? null;
   const needsNewer = newer !== null && (later || newer < today);
+  const before = useRef<HTMLDivElement>(null);
+  const after = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!range || loading || failed) return;
-    if (needsNewer && range.startIndex <= firstIndex + 1) void loadNewer();
-    else if (older && range.endIndex >= firstIndex + rows.length - 2)
-      void loadOlder();
-  }, [
-    failed,
-    firstIndex,
-    loadNewer,
-    loadOlder,
-    loading,
-    needsNewer,
-    older,
-    range,
-    rows.length,
-  ]);
+    if (loading || failed) return;
+    // A new observer reports once the browser has placed the last rows, so
+    // rows that just loaded count.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const near = entries.filter((entry) => entry.isIntersecting);
+        if (near.length === 0) return;
+        observer.disconnect();
+        if (near.some((entry) => entry.target === before.current))
+          void loadNewer();
+        else void loadOlder();
+      },
+      { root: scroller, rootMargin: `${LOAD_AHEAD}px 0px` },
+    );
+    if (needsNewer && before.current) observer.observe(before.current);
+    if (older && after.current) observer.observe(after.current);
+    return () => observer.disconnect();
+  }, [failed, loadNewer, loadOlder, loading, needsNewer, older, scroller]);
 
   function toggleGap(gap: Extract<JournalRow, { type: "gap" }>) {
     if (gap.days > MAX_GAP_BUTTONS) return showMonth(gap.to.slice(0, 7));
@@ -274,69 +272,68 @@ function JournalList({
     });
   }
 
+  const context: ListContext = {
+    failed,
+    hasEntries: data.pages.some((page) => page.entries.length > 0),
+    loading,
+    older: older !== null,
+    onRetry: () => void (failed === "newer" ? loadNewer() : loadOlder()),
+    onUpcoming: () => upcoming[0] && showUpcoming(upcoming[0]),
+    today,
+    upcoming,
+  };
   return (
-    <Virtuoso
-      // Virtuoso does not accept undefined for either of these.
-      {...(initialRow
-        ? {
-            initialTopMostItemIndex: {
-              ...initialRow,
-              // How tall the day is shows once it is there. Until then, a place
-              // further down could be past it.
-              offset: Math.min(initialRow.offset, 0),
-            },
-          }
-        : { initialItemCount: Math.min(2, rows.length) })}
-      components={listParts}
-      computeItemKey={(_, row) => row.key}
-      context={{
-        failed,
-        hasEntries: data.pages.some((page) => page.entries.length > 0),
-        loading,
-        needsNewer,
-        older: older !== null,
-        onRetry: () => void (failed === "newer" ? loadNewer() : loadOlder()),
-        onUpcoming: () => upcoming[0] && showUpcoming(upcoming[0]),
-        today,
-        upcoming,
-      }}
-      customScrollParent={scroller}
-      data={rows}
-      firstItemIndex={firstIndex}
-      // Mount roughly one screen in either direction so sessions can catch
-      // up before their rows appear, including when scrolling back.
-      increaseViewportBy={800}
-      itemContent={(_, row) =>
+    <div data-journal-list ref={list}>
+      <div ref={before}>
+        <JournalListStart {...context} />
+      </div>
+      {rows.map((row) =>
         row.type === "gap" ? (
-          <JournalGap
-            gap={row}
-            onPick={openDay}
-            onToggle={() => toggleGap(row)}
-            open={openGaps.has(row.key)}
-            today={today}
-          />
+          <div data-row={row.key} key={row.key}>
+            <JournalGap
+              gap={row}
+              onPick={openDay}
+              onToggle={() => toggleGap(row)}
+              open={openGaps.has(row.key)}
+              today={today}
+            />
+          </div>
         ) : (
-          <JournalDay
-            arriving={
-              row.key !== visit.day || arrived.current
-                ? undefined
-                : visit.picked && !mobile
-                  ? "picked"
-                  : "opened"
-            }
-            entry={row.entry}
-            onArrived={() => {
-              arrived.current = true;
-            }}
-            onDraft={onDraft}
-            onWritten={onWritten}
-          />
-        )
-      }
-      rangeChanged={setRange}
-      ref={list}
-    />
+          <AnchoredRow
+            estimatedHeight={estimateHeight(row.entry)}
+            key={row.key}
+            mounted={row.key === first.row}
+            rowKey={row.key}
+            scroller={scroller}
+          >
+            <JournalDay
+              arriving={
+                row.key !== visit.day || arrived.current
+                  ? undefined
+                  : visit.picked && !mobile
+                    ? "picked"
+                    : "opened"
+              }
+              entry={row.entry}
+              onArrived={() => {
+                arrived.current = true;
+              }}
+              onDraft={onDraft}
+              onWritten={onWritten}
+            />
+          </AnchoredRow>
+        ),
+      )}
+      <div ref={after}>
+        <JournalListEnd {...context} />
+      </div>
+    </div>
   );
+}
+
+/** Roughly how tall a day will be: its heading, and two lines for each block. */
+function estimateHeight(entry: JournalListEntry) {
+  return 120 + 54 * ("blocks" in entry ? (entry.blocks?.length ?? 0) : 0);
 }
 
 function JournalDay({
@@ -374,7 +371,6 @@ type ListContext = {
   failed: "newer" | "older" | undefined;
   hasEntries: boolean;
   loading: boolean;
-  needsNewer: boolean;
   older: boolean;
   onRetry: () => void;
   onUpcoming: () => void;
@@ -382,10 +378,7 @@ type ListContext = {
   upcoming: readonly string[];
 };
 
-/** Stable, because Virtuoso mounts them again when they change. */
-const listParts = { Footer: JournalListEnd, Header: JournalListStart };
-
-function JournalListStart({ context }: { context: ListContext }) {
+function JournalListStart(context: ListContext) {
   return (
     <div className="journal-column journal-column-start">
       {context.failed === "newer" && (
@@ -402,7 +395,7 @@ function JournalListStart({ context }: { context: ListContext }) {
   );
 }
 
-function JournalListEnd({ context }: { context: ListContext }) {
+function JournalListEnd(context: ListContext) {
   return (
     <div className="journal-column journal-column-end">
       {context.failed === "older" ? (
@@ -481,79 +474,99 @@ function useRecordEntry(around: string | null) {
 }
 
 /**
- * Hold the day someone came for in its place while the days around it load.
- * Ends once it stays there, or as soon as the reader takes over.
+ * Open the list at a day, and hold that day in its place while the days around
+ * it load. Do the same for the first day once others load above it. The browser
+ * can't hold a place at the very top of the page, or right after a jump.
  *
- * @param options.findRow - Scroll to roughly where the day is.
+ * @param options.firstDay - The first day of the list.
  * @param options.offset - How far the day is scrolled past the top. Undefined
  *   opens the list at its very top.
  */
 function useArrival({
   date,
-  findRow,
+  firstDay,
   loading,
   offset,
   scroller,
 }: {
   date: string;
-  findRow: () => void;
+  firstDay: string | undefined;
   loading: boolean;
   offset: number | undefined;
   scroller: HTMLElement;
 }) {
-  const latest = useRef({ findRow, loading });
+  const latest = useRef(loading);
   useLayoutEffect(() => {
-    latest.current = { findRow, loading };
+    latest.current = loading;
   });
   const { arriving } = useJournal();
+  const release = useRef<() => void>(undefined);
+  const hold = useCallback(
+    (day: string, place: number) => {
+      release.current?.();
+      release.current = holdDay(scroller, day, place, arriving, latest);
+    },
+    [arriving, scroller],
+  );
   useLayoutEffect(() => {
     // The page keeps its scroll position between visits.
-    if (offset === undefined) {
-      scroller.scrollTop = 0;
-      return;
-    }
-    arriving.current = true;
-    let frameId: number;
-    let frames = 0;
-    let inPlace = 0;
-    let lost = 0;
-    let previous: number | null = null;
-    const hold = () => {
-      const day = findDay(scroller, date);
-      const distance =
-        day && Math.min(offset, day.clientHeight) - scrolledPast(scroller, day);
-      // The list also moves itself when it measures a row above the day.
-      // Correct only what it leaves, or the page moves twice as far.
-      if (distance && distance === previous) scroller.scrollTop += distance;
-      previous = distance;
-      // Rows that load above can push the day off the page.
-      lost = day ? 0 : lost + 1;
-      if (lost && lost % LOST_FRAMES === 0) latest.current.findRow();
-      // Until the text below has loaded, the page may be too short to reach it.
-      inPlace = distance !== null && Math.abs(distance) < 1 ? inPlace + 1 : 0;
-      frames++;
-      const arrived = inPlace >= ARRIVED_FRAMES && !latest.current.loading;
-      if (!arrived && frames < MAX_ARRIVING_FRAMES)
-        frameId = requestAnimationFrame(hold);
-      else arriving.current = false;
-    };
-    frameId = requestAnimationFrame(hold);
-    const stop = () => {
-      cancelAnimationFrame(frameId);
-      arriving.current = false;
-    };
-    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
-    for (const input of inputs)
-      window.addEventListener(input, stop, { passive: true });
-    return () => {
-      stop();
-      for (const input of inputs) window.removeEventListener(input, stop);
-    };
-  }, [arriving, date, offset, scroller]);
+    if (offset === undefined) scroller.scrollTop = 0;
+    else hold(date, offset);
+    return () => release.current?.();
+  }, [date, hold, offset, scroller]);
+
+  const previous = useRef(firstDay);
+  useLayoutEffect(() => {
+    const day = previous.current;
+    previous.current = firstDay;
+    if (!day || !firstDay || day === firstDay || scroller.scrollTop > 0) return;
+    // The new first day is now where the other one was.
+    const row = scroller.querySelector(`[data-row="${firstDay}"]`);
+    if (row) hold(day, scrolledPast(scroller, row));
+  }, [firstDay, hold, scroller]);
 }
 
-function findDay(scroller: HTMLElement, date: string) {
-  return scroller.querySelector(`[data-journal-day="${date}"]`);
+/**
+ * Hold a day in place until it stays there by itself, or until the reader takes
+ * over.
+ *
+ * @param offset - How far the day is scrolled past the top.
+ * @returns A function that stops holding.
+ */
+function holdDay(
+  scroller: HTMLElement,
+  date: string,
+  offset: number,
+  arriving: RefObject<boolean>,
+  loading: RefObject<boolean>,
+) {
+  arriving.current = true;
+  let frameId: number;
+  let frames = 0;
+  let inPlace = 0;
+  const hold = () => {
+    const day = scroller.querySelector(`[data-row="${date}"]`);
+    const distance =
+      day && Math.min(offset, day.clientHeight) - scrolledPast(scroller, day);
+    if (distance) scroller.scrollTop += distance;
+    // Until the text below has loaded, the page may be too short to reach it.
+    inPlace = distance !== null && Math.abs(distance) < 1 ? inPlace + 1 : 0;
+    frames++;
+    const arrived = inPlace >= ARRIVED_FRAMES && !loading.current;
+    if (!arrived && frames < MAX_ARRIVING_FRAMES)
+      frameId = requestAnimationFrame(hold);
+    else arriving.current = false;
+  };
+  hold();
+  const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const stop = () => {
+    cancelAnimationFrame(frameId);
+    arriving.current = false;
+    for (const input of inputs) window.removeEventListener(input, stop);
+  };
+  for (const input of inputs)
+    window.addEventListener(input, stop, { passive: true });
+  return stop;
 }
 
 /** How far a day is scrolled past the top. Negative while it is below. */

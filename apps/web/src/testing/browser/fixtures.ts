@@ -73,10 +73,12 @@ export const test = base.extend<
     workspaceReview: boolean;
     otherOwner: boolean;
     journalPagination: boolean;
+    journalScroll: boolean;
   },
   { sessions: Sessions }
 >({
   journalPagination: [false, { option: true }],
+  journalScroll: [false, { option: true }],
   otherOwner: [false, { option: true }],
   page: async ({ page }, use) => {
     await warmWorkflowDeliveryRoute(page);
@@ -130,16 +132,18 @@ export const test = base.extend<
     { scope: "worker" },
   ],
   storageState: async (
-    { sessions, otherOwner, journalPagination, workspaceReview },
+    { sessions, otherOwner, journalPagination, journalScroll, workspaceReview },
     use,
   ) => {
     const email = workspaceReview
       ? browserFixture.workspaceEmail
       : journalPagination
         ? browserFixture.paginationEmail
-        : otherOwner
-          ? browserFixture.otherEmail
-          : browserFixture.email;
+        : journalScroll
+          ? browserFixture.scrollEmail
+          : otherOwner
+            ? browserFixture.otherEmail
+            : browserFixture.email;
     const session = await sessions.get(email);
     await use(session);
     await sessions.check(email, session);

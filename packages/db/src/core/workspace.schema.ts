@@ -9,7 +9,6 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { user } from "../auth/user.schema.ts";
-import { workspaceRollout } from "./workspace-rollout.ts";
 
 export const Workspace = snakeCase.table.withRLS(
   "workspace",
@@ -47,9 +46,7 @@ export const WorkspaceMember = snakeCase.table.withRLS(
 );
 
 export function workspaceKey() {
-  const key = text().notNull();
-  // Existing rows need a value until backfill assigns their original home.
-  if (workspaceRollout.expanding) key.default("");
-  else key.references(() => Workspace.id, { onDelete: "cascade" });
-  return key;
+  return text()
+    .notNull()
+    .references(() => Workspace.id, { onDelete: "cascade" });
 }

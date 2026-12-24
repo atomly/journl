@@ -13,7 +13,6 @@
     "./usage": "./src/usage/index.ts"
   },
   "scripts": {
-    "backfill:workspaces": "pnpm with-env node src/backfill-workspaces.ts",
     "check": "biome check",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "dev": "pnpm typecheck --watch",

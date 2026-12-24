@@ -4,13 +4,14 @@ import { Document, DocumentReference, zDocument } from "@acme/db/schema";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { documentServer } from "~/documents/document-adapter";
+import { maxWriteSize } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure } from "../trpc";
 import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
-const bytes = z.base64().max(1_400_000);
+const bytes = z.base64().max(maxWriteSize);
 
 /**
  * What a browser's `DocumentTransport` calls. The merge rules are in

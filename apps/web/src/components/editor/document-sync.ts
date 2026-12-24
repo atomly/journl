@@ -1,13 +1,14 @@
 import {
   DocumentError,
   type DocumentTransport,
+  type DocumentWrite,
 } from "@acme/better-editor/collaboration/document-transport";
 import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { indexedDbStorage } from "@acme/better-editor/collaboration/indexed-db-storage";
 import { createEventStream } from "@acme/better-editor/collaboration/sse";
 import { recheckSession } from "~/auth/recheck-session";
 import { type DocumentEvent, zDocumentEvent } from "~/documents/events";
-import { documentProtocol } from "~/documents/protocol";
+import { documentProtocol, maxWriteSize } from "~/documents/protocol";
 import { createApiClient } from "~/trpc/react";
 import { errorCode } from "./error-code";
 
@@ -102,6 +103,9 @@ function createDocumentSync(account: string): DocumentSync {
     storage: indexedDbStorage(account),
     transport: {
       async commit(write) {
+        // The host would refuse it with an answer that looks like a lost
+        // connection, and it would be tried again forever.
+        if (sizeOf(write) > maxWriteSize) throw new DocumentError("refused");
         const receipt = await explained(
           api.document.commit.mutate({ ...caller, ...write }),
         );
@@ -132,6 +136,9 @@ function createDocumentSync(account: string): DocumentSync {
     },
   };
 }
+
+const sizeOf = ({ baseState, resumes, stateVector, update }: DocumentWrite) =>
+  [baseState, resumes, stateVector, update].join("").length;
 
 /** Tell the editor when trying again cannot help. */
 async function explained<Result>(request: Promise<Result>) {

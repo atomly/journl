@@ -512,6 +512,34 @@ test("an offline edit merges however much was saved since, once its base is sent
   ]);
 });
 
+test("a late edit of a very long note merges into a block that moved", async () => {
+  const { documentId, first, page, second } = await openPage();
+  // 1.8 million letters, close to the most that fits in one save.
+  const chapter = "All work and no play. ".repeat(4000);
+  const draft = await documentServer(contextFor(owner)).open(documentId);
+  await draft.save(
+    Array.from({ length: 20 }, () => ({
+      afterId: second,
+      block: { content: chapter, id: randomUUID(), type: "paragraph" as const },
+      parentId: null,
+      type: "insert" as const,
+    })),
+  );
+  const opened = await reopen(documentId);
+
+  await commitFrom(opened, [
+    { afterId: null, id: second, parentId: null, type: "move" },
+  ]);
+  await commitFrom(opened, [rewrite(second, "Second, typed late")]);
+
+  const saved = await storedBlocks(db, page.document_id);
+  expect(saved.slice(0, 2)).toMatchObject([
+    { content: [{ text: "Second, typed late" }], id: second },
+    { id: first },
+  ]);
+  expect(saved).toHaveLength(23);
+});
+
 test("edits that ten writers save at the same moment are all kept", async () => {
   const { documentId, first, page } = await openPage();
   const documents = documentServer(contextFor(owner));

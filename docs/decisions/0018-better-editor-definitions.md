@@ -1098,6 +1098,11 @@ return, every query that shows a note must return a saved copy and check the
 editing protocol. The costs and limits are:
 
 - An edit that conflicts with a move costs one more request and one upload of the note.
+- That upload has to fit in one request. Journl allows 4 million base64 characters,
+  because Vercel refuses requests over 4.5 MB. That was about 2 million letters
+  when we measured it with paragraphs of 300 letters, and 1.3 million with
+  paragraphs of 100. In a longer note, an edit that conflicts with a move is
+  refused, and its text can be copied.
 - The device keeps a full saved copy with each note that has unsent edits.
 - Pages still need the network to load. Only unsent edits are on the device,
   so an unopened note cannot be read offline. Someone offline for more than

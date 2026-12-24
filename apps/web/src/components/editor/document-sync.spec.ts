@@ -1,5 +1,6 @@
 import type { DocumentWrite } from "@acme/better-editor/collaboration/document-transport";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import { maxWriteSize } from "~/documents/protocol";
 import { documentSync } from "./document-sync";
 
 const commit = vi.hoisted(() => vi.fn());
@@ -7,6 +8,8 @@ vi.mock("~/auth/recheck-session", () => ({ recheckSession: vi.fn() }));
 vi.mock("~/trpc/react", () => ({
   createApiClient: () => ({ document: { commit: { mutate: commit } } }),
 }));
+
+beforeEach(() => void commit.mockReset());
 
 const write: DocumentWrite = {
   base: 0,
@@ -26,6 +29,18 @@ test.each([
   await expect(
     documentSync("ada").transport.commit(write),
   ).rejects.toMatchObject({ reason });
+});
+
+test("a save that is too large to send is refused, and not tried again", async () => {
+  const half = "A".repeat(maxWriteSize / 2);
+  await expect(
+    documentSync("ada").transport.commit({
+      ...write,
+      baseState: half,
+      update: half,
+    }),
+  ).rejects.toMatchObject({ reason: "refused" });
+  expect(commit).not.toHaveBeenCalled();
 });
 
 test.each([

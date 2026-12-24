@@ -2,6 +2,10 @@
 
 Accepted · 2026-12-18 · Retrospective
 
+The proposed revision of [0018](0018-better-editor-definitions.md#an-edit-is-never-too-old)
+keeps every starting state, so a write no longer pauses because its base expired.
+The merge rules stay.
+
 ## Context
 
 One tab deletes a block while another keeps typing into it. Waiting until typing

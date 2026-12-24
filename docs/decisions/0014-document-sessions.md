@@ -2,6 +2,10 @@
 
 Accepted · 2026-12-18 · Retrospective
 
+The proposed revision of [0018](0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it)
+changes who runs the browser session, keeps unsent edits on the device and
+stops refusing old edits. The single document writer stays.
+
 ## Context
 
 Two tabs could start the same empty journal date, or an agent could finish a

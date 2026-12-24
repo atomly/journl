@@ -12,10 +12,8 @@ Choose a path through the decisions.
   from its definition through React, a concurrent move and a saved edit.
 - **Concurrent editing.** Start with [document sessions](0014-document-sessions.md),
   then read about [event delivery](0010-document-events.md),
-  [overlapping edits](0015-merge-overlapping-edits.md),
-  [journal feed sessions](0020-journal-feed-sessions.md),
-  [unsent writes kept on the device](0021-keep-unsent-writes-on-the-device.md) and
-  [typing before the server names the document](0022-type-before-the-server-names-the-document.md).
+  [overlapping edits](0015-merge-overlapping-edits.md) and
+  [opening, saving and restoring edits](0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it).
 - **AI.** Connect [chat and writing](0009-chat-and-writing.md) to
   [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
 
@@ -46,9 +44,6 @@ is superseded.
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
 | [0019 · Migrate tables to one cell format](0019-structured-table-cells.md) | 2026-12-21 | Accepted |
-| [0020 · Send each journal entry's saved state with the feed](0020-journal-feed-sessions.md) | 2026-12-23 | Accepted |
-| [0021 · Keep typing while a session catches up, and keep unsent writes on the device](0021-keep-unsent-writes-on-the-device.md) | 2026-12-23 | Typing before the first read superseded by [0022](0022-type-before-the-server-names-the-document.md) |
-| [0022 · Type before the server names the document](0022-type-before-the-server-names-the-document.md) | 2026-12-23 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

@@ -22,10 +22,10 @@ mise run pnpm-install
 ```
 
 Copy [`.env.example`](.env.example) to `.env` if you don’t already have one.
-Set `POSTGRES_URL` to a development database. For a direct connection, remove
-the example `POSTGRES_LISTEN_URL` so it defaults to the same URL. If you use a
-transaction pool, set `POSTGRES_LISTEN_URL` to a direct or session-mode URL for
-the same database. Fill in credentials for the services you use.
+It points to the local Supabase database. To use another development database,
+change `POSTGRES_URL`. If that URL uses a transaction pool, also set
+`POSTGRES_LISTEN_URL` to a direct or session-mode URL for the same database.
+Fill in credentials for the services you use.
 
 To run Supabase locally, start Docker and run
 `mise exec -- pnpm supabase:start`.

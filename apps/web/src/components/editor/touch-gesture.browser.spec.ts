@@ -517,3 +517,47 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
       ),
   ).toEqual(ids);
 });
+
+test("the toolbar scrolls by touch while the note is offline", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "CDP provides trusted touch input",
+  );
+  await page.setViewportSize({ height: 720, width: 390 });
+  const editor = page.locator(".better-editor-tiptap");
+  await editor.fill("Alpha");
+  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 1,
+  });
+  await page.route(
+    /\/api\/trpc\/(?:[^?]+,)?document\.sync(?:,|\?|$)/,
+    (route) => route.abort(),
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(
+    page.getByRole("status").filter({ hasText: "Offline" }),
+  ).toBeVisible();
+
+  const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
+  // The buttons still can't change a note that can't be edited.
+  await expect(
+    page.locator("[inert]").getByRole("button", { exact: true, name: "Bold" }),
+  ).toHaveCount(1);
+  const box = await toolbar.boundingBox();
+  if (!box) throw new Error("Missing toolbar");
+  const y = box.y + box.height / 2;
+  const start = box.x + box.width - 40;
+  await finger(session, "touchStart", start, y);
+  for (let step = 1; step <= 10; step++)
+    await finger(session, "touchMove", start - step * 15, y);
+  await finger(session, "touchEnd", start - 150, y);
+  await expect
+    .poll(() => toolbar.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(50);
+});

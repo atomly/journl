@@ -2,6 +2,7 @@ import type { CDPSession } from "@playwright/test";
 import {
   createPageFromSidebar,
   expect,
+  refuseSaves,
   test,
 } from "~/testing/browser/fixtures";
 
@@ -518,7 +519,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   ).toEqual(ids);
 });
 
-test("the toolbar scrolls by touch while the note is offline", async ({
+test("the toolbar scrolls by touch while the note can't be edited", async ({
   page,
   context,
 }, info) => {
@@ -535,14 +536,12 @@ test("the toolbar scrolls by touch while the note is offline", async ({
     enabled: true,
     maxTouchPoints: 1,
   });
-  await page.route(
-    /\/api\/trpc\/(?:[^?]+,)?document\.sync(?:,|\?|$)/,
-    (route) => route.abort(),
-  );
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(
-    page.getByRole("status").filter({ hasText: "Offline" }),
-  ).toBeVisible();
+  await refuseSaves(page);
+  await editor.press("End");
+  await page.keyboard.type(" and more");
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Review my edits first" }).click();
+  await expect(dialog).toBeHidden();
 
   const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
   // The buttons still can't change a note that can't be edited.

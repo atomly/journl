@@ -28,6 +28,15 @@ async function hold(page: Page, pattern: string) {
 const entryEditor = (page: Page) =>
   page.getByRole("textbox", { name: "Document editor" });
 
+/** The date's own writing. A card also shows the start of the page it links to. */
+const ownText = (page: Page) =>
+  entryEditor(page).evaluate((editor) => {
+    const copy = document.createElement("div");
+    copy.innerHTML = editor.innerHTML;
+    for (const card of copy.querySelectorAll("article")) card.remove();
+    return copy.textContent;
+  });
+
 /** Type at the end of the last paragraph. WebKit's End key depends on the platform. */
 async function typeAtEnd(page: Page, text: string) {
   const editor = entryEditor(page);
@@ -204,13 +213,13 @@ test("typing in an entry that became a page stays with the page", async ({
     expect(await focusedWhenMoved()).toBe(true);
     const text = "Kept with the entry and typed after the move";
     await expect(entryEditor(peer)).toHaveText(text);
-    await expect(entryEditor(page)).not.toContainText(text);
+    expect(await ownText(page)).toBe("");
 
     await page.reload();
     await expect(
-      entryEditor(page).getByRole("link", { name: `Moved ${date}` }),
-    ).toBeVisible();
-    await expect(entryEditor(page)).not.toContainText(text);
+      entryEditor(page).getByRole("article", { name: `Moved ${date}` }),
+    ).toContainText(text);
+    expect(await ownText(page)).toBe("");
     await peer.reload();
     await expect(entryEditor(peer)).toHaveText(text);
   } finally {
@@ -263,7 +272,7 @@ test("edits kept for an entry that another device moves to a page come back on t
   await expect(
     entryEditor(back).getByRole("link", { name: `Moved offline ${date}` }),
   ).toBeVisible();
-  await expect(entryEditor(back)).not.toContainText("and offline");
+  expect(await ownText(back)).toBe("");
 
   // The page has the entry's document, so it restores and saves them.
   await back.goto(pagePath);

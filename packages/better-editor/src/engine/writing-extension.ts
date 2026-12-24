@@ -92,7 +92,7 @@ export function writingExtension(createId: IdFactory) {
         blockRule(/^(\d+)\.\s$/, "numberedListItem", (match) => ({
           start: Number(match[1]),
         })),
-        blockRule(/^\[([ xX])\]\s$/, "checkListItem", (match) => ({
+        blockRule(/^\[([ xX]?)\]\s$/, "checkListItem", (match) => ({
           checked: match[1]?.toLowerCase() === "x",
         })),
         blockRule(/^>\s$/, "quote"),

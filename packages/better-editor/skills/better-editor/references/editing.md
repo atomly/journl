@@ -86,6 +86,12 @@ The editor removes the slash query from the transaction before it calls
 `run`. Return the modified transaction to apply the edit. Return `null`
 to cancel. A separate transaction can leave the query in the document.
 
+Items next to each other with the same `group` share a heading. `shortcut`
+shows what a person can type instead. Set `onlyWhenTyped` on an item to leave
+it out until something follows the `/`. `renderItem` draws the name of a row,
+for example with an icon. `defaultSlashItems()` returns an item for each type
+of block.
+
 For remote results, supply a source function that accepts the query and
 `{ editor, signal }`. Use the signal to cancel obsolete requests.
 Keep the edit synchronous.

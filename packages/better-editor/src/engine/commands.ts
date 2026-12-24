@@ -292,26 +292,35 @@ export function indentBlock(
   return tr;
 }
 
+/** Copy the selected blocks below them, and select the copies. */
 export function duplicateSelectedBlock(
   state: EditorState,
   createId: IdFactory,
 ): Transaction | null {
-  const target = selectedBlock(state);
-  if (!target) return null;
-  const [source] = decodeBlocks(state.doc.type.create(null, target.node));
-  if (!source) return null;
-  const copy = duplicateBlock(source, createId);
-  return editBlocks(
-    state.tr,
-    [
-      {
-        afterId: target.id,
-        block: copy,
-        parentId: target.parentId,
-        type: "insert",
-      },
-    ],
-    copy.id,
+  const targets = selectedBlocks(state);
+  const final = targets.at(-1);
+  if (!final) return null;
+  const { parentId } = final;
+  let afterId = final.id;
+  const operations = targets.flatMap(({ node }) => {
+    const [source] = decodeBlocks(state.doc.type.create(null, node));
+    if (!source) return [];
+    const block = duplicateBlock(source, createId);
+    const operation = { afterId, block, parentId, type: "insert" as const };
+    afterId = block.id;
+    return [operation];
+  });
+  const first = operations[0]?.block.id;
+  if (!first) return null;
+  if (operations.length === 1) return editBlocks(state.tr, operations, first);
+  const tr = editBlocks(state.tr, operations);
+  const last = blockAt(tr.doc, afterId);
+  return tr.setSelection(
+    BlockRangeSelection.create(
+      tr.doc,
+      blockAt(tr.doc, first).pos,
+      last.pos + last.node.nodeSize,
+    ),
   );
 }
 

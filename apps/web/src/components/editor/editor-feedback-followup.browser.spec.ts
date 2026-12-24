@@ -95,6 +95,9 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
       ),
     )
     .toContain(`#block=${firstId}`);
+  // The closing menu gives the focus back, along with the old selection.
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(editor).toBeFocused();
   await editor.press("ArrowRight");
   if (info.project.name === "desktop-chromium") {
     await page
@@ -117,14 +120,15 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Alt+F10");
-  await page.getByRole("combobox", { exact: true, name: "Block type" }).click();
-  const popup = page.locator('[data-slot="select-content"]');
+  await page.getByRole("button", { name: "Block type" }).click();
+  // By name, because the menu from before can still be closing.
+  const popup = page.getByRole("menu", { name: "Block type" });
   const size = await popup.evaluate((element) => ({
     content: element.scrollHeight,
     height: element.clientHeight,
     overflow: getComputedStyle(element).overflowY,
   }));
-  expect(size.height).toBeLessThanOrEqual(322);
+  expect(size.height).toBeLessThanOrEqual(418);
   expect(size.content).toBeGreaterThan(size.height);
   expect(size.overflow).toBe("auto");
   await page.keyboard.press("Escape");

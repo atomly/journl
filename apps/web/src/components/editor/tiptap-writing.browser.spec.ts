@@ -144,8 +144,8 @@ test("page code indentation and table navigation edit bodies without moving bloc
     selection?.addRange(range);
     document.dispatchEvent(new Event("selectionchange"));
   });
-  await page.getByRole("combobox", { exact: true, name: "Block type" }).click();
-  await page.getByRole("option", { exact: true, name: "Code" }).click();
+  await page.getByRole("button", { name: "Block type" }).click();
+  await page.getByRole("menuitemradio", { exact: true, name: "Code" }).click();
   const code = editor.locator(
     `[data-block-id="${fixtureId(pageNumber + 1)}"] pre`,
   );

@@ -13,6 +13,10 @@ export type SlashMenuItem = {
   title: string;
   keywords?: string;
   group?: string;
+  /** What to type instead of choosing this item. The menu shows it. */
+  shortcut?: string;
+  /** Leave the item out until something is typed after the `/`. */
+  onlyWhenTyped?: boolean;
   disabled?: boolean;
   run: (context: {
     editor: Editor;
@@ -37,12 +41,19 @@ type Collection = {
 };
 const collections = new WeakMap<Editor, Collection>();
 let defaults: readonly SlashMenuItem[] | undefined;
+/**
+ * One item for each type of block. Headings below level 3 only show up while
+ * typing, to keep the first list short.
+ */
 export function defaultSlashItems(): readonly SlashMenuItem[] {
   defaults ??= blockChoices.map((choice) => ({
+    group: choice.group,
     id: `${choice.type}:${choice.title}`,
     keywords: choice.aliases,
+    onlyWhenTyped: Number(choice.props?.level ?? 1) > 3,
     run: ({ editor, createId }) =>
       applySlashChoice(editor.state, choice, createId),
+    shortcut: choice.shortcut,
     title: choice.title,
   }));
   return defaults;
@@ -62,8 +73,9 @@ export function matchingSlashItems(
     return [];
   if (collection?.query !== undefined) return collection.items;
   const items = collection?.items ?? [];
+  if (!query.query) return items.filter((item) => !item.onlyWhenTyped);
   return items.filter((item) =>
-    `${item.title} ${item.keywords ?? ""}`
+    `${item.title} ${item.keywords ?? ""} ${item.shortcut ?? ""}`
       .toLowerCase()
       .includes(query.query.toLowerCase()),
   );

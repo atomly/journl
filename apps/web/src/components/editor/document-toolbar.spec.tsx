@@ -48,29 +48,15 @@ vi.mock("@acme/ui/button", () => ({
 vi.mock("@base-ui/react/button", async () => ({
   Button: (await import("@acme/ui/button")).Button,
 }));
-vi.mock("@acme/ui/select", () => ({
-  Select: ({
-    onValueChange,
-    children,
-    disabled,
-  }: {
-    onValueChange: (value: string) => void;
-    children: ReactNode;
-    disabled: boolean;
-  }) => {
-    actions.set("Block type", onValueChange);
-    return <fieldset disabled={disabled}>{children}</fieldset>;
-  },
-  SelectContent: surfaces.children,
-  SelectGroup: surfaces.children,
-  SelectItem: () => null,
-  SelectTrigger: surfaces.children,
-  SelectValue: () => null,
-}));
 vi.mock("@acme/ui/dropdown-menu", () => ({
   DropdownMenu: surfaces.children,
   DropdownMenuContent: surfaces.children,
   DropdownMenuGroup: surfaces.children,
+  DropdownMenuLabel: () => null,
+  DropdownMenuRadioGroup: () => null,
+  DropdownMenuRadioItem: () => null,
+  DropdownMenuSeparator: () => null,
+  DropdownMenuShortcut: () => null,
   DropdownMenuTrigger: surfaces.children,
 }));
 vi.mock("@acme/ui/popover", () => ({
@@ -121,7 +107,6 @@ test.each(["readonly", "destroyed"])(
         ),
       );
       const retained = [
-        "Block type",
         "Align text center",
         "Text red",
         "Highlight blue",
@@ -151,7 +136,7 @@ test.each(["readonly", "destroyed"])(
       dispatch.mockClear();
       const can = vi.spyOn(editor, "can");
       await act(async () => {
-        for (const action of retained) action?.("Heading 1");
+        for (const action of retained) action?.("");
         root.render(
           <EditorToolbarItems
             editor={editor}
@@ -175,10 +160,10 @@ test.each(["readonly", "destroyed"])(
       ).toBe(true);
       if (mode === "readonly") {
         await act(async () => editor.setEditable(true));
-        await act(async () => retained[0]?.("Heading 1"));
-        expect(editor.state.doc.firstChild?.firstChild?.type.name).toBe(
-          "heading",
-        );
+        await act(async () => retained[0]?.(""));
+        expect(editor.state.doc.firstChild?.firstChild?.attrs.props).toEqual({
+          textAlignment: "center",
+        });
       }
     } finally {
       await act(async () => root.unmount());

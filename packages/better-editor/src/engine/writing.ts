@@ -7,12 +7,7 @@ import {
 } from "@tiptap/pm/state";
 import { decodeBlocks, encodeBlocks } from "../serialization/tiptap";
 import { type DocumentBlock, readBlock } from "../spec/reader";
-import {
-  editBlocks,
-  selectedBlock,
-  selectedBlocks,
-  setTextMark,
-} from "./commands";
+import { editBlocks, selectedBlocks, setTextMark } from "./commands";
 import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
 import { restoreBlockSelection } from "./selection";
@@ -201,23 +196,57 @@ export function changeBlockType(
   return tr;
 }
 
+/** The block with these properties, or nothing if its type can't have them. */
+function withProperties(
+  state: EditorState,
+  node: Node,
+  properties: Record<string, unknown>,
+): DocumentBlock | undefined {
+  const [source] = decodeBlocks(state.doc.type.create(null, node));
+  if (!source) return;
+  try {
+    return validate(state.schema, {
+      ...source,
+      props: updateProps(source.props, properties),
+    });
+  } catch {
+    return;
+  }
+}
+
+/** Whether every selected block can have these properties. */
+export function canSetBlockProperties(
+  state: EditorState,
+  properties: Record<string, unknown>,
+): boolean {
+  const targets = selectedBlocks(state);
+  return (
+    targets.length > 0 &&
+    targets.every(({ node }) => withProperties(state, node, properties))
+  );
+}
+
+/**
+ * Set properties on the selected blocks. `undefined` removes a property.
+ *
+ * A block that can't have them stays as it is, such as a divider between
+ * paragraphs that get another alignment.
+ */
 export function setBlockProperties(
   state: EditorState,
   properties: Record<string, unknown>,
 ) {
-  const target = selectedBlock(state);
-  const body = target?.node.firstChild;
-  if (!target || !body) return null;
-  const [source] = decodeBlocks(state.doc.type.create(null, target.node));
-  if (!source) return null;
-  const updated = validate(state.schema, {
-    ...source,
-    props: updateProps(source.props, properties),
-  });
-  return state.tr.setNodeMarkup(target.pos + 1, undefined, {
-    ...body.attrs,
-    props: updated.props ?? null,
-  });
+  const { tr } = state;
+  for (const { node, pos } of selectedBlocks(state)) {
+    const body = node.firstChild;
+    const updated = withProperties(state, node, properties);
+    if (body && updated)
+      tr.setNodeMarkup(pos + 1, undefined, {
+        ...body.attrs,
+        props: updated.props ?? null,
+      });
+  }
+  return tr.docChanged ? tr : null;
 }
 
 /** Apply a color only to text; inline atoms have no domain text styles. */
@@ -229,38 +258,40 @@ export function setTextColor(
   return setTextMark(state, name, value === "default" ? null : { value });
 }
 
+/** Swap the selected blocks with the one above or below them. */
 export function moveSelectedBlock(state: EditorState, direction: -1 | 1) {
-  const target = selectedBlock(state);
-  if (
-    !target ||
-    target.index + direction < 0 ||
-    target.index + direction >= target.siblings.childCount
-  )
-    return null;
-  const after =
+  const targets = selectedBlocks(state);
+  const first = targets[0];
+  const last = targets.at(-1);
+  if (!first || !last) return null;
+  const { siblings, parentId } = first;
+  const next = (direction === 1 ? last : first).index + direction;
+  if (next < 0 || next >= siblings.childCount) return null;
+  let afterId: string | null =
     direction === 1
-      ? target.siblings.child(target.index + 1).attrs.id
-      : target.index > 1
-        ? target.siblings.child(target.index - 2).attrs.id
+      ? siblings.child(next).attrs.id
+      : next > 0
+        ? siblings.child(next - 1).attrs.id
         : null;
-  return editBlocks(
-    state.tr,
-    [
-      {
-        afterId: after,
-        id: target.id,
-        parentId: target.parentId,
-        type: "move",
-      },
-    ],
-    target.id,
-  );
+  const operations = targets.map(({ id }) => {
+    const operation = { afterId, id, parentId, type: "move" as const };
+    afterId = id;
+    return operation;
+  });
+  if (targets.length === 1) return editBlocks(state.tr, operations, first.id);
+  const tr = editBlocks(state.tr, operations);
+  restoreBlockSelection(state, tr);
+  return tr;
 }
 
 export function removeSelectedBlock(state: EditorState, createId: IdFactory) {
-  const target = selectedBlock(state);
-  if (!target) return null;
-  const tr = editBlocks(state.tr, [{ id: target.id, type: "remove" }]);
+  const targets = selectedBlocks(state);
+  const first = targets[0];
+  if (!first) return null;
+  const tr = editBlocks(
+    state.tr,
+    targets.map(({ id }) => ({ id, type: "remove" })),
+  );
   if (!tr.doc.childCount)
     tr.insert(
       0,
@@ -271,7 +302,7 @@ export function removeSelectedBlock(state: EditorState, createId: IdFactory) {
     );
   tr.setSelection(
     TextSelection.near(
-      tr.doc.resolve(Math.min(target.pos + 2, tr.doc.content.size)),
+      tr.doc.resolve(Math.min(first.pos + 2, tr.doc.content.size)),
     ),
   );
   return tr;

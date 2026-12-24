@@ -21,6 +21,7 @@ import {
   detachEdge,
   insertEdgeAtPosition,
   lockTreeOwner,
+  type TreeDestination,
 } from "~/trpc/procedures/tree-helpers";
 import type { TRPCContext } from "~/trpc/trpc";
 
@@ -80,10 +81,10 @@ async function moveDocuments(
 }
 
 /**
- * Move a page, or a folder with everything in it, to the top of another
- * workspace. Both workspaces must be authorized before entering this
- * transaction.
+ * Move a page, or a folder with everything in it, to another workspace. Both
+ * workspaces must be authorized before entering this transaction.
  *
+ * @param place - Where it goes there. The default is the top.
  * @returns The paths of everything that moved, starting with the item itself.
  */
 export async function moveSubtree(
@@ -91,6 +92,7 @@ export async function moveSubtree(
   source: string,
   destination: string,
   nodeId: string,
+  place: TreeDestination = { parent_node_id: null },
 ) {
   if (source === destination) throw new TRPCError({ code: "BAD_REQUEST" });
   const order = [source, destination].sort();
@@ -118,6 +120,9 @@ export async function moveSubtree(
   const folders = nodes.flatMap((n) => (n.folder ? [n.folder] : []));
   const pages = nodes.flatMap((n) => (n.page ? [n.page] : []));
   const ids = nodes.map((n) => n.id);
+  // It is about to belong to the destination too, so nothing else would notice.
+  if (place.parent_node_id && ids.includes(place.parent_node_id))
+    throw new TRPCError({ code: "BAD_REQUEST" });
   await detachEdge({ db: tx, edgeId: root.edge, workspaceId: source });
   const set = { workspace_id: destination };
   if (folders.length) {
@@ -150,10 +155,12 @@ export async function moveSubtree(
       and(eq(TreeEdge.workspace_id, source), inArray(TreeEdge.node_id, ids)),
     );
   await insertEdgeAtPosition({
+    anchorEdgeId: place.anchor_edge_id,
     db: tx,
     edgeId: root.edge,
     nodeId,
-    parentNodeId: null,
+    parentNodeId: place.parent_node_id,
+    position: place.position,
     workspaceId: destination,
   });
   for (const id of order) await markExploreDirty(tx, id);

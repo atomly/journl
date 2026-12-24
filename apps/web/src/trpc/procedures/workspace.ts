@@ -17,6 +17,7 @@ import {
   requireWorkspace,
 } from "~/workspaces/server";
 import { accountProcedure, protectedProcedure } from "../trpc";
+import { zTreeDestination } from "./tree-helpers";
 
 const id = z.string().min(1);
 const target = z.object({ id });
@@ -77,7 +78,13 @@ export const workspaceRouter = {
     listWorkspaces(ctx.db, ctx.session.user.id),
   ),
   move: protectedProcedure
-    .input(z.object({ nodeId: z.uuid(), workspaceId: id }))
+    .input(
+      z.object({
+        destination: zTreeDestination.optional(),
+        nodeId: z.uuid(),
+        workspaceId: id,
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const dest = await requireWorkspace(
         ctx.db,
@@ -85,7 +92,7 @@ export const workspaceRouter = {
         input.workspaceId,
       );
       const paths = await ctx.db.transaction((tx) =>
-        moveSubtree(tx, ctx.workspaceId, dest, input.nodeId),
+        moveSubtree(tx, ctx.workspaceId, dest, input.nodeId, input.destination),
       );
       await Promise.all([
         dispatchExploreRefresh(ctx.workspaceId),

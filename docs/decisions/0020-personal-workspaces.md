@@ -80,8 +80,8 @@ Pages, folders and journal entries can move to another workspace. The move is
 one transaction. It locks both workspaces in a fixed order, checks both, and
 changes every affected record. A failure leaves both as they were.
 
-- A **page or folder** goes to the top of the destination. A folder takes
-  everything in it along, in the same order.
+- A **page or folder** goes to the top of the destination, or to the exact place
+  where it was dropped. A folder takes everything in it along, in the same order.
 - A **journal entry** goes to the same date, and only if that day is empty
   there. Journl never merges two entries or replaces one. The dialog shows
   which workspaces already have an entry.
@@ -95,6 +95,17 @@ move happens during the save, the tab retries.
 After a move Sam stays in place and sees "Moved to Work", with a button that
 opens it. If the page on screen is the thing that moved, Journl follows it.
 Links to a page or folder from before the move open its new home.
+
+Sam can also drag a page or folder there. Held over an icon, the sidebar shows
+that workspace, and Sam carries on to a place in its tree. Letting go on an icon
+means the top of that workspace. After the drop Sam is in the destination,
+because that is the tree they were just working in. "Moved to Work" has an Undo
+that puts everything back where it was, on the same screen.
+
+Only the sidebar shows the other workspace during the drag. The address and the
+page on screen don't change until the move is saved. Escape, or letting go
+anywhere else, therefore has nothing to undo. A failed move ends the same way,
+with a message.
 
 ## Switching
 

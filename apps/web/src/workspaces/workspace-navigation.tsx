@@ -3,10 +3,12 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
+import { useHeldWorkspace } from "~/components/tree-drag";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useWorkspaceId } from "./navigation";
 import { useWorkspaces } from "./use-workspaces";
+import { useSidebarWorkspace } from "./workspace-drag";
 import { WorkspaceIcon } from "./workspace-icon";
 import { WorkspaceHeading, WorkspaceMenu } from "./workspace-menus";
 import { useWorkspaceSwitcher } from "./workspace-provider";
@@ -32,11 +34,15 @@ export function SidebarWorkspaceHeading() {
 export function SidebarWorkspaceTabs() {
   const { items, current, dialog, preload, reorder, select, show } =
     useWorkspaceSwitcher();
+  const { visiting } = useSidebarWorkspace();
+  const { dragging, next } = useHeldWorkspace();
   return (
     <>
       <WorkspaceTabs
         items={items}
-        currentId={current?.id}
+        currentId={visiting ?? current?.id}
+        receiving={dragging}
+        openingId={next}
         onCreate={() => show({ kind: "create" })}
         onIntent={preload}
         onReorder={reorder}
@@ -79,8 +85,19 @@ export function HeaderWorkspace() {
   );
 }
 
-/** Slide an element in from the side of the workspace that just opened. */
-export function useWorkspaceSlide<T extends HTMLElement>() {
+/**
+ * Slide an element in from the side of the workspace that just opened.
+ *
+ * @param from - Compare with this workspace when the element first shows.
+ * @param quiet - The sidebar already shows what is opening.
+ */
+export function useWorkspaceSlide<T extends HTMLElement>({
+  from: initial,
+  quiet = false,
+}: {
+  from?: string;
+  quiet?: boolean;
+} = {}) {
   const ref = useRef<T>(null);
   const id = useWorkspaceId();
   const { list } = useWorkspaces();
@@ -88,11 +105,11 @@ export function useWorkspaceSlide<T extends HTMLElement>() {
   useEffect(() => {
     order.current = list.map((item) => item.id);
   }, [list]);
-  const previous = useRef(id);
+  const previous = useRef(initial ?? id);
   useLayoutEffect(() => {
     const from = previous.current;
     if (id) previous.current = id;
-    if (!id || !from || id === from) return;
+    if (!id || !from || id === from || quiet) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const back = order.current.indexOf(id) < order.current.indexOf(from);
     ref.current?.animate(
@@ -102,6 +119,6 @@ export function useWorkspaceSlide<T extends HTMLElement>() {
       ],
       { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
     );
-  }, [id]);
+  }, [id, quiet]);
   return ref;
 }

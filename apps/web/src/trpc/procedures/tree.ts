@@ -26,6 +26,7 @@ import {
   moveNode,
   orderedChildren,
   type TreeDestination,
+  zTreeDestination,
 } from "./tree-helpers";
 
 const CURSOR_SEPARATOR = "|";
@@ -50,12 +51,6 @@ function decodeTimestampCursor(cursor?: string) {
   };
 }
 
-const zDestination = z.object({
-  anchor_edge_id: z.uuid().optional(),
-  parent_node_id: z.uuid().nullable(),
-  position: z.enum(["before", "after"]).optional(),
-});
-
 async function getFolderNodeByFolderId({
   db,
   folderId,
@@ -78,7 +73,7 @@ export const treeRouter = {
   createFolder: protectedProcedure
     .input(
       z.object({
-        destination: zDestination,
+        destination: zTreeDestination,
         name: zInsertFolder.shape.name,
       }),
     )
@@ -147,7 +142,7 @@ export const treeRouter = {
   createPage: protectedProcedure
     .input(
       z.object({
-        destination: zDestination,
+        destination: zTreeDestination,
         title: z.string().max(500),
       }),
     )
@@ -852,7 +847,7 @@ export const treeRouter = {
   moveItem: protectedProcedure
     .input(
       z.object({
-        destination: zDestination,
+        destination: zTreeDestination,
         node_id: z.uuid(),
       }),
     )

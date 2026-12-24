@@ -996,6 +996,7 @@ body:has([data-slot="dialog-content"][data-open])
   color: var(--foreground);
 }
 .journl-workspace-tile {
+  position: relative;
   display: grid;
   width: var(--tile);
   height: var(--tile);
@@ -1011,7 +1012,8 @@ body:has([data-slot="dialog-content"][data-open])
 .journl-workspace-tile > svg[data-emoji] {
   filter: grayscale(1);
 }
-.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile {
+.journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile,
+.journl-workspace-tile:has(> .journl-workspace-ring) {
   color: var(--foreground);
 }
 .journl-workspace-tab:is(:hover, [aria-current]) .journl-workspace-tile > svg {
@@ -1020,6 +1022,41 @@ body:has([data-slot="dialog-content"][data-open])
 }
 .journl-workspace-tab[aria-current] .journl-workspace-tile {
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+/* Fills while a dragged page is held over the icon. Then the workspace shows. */
+.journl-workspace-tile > .journl-workspace-ring {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  overflow: visible;
+  fill: none;
+  opacity: 1;
+  pointer-events: none;
+  stroke: var(--ring);
+  stroke-width: 2;
+}
+.journl-workspace-ring > rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 9px;
+  animation: journl-workspace-ring 550ms linear both;
+  stroke-dasharray: 100;
+}
+@keyframes journl-workspace-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journl-workspace-ring > rect {
+    animation: none;
+  }
 }
 .journl-workspace-lifted {
   display: grid;

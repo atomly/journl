@@ -4,6 +4,7 @@ import { act, type MouseEventHandler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppSidebarPages } from "~/app/(app)/@appSidebar/_components/app-sidebar-pages";
+import { TreeDragProvider } from "~/components/tree-drag";
 import { SidebarProvider } from "~/components/ui/sidebar";
 
 const fixture = vi.hoisted(() => ({ mobile: false, move: vi.fn() }));
@@ -193,7 +194,13 @@ async function render(mobile = false) {
   await act(async () =>
     root.render(
       <SidebarProvider>
-        <AppSidebarPages />
+        <TreeDragProvider
+          onDrop={({ item }, { destination }) =>
+            fixture.move({ destination, node_id: item.nodeId })
+          }
+        >
+          <AppSidebarPages />
+        </TreeDragProvider>
       </SidebarProvider>,
     ),
   );

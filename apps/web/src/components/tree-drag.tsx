@@ -15,19 +15,27 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { ignoreClickAfterDrag, type Point, pointOf } from "~/lib/pointer";
-import { locateDrop, scrollNearEdge, type Tree } from "~/lib/tree-area";
+import {
+  locateDrop,
+  locateTop,
+  scrollNearEdge,
+  type Tree,
+} from "~/lib/tree-area";
 import type { TreeDrop } from "~/lib/tree-drop";
 import { getDragId, isTreeDragData, type TreeDragData } from "~/lib/tree-model";
 import { TreeMouseSensor, TreeTouchSensor } from "~/lib/tree-sensors";
 import { TreeDragLabel } from "./tree-drag-marks";
 
 const OPEN_FOLDER_AFTER_MS = 650;
+export const SHOW_WORKSPACE_AFTER_MS = 550;
+
 const DragContext = createContext<{
   disabled: boolean;
   draggedId: string | undefined;
@@ -39,6 +47,22 @@ const DragContext = createContext<{
 const DropContext = createContext<(TreeDrop & { root: HTMLElement }) | null>(
   null,
 );
+const HeldWorkspace = createContext<{
+  /** Something from a page tree is being dragged. */
+  dragging: boolean;
+  /** The workspace that shows soon, because its icon has something over it. */
+  next: string | undefined;
+}>({ dragging: false, next: undefined });
+
+/** For the workspace icons, each marked with `data-drop-workspace`. */
+export const useHeldWorkspace = () => useContext(HeldWorkspace);
+
+function workspaceAt({ x, y }: Point) {
+  return document
+    .elementsFromPoint(x, y)
+    .map((element) => element.closest<HTMLElement>("[data-drop-workspace]"))
+    .find((element) => element)?.dataset.dropWorkspace;
+}
 
 function useTreeDrag() {
   const context = useContext(DragContext);
@@ -56,16 +80,33 @@ function useTreeDrag() {
 export function TreeDragProvider({
   children,
   disabled = false,
+  onCancel,
   onDrop,
+  onShowWorkspace,
+  shownWorkspace,
 }: {
   children: ReactNode;
   /** An earlier move is still being saved. */
   disabled?: boolean;
-  onDrop: (item: TreeDragData, drop: TreeDrop) => void;
+  /** The drag ended without a drop. */
+  onCancel?: () => void;
+  /** With a workspace when the drop was on its icon, before it was shown. */
+  onDrop: (
+    item: TreeDragData,
+    drop: Pick<TreeDrop, "destination">,
+    workspaceId?: string,
+  ) => void;
+  /** Something was held over the icon of a workspace that isn't shown. */
+  onShowWorkspace?: (id: string) => void;
+  shownWorkspace?: string;
 }) {
+  const receives = !!onShowWorkspace;
   const [dragged, setDragged] = useState<TreeDragData>();
   const [drop, setDrop] = useState<ReturnType<typeof locateDrop>>();
   const [heldOpen, setHeldOpen] = useState<ReadonlySet<string>>(new Set());
+  const [overWorkspace, setOverWorkspace] = useState<string>();
+  /** It was shown during this drag, so its icon also stands for its top. */
+  const visited = useRef<string>(undefined);
   const trees = useRef<Tree[]>([]);
   const pointer = useRef<Point>(undefined);
   const ghost = useRef<HTMLDivElement>(null);
@@ -82,6 +123,14 @@ export function TreeDragProvider({
       trees.current = trees.current.filter((other) => other !== tree);
     };
   }, []);
+  /** Between the trees and the icons, only one can be under the pointer. */
+  const find = useCallback(
+    (tree: Tree, at: Point, item: TreeDragData, over: string | undefined) => {
+      if (!over) return locateDrop(tree, at, item);
+      return over === visited.current ? locateTop(tree, item) : undefined;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!dragged) return;
@@ -97,8 +146,10 @@ export function TreeDragProvider({
       const tree = trees.current.at(-1);
       const at = pointer.current;
       if (at) {
-        if (tree) scrollNearEdge(tree, at);
-        const next = tree && locateDrop(tree, at, dragged);
+        const over = receives ? workspaceAt(at) : undefined;
+        setOverWorkspace(over);
+        if (tree && !over) scrollNearEdge(tree, at);
+        const next = tree && find(tree, at, dragged, over);
         setDrop((previous) =>
           previous?.root === next?.root &&
           previous?.line.top === next?.line.top &&
@@ -120,7 +171,20 @@ export function TreeDragProvider({
       window.removeEventListener("touchmove", follow, options);
       delete document.documentElement.dataset.treeDragging;
     };
-  }, [dragged]);
+  }, [dragged, find, receives]);
+
+  const next = overWorkspace !== shownWorkspace ? overWorkspace : undefined;
+  const show = useRef(onShowWorkspace);
+  show.current = onShowWorkspace;
+  useEffect(() => {
+    if (!next) return;
+    const timer = setTimeout(() => {
+      navigator.vibrate?.(12);
+      visited.current = next;
+      show.current?.(next);
+    }, SHOW_WORKSPACE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [next]);
 
   const closedFolder =
     drop?.into && !drop.into.open ? drop.into.nodeId : undefined;
@@ -139,22 +203,31 @@ export function TreeDragProvider({
     pointer.current = pointOf(activatorEvent);
     navigator.vibrate?.(50);
     ignoreClickAfterDrag();
+    visited.current = undefined;
     setDragged(item);
   };
   const finish = () => {
     setDragged(undefined);
     setDrop(undefined);
     setHeldOpen(new Set());
+    setOverWorkspace(undefined);
   };
   const end = () => {
     const tree = trees.current.at(-1);
+    const at = pointer.current;
     // Look once more. The pointer can move after the last frame.
+    const over = receives && at ? workspaceAt(at) : undefined;
     const target =
-      dragged && tree && pointer.current
-        ? locateDrop(tree, pointer.current, dragged)
-        : undefined;
+      dragged && tree && at ? find(tree, at, dragged, over) : undefined;
     finish();
-    if (!dragged || !target) return;
+    if (dragged && over && over !== shownWorkspace) {
+      onDrop(dragged, { destination: { parent_node_id: null } }, over);
+      return;
+    }
+    if (!dragged || !target) {
+      onCancel?.();
+      return;
+    }
     // A folder that was closed stays closed, even when it now holds the page
     // on screen, whose folders would open by themselves.
     for (const id of heldOpen) tree?.setFolderOpen(id, false);
@@ -172,12 +245,17 @@ export function TreeDragProvider({
     }),
     [disabled, dragged, heldOpen, register],
   );
+  const held = useMemo(() => ({ dragging: !!dragged, next }), [dragged, next]);
   return (
     <DndContext
+      id={useId()}
       autoScroll={false}
       sensors={sensors}
       onDragStart={start}
-      onDragCancel={finish}
+      onDragCancel={() => {
+        finish();
+        onCancel?.();
+      }}
       onDragEnd={end}
       accessibility={{
         announcements: {
@@ -191,6 +269,8 @@ export function TreeDragProvider({
           onDragStart: ({ active }) =>
             `Picked up ${active.data.current?.label || "item"}.`,
         },
+        // Outside of the layout, where it can't take up space between panels.
+        container: typeof document === "undefined" ? undefined : document.body,
         screenReaderInstructions: {
           draggable:
             "Use the item's actions menu to move up, move down, or choose a folder. On touch screens, hold an item to drag.",
@@ -198,7 +278,9 @@ export function TreeDragProvider({
       }}
     >
       <DragContext value={context}>
-        <DropContext value={drop ?? null}>{children}</DropContext>
+        <HeldWorkspace value={held}>
+          <DropContext value={drop ?? null}>{children}</DropContext>
+        </HeldWorkspace>
       </DragContext>
       {dragged &&
         createPortal(

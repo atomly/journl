@@ -51,6 +51,7 @@ function Tab({
   item,
   index,
   active,
+  opening,
   onIntent,
   onSelect,
   onStep,
@@ -58,6 +59,7 @@ function Tab({
   item: WorkspaceTab;
   index: number;
   active: boolean;
+  opening: boolean;
   onIntent: () => void;
   onSelect: () => void;
   onStep: (delta: 1 | -1) => void;
@@ -78,6 +80,7 @@ function Tab({
             href={item.href}
             prefetch={linkPrefetch(item.href)}
             draggable={false}
+            data-drop-workspace={item.id}
             aria-label={item.name}
             aria-current={active ? "true" : undefined}
             aria-keyshortcuts={shortcut?.aria}
@@ -110,6 +113,11 @@ function Tab({
           >
             <span className="journl-workspace-tile">
               <WorkspaceIcon icon={item.icon} />
+              {opening && (
+                <svg aria-hidden className="journl-workspace-ring">
+                  <rect pathLength="100" />
+                </svg>
+              )}
             </span>
           </Link>
         }
@@ -188,9 +196,15 @@ export function WorkspaceTabs({
   onSelect,
   onReorder,
   onCreate,
+  receiving = false,
+  openingId,
 }: {
   items: WorkspaceTab[];
   currentId: string | undefined;
+  /** A page is being dragged, which can be held over a workspace. */
+  receiving?: boolean;
+  /** The workspace it is held over, until that one shows. */
+  openingId?: string;
   /** The pointer or focus is on a workspace, so a switch may follow. */
   onIntent?: (id: string) => void;
   onSelect: (id: string) => void;
@@ -273,7 +287,10 @@ export function WorkspaceTabs({
   const followEdge = () => {
     const element = strip.current;
     const x = pointerX.current;
-    if (!element || x === undefined) return;
+    if (!element || x === undefined) {
+      leaveEdge();
+      return;
+    }
     const box = element.getBoundingClientRect();
     const side = x < box.left + EDGE_PX ? -1 : x > box.right - EDGE_PX ? 1 : 0;
     if (side === (edge.current?.side ?? 0)) return;
@@ -287,6 +304,39 @@ export function WorkspaceTabs({
     };
     edge.current = { side, timer: setTimeout(flip, EDGE_DELAY_MS) };
   };
+
+  const follow = useRef(followEdge);
+  follow.current = followEdge;
+  useEffect(() => {
+    if (!receiving || groups < 2) return;
+    const onMove = (event: Event) => {
+      const at =
+        "touches" in event && event instanceof TouchEvent
+          ? event.touches[0]
+          : event instanceof MouseEvent
+            ? event
+            : undefined;
+      const box = strip.current?.getBoundingClientRect();
+      const over =
+        at &&
+        box &&
+        at.clientY > box.top &&
+        at.clientY < box.bottom &&
+        at.clientX > box.left - EDGE_PX &&
+        at.clientX < box.right + EDGE_PX;
+      pointerX.current = over ? at.clientX : undefined;
+      follow.current();
+    };
+    const options = { capture: true, passive: true };
+    window.addEventListener("mousemove", onMove, options);
+    window.addEventListener("touchmove", onMove, options);
+    return () => {
+      window.removeEventListener("mousemove", onMove, options);
+      window.removeEventListener("touchmove", onMove, options);
+      pointerX.current = undefined;
+      follow.current();
+    };
+  }, [receiving, groups]);
 
   const collisionDetection: CollisionDetection = (args) => {
     pointerX.current = args.pointerCoordinates?.x;
@@ -343,7 +393,7 @@ export function WorkspaceTabs({
             <div
               ref={strip}
               className="journl-workspace-strip"
-              data-dragging={dragged ? "" : undefined}
+              data-dragging={dragged || receiving ? "" : undefined}
               onScroll={measureGroup}
               style={{ "--visible": visible }}
             >
@@ -362,6 +412,7 @@ export function WorkspaceTabs({
                     item={item}
                     index={index}
                     active={item.id === currentId}
+                    opening={item.id === openingId}
                     onIntent={() => onIntent?.(item.id)}
                     onSelect={() => {
                       if (

@@ -1,7 +1,10 @@
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import { mockChatHistory } from "~/testing/browser/mocks/search-and-chat";
 import { workspaceMessages } from "~/testing/browser/workspace-v2-data";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.workspaceOwner}`;
 
 test.use({ workspaceReview: true });
 test.skip(({ isMobile }) => isMobile, "Desktop assistant layout");
@@ -29,7 +32,7 @@ test("quota keeps the composer inside the panel and hides retry", async ({
       status: 429,
     }),
   );
-  await page.goto(`/pages/${fixtureId(1610)}`);
+  await page.goto(`${home}/pages/${fixtureId(1610)}`);
   const panel = page
     .getByRole("region", { exact: true, name: "Chat" })
     .filter({ visible: true });

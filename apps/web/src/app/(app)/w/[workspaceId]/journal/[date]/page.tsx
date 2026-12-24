@@ -7,9 +7,7 @@ import { HydrateClient, prefetchInfinite, workspaceTRPC } from "~/trpc/server";
 /** Loads the journal around a day. The layout shows it. */
 export default withAuth(async function JournalDayPage({
   params,
-}: {
-  params: Promise<{ date: string; workspaceId: string }>;
-}) {
+}: PageProps<"/w/[workspaceId]/journal/[date]">) {
   const { date, workspaceId } = await params;
   if (!z.iso.date().safeParse(date).success) notFound();
   const trpc = workspaceTRPC(workspaceId);

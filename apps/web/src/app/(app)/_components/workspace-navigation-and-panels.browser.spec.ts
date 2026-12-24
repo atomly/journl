@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
   journalEditor,
@@ -6,12 +7,15 @@ import {
 } from "~/testing/browser/fixtures";
 import { pageEditor, pageText, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("keyboard resizing stays within bounds for each sidebar", async ({
   page,
 }, info) => {
   test.skip(info.project.name === "mobile-webkit", "Desktop resize separators");
   await page.setViewportSize({ height: 1000, width: 1440 });
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await expect(page.locator("header[data-hidden]")).toContainText("Explore");
   await expect(
     page
@@ -40,7 +44,7 @@ test("keyboard resizing stays within bounds for each sidebar", async ({
 test("mobile navigation sheet restores focus", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Mobile sheet");
   await page.setViewportSize({ height: 844, width: 390 });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const trigger = page
     .getByRole("button", { exact: true, name: "Toggle Sidebar" })
     .first();
@@ -57,7 +61,7 @@ test("assistant controls update live width, restore focus and retain independent
 }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "Desktop panel controls");
   await page.setViewportSize({ height: 1000, width: 1440 });
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   const assistant = page.getByRole("separator", { name: "Resize assistant" });
   await page
     .getByRole("button", { exact: true, name: "Expand assistant" })
@@ -93,7 +97,7 @@ test("Journal date controls open the calendar and navigate to today", async ({
   isMobile,
 }) => {
   if (!isMobile) await page.setViewportSize({ height: 1080, width: 1920 });
-  await page.goto("/journal/2000-01-01");
+  await page.goto(`${home}/journal/2000-01-01`);
   await expect(pageEditor(page).first()).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Search notes" }),
@@ -138,7 +142,7 @@ test("Journal date controls open the calendar and navigate to today", async ({
     "· Today",
   );
 
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   const exploreHeader = page.locator("header[data-hidden]");
   await expect(
     exploreHeader.getByText("Explore", { exact: true }),
@@ -156,7 +160,7 @@ test("dirty page session and assistant draft survive panel changes", async ({
     "Desktop panel composition",
   );
   await page.setViewportSize({ height: 1000, width: 1440 });
-  await page.goto("/pages/00000000-0000-4000-8000-000000000025");
+  await page.goto(`${home}/pages/00000000-0000-4000-8000-000000000025`);
   await page.route(requests.saves, (route) => route.abort());
   const editor = pageText(page);
   await editor.fill("Unsaved shell session remains mounted");
@@ -189,7 +193,7 @@ test("mobile assistant dismissal restores focus and retains draft and editor scr
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Mobile assistant sheet");
-  await page.goto("/journal/2000-01-01");
+  await page.goto(`${home}/journal/2000-01-01`);
   const editor = journalEditor(page, "2000-01-01");
   await expect(editor).toBeEditable();
   const retainedEditor = await editor.elementHandle();
@@ -249,7 +253,7 @@ test("live pointer resize overlays before the center minimum and cancellation re
       ),
     },
   ]);
-  await page.goto("/pages/00000000-0000-4000-8000-000000000025");
+  await page.goto(`${home}/pages/00000000-0000-4000-8000-000000000025`);
   const navigation = page.getByRole("separator", { name: "Resize navigation" });
   await expect(navigation).toHaveAttribute("aria-valuenow", "216");
   const handle = await navigation.boundingBox();

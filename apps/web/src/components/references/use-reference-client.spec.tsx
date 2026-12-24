@@ -8,7 +8,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { useReferenceClient } from "./use-reference-client";
 
 const load = vi.fn();
-vi.mock("~/workspaces/navigation", () => ({ useWorkspaceRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({
     references: {

@@ -12,7 +12,7 @@ import { TreeDragProvider } from "~/components/tree-drag";
 import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import type { TreeDragData } from "~/lib/tree-model";
 import type { TreeDestination } from "~/trpc/cache/tree-cache";
-import { useWorkspaceId } from "./navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useMoveToWorkspace } from "./use-move-to-workspace";
 import { useWorkspaces } from "./use-workspaces";
 import { SHOW_WORKSPACE_AFTER_MS } from "./workspace-tabs";

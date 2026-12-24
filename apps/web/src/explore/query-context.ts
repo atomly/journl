@@ -127,7 +127,9 @@ export async function loadNotes(
   return rows
     .filter((r) => r.pageId || r.date)
     .map((r) => ({
-      href: r.pageId ? `/pages/${r.pageId}` : `/journal/${r.date}`,
+      href: r.pageId
+        ? `/w/${workspaceId}/pages/${r.pageId}`
+        : `/w/${workspaceId}/journal/${r.date}`,
       id: r.id,
       kind: r.pageId ? ("page" as const) : ("journal" as const),
       title: r.pageTitle ?? r.date!,

@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -5,10 +6,13 @@ import {
 } from "~/testing/browser/fixtures";
 import { lines, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
   // Open the shared sidebar without mounting the Journal feed.
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await createPageFromSidebar(page);
 });
 

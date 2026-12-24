@@ -7,7 +7,7 @@ import {
   Page,
 } from "@acme/db/schema";
 import type { TRPCContext } from "~/trpc/trpc";
-import { memberships } from "~/workspaces/server";
+import { listWorkspaces } from "~/workspaces/server";
 import { canEditDocument } from "./access";
 import type { DocumentEvent } from "./events";
 import { documentEventChannel } from "./publish-event";
@@ -29,7 +29,7 @@ export async function publishNewName(
   tx: TRPCContext["db"],
   { documentId, userId }: { documentId: string; userId: string },
 ) {
-  const spaces = memberships(tx, userId).as("spaces");
+  const spaces = listWorkspaces(tx, userId).as("spaces");
   const mentioning = tx
     .selectDistinct({ id: DocumentReference.source_document_id })
     .from(DocumentReference)

@@ -204,7 +204,11 @@ export const referenceEmbedProcedures = {
       if (uniqueUrls.length > 50) throw new TRPCError({ code: "BAD_REQUEST" });
       const items = await Promise.all(
         uniqueUrls.map(async (url) => {
-          const route = classifyInternalUrl(url, [], env.PUBLIC_WEB_URL);
+          const route = classifyInternalUrl(
+            url,
+            env.AUTH_TRUSTED_ORIGINS.split(","),
+            env.PUBLIC_WEB_URL,
+          );
           let target: ReferenceTarget | null = null;
           if (route?.kind === "page") {
             const [page] = await ctx.db
@@ -237,10 +241,7 @@ export const referenceEmbedProcedures = {
                     JournalEntry.workspace_id,
                     spaces.map((space) => space.id),
                   ),
-                  eq(
-                    JournalEntry.workspace_id,
-                    route.workspaceId ?? ctx.session.user.id,
-                  ),
+                  eq(JournalEntry.workspace_id, route.workspaceId),
                 ),
               )
               .limit(1);

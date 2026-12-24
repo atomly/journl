@@ -1,5 +1,6 @@
 import { UsageLimitError } from "@acme/db/usage";
 import { beforeEach, expect, test, vi } from "vitest";
+import { testWorkspace } from "~/testing/workspace";
 
 const mocks = vi.hoisted(() => ({
   document: vi.fn(),
@@ -10,10 +11,7 @@ const mocks = vi.hoisted(() => ({
   stream: vi.fn(),
 }));
 vi.mock("~/workspaces/server", () => ({
-  listWorkspaces: async () => [
-    { id: "w", name: "Work" },
-    { id: "p", name: "Personal" },
-  ],
+  listWorkspaces: async () => [testWorkspace, otherWorkspace],
 }));
 vi.mock("~/auth/server", () => ({ getSession: mocks.session }));
 vi.mock("@acme/db/client", () => ({
@@ -41,12 +39,13 @@ import { documentProtocol } from "~/documents/protocol";
 import { POST } from "./route";
 
 const owner = { id: "owner", name: "Owner" };
+const otherWorkspace = { id: crypto.randomUUID(), name: "Work" };
 const input = {
   blocks: [{ content: "Unsaved draft", id: "a", type: "paragraph" }],
   instruction: "Improve the phrasing",
   scope: "document",
   targetEditor: "page:00000000-0000-4000-8000-000000000001",
-  workspace: { activeId: "w", readFrom: "all" },
+  workspace: { activeId: testWorkspace.id, readFrom: "all" },
 };
 const request = (body: unknown = input, signal?: AbortSignal) =>
   new Request("http://localhost/api/ai/document-writer", {
@@ -97,7 +96,7 @@ test("binds page edit access and usage to the authenticated user and forwards ca
   expect(mocks.page.mock.calls[0]?.[0].where).toEqual({
     id: input.targetEditor.slice(5),
     user_id: owner.id,
-    workspace_id: "w",
+    workspace_id: testWorkspace.id,
   });
   expect(mocks.quota).toHaveBeenCalledWith(expect.anything(), owner.id);
   expect(mocks.stream).toHaveBeenCalledWith(
@@ -173,7 +172,7 @@ test("writes to the saved document through a server draft", async () => {
 
   expect(mocks.document.mock.calls[0]?.[0].where).toEqual({
     id: body.saveTo.documentId,
-    workspace_id: "w",
+    workspace_id: testWorkspace.id,
   });
   mocks.document.mockResolvedValueOnce(undefined);
   expect((await POST(request(body))).status).toBe(404);
@@ -187,9 +186,9 @@ test("writes to the saved document through a server draft", async () => {
 });
 
 test.each([
-  { activeId: "w", readFrom: ["p"] },
-  { activeId: "foreign", readFrom: "all" },
-  { activeId: "w", readFrom: [] },
+  { activeId: testWorkspace.id, readFrom: [otherWorkspace.id] },
+  { activeId: crypto.randomUUID(), readFrom: "all" },
+  { activeId: testWorkspace.id, readFrom: [] },
 ])(
   "rejects unselected or foreign write targets before generation",
   async (workspace) => {

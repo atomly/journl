@@ -28,17 +28,15 @@ import {
   SelectValue,
 } from "@acme/ui/select";
 import { Skeleton } from "@acme/ui/skeleton";
-
 import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
-
 import { Layers, XIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspaceRouter, workspacePath } from "~/workspaces/navigation";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { HeaderSearchTrigger } from "./header-search-trigger";
@@ -75,7 +73,7 @@ export function HeaderSearchButton({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [keyboardNavigation, setKeyboardNavigation] = useState(false);
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   const { list, active } = useWorkspaces();
   const [selected, setSelected] = useState("");
   // Each search starts in the workspace on screen.
@@ -264,12 +262,10 @@ export function HeaderSearchButton({
                   const home =
                     workspaceId === "all" &&
                     list.find((item) => item.id === note.workspaceId);
-                  const href = workspacePath(
+                  const href =
                     note.type === "journal"
-                      ? `/journal/${note.date}`
-                      : `/pages/${note.id}`,
-                    note.workspaceId,
-                  );
+                      ? `/w/${note.workspaceId}/journal/${note.date}`
+                      : `/w/${note.workspaceId}/pages/${note.id}`;
                   return (
                     <Link key={note.id} href={href}>
                       <CommandItem

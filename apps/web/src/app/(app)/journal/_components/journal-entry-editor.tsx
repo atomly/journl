@@ -6,6 +6,7 @@ import type { KnownReferences } from "@acme/references";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
+import Link from "next/link";
 import {
   type ComponentProps,
   createContext,
@@ -27,7 +28,7 @@ import { formatDate } from "~/lib/format-date";
 import { journalTitle } from "~/lib/journal-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { weekday } from "./journal-dates";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntryMove } from "./journal-entry-move";
@@ -151,6 +152,7 @@ export function JournalEntryHeader({
   className,
   ...rest
 }: Omit<ComponentProps<"div">, "children">) {
+  const workspaceId = useWorkspaceId();
   const { openDay } = useJournal();
   const { date, formattedDate, today, documentId, flush } = useJournalEntry();
 
@@ -164,7 +166,7 @@ export function JournalEntryHeader({
         </p>
         <h2 className="journl-editor-title">
           <Link
-            href={date === today ? "/journal" : `/journal/${date}`}
+            href={`/w/${workspaceId}/journal${date === today ? "" : `/${date}`}`}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey) return;
               event.preventDefault();
@@ -261,10 +263,11 @@ function OpenJournalEntry({
   onDraft,
   snapshot,
 }: JournalEntryEditorProps & { snapshot: DocumentSnapshot }) {
+  const workspaceId = useWorkspaceId();
   const entry = useJournalEntry();
   const { date, documentId, lookUp, markWritten, references, today } = entry;
   const { document, editable, flush, missing, writer } = useDocument(snapshot, {
-    href: `/journal/${date}`,
+    href: `/w/${workspaceId}/journal/${date}`,
     onEvent(event) {
       // Only pages have titles. The entry became one, so the day has another
       // document now. What was typed here stays with the page.

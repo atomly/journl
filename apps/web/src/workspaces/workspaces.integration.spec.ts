@@ -1,6 +1,7 @@
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
@@ -15,6 +16,7 @@ import { orderedChildren } from "~/trpc/procedures/tree-helpers";
 import { workspaceRouter } from "~/trpc/procedures/workspace";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 import { moveSubtree } from "./move";
+import { openWorkspaces } from "./server";
 
 vi.mock("@acme/db/client", () => ({ db: {} }));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -35,14 +37,17 @@ const router = createTRPCRouter({
   tree: treeRouter,
   workspace: workspaceRouter,
 });
+/** The workspace that each account starts with. */
+const homes = { pat: crypto.randomUUID(), sam: crypto.randomUUID() };
 function caller(workspaceId: string, account = "sam") {
   return router.createCaller({
     db,
-    headers: new Headers({ "x-workspace-id": workspaceId }),
+    headers: new Headers(),
     session: { user: { id: account } },
+    workspaceId,
   } as TRPCContext);
 }
-const personal = caller("sam");
+const personal = caller(homes.sam);
 const destination = { parent_node_id: null };
 async function createWork() {
   return personal.workspace.create({ icon: "BriefcaseBusiness", name: "Work" });
@@ -56,27 +61,28 @@ beforeEach(async () => {
       name: id,
     })),
   );
+  for (const [owner_id, id] of Object.entries(homes))
+    await createWorkspace(db, {
+      icon: "House",
+      id,
+      name: "Personal",
+      owner_id,
+    });
 });
-test("initialization converges, order belongs to the account and the last workspace cannot be deleted", async () => {
-  const lists = await Promise.all([
-    personal.workspace.list(),
-    personal.workspace.list(),
-  ]);
-  expect(lists[0]).toEqual(lists[1]);
-  expect(lists[0]).toMatchObject([{ id: "sam", name: "Personal" }]);
+test("order belongs to the account and the last workspace cannot be deleted", async () => {
   const work = await createWork();
-  await personal.workspace.reorder({ ids: [work.id, "sam"] });
+  await personal.workspace.reorder({ ids: [work.id, homes.sam] });
   expect((await personal.workspace.list()).map((item) => item.id)).toEqual([
     work.id,
-    "sam",
+    homes.sam,
   ]);
   await expect(
     personal.workspace.reorder({ ids: [work.id, work.id] }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
   await expect(
-    personal.workspace.remove({ id: "sam", name: "Wrong" }),
+    personal.workspace.remove({ id: homes.sam, name: "Wrong" }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
-  await personal.workspace.remove({ id: "sam", name: "Personal" });
+  await personal.workspace.remove({ id: homes.sam, name: "Personal" });
   await expect(
     personal.workspace.remove({ id: work.id, name: "Work" }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
@@ -157,8 +163,11 @@ test("move a folder tree, preserving document IDs, child order and links while d
     href: `https://journl.example/w/${work.id}/pages/${first.page.id}`,
   });
   expect(
-    (await caller("pat", "pat").references.getPreviews({ targets: [target] }))
-      .items[0]?.preview.status,
+    (
+      await caller(homes.pat, "pat").references.getPreviews({
+        targets: [target],
+      })
+    ).items[0]?.preview.status,
   ).toBe("unavailable");
   await other.workspace.remove({ id: work.id, name: "Work" });
   expect(
@@ -216,7 +225,7 @@ test("move to an exact place in another workspace, and back again", async () => 
       position: "after",
     },
     nodeId: folder.node_id,
-    workspaceId: "sam",
+    workspaceId: homes.sam,
   });
   expect(await names(personal)).toEqual(["First", "Project", "Last"]);
   expect(await names(other, plans.node_id)).toEqual(["Spring", "Summer"]);
@@ -241,10 +250,24 @@ test("move to an exact place in another workspace, and back again", async () => 
   expect(await names(personal, folder.node_id)).toEqual(["Brief"]);
 });
 
+test("an account without a workspace gets one, also when two tabs open at once", async () => {
+  await db.delete(schema.Workspace);
+  const [first, second] = await Promise.all([
+    openWorkspaces(db, "sam"),
+    openWorkspaces(db, "sam"),
+  ]);
+  expect(first).toMatchObject([{ icon: "House", name: "Personal" }]);
+  expect(second).toEqual(first);
+  expect(await openWorkspaces(db, "sam")).toEqual(first);
+  await expect(openWorkspaces(db, "nobody")).rejects.toMatchObject({
+    code: "UNAUTHORIZED",
+  });
+});
+
 test("concurrent deletes leave one accessible workspace", async () => {
   const work = await createWork();
   const results = await Promise.allSettled([
-    personal.workspace.remove({ id: "sam", name: "Personal" }),
+    personal.workspace.remove({ id: homes.sam, name: "Personal" }),
     personal.workspace.remove({ id: work.id, name: "Work" }),
   ]);
   expect(
@@ -264,11 +287,11 @@ test("a failed move rolls back both lists and the document's home", async () => 
     db,
     limit: 5,
     parentNodeId: null,
-    workspaceId: "sam",
+    workspaceId: homes.sam,
   });
   await expect(
     db.transaction(async (tx) => {
-      await moveSubtree(tx, "sam", work.id, first.node_id);
+      await moveSubtree(tx, homes.sam, work.id, first.node_id);
       throw new Error("interrupted");
     }),
   ).rejects.toThrow("interrupted");
@@ -278,7 +301,7 @@ test("a failed move rolls back both lists and the document's home", async () => 
         db,
         limit: 5,
         parentNodeId: null,
-        workspaceId: "sam",
+        workspaceId: homes.sam,
       })
     ).edges,
   ).toEqual(before.edges);
@@ -296,7 +319,7 @@ test("a failed move rolls back both lists and the document's home", async () => 
     document_id: first.page.document_id,
   });
   await expect(
-    caller("sam", "pat").workspace.move({
+    caller(homes.sam, "pat").workspace.move({
       nodeId: second.node_id,
       workspaceId: work.id,
     }),
@@ -429,10 +452,10 @@ test("moving a journal entry never replaces or merges writing", async () => {
     message: "That workspace already has an entry for this day.",
   });
   await expect(
-    personal.journal.move({ ...move, workspaceId: "pat" }),
+    personal.journal.move({ ...move, workspaceId: homes.pat }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
-    caller("pat", "pat").document.read({
+    caller(homes.pat, "pat").document.read({
       account: "pat",
       documentId: mine.documentId,
       protocol: documentProtocol,
@@ -459,13 +482,13 @@ test("a link search covers one workspace or all of them, and never another accou
     title: "Balcony garden",
   });
   await other.tree.createPage({ destination, title: "Balcony launch" });
-  await caller("pat", "pat").tree.createPage({
+  await caller(homes.pat, "pat").tree.createPage({
     destination,
     title: "Balcony secrets",
   });
   const search = { query: "balcony" };
   expect((await personal.references.searchTargets(search)).items).toMatchObject(
-    [{ folder: "Home", title: "Balcony garden", workspaceId: "sam" }],
+    [{ folder: "Home", title: "Balcony garden", workspaceId: homes.sam }],
   );
   const { items } = await personal.references.searchTargets({
     ...search,
@@ -481,7 +504,7 @@ test("a link search covers one workspace or all of them, and never another accou
     }),
   );
   await expect(
-    caller("pat", "pat").references.searchTargets({
+    caller(homes.pat, "pat").references.searchTargets({
       ...search,
       workspaceId: work.id,
     }),
@@ -509,13 +532,13 @@ test("a link search finds a journal entry however its date is written", async ()
   for (const date of ["2026-12-18", "2026-11-02"]) {
     const [document] = await db
       .insert(schema.Document)
-      .values({ user_id: "sam", workspace_id: "sam" })
+      .values({ user_id: "sam", workspace_id: homes.sam })
       .returning();
     await db.insert(schema.JournalEntry).values({
       date,
       document_id: document?.id ?? "",
       user_id: "sam",
-      workspace_id: "sam",
+      workspace_id: homes.sam,
     });
   }
   const find = async (query: string, today = "2026-12-19") =>

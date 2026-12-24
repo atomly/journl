@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -7,10 +8,13 @@ import {
 } from "~/testing/browser/fixtures";
 import { blockHandle, expectOutline, lines } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 async function newEditor(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   return page.getByRole("textbox", { exact: true, name: "Document editor" });
 }

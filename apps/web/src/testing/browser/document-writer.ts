@@ -17,6 +17,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { documentProtocol } from "~/documents/protocol";
+import { browserFixture } from "./data";
 import { documentApi } from "./fixtures";
 import { pageEditor } from "./writing";
 
@@ -197,17 +198,21 @@ export const words = (text: string, styles: { bold?: boolean } = {}) => ({
 
 /** Add a page to the workspace that the reader starts in. */
 export async function createNote(page: Page, title = "") {
-  const session = await page.request.get("/api/auth/get-session");
-  const owner = String((await session.json()).user.id);
+  const seeded: string[] = Object.values(browserFixture.workspaces);
+  const workspaces: { id: string }[] = await answerOf(
+    await page.request.get("/api/trpc/workspace.list"),
+  );
+  const workspace = workspaces.find(({ id }) => seeded.includes(id));
+  if (!workspace) throw new Error("The reader has no workspace to start in");
   const { page: created } = await answerOf(
     await page.request.post("/api/trpc/tree.createPage", {
       data: { json: { destination: { parent_node_id: null }, title } },
-      headers: { "x-workspace-id": owner },
+      headers: { "x-workspace-id": workspace.id },
     }),
   );
   return {
     documentId: String(created.document_id),
-    url: `/w/${owner}/pages/${created.id}`,
+    url: `/w/${workspace.id}/pages/${created.id}`,
   };
 }
 

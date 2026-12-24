@@ -12,7 +12,7 @@ const requestSchema = z.object({
   model: zChatModel.optional(),
   threadId: z.string().min(1).max(200).optional(),
   trigger: z.enum(["submit-message", "regenerate-message"]).optional(),
-  workspace: zWorkspaceSelection.optional(),
+  workspace: zWorkspaceSelection,
 });
 
 export class InvalidChatRequest extends Error {

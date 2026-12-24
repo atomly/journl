@@ -1,4 +1,4 @@
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockHandle,
@@ -6,6 +6,9 @@ import {
   pageEditor,
   pageText,
 } from "~/testing/browser/writing";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
@@ -25,7 +28,7 @@ test("page titles match Heading 1 at every editor breakpoint", async ({
   page,
 }) => {
   const widths = [320, 390, 700, 701, 767, 768, 1023, 1024, 1100, 1101, 1440];
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   // At some widths the assistant opens over the note. Roles can't find it then.
   const heading = page.locator("h1").filter({ hasText: /^Heading 1$/ });
   await expect(heading).toBeVisible();
@@ -64,7 +67,7 @@ for (const theme of ["light", "dark"]) {
       (value) => localStorage.setItem("theme", value),
       theme,
     );
-    await page.goto(`/pages/${fixtureId(980)}`);
+    await page.goto(`${home}/pages/${fixtureId(980)}`);
     const editor = pageEditor(page);
     await expect(editor).toContainText("Heading 6");
     await page.evaluate(() => document.fonts.ready);
@@ -169,7 +172,7 @@ for (const theme of ["light", "dark"]) {
 test("editor styles do not adopt the host application's toolbar layout", async ({
   page,
 }) => {
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   await expect(
     page.getByRole("textbox", { exact: true, name: "Document editor" }),
   ).toBeVisible();
@@ -218,7 +221,7 @@ test.describe("desktop editor gutter", () => {
   test("aligns the Page title and contains both controls inside the workspace", async ({
     page,
   }) => {
-    await page.goto(`/pages/${fixtureId(980)}`);
+    await page.goto(`${home}/pages/${fixtureId(980)}`);
     const editor = page.getByRole("textbox", { name: "Document editor" });
     const block = lines(editor).first();
     const title = page.getByPlaceholder("New page");

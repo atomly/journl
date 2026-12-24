@@ -32,7 +32,6 @@ import {
 } from "react";
 import { dropSpot } from "~/components/tree-drag";
 import { pointOf } from "~/lib/pointer";
-import { linkPrefetch } from "./paths";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
 
@@ -41,6 +40,8 @@ export type WorkspaceTab = {
   name: string;
   icon: string;
   href: string;
+  /** See `prefetch` of `next/link`. */
+  prefetch?: boolean;
 };
 
 /** A page held over an icon this long shows its workspace. */
@@ -89,7 +90,7 @@ function Tab({
             }}
             {...drag.listeners}
             href={item.href}
-            prefetch={linkPrefetch(item.href)}
+            prefetch={item.prefetch}
             draggable={false}
             {...dropSpot(item.id)}
             aria-label={item.name}

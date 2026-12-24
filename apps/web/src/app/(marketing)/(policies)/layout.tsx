@@ -1,8 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { Brand } from "~/components/brand";
 
-export default function PolicyLayout({ children }: { children: ReactNode }) {
+export default function PolicyLayout({ children }: LayoutProps<"/">) {
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-10 sm:py-16">
       <header className="flex flex-wrap items-center justify-between gap-4 border-border border-b pb-6">

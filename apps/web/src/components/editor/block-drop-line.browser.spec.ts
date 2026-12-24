@@ -1,4 +1,5 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -12,6 +13,9 @@ import {
   lines,
   pageEditor,
 } from "~/testing/browser/writing";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
@@ -85,7 +89,7 @@ for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
     );
     const touch = input !== "mouse";
     await page.setViewportSize({ height: 720, width: touch ? 390 : 1280 });
-    await page.goto("/journal");
+    await page.goto(`${home}/journal`);
     await createPageFromSidebar(page);
     const editor = pageEditor(page);
     await editor.fill("Parent");
@@ -193,7 +197,7 @@ test("after a touch drag the caret stays with the block, and the handle follows 
     "Trusted touch input through CDP",
   );
   await page.setViewportSize({ height: 720, width: 390 });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
   // The first block is off the screen, like in any longer note.

@@ -3,6 +3,9 @@ import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, requests, test } from "~/testing/browser/fixtures";
 import { pageText, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const SOCIAL_SIGN_IN = "**/api/auth/sign-in/social";
 
 test.describe("signed out", () => {
@@ -51,7 +54,7 @@ async function openAccountMenu(page: Page, project: string) {
 }
 
 test("account menu items are links", async ({ page }, info) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await openAccountMenu(page, info.project.name);
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Settings" }),
@@ -65,7 +68,7 @@ test("signing out keeps the page loaded but drops private pages", async ({
   page,
 }, info) => {
   await page.goto("/account/settings");
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   // A document load would remove this.
   await page.evaluate(() => {
     document.documentElement.dataset.sameDocument = "true";
@@ -89,7 +92,7 @@ test("signing out keeps the page loaded but drops private pages", async ({
 test("signing out still drops private pages when the cache cannot be cleared", async ({
   page,
 }, info) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await page.evaluate(() => {
     document.documentElement.dataset.sameDocument = "true";
   });
@@ -112,7 +115,7 @@ test("signing out still drops private pages when the cache cannot be cleared", a
 test("signing out asks before it drops unsaved edits", async ({
   page,
 }, info) => {
-  await page.goto(`/pages/${fixtureId(25)}`);
+  await page.goto(`${home}/pages/${fixtureId(25)}`);
   await page.route(requests.saves, (route) => route.abort());
   const writing = `Not saved yet ${crypto.randomUUID()}`;
   const editor = pageText(page);
@@ -127,7 +130,7 @@ test("signing out asks before it drops unsaved edits", async ({
     .click();
 
   await expect(page).toHaveURL(
-    `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,
+    `/w/${browserFixture.workspaces.owner}/pages/${fixtureId(25)}`,
   );
   // On a phone the navigation is still open over the note.
   await expect(page.getByText(writing)).toBeVisible();

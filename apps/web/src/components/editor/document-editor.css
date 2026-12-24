@@ -40,6 +40,7 @@
 
 .journl-editor-title,
 .journl-document-editor .better-editor-tiptap {
+  --better-editor-block-selection: var(--row-hover);
   color: #3f3f3f;
 }
 

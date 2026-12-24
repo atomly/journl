@@ -1,5 +1,4 @@
 import { type Command, type Editor, Extension } from "@tiptap/core";
-import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
 import { history, redo, undo } from "@tiptap/pm/history";
 import {
@@ -17,7 +16,11 @@ import { blockId } from "./block-id";
 import { defaultBody, definitionOf } from "./compile";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
 import { closeEditorHistory } from "./metadata";
-import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
+import {
+  BlockRangeSelection,
+  gapCursorAtEnd,
+  restoreBlockSelection,
+} from "./selection";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -34,7 +37,7 @@ export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
   const selected = state.doc.nodeAt(state.selection.from);
   if (
     (state.selection instanceof NodeSelection ||
-      state.selection instanceof NodeRangeSelection) &&
+      state.selection instanceof BlockRangeSelection) &&
     selected?.type.name === "betterEditorBlock"
   )
     return {
@@ -621,7 +624,7 @@ function preserveAcceptedSelection(
   transaction: Transaction,
 ) {
   const { selection } = before;
-  if (selection instanceof NodeRangeSelection) {
+  if (selection instanceof BlockRangeSelection) {
     const first = before.doc.nodeAt(selection.from);
     const last = before.doc.resolve(selection.to).nodeBefore;
     if (
@@ -642,11 +645,10 @@ function preserveAcceptedSelection(
       const to = end.pos + end.node.nodeSize;
       const backward = selection.anchor > selection.head;
       transaction.setSelection(
-        NodeRangeSelection.create(
+        BlockRangeSelection.create(
           transaction.doc,
           backward ? to : from,
           backward ? from : to,
-          transaction.doc.resolve(from).depth,
         ),
       );
     } catch {
@@ -711,11 +713,10 @@ export function blockDragSelection(state: EditorState, id: string) {
     const first = chosen[0];
     const last = chosen.at(-1);
     if (first && last)
-      return NodeRangeSelection.create(
+      return BlockRangeSelection.create(
         state.doc,
         first.pos,
         last.pos + last.node.nodeSize,
-        state.doc.resolve(first.pos).depth,
       );
   }
   return NodeSelection.create(state.doc, blockAt(state.doc, id).pos);

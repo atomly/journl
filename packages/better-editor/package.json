@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./engine/actions": "./src/engine/actions.ts",
+    "./engine/block-selection": "./src/engine/block-selection.ts",
     "./engine/changes": "./src/engine/changes.ts",
     "./engine/clipboard-paste": "./src/engine/clipboard-paste.ts",
     "./engine/code-block": "./src/engine/code-block.ts",
@@ -30,6 +31,7 @@
     "./serialization/html-paste": "./src/serialization/html-paste.ts",
     "./serialization/markdown-paste": "./src/serialization/markdown-paste.ts",
     "./serialization/tiptap": "./src/serialization/tiptap.ts",
+    "./ui/block-marquee": "./src/ui/block-marquee.tsx",
     "./ui/block-handle": "./src/ui/block-handle.tsx",
     "./ui/code-block": "./src/ui/code-block.tsx",
     "./ui/command-button": "./src/ui/command-button.tsx",
@@ -110,7 +112,6 @@
   "peerDependencies": {
     "@tiptap/core": "catalog:peers",
     "@tiptap/extension-collaboration": "catalog:peers",
-    "@tiptap/extension-node-range": "catalog:peers",
     "@tiptap/pm": "catalog:peers",
     "@tiptap/react": "catalog:peers",
     "@tiptap/y-tiptap": "catalog:peers",
@@ -127,7 +128,6 @@
     "@acme/tsconfig": "workspace:*",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-collaboration": "catalog:",
-    "@tiptap/extension-node-range": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "@tiptap/y-tiptap": "catalog:",

@@ -1,5 +1,6 @@
 "use client";
 
+import { clearBlockSelection } from "@acme/better-editor/engine/block-selection";
 import { restoreEditorFocus } from "@acme/better-editor/ui/controls";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import {
@@ -142,7 +143,11 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
       event.preventDefault();
       event.stopPropagation();
       if (open) closePopover();
-      else setDismissed(true);
+      else {
+        setDismissed(true);
+        const cleared = clearBlockSelection(editor.state);
+        if (cleared) editor.view.dispatch(cleared);
+      }
       restoreEditorFocus(editor);
     };
     document.addEventListener("keydown", onKeyDown, true);

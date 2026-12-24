@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { isMacOS } from "@tiptap/core";
-import { NodeRangeSelection } from "@tiptap/extension-node-range";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
@@ -10,6 +9,7 @@ import { testDocument } from "../testing/contract";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
 import { BLOCK_DRAG_MIME, beginNativeBlockDrag } from "./native-block-drag";
+import { BlockRangeSelection } from "./selection";
 
 function fixture() {
   const element = document.createElement("div");
@@ -196,7 +196,7 @@ test("selected sibling ranges move together and keep their descendants", () => {
     const last = blockAt(f.editor.state.doc, "last");
     f.editor.view.dispatch(
       f.editor.state.tr.setSelection(
-        NodeRangeSelection.create(f.editor.state.doc, 0, last.pos, 0),
+        BlockRangeSelection.create(f.editor.state.doc, 0, last.pos),
       ),
     );
     beginNativeBlockDrag(f.editor, f.transfer);

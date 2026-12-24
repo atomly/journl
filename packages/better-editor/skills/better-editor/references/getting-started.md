@@ -26,7 +26,6 @@ that satisfies all five ranges in the editor's manifest.
 - `@tiptap/pm`
 - `@tiptap/react`
 - `@tiptap/extension-collaboration`
-- `@tiptap/extension-node-range`
 
 For example, an extension can require the exact core version that it ships
 with. Upgrade the five packages together. The collaboration binding

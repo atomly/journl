@@ -2,6 +2,7 @@
 import "./reference.css";
 
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
+import { blockSelectionExtension } from "@acme/better-editor/engine/block-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
@@ -11,6 +12,7 @@ import {
   type SlashItemSource,
 } from "@acme/better-editor/engine/slash-items";
 import { BlockHandle } from "@acme/better-editor/ui/block-handle";
+import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
 import { EditorContextMenu } from "@acme/better-editor/ui/context-menu";
@@ -129,6 +131,7 @@ function useDocumentOptions({
       ...tablePresentationExtensions(),
       highlighting.extension,
       ...blockPresentationExtensions(),
+      blockSelectionExtension,
       dropCursorExtension.configure({ color: "var(--ring)", width: 2 }),
       ...documentExtensions()
         .filter((extension) => extension.name === "codeBlock")
@@ -246,6 +249,7 @@ function EditorView({
                   />
                 )}
               />
+              <BlockMarquee editor={editor} surface="[data-reading-surface]" />
               <TableControls
                 editor={editor}
                 visible={handlesVisible}

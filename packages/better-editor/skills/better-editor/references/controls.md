@@ -102,6 +102,29 @@ Commands that work on the selection, such as Indent, then change all the
 selected blocks. Backspace removes them and Escape returns to a text cursor.
 Set `--better-editor-block-selection` to change the highlight.
 
+## Hint at what to write
+
+`placeholderExtension` shows a hint in an empty block that has the cursor or
+the mouse over it. A document with a single empty paragraph always shows it.
+Each hint names the block's type unless you supply `text`:
+
+```ts
+import {
+  blockPlaceholder,
+  placeholderExtension,
+} from "@acme/better-editor/engine/placeholder";
+
+const placeholder = placeholderExtension.configure({
+  text: (body) =>
+    body.type.name === "paragraph"
+      ? "Type text or / for commands"
+      : blockPlaceholder(body),
+});
+```
+
+Pass `emptyDocument`, a function, to say something else in a document with
+nothing in it.
+
 ## Add lists, tables and code
 
 This optional module extends `note.ts`. The host imports a JavaScript grammar

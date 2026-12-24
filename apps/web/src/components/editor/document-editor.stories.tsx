@@ -1,6 +1,10 @@
 import "./document-editor.css";
 import "./reference.css";
 import { createEditorId } from "@acme/better-editor/engine/id";
+import {
+  blockPlaceholder,
+  placeholderExtension,
+} from "@acme/better-editor/engine/placeholder";
 import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
@@ -21,15 +25,24 @@ const text = (content: string): DocumentBlock => ({
 
 function Note({
   blocks,
+  placeholder,
   readOnly = false,
 }: {
   blocks: DocumentBlock[];
+  placeholder?: string;
   readOnly?: boolean;
 }) {
   const views = useReferenceViews();
   const [extensions] = useState(() => [
     views.extension,
     ...blockPresentationExtensions(),
+    placeholderExtension.configure({
+      emptyDocument: () => placeholder,
+      text: (body) =>
+        body.type.name === "paragraph"
+          ? "Type text or / for commands"
+          : blockPlaceholder(body),
+    }),
   ]);
   const { editor } = useEditor({
     definition: journlDocument,
@@ -62,6 +75,8 @@ const meta = preview.meta({
   },
   tags: ["ai-generated"],
 });
+
+const dark = { globals: { theme: "dark" } };
 
 /** Drag from the margin beside "Book the ferry" to the next line. */
 async function dragFromMargin(canvasElement: HTMLElement) {
@@ -112,3 +127,29 @@ export const ReadOnly = SelectBlocks.extend({
     await release();
   },
 });
+
+/** An empty note says what to do with it. */
+export const EmptyNote = meta.story({
+  args: { blocks: [text("")] },
+  play: async ({ canvas }) => {
+    const editor = await canvas.findByRole("textbox");
+    await expect(editor.querySelector("[data-placeholder]")).toHaveAttribute(
+      "data-placeholder",
+      "Type text or / for commands",
+    );
+  },
+});
+
+/** An app can say something else in a note that has nothing in it yet. */
+export const EmptyJournalDay = meta.story({
+  args: { blocks: [text("")], placeholder: "Start writing" },
+  play: async ({ canvas }) => {
+    const editor = await canvas.findByRole("textbox");
+    await expect(editor.querySelector("[data-placeholder]")).toHaveAttribute(
+      "data-placeholder",
+      "Start writing",
+    );
+  },
+});
+
+export const DarkEmptyNote = EmptyNote.extend(dark);

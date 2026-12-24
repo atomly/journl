@@ -16,6 +16,7 @@ import {
 import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
 import { restoreBlockSelection } from "./selection";
+import { isToggle, nestSection, setCollapsed } from "./toggle";
 
 function updateProps(previous: unknown, changes: Record<string, unknown>) {
   const props = {
@@ -37,7 +38,12 @@ const textProperties = new Set([
   "textAlignment",
 ]);
 
-/** Changes only a block's body. The wrapper, children, and authored targets survive. */
+/**
+ * Changes a block's body. The wrapper, children, and authored targets survive.
+ *
+ * A block that becomes a toggle heading also takes in the section below it, so
+ * that its arrow has something to hide.
+ */
 export function turnInto(
   transaction: Transaction,
   id: string,
@@ -120,6 +126,10 @@ export function turnInto(
         )
       : NodeSelection.create(transaction.doc, pos),
   );
+  if (isToggle(replacement) && !(isToggle(body) && body.type.name === type)) {
+    setCollapsed(transaction, [id], false);
+    if (type === "heading") nestSection(transaction, id);
+  }
   return transaction;
 }
 

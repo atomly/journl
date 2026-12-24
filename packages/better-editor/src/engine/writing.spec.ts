@@ -19,6 +19,7 @@ import { blockPresentationExtensions } from "../ui/block-presentation";
 import { editingExtension, selectedBlock } from "./commands";
 import { blockAt, identityExtension } from "./identity";
 import { slashKey, suggestionExtension } from "./suggestions";
+import { toggleExtension } from "./toggle";
 import {
   canChangeBlockType,
   changeBlockType,
@@ -50,6 +51,7 @@ function setup(
       identityExtension(createId),
       writingExtension(createId),
       suggestionExtension(createId),
+      toggleExtension,
     ],
   });
   editor.on("destroy", () => element.remove());

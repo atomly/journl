@@ -28,6 +28,7 @@ import { safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
 import { type SlashMenuItem, setSlashItems } from "./slash-items";
 import { suggestionExtension } from "./suggestions";
+import { toggleExtension } from "./toggle";
 import { writingExtension } from "./writing-extension";
 
 export type EditorCommit<D extends DocumentDefinition> = (
@@ -337,6 +338,7 @@ function mountEditor(
       writingExtension(() => createEditorId()),
       suggestionExtension(() => createEditorId()),
       identityExtension(() => createEditorId()),
+      toggleExtension,
       nativeBlockDragExtension,
       listNumberingExtension,
     ],

@@ -120,9 +120,7 @@ function BlockTypeSelector({ editor }: { editor: Editor }) {
       ),
       value:
         body?.type.name === "heading"
-          ? body.attrs.props?.isToggleable
-            ? "Toggle heading"
-            : `Heading ${body.attrs.props?.level ?? 1}`
+          ? `${body.attrs.props?.isToggleable ? "Toggle heading" : "Heading"} ${body.attrs.props?.level ?? 1}`
           : (blockChoices.find((choice) => choice.type === body?.type.name)
               ?.title ?? ""),
     };

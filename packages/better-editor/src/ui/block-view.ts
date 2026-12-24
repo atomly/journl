@@ -1,8 +1,7 @@
 import type { NodeViewRendererProps } from "@tiptap/core";
-import type { Transaction } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
 import { editorColor } from "../engine/colors";
-import { TOGGLE_BLOCK_META } from "../engine/metadata";
+import { isCollapsed, isToggle, toggleCollapsed } from "../engine/toggle";
 import { editorEditability } from "./editor-editability";
 
 /** Controls are view state, outside contentDOM and clipboard/storage serialization. */
@@ -45,13 +44,11 @@ export function blockView({
     check.hidden = body?.type.name !== "checkListItem";
     check.checked = Boolean(body?.attrs.props?.checked);
     syncEditable();
-    toggle.hidden = !(
-      body?.type.name === "toggleListItem" ||
-      (body?.type.name === "heading" && body.attrs.props?.isToggleable)
-    );
+    toggle.hidden = !isToggle(body);
+    collapsed = isCollapsed(editor.state, node.attrs.id);
     if (listening === toggle.hidden) {
-      if (toggle.hidden) editor.off("transaction", keyboardToggle);
-      else editor.on("transaction", keyboardToggle);
+      if (toggle.hidden) editor.off("transaction", syncCollapsed);
+      else editor.on("transaction", syncCollapsed);
       listening = !toggle.hidden;
     }
     toggle.setAttribute(
@@ -82,24 +79,20 @@ export function blockView({
       }),
     );
   });
+  // Pressing the arrow must not drop the selection it is about to toggle.
+  toggle.addEventListener("mousedown", (event) => event.preventDefault());
   toggle.addEventListener("click", () => {
-    collapsed = !collapsed;
-    sync();
+    const tr = toggleCollapsed(editor.state, node.attrs.id);
+    if (tr) editor.view.dispatch(tr);
   });
-  const keyboardToggle = ({ transaction }: { transaction: Transaction }) => {
-    if (
-      transaction.getMeta(TOGGLE_BLOCK_META) === node.attrs.id &&
-      !toggle.hidden
-    ) {
-      collapsed = !collapsed;
-      sync();
-    }
+  const syncCollapsed = () => {
+    if (collapsed !== isCollapsed(editor.state, node.attrs.id)) sync();
   };
   sync();
   return {
     contentDOM,
     destroy: () => {
-      editor.off("transaction", keyboardToggle);
+      editor.off("transaction", syncCollapsed);
       unsubscribeEditable();
     },
     dom,
@@ -111,7 +104,6 @@ export function blockView({
       controls.contains(event.target),
     update(next) {
       if (next.type !== node.type) return false;
-      if (next.attrs.id !== node.attrs.id) collapsed = false;
       node = next;
       sync();
       return true;

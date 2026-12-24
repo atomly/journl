@@ -1,8 +1,15 @@
 import { Extension, InputRule, markInputRule } from "@tiptap/core";
+import { Fragment } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { indentBlock, selectedBlock, toggleTextMark } from "./commands";
 import { defaultBody, defaultName } from "./compile";
 import { blockAt, type IdFactory, splitBlock } from "./identity";
+import {
+  insertChildren,
+  isCollapsed,
+  isToggle,
+  toggleCollapsed,
+} from "./toggle";
 import { changeBlockType, moveSelectedBlock, turnInto } from "./writing";
 
 const lists = new Set([
@@ -64,6 +71,23 @@ export function writingExtension(createId: IdFactory) {
         blockRule(/^(#{1,6})\s$/, "heading", (match) => ({
           level: match[1]?.length ?? 1,
         })),
+        blockRule(/^(#{1,6})>\s$/, "heading", (match) => ({
+          isToggleable: true,
+          level: match[1]?.length ?? 1,
+        })),
+        // "> " in front of a heading's text makes it a toggle.
+        new InputRule({
+          find: /^>\s$/,
+          handler: ({ state, range }) => {
+            const target = selectedBlock(state);
+            const body = target?.node.firstChild;
+            if (!target || body?.type.name !== "heading" || isToggle(body))
+              return null;
+            const tr = state.tr.delete(range.from, range.to);
+            if (!turnInto(tr, target.id, "heading", { isToggleable: true }))
+              return null;
+          },
+        }),
         blockRule(/^[-*+]\s$/, "bulletListItem"),
         blockRule(/^(\d+)\.\s$/, "numberedListItem", (match) => ({
           start: Number(match[1]),
@@ -202,6 +226,44 @@ export function writingExtension(createId: IdFactory) {
           )
             return false;
           const listItem = lists.has(body.type.name);
+          const atEnd =
+            state.selection.$from.parentOffset === body.content.size;
+          if (body.type.name === "heading" && isToggle(body) && atEnd) {
+            // New writing belongs in the section, unless the section is hidden.
+            const paragraph = state.schema.nodes.betterEditorBlock?.create(
+              { id: createId() },
+              defaultBody(state.schema),
+            );
+            if (!paragraph) return false;
+            const tr = state.tr;
+            const collapsed = isCollapsed(state, target.id);
+            if (collapsed)
+              tr.insert(target.pos + target.node.nodeSize, paragraph);
+            else
+              insertChildren(tr, target.id, Fragment.from(paragraph), "start");
+            tr.setSelection(
+              TextSelection.create(
+                tr.doc,
+                collapsed
+                  ? target.pos + target.node.nodeSize + 2
+                  : target.pos + 1 + body.nodeSize + 3,
+              ),
+            );
+            view.dispatch(tr.scrollIntoView());
+            return true;
+          }
+          // An empty last line leaves the section. Phones have no Shift+Tab.
+          if (
+            body.type.name === defaultName(state.schema) &&
+            !body.content.size &&
+            target.parentId &&
+            target.index === target.siblings.childCount - 1 &&
+            target.node.childCount === 1
+          ) {
+            const parent = blockAt(state.doc, target.parentId).node.firstChild;
+            if (parent?.type.name === "heading" && isToggle(parent))
+              return run(() => indentBlock(state, true));
+          }
           if (listItem && !body.content.size)
             return run(() =>
               target.parentId &&
@@ -210,13 +272,7 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, defaultName(state.schema)),
             );
-          if (
-            !listItem &&
-            !(
-              body.type.name === "heading" &&
-              state.selection.$from.parentOffset === body.content.size
-            )
-          )
+          if (!listItem && !(body.type.name === "heading" && atEnd))
             return false;
           const tr = splitBlock(
             state.tr,
@@ -245,6 +301,11 @@ export function writingExtension(createId: IdFactory) {
           return true;
         },
         "Mod-Alt-q": type("quote"),
+        "Mod-Enter": () =>
+          run(() => {
+            const target = selectedBlock(this.editor.state);
+            return target && toggleCollapsed(this.editor.state, target.id);
+          }),
         "Mod-Shift-6": type("toggleListItem"),
         "Mod-Shift-7": type("numberedListItem"),
         "Mod-Shift-8": type("bulletListItem"),

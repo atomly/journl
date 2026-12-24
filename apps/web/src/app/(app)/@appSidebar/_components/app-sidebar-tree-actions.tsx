@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useAppEventEmitter } from "~/components/events/app-event-context";
+import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { PageCreatedEvent } from "~/events/page-created-event";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
 import {
@@ -46,7 +47,7 @@ type AppSidebarTreeActionsProps = {
   onCreateStart?: () => void;
   onCreateSuccess?: () => void;
   parentNodeId: string | null;
-  triggerMode?: "direct-page" | "menu";
+  triggerMode?: "direct-page" | "menu" | "row";
   triggerVariant?: "empty-state" | "inline" | "sidebar";
 };
 
@@ -349,6 +350,34 @@ export function AppSidebarTreeActions({
         )}
         <span>New page</span>
       </Button>
+    );
+  }
+
+  if (triggerMode === "row") {
+    return (
+      <div className="journl-navigation-new">
+        <SidebarMenuButton
+          tooltip="New page"
+          className="journl-navigation-row"
+          onClick={handleCreatePage}
+          disabled={showLoading}
+        >
+          <Plus className={cn(showLoading && "animate-pulse")} />
+          <span className="group-data-[collapsible=icon]:sr-only">
+            New page
+          </span>
+        </SidebarMenuButton>
+        <button
+          type="button"
+          aria-label="New folder"
+          title="New folder"
+          className="journl-navigation-row-action"
+          onClick={handleCreateFolder}
+          disabled={showLoading}
+        >
+          <FolderPlus aria-hidden />
+        </button>
+      </div>
     );
   }
 

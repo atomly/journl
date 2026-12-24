@@ -3,6 +3,7 @@
 import { useSelectedLayoutSegment } from "next/navigation";
 import { useCallback, useEffect, useRef, ViewTransition } from "react";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { useWorkspaceSlide } from "~/workspaces/workspace-navigation";
 import { useAppLayout } from "../../_components/app-layout-provider";
 import {
   useAssistantOverlay,
@@ -31,6 +32,7 @@ export function AppContainer({ children, ...props }: AppContainerProps) {
   const assistantOpen = useAssistantPanelOpen();
   const overlay = useAssistantOverlay();
   const assistantCoversContent = assistantOpen && overlay;
+  const slide = useWorkspaceSlide<HTMLDivElement>();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const handleRef = useCallback(
@@ -137,7 +139,9 @@ export function AppContainer({ children, ...props }: AppContainerProps) {
         default="none"
         share="dashboard-view"
       >
-        <div className="grid min-h-full grid-cols-1">{children}</div>
+        <div ref={slide} className="grid min-h-full grid-cols-1">
+          {children}
+        </div>
       </ViewTransition>
     </div>
   );

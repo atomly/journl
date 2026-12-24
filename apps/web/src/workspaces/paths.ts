@@ -1,5 +1,5 @@
 const scope = /^\/w\/([A-Za-z0-9_-]+)(?=\/|$)/;
-const content = /^\/(?:pages|folders|journal|library|explore)(?=[/?#]|$)/;
+const content = /^\/(?:pages|folders|journal|explore)(?=[/?#]|$)/;
 
 export function workspaceIdFromPath(pathname: string) {
   return scope.exec(pathname)?.[1] ?? "";

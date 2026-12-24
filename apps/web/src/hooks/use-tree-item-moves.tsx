@@ -18,6 +18,7 @@ import {
   isValidTreeDestination,
 } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
+import { useTopLevelName } from "~/workspaces/use-workspaces";
 
 type MovingItem = {
   node_id: string;
@@ -43,12 +44,13 @@ export function TreeMoveProvider({ children }: { children: ReactNode }) {
       : [],
   );
   const labels = folderDestinationLabels(destinations);
+  const topLevel = useTopLevelName();
   return (
     <MoveContext.Provider value={setItem}>
       <section
         ref={focusRef}
         tabIndex={-1}
-        aria-label="Library content"
+        aria-label="Page tree"
         className="flex min-h-0 flex-1 flex-col"
       >
         {children}
@@ -63,7 +65,7 @@ export function TreeMoveProvider({ children }: { children: ReactNode }) {
         currentParentNodeId={item?.parent_node_id ?? null}
         pending={isPending || loadingFolders}
         destinations={[
-          { label: "Library", nodeId: null },
+          { label: topLevel, nodeId: null },
           ...destinations
             .filter(
               (folder) =>

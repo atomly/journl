@@ -27,6 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
+import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
 import { useWorkspaceRouter } from "~/workspaces/navigation";
@@ -42,7 +43,8 @@ type HeaderSearchButtonProps = Omit<
   "children"
 > & {
   trigger?: React.ReactElement;
-  keyboardShortcut?: boolean;
+  /** Phones search from the header, larger screens from the sidebar. */
+  placement: "header" | "sidebar";
   limit?: number;
   threshold?: number;
   debounceTime?: number;
@@ -50,12 +52,14 @@ type HeaderSearchButtonProps = Omit<
 
 export function HeaderSearchButton({
   trigger,
-  keyboardShortcut = true,
+  placement,
   limit = DEFAULT_LIMIT,
   threshold = DEFAULT_THRESHOLD,
   debounceTime = DEFAULT_DEBOUNCE_TIME,
   ...rest
 }: HeaderSearchButtonProps) {
+  // Both exist at once, so only the visible one may answer ⌘K.
+  const keyboardShortcut = useIsMobile() === (placement === "header");
   const dialogId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -75,15 +79,11 @@ export function HeaderSearchButton({
         event.preventDefault();
         setIsOpen((prev) => !prev);
       }
-      if (event.key === "Escape" && isOpen) {
-        event.preventDefault();
-        setIsOpen(false);
-      }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, keyboardShortcut]);
+  }, [keyboardShortcut]);
 
   const trpc = useTRPC();
   const {
@@ -103,7 +103,9 @@ export function HeaderSearchButton({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen} {...rest}>
       <DialogTrigger
-        render={trigger ?? <HeaderSearchTrigger />}
+        render={
+          trigger ?? <HeaderSearchTrigger className="min-[701px]:hidden" />
+        }
         aria-controls={dialogId}
       />
       <DialogContent

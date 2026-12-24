@@ -16,28 +16,29 @@ import {
   folderDestinationLabels,
   isValidTreeDestination,
 } from "~/lib/tree-model";
-import { getLibraryPagesQueryOptions } from "~/trpc/options/library-pages-query-options";
+import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
+import { useTopLevelName } from "~/workspaces/use-workspaces";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import {
   type FolderTone,
-  LibraryPageRow,
-  type LibraryRowMove,
-} from "./library-page-row";
+  type PagesRowMove,
+  PagesViewRow,
+} from "./pages-view-row";
 
 /** The approved plates keep the first two folders scannable with pastels. */
 const FOLDER_TONES: readonly FolderTone[] = ["mint", "peach"];
 const SKELETON_ROW_KEYS = ["one", "two", "three", "four"] as const;
 
-export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
+export function PagesView({ tab }: { tab: "pages" | "folders" }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { setView } = useJournlAgent();
   const [search, setSearch] = useState("");
   const [committedSearch, setCommittedSearch] = useState("");
-  const [moving, setMoving] = useState<LibraryRowMove | null>(null);
-  const libraryFocusRef = useRef<HTMLElement | null>(null);
+  const [moving, setMoving] = useState<PagesRowMove | null>(null);
+  const focusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setView({ name: "other" });
@@ -48,14 +49,12 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
   }, 150);
 
   const pagesQuery = useQuery({
-    ...trpc.pages.getAll.queryOptions(
-      getLibraryPagesQueryOptions(committedSearch),
-    ),
+    ...trpc.pages.getAll.queryOptions(getPageListQueryOptions(committedSearch)),
     placeholderData: keepPreviousData,
   });
   // Folder counts come from the unfiltered list, not the visible search result.
   const allPagesQuery = useQuery(
-    trpc.pages.getAll.queryOptions(getLibraryPagesQueryOptions()),
+    trpc.pages.getAll.queryOptions(getPageListQueryOptions()),
   );
   const foldersQuery = useQuery(trpc.folders.getByUser.queryOptions());
 
@@ -77,8 +76,9 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
       : [],
   );
   const labels = folderDestinationLabels(destinations);
+  const topLevel = useTopLevelName();
   const moveDestinations = [
-    { label: "Library", nodeId: null },
+    { label: topLevel, nodeId: null },
     ...destinations
       .filter(
         (folder) =>
@@ -102,21 +102,21 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
   }, [allPagesQuery.data]);
 
   const showSkeletons =
-    (tab === "all-pages" && pagesQuery.isPending && !pagesQuery.data) ||
+    (tab === "pages" && pagesQuery.isPending && !pagesQuery.data) ||
     (tab === "folders" && foldersQuery.isPending && !foldersQuery.data);
 
   return (
     <section
-      ref={libraryFocusRef}
+      ref={focusRef}
       tabIndex={-1}
-      aria-label="Library content"
-      className="journl-library"
+      aria-label="Pages"
+      className="journl-pages"
       data-workspace-section
     >
-      <h1 className="sr-only">{tab === "folders" ? "Folders" : "All pages"}</h1>
-      <div className="journl-library-tools">
-        {tab === "all-pages" ? (
-          <label className="journl-library-search">
+      <h1 className="sr-only">{tab === "folders" ? "Folders" : "Pages"}</h1>
+      <div className="journl-pages-tools">
+        {tab === "pages" ? (
+          <label className="journl-pages-search">
             <Search aria-hidden="true" />
             <input
               aria-label="Search by name"
@@ -131,7 +131,8 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
           </label>
         ) : null}
         <span className="min-w-0 flex-1" />
-        <div className="journl-library-new-page">
+        {/* Larger screens have it in the sidebar. */}
+        <div className="journl-pages-new-page min-[701px]:hidden">
           <AppSidebarTreeActions
             kind="root"
             parentNodeId={null}
@@ -139,28 +140,25 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
           />
         </div>
       </div>
-      <nav className="journl-library-tabs" aria-label="Library sections">
+      <nav className="journl-pages-tabs" aria-label="Show">
         <Link
-          href="/library"
-          className="journl-library-tab"
-          aria-current={tab === "all-pages" ? "page" : undefined}
+          href="/pages"
+          className="journl-pages-tab"
+          aria-current={tab === "pages" ? "page" : undefined}
         >
-          All pages
+          Pages
         </Link>
         <Link
-          href="/library?tab=folders"
-          className="journl-library-tab"
+          href="/pages?tab=folders"
+          className="journl-pages-tab"
           aria-current={tab === "folders" ? "page" : undefined}
         >
           Folders
         </Link>
       </nav>
-      {tab === "all-pages" ? (
-        <div className="journl-library-table" role="table" aria-label="Pages">
-          <div
-            className="journl-library-grid journl-library-grid-head"
-            role="row"
-          >
+      {tab === "pages" ? (
+        <div className="journl-pages-table" role="table" aria-label="Pages">
+          <div className="journl-pages-grid journl-pages-grid-head" role="row">
             <span role="columnheader">Name</span>
             <span role="columnheader">Folder</span>
             <span role="columnheader" aria-label="Actions" />
@@ -169,7 +167,7 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
             ? SKELETON_ROW_KEYS.map((key) => (
                 <div
                   key={`skeleton-${key}`}
-                  className="journl-library-grid"
+                  className="journl-pages-grid"
                   role="row"
                   aria-hidden="true"
                 >
@@ -184,7 +182,7 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
               ))
             : null}
           {items.map((page) => (
-            <LibraryPageRow
+            <PagesViewRow
               key={page.id}
               page={page}
               tone={folderTones.get(page.folder_name ?? "") ?? "neutral"}
@@ -192,8 +190,8 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
             />
           ))}
           {pagesQuery.isError && !items.length ? (
-            <div className="journl-library-grid" role="row">
-              <span role="cell" className="journl-library-meta">
+            <div className="journl-pages-grid" role="row">
+              <span role="cell" className="journl-pages-meta">
                 <span role="status">
                   Couldn’t load pages. Please try again.
                 </span>
@@ -201,8 +199,8 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
             </div>
           ) : null}
           {!showSkeletons && !pagesQuery.isError && !items.length ? (
-            <div className="journl-library-grid" role="row">
-              <span role="cell" className="journl-library-meta">
+            <div className="journl-pages-grid" role="row">
+              <span role="cell" className="journl-pages-meta">
                 <span role="status">
                   {committedSearch
                     ? `No pages match “${committedSearch}”.`
@@ -213,11 +211,8 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
           ) : null}
         </div>
       ) : (
-        <div className="journl-library-table" role="table" aria-label="Folders">
-          <div
-            className="journl-library-grid journl-library-grid-head"
-            role="row"
-          >
+        <div className="journl-pages-table" role="table" aria-label="Folders">
+          <div className="journl-pages-grid journl-pages-grid-head" role="row">
             <span role="columnheader">Folder</span>
             <span role="columnheader">Pages</span>
             <span role="columnheader" aria-label="Actions" />
@@ -226,7 +221,7 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
             ? SKELETON_ROW_KEYS.map((key) => (
                 <div
                   key={`skeleton-${key}`}
-                  className="journl-library-grid"
+                  className="journl-pages-grid"
                   role="row"
                   aria-hidden="true"
                 >
@@ -245,10 +240,10 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
             return (
               <div
                 key={folder.id}
-                className="journl-library-grid journl-library-row"
+                className="journl-pages-grid journl-pages-row"
                 role="row"
               >
-                <div role="cell" className="journl-library-name">
+                <div role="cell" className="journl-pages-name">
                   <Link href={`/folders/${folder.id}`}>
                     <FolderClosed aria-hidden="true" />
                     <strong className="truncate">
@@ -257,7 +252,7 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
                   </Link>
                 </div>
                 <div role="cell">
-                  <span className="journl-library-meta">
+                  <span className="journl-pages-meta">
                     {count === 0
                       ? "No pages"
                       : `${count} ${count === 1 ? "page" : "pages"}`}
@@ -270,8 +265,8 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
           {!showSkeletons &&
           !foldersQuery.isError &&
           !foldersQuery.data?.length ? (
-            <div className="journl-library-grid" role="row">
-              <span role="cell" className="journl-library-meta">
+            <div className="journl-pages-grid" role="row">
+              <span role="cell" className="journl-pages-meta">
                 <span role="status">No folders yet.</span>
               </span>
             </div>
@@ -283,7 +278,7 @@ export function LibraryView({ tab }: { tab: "all-pages" | "folders" }) {
         onOpenChange={(open) => {
           if (!open) setMoving(null);
         }}
-        finalFocus={libraryFocusRef}
+        finalFocus={focusRef}
         itemLabel={moving?.label ?? "page"}
         currentParentNodeId={moving?.parent_node_id ?? null}
         pending={isMovePending || foldersQuery.isPending}

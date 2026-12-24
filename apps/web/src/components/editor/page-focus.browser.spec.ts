@@ -11,8 +11,9 @@ test.beforeEach(async ({ page }) => {
   await createPageFromSidebar(page);
 });
 
-test("page keyboard order follows search, title and document without changing toolbar access", async ({
+test("page keyboard order follows header, title and document without changing toolbar access", async ({
   page,
+  isMobile,
 }) => {
   const title = page.getByPlaceholder("New page");
   const editor = page.getByRole("textbox", {
@@ -24,13 +25,20 @@ test("page keyboard order follows search, title and document without changing to
     name: "Search notes",
   });
   await expect(editor).toBeVisible();
-  await search.focus();
-  await page.keyboard.press("Tab");
-  await expect(title).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(search).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(title).toBeFocused();
+  const enterTitle = async () => {
+    // Search ends the header on phones. Wider screens have it in the sidebar.
+    if (!isMobile) return title.focus();
+    await search.focus();
+    await page.keyboard.press("Tab");
+    await expect(title).toBeFocused();
+  };
+  await enterTitle();
+  if (isMobile) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(title).toBeFocused();
+  }
   await title.fill("Keyboard order");
   await title.press("Shift+Enter");
   await page.keyboard.insertText("Second title line");
@@ -66,9 +74,7 @@ test("page keyboard order follows search, title and document without changing to
   await expect(page.locator("[data-save-status]")).toContainText("Saved");
   await page.reload();
   await expect(paragraphs).toHaveText(["Start: Body from the title"]);
-  await search.focus();
-  await page.keyboard.press("Tab");
-  await expect(title).toBeFocused();
+  await enterTitle();
   await page.keyboard.press("Tab");
   await expect(editor).toBeFocused();
 });

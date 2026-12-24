@@ -133,7 +133,7 @@ export function AppSidebarPageItem({
         className,
       )}
     >
-      <div className="relative py-0.5">
+      <div className="relative pointer-coarse:py-0.5">
         {dropOverlay}
         <div className="relative z-10">
           <DeletePageDialog

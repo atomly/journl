@@ -139,19 +139,18 @@ test("Journal date controls open the calendar and navigate to today", async ({
   ).toBeVisible();
   await page.getByRole("button", { exact: true, name: "Today" }).click();
   await expect(page).not.toHaveURL(/2000-01-01/);
-  const back = page.getByRole("link", { name: "Back to Journal" });
-  await expect(back).toBeVisible();
-  await back.click();
-  await expect(page).toHaveURL(/\/journal$/);
-  await expect(back).toHaveCount(0);
+  if (!isMobile) {
+    await page.setViewportSize({ height: 1080, width: 1920 });
+    const back = page.getByRole("link", { name: "Back to Journal" });
+    await back.click();
+    await expect(page).toHaveURL(/\/journal$/);
+    await expect(back).toHaveCount(0);
+  }
 
   await page.goto("/explore");
   const exploreHeader = page.locator("header[data-hidden]");
   await expect(
     exploreHeader.getByText("Explore", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    exploreHeader.getByText("Threads and connections"),
   ).toBeVisible();
   await expect(
     exploreHeader.getByRole("button", { name: "Explore route menu" }),

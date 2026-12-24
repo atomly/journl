@@ -15,16 +15,22 @@ search, strict JSON output, and the names used to look up prices.
 ## Decision
 
 [`models.ts`](../../apps/web/src/ai/models.ts) creates every model through
-Vercel AI Gateway. It has one entry per task: chat, lookup, writer, checker,
-research and embedding. Each language model is an `AI_*_MODEL` setting whose
-default is the model Journl already used. No other module imports a provider.
+Vercel AI Gateway. It has one entry per task: chat, lookup, checker, research
+and embedding. No other module imports a provider.
+
+People choose the model for a conversation in the composer. It answers and
+writes the edits they ask for. The browser may only send a model from
+[`chat-models.ts`](../../apps/web/src/ai/chat-models.ts), so a request can’t
+pick an expensive one. Quick lookups, edit checks and research use a smaller
+model, which is an `AI_*_MODEL` setting.
 
 ```mermaid
 flowchart LR
-    Tasks[Chat · lookup · writer<br/>checker · research] --> Models[models.ts]
+    Composer[Model chosen in the composer] --> Models[models.ts]
+    Tasks[Lookup · checker · research] --> Models
     Embed[Search and embeddings] --> Models
     Models --> Gateway[AI Gateway] --> Provider[OpenAI or another provider]
-    Tasks -->|"gateway, openai/gpt-5-mini"| Usage[Accounting workflow]
+    Models -->|"gateway, openai/gpt-5-mini"| Usage[Accounting workflow]
     Usage -->|"gpt-5-mini, openai.*"| Prices[(model_pricing)]
 ```
 
@@ -36,6 +42,9 @@ The gateway reports its provider as `gateway` and the model as
 and stop usage limits from working. The accounting workflow takes the vendor
 from the model ID and matches that vendor’s stored prices.
 
+Reasoning tokens are part of the output tokens that providers report, at the
+same price. The workflow records no separate cost for them.
+
 ### The gateway provider or Mastra’s router
 
 Mastra can also reach the gateway from a model string. It uses the
@@ -45,12 +54,14 @@ Journl uses that one.
 
 ## Consequences
 
-- Changing a task’s model is a setting. Add its prices to `model_pricing`
+- Changing a background task’s model is a setting. Offering another model for
+  chat means adding it to `chat-models.ts`. Add its prices to `model_pricing`
   first. A model without a price still costs nothing and logs a warning.
-- Chat falls back to the lookup model, and lookup to the chat model. A call
-  answered by the fallback is charged at the price of the model that was asked
-  for. [#566](https://github.com/atomly/journl/issues/566) covers recording the
-  real cost of each call.
+- Chat and writing have no fallback. If the chosen model fails, the person sees
+  an error and can pick another. Lookup falls back to the default chat model,
+  and that call is charged at the price of the model that was asked for.
+  [#566](https://github.com/atomly/journl/issues/566) covers recording the real
+  cost of each call.
 - Research needs an OpenAI model, because it uses OpenAI’s web search. The app
   refuses to start with another one.
 - Mastra enables strict JSON only for direct OpenAI models. The writer and the

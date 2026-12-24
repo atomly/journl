@@ -112,6 +112,7 @@ describe("authenticated chat run", () => {
           role: "user",
         },
       ],
+      model: "openai/gpt-6-luna",
     });
     await streamJournlChat({
       request,
@@ -120,6 +121,12 @@ describe("authenticated chat run", () => {
     });
     const options = mocks.stream.mock.calls[0]?.[0];
     expect(options.agentId).toBe("journl-mini");
+    expect(options.onError(new Error("secret-provider-payload"))).toBe(
+      "GPT-6 Luna couldn’t answer. Try again, or choose another model.",
+    );
+    expect(options.params.requestContext.get("chatModel")).toBe(
+      "openai/gpt-6-luna",
+    );
     expect(options.params.providerOptions.openai.reasoningEffort).toBe(
       "medium",
     );

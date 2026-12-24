@@ -23,7 +23,7 @@ import {
 
 type Instruction = Pick<
   DocumentWriterRequest,
-  "instruction" | "reasoningEffort" | "conversation" | "workspace"
+  "instruction" | "model" | "reasoningEffort" | "conversation" | "workspace"
 >;
 type Status =
   | "idle"

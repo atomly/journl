@@ -4,13 +4,13 @@ import "server-only";
 import { Agent } from "@mastra/core/agent";
 import { RequestContext } from "@mastra/core/request-context";
 import type { User } from "better-auth";
+import type { ChatModel } from "~/ai/chat-models";
 import { getChatRootThreadId } from "~/ai/chat-thread";
 import {
   type JournlAgentContext,
   zJournlAgentContext,
 } from "~/ai/mastra/agents/journl-agent-context";
 import { models } from "~/ai/models";
-import type { ResearchCache } from "~/ai/tools/research";
 import { research as webSearch } from "~/ai/tools/research";
 import { createPage } from "../../tools/create-page/tool";
 import { navigateJournalEntry } from "../../tools/navigate-journal-entry/tool";
@@ -179,18 +179,14 @@ export const journlMini = new Agent({
   id: "journl-mini",
   instructions,
   memory: journlMemory,
-  model: models.chat,
+  model: ({ requestContext }) =>
+    models.chat(requestContext.get<"chatModel", ChatModel>("chatModel")),
   name: JOURNL_AGENT_NAME,
   tools: tools,
 });
 
 export function setJournlRequestContext(context: JournlAgentContext) {
-  const requestContext = new RequestContext<{
-    [JOURNL_REQUEST_CONTEXT_KEY]: JournlAgentContext;
-    workspace: WorkspaceScope;
-    researchUserId: string;
-    researchCache: ResearchCache;
-  }>();
+  const requestContext = new RequestContext();
   requestContext.set(
     JOURNL_REQUEST_CONTEXT_KEY,
     zJournlAgentContext.parse(context),

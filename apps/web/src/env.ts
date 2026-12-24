@@ -71,8 +71,7 @@ export const env = createEnv({
     ...resolveUrls(),
   },
   server: {
-    AI_CHAT_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
-    AI_CHECKER_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
+    AI_CHECKER_MODEL: zGatewayModel.default("openai/gpt-5-nano"),
     /** Not needed on Vercel, where deployments sign in to the gateway themselves. */
     AI_GATEWAY_API_KEY: z.string().optional(),
     /** Points at another gateway, such as the stand-in for browser tests. */
@@ -81,8 +80,7 @@ export const env = createEnv({
     /** Research uses OpenAI's own web search, so other providers can't do it. */
     AI_RESEARCH_MODEL: zGatewayModel
       .startsWith("openai/", "Research needs an OpenAI model")
-      .default("openai/gpt-5-mini"),
-    AI_WRITER_MODEL: zGatewayModel.default("openai/gpt-5-mini"),
+      .default("openai/gpt-5-nano"),
     /** Where better-auth runs. Each preview signs in on its own deployment. */
     AUTH_BASE_URL: z.url(),
     /** Where Google and GitHub return after sign-in. They only accept registered URLs. */

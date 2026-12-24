@@ -8,7 +8,7 @@ import { createClientTool } from "../../utils/create-client-tool";
 import { zWriteInput } from "./schema";
 
 export function useWriteTool(workspace?: WorkspaceSelection) {
-  const { getEditors, getEditTarget, getReasoning, claimWriteRun } =
+  const { getEditors, getEditTarget, getModel, getReasoning, claimWriteRun } =
     useJournlAgent();
   return createClientTool({
     execute: async (toolCall, chat) => {
@@ -32,6 +32,7 @@ export function useWriteTool(workspace?: WorkspaceSelection) {
             ...(workspace ? { workspace } : {}),
             conversation: getWritingContext(chat.messages),
             instruction: getLastUserMessage(chat.messages),
+            model: getModel(),
             reasoningEffort: getOpenAIReasoningEffort(getReasoning()),
           })
         : {

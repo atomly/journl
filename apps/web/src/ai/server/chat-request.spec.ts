@@ -31,6 +31,13 @@ describe("chat request boundary", () => {
     expect(result.context).not.toHaveProperty("user");
   });
 
+  it("accepts a model from the list", async () => {
+    const model = "openai/gpt-6-luna";
+    await expect(
+      parseJournlChatRequest({ ...request, model }),
+    ).resolves.toEqual({ ...request, model });
+  });
+
   it("preserves completed client tool messages for automatic continuations", async () => {
     const message = {
       id: "m2",
@@ -61,6 +68,7 @@ describe("chat request boundary", () => {
     { ...request, context: { ...request.context, reasoning: "invalid" } },
     { ...request, context: { ...request.context, activeEditors: ["invalid"] } },
     { ...request, trigger: "unknown" },
+    { ...request, model: "openai/gpt-6-astra" },
   ])("rejects malformed input before creating a run", async (body) => {
     await expect(parseJournlChatRequest(body)).rejects.toBeInstanceOf(
       InvalidChatRequest,

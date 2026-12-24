@@ -43,7 +43,8 @@ export const models = {
   checker: gateway(env.AI_CHECKER_MODEL),
   /**
    * Not a setting: stored vectors only match vectors from the same model.
-   * Changing it means embedding every document again.
+   * Search ignores vectors from any other, so changing it means embedding
+   * every document again.
    */
   embedding: gateway.embeddingModel("openai/text-embedding-3-small"),
   /** Quick questions about existing notes. */

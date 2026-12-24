@@ -24,6 +24,7 @@ import { saveBlocks } from "../shared/block-transaction";
 import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
 import { readJournalContent } from "./journal-content";
+import { journalFeedProcedures, latestToday } from "./journal-feed";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 type JournalContentEntry = JournalEntry & ReturnType<typeof readJournalContent>;
@@ -38,18 +39,6 @@ function formatDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-/** The furthest ahead of UTC that a time zone can be. */
-const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000;
-
-/**
- * The newest date that is already today for someone. The server does not know
- * the reader's time zone, so it sends up to this date and the journal feed
- * leaves out a day that has not started for them.
- */
-function getLatestTodayKey() {
-  return new Date(Date.now() + MAX_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /** Find or create the document that an empty date will use. */
@@ -87,6 +76,7 @@ async function reserveDocument(
 }
 
 export const journalRouter = {
+  ...journalFeedProcedures,
   convertToPage: protectedProcedure
     .input(
       z.object({
@@ -308,9 +298,7 @@ export const journalRouter = {
           limit: input.limit + 1,
           orderBy: { date: "desc" },
           where: {
-            date: input.cursor
-              ? { lt: input.cursor }
-              : { lte: getLatestTodayKey() },
+            date: input.cursor ? { lt: input.cursor } : { lte: latestToday() },
             workspace_id: ctx.workspaceId,
           },
           with: {
@@ -423,9 +411,7 @@ export const journalRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const startDate = new Date(
-          input.cursor || `${getLatestTodayKey()}T00:00:00`,
-        );
+        const startDate = new Date(input.cursor || `${latestToday()}T00:00:00`);
         startDate.setHours(0, 0, 0, 0);
 
         // Given a limit of 7 days, 1 page will be equivalent to 7 days going backward from today

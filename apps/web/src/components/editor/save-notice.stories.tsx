@@ -156,6 +156,30 @@ export const NoLongerAvailable = meta.story({
   },
 });
 
+/** The saved note is damaged, or needs a newer editor. */
+export const CannotBeOpened = meta.story({
+  args: {
+    problem: {
+      kind: "unavailable",
+      unsaved: false,
+      write: {
+        ...unsavedPage,
+        busy: false,
+        issue:
+          "Try reopening this document. If it still won’t open, contact support.",
+        status: "unavailable",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByRole("alertdialog")).toHaveTextContent(
+      "This document can’t be edited safely.",
+    );
+    await expect(page.queryByRole("button", { name: /Discard/ })).toBeNull();
+  },
+});
+
 export const DarkTitleNotSaved = TitleNotSaved.extend({
   globals: { theme: "dark" },
 });

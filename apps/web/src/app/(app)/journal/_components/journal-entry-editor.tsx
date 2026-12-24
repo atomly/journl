@@ -29,6 +29,7 @@ import { weekday } from "./journal-dates";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntryMove } from "./journal-entry-move";
 import { useJournal } from "./journal-provider";
+import { UnreadableEntry } from "./unreadable-entry";
 
 type JournalEntryContextValue = {
   documentId: string | null;
@@ -220,16 +221,7 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
   }, [isUnknown, lookUp]);
 
   if (document) return <OpenJournalEntry {...props} snapshot={document} />;
-  if (isUnreadable)
-    return (
-      <div data-journal-content-unavailable>
-        {props.children}
-        <p role="status" className="journal-day-hint">
-          This entry could not be opened safely. Its saved content is unchanged.
-          Other entries are still available.
-        </p>
-      </div>
-    );
+  if (isUnreadable) return <UnreadableEntry>{props.children}</UnreadableEntry>;
   // Keep the writing space in place while the day is looked up.
   return (
     <div className="journl-document-editor flex flex-col" aria-busy="true">

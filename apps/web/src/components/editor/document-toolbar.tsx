@@ -214,6 +214,7 @@ export function DocumentToolbar({
   visibility?: "always" | "selection";
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
+  const editable = useEditorEditable(editor);
   return (
     <TooltipProvider>
       <EditorToolbar
@@ -234,13 +235,21 @@ export function DocumentToolbar({
           }
         }}
       >
-        <EditorToolbarItems
-          services={services}
-          editor={editor}
-          insertReference={insertReference}
-          linkOpen={linkOpen}
-          onLinkOpenChange={setLinkOpen}
-        />
+        {/* Only the buttons are inert while the note is offline or catching up.
+            An inert bar would ignore a swipe too, and could not be scrolled.
+            The delay keeps a short catch-up from flashing. */}
+        <div
+          className="flex shrink-0 items-center gap-1 inert:opacity-50 inert:transition-opacity inert:delay-300"
+          inert={!editable}
+        >
+          <EditorToolbarItems
+            services={services}
+            editor={editor}
+            insertReference={insertReference}
+            linkOpen={linkOpen}
+            onLinkOpenChange={setLinkOpen}
+          />
+        </div>
       </EditorToolbar>
     </TooltipProvider>
   );

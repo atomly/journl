@@ -106,7 +106,7 @@ function RouteDisclosure({
         data-shell-route-popover
         data-journal-route-menu={journal || undefined}
         data-pages-route-menu={!journal || undefined}
-        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-[20px] p-0"
+        className="max-h-[min(65dvh,var(--available-height,65dvh))] gap-0 overflow-hidden rounded-xl p-0"
       >
         <Surface
           material="glass"
@@ -189,8 +189,7 @@ export function HeaderRouteActions({
     return () => observer.disconnect();
   }, [journal, mobile]);
   const inlineJournal = journal && !mobile && wideJournal;
-  const explore =
-    pathname.startsWith("/explore") || pathname.startsWith("/graph");
+  const explore = pathname.startsWith("/explore");
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
   const { preferences, updatePreferences } = useAppPreferences();

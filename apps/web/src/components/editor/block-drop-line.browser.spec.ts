@@ -1,0 +1,187 @@
+import type { CDPSession, Locator, Page } from "@playwright/test";
+import {
+  createPageFromSidebar,
+  expect,
+  test,
+} from "~/testing/browser/fixtures";
+
+test.use({ journalPagination: true });
+
+const lines = (page: Page) =>
+  page.locator(
+    ".better-editor-block-drop-indicator, .prosemirror-dropcursor-block, .prosemirror-dropcursor-inline",
+  );
+
+/** The rows from top to bottom, with their edges on screen. */
+const layout = (editor: Locator) =>
+  editor.locator("[data-better-editor-body]").evaluateAll((bodies) =>
+    bodies.map((body) => {
+      const { bottom, left, top } = body.getBoundingClientRect();
+      return { bottom, left, text: body.textContent ?? "", top };
+    }),
+  );
+
+type Drag = {
+  /** Bring up the handle of a row. */
+  reach(row: Locator): Promise<void>;
+  start(x: number, y: number): Promise<void>;
+  move(x: number, y: number): Promise<void>;
+  drop(): Promise<void>;
+};
+
+function mouseDrag(page: Page): Drag {
+  return {
+    drop: () => page.mouse.up(),
+    async move(x, y) {
+      await page.mouse.move(x, y, { steps: 5 });
+      // Browsers report the place of a native drag from the second move on it.
+      await page.mouse.move(x + 1, y);
+    },
+    reach: (row) => row.hover(),
+    async start(x, y) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    },
+  };
+}
+
+function touchDrag(session: CDPSession): Drag {
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    session.send("Input.dispatchTouchEvent", {
+      touchPoints: type === "touchEnd" ? [] : [{ id: 1, x, y }],
+      type,
+    });
+  return {
+    async drop() {
+      await send("touchEnd");
+    },
+    async move(x, y) {
+      await send("touchMove", x, y);
+    },
+    async reach(row) {
+      const box = await row.boundingBox();
+      if (!box) throw new Error("The row is not on the page");
+      await send("touchStart", box.x + 20, box.y + box.height / 2);
+      await send("touchEnd");
+    },
+    async start(x, y) {
+      await send("touchStart", x, y);
+      await send("touchMove", x + 16, y + 16);
+    },
+  };
+}
+
+for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
+  test(`the line shows where a dragged block lands (${input})`, async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(
+      info.project.name !== "desktop-chromium",
+      "Native mouse drags, and trusted touch input through CDP",
+    );
+    const touch = input !== "mouse";
+    await page.setViewportSize({ height: 720, width: touch ? 390 : 1280 });
+    await page.goto("/journal");
+    await createPageFromSidebar(page);
+    const editor = page.locator(".better-editor-tiptap");
+    await editor.fill("Parent");
+    for (const [text, key] of [
+      ["First child", "Tab"],
+      ["Second child", ""],
+      ["After", "Shift+Tab"],
+      ["Moving", ""],
+    ] as const) {
+      await page.keyboard.press("Enter");
+      if (key) await page.keyboard.press(key);
+      await page.keyboard.insertText(text);
+    }
+    const start = await layout(editor);
+    expect(start.map((row) => row.text)).toEqual([
+      "Parent",
+      "First child",
+      "Second child",
+      "After",
+      "Moving",
+    ]);
+
+    let drag = mouseDrag(page);
+    if (touch) {
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setTouchEmulationEnabled", {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+      drag = touchDrag(session);
+    }
+    // Safari moves the window under an open keyboard. Fixed elements then start
+    // somewhere else than the coordinates of touches and rows, as they do here.
+    if (input === "touch with a shifted window")
+      await page.evaluate(() => {
+        document.body.style.transform = "translateY(8px)";
+      });
+
+    const handle = page.getByRole("button", {
+      exact: true,
+      name: "Block actions",
+    });
+    const moving = editor.getByText("Moving", { exact: true });
+    for (const target of ["Parent", "First child", "Second child", "After"])
+      for (const half of [0.25, 0.75]) {
+        await test.step(`${target}, ${half < 0.5 ? "upper" : "lower"} half`, async () => {
+          await drag.reach(moving);
+          await expect
+            .poll(async () => {
+              const grip = await handle.boundingBox();
+              const row = await moving.boundingBox();
+              if (!grip || !row) return false;
+              const center = grip.y + grip.height / 2;
+              return center > row.y && center < row.y + row.height;
+            })
+            .toBe(true);
+          const grip = await handle.boundingBox();
+          const before = await layout(editor);
+          const row = before.find(({ text }) => text === target);
+          if (!grip || !row) throw new Error("Missing drag geometry");
+          await drag.start(grip.x + grip.width / 2, grip.y + grip.height / 2);
+          await drag.move(
+            row.left + 60,
+            row.top + (row.bottom - row.top) * half,
+          );
+          await expect(lines(page)).toHaveCount(1);
+          const line = await lines(page).boundingBox();
+          if (!line) throw new Error("Missing drop line");
+          await drag.drop();
+
+          await expect(lines(page)).toHaveCount(0);
+          const after = await layout(editor);
+          const at = after.findIndex(({ text }) => text === "Moving");
+          // The same neighbors, where they were while the line was showing.
+          const edge = (index: number, side: "bottom" | "top") =>
+            before.find(({ text }) => text === after[index]?.text)?.[side];
+          const center = line.y + line.height / 2;
+          const above = edge(at - 1, "bottom");
+          const below = edge(at + 1, "top");
+          if (above !== undefined)
+            expect.soft(center).toBeGreaterThanOrEqual(above - 2);
+          if (below !== undefined)
+            expect.soft(center).toBeLessThanOrEqual(below + 2);
+          // It starts at the level the block lands on.
+          expect
+            .soft(Math.abs(line.x - (after[at]?.left ?? 0)))
+            .toBeLessThanOrEqual(2);
+
+          if (
+            after.map(({ text }) => text).join() !==
+              before.map(({ text }) => text).join() ||
+            after[at]?.left !== before.at(-1)?.left
+          ) {
+            await editor.focus();
+            await page.keyboard.press("ControlOrMeta+z");
+          }
+          await expect
+            .poll(async () => (await layout(editor)).map(({ text }) => text))
+            .toEqual(start.map(({ text }) => text));
+        });
+      }
+  });

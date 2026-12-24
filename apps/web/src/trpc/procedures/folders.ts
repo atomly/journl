@@ -1,10 +1,9 @@
 import { and, eq, inArray } from "@acme/db";
-import { Folder, TreeEdge, TreeNode, zInsertFolder } from "@acme/db/schema";
+import { Folder, TreeEdge, TreeNode } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { protectedProcedure, type TRPCContext } from "../trpc";
-import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 async function getFolderNode({
   db,
@@ -25,59 +24,6 @@ async function getFolderNode({
 }
 
 export const foldersRouter = {
-  create: protectedProcedure
-    .input(zInsertFolder)
-    .mutation(async ({ ctx, input }) => {
-      return await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, ctx.workspaceId);
-        const [folder] = await tx
-          .insert(Folder)
-          .values({
-            name: input.name,
-            user_id: ctx.session.user.id,
-            workspace_id: ctx.workspaceId,
-          })
-          .returning();
-
-        if (!folder) {
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to create folder",
-          });
-        }
-
-        const [node] = await tx
-          .insert(TreeNode)
-          .values({
-            folder_id: folder.id,
-            node_type: "folder",
-            user_id: ctx.session.user.id,
-            workspace_id: ctx.workspaceId,
-          })
-          .returning();
-
-        if (!node) {
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to create folder node",
-          });
-        }
-
-        const edge = await insertEdgeAtPosition({
-          db: tx,
-          nodeId: node.id,
-          parentNodeId: null,
-          workspaceId: ctx.workspaceId,
-        });
-
-        return {
-          ...folder,
-          edge_id: edge.id,
-          node_id: node.id,
-          parent_node_id: edge.parent_node_id,
-        };
-      });
-    }),
   getById: protectedProcedure
     .input(
       z.object({

@@ -95,9 +95,6 @@ export function PagesViewRow({
   }, [page.title, titleError, isEditing]);
 
   const invalidateTitleCaches = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: trpc.pages.getById.pathKey(),
-    });
     void queryClient.invalidateQueries(treeQueryFilter);
     void queryClient.invalidateQueries(nestedFolderPagesQueryFilter);
     void queryClient.invalidateQueries({
@@ -107,7 +104,6 @@ export function PagesViewRow({
     nestedFolderPagesQueryFilter,
     queryClient,
     treeQueryFilter,
-    trpc.pages.getById,
     trpc.pages.getAll,
   ]);
 
@@ -261,14 +257,7 @@ export function PagesViewRow({
     <DeletePageDialog
       page={page}
       open={isDeleteDialogOpen}
-      onOpenChange={(open) => {
-        setIsDeleteDialogOpen(open);
-        if (!open) {
-          void queryClient.invalidateQueries({
-            queryKey: trpc.pages.getAll.pathKey(),
-          });
-        }
-      }}
+      onOpenChange={setIsDeleteDialogOpen}
     >
       <div
         role="row"

@@ -3,7 +3,6 @@
 export { getCluster, listClusters, listRecentNotes } from "./discovery-service";
 export {
   getClusterMap,
-  listRelatedThreads,
   listThreadConnections,
 } from "./map-service";
 export {

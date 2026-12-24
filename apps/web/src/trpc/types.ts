@@ -29,10 +29,6 @@ export type BillingPortal = inferProcedureOutput<
   ApiRouter["subscription"]["createBillingPortal"]
 >;
 
-export type PaginatedPagesInput = inferProcedureInput<
-  ApiRouter["pages"]["getPaginated"]
->;
-
 export type PageListInput = inferProcedureInput<ApiRouter["pages"]["getAll"]>;
 
 export type PageListItem = inferProcedureOutput<

@@ -1,4 +1,4 @@
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { type LinkableNote, NoteLinkList } from "./note-link-list";
 
@@ -22,7 +22,6 @@ const meta = preview.meta({
   args: {
     active: 0,
     everywhere: false,
-    id: "notes",
     notes: [
       note("A small balcony garden", "Home"),
       note("2026-12-18"),
@@ -105,6 +104,45 @@ export const NoMatch = meta.story({
     await expect(
       canvas.getByRole("option", { selected: true }),
     ).toHaveTextContent("Search all workspaces");
+  },
+});
+
+export const LongList = meta.story({
+  args: {
+    active: 11,
+    notes: Array.from({ length: 12 }, (_, index) => note(`Note ${index + 1}`)),
+  },
+  parameters: {
+    a11y: {
+      config: {
+        // The editor, which this story leaves out, scrolls the list with its
+        // arrow keys. The list itself never takes the focus.
+        rules: [{ enabled: false, id: "scrollable-region-focusable" }],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    const active = canvas.getByRole("option", { selected: true });
+    const scope = canvas.getByRole("option", { name: "Search all workspaces" });
+    await expect(active).toHaveTextContent("Note 12");
+    // Both are in view, and one does not cover the other.
+    await waitFor(() =>
+      expect(active.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        scope.getBoundingClientRect().top,
+      ),
+    );
+    const list = canvas.getByRole("listbox").getBoundingClientRect();
+    await expect(active.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      list.top,
+    );
+    await expect(scope.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      list.bottom,
+    );
+    // Only the active row stands out.
+    const other = canvas.getByRole("option", { name: "Note 11" });
+    await expect(getComputedStyle(other).backgroundColor).not.toBe(
+      getComputedStyle(active).backgroundColor,
+    );
   },
 });
 

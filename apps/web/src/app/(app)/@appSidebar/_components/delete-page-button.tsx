@@ -79,7 +79,6 @@ export function DeletePageDialog({
   const treeQueryFilter = trpc.tree.getChildrenPaginated.infiniteQueryFilter();
   const nestedFolderPagesQueryFilter =
     trpc.tree.getNestedPagesPaginated.infiniteQueryFilter();
-  const pageQueryKey = trpc.pages.getById.queryKey({ id: page.id });
 
   const { mutate: deletePage, isPending: isDeleting } = useMutation(
     trpc.document.delete.mutationOptions({
@@ -90,7 +89,6 @@ export function DeletePageDialog({
         await Promise.all([
           queryClient.cancelQueries(treeQueryFilter),
           queryClient.cancelQueries(nestedFolderPagesQueryFilter),
-          queryClient.cancelQueries({ queryKey: pageQueryKey }),
         ]);
 
         if (page.node_id) {
@@ -106,15 +104,13 @@ export function DeletePageDialog({
           queryClient,
           queryFilter: nestedFolderPagesQueryFilter,
         });
-
-        queryClient.removeQueries({ exact: true, queryKey: pageQueryKey });
       },
       onSettled: () =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: trpc.tree.pathKey() }),
           queryClient.invalidateQueries({ queryKey: trpc.folders.pathKey() }),
           queryClient.invalidateQueries({
-            queryKey: trpc.pages.getById.pathKey(),
+            queryKey: trpc.pages.getAll.pathKey(),
           }),
         ]),
       onSuccess: () => {

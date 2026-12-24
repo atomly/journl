@@ -6,6 +6,8 @@ import {
   type SelectionBookmark,
 } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
+import type { EditorView } from "@tiptap/pm/view";
+import { BlockDropLine } from "./block-drop-line";
 import { selectedBlocks } from "./commands";
 import { createEditorId } from "./id";
 import { blockAt, copySlice } from "./identity";
@@ -60,6 +62,33 @@ export function cancelNativeBlockDrag(editor: Editor): void {
 }
 
 /**
+ * The block a drop lands next to. Whole blocks use the target row's vertical
+ * half, not the horizontal caret position inside its text. This matches the
+ * touch path and makes moving back above a paragraph stable.
+ */
+function rowAt(view: EditorView, pos: number, y: number) {
+  const resolved = view.state.doc.resolve(pos);
+  let depth = resolved.depth;
+  while (depth > 0 && resolved.node(depth).type.name !== "betterEditorBlock")
+    depth--;
+  const rowPos = depth > 0 ? resolved.before(depth) : pos;
+  const node = view.state.doc.nodeAt(rowPos);
+  if (node?.type.name !== "betterEditorBlock") return null;
+  const element = view.nodeDOM(rowPos);
+  if (!(element instanceof HTMLElement)) return null;
+  const rect = (
+    element.querySelector("[data-better-editor-body]") ?? element
+  ).getBoundingClientRect();
+  if (rect.height === 0) return null;
+  return {
+    after: y >= rect.top + rect.height / 2,
+    element,
+    nodeSize: node.nodeSize,
+    pos: rowPos,
+  };
+}
+
+/**
  * Map the retained source through edits and validate it again at drop time.
  * Moves preserve block IDs; modifier-key copies receive fresh IDs. Owned stale
  * drops cancel instead of falling back to clipboard import. Successful drops form
@@ -68,12 +97,46 @@ export function cancelNativeBlockDrag(editor: Editor): void {
 export const nativeBlockDragExtension = Extension.create({
   addProseMirrorPlugins() {
     const editor = this.editor;
+    const line = new BlockDropLine();
     return [
       new Plugin<Session | null>({
         key,
         props: {
           handleDOMEvents: {
+            dragleave(view, event) {
+              const to = event.relatedTarget;
+              if (!(to instanceof Node && view.dom.contains(to))) line.hide();
+              return false;
+            },
+            dragover(view, event) {
+              const session = key.getState(view.state);
+              if (!session?.valid || !view.editable) return false;
+              const target = view.posAtCoords({
+                left: event.clientX,
+                top: event.clientY,
+              });
+              const row = target && rowAt(view, target.pos, event.clientY);
+              if (!target || !row) {
+                line.hide();
+                return false;
+              }
+              const selection = session.bookmark.resolve(view.state.doc);
+              const copy = isMacOS() ? event.altKey : event.ctrlKey;
+              if (
+                !copy &&
+                target.pos >= selection.from &&
+                target.pos <= selection.to
+              )
+                line.hide();
+              else line.show(view, row.element, row.after);
+              // ProseMirror's own drop cursor follows the caret position, which
+              // is not where whole blocks land. It listens on this element too.
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              return true;
+            },
             drop(view, event) {
+              line.hide();
               const raw = event.dataTransfer?.getData(BLOCK_DRAG_MIME);
               if (!raw) return false;
               let payload: { owner?: unknown; token?: unknown };
@@ -133,34 +196,10 @@ export const nativeBlockDragExtension = Extension.create({
                 const slice = copy
                   ? copySlice(source, () => createEditorId())
                   : source;
-                // Whole blocks use the target row's vertical half, not the
-                // horizontal caret position inside its text. This matches the
-                // touch path and makes moving back above a paragraph stable.
-                const resolved = view.state.doc.resolve(target.pos);
-                let depth = resolved.depth;
-                while (
-                  depth > 0 &&
-                  resolved.node(depth).type.name !== "betterEditorBlock"
-                )
-                  depth--;
-                const rowPos = depth > 0 ? resolved.before(depth) : target.pos;
-                const row = view.state.doc.nodeAt(rowPos);
-                const dom =
-                  row?.type.name === "betterEditorBlock"
-                    ? view.nodeDOM(rowPos)
-                    : null;
-                const surface =
-                  dom instanceof Element
-                    ? (dom.querySelector("[data-better-editor-body]") ?? dom)
-                    : null;
-                const rect = surface?.getBoundingClientRect();
-                const destination =
-                  rect && rect.height > 0 && row
-                    ? rowPos +
-                      (event.clientY >= rect.top + rect.height / 2
-                        ? row.nodeSize
-                        : 0)
-                    : dropPoint(view.state.doc, target.pos, slice);
+                const row = rowAt(view, target.pos, event.clientY);
+                const destination = row
+                  ? row.pos + (row.after ? row.nodeSize : 0)
+                  : dropPoint(view.state.doc, target.pos, slice);
                 if (destination === null) {
                   cancel();
                   return true;
@@ -208,8 +247,13 @@ export const nativeBlockDragExtension = Extension.create({
           };
           view.dom.ownerDocument.addEventListener("dragend", end);
           return {
-            destroy: () =>
-              view.dom.ownerDocument.removeEventListener("dragend", end),
+            destroy: () => {
+              line.hide();
+              view.dom.ownerDocument.removeEventListener("dragend", end);
+            },
+            update: () => {
+              if (!key.getState(view.state)) line.hide();
+            },
           };
         },
       }),

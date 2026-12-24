@@ -69,7 +69,9 @@ export const SaveError = meta.story({
     const name = await screen.findByRole("textbox", { name: "Name" });
     await userEvent.type(name, " trips");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await expect(await screen.findByRole("alert")).toBeVisible();
+    const alert = await screen.findByRole("alert");
+    // The dialog can still be fading in.
+    await waitFor(() => expect(alert).toBeVisible());
     await expect(name).toHaveValue("Work trips");
   },
 });

@@ -53,6 +53,20 @@ dark mode. Import it after Tailwind and `materials.css`:
 
 The consumer sets `--font-inter`; the theme uses it for `--font-sans`.
 
+Components and app styles take their colors, shadows and corners from these
+tokens, so that a theme change reaches all of them. Each token has a light and a
+dark value, so a rule needs no `.dark` copy:
+
+| For | Use |
+| --- | --- |
+| The open page or another current choice | `--selected`, `--selected-foreground`, `--selected-hover` |
+| The main action of a view, such as Send | `--strong`, `--strong-foreground`, `--strong-hover`, `--strong-disabled` |
+| A row under the pointer | `--row-hover` |
+| A popup's shadow | `--depth` |
+| Corners | `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-xl` |
+
+Add a token when none fits.
+
 ## Stories
 
 Each primitive's stories sit next to it, such as `src/button.stories.tsx`.

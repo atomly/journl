@@ -20,7 +20,6 @@ import type { Editor } from "@tiptap/core";
 import {
   type CSSProperties,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -64,7 +63,6 @@ function OpenMenu({
   keys,
   query,
 }: Parameters<typeof NoteLinkMenu>[0] & { query: Query }) {
-  const id = useId();
   const { active: workspace, list: workspaces } = useWorkspaces();
   const [everywhere, setEverywhere] = useState(false);
   const [today] = useState(journalToday);
@@ -128,18 +126,6 @@ function OpenMenu({
     if (abandoned) closeNoteLinks(editor);
   }, [abandoned, editor]);
 
-  useEffect(() => {
-    const { dom } = editor.view;
-    dom.setAttribute("aria-controls", id);
-    dom.setAttribute("aria-autocomplete", "list");
-    if (rows) dom.setAttribute("aria-activedescendant", `${id}-${active}`);
-    return () => {
-      dom.removeAttribute("aria-controls");
-      dom.removeAttribute("aria-autocomplete");
-      dom.removeAttribute("aria-activedescendant");
-    };
-  }, [active, editor, id, rows]);
-
   const position = useMenuPosition(editor, query.from);
   if (abandoned) return null;
   return (
@@ -148,8 +134,8 @@ function OpenMenu({
       data-tiptap-controls=""
       data-tiptap-owner={editor.instanceId}
       active={active}
+      editor={editor}
       everywhere={everywhere}
-      id={id}
       notes={notes}
       onActiveChange={select}
       onPick={pick}

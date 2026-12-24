@@ -150,16 +150,6 @@ export async function getClusterMap(
   };
 }
 
-export async function listRelatedThreads(
-  database: Database,
-  workspaceId: string,
-  clusterId: string,
-) {
-  return (
-    await listThreadConnections(database, workspaceId, { clusterId, limit: 24 })
-  ).items;
-}
-
 /** All authored cross-thread references, paginated independently of the visible map. */
 export async function listThreadConnections(
   database: Database,

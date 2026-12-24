@@ -52,7 +52,7 @@ export function useMoveTreeItem() {
           queryClient.invalidateQueries({ queryKey: trpc.tree.pathKey() }),
           queryClient.invalidateQueries({ queryKey: trpc.folders.pathKey() }),
           queryClient.invalidateQueries({
-            queryKey: trpc.pages.getById.pathKey(),
+            queryKey: trpc.pages.getAll.pathKey(),
           }),
         ]);
       },

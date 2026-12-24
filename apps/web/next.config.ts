@@ -5,10 +5,8 @@ import {
   loadWorkflowEnvironmentVariables,
   parseNextDevOrigins,
 } from "~/env";
-import { prepareLocalWorkflowStorage } from "./src/workflows/local-storage";
 
-// Preserve local Workflow history outside Next.js build artifacts.
-prepareLocalWorkflowStorage(process.cwd(), loadWorkflowEnvironmentVariables());
+loadWorkflowEnvironmentVariables();
 
 const config: NextConfig = {
   allowedDevOrigins: parseNextDevOrigins(env.AUTH_DEV_ORIGINS),

@@ -4,8 +4,8 @@ import { cn } from "cn";
 
 // Error boundaries must be Client Components
 
-import Link from "next/link";
 import { useEffect } from "react";
+import Link from "~/workspaces/link";
 
 export default function JournalEntryError({
   error,

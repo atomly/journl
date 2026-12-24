@@ -2,6 +2,7 @@
 
 import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
+import { useState } from "react";
 import { ErrorToaster } from "~/components/auth/error-toaster";
 import { recheckSession, SessionGuard } from "~/components/auth/session-guard";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
@@ -12,6 +13,7 @@ import { JournlAgentProvider } from "~/hooks/use-journl-agent";
 import { JournlChatProvider } from "~/hooks/use-journl-chat";
 import type { AppPreferences } from "~/preferences/app-preferences";
 import { TRPCReactProvider } from "~/trpc/react";
+import { useWorkspaceId } from "~/workspaces/navigation";
 
 type AppProvidersProps = {
   children: React.ReactNode;
@@ -24,12 +26,20 @@ export function AppProviders({
   owner,
   initialPreferences,
 }: AppProvidersProps) {
+  const routeId = useWorkspaceId();
+  // Account routes have no workspace segment. Keep this tab's sidebar and
+  // query client mounted so the closing mobile sheet can restore focus.
+  const [previous, setPrevious] = useState({ id: routeId, owner });
+  if (previous.owner !== owner || (routeId && routeId !== previous.id))
+    setPrevious({ id: routeId, owner });
+  const workspaceId = routeId || (previous.owner === owner ? previous.id : "");
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <EditorOwnerProvider owner={owner}>
         <AppEventProvider>
           <TRPCReactProvider
             key={owner}
+            workspaceId={workspaceId}
             onUnauthorized={recheckSession}
             owner={owner}
           >

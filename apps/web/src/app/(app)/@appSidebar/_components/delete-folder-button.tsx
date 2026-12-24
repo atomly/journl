@@ -13,7 +13,6 @@ import {
 } from "@acme/ui/dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
@@ -24,6 +23,10 @@ import {
 } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "~/workspaces/navigation";
 
 type DeleteFolderDialogProps = {
   folder: Folder;
@@ -73,8 +76,8 @@ export function DeleteFolderDialog({
   open,
   onOpenChange,
 }: DeleteFolderDialogProps) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = useWorkspacePathname();
+  const router = useWorkspaceRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();

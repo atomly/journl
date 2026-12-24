@@ -13,6 +13,7 @@ import {
   type DocumentWriter,
 } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext as AgentState } from "~/ai/mastra/agents/journl-agent-context";
+import { withinWorkspace } from "~/workspaces/paths";
 
 type EditorId = AgentState["activeEditors"][number];
 type RegisteredEditor = {
@@ -72,7 +73,8 @@ export function JournlAgentProvider({
     writeClaimed: true,
   });
   const getView = useCallback((): AgentState["view"] => {
-    const { pathname, view } = state.current;
+    const { view } = state.current;
+    const pathname = withinWorkspace(state.current.pathname ?? "");
     const page = pathname?.match(/^\/pages\/([^/]+)\/?$/);
     if (page)
       return {

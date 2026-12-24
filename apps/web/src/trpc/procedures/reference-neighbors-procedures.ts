@@ -210,13 +210,13 @@ export const referenceNeighborsProcedures = {
       >();
       for (const page of sourcePages)
         sourceMeta.set(page.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
           kind: "page",
           title: page.title,
         });
       for (const entry of sourceEntries)
         sourceMeta.set(entry.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
           kind: "journal",
           title: entry.date,
         });

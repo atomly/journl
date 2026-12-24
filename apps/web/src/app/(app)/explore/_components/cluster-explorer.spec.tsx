@@ -49,6 +49,7 @@ function navigate(route: string) {
   for (const listener of mock.listeners) listener();
 }
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/explore",
   useRouter: () => ({ push: (route: string) => navigate(route) }),
 }));
 vi.mock("next/link", () => ({

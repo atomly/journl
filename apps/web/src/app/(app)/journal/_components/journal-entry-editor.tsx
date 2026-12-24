@@ -5,7 +5,6 @@ import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import Link from "next/link";
 import {
   type ComponentProps,
   createContext,
@@ -30,6 +29,7 @@ import { useToday } from "~/hooks/use-today";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 

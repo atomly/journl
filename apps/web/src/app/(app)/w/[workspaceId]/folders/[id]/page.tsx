@@ -1,20 +1,21 @@
-import { notFound } from "next/navigation";
+import { FolderDeleteAction } from "~/app/(app)/folders/_components/folder-delete-action";
+import { FolderNestedPagesList } from "~/app/(app)/folders/_components/folder-nested-pages-list";
+import { FolderTitleInput } from "~/app/(app)/folders/_components/folder-title-input";
 import { api } from "~/trpc/server";
-import { FolderDeleteAction } from "../_components/folder-delete-action";
-import { FolderNestedPagesList } from "../_components/folder-nested-pages-list";
-import { FolderTitleInput } from "../_components/folder-title-input";
+import { redirectMovedItem } from "~/workspaces/legacy-page";
 
 export default async function FolderDetailsPage({
   params,
+  searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; workspaceId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await params;
+  const { id, workspaceId } = await params;
   const folder = await api.folders.getById({ id });
 
-  if (!folder) {
-    notFound();
-  }
+  if (!folder)
+    return redirectMovedItem("folders", id, workspaceId, await searchParams);
 
   return (
     <div

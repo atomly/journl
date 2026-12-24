@@ -25,11 +25,11 @@ import { Surface } from "@acme/ui/surface";
 import { useQuery } from "@tanstack/react-query";
 
 import { XIcon } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
 import { HeaderSearchTrigger } from "./header-search-trigger";
 
 const MIN_QUERY_LENGTH = 2;
@@ -61,7 +61,7 @@ export function HeaderSearchButton({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [keyboardNavigation, setKeyboardNavigation] = useState(false);
-  const router = useRouter();
+  const router = useWorkspaceRouter();
   const [debouncedQuery] = useDebounce(query, debounceTime);
 
   // Keyboard shortcut handlers

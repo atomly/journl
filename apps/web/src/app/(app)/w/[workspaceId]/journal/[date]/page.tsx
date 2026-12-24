@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { api } from "~/trpc/server";
 import {
   JournalEntryAgentView,
   JournalEntryHeader,
   JournalEntryProvider,
   JournalEntryWrapper,
-} from "../_components/journal-entry-editor";
-import { DynamicJournalEntryEditor } from "../_components/journal-entry-editor.dynamic";
-import { JournalEntrySkeleton } from "../_components/journal-entry-skeleton";
+} from "~/app/(app)/journal/_components/journal-entry-editor";
+import { DynamicJournalEntryEditor } from "~/app/(app)/journal/_components/journal-entry-editor.dynamic";
+import { JournalEntrySkeleton } from "~/app/(app)/journal/_components/journal-entry-skeleton";
+import { api } from "~/trpc/server";
 
 export default async function Page({
   params,

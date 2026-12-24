@@ -6,12 +6,12 @@ import {
   type NodeProps,
   Position,
 } from "@xyflow/react";
-import Link from "next/link";
 import { useMemo } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { layoutMap } from "~/references/explore-layout";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import type { RouterOutputs } from "~/trpc";
+import Link from "~/workspaces/link";
 import {
   type ExploreCamera,
   ExploreFlow,

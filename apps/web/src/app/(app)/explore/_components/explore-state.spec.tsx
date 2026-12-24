@@ -47,8 +47,11 @@ test("account changes never restore another owner's cursors, search or navigatio
     );
     await render("a");
     expect(container.textContent).toContain("owner-a-cursor");
-    expect(sessionStorage.getItem("journl:explore:b:overview")).not.toContain(
-      "Private project",
+    expect(sessionStorage.length).toBe(0);
+    await act(async () => root.render(null));
+    await render("a");
+    expect(container.querySelector("output")?.textContent).toBe(
+      '{"search":""}',
     );
   } finally {
     await act(async () => root.unmount());

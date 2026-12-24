@@ -27,14 +27,17 @@ import {
   Folder,
   XIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { localDate } from "~/lib/local-date";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "~/workspaces/navigation";
 
 function RouteDisclosure({
   open,
@@ -125,8 +128,8 @@ function RouteDisclosure({
 }
 
 export function HeaderRouteActions({ actions }: { actions?: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = useWorkspacePathname();
+  const router = useWorkspaceRouter();
   const trpc = useTRPC();
   const agent = useJournlAgent();
   const currentTitle = useSyncExternalStore(

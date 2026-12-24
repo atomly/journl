@@ -10,7 +10,7 @@ import { TRPCReactProvider, useTRPCClient } from "./react";
 
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 
-test("navigation keeps the owner's cache; account changes discard private cached Library rows", async () => {
+test("navigation keeps the owner's cache; account changes discard private cached pages", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
   let current!: QueryClient;

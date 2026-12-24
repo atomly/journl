@@ -2,7 +2,6 @@
 
 import { Button } from "@acme/ui/button";
 import { Maximize2, Minimize2, PanelRight, Sparkle } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useSidebar } from "~/components/ui/sidebar";
@@ -11,10 +10,11 @@ import {
   CHAT_SIDEBAR_WIDTH_REM_DEFAULT,
   CHAT_SIDEBAR_WIDTH_REM_MAX,
 } from "~/preferences/app-preferences";
+import { useWorkspacePathname } from "~/workspaces/navigation";
 
 export function AssistantIdentity() {
   const agent = useJournlAgent();
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const context = useSyncExternalStore(
     agent.subscribe,
     () => {

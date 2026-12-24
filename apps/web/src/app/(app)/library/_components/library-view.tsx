@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { FolderClosed, Search } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { TreeMoveDialog } from "~/components/tree-move-actions";
@@ -19,6 +18,7 @@ import {
 } from "~/lib/tree-model";
 import { getLibraryPagesQueryOptions } from "~/trpc/options/library-pages-query-options";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import {
   type FolderTone,

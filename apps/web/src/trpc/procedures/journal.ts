@@ -185,7 +185,7 @@ export const journalRouter = {
             documentId: original.id,
             label: input.title,
             targetKind: "document",
-            url: `/pages/${page.id}`,
+            url: `/w/${owner}/pages/${page.id}`,
             version: 1,
           },
           type: "referenceCard",

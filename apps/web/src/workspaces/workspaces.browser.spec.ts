@@ -6,23 +6,11 @@ import {
   scrollPagesTo,
   test,
 } from "~/testing/browser/fixtures";
-
-type Workspace = { id: string; isOriginal: boolean; name: string };
-
-async function call(page: Page, path: string, input?: unknown) {
-  const url = `/api/trpc/workspace.${path}`;
-  const response = await (input
-    ? page.request.post(url, { data: { json: input } })
-    : page.request.get(url));
-  expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()).result.data.json;
-}
-
-const addWorkspace = (
-  page: Page,
-  name: string,
-  icon = "Star",
-): Promise<Workspace> => call(page, "create", { icon, name });
+import {
+  addPages,
+  addWorkspace,
+  removeAddedWorkspaces,
+} from "~/testing/browser/workspaces";
 
 /** Phones keep the sidebar in a sheet. */
 async function openNavigation(page: Page, isMobile: boolean) {
@@ -46,9 +34,7 @@ const tabNames = (page: Page) =>
     );
 
 test.afterEach(async ({ page }) => {
-  const list: Workspace[] = await call(page, "list");
-  for (const { id, isOriginal, name } of list)
-    if (!isOriginal) await call(page, "remove", { id, name });
+  await removeAddedWorkspaces(page);
 });
 
 test("each workspace has its own journal, and switching leaves other tabs alone", async ({
@@ -115,11 +101,7 @@ test("a switch opens the workspace before the server answers", async ({
   isMobile,
 }) => {
   const { id } = await addWorkspace(page, "Garden", "Sprout");
-  const created = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: "Seed list" } },
-    headers: { "x-workspace-id": id },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
+  await addPages(page, id, ["Seed list"]);
 
   const preloaded = Promise.all([
     page.waitForResponse(

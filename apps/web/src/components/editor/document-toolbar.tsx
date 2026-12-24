@@ -61,6 +61,7 @@ import {
   IndentDecrease,
   IndentIncrease,
   Italic,
+  Link,
   MoreHorizontal,
   Paintbrush,
   Redo2,
@@ -72,6 +73,7 @@ import { type ReactNode, useState } from "react";
 import { copyTextToClipboard } from "~/lib/clipboard";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
+import { canOpenNoteLinks, openNoteLinks } from "./note-links";
 import {
   type InsertReference,
   ReferenceDisplayControl,
@@ -283,6 +285,7 @@ export function EditorToolbarItems({
       formattable:
         instance.state.selection instanceof CellSelection ||
         instance.can().setMark("bold"),
+      noteLinks: canOpenNoteLinks(instance),
       redo: instance.can().redo(),
       undo: instance.can().undo(),
     };
@@ -544,6 +547,15 @@ export function EditorToolbarItems({
       >
         <Copy />
       </EditorTool>
+      {capabilities?.noteLinks !== undefined && (
+        <EditorTool
+          label="Link to a note"
+          disabled={!editable || !capabilities.noteLinks}
+          onClick={() => openNoteLinks(editor)}
+        >
+          <AtSign />
+        </EditorTool>
+      )}
       <LinkMenu
         editor={editor}
         open={linkOpen}
@@ -552,7 +564,7 @@ export function EditorToolbarItems({
         renderTrigger={
           <EditorHint label="Insert link or reference" shortcut="Mod-k">
             <Button variant="ghost" size="icon" aria-label="Insert link">
-              <AtSign />
+              <Link />
             </Button>
           </EditorHint>
         }

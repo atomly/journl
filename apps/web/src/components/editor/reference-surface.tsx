@@ -9,7 +9,7 @@ import {
   type ReferenceProps,
   zReferenceProps,
 } from "@acme/document";
-import { describeExternal } from "@acme/references";
+import { describeExternal, type ReferencePreviewData } from "@acme/references";
 import {
   PreviewIcon,
   PreviewImage,
@@ -21,6 +21,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState } from "react";
+import { journalTitle } from "~/lib/journal-date";
+import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { ReferenceClientContext } from "./reference-client";
 import type { ReferenceViewsOptions } from "./reference-views";
 
@@ -38,6 +40,10 @@ function targetOf(props: ReferenceProps): Target | null {
   return props.targetKind === "external" && safeEditorUrl(props.url)
     ? { kind: "external", url: props.url }
     : null;
+}
+function noteTitle({ kind, title }: ReferencePreviewData) {
+  if (kind === "journal") return title && journalTitle(title);
+  return title || (kind === "page" ? "New page" : undefined);
 }
 function embedTree(value: unknown): DocumentBlock[] | null {
   if (!Array.isArray(value)) return null;
@@ -90,7 +96,7 @@ function ResolvedReference({
   const title =
     (inline ? props.label : undefined) ||
     (inline ? preview?.compactLabel : undefined) ||
-    (preview?.status === "ready" ? preview.title : undefined) ||
+    (preview?.status === "ready" ? noteTitle(preview) : undefined) ||
     props.label ||
     (target?.kind === "external"
       ? describeExternal(target.url)?.sourceLabel || "External link"
@@ -105,7 +111,10 @@ function ResolvedReference({
     preview?.icon ??
     (target?.kind === "external"
       ? describeExternal(target.url)?.icon
-      : "document");
+      : preview?.kind === "journal"
+        ? "journal"
+        : "document");
+  const home = preview?.workspace;
   const [expanded, setExpanded] = useState(false);
   const embed = view.node.type.name === "contentEmbed";
   const key = `${props.documentId}#${props.blockId}`;
@@ -180,7 +189,15 @@ function ResolvedReference({
           data-tiptap-controls=""
           data-tiptap-owner={view.editor.instanceId}
         >
-          <strong>{title}</strong>
+          <div>
+            <strong>{title}</strong>
+            {home && (
+              <span className="content-reference-home">
+                <WorkspaceIcon icon={home.icon} className="size-[13px]" />
+                {home.name}
+              </span>
+            )}
+          </div>
           <PreviewStatus
             className="content-reference-card-excerpt"
             loading={isPending}
@@ -221,7 +238,7 @@ function ResolvedReference({
             <ChevronRight
               style={{ transform: expanded ? "rotate(90deg)" : undefined }}
             />
-            <strong>{title}</strong>
+            <strong>{home ? `${title} · ${home.name}` : title}</strong>
           </SurfaceButton>
           {menu}
           {!targetUnavailable && (
@@ -292,6 +309,7 @@ function ResolvedReference({
                     "Referenced note"))
             : ""}
           {preview?.sourceStatus ? ` · ${preview.sourceStatus}` : ""}
+          {home ? ` · ${home.name}` : ""}
         </div>
       </div>
     </article>

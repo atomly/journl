@@ -1,6 +1,7 @@
 "use client";
 import {
   Book,
+  Calendar,
   CircleDot,
   ExternalLink,
   FileText,
@@ -23,6 +24,7 @@ import type {
 const icons: Record<string, ComponentType<ComponentProps<"svg">>> = {
   document: FileText,
   issue: CircleDot,
+  journal: Calendar,
   "pull-request": GitPullRequest,
   repository: Book,
 };

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { JournalMonth } from "./journal-month";
+import "../journal.css";
 
 const meta = preview.meta({
   args: {
@@ -47,6 +48,21 @@ export const Month = meta.story({
       canvas.getByRole("button", { name: /previous month/i }),
     );
     await expect(args.onMonthChange).toHaveBeenLastCalledWith("2026-11");
+  },
+});
+
+/** A soft light passes over the days until their dots are known. */
+export const Loading = meta.story({
+  args: { loading: true, written: [] },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await expect(
+      canvasElement.querySelector('[aria-busy="true"]'),
+    ).toContainElement(canvas.getByRole("grid"));
+    // Days can already be picked.
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Thursday, December 17, 2026" }),
+    );
+    await expect(args.onPick).toHaveBeenLastCalledWith("2026-12-17");
   },
 });
 

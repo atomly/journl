@@ -13,13 +13,19 @@ export function JournalCalendar({
   ...props
 }: Omit<
   ComponentProps<typeof JournalMonth>,
-  "month" | "onMonthChange" | "onPick" | "reading" | "today" | "written"
+  | "loading"
+  | "month"
+  | "onMonthChange"
+  | "onPick"
+  | "reading"
+  | "today"
+  | "written"
 > & { onPick?: () => void }) {
   const trpc = useTRPC();
   const { openDay, today } = useJournal();
   const { month, reading = today, setMonth } = useJournalReading();
   const from = `${month}-01`;
-  const { data: written = [] } = useQuery({
+  const { data: written = [], isPending } = useQuery({
     ...trpc.journal.getDates.queryOptions({
       from,
       to: addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1),
@@ -28,6 +34,7 @@ export function JournalCalendar({
   return (
     <JournalMonth
       {...props}
+      loading={isPending}
       month={month}
       onMonthChange={setMonth}
       onPick={(date) => {

@@ -345,6 +345,34 @@
   color: var(--journal-selected-ink);
   font-weight: 650;
 }
+/* While a month loads, a soft light passes over its days. The mask is part of
+   the animation, so a month that loads faster than the delay does not flash. It
+   goes on each week, because Safari hides a table body that has a mask.
+   A mask also cuts off the outline of a focused day, so that week has none. */
+[aria-busy="true"] > .journal-calendar .rdp-week:not(:has(:focus-visible)) {
+  animation: journal-calendar-sweep 1.5s linear 150ms infinite;
+}
+@keyframes journal-calendar-sweep {
+  from {
+    mask:
+      linear-gradient(100deg, #0006 35%, #000 50%, #0006 65%) 100% 0 / 300% 100%;
+  }
+  to {
+    mask:
+      linear-gradient(100deg, #0006 35%, #000 50%, #0006 65%) 0 0 / 300% 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [aria-busy="true"] > .journal-calendar .rdp-week:not(:has(:focus-visible)) {
+    animation-name: journal-calendar-dim;
+  }
+}
+@keyframes journal-calendar-dim {
+  from,
+  to {
+    opacity: 0.4;
+  }
+}
 .journal-popover {
   width: 288px;
   padding: 12px;

@@ -89,6 +89,7 @@
     "./engine/links": "./src/engine/links.ts",
     "./engine/atom-selection": "./src/engine/atom-selection.ts",
     "./nodes/properties": "./src/nodes/properties.ts",
+    "./nodes/callout": "./src/nodes/callout.ts",
     "./nodes/paragraph": "./src/nodes/paragraph.ts",
     "./nodes/heading": "./src/nodes/heading.ts",
     "./nodes/quote": "./src/nodes/quote.ts",

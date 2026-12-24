@@ -1,3 +1,4 @@
+import { callout } from "@acme/better-editor/nodes/callout";
 import { codeBlock } from "@acme/better-editor/nodes/code-block";
 import { divider } from "@acme/better-editor/nodes/divider";
 import {
@@ -64,6 +65,7 @@ export const testDocument = compose(
   paragraph,
   heading,
   quote,
+  callout,
   ...lists,
   codeBlock,
   divider,

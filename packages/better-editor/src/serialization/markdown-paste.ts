@@ -1,5 +1,5 @@
 import { Fragment, type ResolvedPos, Slice } from "@tiptap/pm/model";
-import type { PhrasingContent, RootContent } from "mdast";
+import type { Blockquote, PhrasingContent, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { IdFactory } from "../engine/identity";
 import { safeEditorUrl } from "../engine/schema";
@@ -77,6 +77,30 @@ export function markdownClipboard(
     ...data,
     id: createId(),
   });
+  /** `> [!NOTE]`, the way GitHub writes a callout. */
+  const alert = (node: Blockquote): DocumentBlock | undefined => {
+    const [first, ...rest] = node.children;
+    const marker = first?.type === "paragraph" && first.children[0];
+    if (!marker || marker.type !== "text") return;
+    const match =
+      /^\[!(?:note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i.exec(
+        marker.value,
+      );
+    if (!match) return;
+    const text = { ...marker, value: marker.value.slice(match[0].length) };
+    const content = [...(text.value ? [text] : []), ...first.children.slice(1)];
+    // The text can also start in a paragraph of its own.
+    const [next] = rest;
+    if (!content.length && next?.type === "paragraph") {
+      content.push(...next.children);
+      rest.shift();
+    }
+    return block({
+      children: blocks(rest),
+      content: inlines(content),
+      type: "callout",
+    });
+  };
   const blocks = (nodes: RootContent[]): DocumentBlock[] =>
     nodes.flatMap((node): DocumentBlock[] => {
       switch (node.type) {
@@ -102,10 +126,13 @@ export function markdownClipboard(
           ];
         case "thematicBreak":
           return [block({ type: "divider" })];
-        case "blockquote":
+        case "blockquote": {
+          const callout = schema.nodes.callout && alert(node);
+          if (callout) return [callout];
           return blocks(node.children).map((item) =>
             item.type === "paragraph" ? { ...item, type: "quote" } : item,
           );
+        }
         case "list":
           return node.children.map((item, index) => {
             const [first, ...rest] = item.children;

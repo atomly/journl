@@ -52,6 +52,12 @@ export const blockChoices: BlockChoice[] = [
     type: "quote",
   },
   {
+    aliases: "note tip info box",
+    group: "Text",
+    title: "Callout",
+    type: "callout",
+  },
+  {
     aliases: "todo task",
     group: "Lists",
     props: { checked: false },

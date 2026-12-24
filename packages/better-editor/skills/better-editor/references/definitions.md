@@ -12,6 +12,7 @@ Add each feature to the shared definition before exposing its controls.
 | Feature | Exports under `nodes/` | Example data |
 | --- | --- | --- |
 | Headings and quotes | `heading` from `heading`, `quote` from `quote` | A heading can set `props: { level: 2 }`. |
+| Callouts | `callout` from `callout` | Text in a box. Put more blocks in `children`. |
 | Lists | `bulletListItem`, `numberedListItem`, `checkListItem`, `toggleListItem` from `lists` | Set `checked` on a task. Put nested items in `children`. |
 | Code and separators | `codeBlock` from `code-block`, `divider` from `divider` | Use plain text and a language for code. Omit the divider body. |
 | Attachments | `image`, `video`, `audio`, `file` from `media` | Use a permanent `url` and an optional `caption`. |

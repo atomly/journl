@@ -223,7 +223,14 @@ export function interchange(definition: DocumentDefinition) {
         let text = blockText(view, false);
         if (type === "heading")
           text = `${"#".repeat(props.level ?? 1)} ${text}`;
-        if (type === "quote")
+        const children = block.children?.length
+          ? documentMarkdown(block.children, options)
+          : "";
+        // GitHub's syntax for a callout. Other readers show it as a quote. What
+        // is inside the callout is inside the quote too.
+        if (type === "callout")
+          text = `[!NOTE]\n${text}${children && `\n\n${children}`}`;
+        if (type === "quote" || type === "callout")
           text = text
             .split("\n")
             .map((line) => `> ${line}`)
@@ -236,9 +243,6 @@ export function interchange(definition: DocumentDefinition) {
               : type === "bulletListItem" || type === "toggleListItem"
                 ? "- "
                 : "";
-        const children = block.children?.length
-          ? documentMarkdown(block.children, options)
-          : "";
         const separator =
           index === 0
             ? ""
@@ -252,7 +256,7 @@ export function interchange(definition: DocumentDefinition) {
           separator +
           marker +
           text +
-          (children
+          (children && type !== "callout"
             ? `\n${children
                 .split("\n")
                 .map((line) => `    ${line}`)
@@ -307,7 +311,9 @@ export function interchange(definition: DocumentDefinition) {
             ? `h${props.level ?? 1}`
             : type === "quote"
               ? "blockquote"
-              : "p";
+              : type === "callout"
+                ? "aside"
+                : "p";
         const own = ["table", "divider", "codeBlock", "image"].includes(type)
           ? text
           : `<${tag}>${text}</${tag}>`;

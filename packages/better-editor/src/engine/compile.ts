@@ -14,7 +14,12 @@ import type {
 } from "../spec/types";
 import { validateProps } from "../spec/validate";
 import { documentExtensions, inlineBlockTypes, safeEditorUrl } from "./schema";
-import { htmlAttrs, parseAttrs, propsAttribute } from "./schema-attributes";
+import {
+  htmlAttrs,
+  parseAttrs,
+  propsAttribute,
+  textStyle,
+} from "./schema-attributes";
 import { tableExtensions } from "./table-schema";
 
 /** Keep the local definition on the root spec, outside document JSON and updates. */
@@ -53,8 +58,9 @@ function customNode(node: NodeDefinition) {
     ],
     renderHTML: ({ node: instance }) => {
       const attrs = { [marker]: name, ...htmlAttrs(instance.attrs) };
-      if (content !== "none")
-        return [content === "text" ? "pre" : "div", attrs, 0];
+      if (content === "text") return ["pre", attrs, 0];
+      if (content === "inline")
+        return ["div", { ...attrs, style: textStyle(instance.attrs.props) }, 0];
       const label = node.fallback?.(instance.attrs.props ?? {}) ?? {
         text: name,
       };

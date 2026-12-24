@@ -17,6 +17,7 @@ const visualMedia = {
 export const blockProps = {
   audio: object({ ...media, showPreview: z.boolean().optional() }),
   bulletListItem: object(textProps),
+  callout: object(textProps),
   checkListItem: object({
     ...textProps,
     checked: z.boolean().optional(),

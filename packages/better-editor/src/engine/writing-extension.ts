@@ -192,7 +192,10 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, defaultName(state.schema)),
             );
-          if (body.type.name === "heading" || body.type.name === "quote") {
+          // The box goes first, also below text that could take in its own.
+          if (body.type.name === "callout")
+            return run(() => changeBlockType(state, defaultName(state.schema)));
+          if (["heading", "quote"].includes(body.type.name)) {
             const previous = target.index
               ? target.siblings.child(target.index - 1)
               : null;
@@ -228,23 +231,25 @@ export function writingExtension(createId: IdFactory) {
           const listItem = lists.has(body.type.name);
           const atEnd =
             state.selection.$from.parentOffset === body.content.size;
-          if (body.type.name === "heading" && isToggle(body) && atEnd) {
+          const callout = body.type.name === "callout";
+          const toggle = body.type.name === "heading" && isToggle(body);
+          if ((callout || toggle) && atEnd) {
             // New writing belongs in the section, unless the section is hidden.
+            // It belongs below a callout, and the blocks in there stay.
             const paragraph = state.schema.nodes.betterEditorBlock?.create(
               { id: createId() },
               defaultBody(state.schema),
             );
             if (!paragraph) return false;
             const tr = state.tr;
-            const collapsed = isCollapsed(state, target.id);
-            if (collapsed)
-              tr.insert(target.pos + target.node.nodeSize, paragraph);
+            const below = callout || isCollapsed(state, target.id);
+            if (below) tr.insert(target.pos + target.node.nodeSize, paragraph);
             else
               insertChildren(tr, target.id, Fragment.from(paragraph), "start");
             tr.setSelection(
               TextSelection.create(
                 tr.doc,
-                collapsed
+                below
                   ? target.pos + target.node.nodeSize + 2
                   : target.pos + 1 + body.nodeSize + 3,
               ),
@@ -272,8 +277,8 @@ export function writingExtension(createId: IdFactory) {
                 ? indentBlock(state, true)
                 : changeBlockType(state, defaultName(state.schema)),
             );
-          if (!listItem && !(body.type.name === "heading" && atEnd))
-            return false;
+          const heading = body.type.name === "heading";
+          if (!listItem && !(heading && atEnd)) return false;
           const tr = splitBlock(
             state.tr,
             target.id,
@@ -281,7 +286,7 @@ export function writingExtension(createId: IdFactory) {
             createId,
           );
           const right = selectedBlock(tr);
-          if (right && body.type.name === "heading")
+          if (right && heading)
             turnInto(tr, right.id, defaultName(state.schema));
           else if (
             right?.node.firstChild &&

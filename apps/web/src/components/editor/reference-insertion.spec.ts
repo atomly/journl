@@ -18,6 +18,14 @@ import { referencePaste } from "./reference-paste";
 
 const url = "https://example.invalid/source";
 type Result = Awaited<ReturnType<ReferenceResolver>>;
+const resolved: Result = {
+  items: [
+    {
+      preview: { status: "ready" },
+      target: { blockId: "block", documentId: "target", kind: "document" },
+    },
+  ],
+};
 function setup(text = "") {
   return new Editor({
     content: toTiptapDocument(journlDocument, [
@@ -192,33 +200,69 @@ test("Journl handles a plain URL before generic rich copy", () => {
     editor.destroy();
   }
 });
-test.each(["read-only", "copied"])(
-  "a late result cannot update a %s target",
-  async (scenario) => {
-    const editor = setup();
-    try {
-      let finish: ((r: Result) => void) | undefined;
-      const promise = new Promise<Result>((resolve) => {
-        finish = resolve;
-      });
-      insertTiptapReference(editor.view, url, () => promise);
-      if (scenario === "read-only") editor.setEditable(false);
-      else {
-        const card = editor.state.doc.firstChild;
-        if (!card) throw new Error("Missing card");
-        editor.view.dispatch(
-          editor.state.tr.setNodeMarkup(0, undefined, { id: "copy" }),
-        );
-      }
-      const before = editor.state.doc.toJSON();
-      finish?.({ items: [] });
-      await promise;
-      expect(editor.state.doc.toJSON()).toEqual(before);
-    } finally {
-      editor.destroy();
-    }
-  },
-);
+test("a late result waits while the editor is read-only", async () => {
+  const editor = setup();
+  try {
+    let finish: ((r: Result) => void) | undefined;
+    const promise = new Promise<Result>((resolve) => {
+      finish = resolve;
+    });
+    insertTiptapReference(editor.view, url, () => promise);
+    editor.setEditable(false);
+    const before = editor.state.doc.toJSON();
+    finish?.({ items: [] });
+    await promise;
+    expect(editor.state.doc.toJSON()).toEqual(before);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("a duplicated block does not take over the original's lookup", async () => {
+  let finish: ((result: Result) => void) | undefined;
+  const delayed = new Promise<Result>((resolve) => {
+    finish = resolve;
+  });
+  const editor = createEditor({
+    definition: journlDocument,
+    element: document.createElement("div"),
+    extensions: [referencePaste(() => ({ resolveUrl: () => delayed }))],
+    initialBlocks: [{ content: "ab", id: "p", type: "paragraph" }],
+  });
+  const tokens = () => {
+    const found: unknown[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "contentReference")
+        found.push(node.attrs.props.resolutionToken);
+    });
+    return found;
+  };
+  try {
+    editor.commands.setTextSelection(3);
+    insertTiptapReference(
+      editor.view,
+      url,
+      () => delayed,
+      "Alias",
+      "contentReference",
+    );
+    editor.commands.keyboardShortcut("Mod-d");
+    const [original, copy] = tokens();
+    expect(original).not.toBe("");
+    expect(copy).toBe("");
+    // Remove the original. The copy keeps its URL and stays unresolved.
+    const first = editor.state.doc.firstChild;
+    if (!first) throw new Error("Missing original");
+    editor.view.dispatch(editor.state.tr.delete(0, first.nodeSize));
+    const before = editor.state.doc.toJSON();
+    finish?.(resolved);
+    await delayed;
+    await Promise.resolve();
+    expect(editor.state.doc.toJSON()).toEqual(before);
+  } finally {
+    editor.destroy();
+  }
+});
 
 test("a pending inline reference replaces marked text without inheriting its marks", async () => {
   const save = vi.fn();
@@ -418,3 +462,71 @@ test.each([true, false])(
     }
   },
 );
+
+test("a lookup that finishes while the editor is read-only settles once editing resumes", async () => {
+  const editor = setup("ab");
+  let finish: ((result: Result) => void) | undefined;
+  const delayed = new Promise<Result>((resolve) => {
+    finish = resolve;
+  });
+  try {
+    editor.commands.setTextSelection(3);
+    insertTiptapReference(
+      editor.view,
+      url,
+      () => delayed,
+      "Alias",
+      "contentReference",
+    );
+    // A session catching up locks the editor for a moment.
+    editor.setEditable(false);
+    finish?.(resolved);
+    await delayed;
+    await Promise.resolve();
+    expect(editor.state.doc.nodeAt(3)?.attrs.props.resolutionToken).not.toBe(
+      "",
+    );
+    editor.setEditable(true);
+    await vi.waitFor(() =>
+      expect(editor.state.doc.nodeAt(3)?.attrs.props).toMatchObject({
+        documentId: "target",
+        resolutionToken: "",
+      }),
+    );
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("a lookup follows its reference into the new block after Enter", async () => {
+  const editor = setup("ab");
+  let finish: ((result: Result) => void) | undefined;
+  const delayed = new Promise<Result>((resolve) => {
+    finish = resolve;
+  });
+  try {
+    editor.commands.setTextSelection(3);
+    insertTiptapReference(
+      editor.view,
+      url,
+      () => delayed,
+      "Alias",
+      "contentReference",
+    );
+    // Split before the reference, so it moves to a block with a new ID.
+    editor.commands.setTextSelection(3);
+    editor.commands.enter();
+    finish?.(resolved);
+    await delayed;
+    await vi.waitFor(() => {
+      const [, moved] = fromTiptapDocument(journlDocument, editor.state.doc);
+      expect(moved?.id).not.toBe("source");
+      expect(JSON.stringify(moved)).toContain('"documentId":"target"');
+      expect(JSON.stringify(editor.state.doc.toJSON())).not.toMatch(
+        /"resolutionToken":"[^"]/,
+      );
+    });
+  } finally {
+    editor.destroy();
+  }
+});

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { DocumentDefinition, NodeDefinition } from "../spec/types";
-import { validateProps } from "../spec/validate";
+import { ContentError, validateProps } from "../spec/validate";
 import { type MountedNode, nodeViewStore } from "./node-view-store";
 
 export type { MountedNode } from "./node-view-store";
@@ -44,12 +44,21 @@ export function useNodeViews<const D extends DocumentDefinition>(
 
 type Store = ReturnType<typeof nodeViewStore>;
 const empty: readonly number[] = [];
+/**
+ * Render each mounted node with `children`.
+ *
+ * @param fallback - Shown when a node's properties fail its schema, for example
+ *   after an unvalidated local edit. Defaults to nothing. Other errors still
+ *   reach the React error boundary.
+ */
 export function NodeViews<V extends MountedNode>({
   store,
   children,
+  fallback,
 }: {
   store: Store & { describe(view: MountedNode): V };
   children: (node: V) => ReactNode;
+  fallback?: (node: MountedNode, error: ContentError) => ReactNode;
 }) {
   const ids = useSyncExternalStore(
     store.subscribe,
@@ -57,8 +66,17 @@ export function NodeViews<V extends MountedNode>({
     () => empty,
   );
   const render = useCallback(
-    (view: MountedNode) => children(store.describe(view)),
-    [children, store],
+    (view: MountedNode) => {
+      let described: V;
+      try {
+        described = store.describe(view);
+      } catch (error) {
+        if (!(error instanceof ContentError)) throw error;
+        return fallback?.(view, error) ?? null;
+      }
+      return children(described);
+    },
+    [children, fallback, store],
   );
   return ids.map((id) => (
     <Portal key={id} id={id} store={store} render={render} />

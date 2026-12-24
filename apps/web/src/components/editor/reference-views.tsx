@@ -28,7 +28,12 @@ export function ReferenceViews({
   ...options
 }: { store: ReturnType<typeof useReferenceViews> } & ReferenceViewsOptions) {
   return (
-    <NodeViews store={store}>
+    <NodeViews
+      store={store}
+      fallback={() => (
+        <span className="content-reference-status">Unavailable target</span>
+      )}
+    >
       {(view) => <ReferenceSurface view={view} {...options} />}
     </NodeViews>
   );

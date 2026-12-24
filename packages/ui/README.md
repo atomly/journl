@@ -62,8 +62,17 @@ dark value, so a rule needs no `.dark` copy:
 | The open page or another current choice | `--selected`, `--selected-foreground`, `--selected-hover` |
 | The main action of a view, such as Send | `--strong`, `--strong-foreground`, `--strong-hover`, `--strong-disabled` |
 | A row under the pointer | `--row-hover` |
-| A popup's shadow | `--depth` |
+| A popup | `bg-popover`, `border-popover-edge` and `shadow-md` |
+| A small raised control's shadow | `shadow-xs` or `shadow-sm` |
+| A neutral background or line | `--secondary`, `--muted`, `--border` |
 | Corners | `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-xl` |
+
+Neutral backgrounds and lines are see-through, so they stay visible on a page, a
+card or a popup. Don't use them to cover what is behind; use a surface such as
+`--card` or `--popover` for that.
+
+In dark mode a black shadow barely shows, so a popup also gets a lighter surface
+and a brighter edge. The `Contrast` stories check controls on every surface.
 
 Add a token when none fits.
 

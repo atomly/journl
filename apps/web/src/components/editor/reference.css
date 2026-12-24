@@ -44,12 +44,12 @@
   width: 21rem;
   max-width: calc(100vw - 2rem);
   gap: 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--popover-edge);
   border-radius: var(--radius);
   background: var(--popover);
   padding: 0.85rem;
   color: var(--popover-foreground);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  box-shadow: var(--depth);
   white-space: normal;
   overflow-wrap: anywhere;
 }

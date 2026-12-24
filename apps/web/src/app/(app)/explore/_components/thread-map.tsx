@@ -31,7 +31,7 @@ export function ThreadCard({
         <h2 className="line-clamp-2 font-medium text-base">
           <button
             type="button"
-            className="text-left hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+            className="text-left hover:text-link focus-visible:outline-2 focus-visible:outline-ring"
             onClick={() => onSelect?.(thread.id)}
             aria-label={`Show connections for ${thread.name}`}
           >
@@ -46,7 +46,7 @@ export function ThreadCard({
       <ul className="space-y-1.5 text-muted-foreground text-sm">
         {thread.representatives.slice(0, 3).map((n) => (
           <li key={n.id} className="truncate">
-            <span className="mr-2 text-primary/60" aria-hidden="true">
+            <span className="mr-2 text-link" aria-hidden="true">
               ·
             </span>
             {getExploreTitle(n)}
@@ -57,7 +57,7 @@ export function ThreadCard({
         <span>{exploreUpdatedLabel(thread.lastActivity)}</span>
         <Link
           href={`/explore/clusters/${thread.id}`}
-          className="inline-flex min-h-11 items-center text-primary"
+          className="inline-flex min-h-11 items-center text-link"
         >
           Explore thread →
         </Link>
@@ -96,7 +96,7 @@ function MapThreadCard({
       <ul className="mt-3 space-y-1 text-muted-foreground text-sm">
         {data.thread.representatives.slice(0, 3).map((note) => (
           <li key={note.id} className="truncate">
-            <span aria-hidden="true" className="mr-2 text-primary">
+            <span aria-hidden="true" className="mr-2 text-link">
               ·
             </span>
             {getExploreTitle(note)}
@@ -108,7 +108,7 @@ function MapThreadCard({
           {exploreUpdatedLabel(data.thread.lastActivity)}
         </span>
         <Link
-          className="inline-flex min-h-11 items-center text-primary"
+          className="inline-flex min-h-11 items-center text-link"
           href={`/explore/clusters/${data.thread.id}`}
         >
           Explore thread →

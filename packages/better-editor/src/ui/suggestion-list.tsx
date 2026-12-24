@@ -66,7 +66,7 @@ export function SuggestionList({
     <Command
       {...props}
       className={cn(
-        "z-50 h-auto w-64 rounded-lg! border shadow-(--depth)",
+        "z-50 h-auto w-64 rounded-lg! border border-popover-edge shadow-md",
         className,
       )}
       // Pressing a row keeps the caret, and on a phone the keyboard, in the text.

@@ -197,7 +197,7 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
                 {s.name} →
               </Link>
             ))}
-            <Link href="/explore" className="min-h-11 py-3 text-primary">
+            <Link href="/explore" className="min-h-11 py-3 text-link">
               Browse your threads →
             </Link>
           </div>

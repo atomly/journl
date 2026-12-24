@@ -4,11 +4,8 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-svh w-full flex-col items-center justify-center gap-y-2 bg-amber-50 p-4">
-      <section
-        aria-label="Page not found"
-        className="min-h-45 px-8 text-zinc-800"
-      >
+    <div className="flex min-h-svh w-full flex-col items-center justify-center gap-y-2 bg-background p-4 text-foreground">
+      <section aria-label="Page not found" className="min-h-45 px-8">
         <h1 className="mb-3 font-semibold text-3xl">Journl #404</h1>
         <ul className="list-disc pl-6 text-base">
           <li>Page not found.</li>
@@ -22,10 +19,7 @@ export default function NotFound() {
         <span className="text-muted-foreground text-sm">No account?</span>
         <a
           href="/invite"
-          className={cn(
-            buttonVariants({ size: "default", variant: "link" }),
-            "p-0 text-blue-600",
-          )}
+          className={cn(buttonVariants({ variant: "link" }), "p-0")}
         >
           Use an invite
         </a>{" "}

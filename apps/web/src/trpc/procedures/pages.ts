@@ -1,13 +1,4 @@
-import {
-  and,
-  cosineDistance,
-  desc,
-  eq,
-  gt,
-  ilike,
-  inArray,
-  sql,
-} from "@acme/db";
+import { and, desc, eq, gt, ilike, inArray, sql } from "@acme/db";
 import {
   BlockEdge,
   BlockNode,
@@ -22,9 +13,8 @@ import {
 import { documentBlocks } from "@acme/document";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
-import { embed } from "ai";
 import { z } from "zod/v4";
-import { models } from "~/ai/models";
+import { embedQuery } from "~/ai/embed-query";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -447,12 +437,7 @@ export const pagesRouter = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        const { embedding } = await embed({
-          model: models.embedding,
-          value: input.query,
-        });
-
-        const embeddingSimilarity = sql<number>`1 - (${cosineDistance(DocumentEmbedding.vector, embedding)})`;
+        const { sameModel, similarity } = await embedQuery(input.query);
 
         const distinctMatches = ctx.db
           .selectDistinctOn([DocumentEmbedding.document_id], {
@@ -460,12 +445,13 @@ export const pagesRouter = {
             document_id: DocumentEmbedding.document_id,
             page_id: Page.id,
             page_title: Page.title,
-            similarity: embeddingSimilarity.as("similarity"),
+            similarity: similarity.as("similarity"),
             workspace_id: DocumentEmbedding.workspace_id,
           })
           .from(DocumentEmbedding)
           .where(
             and(
+              sameModel,
               eq(DocumentEmbedding.user_id, ctx.session.user.id),
               inArray(
                 DocumentEmbedding.workspace_id,
@@ -474,7 +460,7 @@ export const pagesRouter = {
             ),
           )
           .innerJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
-          .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity))
+          .orderBy(DocumentEmbedding.document_id, desc(similarity))
           .as("distinct_page_matches");
 
         return await ctx.db

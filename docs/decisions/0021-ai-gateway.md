@@ -67,7 +67,10 @@ Journl uses that one.
 - Mastra enables strict JSON only for direct OpenAI models. The writer and the
   checker ask for it themselves.
 - The embedding model is not a setting. Vectors from two models can’t be
-  compared, so changing it means embedding every document again.
+  compared, so changing it means embedding every document again. Each stored
+  vector names its model, and search only reads vectors from the current one.
+  [#727](https://github.com/atomly/journl/issues/727) describes how to switch
+  without losing search in the meantime.
 - Vercel deployments sign in to the gateway on their own. Local development
   needs `AI_GATEWAY_API_KEY`. Without it, AI calls fail and the rest works.
 
@@ -75,3 +78,4 @@ Journl uses that one.
 
 - [Gateway agent tests](../../apps/web/src/ai/server/gateway-agents.spec.ts) run the real research and checker agents against a stand-in gateway.
 - [Pricing tests](../../apps/web/src/workflows/model-usage.integration.spec.ts) charge gateway usage at the prices stored before it.
+- [Search tests](../../apps/web/src/ai/embed-query.integration.spec.ts) leave out vectors from another model.

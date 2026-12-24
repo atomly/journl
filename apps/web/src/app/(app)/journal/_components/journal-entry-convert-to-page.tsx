@@ -102,7 +102,6 @@ export function JournalEntryConvertToPage({
                     trpc.journal.getEntries.infiniteQueryKey(),
                     trpc.journal.getTimeline.infiniteQueryKey(),
                     trpc.tree.getChildrenPaginated.infiniteQueryKey(),
-                    trpc.pages.getByUser.queryKey(),
                     trpc.folders.getByUser.queryKey(),
                     trpc.references.getPreviews.queryKey(),
                     trpc.references.getEmbedContent.queryKey(),

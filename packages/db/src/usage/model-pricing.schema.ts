@@ -6,7 +6,7 @@ import {
   unique,
   varchar,
 } from "drizzle-orm/pg-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
+import { createSelectSchema } from "drizzle-orm/zod";
 import { TEXT_LIMITS } from "../constants/resource-limits.ts";
 
 export const ModelPricing = snakeCase.table.withRLS(
@@ -52,11 +52,5 @@ export const ModelPricing = snakeCase.table.withRLS(
 );
 
 export type ModelPricing = typeof ModelPricing.$inferSelect;
-
-export const zInsertModelPricing = createInsertSchema(ModelPricing).omit({
-  created_at: true,
-  id: true,
-  updated_at: true,
-});
 
 export const zModelPricing = createSelectSchema(ModelPricing);

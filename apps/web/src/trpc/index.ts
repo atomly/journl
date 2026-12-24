@@ -1,5 +1,4 @@
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
-import { type EmbedderRouter, embedderRouter } from "./embedder/index";
 import { type ApiRouter, apiRouter } from "./procedures/index";
 import { createTRPCContext } from "./trpc";
 
@@ -20,5 +19,5 @@ type RouterInputs = inferRouterInputs<ApiRouter>;
 type RouterOutputs = inferRouterOutputs<ApiRouter>;
 
 export * from "./types";
-export type { ApiRouter, EmbedderRouter, RouterInputs, RouterOutputs };
-export { apiRouter, createTRPCContext, embedderRouter };
+export type { ApiRouter, RouterInputs, RouterOutputs };
+export { apiRouter, createTRPCContext };

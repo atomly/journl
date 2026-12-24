@@ -14,7 +14,6 @@ import {
   listClusterSources,
   listClusters,
   listRecentNotes,
-  listRelatedThreads,
   listSourceContexts,
   listThreadConnections,
 } from "~/explore/service";
@@ -71,11 +70,6 @@ export const exploreRouter = {
       }),
     )
     .query(({ ctx, input }) => listRecentNotes(ctx.db, ctx.workspaceId, input)),
-  listRelatedThreads: protectedProcedure
-    .input(z.object({ clusterId: z.uuid() }))
-    .query(({ ctx, input }) =>
-      listRelatedThreads(ctx.db, ctx.workspaceId, input.clusterId),
-    ),
   listSourceContexts: protectedProcedure
     .input(
       page.extend({ clusterId: z.uuid(), key: z.string().min(1).max(2100) }),

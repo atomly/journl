@@ -334,6 +334,27 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2zM7 11h10M7 15h6M7 7h8'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
+.better-editor-table-of-contents {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-block: 3px;
+  color: var(--muted-foreground);
+}
+.better-editor-table-of-contents button {
+  max-width: 100%;
+  padding-block: 3px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.better-editor-table-of-contents button:hover {
+  color: var(--foreground);
+}
+/* Room for a header that covers the top of the page. */
+.better-editor-tiptap [data-block-type="heading"] {
+  scroll-margin-top: var(--better-editor-scroll-margin, 8rem);
+}
 .better-editor-tiptap [data-better-editor-body="divider"] {
   padding-block: 12px;
 }

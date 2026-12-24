@@ -288,3 +288,68 @@ test("a press still works when the block beside the handle was just deleted", as
     await menu.destroy();
   }
 });
+
+test("a handle that comes back stays hidden until it has its new position", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    addEventListener() {},
+    matches: false,
+    removeEventListener() {},
+  }));
+  const surface = document.createElement("div");
+  const host = document.createElement("div");
+  document.body.append(surface, host);
+  const editor = new Editor({
+    content: toTiptapDocument([
+      { content: "Alpha", id: "alpha", type: "paragraph" },
+    ]).toJSON(),
+    editorProps: { attributes: { class: "better-editor-tiptap" } },
+    element: surface,
+    extensions: testDocumentExtensions(),
+  });
+  // jsdom has no layout, and a block outside the screen hides its handle.
+  const layout = [
+    vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(200, 200, 100, 20)),
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000),
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(1000),
+  ];
+  const root = createRoot(host);
+  const render = (visible: boolean) =>
+    act(async () =>
+      root.render(
+        <TiptapSideMenu
+          editor={editor}
+          renderMenu={() => null}
+          visible={visible}
+        />,
+      ),
+    );
+  const visibility = () =>
+    document.querySelector<HTMLElement>("[data-tiptap-side-menu]")?.style
+      .visibility;
+  const frames = () =>
+    act(async () => {
+      for (let frame = 0; frame < 3; frame++)
+        await new Promise(requestAnimationFrame);
+    });
+  try {
+    await render(true);
+    await act(async () => editor.commands.setTextSelection(3));
+    await frames();
+    expect(visibility()).toBe("");
+    await render(false);
+    expect(visibility()).toBeUndefined();
+    await render(true);
+    expect(visibility()).toBe("hidden");
+    await frames();
+    expect(visibility()).toBe("");
+  } finally {
+    await act(async () => root.unmount());
+    for (const mock of layout) mock.mockRestore();
+    editor.destroy();
+    surface.remove();
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

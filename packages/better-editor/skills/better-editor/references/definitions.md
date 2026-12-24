@@ -13,6 +13,7 @@ Add each feature to the shared definition before exposing its controls.
 | --- | --- | --- |
 | Headings and quotes | `heading` from `heading`, `quote` from `quote` | A heading can set `props: { level: 2 }`. |
 | Callouts | `callout` from `callout` | Text in a box. Put more blocks in `children`. |
+| Table of contents | `tableOfContents` from `table-of-contents` | Omit the body. Draw it with `TableOfContents` from `ui/table-of-contents`. |
 | Lists | `bulletListItem`, `numberedListItem`, `checkListItem`, `toggleListItem` from `lists` | Set `checked` on a task. Put nested items in `children`. |
 | Code and separators | `codeBlock` from `code-block`, `divider` from `divider` | Use plain text and a language for code. Omit the divider body. |
 | Attachments | `image`, `video`, `audio`, `file` from `media` | Use a permanent `url` and an optional `caption`. |

@@ -15,6 +15,7 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  ListTree,
   type LucideIcon,
   MessageSquareText,
   Minus,
@@ -41,6 +42,7 @@ const icons: Record<string, LucideIcon> = {
   "Numbered list": ListOrdered,
   Quote,
   Table,
+  "Table of contents": ListTree,
   Text: Type,
 };
 

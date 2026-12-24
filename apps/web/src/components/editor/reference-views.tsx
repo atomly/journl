@@ -1,5 +1,8 @@
 "use client";
 
+import { tableOfContents } from "@acme/better-editor/nodes/table-of-contents";
+import { compose } from "@acme/better-editor/spec/compose";
+import { TableOfContents } from "@acme/better-editor/ui/table-of-contents";
 import {
   NodeViews,
   type MountedNode as ReferenceView,
@@ -20,8 +23,11 @@ export type ReferenceViewsOptions = {
   maxEmbedDepth?: number;
 };
 
+const viewed = compose(...references, tableOfContents);
+
+/** The blocks that React draws: references and the table of contents. */
 export function useReferenceViews() {
-  return useNodeViews(references);
+  return useNodeViews(viewed);
 }
 export function ReferenceViews({
   store,
@@ -34,7 +40,13 @@ export function ReferenceViews({
         <span className="content-reference-status">Unavailable target</span>
       )}
     >
-      {(view) => <ReferenceSurface view={view} {...options} />}
+      {(view) =>
+        view.type === "tableOfContents" ? (
+          <TableOfContents editor={view.editor} />
+        ) : (
+          <ReferenceSurface view={view} {...options} />
+        )
+      }
     </NodeViews>
   );
 }

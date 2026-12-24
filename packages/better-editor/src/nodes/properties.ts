@@ -56,6 +56,7 @@ export const blockProps = {
   paragraph: object(textProps),
   quote: object(colors),
   table: object({ textColor: z.string().optional() }),
+  tableOfContents: object({}),
   toggleListItem: object(textProps),
   video: object(visualMedia),
 };

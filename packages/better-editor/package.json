@@ -14,6 +14,7 @@
     "./engine/compile": "./src/engine/compile.ts",
     "./engine/drop-cursor": "./src/engine/drop-cursor.ts",
     "./engine/editor": "./src/engine/editor.ts",
+    "./engine/headings": "./src/engine/headings.ts",
     "./engine/identity": "./src/engine/identity.ts",
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
     "./engine/metadata": "./src/engine/metadata.ts",
@@ -52,6 +53,7 @@
     "./ui/table-actions": "./src/ui/table-actions.ts",
     "./ui/table-controls": "./src/ui/table-controls.tsx",
     "./ui/table-controls-root": "./src/ui/table-controls-root.tsx",
+    "./ui/table-of-contents": "./src/ui/table-of-contents.tsx",
     "./ui/toolbar-separator": "./src/ui/toolbar-separator.tsx",
     "./ui/touch-block-drag": "./src/ui/touch-block-drag.tsx",
     "./ui/use-collaborative-document": "./src/ui/use-collaborative-document.ts",
@@ -96,6 +98,7 @@
     "./nodes/lists": "./src/nodes/lists.ts",
     "./nodes/code-block": "./src/nodes/code-block.ts",
     "./nodes/table": "./src/nodes/table.ts",
+    "./nodes/table-of-contents": "./src/nodes/table-of-contents.ts",
     "./nodes/divider": "./src/nodes/divider.ts",
     "./nodes/media": "./src/nodes/media.ts",
     "./nodes/formatting": "./src/nodes/formatting.ts"

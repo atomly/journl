@@ -22,6 +22,7 @@ import { audio, file, image, video } from "@acme/better-editor/nodes/media";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { quote } from "@acme/better-editor/nodes/quote";
 import { table } from "@acme/better-editor/nodes/table";
+import { tableOfContents } from "@acme/better-editor/nodes/table-of-contents";
 import { z } from "zod/v4";
 import { defineBlock } from "../spec/block";
 import { compose } from "../spec/compose";
@@ -69,6 +70,7 @@ export const testDocument = compose(
   ...lists,
   codeBlock,
   divider,
+  tableOfContents,
   ...media,
   ...formatting,
   table,

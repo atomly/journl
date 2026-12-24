@@ -89,6 +89,11 @@ export const zBlockData = z.discriminatedUnion("type", [
     content: z.undefined().optional(),
   }),
   object({
+    type: z.literal("tableOfContents"),
+    props: blockProps.tableOfContents.optional(),
+    content: z.undefined().optional(),
+  }),
+  object({
     type: z.literal("image"),
     props: blockProps.image.optional(),
     content: z.undefined().optional(),

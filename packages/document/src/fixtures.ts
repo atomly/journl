@@ -157,6 +157,7 @@ export const parityBlocks: [DocumentBlock, ...DocumentBlock[]] = [
     type: "callout",
   },
   { id: inventoryId(33), type: "divider" },
+  { id: inventoryId(66), type: "tableOfContents" },
   {
     content: {
       columnWidths: [180, undefined],

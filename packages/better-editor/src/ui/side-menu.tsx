@@ -102,6 +102,19 @@ export function TiptapSideMenu({
     activeId.current = value;
     setIdState(value);
   }, []);
+  const [open, setOpen] = useState(false);
+  const frozen = useRef(false);
+  const [pressed, setPressed] = useState(false);
+  const shown = Boolean(
+    editable &&
+      id &&
+      (visible ||
+        open ||
+        pressed ||
+        frozen.current ||
+        editor.view.dragging ||
+        nativeBlockDragActive(editor)),
+  );
   const floating = useFloating({
     middleware: [
       offset(4),
@@ -116,6 +129,7 @@ export function TiptapSideMenu({
       hide({ strategy: "referenceHidden" }),
       drawnBlock,
     ],
+    open: shown,
     placement: "left-start",
     strategy: "fixed",
     // Coalesce observed layout changes outside ResizeObserver delivery. There
@@ -135,9 +149,6 @@ export function TiptapSideMenu({
       };
     },
   });
-  const [open, setOpen] = useState(false);
-  const frozen = useRef(false);
-  const [pressed, setPressed] = useState(false);
   /** Let go of the block. An unfinished press, menu or drag would otherwise
    * stay active without it, and keep the handles of every other block hidden. */
   const release = useCallback(() => {
@@ -335,17 +346,7 @@ export function TiptapSideMenu({
       },
     });
   }, [editor, id, state, mobile, release, setId, floating.refs]);
-  if (
-    !editable ||
-    !id ||
-    (!visible &&
-      !open &&
-      !pressed &&
-      !frozen.current &&
-      !editor.view.dragging &&
-      !nativeBlockDragActive(editor))
-  )
-    return null;
+  if (!shown || !id) return null;
   const select = (preserve = true) => {
     const target = blockAt(editor.state.doc, id);
     editor.view.dispatch(
@@ -430,9 +431,13 @@ export function TiptapSideMenu({
             ref={floating.refs.setFloating}
             style={{
               ...floating.floatingStyles,
-              visibility: floating.middlewareData.hide?.referenceHidden
-                ? "hidden"
-                : undefined,
+              // Until it has a position, it would cover whatever is now at its
+              // old one, such as the arrow of a toggle.
+              visibility:
+                !floating.isPositioned ||
+                floating.middlewareData.hide?.referenceHidden
+                  ? "hidden"
+                  : undefined,
             }}
           >
             {!mobile && addBlock}

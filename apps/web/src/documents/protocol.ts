@@ -5,7 +5,7 @@
  * documents. The server then asks that tab to reload instead of letting its
  * older editor drop content that it does not understand.
  */
-export const documentProtocol = 5;
+export const documentProtocol = 6;
 
 /**
  * The most that one save can send, in base64 characters. A save that merges

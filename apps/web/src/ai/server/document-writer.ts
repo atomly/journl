@@ -100,7 +100,7 @@ Write structured editor content, not Markdown source inside a paragraph.
 Create a separate block for each paragraph, heading, list item, quote, callout, code block, and table.
 Separate paragraph blocks already provide spacing. Do not insert empty paragraphs merely to simulate blank lines between them.
 If the supplied document contains only one empty paragraph, reuse that block for the first paragraph instead of retaining a blank starter before the new writing.
-Use heading blocks with props.level for section titles, bulletListItem for each bullet, and numberedListItem for each numbered step. Use a callout block for a short note, tip, or warning that must stand out.
+Use heading blocks with props.level for section titles, bulletListItem for each bullet, and numberedListItem for each numbered step. Use a callout block for a short note, tip, or warning that must stand out. A tableOfContents block lists the headings of the document by itself. Do not write its entries.
 Quotation marks that delimit requested text are not part of that text. For a request such as a quote exactly "Example text.", use a quote block with content "Example text.", not content containing surrounding quotation marks.
 Omit numberedListItem props.start for normal sequential lists. The editor numbers siblings automatically. Set start on the first item for a custom starting number. Set restart to true alongside start for an explicit restart between consecutive numbered items.
 List items at the same level are siblings. Put children under an item only for an actual nested list, never to represent the next item.

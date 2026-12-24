@@ -5,345 +5,214 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@acme/ui/dialog";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
-import { useId, useRef, useState } from "react";
-import {
-  unusedWorkspaceIcon,
-  workspaceEmoji,
-  workspaceEmojiChoices,
-  workspaceIcon,
-  workspaceIcons,
-  workspaceIdentity,
-} from "./identity";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
+import { workspaceEmoji, workspaceIdentity } from "./identity";
 import { WorkspaceIcon } from "./workspace-icon";
+import { WorkspaceIconPicker } from "./workspace-icon-picker";
 
 type Identity = { name: string; icon: string };
-type Item = Identity & { id: string };
-type Contents = {
-  data?: { pages: number; folders: number; entries: number };
-  isError: boolean;
-  refetch: () => void;
-};
-
-export type WorkspaceDialogView =
-  | { kind: "create" }
-  | { kind: "edit"; item: Item }
-  | { kind: "delete"; item: Item };
-
-type WorkspaceDialogProps = {
-  /** What the dialog shows, or `null` while it is closed. */
-  view: WorkspaceDialogView | null;
-  onViewChange: (view: WorkspaceDialogView | null) => void;
-  items: Item[];
-  /** What the workspace that is about to be deleted contains. */
-  contents: Contents;
-  onSave: (identity: Identity, id?: string) => Promise<void>;
-  onRemove: (item: Item) => Promise<void>;
-};
 
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
-function EditWorkspace({
-  item,
-  items,
-  pending,
-  onSave,
+/** Holds one of the forms below. */
+export function WorkspaceDialog({
+  children,
+  ...props
+}: ComponentProps<typeof Dialog> & { children: ReactNode }) {
+  return (
+    <Dialog {...props}>
+      <DialogContent
+        className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 sm:max-w-85"
+        showCloseButton={false}
+      >
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const FormFooter = ({ children }: { children: ReactNode }) => (
+  <DialogFooter className="m-0 flex-row justify-end gap-1.5 border-0 bg-transparent p-0 *:data-[slot=button]:h-9 pointer-coarse:*:data-[slot=button]:h-11">
+    {children}
+  </DialogFooter>
+);
+
+const SaveError = () => (
+  <FieldError>
+    Couldn’t save this change. Check your connection and try again.
+  </FieldError>
+);
+
+/** Names a workspace and picks its icon. */
+export function WorkspaceForm({
+  title,
+  submitLabel,
+  defaultValue,
+  pending = false,
+  failed = false,
+  onSubmit,
   onDelete,
   onCancel,
 }: {
-  item?: Item;
-  items: Item[];
-  pending: boolean;
-  onSave: (value: Identity) => void;
+  title: string;
+  submitLabel: string;
+  defaultValue: Identity;
+  pending?: boolean;
+  failed?: boolean;
+  onSubmit: (value: Identity) => void;
+  /** Leave out for a new workspace and for the only one. */
   onDelete?: () => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(item?.name ?? "");
-  const [icon, setIcon] = useState(
-    () => item?.icon ?? unusedWorkspaceIcon(items.map((other) => other.icon)),
-  );
-  const [emoji, setEmoji] = useState(!workspaceIcon.safeParse(icon).success);
-  const [typed, setTyped] = useState("");
-  const typedId = useId();
+  const [name, setName] = useState(defaultValue.name);
+  const [icon, setIcon] = useState(defaultValue.icon);
+  const [typedEmoji, setTypedEmoji] = useState("");
   const identity = workspaceIdentity.safeParse({ icon, name });
-  const invalidEmoji = !!typed && !workspaceEmoji.safeParse(typed).success;
+  const valid =
+    identity.success &&
+    (!typedEmoji || workspaceEmoji.safeParse(typedEmoji).success);
   return (
     <form
-      className="grid grid-cols-1"
       onSubmit={(event) => {
         event.preventDefault();
-        if (identity.success && !invalidEmoji) onSave(identity.data);
+        if (valid && !pending) onSubmit(identity.data);
       }}
     >
-      <DialogTitle className="mb-4 font-semibold text-base">
-        {item ? "Edit workspace" : "New workspace"}
-      </DialogTitle>
-      <div className="flex items-center gap-2.5">
-        <span className="journl-workspace-preview">
-          <WorkspaceIcon icon={icon} className="size-[18px]" />
-        </span>
-        <Input
-          autoFocus
-          aria-label="Name"
-          autoComplete="off"
-          className="h-10 rounded-[11px]"
-          maxLength={40}
-          placeholder="Name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+      <FieldGroup>
+        <DialogHeader>
+          <DialogTitle className="font-semibold">{title}</DialogTitle>
+        </DialogHeader>
+        <Field orientation="horizontal">
+          <span className="grid size-10 shrink-0 place-items-center rounded-sm bg-secondary">
+            <WorkspaceIcon icon={icon} className="size-4.5" />
+          </span>
+          <Input
+            autoFocus
+            aria-label="Name"
+            autoComplete="off"
+            className="h-10"
+            maxLength={40}
+            placeholder="Name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <WorkspaceIconPicker
+          value={icon}
+          onValueChange={setIcon}
+          typed={typedEmoji}
+          onTypedChange={setTypedEmoji}
         />
-      </div>
-      <fieldset className="journl-workspace-choices">
-        <legend className="sr-only">Icon</legend>
-        <div className="mt-4 mb-2 flex gap-0.5">
-          {[false, true].map((choice) => (
+        {failed && <SaveError />}
+        <FormFooter>
+          {onDelete && (
             <Button
-              key={String(choice)}
-              size="sm"
               variant="ghost"
-              aria-pressed={emoji === choice}
-              className="pointer-coarse:h-11 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-              onClick={() => {
-                setEmoji(choice);
-                setTyped("");
-              }}
+              className="mr-auto -ml-2 px-2 text-destructive hover:text-destructive"
+              disabled={pending}
+              onClick={onDelete}
             >
-              {choice ? "Emoji" : "Icons"}
+              Delete…
             </Button>
-          ))}
-        </div>
-        <div className="grid grid-cols-6 gap-1">
-          {(emoji ? workspaceEmojiChoices : workspaceIcons).map((choice) => (
-            <Button
-              key={choice}
-              variant={icon === choice ? "selected" : "ghost"}
-              aria-pressed={icon === choice}
-              aria-label={choice}
-              className="h-10 pointer-coarse:h-11 rounded-[9px] px-0 text-muted-foreground aria-pressed:text-accent-foreground"
-              onClick={() => {
-                setIcon(choice);
-                setTyped("");
-              }}
-            >
-              <WorkspaceIcon icon={choice} className="size-[18px]" />
-            </Button>
-          ))}
-        </div>
-        {emoji && (
-          <div className="mt-2 grid gap-1.5">
-            <label className="sr-only" htmlFor={typedId}>
-              Another emoji
-            </label>
-            <Input
-              id={typedId}
-              autoComplete="off"
-              aria-invalid={invalidEmoji}
-              className="h-10 rounded-[11px]"
-              maxLength={48}
-              placeholder="Or type another emoji"
-              value={typed}
-              onChange={(event) => {
-                const value = event.target.value.trim();
-                setTyped(value);
-                const valid = workspaceEmoji.safeParse(value);
-                if (valid.success) setIcon(valid.data);
-              }}
-            />
-            {invalidEmoji && (
-              <p className="text-destructive text-xs" role="alert">
-                Enter one emoji.
-              </p>
-            )}
-          </div>
-        )}
-      </fieldset>
-      <div className="mt-5 flex items-center justify-end gap-1.5">
-        {onDelete && (
-          <Button
-            variant="ghost"
-            className="mr-auto -ml-2 h-9 pointer-coarse:h-11 px-2 text-destructive hover:text-destructive"
-            disabled={pending}
-            onClick={onDelete}
-          >
-            Delete…
+          )}
+          <Button variant="ghost" disabled={pending} onClick={onCancel}>
+            Cancel
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          className="h-9 pointer-coarse:h-11"
-          disabled={pending}
-          onClick={onCancel}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          className="h-9 pointer-coarse:h-11"
-          disabled={!identity.success || invalidEmoji || pending}
-        >
-          {item ? "Save" : "Create"}
-        </Button>
-      </div>
+          <Button type="submit" disabled={!valid || pending}>
+            {submitLabel}
+          </Button>
+        </FormFooter>
+      </FieldGroup>
     </form>
   );
 }
 
-function DeleteWorkspace({
-  item,
-  contents: { data, isError, refetch },
-  pending,
-  onDelete,
+/** Says what is about to be lost, and asks to type the name first. */
+export function DeleteWorkspaceForm({
+  name,
+  contents,
+  onRetry,
+  pending = false,
+  failed = false,
+  onSubmit,
   onCancel,
 }: {
-  item: Item;
-  contents: Contents;
-  pending: boolean;
-  onDelete: () => void;
+  name: string;
+  /** `undefined` while counting, `null` when that failed. */
+  contents:
+    | { pages: number; folders: number; entries: number }
+    | null
+    | undefined;
+  onRetry: () => void;
+  pending?: boolean;
+  failed?: boolean;
+  onSubmit: () => void;
   onCancel: () => void;
 }) {
+  const nameId = useId();
   const [typed, setTyped] = useState("");
+  const confirmed = !!contents && typed === name;
   return (
     <form
-      className="grid grid-cols-1"
       onSubmit={(event) => {
         event.preventDefault();
-        if (data && typed === item.name) onDelete();
+        if (confirmed && !pending) onSubmit();
       }}
     >
-      <DialogTitle className="wrap-anywhere mb-3 pr-6 font-semibold text-base leading-snug">
-        Delete {item.name}?
-      </DialogTitle>
-      <DialogDescription className="mb-3.5">
-        {isError
-          ? "Couldn’t check what this workspace contains."
-          : data
-            ? `This permanently deletes ${plural(data.pages, "page", "pages")}, ${plural(data.folders, "folder", "folders")} and ${plural(data.entries, "journal entry", "journal entries")}. You can’t undo it.`
-            : "Checking what this workspace contains…"}
-      </DialogDescription>
-      {isError ? (
-        <Button
-          variant="outline"
-          className="h-10 justify-self-start"
-          onClick={refetch}
-        >
-          Try again
-        </Button>
-      ) : (
-        <Input
-          autoFocus
-          aria-label={`Type ${item.name} to confirm`}
-          autoComplete="off"
-          className="h-10 rounded-[11px]"
-          placeholder={`Type “${item.name}” to confirm`}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      )}
-      <div className="mt-5 flex justify-end gap-1.5">
-        <Button
-          variant="ghost"
-          className="h-9 pointer-coarse:h-11"
-          disabled={pending}
-          onClick={onCancel}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="destructive"
-          className="h-9 pointer-coarse:h-11"
-          disabled={!data || typed !== item.name || pending}
-        >
-          Delete workspace
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-/** Creates, edits and deletes a workspace. */
-export function WorkspaceDialog({
-  view,
-  onViewChange,
-  items,
-  contents,
-  onSave,
-  onRemove,
-}: WorkspaceDialogProps) {
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  // Keep the content while the dialog fades out, or it would close empty.
-  const last = useRef({ contents, view });
-  if (view) last.current = { contents, view };
-  const { contents: shownContents, view: shown } = last.current;
-  const busy = pending || !view;
-  const show = (next: WorkspaceDialogView | null) => {
-    setFailed(false);
-    onViewChange(next);
-  };
-  const perform = async (task: Promise<void>) => {
-    setPending(true);
-    setFailed(false);
-    try {
-      await task;
-      show(null);
-    } catch {
-      setFailed(true);
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <Dialog
-      open={!!view}
-      onOpenChange={(open) => {
-        if (!open && !pending) show(null);
-      }}
-    >
-      <DialogContent
-        className="max-h-[calc(100dvh-1.5rem)] max-w-[340px] grid-cols-1 overflow-y-auto rounded-xl p-5 sm:max-w-[340px]"
-        showCloseButton={false}
-      >
-        {shown?.kind === "delete" ? (
-          <DeleteWorkspace
-            item={shown.item}
-            contents={shownContents}
-            pending={busy}
-            onCancel={() => show(null)}
-            onDelete={() => void perform(onRemove(shown.item))}
-          />
+      <FieldGroup>
+        <DialogHeader>
+          <DialogTitle className="wrap-anywhere font-semibold leading-snug">
+            Delete {name}?
+          </DialogTitle>
+          <DialogDescription>
+            {contents === null
+              ? "Couldn’t check what this workspace contains."
+              : contents
+                ? `This permanently deletes ${plural(contents.pages, "page", "pages")}, ${plural(contents.folders, "folder", "folders")} and ${plural(contents.entries, "journal entry", "journal entries")}. You can’t undo it.`
+                : "Checking what this workspace contains…"}
+          </DialogDescription>
+        </DialogHeader>
+        {contents === null ? (
+          <Button variant="outline" className="self-start" onClick={onRetry}>
+            Try again
+          </Button>
         ) : (
-          shown && (
-            <EditWorkspace
-              item={shown.kind === "edit" ? shown.item : undefined}
-              items={items}
-              pending={busy}
-              onCancel={() => show(null)}
-              onDelete={
-                shown.kind === "edit" && items.length > 1
-                  ? () => show({ item: shown.item, kind: "delete" })
-                  : undefined
-              }
-              onSave={(value) =>
-                void perform(
-                  onSave(
-                    value,
-                    shown.kind === "edit" ? shown.item.id : undefined,
-                  ),
-                )
-              }
+          <Field>
+            <FieldLabel className="sr-only" htmlFor={nameId}>
+              Type {name} to confirm
+            </FieldLabel>
+            <Input
+              autoFocus
+              id={nameId}
+              autoComplete="off"
+              className="h-10"
+              placeholder={`Type “${name}” to confirm`}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
             />
-          )
+          </Field>
         )}
-        {failed && (
-          <p role="alert" className="text-destructive text-sm">
-            Couldn’t save this change. Check your connection and try again.
-          </p>
-        )}
-      </DialogContent>
-    </Dialog>
+        {failed && <SaveError />}
+        <FormFooter>
+          <Button variant="ghost" disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={!confirmed || pending}
+          >
+            Delete workspace
+          </Button>
+        </FormFooter>
+      </FieldGroup>
+    </form>
   );
 }

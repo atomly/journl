@@ -1,6 +1,10 @@
 import { expect, fn, waitFor } from "storybook/test";
 import preview from "../../.storybook/preview";
-import { WorkspaceTabs } from "./workspace-tabs";
+import {
+  NewWorkspaceButton,
+  WorkspaceStrip,
+  WorkspaceTabs,
+} from "./workspace-tabs";
 
 const tab = (name: string, icon: string) => ({
   href: `#${name}`,
@@ -13,19 +17,22 @@ const items = [
   tab("Work", "BriefcaseBusiness"),
   tab("Garden club", "🌿"),
 ];
+const onCreate = fn();
 const meta = preview.meta({
   args: {
     currentId: "Personal",
     items,
-    onCreate: fn(),
     onReorder: fn(),
     onSelect: fn(),
   },
-  component: WorkspaceTabs,
+  component: WorkspaceStrip,
   decorators: [
     (Story) => (
       <div className="w-52 rounded-2xl bg-sidebar p-3 text-sidebar-foreground">
-        <Story />
+        <WorkspaceTabs>
+          <Story />
+          <NewWorkspaceButton onClick={onCreate} />
+        </WorkspaceTabs>
       </div>
     ),
   ],
@@ -41,7 +48,7 @@ export const Switch = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "New workspace" }),
     );
-    await expect(args.onCreate).toHaveBeenCalled();
+    await expect(onCreate).toHaveBeenCalled();
   },
 });
 

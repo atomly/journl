@@ -18,6 +18,7 @@ import {
 } from "~/components/tree-drag";
 import { TreeDropLine } from "~/components/tree-drag-marks";
 import {
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuSub,
   SidebarMenuSubButton,
@@ -34,6 +35,7 @@ import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { AppSidebarPageItem } from "./app-sidebar-page-item";
 import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 import { AppSidebarTreeActions } from "./app-sidebar-tree-actions";
+import { NewTreeItemRow } from "./new-tree-item";
 
 type AppSidebarPagesProps = {
   defaultOpen?: boolean;
@@ -188,7 +190,6 @@ function DraggableFolderRow({
 
             <AppSidebarTreeActions
               disabled={isPending}
-              kind="folder"
               folder={folder}
               parentNodeId={folder.node_id}
               onCreateStart={() => {
@@ -406,6 +407,7 @@ const WorkspacePages = ({
           aria-controls={pagesContentId}
           aria-label="Show pages"
           className="journl-navigation-row-action"
+          render={<SidebarMenuAction />}
         >
           <ChevronDown
             aria-hidden
@@ -413,13 +415,7 @@ const WorkspacePages = ({
           />
         </CollapsibleTrigger>
       </div>
-      {(isOpen || collapsed) && (
-        <AppSidebarTreeActions
-          kind="root"
-          parentNodeId={null}
-          triggerMode="row"
-        />
-      )}
+      {(isOpen || collapsed) && <NewTreeItemRow />}
 
       <CollapsibleContent
         id={pagesContentId}

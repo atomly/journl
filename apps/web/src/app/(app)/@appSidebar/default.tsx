@@ -30,6 +30,7 @@ import { NavigationSidebarClose } from "./_components/app-sidebar-provider";
 import { AppSidebarSlide } from "./_components/app-sidebar-slide";
 import { AppSidebarUser } from "./_components/app-sidebar-user";
 import { AppSidebarUserSkeleton } from "./_components/app-sidebar-user-skeleton";
+import { SearchShortcut } from "./_components/search-shortcut";
 
 const navigationItems = [
   { icon: <Calendar />, title: "Journal", view: "journal" },
@@ -101,9 +102,7 @@ export default async function AppSidebar() {
               <span className="group-data-[collapsible=icon]:sr-only">
                 Search
               </span>
-              <kbd className="ml-auto hidden font-mono text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden min-[701px]:inline-flex">
-                ⌘ K
-              </kbd>
+              <SearchShortcut />
             </SidebarMenuButton>
           }
         />

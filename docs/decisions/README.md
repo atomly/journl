@@ -2,9 +2,11 @@
 
 Choose a path through the decisions.
 
-- **Workspace.** The [control migration](0007-shared-ui.md) made shared
+- **Layout.** The [control migration](0007-shared-ui.md) made shared
   primitives available to the [workspace redesign](0016-independent-workspace-panels.md).
   See the [design reference](../design/2026-12-notebook-with-independent-panels/README.md) for approved states.
+- **Workspaces.** Read [what belongs to a workspace](0020-personal-workspaces.md),
+  then compare the [sidebar and header](../design/2026-12-workspaces/README.md).
 - **Stored notes.** Follow a [block](0001-block-storage.md) through
   [serialization](0005-document-contract.md) and into
   [backlinks and Explore](0004-reference-projections.md).
@@ -44,6 +46,7 @@ is superseded.
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |
 | [0019 · Migrate tables to one cell format](0019-structured-table-cells.md) | 2026-12-21 | Accepted |
+| [0020 · Give each document one home workspace and each workspace one ordered page tree](0020-personal-workspaces.md) | 2026-12-24 | Accepted |
 | [0021 · Send model calls through AI Gateway and choose a model per task](0021-ai-gateway.md) | 2026-12-24 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before

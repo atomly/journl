@@ -1,0 +1,331 @@
+import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import * as schema from "@acme/db/schema";
+import { journlDocument } from "@acme/document/definition";
+import { beforeEach, expect, test, vi } from "vitest";
+import { documentProtocol } from "~/documents/protocol";
+import { createPostgresFixture } from "~/testing/postgres";
+import { documentRouter } from "~/trpc/procedures/document";
+import { journalRouter } from "~/trpc/procedures/journal";
+import { pagesRouter } from "~/trpc/procedures/pages";
+import { referenceEmbedProcedures } from "~/trpc/procedures/reference-embed-procedures";
+import { referenceSearchProcedures } from "~/trpc/procedures/reference-search-procedures";
+import { treeRouter } from "~/trpc/procedures/tree";
+import { orderedChildren } from "~/trpc/procedures/tree-helpers";
+import { workspaceRouter } from "~/trpc/procedures/workspace";
+import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
+import { moveSubtree } from "./move";
+
+vi.mock("@acme/db/client", () => ({ db: {} }));
+vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
+vi.mock("~/usage/guards", () => ({ checkUsageQuota: vi.fn() }));
+vi.mock("~/explore/dispatch", () => ({ dispatchExploreRefresh: vi.fn() }));
+vi.mock("~/workflows/folder-deletion-outbox", () => ({
+  recoverFolderDeletionOutbox: vi.fn(),
+}));
+vi.mock("~/workflows/document-embedding", () => ({
+  startDocumentEmbedding: vi.fn(),
+}));
+const { db, client } = createPostgresFixture(schema);
+const router = createTRPCRouter({
+  document: documentRouter,
+  journal: journalRouter,
+  pages: pagesRouter,
+  references: { ...referenceSearchProcedures, ...referenceEmbedProcedures },
+  tree: treeRouter,
+  workspace: workspaceRouter,
+});
+function caller(workspaceId: string, account = "sam") {
+  return router.createCaller({
+    db,
+    headers: new Headers({ "x-workspace-id": workspaceId }),
+    session: { user: { id: account } },
+  } as TRPCContext);
+}
+const personal = caller("sam");
+const destination = { parent_node_id: null };
+async function createWork() {
+  return personal.workspace.create({ icon: "BriefcaseBusiness", name: "Work" });
+}
+beforeEach(async () => {
+  await client.unsafe('TRUNCATE "user" CASCADE');
+  await db.insert(schema.user).values(
+    ["sam", "pat"].map((id) => ({
+      email: `${id}@example.org`,
+      id,
+      name: id,
+    })),
+  );
+});
+test("initialization converges, order belongs to the account and the last workspace cannot be deleted", async () => {
+  const lists = await Promise.all([
+    personal.workspace.list(),
+    personal.workspace.list(),
+  ]);
+  expect(lists[0]).toEqual(lists[1]);
+  expect(lists[0]).toMatchObject([{ id: "sam", name: "Personal" }]);
+  const work = await createWork();
+  await personal.workspace.reorder({ ids: [work.id, "sam"] });
+  expect((await personal.workspace.list()).map((item) => item.id)).toEqual([
+    work.id,
+    "sam",
+  ]);
+  await expect(
+    personal.workspace.reorder({ ids: [work.id, work.id] }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(
+    personal.workspace.remove({ id: "sam", name: "Wrong" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await personal.workspace.remove({ id: "sam", name: "Personal" });
+  await expect(
+    personal.workspace.remove({ id: work.id, name: "Work" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await personal.workspace.list()).toMatchObject([{ id: work.id }]);
+});
+test("one journal date per workspace, and no cross-account access by forged header", async () => {
+  const work = await createWork();
+  const date = { date: "2026-12-19", protocol: documentProtocol };
+  const first = await personal.journal.open(date);
+  const second = await caller(work.id).journal.open(date);
+  expect(first.documentId).not.toBe(second.documentId);
+  expect((await personal.journal.open(date)).documentId).toBe(first.documentId);
+  await expect(caller(work.id, "pat").journal.open(date)).rejects.toMatchObject(
+    { code: "NOT_FOUND" },
+  );
+});
+test("move a folder tree, preserving document IDs, child order and links while discovery stays local", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const folder = await personal.tree.createFolder({
+    destination,
+    name: "Project",
+  });
+  const nested = { parent_node_id: folder.node_id };
+  const first = await personal.tree.createPage({
+    destination: nested,
+    title: "Brief",
+  });
+  const second = await personal.tree.createPage({
+    destination: nested,
+    title: "Other",
+  });
+  const target = {
+    documentId: first.page.document_id,
+    kind: "document" as const,
+  };
+  const local = { query: "Brief" };
+  await expect(
+    other.tree.createPage({ destination: nested, title: "Invalid" }),
+  ).rejects.toThrow();
+  expect((await other.references.searchTargets(local)).items).toHaveLength(0);
+  const { paths } = await personal.workspace.move({
+    nodeId: folder.node_id,
+    workspaceId: work.id,
+  });
+  expect(paths[0]).toBe(`/folders/${folder.folder.id}`);
+  expect(paths.slice(1).sort()).toEqual(
+    [`/pages/${first.page.id}`, `/pages/${second.page.id}`].sort(),
+  );
+  expect(
+    (
+      await orderedChildren({
+        db,
+        limit: 5,
+        parentNodeId: folder.node_id,
+        workspaceId: work.id,
+      })
+    ).edges.map((e) => e.node_id),
+  ).toEqual([second.node_id, first.node_id]);
+  expect(await personal.pages.getById({ id: first.page.id })).toBeNull();
+  expect((await other.pages.getById({ id: first.page.id }))?.document_id).toBe(
+    target.documentId,
+  );
+  expect((await personal.references.searchTargets(local)).items).toHaveLength(
+    0,
+  );
+  expect(
+    (
+      await personal.references.searchTargets({
+        ...local,
+        workspaceId: work.id,
+      })
+    ).items,
+  ).toHaveLength(1);
+  expect(
+    (await personal.references.getPreviews({ targets: [target] })).items[0]
+      ?.preview,
+  ).toMatchObject({
+    href: `https://journl.example/w/${work.id}/pages/${first.page.id}`,
+  });
+  expect(
+    (await caller("pat", "pat").references.getPreviews({ targets: [target] }))
+      .items[0]?.preview.status,
+  ).toBe("unavailable");
+  await other.workspace.remove({ id: work.id, name: "Work" });
+  expect(
+    (await personal.references.getPreviews({ targets: [target] })).items[0]
+      ?.preview.status,
+  ).toBe("unavailable");
+});
+
+test("concurrent deletes leave one accessible workspace", async () => {
+  const work = await createWork();
+  const results = await Promise.allSettled([
+    personal.workspace.remove({ id: "sam", name: "Personal" }),
+    personal.workspace.remove({ id: work.id, name: "Work" }),
+  ]);
+  expect(
+    results.filter((result) => result.status === "fulfilled"),
+  ).toHaveLength(1);
+  expect(await personal.workspace.list()).toHaveLength(1);
+});
+
+test("a failed move rolls back both lists and the document's home", async () => {
+  const work = await createWork();
+  const first = await personal.tree.createPage({ destination, title: "Keep" });
+  const second = await personal.tree.createPage({
+    destination,
+    title: "Also keep",
+  });
+  const before = await orderedChildren({
+    db,
+    limit: 5,
+    parentNodeId: null,
+    workspaceId: "sam",
+  });
+  await expect(
+    db.transaction(async (tx) => {
+      await moveSubtree(tx, "sam", work.id, first.node_id);
+      throw new Error("interrupted");
+    }),
+  ).rejects.toThrow("interrupted");
+  expect(
+    (
+      await orderedChildren({
+        db,
+        limit: 5,
+        parentNodeId: null,
+        workspaceId: "sam",
+      })
+    ).edges,
+  ).toEqual(before.edges);
+  expect(
+    (
+      await orderedChildren({
+        db,
+        limit: 5,
+        parentNodeId: null,
+        workspaceId: work.id,
+      })
+    ).edges,
+  ).toEqual([]);
+  expect(await personal.pages.getById({ id: first.page.id })).toMatchObject({
+    document_id: first.page.document_id,
+  });
+  await expect(
+    caller("sam", "pat").workspace.move({
+      nodeId: second.node_id,
+      workspaceId: work.id,
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+const day = { date: "2026-12-19", protocol: documentProtocol };
+/** Write a paragraph the way a browser tab with `opened` state would. */
+async function write(
+  from: typeof personal,
+  opened: { documentId: string; revision: number; state: string },
+  content: string,
+) {
+  const tab = createCollaborativeDocument({
+    definition: journlDocument,
+    update: Buffer.from(opened.state, "base64"),
+  });
+  const update = tab.edit([
+    {
+      afterId: null,
+      block: { content, id: crypto.randomUUID(), type: "paragraph" },
+      parentId: null,
+      type: "insert",
+    },
+  ]);
+  tab.destroy();
+  if (!update) throw new Error("Missing local edit");
+  await from.document.commit({
+    base: opened.revision,
+    documentId: opened.documentId,
+    id: crypto.randomUUID(),
+    protocol: documentProtocol,
+    update: Buffer.from(update).toString("base64"),
+  });
+}
+
+test("move a journal entry to the same empty day in another workspace", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const opened = await personal.journal.open(day);
+  await write(personal, opened, "Quarterly review");
+  // Looking at the empty day there must not get in the way.
+  const blank = await other.journal.open(day);
+  await personal.journal.move({
+    date: day.date,
+    documentId: opened.documentId,
+    workspaceId: work.id,
+  });
+  expect(await personal.journal.getByDate(day)).toEqual({ date: day.date });
+  expect(await other.journal.getByDate(day)).toMatchObject({
+    document_id: opened.documentId,
+  });
+  expect(await personal.journal.getWorkspacesByDate(day)).toEqual([work.id]);
+  expect((await other.journal.open(day)).documentId).toBe(opened.documentId);
+  expect((await personal.journal.open(day)).documentId).not.toBe(
+    opened.documentId,
+  );
+  expect(
+    await db.query.Document.findFirst({ where: { id: blank.documentId } }),
+  ).toBeUndefined();
+  const nodes = await db.query.BlockNode.findMany({
+    where: { document_id: opened.documentId },
+  });
+  expect(new Set(nodes.map((node) => node.workspace_id))).toEqual(
+    new Set([work.id]),
+  );
+  // A tab that still shows the entry in its old place can finish saving.
+  await write(personal, opened, "Late edit");
+  expect(JSON.stringify(await other.journal.getByDate(day))).toContain(
+    "Late edit",
+  );
+});
+
+test("moving a journal entry never replaces or merges writing", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const mine = await personal.journal.open(day);
+  const theirs = await other.journal.open(day);
+  await write(personal, mine, "Personal");
+  await write(other, theirs, "Work");
+  const move = {
+    date: day.date,
+    documentId: mine.documentId,
+    workspaceId: work.id,
+  };
+  await expect(personal.journal.move(move)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "That workspace already has an entry for this day.",
+  });
+  await expect(
+    personal.journal.move({ ...move, workspaceId: "pat" }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    caller("pat", "pat").document.sync({
+      documentId: mine.documentId,
+      protocol: documentProtocol,
+      revision: -1,
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(await personal.journal.getByDate(day)).toMatchObject({
+    document_id: mine.documentId,
+  });
+  expect(await other.journal.getByDate(day)).toMatchObject({
+    document_id: theirs.documentId,
+  });
+});

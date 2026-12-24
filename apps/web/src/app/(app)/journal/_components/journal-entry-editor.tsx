@@ -5,7 +5,6 @@ import type { DocumentBlock } from "@acme/document";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import Link from "next/link";
 import {
   type ComponentProps,
   createContext,
@@ -21,7 +20,6 @@ import {
 } from "~/components/editor/document-editor";
 import type { DocumentSource } from "~/components/editor/document-session";
 import { useDocumentSession } from "~/components/editor/use-document-session";
-
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { documentProtocol } from "~/documents/protocol";
@@ -30,7 +28,9 @@ import { useToday } from "~/hooks/use-today";
 import { formatDate } from "~/lib/format-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
+import { JournalEntryMove } from "./journal-entry-move";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 
 type JournalEntryContextValue = {
@@ -143,6 +143,14 @@ export function JournalEntryHeader({
       </h2>
       <div className="flex shrink-0 items-center gap-0">
         {documentId && <ExploreNoteLink documentId={documentId} />}
+        {documentId && (
+          <JournalEntryMove
+            flush={flush}
+            date={date}
+            title={formattedDate}
+            documentId={documentId}
+          />
+        )}
         {documentId && (
           <JournalEntryConvertToPage
             flush={flush}

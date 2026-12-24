@@ -1,4 +1,4 @@
-import { and, cosineDistance, desc, eq, gt, sql } from "@acme/db";
+import { and, cosineDistance, desc, eq, gt, inArray, sql } from "@acme/db";
 import {
   Document,
   DocumentEmbedding,
@@ -18,6 +18,8 @@ import { openDocument } from "~/documents/collaboration";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
+import { moveJournalEntry } from "~/workspaces/move";
+import { requireWorkspace, workspaceOwner } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
 import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
@@ -61,23 +63,26 @@ async function reserveDocument(
     .from(JournalReservation)
     .where(
       and(
-        eq(JournalReservation.user_id, owner),
+        eq(JournalReservation.workspace_id, owner),
         eq(JournalReservation.date, date),
       ),
     );
   if (reserved) return reserved.documentId;
   const [document] = await tx
     .insert(Document)
-    .values({ user_id: owner })
+    .values({ user_id: workspaceOwner(owner), workspace_id: owner })
     .returning({ id: Document.id });
   if (!document)
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Failed to create document",
     });
-  await tx
-    .insert(JournalReservation)
-    .values({ date, document_id: document.id, user_id: owner });
+  await tx.insert(JournalReservation).values({
+    date,
+    document_id: document.id,
+    user_id: workspaceOwner(owner),
+    workspace_id: owner,
+  });
   return document.id;
 }
 
@@ -92,12 +97,12 @@ export const journalRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const owner = ctx.session.user.id;
+      const owner = ctx.workspaceId;
       const result = await ctx.db.transaction(async (tx) => {
         await lockTreeOwner(tx, owner);
         await lockExploreOwner(tx, owner);
         const current = await tx.query.JournalEntry.findFirst({
-          where: { date: input.date, user_id: owner },
+          where: { date: input.date, workspace_id: owner },
         });
         if (current?.document_id !== input.documentId)
           throw new TRPCError({
@@ -111,7 +116,7 @@ export const journalRouter = {
           .where(
             and(
               eq(Document.id, current.document_id),
-              eq(Document.user_id, owner),
+              eq(Document.workspace_id, owner),
             ),
           )
           .for("update");
@@ -129,7 +134,8 @@ export const journalRouter = {
             document_id: original.id,
             title: input.title,
             updated_at: current.updated_at,
-            user_id: owner,
+            user_id: ctx.session.user.id,
+            workspace_id: owner,
           })
           .returning();
         if (!page)
@@ -139,22 +145,27 @@ export const journalRouter = {
           });
         const [node] = await tx
           .insert(TreeNode)
-          .values({ node_type: "page", page_id: page.id, user_id: owner })
+          .values({
+            node_type: "page",
+            page_id: page.id,
+            user_id: ctx.session.user.id,
+            workspace_id: owner,
+          })
           .returning();
         if (!node)
           throw new TRPCError({
             code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to add page to Library",
+            message: "Failed to add the page to the page tree",
           });
         await insertEdgeAtPosition({
           db: tx,
           nodeId: node.id,
           parentNodeId: input.parentNodeId,
-          userId: owner,
+          workspaceId: owner,
         });
         const [replacement] = await tx
           .insert(Document)
-          .values({ user_id: owner })
+          .values({ user_id: ctx.session.user.id, workspace_id: owner })
           .returning();
         if (!replacement)
           throw new TRPCError({
@@ -175,7 +186,7 @@ export const journalRouter = {
             documentId: original.id,
             label: input.title,
             targetKind: "document",
-            url: `/pages/${page.id}`,
+            url: `/w/${owner}/pages/${page.id}`,
             version: 1,
           },
           type: "referenceCard",
@@ -223,6 +234,7 @@ export const journalRouter = {
         where: {
           date: { gte: input.from, lte: input.to },
           user_id: ctx.session.user.id,
+          workspace_id: { in: ctx.readWorkspaceIds ?? [ctx.workspaceId] },
         },
         with: {
           block_edges: true,
@@ -244,7 +256,7 @@ export const journalRouter = {
     .query(async ({ ctx, input }) => {
       try {
         const result = await ctx.db.query.JournalEntry.findFirst({
-          where: { date: input.date, user_id: ctx.session.user.id },
+          where: { date: input.date, workspace_id: ctx.workspaceId },
           with: {
             block_edges: true,
             block_nodes: true,
@@ -299,7 +311,7 @@ export const journalRouter = {
             date: input.cursor
               ? { lt: input.cursor }
               : { lte: getLatestTodayKey() },
-            user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           },
           with: {
             block_edges: true,
@@ -353,9 +365,18 @@ export const journalRouter = {
             date: JournalEntry.date,
             document_id: DocumentEmbedding.document_id,
             similarity: embeddingSimilarity.as("similarity"),
+            workspace_id: DocumentEmbedding.workspace_id,
           })
           .from(DocumentEmbedding)
-          .where(eq(DocumentEmbedding.user_id, ctx.session.user.id))
+          .where(
+            and(
+              eq(DocumentEmbedding.user_id, ctx.session.user.id),
+              inArray(
+                DocumentEmbedding.workspace_id,
+                ctx.readWorkspaceIds ?? [ctx.workspaceId],
+              ),
+            ),
+          )
           .innerJoin(
             JournalEntry,
             eq(DocumentEmbedding.document_id, JournalEntry.document_id),
@@ -369,6 +390,7 @@ export const journalRouter = {
             date: distinctMatches.date,
             document_id: distinctMatches.document_id,
             similarity: distinctMatches.similarity,
+            workspace_id: distinctMatches.workspace_id,
           })
           .from(distinctMatches)
           .where(gt(distinctMatches.similarity, input.threshold))
@@ -418,7 +440,7 @@ export const journalRouter = {
           orderBy: { date: "asc" },
           where: {
             date: { gte: toKey, lte: fromKey },
-            user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           },
           with: {
             block_edges: true,
@@ -476,6 +498,44 @@ export const journalRouter = {
         });
       }
     }),
+  /** Which of the account's workspaces have an entry on a date. */
+  getWorkspacesByDate: protectedProcedure
+    .input(z.object({ date: zJournalEntryDate }))
+    .query(async ({ ctx, input }) => {
+      const rows = await ctx.db
+        .select({ id: JournalEntry.workspace_id })
+        .from(JournalEntry)
+        .where(
+          and(
+            eq(JournalEntry.user_id, ctx.session.user.id),
+            eq(JournalEntry.date, input.date),
+          ),
+        );
+      return rows.map((row) => row.id);
+    }),
+  /** Move an entry to the same date in another workspace. */
+  move: protectedProcedure
+    .input(
+      z.object({
+        date: zJournalEntryDate,
+        documentId: z.uuid(),
+        workspaceId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input: { workspaceId, ...entry } }) => {
+      const destination = await requireWorkspace(
+        ctx.db,
+        ctx.session.user.id,
+        workspaceId,
+      );
+      await ctx.db.transaction((tx) =>
+        moveJournalEntry(tx, ctx.workspaceId, destination, entry),
+      );
+      await Promise.all([
+        dispatchExploreRefresh(ctx.workspaceId),
+        dispatchExploreRefresh(destination),
+      ]);
+    }),
   /**
    * Open a date for editing and return its document with the saved state.
    *
@@ -485,11 +545,11 @@ export const journalRouter = {
   open: editProcedure
     .input(z.object({ date: z.iso.date() }))
     .mutation(async ({ ctx, input: { date } }) => {
-      const owner = ctx.session.user.id;
+      const owner = ctx.workspaceId;
       const findEntry = (db: TRPCContext["db"]) =>
         db.query.JournalEntry.findFirst({
           columns: { document_id: true },
-          where: { date, user_id: owner },
+          where: { date, workspace_id: owner },
         });
       const entry = await findEntry(ctx.db);
       if (entry)

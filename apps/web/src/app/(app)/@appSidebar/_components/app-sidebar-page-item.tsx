@@ -12,8 +12,6 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { cn } from "@acme/ui/utils";
 import { FileText, MoreHorizontal, Trash2 } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type {
   CSSProperties,
   HTMLAttributes,
@@ -32,6 +30,8 @@ import {
   SwipeActionReveal,
 } from "~/components/ui/swipe-action";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
+import Link from "~/workspaces/link";
+import { useWorkspacePathname } from "~/workspaces/navigation";
 import {
   DeletePageButton,
   DeletePageDialog,
@@ -59,7 +59,7 @@ export function AppSidebarPageItem({
   itemStyle,
   onItemClickCapture,
 }: AppSidebarPageItemProps) {
-  const pathname = usePathname();
+  const pathname = useWorkspacePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const actionTrigger = useRef<HTMLButtonElement | null>(null);
   const [deleteFromMenu, setDeleteFromMenu] = useState(false);
@@ -133,7 +133,7 @@ export function AppSidebarPageItem({
         className,
       )}
     >
-      <div className="relative py-0.5">
+      <div className="relative pointer-coarse:py-0.5">
         {dropOverlay}
         <div className="relative z-10">
           <DeletePageDialog

@@ -78,14 +78,14 @@ const pagePath = "M6 3h12v18H6zM9 8h6M9 12h6";
 const explorePath = "M5 5l14 5-9 9z";
 
 /**
- * All pages in the current workspace, captured with demo data.
+ * The Pages screen, captured with demo data.
  * Match the theme and viewport without cropping the application.
  */
 function LibraryHero() {
   return (
     <>
       <Image
-        alt="Journl All pages workspace with sample notes"
+        alt="Journl pages with sample notes"
         className="canonical-hero canonical-hero-desktop canonical-hero-light"
         height={1000}
         src="/marketing/library-light.webp"
@@ -93,7 +93,7 @@ function LibraryHero() {
         width={1440}
       />
       <Image
-        alt="Journl All pages workspace with sample notes"
+        alt="Journl pages with sample notes"
         className="canonical-hero canonical-hero-desktop canonical-hero-dark"
         height={1000}
         loading="lazy"
@@ -102,7 +102,7 @@ function LibraryHero() {
         width={1440}
       />
       <Image
-        alt="Journl All pages workspace with sample notes"
+        alt="Journl pages with sample notes"
         className="canonical-hero canonical-hero-mobile canonical-hero-light"
         height={844}
         loading="lazy"
@@ -111,7 +111,7 @@ function LibraryHero() {
         width={390}
       />
       <Image
-        alt="Journl All pages workspace with sample notes"
+        alt="Journl pages with sample notes"
         className="canonical-hero canonical-hero-mobile canonical-hero-dark"
         height={844}
         loading="lazy"
@@ -207,7 +207,7 @@ export default withoutAuth(function RootPage() {
         </section>
 
         <section
-          aria-label="Example Journl library"
+          aria-label="Example Journl workspace"
           className="product-frame"
           id="capture"
         >
@@ -282,7 +282,7 @@ export default withoutAuth(function RootPage() {
           <Brand className="h-8" />
         </Link>
         <nav aria-label="Footer">
-          <a href="#capture">All pages</a>
+          <a href="#capture">Pages</a>
           <a href="#connect">Examples</a>
           <a href="#rediscover">Ask Journl</a>
           <Link href="/privacy">Privacy Policy</Link>

@@ -4,15 +4,14 @@ import {
   HydrationBoundary,
   type QueryKey,
 } from "@tanstack/react-query";
-import type { ResolverDef, TRPCQueryOptions } from "@trpc/tanstack-react-query";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { auth } from "~/auth/server";
-import { isRecord } from "~/lib/is-record";
 import type { ApiRouter } from "~/trpc";
 import { apiRouter, createTRPCContext, embedderRouter } from "~/trpc";
 import { createQueryClient } from "./query-client";
+import type { WorkspaceKeys } from "./react";
 
 /**
  * This wraps the `createTRPCContext` helper and provides the required context for the tRPC API when
@@ -34,11 +33,14 @@ export const api = apiRouter.createCaller(createContext);
 
 export const embedder = embedderRouter.createCaller(createContext);
 
-export const trpc = createTRPCOptionsProxy<ApiRouter>({
-  ctx: createContext,
-  queryClient: getQueryClient,
-  router: apiRouter,
-});
+/** Query options with the same keys as `useTRPC` in the given workspace. */
+export const workspaceTRPC = (workspaceId: string) =>
+  createTRPCOptionsProxy<ApiRouter, WorkspaceKeys>({
+    ctx: createContext,
+    keyPrefix: workspaceId,
+    queryClient: getQueryClient,
+    router: apiRouter,
+  });
 
 export function HydrateClient(props: {
   children: React.ReactNode;
@@ -55,21 +57,10 @@ export function HydrateClient(props: {
   return <HydrationBoundary state={state}>{props.children}</HydrationBoundary>;
 }
 
-type QueryOptions = ReturnType<TRPCQueryOptions<ResolverDef>>;
-
-/** tRPC marks the key of an infinite query, but not the type of its options. */
-function isInfiniteQuery(
-  options: QueryOptions | FetchInfiniteQueryOptions,
-): options is FetchInfiniteQueryOptions {
-  const details = options.queryKey[1];
-  return isRecord(details) && details.type === "infinite";
-}
-
-export function prefetch<T extends QueryOptions>(queryOptions: T) {
-  const queryClient = getQueryClient();
-  if (isInfiniteQuery(queryOptions)) {
-    void queryClient.prefetchInfiniteQuery<unknown>(queryOptions);
-  } else {
-    void queryClient.prefetchQuery(queryOptions);
-  }
+/** Start loading a query, and return its key for `HydrateClient`. */
+export function prefetchInfinite<TData, TError, TKey extends QueryKey, TPage>(
+  options: FetchInfiniteQueryOptions<TData, TError, TData, TKey, TPage>,
+) {
+  void getQueryClient().prefetchInfiniteQuery(options);
+  return options.queryKey;
 }

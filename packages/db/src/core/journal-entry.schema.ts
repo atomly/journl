@@ -4,11 +4,13 @@ import { createSelectSchema } from "drizzle-orm/zod";
 import z from "zod/v4";
 import { user } from "../auth/user.schema.ts";
 import { Document } from "./document.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
 export const JournalEntry = snakeCase.table.withRLS(
   "journal_entry",
   (t) => ({
     id: t.uuid().notNull().primaryKey().defaultRandom(),
+    workspace_id: workspaceKey(),
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -28,9 +30,17 @@ export const JournalEntry = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    // Enforce uniqueness: one journal entry per user per day
-    unique("journal_entry_unique_user_date").on(t.user_id, t.date),
-    index("journal_entry_user_id_date_desc_index").on(t.user_id, t.date.desc()),
+    // Enforce uniqueness: one journal entry per user, workspace and day
+    unique("journal_entry_unique_user_date").on(
+      t.user_id,
+      t.workspace_id,
+      t.date,
+    ),
+    index("journal_entry_user_id_date_desc_index").on(
+      t.user_id,
+      t.workspace_id,
+      t.date.desc(),
+    ),
   ],
 );
 

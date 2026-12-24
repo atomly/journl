@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Compass } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RouterOutputs } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
 
 type BacklinkData = RouterOutputs["references"]["listBacklinks"];
 

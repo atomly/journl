@@ -2,6 +2,7 @@
 
 import { DrawerProvider } from "@acme/ui/drawer";
 import { ThemeProvider } from "next-themes";
+import { type ContextType, useState } from "react";
 import { ErrorToaster } from "~/components/auth/error-toaster";
 import { recheckSession, SessionGuard } from "~/components/auth/session-guard";
 import { ChatPresentationProvider } from "~/components/chat/chat-presentation";
@@ -12,46 +13,60 @@ import { JournlAgentProvider } from "~/hooks/use-journl-agent";
 import { JournlChatProvider } from "~/hooks/use-journl-chat";
 import type { AppPreferences } from "~/preferences/app-preferences";
 import { TRPCReactProvider } from "~/trpc/react";
+import { useWorkspaceId } from "~/workspaces/navigation";
+import { LoadedWorkspaces } from "~/workspaces/use-workspaces";
 
 type AppProvidersProps = {
   children: React.ReactNode;
   owner: string;
   initialPreferences: AppPreferences;
+  workspaces: ContextType<typeof LoadedWorkspaces>;
 };
 
 export function AppProviders({
   children,
   owner,
   initialPreferences,
+  workspaces,
 }: AppProvidersProps) {
+  const routeId = useWorkspaceId();
+  // Account routes have no workspace segment. Keep this tab's sidebar and
+  // query client mounted so the closing mobile sheet can restore focus.
+  const [previous, setPrevious] = useState({ id: routeId, owner });
+  if (previous.owner !== owner || (routeId && routeId !== previous.id))
+    setPrevious({ id: routeId, owner });
+  const workspaceId = routeId || (previous.owner === owner ? previous.id : "");
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <EditorOwnerProvider owner={owner}>
         <AppEventProvider>
           <TRPCReactProvider
             key={owner}
+            workspaceId={workspaceId}
             onUnauthorized={recheckSession}
             owner={owner}
           >
-            <ErrorToaster />
-            <AppPreferencesProvider initialPreferences={initialPreferences}>
-              <DrawerProvider>
-                <JournlAgentProvider>
-                  <JournlChatProvider
-                    owner={owner}
-                    transport={{
-                      api: "/api/ai/journl-agent",
-                    }}
-                    messages={[]}
-                  >
-                    <ChatPresentationProvider>
-                      <SessionGuard owner={owner} />
-                      {children}
-                    </ChatPresentationProvider>
-                  </JournlChatProvider>
-                </JournlAgentProvider>
-              </DrawerProvider>
-            </AppPreferencesProvider>
+            <LoadedWorkspaces value={workspaces}>
+              <ErrorToaster />
+              <AppPreferencesProvider initialPreferences={initialPreferences}>
+                <DrawerProvider>
+                  <JournlAgentProvider>
+                    <JournlChatProvider
+                      owner={owner}
+                      transport={{
+                        api: "/api/ai/journl-agent",
+                      }}
+                      messages={[]}
+                    >
+                      <ChatPresentationProvider>
+                        <SessionGuard owner={owner} />
+                        {children}
+                      </ChatPresentationProvider>
+                    </JournlChatProvider>
+                  </JournlAgentProvider>
+                </DrawerProvider>
+              </AppPreferencesProvider>
+            </LoadedWorkspaces>
           </TRPCReactProvider>
         </AppEventProvider>
       </EditorOwnerProvider>

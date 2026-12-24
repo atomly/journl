@@ -9,7 +9,7 @@ const JOURNL_MEMORY_LAST_MESSAGES = 30;
 const JOURNL_OBSERVATIONAL_MEMORY_SCOPE = "resource";
 const JOURNL_OBSERVATIONAL_TOKENS = 30000;
 const JOURNL_REFLECTION_TOKENS = 40000;
-const JOURNL_WORKING_MEMORY_SCOPE = "resource";
+const JOURNL_WORKING_MEMORY_SCOPE = "thread";
 const JOURNL_WORKING_MEMORY_TEMPLATE = `## Preferences
 
 - Communication Style: [e.g., Formal, Casual]

@@ -12,18 +12,18 @@ import {
 
 export async function getClusterMap(
   database: Database,
-  userId: string,
+  workspaceId: string,
   clusterId: string,
 ) {
   const context = await exploreContext(
     database,
-    userId,
+    workspaceId,
     undefined,
     `map:${clusterId}`,
   );
   const members = await listClusterMembers(
     database,
-    userId,
+    workspaceId,
     {
       clusterId,
       limit: 24,
@@ -33,7 +33,7 @@ export async function getClusterMap(
   );
   const sources = await listClusterSources(
     database,
-    userId,
+    workspaceId,
     {
       clusterId,
       limit: 6,
@@ -78,7 +78,7 @@ export async function getClusterMap(
       .from(DocumentReference)
       .where(
         and(
-          eq(DocumentReference.user_id, userId),
+          eq(DocumentReference.workspace_id, workspaceId),
           inArray(DocumentReference.source_document_id, ids),
           or(
             inArray(DocumentReference.target_document_id, ids),
@@ -97,7 +97,7 @@ export async function getClusterMap(
           .from(BlockSearchText)
           .where(
             and(
-              eq(BlockSearchText.user_id, userId),
+              eq(BlockSearchText.workspace_id, workspaceId),
               inArray(
                 BlockSearchText.block_id,
                 rows.flatMap((r) => r.blocks),
@@ -152,24 +152,24 @@ export async function getClusterMap(
 
 export async function listRelatedThreads(
   database: Database,
-  userId: string,
+  workspaceId: string,
   clusterId: string,
 ) {
   return (
-    await listThreadConnections(database, userId, { clusterId, limit: 24 })
+    await listThreadConnections(database, workspaceId, { clusterId, limit: 24 })
   ).items;
 }
 
 /** All authored cross-thread references, paginated independently of the visible map. */
 export async function listThreadConnections(
   database: Database,
-  userId: string,
+  workspaceId: string,
   input: ExploreInput & { clusterId: string; snapshotId?: string },
 ) {
   const scope = `bridges:${input.clusterId}`;
   const context = await exploreContext(
     database,
-    userId,
+    workspaceId,
     input.cursor,
     scope,
     input.snapshotId,
@@ -184,24 +184,24 @@ export async function listThreadConnections(
   const bridges = sql`
     with selected as materialized (
       select document_id from explore_cluster_member
-      where user_id = ${userId} and snapshot_id = ${context.snapshotId}::uuid
+      where user_id = ${workspaceId} and snapshot_id = ${context.snapshotId}::uuid
         and cluster_id = ${input.clusterId}::uuid and role = 'primary'
     ), authored as materialized (
       select r.id, r.target_document_id as neighbor
-      from selected s join document_reference r on r.source_document_id = s.document_id and r.user_id = ${userId}
+      from selected s join document_reference r on r.source_document_id = s.document_id and r.workspace_id = ${workspaceId}
       where r.target_document_id is not null
       union all
       select r.id, r.source_document_id as neighbor
-      from selected s join document_reference r on r.target_document_id = s.document_id and r.user_id = ${userId}
+      from selected s join document_reference r on r.target_document_id = s.document_id and r.workspace_id = ${workspaceId}
     ), bridges as materialized (
       select m.cluster_id as other_id, r.id
       from authored r join explore_cluster_member m on m.document_id = r.neighbor
-        and m.user_id = ${userId} and m.snapshot_id = ${context.snapshotId}::uuid and m.role = 'primary'
+        and m.user_id = ${workspaceId} and m.snapshot_id = ${context.snapshotId}::uuid and m.role = 'primary'
       where m.cluster_id <> ${input.clusterId}::uuid
     ), grouped as (
       select c.id, coalesce(c.manual_name, s.generated_name) as name, count(distinct bridges.id)::int as connections
-      from bridges join explore_cluster c on c.id = bridges.other_id and c.user_id = ${userId}
-      join explore_cluster_snapshot s on s.cluster_id = c.id and s.user_id = ${userId} and s.snapshot_id = ${context.snapshotId}::uuid
+      from bridges join explore_cluster c on c.id = bridges.other_id and c.user_id = ${workspaceId}
+      join explore_cluster_snapshot s on s.cluster_id = c.id and s.user_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
       group by c.id, c.manual_name, s.generated_name
     )`;
   const totals = await database.execute<{ total: number }>(
@@ -222,7 +222,7 @@ export async function listThreadConnections(
       rows.length > input.limit && items.at(-1)
         ? encodeExploreCursor({
             after: items.at(-1)!.id,
-            owner: userId,
+            owner: workspaceId,
             scope,
             snapshot: context.snapshotId,
           })

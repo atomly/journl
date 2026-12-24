@@ -33,12 +33,12 @@ export const exploreRouter = {
       }),
     )
     .query(({ ctx, input }) =>
-      getCluster(ctx.db, ctx.session.user.id, input.clusterId, input.cursor),
+      getCluster(ctx.db, ctx.workspaceId, input.clusterId, input.cursor),
     ),
   getClusterMap: protectedProcedure
     .input(z.object({ clusterId: z.uuid() }))
     .query(({ ctx, input }) =>
-      getClusterMap(ctx.db, ctx.session.user.id, input.clusterId),
+      getClusterMap(ctx.db, ctx.workspaceId, input.clusterId),
     ),
   listClusterMembers: protectedProcedure
     .input(
@@ -48,12 +48,12 @@ export const exploreRouter = {
       }),
     )
     .query(({ ctx, input }) =>
-      listClusterMembers(ctx.db, ctx.session.user.id, input),
+      listClusterMembers(ctx.db, ctx.workspaceId, input),
     ),
   listClusterSources: protectedProcedure
     .input(page.extend({ clusterId: z.uuid() }))
     .query(({ ctx, input }) =>
-      listClusterSources(ctx.db, ctx.session.user.id, input),
+      listClusterSources(ctx.db, ctx.workspaceId, input),
     ),
   listClusters: protectedProcedure
     .input(
@@ -62,9 +62,7 @@ export const exploreRouter = {
         search: z.string().max(100).optional(),
       }),
     )
-    .query(({ ctx, input }) =>
-      listClusters(ctx.db, ctx.session.user.id, input),
-    ),
+    .query(({ ctx, input }) => listClusters(ctx.db, ctx.workspaceId, input)),
   listRecentNotes: protectedProcedure
     .input(
       page.extend({
@@ -72,27 +70,25 @@ export const exploreRouter = {
         unlinkedOnly: z.boolean().default(false),
       }),
     )
-    .query(({ ctx, input }) =>
-      listRecentNotes(ctx.db, ctx.session.user.id, input),
-    ),
+    .query(({ ctx, input }) => listRecentNotes(ctx.db, ctx.workspaceId, input)),
   listRelatedThreads: protectedProcedure
     .input(z.object({ clusterId: z.uuid() }))
     .query(({ ctx, input }) =>
-      listRelatedThreads(ctx.db, ctx.session.user.id, input.clusterId),
+      listRelatedThreads(ctx.db, ctx.workspaceId, input.clusterId),
     ),
   listSourceContexts: protectedProcedure
     .input(
       page.extend({ clusterId: z.uuid(), key: z.string().min(1).max(2100) }),
     )
     .query(({ ctx, input }) =>
-      listSourceContexts(ctx.db, ctx.session.user.id, input),
+      listSourceContexts(ctx.db, ctx.workspaceId, input),
     ),
   listThreadConnections: protectedProcedure
     .input(
       page.extend({ clusterId: z.uuid(), snapshotId: z.uuid().optional() }),
     )
     .query(({ ctx, input }) =>
-      listThreadConnections(ctx.db, ctx.session.user.id, input),
+      listThreadConnections(ctx.db, ctx.workspaceId, input),
     ),
   memberships: protectedProcedure
     .input(z.object({ documentId: z.uuid() }))
@@ -108,7 +104,7 @@ export const exploreRouter = {
         .innerJoin(
           ExploreState,
           and(
-            eq(ExploreState.user_id, ctx.session.user.id),
+            eq(ExploreState.workspace_id, ctx.workspaceId),
             eq(
               ExploreState.active_snapshot_id,
               ExploreClusterMember.snapshot_id,
@@ -119,7 +115,7 @@ export const exploreRouter = {
           ExploreCluster,
           and(
             eq(ExploreCluster.id, ExploreClusterMember.cluster_id),
-            eq(ExploreCluster.user_id, ctx.session.user.id),
+            eq(ExploreCluster.workspace_id, ctx.workspaceId),
           ),
         )
         .innerJoin(
@@ -130,12 +126,12 @@ export const exploreRouter = {
               ExploreClusterSnapshot.snapshot_id,
               ExploreState.active_snapshot_id,
             ),
-            eq(ExploreClusterSnapshot.user_id, ctx.session.user.id),
+            eq(ExploreClusterSnapshot.workspace_id, ctx.workspaceId),
           ),
         )
         .where(
           and(
-            eq(ExploreClusterMember.user_id, ctx.session.user.id),
+            eq(ExploreClusterMember.workspace_id, ctx.workspaceId),
             eq(ExploreClusterMember.document_id, input.documentId),
           ),
         )
@@ -155,7 +151,7 @@ export const exploreRouter = {
         .where(
           and(
             eq(ExploreCluster.id, input.clusterId),
-            eq(ExploreCluster.user_id, ctx.session.user.id),
+            eq(ExploreCluster.workspace_id, ctx.workspaceId),
           ),
         )
         .returning({ id: ExploreCluster.id });

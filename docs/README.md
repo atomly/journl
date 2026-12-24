@@ -5,6 +5,7 @@
 | Run the app or tests | [Setup and commands](../README.md) |
 | Understand why a design changed | [Architecture decision records](decisions/README.md) |
 | Compare a screen to the approved design | [December 2026 · Notebook with independent panels](design/2026-12-notebook-with-independent-panels/README.md) |
+| Compare the sidebar, header and workspace switcher | [December 2026 · Workspaces](design/2026-12-workspaces/README.md) |
 | Check compatibility with historical notes | [Document round-trip tests](../packages/document/src/historical-content.spec.ts) |
 | Read or transform stored blocks | [Document contract](../packages/document/README.md) |
 | Build an editor or connect a session | [BetterEditor](../packages/better-editor/README.md) |

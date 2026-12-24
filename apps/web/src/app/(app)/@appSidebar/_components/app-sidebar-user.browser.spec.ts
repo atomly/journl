@@ -2,7 +2,7 @@ import {
   browserFolder,
   expect,
   observePageErrors,
-  scrollLibraryTo,
+  scrollPagesTo,
   test,
 } from "~/testing/browser/fixtures";
 
@@ -20,7 +20,7 @@ test("shipped account dropdown hosts the shipped theme control and signs out", a
         .getByRole("button", { name: "Toggle Sidebar" })
         .first()
         .click();
-      await scrollLibraryTo(browserFolder(page));
+      await scrollPagesTo(browserFolder(page));
       const expand = page.getByRole("button", {
         exact: true,
         name: "Expand Browser folder",

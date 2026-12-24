@@ -53,7 +53,7 @@ export const referenceGraphProcedures = {
         seedBlockId: input.seedBlockId ?? null,
         seedDocumentId: input.seedDocumentId ?? null,
         types: [...typeFilter].sort(),
-        userId: ctx.session.user.id,
+        workspaceId: ctx.workspaceId,
       });
       let documentAfter: string | undefined;
       let referenceAfter: string | undefined;
@@ -86,7 +86,7 @@ export const referenceGraphProcedures = {
           .where(
             and(
               eq(Document.id, input.seedDocumentId),
-              eq(Document.user_id, ctx.session.user.id),
+              eq(Document.workspace_id, ctx.workspaceId),
             ),
           )
           .limit(1);
@@ -99,7 +99,7 @@ export const referenceGraphProcedures = {
               and(
                 eq(BlockNode.id, input.seedBlockId),
                 eq(BlockNode.document_id, input.seedDocumentId),
-                eq(BlockNode.user_id, ctx.session.user.id),
+                eq(BlockNode.workspace_id, ctx.workspaceId),
               ),
             )
             .limit(1);
@@ -118,7 +118,7 @@ export const referenceGraphProcedures = {
             .from(Document)
             .where(
               and(
-                eq(Document.user_id, ctx.session.user.id),
+                eq(Document.workspace_id, ctx.workspaceId),
                 documentAfter ? gt(Document.id, documentAfter) : undefined,
               ),
             )
@@ -140,7 +140,7 @@ export const referenceGraphProcedures = {
               .from(Page)
               .where(
                 and(
-                  eq(Page.user_id, ctx.session.user.id),
+                  eq(Page.workspace_id, ctx.workspaceId),
                   inArray(Page.document_id, ownedIds),
                 ),
               )
@@ -155,7 +155,7 @@ export const referenceGraphProcedures = {
               .from(JournalEntry)
               .where(
                 and(
-                  eq(JournalEntry.user_id, ctx.session.user.id),
+                  eq(JournalEntry.workspace_id, ctx.workspaceId),
                   inArray(JournalEntry.document_id, ownedIds),
                 ),
               )
@@ -167,13 +167,13 @@ export const referenceGraphProcedures = {
       >();
       for (const page of pages)
         docs.set(page.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
           kind: "page",
           title: truncate(page.title, 160).text,
         });
       for (const entry of entries)
         docs.set(entry.documentId, {
-          href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+          href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
           kind: "journal",
           title: entry.date,
         });
@@ -198,7 +198,7 @@ export const referenceGraphProcedures = {
         .from(DocumentReference)
         .where(
           and(
-            eq(DocumentReference.user_id, ctx.session.user.id),
+            eq(DocumentReference.workspace_id, ctx.workspaceId),
             occurrenceScope,
             referenceAfter
               ? gt(DocumentReference.id, referenceAfter)
@@ -230,7 +230,7 @@ export const referenceGraphProcedures = {
             .from(Page)
             .where(
               and(
-                eq(Page.user_id, ctx.session.user.id),
+                eq(Page.workspace_id, ctx.workspaceId),
                 inArray(Page.document_id, adjacentDocumentIds),
               ),
             ),
@@ -242,20 +242,20 @@ export const referenceGraphProcedures = {
             .from(JournalEntry)
             .where(
               and(
-                eq(JournalEntry.user_id, ctx.session.user.id),
+                eq(JournalEntry.workspace_id, ctx.workspaceId),
                 inArray(JournalEntry.document_id, adjacentDocumentIds),
               ),
             ),
         ]);
         for (const page of adjacentPages)
           docs.set(page.documentId, {
-            href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+            href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
             kind: "page",
             title: truncate(page.title, 160).text,
           });
         for (const entry of adjacentEntries)
           docs.set(entry.documentId, {
-            href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+            href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
             kind: "journal",
             title: entry.date,
           });
@@ -274,12 +274,12 @@ export const referenceGraphProcedures = {
               data: BlockNode.data,
               document_id: BlockNode.document_id,
               id: BlockNode.id,
-              user_id: BlockNode.user_id,
+              workspace_id: BlockNode.workspace_id,
             })
             .from(BlockNode)
             .where(
               and(
-                eq(BlockNode.user_id, ctx.session.user.id),
+                eq(BlockNode.workspace_id, ctx.workspaceId),
                 inArray(BlockNode.id, graphBlockIds),
               ),
             )
@@ -293,7 +293,7 @@ export const referenceGraphProcedures = {
             .from(Document)
             .where(
               and(
-                eq(Document.user_id, ctx.session.user.id),
+                eq(Document.workspace_id, ctx.workspaceId),
                 inArray(Document.id, [...docs.keys()]),
               ),
             )
@@ -386,7 +386,7 @@ export const referenceGraphProcedures = {
               .where(
                 and(
                   eq(Document.id, occurrence.target_document_id),
-                  eq(Document.user_id, ctx.session.user.id),
+                  eq(Document.workspace_id, ctx.workspaceId),
                 ),
               )
               .limit(1);
@@ -401,7 +401,7 @@ export const referenceGraphProcedures = {
                 .where(
                   and(
                     eq(Page.document_id, ownedTarget.id),
-                    eq(Page.user_id, ctx.session.user.id),
+                    eq(Page.workspace_id, ctx.workspaceId),
                   ),
                 )
                 .limit(1);
@@ -414,13 +414,13 @@ export const referenceGraphProcedures = {
                 .where(
                   and(
                     eq(JournalEntry.document_id, ownedTarget.id),
-                    eq(JournalEntry.user_id, ctx.session.user.id),
+                    eq(JournalEntry.workspace_id, ctx.workspaceId),
                   ),
                 )
                 .limit(1);
               if (page)
                 nodes.set(`document:${ownedTarget.id}`, {
-                  href: `${env.PUBLIC_WEB_URL}/pages/${page.id}`,
+                  href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/pages/${page.id}`,
                   key: `document:${ownedTarget.id}`,
                   kind: "page",
                   target: { documentId: ownedTarget.id, kind: "document" },
@@ -428,14 +428,14 @@ export const referenceGraphProcedures = {
                 });
               if (entry)
                 nodes.set(`document:${ownedTarget.id}`, {
-                  href: `${env.PUBLIC_WEB_URL}/journal/${entry.date}`,
+                  href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${entry.date}`,
                   key: `document:${ownedTarget.id}`,
                   kind: "journal",
                   target: { documentId: ownedTarget.id, kind: "document" },
                   title: entry.date,
                 });
             } else {
-              const anonymousKey = `unavailable:${createHash("sha256").update(`${ctx.session.user.id}:${occurrence.target_key}`).digest("hex")}`;
+              const anonymousKey = `unavailable:${createHash("sha256").update(`${ctx.workspaceId}:${occurrence.target_key}`).digest("hex")}`;
               toKey = anonymousKey;
               nodes.set(anonymousKey, {
                 key: anonymousKey,
@@ -480,7 +480,7 @@ export const referenceGraphProcedures = {
           occurrence,
           graphBlockById.get(occurrence.source_block_id),
           docs.get(occurrence.source_document_id),
-          ctx.session.user.id,
+          ctx.workspaceId,
         );
         addGraphOccurrence(edge, occurrence, sourceExcerpt);
         edgeMap.set(edgeKey, edge);

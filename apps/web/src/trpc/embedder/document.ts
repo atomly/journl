@@ -1,15 +1,15 @@
 import { documentBlocks } from "@acme/document";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import z from "zod/v4";
-import { publicProcedure } from "../trpc";
+import { protectedProcedure } from "../trpc";
 
 export const documentRouter = {
-  getById: publicProcedure
-    .input(z.object({ id: z.uuid(), user_id: z.string() }))
+  getById: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       try {
         const document = await ctx.db.query.Document.findFirst({
-          where: { id: input.id },
+          where: { id: input.id, workspace_id: ctx.workspaceId },
           with: {
             block_edges: true,
             block_nodes: true,

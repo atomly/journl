@@ -11,10 +11,11 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@acme/ui/tooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileOutput } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { folderDestinationLabels } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
+import { useWorkspaceRouter } from "~/workspaces/navigation";
+import { useTopLevelName } from "~/workspaces/use-workspaces";
 
 export function JournalEntryConvertToPage({
   date,
@@ -41,7 +42,8 @@ export function JournalEntryConvertToPage({
     enabled: open,
   });
   const labels = folderDestinationLabels(folders.data ?? []);
-  const router = useRouter();
+  const topLevel = useTopLevelName();
+  const router = useWorkspaceRouter();
   const convert = useMutation(trpc.journal.convertToPage.mutationOptions());
   return (
     <>
@@ -74,8 +76,7 @@ export function JournalEntryConvertToPage({
           <DialogHeader>
             <DialogTitle>Convert entry to a page</DialogTitle>
             <DialogDescription>
-              The entry becomes a page in Library. The journal keeps a reference
-              to the new page.
+              The entry becomes a page. The journal keeps a reference to it.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -146,7 +147,7 @@ export function JournalEntryConvertToPage({
                 }
                 className="rounded-md border bg-background px-3 py-2"
               >
-                <option value="">Library</option>
+                <option value="">{topLevel}</option>
                 {(folders.data ?? [])
                   .filter((folder) => folder.node_id && folder.edge_id)
                   .map((folder) => (

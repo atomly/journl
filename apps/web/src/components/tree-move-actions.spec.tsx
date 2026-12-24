@@ -82,7 +82,7 @@ test.each([
   );
 });
 
-test("destination chooser prevents current/invalid destinations and supports moving to Library", async () => {
+test("destination chooser prevents current/invalid destinations and supports moving to the top level", async () => {
   const move = vi.fn();
   await act(async () => {
     root.render(
@@ -92,7 +92,7 @@ test("destination chooser prevents current/invalid destinations and supports mov
         itemLabel="Source page"
         currentParentNodeId="current"
         destinations={[
-          { label: "Library", nodeId: null },
+          { label: "Reading", nodeId: null },
           { label: "Recipes", nodeId: "current" },
           { disabled: true, label: "Invalid folder", nodeId: "invalid" },
           { label: "Desserts", nodeId: "other" },
@@ -121,7 +121,7 @@ test("destination chooser prevents current/invalid destinations and supports mov
   });
   expect(move).not.toHaveBeenCalled();
   await act(async () =>
-    buttons.find((button) => button.textContent === "Library")?.click(),
+    buttons.find((button) => button.textContent === "Reading")?.click(),
   );
   expect(move).toHaveBeenCalledExactlyOnceWith(null);
 });
@@ -135,7 +135,7 @@ test("destination search exposes matching folders and a useful empty state", asy
         itemLabel="Source page"
         currentParentNodeId={null}
         destinations={[
-          { label: "Library", nodeId: null },
+          { label: "Reading", nodeId: null },
           { label: "Desserts", nodeId: "other" },
         ]}
         onMove={vi.fn()}
@@ -154,7 +154,7 @@ test("destination search exposes matching folders and a useful empty state", asy
   });
   const list = document.querySelector("ul[aria-label='Move destinations']");
   expect(list?.textContent).toContain("Desserts");
-  expect(list?.textContent).not.toContain("Library");
+  expect(list?.textContent).not.toContain("Reading");
   await act(async () => {
     setter?.call(input, "not a folder");
     input?.dispatchEvent(new Event("input", { bubbles: true }));

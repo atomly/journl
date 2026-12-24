@@ -29,7 +29,7 @@ test("graph excerpts include only owner-authored blocks from the source note", (
       },
     ],
     document_id: occurrence.source_document_id,
-    user_id: "owner",
+    workspace_id: "owner",
   };
 
   expect(
@@ -42,7 +42,7 @@ test("graph excerpts include only owner-authored blocks from the source note", (
   expect(
     createGraphSourceExcerpt(
       occurrence,
-      { ...block, user_id: "another-user" },
+      { ...block, workspace_id: "another-user" },
       sourceNote,
       "owner",
     ),

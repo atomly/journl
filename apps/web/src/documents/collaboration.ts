@@ -49,9 +49,9 @@ function requireUser(ctx: Context) {
 /**
  * Lock a document for writing after checking access.
  *
- * Explore is the graph view of a person's notes. It reads all of their
- * documents at once when it publishes a snapshot, and holds one lock per owner
- * while doing so. Every writer takes that lock first and the document second.
+ * Explore is the graph view of a workspace's notes. It reads all of its
+ * documents at once when it publishes a snapshot, and holds one lock per
+ * workspace while doing so. Every writer takes that lock first and the document second.
  * Using the same order everywhere prevents deadlocks.
  */
 async function lockDocument(
@@ -61,17 +61,23 @@ async function lockDocument(
 ) {
   const access = editableDocument(documentId, userId);
   const [found] = await tx
-    .select({ ownerId: Document.user_id })
+    .select({ home: Document.workspace_id })
     .from(Document)
     .where(access);
   if (!found) throw new TRPCError({ code: "NOT_FOUND" });
-  await lockExploreOwner(tx, found.ownerId);
+  await lockExploreOwner(tx, found.home);
   const [document] = await tx
     .select()
     .from(Document)
     .where(access)
     .for("update");
   if (!document) throw new TRPCError({ code: "NOT_FOUND" });
+  if (document.workspace_id !== found.home)
+    throw new TRPCError({
+      // The browser sends the edit again, and then locks the right workspace.
+      code: "TIMEOUT",
+      message: "The document moved to another workspace. Try again.",
+    });
   return document;
 }
 

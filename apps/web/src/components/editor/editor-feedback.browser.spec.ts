@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -124,7 +125,9 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     const url = new URL(response.url());
     return (
       url.pathname === "/api/collaboration/events" &&
-      new URL(page.url()).pathname.startsWith("/pages/")
+      new URL(page.url()).pathname.startsWith(
+        `/w/${browserFixture.paginationOwner}/pages/`,
+      )
     );
   });
   await page

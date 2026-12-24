@@ -15,6 +15,7 @@ import {
   user,
 } from "@acme/db/schema";
 import { afterEach, expect, test, vi } from "vitest";
+import { listWorkspaces } from "~/workspaces/server";
 import { createPostgresFixture } from "../testing/postgres";
 import { lockExploreOwner, markExploreDirty } from "./refresh";
 import { listClusterMembers, listClusters } from "./service";
@@ -65,14 +66,18 @@ async function fixture() {
       id: owner,
       name: "Concurrency fixture",
     });
+    await listWorkspaces(tx, owner);
     await tx
       .insert(Document)
-      .values(documents.map((id) => ({ id, user_id: owner })));
+      .values(
+        documents.map((id) => ({ id, user_id: owner, workspace_id: owner })),
+      );
     await tx.insert(Page).values(
       documents.map((id, i) => ({
         document_id: id,
         title: `Race note ${i}`,
         user_id: owner,
+        workspace_id: owner,
       })),
     );
     await tx.insert(BlockNode).values({
@@ -80,12 +85,14 @@ async function fixture() {
       document_id: documents[0]!,
       id: block,
       user_id: owner,
+      workspace_id: owner,
     });
     await tx.insert(BlockSearchText).values({
       block_id: block,
       document_id: documents[0]!,
       search_text: "Supporting race passage",
       user_id: owner,
+      workspace_id: owner,
     });
     await tx.insert(DocumentReference).values({
       occurrence_path: "/0",
@@ -96,6 +103,7 @@ async function fixture() {
       target_key: `document:${documents[1]}`,
       target_kind: "document",
       user_id: owner,
+      workspace_id: owner,
     });
     await markExploreDirty(tx, owner);
   });
@@ -137,7 +145,7 @@ integration(
     const [before] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect((await listClusters(db, owner, { limit: 12 })).items).toHaveLength(
       1,
     );
@@ -153,7 +161,7 @@ integration(
     const [after] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(after?.active_snapshot_id).toBe(before?.active_snapshot_id);
     expect(after?.source_revision).toBe(3);
     expect(await refreshExploreSnapshot(owner)).toBe("published");
@@ -172,12 +180,12 @@ integration(
     await db
       .update(ExploreState)
       .set({ lease_until: sql`now() - interval '1 second'` })
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(await refreshExploreSnapshot(owner)).toBe("published");
     const [published] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     const successorToken = randomUUID();
     await db
       .update(ExploreState)
@@ -185,20 +193,20 @@ integration(
         lease_token: successorToken,
         lease_until: sql`now() + interval '1 minute'`,
       })
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     gate.resume();
     expect(await stale).toBe("superseded");
     const [final] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(final?.active_snapshot_id).toBe(published?.active_snapshot_id);
     expect(final?.lease_token).toBe(successorToken);
     expect(
       await db
         .select()
         .from(ExploreSnapshot)
-        .where(eq(ExploreSnapshot.user_id, owner)),
+        .where(eq(ExploreSnapshot.workspace_id, owner)),
     ).toHaveLength(1);
   },
   30000,
@@ -218,7 +226,7 @@ integration(
     const [state] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(state?.source_revision).toBe(5);
     const results = await Promise.all([
       refreshExploreSnapshot(owner),
@@ -231,13 +239,13 @@ integration(
       await db
         .select()
         .from(ExploreSnapshot)
-        .where(eq(ExploreSnapshot.user_id, owner)),
+        .where(eq(ExploreSnapshot.workspace_id, owner)),
     ).toHaveLength(1);
     expect(
       await db
         .select()
         .from(ExploreRefreshOutbox)
-        .where(eq(ExploreRefreshOutbox.user_id, owner)),
+        .where(eq(ExploreRefreshOutbox.workspace_id, owner)),
     ).toEqual([]);
   },
   30000,
@@ -251,7 +259,7 @@ integration(
     const [before] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     const original = db.transaction.bind(db);
     vi.spyOn(db, "transaction").mockImplementation((async (callback, config) =>
       original(async (tx) => {
@@ -267,20 +275,20 @@ integration(
     const [failed] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     expect(failed?.active_snapshot_id).toBe(before?.active_snapshot_id);
     expect(failed?.lease_token).toBeNull();
     expect(
       await db
         .select()
         .from(ExploreSnapshot)
-        .where(eq(ExploreSnapshot.user_id, owner)),
+        .where(eq(ExploreSnapshot.workspace_id, owner)),
     ).toHaveLength(1);
     expect(
       await db
         .select()
         .from(ExploreRefreshOutbox)
-        .where(eq(ExploreRefreshOutbox.user_id, owner)),
+        .where(eq(ExploreRefreshOutbox.workspace_id, owner)),
     ).toHaveLength(1);
     expect(await refreshExploreSnapshot(owner)).toBe("published");
   },
@@ -329,12 +337,15 @@ integration(
       await lockExploreOwner(tx, owner);
       await tx
         .insert(Document)
-        .values(added.map((id) => ({ id, user_id: owner })));
+        .values(
+          added.map((id) => ({ id, user_id: owner, workspace_id: owner })),
+        );
       await tx.insert(Page).values(
         added.map((id) => ({
           document_id: id,
           title: "Lineage fixture",
           user_id: owner,
+          workspace_id: owner,
         })),
       );
       await tx.insert(BlockNode).values(
@@ -343,6 +354,7 @@ integration(
           document_id: id,
           id: blockIds[i]!,
           user_id: owner,
+          workspace_id: owner,
         })),
       );
       await tx
@@ -369,6 +381,7 @@ integration(
               target_key: `document:${all[j]}`,
               target_kind: "document",
               user_id: owner,
+              workspace_id: owner,
             });
           }
         await tx.insert(DocumentReference).values(rows);
@@ -393,7 +406,7 @@ integration(
     const splitHistory = await db
       .select()
       .from(ExploreClusterLineage)
-      .where(eq(ExploreClusterLineage.user_id, owner));
+      .where(eq(ExploreClusterLineage.workspace_id, owner));
     expect(splitHistory).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -411,7 +424,7 @@ integration(
     const history = await db
       .select()
       .from(ExploreClusterLineage)
-      .where(eq(ExploreClusterLineage.user_id, owner));
+      .where(eq(ExploreClusterLineage.workspace_id, owner));
     expect(history).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -439,22 +452,22 @@ integration(
     const [state] = await db
       .select()
       .from(ExploreState)
-      .where(eq(ExploreState.user_id, owner));
+      .where(eq(ExploreState.workspace_id, owner));
     await db
       .insert(ExploreRefreshOutbox)
-      .values({ revision: state!.published_revision, user_id: owner });
+      .values({ revision: state!.published_revision, workspace_id: owner });
     expect(await refreshExploreSnapshot(owner)).toBe("current");
     expect(
       await db
         .select()
         .from(ExploreRefreshOutbox)
-        .where(eq(ExploreRefreshOutbox.user_id, owner)),
+        .where(eq(ExploreRefreshOutbox.workspace_id, owner)),
     ).toHaveLength(0);
     await db.transaction((tx) => markExploreDirty(tx, owner));
     const [pending] = await db
       .select()
       .from(ExploreRefreshOutbox)
-      .where(eq(ExploreRefreshOutbox.user_id, owner));
+      .where(eq(ExploreRefreshOutbox.workspace_id, owner));
     expect(pending!.revision).toBe(state!.published_revision + 1);
     expect(await refreshExploreSnapshot(owner)).toBe("published");
   },

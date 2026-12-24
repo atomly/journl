@@ -19,17 +19,29 @@ import {
   DialogTrigger,
 } from "@acme/ui/dialog";
 import { Field, FieldGroup } from "@acme/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@acme/ui/select";
 import { Skeleton } from "@acme/ui/skeleton";
 import { Surface } from "@acme/ui/surface";
 
+import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
 
-import { XIcon } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Layers, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
+import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useTRPC } from "~/trpc/react";
+import Link from "~/workspaces/link";
+import { useWorkspaceRouter, workspacePath } from "~/workspaces/navigation";
+import { useWorkspaces } from "~/workspaces/use-workspaces";
+import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { HeaderSearchTrigger } from "./header-search-trigger";
 
 const MIN_QUERY_LENGTH = 2;
@@ -42,7 +54,8 @@ type HeaderSearchButtonProps = Omit<
   "children"
 > & {
   trigger?: React.ReactElement;
-  keyboardShortcut?: boolean;
+  /** Phones search from the header, larger screens from the sidebar. */
+  placement: "header" | "sidebar";
   limit?: number;
   threshold?: number;
   debounceTime?: number;
@@ -50,18 +63,25 @@ type HeaderSearchButtonProps = Omit<
 
 export function HeaderSearchButton({
   trigger,
-  keyboardShortcut = true,
+  placement,
   limit = DEFAULT_LIMIT,
   threshold = DEFAULT_THRESHOLD,
   debounceTime = DEFAULT_DEBOUNCE_TIME,
   ...rest
 }: HeaderSearchButtonProps) {
+  // Both exist at once, so only the visible one may answer ⌘K.
+  const keyboardShortcut = useIsMobile() === (placement === "header");
   const dialogId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [keyboardNavigation, setKeyboardNavigation] = useState(false);
-  const router = useRouter();
+  const router = useWorkspaceRouter();
+  const { list, active } = useWorkspaces();
+  const [selected, setSelected] = useState("");
+  // Each search starts in the workspace on screen.
+  if (!isOpen && selected) setSelected("");
+  const workspaceId = selected || active?.id;
   const [debouncedQuery] = useDebounce(query, debounceTime);
 
   // Keyboard shortcut handlers
@@ -75,15 +95,11 @@ export function HeaderSearchButton({
         event.preventDefault();
         setIsOpen((prev) => !prev);
       }
-      if (event.key === "Escape" && isOpen) {
-        event.preventDefault();
-        setIsOpen(false);
-      }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, keyboardShortcut]);
+  }, [keyboardShortcut]);
 
   const trpc = useTRPC();
   const {
@@ -96,6 +112,7 @@ export function HeaderSearchButton({
       limit,
       query: debouncedQuery,
       threshold,
+      workspaceId,
     }),
     enabled: debouncedQuery.length > MIN_QUERY_LENGTH,
   });
@@ -103,7 +120,9 @@ export function HeaderSearchButton({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen} {...rest}>
       <DialogTrigger
-        render={trigger ?? <HeaderSearchTrigger />}
+        render={
+          trigger ?? <HeaderSearchTrigger className="min-[701px]:hidden" />
+        }
         aria-controls={dialogId}
       />
       <DialogContent
@@ -128,9 +147,48 @@ export function HeaderSearchButton({
             className="shrink-0 rounded-none border-x-0 border-t-0"
           >
             <DialogHeader className="flex-row items-center justify-between gap-3 px-4 py-3 text-left sm:px-6 sm:py-4">
-              <DialogTitle className="text-xl leading-tight sm:text-2xl">
+              <DialogTitle
+                className={cn(
+                  "text-xl leading-tight sm:text-2xl",
+                  // A phone has room for the title or the workspace, not both.
+                  list.length > 1 && "max-sm:sr-only",
+                )}
+              >
                 Search your notebook
               </DialogTitle>
+              {list.length > 1 && (
+                <Select
+                  items={{
+                    all: "All workspaces",
+                    ...Object.fromEntries(
+                      list.map((item) => [item.id, item.name]),
+                    ),
+                  }}
+                  value={workspaceId}
+                  onValueChange={(value) => setSelected(value ?? "")}
+                >
+                  <SelectTrigger
+                    aria-label="Search in"
+                    className="pointer-coarse:h-11! min-w-0 max-w-44 max-sm:mr-auto sm:ml-auto"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end" alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      <SelectItem value="all">
+                        <Layers aria-hidden />
+                        All workspaces
+                      </SelectItem>
+                      {list.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          <WorkspaceIcon icon={item.icon} />
+                          <span className="truncate">{item.name}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
               <DialogClose
                 aria-label="Close search"
                 render={
@@ -209,10 +267,15 @@ export function HeaderSearchButton({
               </CommandEmpty>
               <CommandGroup className="p-0">
                 {searchResults?.notes.map((note) => {
-                  const href =
+                  const home =
+                    workspaceId === "all" &&
+                    list.find((item) => item.id === note.workspaceId);
+                  const href = workspacePath(
                     note.type === "journal"
                       ? `/journal/${note.date}`
-                      : `/pages/${note.id}`;
+                      : `/pages/${note.id}`,
+                    note.workspaceId,
+                  );
                   return (
                     <Link key={note.id} href={href}>
                       <CommandItem
@@ -233,6 +296,16 @@ export function HeaderSearchButton({
                             )}
                             {" · "}
                             {note.type === "journal" ? "Journal" : "Page"}
+                            {home && (
+                              <span className="text-muted-foreground">
+                                {" · "}
+                                <WorkspaceIcon
+                                  icon={home.icon}
+                                  className="mr-1 inline size-3.5 align-[-2px]"
+                                />
+                                {home.name}
+                              </span>
+                            )}
                           </div>
                           <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
                             <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">

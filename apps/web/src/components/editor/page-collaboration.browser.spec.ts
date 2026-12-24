@@ -635,7 +635,9 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     expect(await peer.evaluate(() => performance.timeOrigin)).toBe(
       documentTimeOrigin,
     );
-    await expect(peer).toHaveURL(new URL(path, origin).href);
+    await expect(peer).toHaveURL(
+      new URL(`/w/${browserFixture.owner}${path}`, origin).href,
+    );
     await expect
       .poll(() => revisions)
       .toContainEqual({ documentId, revision: 2, type: "revision" });

@@ -148,7 +148,7 @@ export const test = base.extend<
 });
 export { expect };
 
-/** The seeded "Browser folder" in the library, expanded or not. */
+/** The seeded "Browser folder" in the page tree, expanded or not. */
 export function browserFolder(page: Page) {
   return page.getByRole("button", {
     name: /^(Expand|Collapse) Browser folder$/,
@@ -156,18 +156,18 @@ export function browserFolder(page: Page) {
 }
 
 /**
- * Scroll the open library until `item` has loaded, as a person would. Other
- * tests add pages above the seeded ones, and the library loads more of them
+ * Scroll the open page tree until `item` has loaded, as a person would. Other
+ * tests add pages above the seeded ones, and the tree loads more of them
  * only as it scrolls.
  */
-export async function scrollLibraryTo(item: Locator) {
-  const library = item
+export async function scrollPagesTo(item: Locator) {
+  const tree = item
     .page()
-    .getByRole("region", { name: "Library content" })
+    .getByRole("region", { name: "Page tree" })
     .filter({ visible: true });
   await expect(async () => {
     if (await item.filter({ visible: true }).count()) return;
-    await library.locator("li").last().scrollIntoViewIfNeeded();
+    await tree.locator("li").last().scrollIntoViewIfNeeded();
     await expect(item.filter({ visible: true }).first()).toBeVisible({
       timeout: 1000,
     });

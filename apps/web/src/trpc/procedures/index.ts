@@ -13,6 +13,7 @@ import { referencesRouter } from "./references";
 import { subscriptionRouter } from "./subscription";
 import { treeRouter } from "./tree";
 import { usageRouter } from "./usage";
+import { workspaceRouter } from "./workspace";
 
 export const apiRouter = createTRPCRouter({
   auth: authRouter,
@@ -29,6 +30,7 @@ export const apiRouter = createTRPCRouter({
   subscription: subscriptionRouter,
   tree: treeRouter,
   usage: usageRouter,
+  workspace: workspaceRouter,
 });
 
 export type ApiRouter = typeof apiRouter;

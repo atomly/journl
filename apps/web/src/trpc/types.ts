@@ -33,11 +33,9 @@ export type PaginatedPagesInput = inferProcedureInput<
   ApiRouter["pages"]["getPaginated"]
 >;
 
-export type LibraryPagesInput = inferProcedureInput<
-  ApiRouter["pages"]["getAll"]
->;
+export type PageListInput = inferProcedureInput<ApiRouter["pages"]["getAll"]>;
 
-export type LibraryPage = inferProcedureOutput<
+export type PageListItem = inferProcedureOutput<
   ApiRouter["pages"]["getAll"]
 >["items"][number];
 

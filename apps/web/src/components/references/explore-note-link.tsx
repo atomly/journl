@@ -3,7 +3,7 @@ import { buttonVariants } from "@acme/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@acme/ui/tooltip";
 import { cn } from "cn";
 import { Compass } from "lucide-react";
-import Link from "next/link";
+import Link from "~/workspaces/link";
 
 export function ExploreNoteLink({ documentId }: { documentId: string }) {
   return (

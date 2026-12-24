@@ -55,7 +55,7 @@ test("scrollbar/touch gestures keep saving after rerenders and Back restores the
     expect(container.scrollTop).toBe(480);
     expect(
       sessionStorage.getItem("journl:explore:scroll-owner:page:/explore?"),
-    ).toBe("480");
+    ).toBeNull();
     mock.route = "/explore/clusters/thread";
     await render();
     expect(container.scrollTop).toBe(0);

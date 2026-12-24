@@ -22,7 +22,7 @@ export async function dispatchFolderDeletionCleanup(jobId: string) {
       await startFolderContentDeletion({
         ...job.payload,
         jobId: job.id,
-        userId: job.user_id,
+        workspaceId: job.workspace_id,
       });
     } catch (error) {
       // Match the lease so an older failed dispatcher cannot clear a newer claim.
@@ -48,7 +48,7 @@ export async function dispatchFolderDeletionCleanup(jobId: string) {
   }
 }
 
-export async function recoverFolderDeletionOutbox(userId?: string) {
+export async function recoverFolderDeletionOutbox(workspaceId?: string) {
   try {
     const jobs = await db
       .select({ id: FolderDeletionOutbox.id })
@@ -56,11 +56,13 @@ export async function recoverFolderDeletionOutbox(userId?: string) {
       .where(
         and(
           readyForDispatch(),
-          userId ? eq(FolderDeletionOutbox.user_id, userId) : undefined,
+          workspaceId
+            ? eq(FolderDeletionOutbox.workspace_id, workspaceId)
+            : undefined,
         ),
       )
       .orderBy(FolderDeletionOutbox.requested_at)
-      .limit(userId ? 10 : 100);
+      .limit(workspaceId ? 10 : 100);
     for (const job of jobs) await dispatchFolderDeletionCleanup(job.id);
   } catch (error) {
     console.error("Folder cleanup recovery deferred", { error });

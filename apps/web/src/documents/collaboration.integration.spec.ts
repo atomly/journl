@@ -13,6 +13,7 @@ import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
+import { listWorkspaces } from "~/workspaces/server";
 import { openServerDraft } from "./collaboration";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
@@ -97,6 +98,7 @@ const contextFor = (userId: string) =>
     },
     db,
     session: { user: { id: userId } },
+    workspaceId: userId,
   }) as unknown as TRPCContext;
 const caller = router.createCaller(contextFor(owner));
 
@@ -111,6 +113,7 @@ beforeEach(async () => {
       name: id,
     })),
   );
+  for (const account of [owner, stranger]) await listWorkspaces(db, account);
 });
 afterEach(async () => {
   await Promise.all(afterResponse);
@@ -136,12 +139,17 @@ const rewrite = (id: string, content: string): DocumentOperation => ({
 async function openPage() {
   const [document] = await db
     .insert(schema.Document)
-    .values({ user_id: owner })
+    .values({ user_id: owner, workspace_id: owner })
     .returning();
   if (!document) throw new Error("Missing document");
   const [page] = await db
     .insert(schema.Page)
-    .values({ document_id: document.id, title: "Page", user_id: owner })
+    .values({
+      document_id: document.id,
+      title: "Page",
+      user_id: owner,
+      workspace_id: owner,
+    })
     .returning();
   if (!page) throw new Error("Missing page");
   const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];

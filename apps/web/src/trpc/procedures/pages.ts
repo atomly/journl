@@ -40,15 +40,22 @@ import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 export const pagesRouter = {
   create: protectedProcedure
-    .input(zInsertPage.omit({ document_id: true, user_id: true }))
+    .input(
+      zInsertPage.omit({
+        document_id: true,
+        user_id: true,
+        workspace_id: true,
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, ctx.session.user.id);
-        await lockExploreOwner(tx, ctx.session.user.id);
+        await lockTreeOwner(tx, ctx.workspaceId);
+        await lockExploreOwner(tx, ctx.workspaceId);
         const [document] = await tx
           .insert(Document)
           .values({
             user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           })
           .returning();
 
@@ -65,6 +72,7 @@ export const pagesRouter = {
             ...input,
             document_id: document.id,
             user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           })
           .returning();
 
@@ -81,6 +89,7 @@ export const pagesRouter = {
             node_type: "page",
             page_id: page.id,
             user_id: ctx.session.user.id,
+            workspace_id: ctx.workspaceId,
           })
           .returning();
 
@@ -95,42 +104,48 @@ export const pagesRouter = {
           db: tx,
           nodeId: node.id,
           parentNodeId: null,
-          userId: ctx.session.user.id,
+          workspaceId: ctx.workspaceId,
         });
 
-        await markExploreDirty(tx, ctx.session.user.id);
+        await markExploreDirty(tx, ctx.workspaceId);
         return page;
       });
-      await dispatchExploreRefresh(ctx.session.user.id);
+      await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
   duplicate: protectedProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {
-        const userId = ctx.session.user.id;
-        await lockTreeOwner(tx, userId);
-        await lockExploreOwner(tx, userId);
+        const workspaceId = ctx.workspaceId;
+        await lockTreeOwner(tx, workspaceId);
+        await lockExploreOwner(tx, workspaceId);
 
         const [source] = await tx
           .select()
           .from(Page)
-          .where(and(eq(Page.id, input.id), eq(Page.user_id, userId)));
+          .where(
+            and(eq(Page.id, input.id), eq(Page.workspace_id, workspaceId)),
+          );
         if (!source)
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
 
         const sourceNode = await tx.query.TreeNode.findFirst({
-          where: { node_type: "page", page_id: source.id, user_id: userId },
+          where: {
+            node_type: "page",
+            page_id: source.id,
+            workspace_id: workspaceId,
+          },
         });
         const sourceEdge = sourceNode
           ? await tx.query.TreeEdge.findFirst({
-              where: { node_id: sourceNode.id, user_id: userId },
+              where: { node_id: sourceNode.id, workspace_id: workspaceId },
             })
           : null;
 
         const [document] = await tx
           .insert(Document)
-          .values({ user_id: userId })
+          .values({ user_id: ctx.session.user.id, workspace_id: workspaceId })
           .returning();
         if (!document)
           throw new TRPCError({
@@ -143,7 +158,8 @@ export const pagesRouter = {
           .values({
             document_id: document.id,
             title: source.title,
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
         if (!page)
@@ -157,7 +173,8 @@ export const pagesRouter = {
           .values({
             node_type: "page",
             page_id: page.id,
-            user_id: userId,
+            user_id: ctx.session.user.id,
+            workspace_id: workspaceId,
           })
           .returning();
         if (!node)
@@ -173,7 +190,7 @@ export const pagesRouter = {
           nodeId: node.id,
           parentNodeId: sourceEdge?.parent_node_id ?? null,
           position: "after",
-          userId,
+          workspaceId,
         });
 
         // Blocks duplicate with fresh subtree IDs; references and search text
@@ -183,7 +200,7 @@ export const pagesRouter = {
           .from(BlockNode)
           .where(
             and(
-              eq(BlockNode.user_id, userId),
+              eq(BlockNode.workspace_id, workspaceId),
               eq(BlockNode.document_id, source.document_id),
             ),
           );
@@ -211,7 +228,7 @@ export const pagesRouter = {
             .from(BlockEdge)
             .where(
               and(
-                eq(BlockEdge.user_id, userId),
+                eq(BlockEdge.workspace_id, workspaceId),
                 eq(BlockEdge.document_id, source.document_id),
               ),
             );
@@ -226,7 +243,12 @@ export const pagesRouter = {
             );
           }
         }
-        await rebuildReferenceProjection(tx, userId, document.id, copiedBlocks);
+        await rebuildReferenceProjection(
+          tx,
+          workspaceId,
+          document.id,
+          copiedBlocks,
+        );
         await queueDocumentEmbedding(tx, {
           id: document.id,
           updatedAt: document.updated_at,
@@ -247,19 +269,19 @@ export const pagesRouter = {
         };
       });
       await dispatchDocumentEmbedding(result.document.id);
-      await dispatchExploreRefresh(ctx.session.user.id);
+      await dispatchExploreRefresh(ctx.workspaceId);
       return result;
     }),
   getAll: protectedProcedure
     .input(z.object({ query: z.string().trim().max(255).default("") }))
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
+      const workspaceId = ctx.workspaceId;
       const pages = await ctx.db
         .select()
         .from(Page)
         .where(
           and(
-            eq(Page.user_id, userId),
+            eq(Page.workspace_id, workspaceId),
             input.query ? ilike(Page.title, `%${input.query}%`) : undefined,
           ),
         )
@@ -267,13 +289,13 @@ export const pagesRouter = {
       if (pages.length === 0) return { items: [] };
 
       // Every page row reports its actual folder membership. Root pages keep
-      // a null folder; the Library surface renders them without a badge.
+      // a null folder; the Pages screen renders them without a badge.
       const pageNodes = await ctx.db
         .select({ id: TreeNode.id, page_id: TreeNode.page_id })
         .from(TreeNode)
         .where(
           and(
-            eq(TreeNode.user_id, userId),
+            eq(TreeNode.workspace_id, workspaceId),
             eq(TreeNode.node_type, "page"),
             inArray(
               TreeNode.page_id,
@@ -292,7 +314,7 @@ export const pagesRouter = {
               .from(TreeEdge)
               .where(
                 and(
-                  eq(TreeEdge.user_id, userId),
+                  eq(TreeEdge.workspace_id, workspaceId),
                   inArray(
                     TreeEdge.node_id,
                     pageNodes.map((node) => node.id),
@@ -314,7 +336,7 @@ export const pagesRouter = {
               .from(TreeNode)
               .where(
                 and(
-                  eq(TreeNode.user_id, userId),
+                  eq(TreeNode.workspace_id, workspaceId),
                   eq(TreeNode.node_type, "folder"),
                   inArray(TreeNode.id, parentNodeIds),
                 ),
@@ -333,7 +355,10 @@ export const pagesRouter = {
               .select({ id: Folder.id, name: Folder.name })
               .from(Folder)
               .where(
-                and(eq(Folder.user_id, userId), inArray(Folder.id, folderIds)),
+                and(
+                  eq(Folder.workspace_id, workspaceId),
+                  inArray(Folder.id, folderIds),
+                ),
               )
           : [];
 
@@ -380,7 +405,7 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const result = await ctx.db.query.Page.findFirst({
-        where: { id: input.id, user_id: ctx.session.user.id },
+        where: { id: input.id, workspace_id: ctx.workspaceId },
         with: {
           block_edges: true,
           block_nodes: true,
@@ -395,12 +420,12 @@ export const pagesRouter = {
         where: {
           node_type: "page",
           page_id: result.id,
-          user_id: ctx.session.user.id,
+          workspace_id: ctx.workspaceId,
         },
       });
       const edge = node
         ? await ctx.db.query.TreeEdge.findFirst({
-            where: { node_id: node.id, user_id: ctx.session.user.id },
+            where: { node_id: node.id, workspace_id: ctx.workspaceId },
           })
         : null;
 
@@ -417,7 +442,7 @@ export const pagesRouter = {
     return await ctx.db
       .select()
       .from(Page)
-      .where(eq(Page.user_id, ctx.session.user.id))
+      .where(eq(Page.workspace_id, ctx.workspaceId))
       .orderBy(desc(Page.updated_at));
   }),
   getPaginated: protectedProcedure
@@ -434,7 +459,7 @@ export const pagesRouter = {
         .from(Page)
         .where(
           and(
-            eq(Page.user_id, ctx.session.user.id),
+            eq(Page.workspace_id, ctx.workspaceId),
             input.cursor
               ? input.direction === "forward"
                 ? lte(Page.updated_at, input.cursor)
@@ -479,9 +504,18 @@ export const pagesRouter = {
             page_id: Page.id,
             page_title: Page.title,
             similarity: embeddingSimilarity.as("similarity"),
+            workspace_id: DocumentEmbedding.workspace_id,
           })
           .from(DocumentEmbedding)
-          .where(eq(DocumentEmbedding.user_id, ctx.session.user.id))
+          .where(
+            and(
+              eq(DocumentEmbedding.user_id, ctx.session.user.id),
+              inArray(
+                DocumentEmbedding.workspace_id,
+                ctx.readWorkspaceIds ?? [ctx.workspaceId],
+              ),
+            ),
+          )
           .innerJoin(Page, eq(DocumentEmbedding.document_id, Page.document_id))
           .orderBy(DocumentEmbedding.document_id, desc(embeddingSimilarity))
           .as("distinct_page_matches");
@@ -493,6 +527,7 @@ export const pagesRouter = {
             page_id: distinctMatches.page_id,
             page_title: distinctMatches.page_title,
             similarity: distinctMatches.similarity,
+            workspace_id: distinctMatches.workspace_id,
           })
           .from(distinctMatches)
           .where(gt(distinctMatches.similarity, input.threshold))
@@ -516,12 +551,12 @@ export const pagesRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const updatedPage = await ctx.db.transaction(async (tx) => {
-        await lockExploreOwner(tx, ctx.session.user.id);
+        await lockExploreOwner(tx, ctx.workspaceId);
         const [current] = await tx
           .select()
           .from(Page)
           .where(
-            and(eq(Page.id, input.id), eq(Page.user_id, ctx.session.user.id)),
+            and(eq(Page.id, input.id), eq(Page.workspace_id, ctx.workspaceId)),
           )
           .for("update");
         if (!current)
@@ -538,19 +573,19 @@ export const pagesRouter = {
             updated_at: sql`greatest(clock_timestamp(), ${Page.updated_at} + interval '1 microsecond')`,
           })
           .where(
-            and(eq(Page.id, input.id), eq(Page.user_id, ctx.session.user.id)),
+            and(eq(Page.id, input.id), eq(Page.workspace_id, ctx.workspaceId)),
           )
           .returning();
         if (!page)
           throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
-        await markExploreDirty(tx, ctx.session.user.id);
+        await markExploreDirty(tx, ctx.workspaceId);
         await publishDocumentEvent(tx, {
           documentId: page.document_id,
           type: "title",
         });
         return page;
       });
-      await dispatchExploreRefresh(ctx.session.user.id);
+      await dispatchExploreRefresh(ctx.workspaceId);
 
       return updatedPage;
     }),

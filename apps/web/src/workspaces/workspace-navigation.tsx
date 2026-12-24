@@ -10,10 +10,17 @@ import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useWorkspaces } from "./use-workspaces";
 import { useSidebarWorkspace } from "./workspace-drag";
-import { WorkspaceIcon } from "./workspace-icon";
-import { WorkspaceHeading, WorkspaceMenu } from "./workspace-menus";
+import {
+  WorkspaceCrumb,
+  WorkspaceHeading,
+  WorkspaceMenu,
+} from "./workspace-menus";
 import { useWorkspaceSwitcher } from "./workspace-provider";
-import { WorkspaceTabs } from "./workspace-tabs";
+import {
+  NewWorkspaceButton,
+  WorkspaceStrip,
+  WorkspaceTabs,
+} from "./workspace-tabs";
 
 export function SidebarWorkspaceHeading() {
   const { items, select, show } = useWorkspaceSwitcher();
@@ -38,16 +45,18 @@ export function SidebarWorkspaceTabs() {
   const { opening, visiting } = useSidebarWorkspace();
   return (
     <>
-      <WorkspaceTabs
-        items={items}
-        currentId={visiting ?? current?.id}
-        receiving={useIsTreeDragging()}
-        openingId={opening}
-        onCreate={() => show({ kind: "create" })}
-        onIntent={preload}
-        onReorder={reorder}
-        onSelect={select}
-      />
+      <WorkspaceTabs>
+        <WorkspaceStrip
+          items={items}
+          currentId={visiting ?? current?.id}
+          receiving={useIsTreeDragging()}
+          openingId={opening}
+          onIntent={preload}
+          onReorder={reorder}
+          onSelect={select}
+        />
+        <NewWorkspaceButton onClick={() => show({ kind: "create" })} />
+      </WorkspaceTabs>
       {dialog}
     </>
   );
@@ -76,10 +85,7 @@ export function HeaderWorkspace() {
           onSelect={select}
         />
       ) : (
-        <span className="journl-crumb-workspace" title={active.name}>
-          <WorkspaceIcon icon={active.icon} />
-          <span className="truncate">{active.name}</span>
-        </span>
+        <WorkspaceCrumb item={active} />
       )}
       <CrumbSeparator />
     </>

@@ -1,12 +1,7 @@
 "use client";
 
 import { toast } from "@acme/ui/toast";
-import {
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useParams,
   usePathname,
@@ -35,7 +30,7 @@ import {
   listenForWorkspaceChanges,
   notifyWorkspaceChanges,
 } from "./workspace-changes";
-import { WorkspaceDialog, type WorkspaceDialogView } from "./workspace-dialog";
+import { WorkspaceEditor, type WorkspaceEditorView } from "./workspace-editor";
 
 type Workspace = ReturnType<typeof useWorkspaces>["list"][number];
 
@@ -47,7 +42,7 @@ const WorkspaceContext = createContext<{
   /** Load what the sidebar needs, because a switch is likely. */
   preload: (id: string) => void;
   select: (id: string) => void;
-  show: (view: WorkspaceDialogView) => void;
+  show: (view: WorkspaceEditorView) => void;
   reorder: (ids: string[]) => void;
 } | null>(null);
 
@@ -74,15 +69,8 @@ export function WorkspaceProvider({
   const { active, list } = useWorkspaces();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const mac = useIsMac();
-  const [view, setView] = useState<WorkspaceDialogView | null>(null);
-  const contents = useQuery({
-    ...account.workspace.counts.queryOptions(
-      view?.kind === "delete" ? { id: view.item.id } : skipToken,
-    ),
-    // Always count again: this is what the user agrees to delete.
-    gcTime: 0,
-    staleTime: 0,
-  });
+  const [editing, setEditing] = useState(false);
+  const [view, setView] = useState<WorkspaceEditorView>({ kind: "create" });
   const preload = usePreloadTrees({
     current: active?.id,
     ids: list.map((item) => item.id),
@@ -116,9 +104,6 @@ export function WorkspaceProvider({
     [account, client, router],
   );
 
-  const create = useMutation(account.workspace.create.mutationOptions());
-  const update = useMutation(account.workspace.update.mutationOptions());
-  const remove = useMutation(account.workspace.remove.mutationOptions());
   const { mutate: saveOrder } = useMutation(
     account.workspace.reorder.mutationOptions({
       onError: () =>
@@ -133,7 +118,6 @@ export function WorkspaceProvider({
       scope: { id: "workspace-order" },
     }),
   );
-  const refresh = () => client.invalidateQueries({ queryKey: listKey });
 
   const open = (id: string, href: string) =>
     startTransition(() => {
@@ -167,35 +151,18 @@ export function WorkspaceProvider({
   }, []);
 
   const dialog = (
-    <WorkspaceDialog
+    <WorkspaceEditor
+      open={editing}
+      onOpenChange={setEditing}
       view={view}
       onViewChange={setView}
-      items={list}
-      contents={{
-        data: contents.data,
-        isError: contents.isError,
-        refetch: () => void contents.refetch(),
-      }}
-      onSave={async (identity, id) => {
-        if (id) {
-          await update.mutateAsync({ ...identity, id });
-          notifyWorkspaceChanges("list");
-          await refresh();
-          return;
-        }
-        const added = await create.mutateAsync(identity);
-        notifyWorkspaceChanges("list");
-        await refresh();
+      onCreated={(id) => {
         setOpenMobile(false);
-        open(added.id, `/w/${added.id}/journal`);
+        open(id, `/w/${id}/journal`);
       }}
-      onRemove={async ({ id, name }) => {
-        const { workspaceId } = await remove.mutateAsync({ id, name });
-        notifyWorkspaceChanges("content");
-        // Leave first: the open route belongs to what was just deleted.
+      onRemoved={(id, continueIn) => {
         if (id === active?.id)
-          router.replace(sameView({ pathname, search }, workspaceId));
-        await refresh();
+          router.replace(sameView({ pathname, search }, continueIn));
       }}
     />
   );
@@ -222,7 +189,10 @@ export function WorkspaceProvider({
     preload,
     reorder,
     select,
-    show: setView,
+    show: (next: WorkspaceEditorView) => {
+      setView(next);
+      setEditing(true);
+    },
   };
   return (
     <WorkspaceContext.Provider value={value}>

@@ -54,10 +54,6 @@ if (serverMode === "build")
     );
   });
 
-// Paid provider calls require an explicit opt-in.
-// biome-ignore lint/style/noProcessEnv: Only read by this test server.
-const liveGatewayKey = process.env.BROWSER_TEST_AI_GATEWAY_API_KEY;
-
 // Preserve developer history before the child selects disposable test storage.
 prepareLocalWorkflowStorage(process.cwd(), ".workflow-data");
 
@@ -718,10 +714,11 @@ try {
       env: {
         // biome-ignore lint/style/noProcessEnv: Preserve runtime PATH while replacing every application credential below.
         ...process.env,
-        AI_GATEWAY_API_KEY: liveGatewayKey ?? "unused",
+        // Always the stand-in, so tests never pay for a model call.
+        AI_GATEWAY_API_KEY: "unused",
+        AI_GATEWAY_URL: aiGateway.url,
         AUTH_DEV_ORIGINS: "",
         AUTH_DEV_PROXY_URL: "",
-        ...(liveGatewayKey ? {} : { AI_GATEWAY_URL: aiGateway.url }),
         AUTH_GITHUB_ID: "fixture",
         AUTH_GITHUB_SECRET: "fixture",
         AUTH_GOOGLE_ID: "fixture",

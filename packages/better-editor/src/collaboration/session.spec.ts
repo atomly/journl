@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, test, vi } from "vitest";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import { openReplica } from "../engine/collaboration";
 import { createCollaborativeEditor } from "../engine/editor";
 import { parseBlock, testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
@@ -13,7 +13,7 @@ import {
 } from "./session";
 
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
     definition: testDocument,
   });
@@ -79,7 +79,7 @@ test("independent consumers converge after concurrent writes and a missed notifi
 });
 
 test("a follow-up edit uses its committed parent even if SSE beats the receipt", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
     definition: testDocument,
   });
@@ -157,7 +157,7 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
 });
 
 test("a remote edit speeds up a queued write, but local echoes and old edits do not", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
     definition: testDocument,
   });
@@ -229,7 +229,7 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
 });
 
 test("a revision gap causes one read even when the server is behind, and disconnects do not start polling", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [parseBlock({ id: "body", type: "paragraph" })],
     definition: testDocument,
   });
@@ -269,7 +269,7 @@ test("a revision gap causes one read even when the server is behind, and disconn
 });
 
 test("a peer deletion cannot erase unsaved text after a rejected write", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: ["first", "second"].map((id) =>
       parseBlock({ content: id, id, type: "paragraph" }),
     ),
@@ -316,7 +316,7 @@ test("a peer deletion cannot erase unsaved text after a rejected write", async (
 test.each(["commit", "catch-up"])(
   "typing during %s keeps the dependencies of a late edit across a guarded revision",
   async (phase) => {
-    const server = createCollaborativeDocument({
+    const server = openReplica({
       blocks: ["A", "B"].map((id) =>
         parseBlock({ content: id, id, type: "paragraph" }),
       ),
@@ -343,7 +343,7 @@ test.each(["commit", "catch-up"])(
         // Every edit must apply to the saved state it was typed on.
         const start = states.get(write.base);
         if (!start) throw new Error("Unknown base");
-        const check = createCollaborativeDocument({
+        const check = openReplica({
           definition: testDocument,
           update: start,
         });
@@ -400,7 +400,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
   // Like Journl's server: writes merge with mergeWrite, and only the states of
   // the most recent revisions are kept for merging late edits.
   const retained = 4;
-  let state = createCollaborativeDocument({
+  let state = openReplica({
     blocks: [
       parseBlock({ content: "Other", id: "other", type: "paragraph" }),
       parseBlock({ content: "Shared", id: "kept", type: "paragraph" }),
@@ -423,7 +423,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
   const failures: unknown[] = [];
   const session = openCollaborationSession({
     async catchUp({ revision: known, vector }) {
-      const saved = createCollaborativeDocument({
+      const saved = openReplica({
         definition: testDocument,
         update: state,
       });
@@ -445,7 +445,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
     async commit(write) {
       if (typed === 1 && revision === 0) {
         // Someone removes the block while the first letter is on its way.
-        const other = createCollaborativeDocument({
+        const other = openReplica({
           definition: testDocument,
           update: state,
         });
@@ -454,7 +454,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
         other.destroy();
       }
       const merged = await mergeWrite({
-        ancestor: () => states.get(write.base),
+        ancestor: states.get(write.base),
         definition: testDocument,
         resumes: write.resumes,
         stale: write.base < revision,
@@ -500,7 +500,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
     );
     expect(failures).toEqual([]);
     expect(revision).toBeGreaterThan(retained + 2);
-    const saved = createCollaborativeDocument({
+    const saved = openReplica({
       definition: testDocument,
       update: state,
     });
@@ -517,7 +517,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
 });
 
 test("an independent session carries its definition through a full catch-up and write", async () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [{ id: "p", props: { tone: "warning" }, type: "callout" }],
     definition: handbook,
   });

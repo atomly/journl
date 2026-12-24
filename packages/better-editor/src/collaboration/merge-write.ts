@@ -27,7 +27,7 @@ type MergeOptions = {
   update: Uint8Array;
   stale: boolean;
   structureChanged: boolean;
-  ancestor(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
+  ancestor: Uint8Array | undefined;
   resumes?: Uint8Array;
 };
 type Merged<B> = {
@@ -53,8 +53,8 @@ type Merged<B> = {
  *   started from.
  * @param options.structureChanged - One of those writes moved, removed or
  *   retyped blocks.
- * @param options.ancestor - Returns the state this write started from, if it
- *   is still available. Only called when needed.
+ * @param options.ancestor - The state this write started from, if it is
+ *   available. A write that needs it fails with `too-old` without it.
  * @param options.resumes - The part of `update` that repeats edits that were
  *   already saved, because the writer typed on before seeing the merge.
  * @returns The new state and the blocks before and after the write.
@@ -65,10 +65,10 @@ type Merged<B> = {
  */
 export function mergeWrite<const D extends DocumentDefinition>(
   options: MergeOptions & { definition: D },
-): Promise<Merged<BlockOf<D>>>;
-export async function mergeWrite(
+): Merged<BlockOf<D>>;
+export function mergeWrite(
   options: MergeOptions & { definition: DocumentDefinition },
-): Promise<Merged<unknown>> {
+): Merged<unknown> {
   const { stale, definition } = options;
   const candidate = createReplica({ definition, update: options.state });
   try {
@@ -94,7 +94,7 @@ export async function mergeWrite(
       const current = createReplica({ definition, update: options.state });
       try {
         const merged = reconcileConcurrentStructure({
-          ancestor: await options.ancestor(),
+          ancestor: options.ancestor,
           candidate,
           current,
           resumes: options.resumes,

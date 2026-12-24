@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import type { DocumentBlock, DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { type APIRequestContext, expect } from "@playwright/test";
@@ -24,7 +24,7 @@ export async function writeToDocument(
     return (await response.json()).result.data.json;
   };
   const opened = await call("open", {});
-  const replica = createCollaborativeDocument({
+  const replica = openReplica({
     definition: journlDocument,
     update: Buffer.from(opened.state, "base64"),
   });

@@ -205,7 +205,9 @@ export function identityPlugin(createId: IdFactory): Plugin {
           )
             return false;
           const body = event.target.closest("[data-better-editor-body]");
-          if (!body) return false;
+          // A node view can mount another editor, such as an embedded note.
+          // Its blocks belong to that editor, not this document.
+          if (!body || body.closest(".ProseMirror") !== view.dom) return false;
           const wrapper = body.closest<HTMLElement>("[data-block-id]");
           if (!wrapper?.dataset.blockId) return false;
           const target = blockAt(view.state.doc, wrapper.dataset.blockId);

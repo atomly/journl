@@ -1,8 +1,8 @@
 import {
-  type CollaborativeDocument,
   createLiveReplica,
   diffCollaborationSnapshots,
   mergeCollaborationUpdates,
+  type Replica,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
 import type { DocumentDefinition } from "../spec/types";
@@ -129,8 +129,8 @@ type Session<Doc> = {
  * @param options.onError - Retries stopped because of this error.
  */
 export function openCollaborationSession<const D extends DocumentDefinition>(
-  options: SessionOptions<CollaborativeDocument<D>> & { definition: D },
-): Session<CollaborativeDocument<D>>;
+  options: SessionOptions<Replica<D>> & { definition: D },
+): Session<Replica<D>>;
 export function openCollaborationSession(
   options: SessionOptions<unknown> & { definition: DocumentDefinition },
 ): unknown {
@@ -257,8 +257,8 @@ export function openCollaborationSession(
     const next = reopen(ancestor);
     try {
       next.applyUpdate(result.update);
-      const merged = await mergeWrite({
-        ancestor: () => ancestor,
+      const merged = mergeWrite({
+        ancestor,
         definition,
         resumes,
         stale: true,

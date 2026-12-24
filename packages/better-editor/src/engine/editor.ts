@@ -17,7 +17,7 @@ import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
-import type { CollaborativeDocument } from "./collaboration";
+import type { Replica } from "./collaboration";
 import { editingExtension } from "./commands";
 import { compileExtensions, firstBlock } from "./compile";
 import { createEditorId } from "./id";
@@ -136,7 +136,7 @@ export function createDocumentEditor(options: DraftOptions): Editor {
 
 /** Attach one editor to a session. Destroying the view leaves the document open. */
 export function createCollaborativeEditor<const D extends DocumentDefinition>(
-  options: DocumentEditorOptions & { document: CollaborativeDocument<D> },
+  options: DocumentEditorOptions & { document: Replica<D> },
 ): Editor {
   return mountEditor(options, options.document.definition, {
     extension: options.document.extension,

@@ -3,7 +3,7 @@ import "./reference.css";
 
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
-import type { CollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import type { Replica } from "@acme/better-editor/engine/collaboration";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
@@ -71,7 +71,7 @@ type ViewProps = {
   slashItems?: SlashItemSource;
 };
 export type DocumentEditorProps = ViewProps & {
-  document: CollaborativeDocument<typeof journlDocument>;
+  document: Replica<typeof journlDocument>;
   editable: boolean;
 };
 

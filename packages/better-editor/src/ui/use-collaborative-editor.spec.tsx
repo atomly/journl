@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test } from "vitest";
-import { createCollaborativeDocument } from "../engine/collaboration";
+import { openReplica } from "../engine/collaboration";
 import { handbook } from "../testing/handbook";
 import {
   type UseCollaborativeEditorOptions,
@@ -23,11 +23,11 @@ test("only the session supplies collaborative content and commits", () => {
 });
 
 test("switching documents only replaces the view and never sends edits to the old document", async () => {
-  const first = createCollaborativeDocument({
+  const first = openReplica({
     blocks: [{ content: "draft", id: "p", type: "paragraph" }],
     definition: handbook,
   });
-  const second = createCollaborativeDocument({
+  const second = openReplica({
     blocks: [{ content: "other", id: "q", type: "paragraph" }],
     definition: handbook,
   });

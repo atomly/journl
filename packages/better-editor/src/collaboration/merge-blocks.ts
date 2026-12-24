@@ -82,7 +82,13 @@ class Tree {
 
   /** Remove a block. Nested blocks that should survive take its place. */
   remove(id: string, survives: (id: string) => boolean) {
-    for (const child of [...this.children(id)]) {
+    // Removing a child lifts its survivors into this block, which goes too, so
+    // go on until nothing is left inside.
+    for (
+      let [child] = this.children(id);
+      child !== undefined;
+      [child] = this.children(id)
+    ) {
       const entry = this.entries.get(child);
       if (!entry || !survives(child)) {
         this.remove(child, survives);

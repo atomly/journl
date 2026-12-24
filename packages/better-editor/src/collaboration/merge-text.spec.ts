@@ -15,6 +15,30 @@ test("additions on both sides stay, the saved one first", () => {
   ]);
 });
 
+test("short text stays once when both sides add more than it holds", () => {
+  expect(
+    mergeText(
+      "buy milk",
+      "On Monday, buy milk and bread",
+      "Remember to buy milk for the cake",
+    ),
+  ).toBe("On Monday, Remember to buy milk and bread for the cake");
+  // Letters that stayed apart from each other count too.
+  expect(mergeText("ab", "xaybz", "12a34b56")).toBe("x12ay34bz56");
+  // A letter was deleted on one side.
+  expect(mergeText("abc", "123ab45", "abc67")).toBe("123ab4567");
+});
+
+test("a long text stays once when both sides add at its start and end", () => {
+  const long = Array.from({ length: 1500 }, (_, i) => `word${i}`).join(" ");
+  expect(mergeText(long, `A ${long} b`, `C ${long} d`)).toBe(`A C ${long} b d`);
+});
+
+test("a rewritten text does not reuse single letters of the old one", () => {
+  expect(mergeText("cat", "a tiger", "cat!")).toBe("a tiger!");
+  expect(mergeText("cat", "cat!", "a tiger")).toBe("!a tiger");
+});
+
 test("each side's deletions apply", () => {
   expect(mergeInline("one two three", "two three", "one two")).toEqual([
     text("two"),

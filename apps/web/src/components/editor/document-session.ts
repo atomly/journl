@@ -3,7 +3,7 @@ import {
   type SessionSnapshot,
   type SessionStatus,
 } from "@acme/better-editor/collaboration/session";
-import type { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import type { openReplica } from "@acme/better-editor/engine/collaboration";
 import { journlDocument } from "@acme/document/definition";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
@@ -49,7 +49,7 @@ export type DocumentSource = {
 export type DocumentView = {
   status: SessionStatus;
   /** The shared document to mount. Absent until it has loaded. */
-  doc?: ReturnType<typeof createCollaborativeDocument<typeof journlDocument>>;
+  doc?: ReturnType<typeof openReplica<typeof journlDocument>>;
   documentId?: string;
   /** Whether the document exists for the rest of the app, such as in lists. */
   persisted: boolean;

@@ -176,9 +176,8 @@ export async function resolveInternal(
   db: TRPCContext["db"],
   scopeId: string,
   target: Extract<ReferenceTarget, { kind: "document" }>,
-  accessible?: readonly { icon: string; id: string; name: string }[],
+  accessible: readonly { icon: string; id: string; name: string }[],
 ) {
-  // Explicit links can cross owned workspaces. Graph discovery remains local.
   const [document] = await db
     .select()
     .from(Document)
@@ -187,7 +186,7 @@ export async function resolveInternal(
         eq(Document.id, target.documentId),
         inArray(
           Document.workspace_id,
-          accessible?.map((space) => space.id) ?? [scopeId],
+          accessible.map((space) => space.id),
         ),
       ),
     )
@@ -253,7 +252,7 @@ export async function resolveInternal(
   const content = blockSnippet(tree, target.blockId);
   const excerpt = truncate(content, 240);
   const title = page?.title ?? entry?.date ?? "Journal entry";
-  const home = accessible?.find((space) => space.id === workspaceId);
+  const home = accessible.find((space) => space.id === workspaceId);
   const kind = page ? ("page" as const) : ("journal" as const);
   const entityId = page?.id ?? entry?.id;
   const path = page ? `pages/${page.id}` : `journal/${entry?.date}`;

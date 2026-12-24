@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from "@acme/better-editor/collaboration/documen
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
+import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
@@ -10,6 +11,7 @@ import { documentRouter } from "~/trpc/procedures/document";
 import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { referenceEmbedProcedures } from "~/trpc/procedures/reference-embed-procedures";
+import { referenceNeighborsProcedures } from "~/trpc/procedures/reference-neighbors-procedures";
 import { referenceSearchProcedures } from "~/trpc/procedures/reference-search-procedures";
 import { treeRouter } from "~/trpc/procedures/tree";
 import { orderedChildren } from "~/trpc/procedures/tree-helpers";
@@ -33,7 +35,11 @@ const router = createTRPCRouter({
   document: documentRouter,
   journal: journalRouter,
   pages: pagesRouter,
-  references: { ...referenceSearchProcedures, ...referenceEmbedProcedures },
+  references: {
+    ...referenceEmbedProcedures,
+    ...referenceNeighborsProcedures,
+    ...referenceSearchProcedures,
+  },
   tree: treeRouter,
   workspace: workspaceRouter,
 });
@@ -152,7 +158,7 @@ test("move a folder tree, preserving document IDs, child order and links while d
     (
       await personal.references.searchTargets({
         ...local,
-        workspaceId: work.id,
+        readFrom: [work.id],
       })
     ).items,
   ).toHaveLength(1);
@@ -336,7 +342,7 @@ async function openDay(from: typeof personal) {
 async function write(
   from: typeof personal,
   opened: DocumentSnapshot,
-  content: string,
+  content: Extract<DocumentBlock, { type: "paragraph" }>["content"],
 ) {
   const tab = openReplica({
     definition: journlDocument,
@@ -492,7 +498,7 @@ test("a link search covers one workspace or all of them, and never another accou
   );
   const { items } = await personal.references.searchTargets({
     ...search,
-    workspaceId: "all",
+    readFrom: "all",
   });
   expect(items).toHaveLength(2);
   expect(items).toContainEqual(
@@ -506,7 +512,7 @@ test("a link search covers one workspace or all of them, and never another accou
   await expect(
     caller(homes.pat, "pat").references.searchTargets({
       ...search,
-      workspaceId: work.id,
+      readFrom: [work.id],
     }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
@@ -556,4 +562,47 @@ test("a link search finds a journal entry however its date is written", async ()
     expect(await find(query), query).toEqual(["2026-12-18"]);
   expect(await find("yesterday", "2026-12-25")).toEqual([]);
   expect(await find("")).toHaveLength(2);
+});
+
+test("links around a note stay inside the workspaces that may be read", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const plan = await personal.tree.createPage({ destination, title: "Plan" });
+  const budget = await other.tree.createPage({ destination, title: "Budget" });
+  for (const [api, from, to] of [
+    [personal, plan, `/w/${work.id}/pages/${budget.page.id}`],
+    [other, budget, `/w/${homes.sam}/pages/${plan.page.id}`],
+  ] as const) {
+    const opened = await api.pages.getById({ id: from.page.id });
+    if (!opened?.document) throw new Error("Missing document");
+    await write(api, opened.document, [
+      {
+        content: [{ styles: {}, text: "See also", type: "text" }],
+        href: to,
+        type: "link",
+      },
+    ]);
+  }
+  const around = { documentId: plan.page.document_id };
+  const both = await personal.references.queryNeighbors({
+    ...around,
+    readFrom: "all",
+  });
+  expect(both.neighbors).toMatchObject([
+    {
+      directions: ["outgoing", "incoming"],
+      occurrences: [
+        { sourceHref: expect.stringContaining(`/w/${homes.sam}/pages/`) },
+        { sourceHref: expect.stringContaining(`/w/${work.id}/pages/`) },
+      ],
+      preview: { status: "ready", title: "Budget" },
+    },
+  ]);
+  const here = await personal.references.queryNeighbors(around);
+  expect(here.neighbors).toMatchObject([
+    { directions: ["outgoing"], preview: { status: "unavailable" } },
+  ]);
+  await expect(
+    personal.references.queryNeighbors({ ...around, readFrom: [work.id] }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
 });

@@ -17,6 +17,7 @@ import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
 import { moveJournalEntry } from "~/workspaces/move";
+import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { requireWorkspace } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
 import { protectedProcedure, usageGuard } from "../trpc";
@@ -163,17 +164,19 @@ export const journalRouter = {
         from: z
           .string()
           .describe("The start date of the search in ISO 8601 format"),
+        readFrom: zReadFrom,
         to: z
           .string()
           .describe("The end date of the search in ISO 8601 format"),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaces = await readableWorkspaces(ctx, input.readFrom);
       const entries = await ctx.db.query.JournalEntry.findMany({
         where: {
           date: { gte: input.from, lte: input.to },
           user_id: ctx.session.user.id,
-          workspace_id: { in: ctx.readWorkspaceIds ?? [ctx.workspaceId] },
+          workspace_id: { in: workspaces.map(({ id }) => id) },
         },
         with: {
           block_edges: true,
@@ -205,10 +208,12 @@ export const journalRouter = {
       z.object({
         limit: z.number().min(1).max(20).default(5),
         query: z.string().max(10000),
+        readFrom: zReadFrom,
         threshold: z.number().min(0).max(1).default(0.3),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const workspaces = await readableWorkspaces(ctx, input.readFrom);
       try {
         const { sameModel, similarity } = await embedQuery(input.query);
 
@@ -227,7 +232,7 @@ export const journalRouter = {
               eq(DocumentEmbedding.user_id, ctx.session.user.id),
               inArray(
                 DocumentEmbedding.workspace_id,
-                ctx.readWorkspaceIds ?? [ctx.workspaceId],
+                workspaces.map(({ id }) => id),
               ),
             ),
           )

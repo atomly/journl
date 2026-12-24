@@ -10,12 +10,13 @@ Use when the user asks to:
 - spot patterns in a theme
 - retrieve moments tied to a specific topic or emotion`,
   execute: async ({ limit, query, threshold }, context) => {
-    const api = await workspaceReader(context?.requestContext);
-    if (!api) return [];
-    const results = await api.journal.getRelevantEntries({
-      limit: limit,
-      query: query,
-      threshold: threshold,
+    const reader = await workspaceReader(context?.requestContext);
+    if (!reader) return [];
+    const results = await reader.api.journal.getRelevantEntries({
+      limit,
+      query,
+      readFrom: reader.readFrom,
+      threshold,
     });
 
     return results.map((result) => ({

@@ -20,9 +20,9 @@ import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
 import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
-import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
 import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
+import { useSessionEditor } from "@acme/better-editor/ui/use-session-editor";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { ReferenceClient } from "@acme/references";
@@ -89,7 +89,7 @@ export function DocumentEditor({
   ...props
 }: DocumentEditorProps) {
   const { options, ...view } = useDocumentOptions(props);
-  const binding = useCollaborativeEditor({ ...options, document, editable });
+  const binding = useSessionEditor({ ...options, document, editable });
   return <EditorView {...props} {...view} binding={binding} />;
 }
 

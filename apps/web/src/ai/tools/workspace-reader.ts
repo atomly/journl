@@ -18,8 +18,7 @@ export async function workspaceReader(
   const owner = context?.get<"researchUserId", string>("researchUserId");
   if (!scope || !owner) throw new Error("Missing chat workspace scope.");
   if (!scope.sources.length) return;
-  const requestHeaders = new Headers(await headers());
-  const ctx = await createTRPCContext({ auth, headers: requestHeaders });
+  const ctx = await createTRPCContext({ auth, headers: await headers() });
   if (ctx.session?.user.id !== owner)
     throw new Error("The signed-in account changed.");
   const current = await listWorkspaces(ctx.db, owner);
@@ -43,11 +42,5 @@ export async function workspaceReader(
       )[0]?.id
     : readWorkspaceIds[0];
   if (!workspaceId) return;
-  requestHeaders.set("x-workspace-id", workspaceId);
-  return apiRouter.createCaller({
-    ...ctx,
-    headers: requestHeaders,
-    readWorkspaceIds,
-    workspaceId,
-  });
+  return apiRouter.createCaller({ ...ctx, readWorkspaceIds, workspaceId });
 }

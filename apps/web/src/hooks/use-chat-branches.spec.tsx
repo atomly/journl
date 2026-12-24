@@ -1,4 +1,6 @@
+import { testWorkspaceSelection } from "~/testing/workspace";
 // @vitest-environment jsdom
+
 import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { act, StrictMode, useRef } from "react";
@@ -27,7 +29,8 @@ let root: Root;
 let host: HTMLDivElement;
 function Harness() {
   const thread = useRef("journl:owner");
-  current = useChatBranches(chat, "owner", thread);
+  const workspace = useRef(testWorkspaceSelection);
+  current = useChatBranches(chat, "owner", thread, workspace);
   return <p>{current.threadId}</p>;
 }
 async function mount() {

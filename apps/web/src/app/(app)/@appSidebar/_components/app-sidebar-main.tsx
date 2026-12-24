@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
 import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import {
@@ -8,42 +10,22 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "~/components/ui/sidebar";
-import Link from "~/workspaces/link";
-import { useWorkspacePathname } from "~/workspaces/navigation";
-
-type AppSidebarNavigationLink = {
-  title: string;
-  url: string;
-  icon?: ReactNode;
-  isActive?: boolean;
-};
-
-type AppSidebarNavigationItem =
-  | {
-      title: string;
-      url: string;
-      icon?: ReactNode;
-      isActive?: boolean;
-      items?: AppSidebarNavigationLink[];
-    }
-  | AppSidebarNavigationLink;
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 type AppSidebarNavigationProps = {
-  items: AppSidebarNavigationItem[];
+  items: { title: string; view: "journal" | "explore"; icon: ReactNode }[];
 };
 
 export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
-  const pathname = useWorkspacePathname();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const { openDay, today, visit } = useJournal();
 
-  const isActive = (url: string) =>
-    pathname === url ||
-    (url === "/journal" && pathname.startsWith("/journal/"));
-  const handleNavigationClick = (event: MouseEvent, url: string) => {
+  const handleNavigationClick = (event: MouseEvent, view: string) => {
     // From another day, Journal leads back to today.
     if (
-      url === "/journal" &&
+      view === "journal" &&
       visit &&
       !(event.metaKey || event.ctrlKey || event.shiftKey)
     ) {
@@ -57,27 +39,37 @@ export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
 
   return (
     <SidebarMenu className="gap-1">
-      {items.map((item) => (
-        <SidebarMenuItem key={item.title}>
-          <SidebarMenuButton
-            tooltip={item.title}
-            isActive={isActive(item.url)}
-            className="journl-navigation-row"
-            render={
-              <Link
-                href={item.url}
-                aria-current={isActive(item.url) ? "page" : undefined}
-                onClick={(event) => handleNavigationClick(event, item.url)}
-              >
-                {item.icon && item.icon}
-                <span className="group-data-[collapsible=icon]:sr-only">
-                  {item.title}
-                </span>
-              </Link>
-            }
-          />
-        </SidebarMenuItem>
-      ))}
+      {items.map(({ icon, title, view }) => {
+        const href = `/w/${workspaceId}/${view}`;
+        // A day belongs to the journal. Threads and notes have their own trail.
+        const isActive =
+          pathname === href ||
+          (view === "journal" && pathname.startsWith(`${href}/`));
+        return (
+          <SidebarMenuItem key={view}>
+            <SidebarMenuButton
+              tooltip={title}
+              isActive={isActive}
+              className="journl-navigation-row"
+              render={
+                <Link
+                  href={href}
+                  // Explore loads its content in the browser, so preloading
+                  // all of it never shows old content.
+                  prefetch={view === "explore" ? true : undefined}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={(event) => handleNavigationClick(event, view)}
+                >
+                  {icon}
+                  <span className="group-data-[collapsible=icon]:sr-only">
+                    {title}
+                  </span>
+                </Link>
+              }
+            />
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
   );
 }

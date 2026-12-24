@@ -1,5 +1,9 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 async function responseBody() {
   return createUIMessageStreamResponse({
@@ -65,7 +69,7 @@ test("AI Elements render messages, reasoning, tools, markdown and sources in des
   });
   if (info.project.name === "desktop-chromium")
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/journal/1987-03-06");
+  await page.goto(`${home}/journal/1987-03-06`);
   const mobile = info.project.name === "mobile-webkit";
   const toggle = page.getByRole("button", {
     exact: true,
@@ -181,7 +185,7 @@ test("chat cancellation stops the native request and leaves the composer usable"
       .catch(() => {});
   });
   try {
-    await page.goto("/journal/1987-03-07");
+    await page.goto(`${home}/journal/1987-03-07`);
     const mobile = info.project.name === "mobile-webkit";
     const toggle = page.getByRole("button", {
       exact: true,
@@ -232,7 +236,7 @@ test("a failed assistant response can be retried without losing the prompt", asy
       headers: { "x-vercel-ai-ui-message-stream": "v1" },
     });
   });
-  await page.goto("/journal/1987-03-07");
+  await page.goto(`${home}/journal/1987-03-07`);
   const toggle = page.getByRole("button", {
     exact: true,
     name: isMobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",

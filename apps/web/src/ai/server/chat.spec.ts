@@ -1,5 +1,9 @@
 import { RequestContext } from "@mastra/core/request-context";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  testWorkspaceScope,
+  testWorkspaceSelection,
+} from "~/testing/workspace";
 
 const mocks = vi.hoisted(() => ({
   miniModel: vi.fn(async () => ({ modelId: "mini", provider: "openai" })),
@@ -71,8 +75,14 @@ describe("authenticated chat run", () => {
           role: "user",
         },
       ],
+      workspace: testWorkspaceSelection,
     });
-    const response = await streamJournlChat({ request, signal, user });
+    const response = await streamJournlChat({
+      request,
+      signal,
+      user,
+      workspace: testWorkspaceScope,
+    });
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     expect(mocks.stream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -113,11 +123,13 @@ describe("authenticated chat run", () => {
         },
       ],
       model: "openai/gpt-6-luna",
+      workspace: testWorkspaceSelection,
     });
     await streamJournlChat({
       request,
       signal: new AbortController().signal,
       user,
+      workspace: testWorkspaceScope,
     });
     const options = mocks.stream.mock.calls[0]?.[0];
     expect(options.agentId).toBe("journl-mini");
@@ -158,11 +170,13 @@ describe("authenticated chat run", () => {
           role: "user",
         },
       ],
+      workspace: testWorkspaceSelection,
     });
     await streamJournlChat({
       request,
       signal: new AbortController().signal,
       user,
+      workspace: testWorkspaceScope,
     });
     const params = mocks.stream.mock.calls[0]?.[0].params;
     const model = { modelId: "actual-model", provider: "actual-provider" };
@@ -231,6 +245,7 @@ it("authorizes the selected branch before sending it to the native stream", asyn
       { id: "1", parts: [{ text: "Hello", type: "text" }], role: "user" },
     ],
     threadId: "owned-branch",
+    workspace: testWorkspaceSelection,
   });
   mocks.thread.mockResolvedValue({
     id: "owned-branch",
@@ -241,6 +256,7 @@ it("authorizes the selected branch before sending it to the native stream", asyn
     request,
     signal: new AbortController().signal,
     user,
+    workspace: testWorkspaceScope,
   });
   expect(mocks.stream).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -256,7 +272,12 @@ it("authorizes the selected branch before sending it to the native stream", asyn
     resourceId: "other",
   });
   await expect(
-    streamJournlChat({ request, signal: new AbortController().signal, user }),
+    streamJournlChat({
+      request,
+      signal: new AbortController().signal,
+      user,
+      workspace: testWorkspaceScope,
+    }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   expect(mocks.stream).not.toHaveBeenCalled();
 });
@@ -291,11 +312,13 @@ it("keeps search routing on a latest-only client-tool continuation using canonic
         role: "assistant",
       },
     ],
+    workspace: testWorkspaceSelection,
   });
   await streamJournlChat({
     request,
     signal: new AbortController().signal,
     user,
+    workspace: testWorkspaceScope,
   });
   expect(mocks.stream).toHaveBeenCalledWith(
     expect.objectContaining({ agentId: "journl-nano" }),

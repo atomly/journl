@@ -12,15 +12,8 @@ import {
 } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useWorkspaceClient, useWorkspaceTRPC } from "~/trpc/react";
-import {
-  switchWorkspacePath,
-  withinWorkspace,
-  workspaceIdFromPath,
-  workspacePath,
-} from "./paths";
+import { sameView } from "./same-view";
 import { notifyWorkspaceChanges } from "./workspace-changes";
-
-const address = () => window.location.pathname + window.location.search;
 
 /**
  * Says that something moved to another workspace, with a way back.
@@ -67,15 +60,22 @@ export function useWorkspaceMoved() {
     to: { id: string; name: string };
     undo: () => Promise<unknown>;
   }) => {
-    const before = address();
-    const onScreen = (id: string) =>
-      paths.includes(withinWorkspace(window.location.pathname)) &&
-      workspaceIdFromPath(window.location.pathname) === id;
-    const open = (id: string) =>
-      workspacePath(withinWorkspace(window.location.pathname), id);
-    const leaving = follow || onScreen(from);
-    if (onScreen(from)) router.push(open(to.id));
-    else if (follow) router.push(switchWorkspacePath(before, to.id));
+    const { pathname, search } = window.location;
+    const before = pathname + search;
+    /** The address in the other workspace, when what is open just moved. */
+    const follows = (from: string, to: string) => {
+      const path = paths.find(
+        (path) => window.location.pathname === `/w/${from}${path}`,
+      );
+      return path && `/w/${to}${path}`;
+    };
+    const next =
+      follows(from, to.id) ??
+      (follow
+        ? sameView({ pathname, search: new URLSearchParams(search) }, to.id)
+        : undefined);
+    const leaving = !!next;
+    if (next) router.push(next);
     void refresh(leaving, [from, to.id]);
 
     const [first] = paths;
@@ -94,11 +94,7 @@ export function useWorkspaceMoved() {
             });
             return;
           }
-          const back = leaving
-            ? before
-            : onScreen(to.id)
-              ? open(from)
-              : undefined;
+          const back = leaving ? before : follows(to.id, from);
           if (back) router.push(back);
           void refresh(!!back, [from, to.id]);
         },
@@ -111,7 +107,7 @@ export function useWorkspaceMoved() {
                 children: "Open",
                 onClick: () => {
                   toast.close(id);
-                  router.push(workspacePath(first, to.id));
+                  router.push(`/w/${to.id}${first}`);
                 },
               },
             },

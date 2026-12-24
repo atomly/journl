@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -6,9 +7,12 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 async function createTable(page: Page, projectName: string) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   if (projectName === "desktop-chromium") {
     // Resize/reorder in the expanded writing stage. The overflow/gutter case
     // below deliberately grows its own wide table and retains that coverage.

@@ -9,6 +9,9 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const PREVIEWS = "**/api/trpc/*references.getPreviews*";
 const CHIP = ".content-reference";
 
@@ -24,13 +27,13 @@ declare global {
 async function addPage(page: Page, title: string) {
   const response = await page.request.post("/api/trpc/tree.createPage", {
     data: { json: { destination: { parent_node_id: null }, title } },
-    headers: { "x-workspace-id": browserFixture.owner },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
   const { page: created } = (await response.json()).result.data.json;
   return {
     documentId: String(created.document_id),
-    url: `/w/${browserFixture.owner}/pages/${created.id}`,
+    url: `${home}/pages/${created.id}`,
   };
 }
 
@@ -100,7 +103,7 @@ test("a page shows the names of the notes it refers to from its first frame", as
   page,
 }) => {
   const title = `Small balcony garden ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await addPage(page, title);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
@@ -133,7 +136,7 @@ test("journal days show the names of the notes they refer to from their first fr
   const day = info.project.name === "desktop-chromium" ? "10" : "20";
   const date = `${1960 + info.repeatEachIndex}-05-${day}`;
   const title = `Seed packet notes ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const target = await addPage(page, title);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
@@ -154,7 +157,7 @@ test("a link that was just pasted keeps its width while its name loads", async (
   page,
 }) => {
   const title = `Kitchen shelf build ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await addPage(page, title);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
@@ -207,7 +210,7 @@ async function appendCard(editor: Locator, documentId: string) {
 
 /** A page with a chip and a card for one note, and that note in another window. */
 async function openBoth(page: Page, title: string) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await addPage(page, title);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");

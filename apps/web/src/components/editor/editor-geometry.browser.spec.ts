@@ -1,16 +1,19 @@
 import type { Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 async function createPage(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
 }
 
@@ -218,7 +221,7 @@ test("mobile toolbar does not move the editor heading during initialization", as
         ).headingSamples,
     );
   // The page arrives with a loading skeleton. The editor's code replaces it.
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeVisible();

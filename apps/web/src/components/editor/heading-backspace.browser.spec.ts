@@ -1,5 +1,9 @@
 import type { Editor } from "@tiptap/core";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 const writingState = (element: HTMLElement) => {
   const { editor } = element as HTMLElement & { editor: Editor };
@@ -23,7 +27,7 @@ test("Backspace at a heading start merges it into the paragraph above", async ({
   page,
 }, info) => {
   const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();
@@ -64,7 +68,7 @@ test("Backspace at a heading start consumes the empty block above it", async ({
   page,
 }, info) => {
   const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();
@@ -101,7 +105,7 @@ test("Backspace at a leading heading start keeps its text as a paragraph", async
   page,
 }, info) => {
   const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();

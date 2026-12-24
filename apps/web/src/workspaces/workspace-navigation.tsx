@@ -1,12 +1,13 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
 import { useIsTreeDragging } from "~/components/tree-drag";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
-import { useWorkspaceId } from "./navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useWorkspaces } from "./use-workspaces";
 import { useSidebarWorkspace } from "./workspace-drag";
 import { WorkspaceIcon } from "./workspace-icon";
@@ -62,7 +63,8 @@ export function HeaderWorkspace() {
   // after it closed on a tablet, and still has to match that markup first.
   const hydrated = useIsHydrated();
   // Account and billing belong to no workspace.
-  if (!useWorkspaceId() || !active) return null;
+  const { workspaceId } = useParams<{ workspaceId?: string }>();
+  if (!workspaceId || !active) return null;
   return (
     <>
       {hydrated && (mobile || state === "collapsed") ? (

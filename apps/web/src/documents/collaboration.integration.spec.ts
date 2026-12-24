@@ -4,6 +4,7 @@ import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { emptyDocument, emptyParagraphId } from "@acme/document/empty-document";
@@ -16,7 +17,6 @@ import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { saveBlocks } from "~/trpc/shared/block-transaction";
 import type { TRPCContext } from "~/trpc/trpc";
-import { listWorkspaces } from "~/workspaces/server";
 import { documentServer } from "./document-adapter";
 import { subscribeToDocuments } from "./event-hub";
 import { streamDocumentEvents } from "./event-stream";
@@ -88,6 +88,11 @@ mocks.database = { db, url };
 
 const owner = "owner";
 const stranger = "stranger";
+/** The workspace that each account starts with. */
+const workspaces = {
+  owner: crypto.randomUUID(),
+  stranger: crypto.randomUUID(),
+};
 const date = "2026-10-01";
 const t = initTRPC.context<TRPCContext>().create();
 const router = t.router({
@@ -96,14 +101,14 @@ const router = t.router({
   pages: t.router(pagesRouter),
 });
 let afterResponse: Promise<unknown>[] = [];
-const contextFor = (userId: string) =>
+const contextFor = (userId: keyof typeof workspaces) =>
   ({
     afterResponse: (task: () => Promise<unknown>) => {
       afterResponse.push(task());
     },
     db,
     session: { user: { id: userId } },
-    workspaceId: userId,
+    workspaceId: workspaces[userId],
   }) as unknown as TRPCContext;
 const caller = router.createCaller(contextFor(owner));
 
@@ -118,7 +123,13 @@ beforeEach(async () => {
       name: id,
     })),
   );
-  for (const account of [owner, stranger]) await listWorkspaces(db, account);
+  for (const owner_id of [owner, stranger] as const)
+    await createWorkspace(db, {
+      icon: "House",
+      id: workspaces[owner_id],
+      name: "Personal",
+      owner_id,
+    });
 });
 afterEach(async () => {
   await Promise.all(afterResponse);
@@ -144,7 +155,7 @@ const rewrite = (id: string, content: string): DocumentOperation => ({
 async function openPage() {
   const [document] = await db
     .insert(schema.Document)
-    .values({ user_id: owner, workspace_id: owner })
+    .values({ user_id: owner, workspace_id: workspaces[owner] })
     .returning();
   if (!document) throw new Error("Missing document");
   const [page] = await db
@@ -153,7 +164,7 @@ async function openPage() {
       document_id: document.id,
       title: "Page",
       user_id: owner,
-      workspace_id: owner,
+      workspace_id: workspaces[owner],
     })
     .returning();
   if (!page) throw new Error("Missing page");
@@ -903,9 +914,9 @@ async function mention(
   {
     account = owner,
     presentation = "badge",
-    workspace = account,
+    workspace = workspaces[account],
   }: {
-    account?: string;
+    account?: keyof typeof workspaces;
     presentation?: "badge" | "card" | "link";
     workspace?: string;
   } = {},
@@ -956,7 +967,6 @@ test("a rename reaches the open notes that show the name, in every workspace of 
   await db.insert(schema.Workspace).values({
     icon: "Briefcase",
     id: work,
-    is_original: false,
     name: "Work",
     owner_id: owner,
   });

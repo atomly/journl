@@ -47,7 +47,7 @@ const requestSchema = z
         ? z.uuid().safeParse(target.slice(5)).success
         : z.iso.date().safeParse(target.slice("journal-entry:".length)).success,
     ),
-    workspace: zWorkspaceSelection.optional(),
+    workspace: zWorkspaceSelection,
   })
   .refine(({ scope, blocks }) => scope !== "inline" || blocks.length === 1)
   .refine(

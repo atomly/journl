@@ -52,12 +52,18 @@ export const TreeEdge = snakeCase.table.withRLS(
       columns: [t.next_edge_id],
       foreignColumns: [t.id],
     }).onDelete("set null"),
-    uniqueIndex("tree_edge_user_node_unique_idx").on(t.workspace_id, t.node_id),
-    index("tree_edge_user_parent_idx").on(t.workspace_id, t.parent_node_id),
-    uniqueIndex("tree_edge_user_parent_prev_unique_idx")
+    uniqueIndex("tree_edge_workspace_node_unique_idx").on(
+      t.workspace_id,
+      t.node_id,
+    ),
+    index("tree_edge_workspace_parent_idx").on(
+      t.workspace_id,
+      t.parent_node_id,
+    ),
+    uniqueIndex("tree_edge_workspace_parent_prev_unique_idx")
       .on(t.workspace_id, t.parent_node_id, t.prev_edge_id)
       .where(sql`${t.prev_edge_id} is not null`),
-    uniqueIndex("tree_edge_user_parent_next_unique_idx")
+    uniqueIndex("tree_edge_workspace_parent_next_unique_idx")
       .on(t.workspace_id, t.parent_node_id, t.next_edge_id)
       .where(sql`${t.next_edge_id} is not null`),
     check("tree_edge_not_self_prev", sql`${t.id} <> ${t.prev_edge_id}`),

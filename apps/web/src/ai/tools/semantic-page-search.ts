@@ -1,6 +1,5 @@
 import { createTool } from "@mastra/core/tools";
 import z from "zod";
-import { workspacePath } from "~/workspaces/paths";
 import { workspaceReader } from "./workspace-reader";
 
 export const semanticPageSearch = createTool({
@@ -24,7 +23,7 @@ Returns multiple relevant results from different pages that should be analyzed a
     return result.map((result) => ({
       content: result.chunk_markdown_text,
       document_id: result.document_id,
-      link: workspacePath(`/pages/${result.page_id}`, result.workspace_id),
+      link: `/w/${result.workspace_id}/pages/${result.page_id}`,
       page_id: result.page_id,
       page_title: result.page_title,
       similarity: result.similarity,

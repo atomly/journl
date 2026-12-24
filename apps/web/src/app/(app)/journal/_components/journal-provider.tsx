@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -13,8 +13,7 @@ import {
 } from "react";
 import { z } from "zod/v4";
 import { useToday } from "~/hooks/use-today";
-import { useWorkspaceRouter, workspacePath } from "~/workspaces/navigation";
-import { withinWorkspace, workspaceIdFromPath } from "~/workspaces/paths";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 /** One arrival at a place in the journal. Each opens the list afresh. */
 export type JournalVisit = {
@@ -51,9 +50,9 @@ export function savePosition(position: Position) {
 
 /** The date of a journal address, `today` for the journal itself. */
 function journalDay(pathname: string, today: string) {
-  const path = withinWorkspace(pathname);
-  if (path === "/journal") return today;
-  return z.iso.date().safeParse(/^\/journal\/([^/]+)$/.exec(path)?.[1]).data;
+  const [, , , view, date, ...rest] = pathname.split("/");
+  if (view !== "journal" || rest.length) return;
+  return date ? z.iso.date().safeParse(date).data : today;
 }
 
 type Journal = {
@@ -93,7 +92,8 @@ const JournalReadingContext = createContext<JournalReading | undefined>(
 /** What the journal, its calendar and the header share. */
 export function JournalProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useWorkspaceRouter();
+  const router = useRouter();
+  const workspaceId = useWorkspaceId();
   const today = useToday();
   const [visit, setVisit] = useState<JournalVisit>();
   const [view, setView] = useState({ month: "", reading: "" });
@@ -102,8 +102,8 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const visits = useRef(0);
   const leaving = useRef<() => void>(undefined);
   const arriving = useRef(false);
-  const latest = useRef({ calendarBeside, today, view, visit });
-  latest.current = { calendarBeside, today, view, visit };
+  const latest = useRef({ calendarBeside, today, view, visit, workspaceId });
+  latest.current = { calendarBeside, today, view, visit, workspaceId };
 
   const setReading = useCallback((reading: string) => {
     setView((current) =>
@@ -113,7 +113,14 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  /** Open the place the current history entry stands for. */
+  /**
+   * Open the place the current history entry stands for.
+   *
+   * It reads the address from `window`, not from `usePathname`. The place is
+   * saved in the history entry, so both have to come from the same one. Next.js
+   * updates `usePathname` a little later, and not at all when going back to
+   * another place on the same day.
+   */
   const arrive = useCallback(
     (options: { picked?: boolean; start?: Position | { date: string } }) => {
       const { today } = latest.current;
@@ -153,12 +160,13 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const openDay = useCallback(
     (date: string) => {
-      const { today, view, visit } = latest.current;
-      const href = date === today ? "/journal" : `/journal/${date}`;
-      if (!visit) return router.push(href);
-      const path = workspacePath(href, workspaceIdFromPath(visit.path));
+      const { today, view, visit, workspaceId } = latest.current;
+      const journal = `/w/${workspaceId}/journal`;
+      const path = date === today ? journal : `${journal}/${date}`;
+      if (!visit) return router.push(path);
       leaving.current?.();
-      // The list is already here, so this needs no page from the server.
+      // The list is already here, so this needs no page from the server. Next.js
+      // follows `pushState`, but `router.push` would ask the server.
       if (path !== visit.path || view.reading !== date)
         window.history.pushState(null, "", path);
       arrive({ picked: true, start: { date } });

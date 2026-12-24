@@ -30,8 +30,8 @@ import {
   type WorkspaceSelection,
 } from "~/ai/workspace-scope";
 import { env } from "~/env";
-import { useWorkspaceId } from "~/workspaces/navigation";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useChatBranches } from "./use-chat-branches";
 import { useJournlAgent } from "./use-journl-agent";
 

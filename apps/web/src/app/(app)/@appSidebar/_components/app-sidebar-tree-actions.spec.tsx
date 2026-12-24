@@ -10,8 +10,11 @@ const fixture = vi.hoisted(() => ({
   createPage: vi.fn(),
 }));
 
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/journal",
+  usePathname: () => "/w/w/journal",
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("~/app/(app)/@appSidebar/_components/app-sidebar-provider", () => ({

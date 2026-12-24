@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
+import { testWorkspace } from "~/testing/workspace";
 import { useNavigateJournalEntryTool } from "./navigate-journal-entry/client";
 import { useNavigatePageTool } from "./navigate-page/client";
 
@@ -49,8 +51,8 @@ for (const kind of ["page", "journal"] as const) {
       | undefined;
     function Mount() {
       tools = {
-        journal: useNavigateJournalEntryTool(),
-        page: useNavigatePageTool(),
+        journal: useNavigateJournalEntryTool(testWorkspace.id, () => true),
+        page: useNavigatePageTool(testWorkspace.id, () => true),
       };
       return null;
     }
@@ -79,8 +81,8 @@ for (const kind of ["page", "journal"] as const) {
             );
       const path =
         kind === "page"
-          ? "/pages/00000000-0000-4000-8000-000000000001"
-          : "/journal/2026-01-01";
+          ? `/w/${testWorkspace.id}/pages/00000000-0000-4000-8000-000000000001`
+          : `/w/${testWorkspace.id}/journal/2026-01-01`;
       expect(mocks.push).toHaveBeenCalledWith(path);
       expect(output).not.toHaveBeenCalled();
       expect(mocks.ready).toHaveBeenCalledWith(
@@ -107,8 +109,8 @@ test("the open journal goes to the day itself, unless the day is in another work
   mocks.journal.visit = { path: "/w/home/journal" };
   const tools: ReturnType<typeof useNavigateJournalEntryTool>[] = [];
   function Mount() {
-    tools[0] = useNavigateJournalEntryTool("home");
-    tools[1] = useNavigateJournalEntryTool("work");
+    tools[0] = useNavigateJournalEntryTool("home", () => true);
+    tools[1] = useNavigateJournalEntryTool("work", () => true);
     return null;
   }
   const root = createRoot(document.createElement("div"));

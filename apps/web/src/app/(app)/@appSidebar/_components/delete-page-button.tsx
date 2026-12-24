@@ -13,14 +13,12 @@ import {
 } from "@acme/ui/dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { removeNode, removePageFromNestedPages } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
-import {
-  useWorkspacePathname,
-  useWorkspaceRouter,
-} from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 type DeletePageDialogProps = {
   page: Page;
@@ -70,8 +68,9 @@ export function DeletePageDialog({
   onOpenChange,
   finalFocus,
 }: DeletePageDialogProps) {
-  const pathname = useWorkspacePathname();
-  const router = useWorkspaceRouter();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
+  const router = useRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
@@ -125,8 +124,8 @@ export function DeletePageDialog({
           void queryClient.invalidateQueries({ queryKey });
         }
 
-        if (pathname === `/pages/${page.id}`) {
-          router.push("/journal");
+        if (pathname === `/w/${workspaceId}/pages/${page.id}`) {
+          router.push(`/w/${workspaceId}/journal`);
         }
 
         setDialogOpen(false);

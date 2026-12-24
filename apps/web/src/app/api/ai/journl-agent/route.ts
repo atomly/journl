@@ -25,7 +25,6 @@ const handler = withAuthGuard(
           throw new InvalidChatRequest();
         }
         const request = await parseJournlChatRequest(body);
-        if (!request.workspace) throw new InvalidChatRequest();
         const workspace = resolveWorkspaceScope(
           await listWorkspaces(db, user.id),
           request.workspace,

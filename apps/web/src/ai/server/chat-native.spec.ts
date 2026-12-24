@@ -7,6 +7,10 @@ import { parseJsonEventStream, uiMessageChunkSchema } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import {
+  testWorkspaceScope,
+  testWorkspaceSelection,
+} from "~/testing/workspace";
 
 const mocks = vi.hoisted(() => ({
   getAgent: vi.fn(),
@@ -136,6 +140,7 @@ it("pauses mixed server and browser tool calls before generating an ungrounded r
             role: "user",
           },
         ],
+        workspace: testWorkspaceSelection,
       }),
       signal: new AbortController().signal,
       user: {
@@ -146,6 +151,7 @@ it("pauses mixed server and browser tool calls before generating an ungrounded r
         name: "Owner",
         updatedAt: new Date(),
       },
+      workspace: testWorkspaceScope,
     });
     const body = await response.text();
     expect(
@@ -275,6 +281,7 @@ it.each([
               ]
             : []),
         ],
+        workspace: testWorkspaceSelection,
       });
       await memory.saveMessages({
         messages: convertMessages(request.messages.slice(0, 2))
@@ -296,6 +303,7 @@ it.each([
           name: "Owner",
           updatedAt: new Date(),
         },
+        workspace: testWorkspaceScope,
       };
       const response = await streamJournlChat(invocation);
       const expected = newRequest
@@ -510,6 +518,7 @@ describe("chat accounting through the installed Mastra transport", () => {
             role: "user",
           },
         ],
+        workspace: testWorkspaceSelection,
       });
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       try {
@@ -524,6 +533,7 @@ describe("chat accounting through the installed Mastra transport", () => {
             name: "Owner",
             updatedAt: new Date(),
           },
+          workspace: testWorkspaceScope,
         });
         if (!response.body) throw new Error("Missing response body");
         const chunks = [];

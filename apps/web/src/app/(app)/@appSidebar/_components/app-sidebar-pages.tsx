@@ -8,7 +8,8 @@ import {
 import { cn } from "@acme/ui/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import {
   TreeFolderIcon,
@@ -29,8 +30,7 @@ import { TreeMoveProvider } from "~/hooks/use-tree-item-moves";
 import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspaceId, useWorkspacePathname } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { AppSidebarPageItem } from "./app-sidebar-page-item";
 import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 import { AppSidebarTreeActions } from "./app-sidebar-tree-actions";
@@ -97,10 +97,11 @@ function DraggableFolderRow({
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
 }) {
-  const pathname = useWorkspacePathname();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
   const depth = useContext(TreeDepth);
   const { isMobile, setOpenMobile } = useSidebar();
-  const folderHref = `/folders/${folder.id}`;
+  const folderHref = `/w/${workspaceId}/folders/${folder.id}`;
   const isActive = pathname === folderHref;
   const isOpen = openFolders[folder.node_id] ?? false;
   const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
@@ -307,7 +308,7 @@ function SidebarTree({
 
 export function AppSidebarPages(props: AppSidebarPagesProps) {
   const id = useWorkspaceId();
-  const owner = id && props.owner ? `${props.owner}:${id}` : props.owner;
+  const owner = props.owner && `${props.owner}:${id}`;
   return <WorkspacePages key={owner} {...props} owner={owner} />;
 }
 
@@ -315,27 +316,26 @@ const WorkspacePages = ({
   defaultOpen = true,
   owner,
 }: AppSidebarPagesProps) => {
+  const workspaceId = useWorkspaceId();
   const pagesContentId = useId();
-  const pathname = useWorkspacePathname();
-  const params = useParams<{ id?: string }>();
+  const pathname = usePathname();
+  const params = useParams<{
+    folderId?: string;
+    pageId?: string;
+    workspaceId?: string;
+  }>();
   const trpc = useTRPC();
   const { isMobile, state, setOpenMobile } = useSidebar();
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  // Auto-expand ancestor folders on navigation
-  const activePageId = pathname.startsWith("/pages/")
-    ? (params.id ?? null)
-    : null;
-  const activeFolderId = pathname.startsWith("/folders/")
-    ? (params.id ?? null)
-    : null;
-  const ancestorQueryInput = activePageId
-    ? { page_id: activePageId }
-    : activeFolderId
-      ? { folder_id: activeFolderId }
-      : null;
+  // Auto-expand ancestor folders on navigation. While something is dragged,
+  // this can be another workspace than the one with the open page.
+  const isOpenWorkspace = params.workspaceId === workspaceId;
   const { data: ancestorPath } = useQuery({
-    ...trpc.tree.getAncestorPath.queryOptions(ancestorQueryInput ?? {}),
-    enabled: !!ancestorQueryInput,
+    ...trpc.tree.getAncestorPath.queryOptions({
+      folder_id: params.folderId,
+      page_id: params.pageId,
+    }),
+    enabled: isOpenWorkspace && !!(params.pageId ?? params.folderId),
   });
   const ancestorIds = (ancestorPath ?? [])
     .filter((a) => a.node_type === "folder")
@@ -372,7 +372,8 @@ const WorkspacePages = ({
   }, [ancestorPath, queryClient, trpc, ancestorIds]);
 
   const collapsed = !isMobile && state === "collapsed";
-  const active = pathname === "/pages";
+  const pagesHref = `/w/${workspaceId}/pages`;
+  const active = pathname === pagesHref;
 
   return (
     <Collapsible
@@ -387,7 +388,10 @@ const WorkspacePages = ({
           className="journl-navigation-row"
           render={
             <Link
-              href="/pages"
+              href={pagesHref}
+              // The list loads its pages in the browser, so preloading all of
+              // it never shows old content.
+              prefetch
               aria-current={active ? "page" : undefined}
               onClick={() => setOpenMobile(false)}
             >

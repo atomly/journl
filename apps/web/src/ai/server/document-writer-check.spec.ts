@@ -1,5 +1,6 @@
 import { parseBlock } from "@acme/document";
 import { beforeEach, expect, test, vi } from "vitest";
+import { testWorkspaceSelection } from "~/testing/workspace";
 import { checkDocumentEdit } from "./document-writer-check";
 
 const mocks = vi.hoisted(() => ({
@@ -100,6 +101,7 @@ test.each([15, 16, 55])(
             "Append forty new data rows. Preserve everything else exactly.",
           scope: "document",
           targetEditor: "page:test",
+          workspace: testWorkspaceSelection,
         },
         signal,
         userId: "owner",
@@ -158,6 +160,7 @@ test("an unfinished check cannot authorize completion and still accounts its usa
         instruction: "Append forty rows",
         scope: "document",
         targetEditor: "page:test",
+        workspace: testWorkspaceSelection,
       },
       signal: new AbortController().signal,
       userId: "owner",
@@ -185,6 +188,7 @@ test.each(["error", "abort"])(
           instruction: "Append forty rows",
           scope: "document",
           targetEditor: "page:test",
+          workspace: testWorkspaceSelection,
         },
         signal: new AbortController().signal,
         userId: "owner",

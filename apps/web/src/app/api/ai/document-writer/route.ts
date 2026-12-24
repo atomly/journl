@@ -33,12 +33,11 @@ const handler = withAuthGuard(
         }
         const request = parseDocumentWriterRequest(body);
         req.signal.throwIfAborted();
-        if (!request.workspace) throw new InvalidDocumentWriterRequest();
         const workspace = resolveWorkspaceScope(
           await listWorkspaces(db, user.id),
           request.workspace,
         );
-        if (!workspace?.active || !includesActiveWorkspace(request.workspace))
+        if (!workspace || !includesActiveWorkspace(request.workspace))
           return Response.json(
             { error: "Workspace not available for writing" },
             { status: 403 },

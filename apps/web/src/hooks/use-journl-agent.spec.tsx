@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { JournlAgentProvider, useJournlAgent } from "./use-journl-agent";
 
-const route = vi.hoisted(() => ({ pathname: "/pages/first" }));
+const route = vi.hoisted(() => ({ pathname: "/w/w/pages/first" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
 let current: ReturnType<typeof useJournlAgent>;
 let root: Root;
@@ -38,7 +38,7 @@ function editor() {
 }
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  route.pathname = "/pages/first";
+  route.pathname = "/w/w/pages/first";
   root = createRoot(document.createElement("div"));
   await render();
 });
@@ -64,7 +64,7 @@ test("manual navigation cancels a prepared target and cannot silently retarget t
   current.registerEditor("page:second", editor());
   current.prepareEdits();
   const captured = current.getEditTarget();
-  await render("/pages/second");
+  await render("/w/w/pages/second");
   expect(first.session.getSnapshot().status).toBe("cancelled");
   expect(current.getEditTarget()).toBe(captured);
   expect([...current.getEditors().keys()]).toEqual(["page:second"]);
@@ -82,11 +82,11 @@ test("navigation readiness waits for the route and binds only its confirmed dest
   });
   await Promise.resolve();
   expect(ready).toBe(false);
-  await render("/pages/second");
+  await render("/w/w/pages/second");
   await wait;
   expect(current.prepareEdits("page:second")).toBe(true);
   expect(current.getEditTarget()?.id).toBe("page:second");
-  await render("/pages/third");
+  await render("/w/w/pages/third");
   expect(current.prepareEdits("page:second")).toBe(false);
   expect(current.getEditTarget()).toBeUndefined();
 });
@@ -99,7 +99,7 @@ test("one writing run per user request survives navigation/repreparation and can
   current.prepareEdits();
   expect(current.claimWriteRun()).toBe(true);
   expect(current.claimWriteRun()).toBe(false);
-  await render("/pages/second");
+  await render("/w/w/pages/second");
   current.prepareEdits("page:second");
   expect(current.claimWriteRun()).toBe(false);
   current.beginEditRequest();

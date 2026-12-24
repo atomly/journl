@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -7,6 +8,9 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -28,7 +32,7 @@ test.beforeEach(async ({ page }) => {
       return true;
     };
   });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
 });
 

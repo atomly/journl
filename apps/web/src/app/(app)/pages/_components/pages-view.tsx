@@ -3,13 +3,14 @@
 import { Skeleton } from "@acme/ui/skeleton";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FolderClosed, Search } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
 import { type MovingItem, TreeMovePicker } from "~/workspaces/tree-move-picker";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import { type FolderTone, PagesViewRow } from "./pages-view-row";
 
@@ -18,6 +19,7 @@ const FOLDER_TONES: readonly FolderTone[] = ["mint", "peach"];
 const SKELETON_ROW_KEYS = ["one", "two", "three", "four"] as const;
 
 export function PagesView({ tab }: { tab: "pages" | "folders" }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const { setView } = useJournlAgent();
   const [search, setSearch] = useState("");
@@ -111,14 +113,14 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
       </div>
       <nav className="journl-pages-tabs" aria-label="Show">
         <Link
-          href="/pages"
+          href={`/w/${workspaceId}/pages`}
           className="journl-pages-tab"
           aria-current={tab === "pages" ? "page" : undefined}
         >
           Pages
         </Link>
         <Link
-          href="/pages?tab=folders"
+          href={`/w/${workspaceId}/pages?tab=folders`}
           className="journl-pages-tab"
           aria-current={tab === "folders" ? "page" : undefined}
         >
@@ -216,7 +218,7 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
                 role="row"
               >
                 <div role="cell" className="journl-pages-name">
-                  <Link href={`/folders/${folder.id}`}>
+                  <Link href={`/w/${workspaceId}/folders/${folder.id}`}>
                     <FolderClosed aria-hidden="true" />
                     <strong className="truncate">
                       {folder.name || "New folder"}

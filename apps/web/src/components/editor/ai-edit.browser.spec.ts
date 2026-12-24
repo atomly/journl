@@ -1,7 +1,11 @@
 import type { DocumentOperation } from "@acme/document";
 import type { Editor } from "@tiptap/core";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 declare global {
   interface Window {
@@ -65,7 +69,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         );
       };
     });
-    await page.goto(`/journal/${date}`);
+    await page.goto(`${home}/journal/${date}`);
     const editor = journalEditor(page, date);
     await editor.fill("Keep original ending");
     await expect(page.locator("[data-save-status]")).toContainText("Saved", {
@@ -311,7 +315,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
     if (mode === "overlap") {
       const peer = await page.context().newPage();
       try {
-        await peer.goto(`/journal/${date}`);
+        await peer.goto(`${home}/journal/${date}`);
         const other = journalEditor(peer, date);
         await expect(other).toHaveText("Keep original ending");
         await other.fill("New writing from the other tab");

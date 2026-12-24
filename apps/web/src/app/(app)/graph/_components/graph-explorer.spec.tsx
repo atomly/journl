@@ -10,7 +10,7 @@ import { GraphExplorer } from "./graph-explorer";
 const mock = vi.hoisted(() => ({
   inputs: [] as Array<{ seedDocumentId?: string; cursor?: string }>,
   listeners: new Set<() => void>(),
-  location: "",
+  location: "documentId=a",
   pushes: [] as string[],
 }));
 const baseNodes = [
@@ -74,12 +74,11 @@ const edges = [edge("a", "b"), edge("b", "c"), edge("b", "external")];
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
-    usePathname: () => "/explore",
     useRouter: () => ({
       push: (href: string) => {
         mock.pushes.push(href);
-        if (!href.startsWith("/explore")) return;
-        const note = /^\/explore\/notes\/([^?]+)/.exec(href);
+        if (!href.startsWith("/w/w/explore")) return;
+        const note = /^\/w\/w\/explore\/notes\/([^?]+)/.exec(href);
         mock.location = note
           ? `documentId=${note[1]}${href.includes("?") ? `&${href.split("?")[1]}` : ""}`
           : (href.split("?")[1] ?? "");
@@ -98,6 +97,9 @@ vi.mock("next/navigation", async () => {
     },
   };
 });
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
 vi.mock("next/link", () => ({
   default: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a {...props} />
@@ -122,7 +124,7 @@ vi.mock("../../../../trpc/react", () => ({
     references: {
       getGraph: {
         infiniteQueryOptions: (
-          input: { seedDocumentId?: string },
+          input: { seedDocumentId: string },
           options: unknown,
         ) => ({
           initialPageParam: undefined,
@@ -130,31 +132,23 @@ vi.mock("../../../../trpc/react", () => ({
           ...(options as object),
           queryFn: async ({ pageParam }: { pageParam?: string }) => {
             mock.inputs.push({ ...input, cursor: pageParam });
-            if (input.seedDocumentId) {
-              const selectedEdges = edges.filter(
-                (edge) =>
-                  edge.fromKey === `document:${input.seedDocumentId}` ||
-                  edge.toKey === `document:${input.seedDocumentId}`,
-              );
-              const keys = new Set(
-                selectedEdges.flatMap((edge) => [edge.fromKey, edge.toKey]),
-              );
-              keys.add(`document:${input.seedDocumentId}`);
-              return {
-                edges: selectedEdges,
-                nextCursor: null,
-                nodes: nodes.filter((node) => keys.has(node.key)),
-                truncated: false,
-              };
-            }
-            return pageParam
-              ? { edges, nextCursor: null, nodes, truncated: false }
-              : {
-                  edges: edges.slice(0, 1),
-                  nextCursor: "next",
-                  nodes: nodes.slice(0, 2),
-                  truncated: true,
-                };
+            const selectedEdges = edges.filter(
+              (edge) =>
+                edge.fromKey === `document:${input.seedDocumentId}` ||
+                edge.toKey === `document:${input.seedDocumentId}`,
+            );
+            const keys = new Set(
+              selectedEdges.flatMap((edge) => [edge.fromKey, edge.toKey]),
+            );
+            keys.add(`document:${input.seedDocumentId}`);
+            // One connection at first, and the others on request.
+            const more = !pageParam && selectedEdges.length > 1;
+            return {
+              edges: more ? selectedEdges.slice(0, 1) : selectedEdges,
+              nextCursor: more ? "next" : null,
+              nodes: nodes.filter((node) => keys.has(node.key)),
+              truncated: more,
+            };
           },
         }),
       },
@@ -219,7 +213,7 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllGlobals());
 beforeEach(() => {
   sessionStorage.clear();
-  mock.location = "";
+  mock.location = "documentId=a";
   nodes = [...baseNodes];
   mock.inputs.length = 0;
   mock.pushes.length = 0;
@@ -239,8 +233,8 @@ function RoutedExplorer() {
   const params = new URLSearchParams(location);
   return (
     <GraphExplorer
-      key={params.get("documentId") ?? "overview"}
-      documentId={params.get("documentId") ?? undefined}
+      key={params.get("documentId")}
+      documentId={params.get("documentId") ?? "a"}
       parentClusterId={params.get("thread") ?? undefined}
     />
   );
@@ -288,6 +282,7 @@ const click = async (element: Element | null) => {
 };
 
 test("loads further connections only on request and merges them without losing context", async () => {
+  mock.location = "documentId=b";
   const { container, cleanup } = await setup(false);
   try {
     expect(mock.inputs.some((input) => input.cursor === "next")).toBe(false);
@@ -299,9 +294,6 @@ test("loads further connections only on request and merges them without losing c
     expect(mock.inputs.some((input) => input.cursor === "next")).toBe(true);
     expect(container.textContent).not.toContain("Next graph view");
     expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
-    const unlinked = container.querySelector('[aria-label="Unlinked notes"]');
-    expect(unlinked?.textContent).toContain("A separate thought");
-    expect(unlinked?.textContent).not.toContain("Editor improvements");
     expect(
       container.querySelector(
         '.react-flow__node[aria-label="Preview A separate thought"]',
@@ -364,7 +356,7 @@ test("exploring a note keeps a breadcrumb and restores selection and zoom on Bac
     await click(
       container.querySelector('[aria-label="Back to previous exploration"]'),
     );
-    expect(mock.location).toBe("");
+    expect(mock.location).toBe("documentId=a");
     expect(
       (
         container.querySelector(
@@ -457,69 +449,7 @@ test("Explore uses the app search and keeps desktop context beside the canvas", 
         ...container.querySelectorAll('[aria-label="Note preview"] button'),
       ].find((button) => button.textContent === "Explore connections") ?? null,
     );
-    expect(mock.pushes.at(-1)).toBe("/explore/notes/b");
-  } finally {
-    await cleanup();
-  }
-});
-
-test("unlinked discovery is newest first, bounded by page, and offers direct exploration", async () => {
-  for (let index = 1; index <= 13; index += 1)
-    nodes.push({
-      href: `https://journl.example/pages/unlinked-${index}`,
-      key: `document:unlinked-${index}`,
-      kind: "page",
-      target: { documentId: `unlinked-${index}`, kind: "document" },
-      title: index === 13 ? "Z newest note" : `A older note ${index}`,
-      updatedAt: `2026-10-${String(index).padStart(2, "0")}T12:00:00Z`,
-    });
-  const { container, cleanup } = await setup();
-  try {
-    const section = container.querySelector('[aria-label="Unlinked notes"]');
-    expect(section?.querySelectorAll("li")).toHaveLength(12);
-    expect(section?.querySelector("li")?.textContent).toContain(
-      "Z newest note",
-    );
-    expect(section?.textContent).toContain("Updated");
-    expect(section?.textContent).toContain("1–12 of 14 notes");
-    await click(
-      [...(section?.querySelectorAll("button") ?? [])].find(
-        (button) => button.textContent === "Next",
-      ) ?? null,
-    );
-    expect(section?.querySelectorAll("li")).toHaveLength(2);
-    expect(section?.textContent).toContain("13–14 of 14 notes");
-    await click(
-      [...(section?.querySelectorAll("button") ?? [])].find(
-        (button) => button.textContent === "Previous",
-      ) ?? null,
-    );
-    await click(
-      section?.querySelector('[aria-label="Sort unlinked notes"]') ?? null,
-    );
-    await click(
-      [...document.querySelectorAll('[role="option"]')].find(
-        (option) => option.textContent === "Oldest first",
-      ) ?? null,
-    );
-    expect(section?.querySelector("li")?.textContent).toContain(
-      "A older note 1",
-    );
-    expect(section?.textContent).toContain("1–12 of 14 notes");
-    await click(
-      section?.querySelector('[aria-label="Sort unlinked notes"]') ?? null,
-    );
-    await click(
-      [...document.querySelectorAll('[role="option"]')].find(
-        (option) => option.textContent === "Latest first",
-      ) ?? null,
-    );
-    await click(
-      section?.querySelector(
-        '[aria-label="Explore connections for Z newest note"]',
-      ) ?? null,
-    );
-    expect(mock.pushes.at(-1)).toBe("/explore/notes/unlinked-13");
+    expect(mock.pushes.at(-1)).toBe("/w/w/explore/notes/b");
   } finally {
     await cleanup();
   }

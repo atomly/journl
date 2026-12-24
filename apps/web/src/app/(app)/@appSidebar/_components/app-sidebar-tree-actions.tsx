@@ -1,7 +1,6 @@
 "use client";
 
 import { createEditorId } from "@acme/better-editor/engine/id";
-
 import type { Folder } from "@acme/db/schema";
 import { Button } from "@acme/ui/button";
 import {
@@ -20,6 +19,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useAppEventEmitter } from "~/components/events/app-event-context";
 import { SidebarMenuButton } from "~/components/ui/sidebar";
@@ -35,7 +35,7 @@ import {
 } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
-import { useWorkspaceId, useWorkspaceRouter } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useNavigationSidebar } from "./app-sidebar-provider";
 import { DeleteFolderDialog } from "./delete-folder-button";
 
@@ -62,7 +62,7 @@ export function AppSidebarTreeActions({
   triggerMode = "menu",
   triggerVariant = "sidebar",
 }: AppSidebarTreeActionsProps) {
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -328,7 +328,7 @@ export function AppSidebarTreeActions({
               setOpenMobile(false);
             }
 
-            router.push(`/pages/${newPage.page.id}`);
+            router.push(`/w/${workspaceId}/pages/${newPage.page.id}`);
           },
         },
       );

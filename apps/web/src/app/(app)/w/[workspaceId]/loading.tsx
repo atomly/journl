@@ -1,8 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { JournalListSkeleton } from "~/app/(app)/journal/_components/journal-list-skeleton";
 import { useJournalReading } from "~/app/(app)/journal/_components/journal-provider";
-import { useWorkspacePathname } from "~/workspaces/navigation";
 
 /**
  * Lets a workspace open before its content is there. Next.js preloads a route
@@ -10,9 +10,9 @@ import { useWorkspacePathname } from "~/workspaces/navigation";
  * server.
  */
 export default function Loading() {
-  const pathname = useWorkspacePathname();
+  const [, , , view] = usePathname().split("/");
   const { calendarBeside } = useJournalReading();
-  if (!/^\/journal(\/|$)/.test(pathname)) return null;
+  if (view !== "journal") return null;
   // The same columns as the journal, so nothing moves when it takes over.
   return (
     <main className="h-full w-full">

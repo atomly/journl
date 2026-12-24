@@ -30,6 +30,7 @@ import { requireWorkspace } from "~/workspaces/server";
  */
 
 export type TRPCContext = {
+  /** The workspace that the request is about. See `protectedProcedure`. */
   workspaceId?: string;
   /** What Ask Journl may read. It still writes only in `workspaceId`. */
   readWorkspaceIds?: string[];
@@ -44,6 +45,7 @@ export const createTRPCContext = async (opts: {
   headers: Headers;
   auth: Auth;
   afterResponse?: TRPCContext["afterResponse"];
+  workspaceId?: string;
 }): Promise<TRPCContext> => {
   const authApi = opts.auth.api;
   const session = await authApi.getSession({
@@ -55,6 +57,7 @@ export const createTRPCContext = async (opts: {
     db,
     headers: opts.headers,
     session,
+    workspaceId: opts.workspaceId,
   };
 };
 /**
@@ -149,17 +152,23 @@ export const accountProcedure = t.procedure
   });
 
 /**
- * For anything that stores or finds writing. It works in one workspace, which
- * is `ctx.workspaceId`: the one named by the request, or the last one used.
+ * For anything that stores or finds writing. The request names a workspace, and
+ * this checks that the person may use it. It is `ctx.workspaceId`.
  *
  * Use `accountProcedure` for what belongs to the person, such as billing.
  */
 export const protectedProcedure = accountProcedure.use(
   async ({ ctx, next }) => {
+    const named = z.uuid().safeParse(ctx.workspaceId);
+    if (!named.success)
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "This request needs a workspace.",
+      });
     const workspaceId = await requireWorkspace(
       ctx.db,
       ctx.session.user.id,
-      ctx.workspaceId ?? ctx.headers.get("x-workspace-id"),
+      named.data,
     );
     return next({ ctx: { workspaceId } });
   },

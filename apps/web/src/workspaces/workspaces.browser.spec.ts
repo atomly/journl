@@ -13,6 +13,9 @@ import {
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 /** Phones keep the sidebar in a sheet. */
 const tabs = (page: Page) => page.getByRole("group", { name: "Workspaces" });
 const tab = (page: Page, name: string) =>
@@ -35,7 +38,7 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
 }) => {
   const date = `2098-12-${isMobile ? "17" : "16"}`;
   const day = `/journal/${date}`;
-  const personal = `/w/${browserFixture.owner}${day}`;
+  const personal = `/w/${browserFixture.workspaces.owner}${day}`;
   await page.goto(personal);
   const other = await context.newPage();
   await other.goto(personal);
@@ -106,7 +109,7 @@ test("a switch opens the workspace before the server answers", async ({
         "next-router-prefetch" in response.request().headers(),
     ),
   ]);
-  await page.goto(`/w/${browserFixture.owner}/journal`);
+  await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await openNavigation(page, isMobile);
   await preloaded;
 
@@ -135,13 +138,36 @@ test("a switch opens the workspace before the server answers", async ({
   ).toBeVisible();
 });
 
+test("a new account opens its journal in a workspace of its own", async ({
+  browser,
+  sessions,
+}) => {
+  const context = await browser.newContext({
+    storageState: await sessions.get(browserFixture.newEmail),
+  });
+  try {
+    // Two tabs at once still make one workspace.
+    const tabs = [await context.newPage(), await context.newPage()] as const;
+    await Promise.all(tabs.map((tab) => tab.goto("/")));
+    for (const tab of tabs) {
+      await expect(tab).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
+      await expect(tab.locator("header[data-hidden]")).toContainText(
+        "Personal",
+      );
+    }
+    expect(tabs[0].url()).toBe(tabs[1].url());
+  } finally {
+    await context.close();
+  }
+});
+
 test("reorder, rename and permanently delete a workspace", async ({
   page,
   isMobile,
 }) => {
   await addWorkspace(page, "Research notes for a very long project");
   await addWorkspace(page, "Travel", "Mountain");
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   await openNavigation(page, isMobile);
   const heading = (name: string) =>
     page.getByRole("button", { exact: true, name: `${name} workspace` });
@@ -198,7 +224,7 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
   isMobile,
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const header = page.locator("header[data-hidden]");
   if (isMobile) {
     await header
@@ -221,7 +247,7 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
     .getByRole("dialog", { name: "Workspaces" })
     .getByRole("button", { exact: true, name: "Personal" })
     .click();
-  await expect(page).toHaveURL(`/w/${browserFixture.owner}/journal`);
+  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}/journal`);
 });
 
 test("a tablet opens with the sidebar closed and the workspace in the header", async ({
@@ -232,7 +258,7 @@ test("a tablet opens with the sidebar closed and the workspace in the header", a
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ height: 1000, width: 834 });
-  await page.goto("/pages");
+  await page.goto(`${home}/pages`);
   await expect(
     page.getByRole("button", { name: /current workspace Personal/ }),
   ).toBeVisible();
@@ -248,7 +274,7 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const date = `2098-11-${isMobile ? "17" : "16"}`;
   const day = `/journal/${date}`;
   const text = isMobile ? "Zebra from a phone" : "Zebra from a desk";
-  await page.goto(`/w/${browserFixture.owner}${day}`);
+  await page.goto(`/w/${browserFixture.workspaces.owner}${day}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.fill(text);
@@ -271,13 +297,13 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   };
   await moveToWork();
   await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page).toHaveURL(`/w/${browserFixture.owner}${day}`);
+  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}${day}`);
   await expect(editor).toHaveText(text);
   // A preview shows first, which can't be edited.
   await expect(editor).toHaveAttribute("contenteditable", "true");
   await moveToWork();
 
-  await page.goto(`/w/${browserFixture.owner}${day}`);
+  await page.goto(`/w/${browserFixture.workspaces.owner}${day}`);
   await expect(editor).toBeEditable();
   await expect(editor).toHaveText("");
   await editor.fill("Another day");
@@ -311,7 +337,7 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   const title = isMobile ? "Phone plans" : "Desk plans";
   const created = await page.request.post("/api/trpc/tree.createPage", {
     data: { json: { destination: { parent_node_id: null }, title } },
-    headers: { "x-workspace-id": browserFixture.owner },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(created.ok(), await created.text()).toBe(true);
   const { page: note } = (await created.json()).result.data.json;
@@ -332,10 +358,10 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   };
   const toast = page.locator('[data-slot="toast"]');
 
-  await page.goto(`/w/${browserFixture.owner}/journal`);
+  await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await move("Work");
   await expect(toast).toContainText("Moved to Work");
-  await expect(page).toHaveURL(`/w/${browserFixture.owner}/journal`);
+  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}/journal`);
   await toast.getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
   await expect(page.getByPlaceholder("New page")).toHaveValue(title);
@@ -343,10 +369,14 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   await page.goto(`/w/${work.id}/pages/${note.id}`);
   await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   await move("Personal");
-  await expect(page).toHaveURL(`/w/${browserFixture.owner}/pages/${note.id}`);
+  await expect(page).toHaveURL(
+    `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
+  );
   // A link from before the move still finds it.
   await page.goto(`/w/${work.id}/pages/${note.id}`);
-  await expect(page).toHaveURL(`/w/${browserFixture.owner}/pages/${note.id}`);
+  await expect(page).toHaveURL(
+    `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
+  );
 });
 
 test("Ask Journl shows what it reads, once there is a choice", async ({
@@ -365,7 +395,7 @@ test("Ask Journl shows what it reads, once there is a choice", async ({
   const sources = page
     .getByRole("button", { name: /^Read from/ })
     .filter({ visible: true });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await openAssistant();
   await expect(sources).toHaveCount(0);
 
@@ -409,7 +439,7 @@ test.describe("many workspaces", () => {
       ["Art", "🎨"],
     ])
       await addWorkspace(page, name ?? "", icon);
-    const path = `/w/${browserFixture.workspaceOwner}/pages`;
+    const path = `/w/${browserFixture.workspaces.workspaceOwner}/pages`;
     await page.goto(path);
     await openNavigation(page, isMobile);
     const dots = tabs(page).getByRole("button", {

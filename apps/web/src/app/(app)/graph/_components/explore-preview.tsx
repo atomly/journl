@@ -10,6 +10,7 @@ import {
   Globe,
   NotebookPen,
 } from "lucide-react";
+import Link from "next/link";
 import {
   type ExploreEdge,
   type ExploreGraph,
@@ -17,13 +18,8 @@ import {
   getExploreTitle,
   isNote,
 } from "~/references/explore-graph";
+import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-
-export function noteRoute(href: string) {
-  const url = new URL(href, "https://journl.invalid");
-  return `${url.pathname}${url.search}${url.hash}`;
-}
 
 export function ExplorePreview({
   node,

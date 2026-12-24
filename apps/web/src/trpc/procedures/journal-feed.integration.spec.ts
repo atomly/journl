@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
-import { listWorkspaces } from "~/workspaces/server";
 import type { TRPCContext } from "../trpc";
 import { journalFeedProcedures } from "./journal-feed";
 
@@ -16,7 +16,11 @@ vi.mock("../trpc", async () => {
 });
 
 const { db, client } = createPostgresFixture(schema);
-const callerFor = (id: string) =>
+/** Each writer has one workspace. */
+const workspaces = { neighbor: randomUUID(), writer: randomUUID() };
+type Writer = keyof typeof workspaces;
+
+const callerFor = (id: Writer) =>
   initTRPC
     .context<TRPCContext>()
     .create()
@@ -24,21 +28,19 @@ const callerFor = (id: string) =>
     .createCaller({
       db,
       session: { user: { id } },
-      workspaceId: id,
+      workspaceId: workspaces[id],
     } as TRPCContext);
 const journal = callerFor("writer");
 
-async function write(owner: string, dates: string[]) {
+async function write(owner: Writer, dates: string[]) {
+  const owned = { user_id: owner, workspace_id: workspaces[owner] };
   for (const date of dates) {
     const id = randomUUID();
-    await db
-      .insert(schema.Document)
-      .values({ id, user_id: owner, workspace_id: owner });
+    await db.insert(schema.Document).values({ id, ...owned });
     await db.insert(schema.JournalEntry).values({
       date,
       document_id: id,
-      user_id: owner,
-      workspace_id: owner,
+      ...owned,
     });
   }
 }
@@ -48,11 +50,16 @@ const days = (page: { entries: { date: string }[] }) =>
 
 beforeAll(async () => {
   await client.unsafe('TRUNCATE "user" CASCADE');
-  for (const id of ["writer", "neighbor"]) {
+  for (const id of ["writer", "neighbor"] as const) {
     await db
       .insert(schema.user)
       .values({ email: `${id}@example.invalid`, id, name: id });
-    await listWorkspaces(db, id);
+    await createWorkspace(db, {
+      icon: "House",
+      id: workspaces[id],
+      name: "Personal",
+      owner_id: id,
+    });
   }
   await write("writer", [
     "2026-10-04",

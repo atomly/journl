@@ -2,6 +2,9 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import { expect, refuseSaves, test } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const COMMITS = "**/api/trpc/*document.commit**";
 const body = (page: Page) => page.locator(".better-editor-tiptap").first();
 const status = (page: Page) => page.locator("[data-save-status]");
@@ -9,10 +12,11 @@ const status = (page: Page) => page.locator("[data-save-status]");
 async function createPage(page: Page, title: string) {
   const response = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title } },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
   const { id } = (await response.json()).result.data.json;
-  return `/pages/${id}`;
+  return `${home}/pages/${id}`;
 }
 
 /** Writes kept on this device, without creating the database. */
@@ -250,7 +254,7 @@ test("edits of a note are saved after a restart, even if nobody opens it", async
   await page.close();
 
   const other = await context.newPage();
-  await other.goto("/pages");
+  await other.goto(`${home}/pages`);
   await expect.poll(() => keptRecords(other)).toBe(0);
   expect(await savedText(browser, context, path)).toBe(
     "Saved first. Sent from elsewhere.",

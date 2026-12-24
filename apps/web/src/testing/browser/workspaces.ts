@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "./data";
 import { expect } from "./fixtures";
 
 export type BrowserWorkspace = {
   id: string;
-  isOriginal: boolean;
   name: string;
 };
 
@@ -35,8 +35,10 @@ export const addWorkspace = (
 /** Delete the workspaces that a test added. */
 export async function removeAddedWorkspaces(page: Page) {
   const list: BrowserWorkspace[] = await callApi(page, "workspace.list");
-  for (const { id, isOriginal, name } of list)
-    if (!isOriginal) await callApi(page, "workspace.remove", { id, name });
+  const seeded: string[] = Object.values(browserFixture.workspaces);
+  for (const { id, name } of list)
+    if (!seeded.includes(id))
+      await callApi(page, "workspace.remove", { id, name });
 }
 
 type Tree = (string | [folder: string, contents: Tree])[];

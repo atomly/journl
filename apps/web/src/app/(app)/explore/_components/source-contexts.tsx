@@ -2,10 +2,11 @@
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { useEffect } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { type ListPage, useExploreState } from "./explore-state";
 
@@ -16,6 +17,7 @@ export function SourceContexts({
   clusterId: string;
   targetKey: string;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const [view, setView] = useExploreState<ListPage>(
     `source:${clusterId}:${targetKey}`,
@@ -39,7 +41,7 @@ export function SourceContexts({
   return (
     <main data-workspace-section className="space-y-5 py-6">
       <Link
-        href={`/explore/clusters/${clusterId}`}
+        href={`/w/${workspaceId}/explore/clusters/${clusterId}`}
         className="inline-flex min-h-11 items-center gap-2 text-muted-foreground text-sm"
       >
         <ArrowLeft className="size-4" />
@@ -69,7 +71,7 @@ export function SourceContexts({
                 className="space-y-3 rounded-xl border p-4"
               >
                 <Link
-                  href={`/explore/notes/${item.note.id}?thread=${clusterId}`}
+                  href={`/w/${workspaceId}/explore/notes/${item.note.id}?thread=${clusterId}`}
                   className="font-medium text-sm hover:underline"
                 >
                   {getExploreTitle(item.note)}

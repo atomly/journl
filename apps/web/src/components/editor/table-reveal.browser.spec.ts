@@ -1,12 +1,15 @@
 import type { Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
   test,
 } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 /**
  * Wait until an added column has finished revealing itself. The reveal in
@@ -36,7 +39,7 @@ test.use({ journalPagination: true });
 test("added columns reveal themselves without moving the document vertically", async ({
   page,
 }, info) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await insertTableOnNewPage(editor);
@@ -183,7 +186,7 @@ test("added columns reveal themselves without moving the document vertically", a
 test("table controls stop a pending gesture when the editor becomes read-only", async ({
   page,
 }, info) => {
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   const editor = page.locator(".better-editor-tiptap").first();
   const cell = editor.locator("table").first().locator("td,th").last();
   const activateLastColumn = async () => {

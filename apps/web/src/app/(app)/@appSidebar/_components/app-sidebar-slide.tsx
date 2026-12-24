@@ -3,10 +3,9 @@
 import { cn } from "@acme/ui/utils";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { SidebarContent } from "~/components/ui/sidebar";
-import { useWorkspaceId } from "~/workspaces/navigation";
 import { useSidebarWorkspace } from "~/workspaces/workspace-drag";
 import { useWorkspaceSlide } from "~/workspaces/workspace-navigation";
-import { WorkspaceScope } from "~/workspaces/workspace-scope";
+import { useWorkspaceId, WorkspaceScope } from "~/workspaces/workspace-scope";
 
 const className =
   "journl-navigation-workspace flex flex-1 flex-col gap-0 overflow-x-clip";

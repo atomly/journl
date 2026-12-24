@@ -3,6 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import { writeToDocument } from "~/testing/browser/document-writer";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 // tRPC can batch reads of several documents.
 const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
 const eventsRoute = "**/api/collaboration/events?*";
@@ -29,6 +32,7 @@ async function createPage(
 ): Promise<{ id: string; documentId: string }> {
   const response = await page.request.post("/api/trpc/pages.create", {
     data: { json: { title } },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
   const { id, document_id } = (await response.json()).result.data.json;
@@ -43,7 +47,7 @@ test("a second tab catches up in place and follows later edits and renames", asy
     .origin;
   await signIn(page, origin);
   const { id } = await createPage(page, "Collaborative editor acceptance");
-  await page.goto(`/pages/${id}`);
+  await page.goto(`${home}/pages/${id}`);
   const first = page.getByRole("textbox", { name: "Document editor" });
   await expect(first).toBeEditable();
   await first.focus();
@@ -51,7 +55,7 @@ test("a second tab catches up in place and follows later edits and renames", asy
   await expectSaved(page);
 
   const tab = await context.newPage();
-  await tab.goto(`/pages/${id}`);
+  await tab.goto(`${home}/pages/${id}`);
   const second = tab.getByRole("textbox", { name: "Document editor" });
   await expect(second).toBeEditable();
   await expect(second).toHaveText("Original paragraph");
@@ -162,12 +166,13 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
       signIn(guest, origin, browserFixture.otherEmail),
     ]);
     const { id, documentId } = await createPage(page, "Two editors");
-    const path = `/pages/${id}`;
+    const path = `${home}/pages/${id}`;
     await page.goto(path);
     const owner = page.getByRole("textbox", { name: "Document editor" });
     await expect(owner).toBeEditable();
     // Pages are private. Another account can neither see nor follow them.
     const hidden = await guest.request.get("/api/trpc/pages.getById", {
+      headers: { "x-workspace-id": browserFixture.workspaces.otherOwner },
       params: { input: JSON.stringify({ json: { id } }) },
     });
     expect((await hidden.json()).result.data.json).toBeNull();
@@ -336,7 +341,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
       .origin;
     await Promise.all([signIn(page, origin), signIn(guest, origin)]);
     const { id, documentId } = await createPage(page, "Collaboration recovery");
-    const path = `/pages/${id}`;
+    const path = `${home}/pages/${id}`;
 
     await page.goto(path);
     await expect(
@@ -463,7 +468,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     page,
     "Collaboration event delivery",
   );
-  const path = `/pages/${id}`;
+  const path = `${home}/pages/${id}`;
 
   await page.goto(path);
   const editor = page.getByRole("textbox", { name: "Document editor" });
@@ -605,9 +610,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     expect(await peer.evaluate(() => performance.timeOrigin)).toBe(
       documentTimeOrigin,
     );
-    await expect(peer).toHaveURL(
-      new URL(`/w/${browserFixture.owner}${path}`, origin).href,
-    );
+    await expect(peer).toHaveURL(new URL(path, origin).href);
     await expect
       .poll(() => revisions)
       .toContainEqual({ documentId, revision: 2, type: "revision" });
@@ -649,7 +652,7 @@ test("typing in a removed block survives silently, and the block can still be re
     })),
     ...(empty ? [{ id: empty.id, type: "remove" as const }] : []),
   ]);
-  await page.goto(`/pages/${id}`);
+  await page.goto(`${home}/pages/${id}`);
   const body = page.getByRole("textbox", { name: "Document editor" });
   const line = body.locator(`[data-block-id="${kept}"]`);
   await expect(body).toHaveAttribute("contenteditable", "true");
@@ -730,7 +733,7 @@ test("a page stays editable while it catches up, and typing meanwhile is saved",
     .origin;
   await signIn(page, origin);
   const { documentId, id } = await createPage(page, "Catching up while typing");
-  await page.goto(`/pages/${id}`);
+  await page.goto(`${home}/pages/${id}`);
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();
   await editor.focus();

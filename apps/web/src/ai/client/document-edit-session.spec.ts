@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { createEditor } from "@acme/better-editor/engine/editor";
 import { blockAt } from "@acme/better-editor/engine/identity";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
@@ -12,6 +13,7 @@ import {
   type UIMessageStreamWriter,
 } from "ai";
 import { afterEach, expect, test, vi } from "vitest";
+import { testWorkspaceSelection } from "~/testing/workspace";
 import {
   DocumentEditSession,
   type EditTransport,
@@ -103,7 +105,10 @@ function controlledStream() {
     write: (chunk: UIMessageChunk) => writer.write(chunk),
   };
 }
-const instruction = { instruction: "Rewrite the target" };
+const instruction = {
+  instruction: "Rewrite the target",
+  workspace: testWorkspaceSelection,
+};
 
 test.each([
   { operations: [] },
@@ -417,7 +422,10 @@ test("a superseded request reports its own cancellation while the new request re
   const f = fixture();
   const first = f.session.run(instruction);
   f.session.prepare();
-  const second = f.session.run({ instruction: "Use the newest instruction" });
+  const second = f.session.run({
+    ...instruction,
+    instruction: "Use the newest instruction",
+  });
   f.stream(0).finish([update("Stale output")]);
   expect(await first).toMatchObject({ status: "cancelled" });
   expect(f.session.getSnapshot().status).toBe("generating");

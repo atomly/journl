@@ -17,7 +17,7 @@ const mock = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   name: "Editor improvements",
   retired: false,
-  route: "/explore",
+  route: "/w/w/explore",
 }));
 const clusterId = "00000000-0000-4000-8000-000000000001";
 const noteId = "00000000-0000-4000-8000-000000000002";
@@ -25,13 +25,13 @@ const note = {
   evidence: [
     {
       excerpt: "The passage connecting these notes.",
-      href: "/pages/decision#block=reference",
+      href: "/w/w/pages/decision#block=reference",
       id: "reference",
       kind: "document",
     },
   ],
   evidenceIds: ["reference"],
-  href: "/pages/decision",
+  href: "/w/w/pages/decision",
   id: noteId,
   kind: "page",
   role: "primary",
@@ -48,8 +48,11 @@ function navigate(route: string) {
   mock.route = route;
   for (const listener of mock.listeners) listener();
 }
+vi.mock("~/workspaces/workspace-scope", () => ({
+  useWorkspaceId: () => "w",
+}));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/explore",
+  usePathname: () => "/w/w/explore",
   useRouter: () => ({ push: (route: string) => navigate(route) }),
 }));
 vi.mock("next/link", () => ({
@@ -188,7 +191,7 @@ vi.mock("../../../../trpc/react", () => {
           {
             blockId: "block",
             excerpt: "This passage explains the saved source.",
-            href: "/pages/decision#block=block",
+            href: "/w/w/pages/decision#block=block",
             note,
           },
         ],
@@ -251,7 +254,7 @@ function App() {
   );
   return route.includes("/sources?") ? (
     <SourceContexts clusterId={clusterId} targetKey="external:source" />
-  ) : route.startsWith("/explore/clusters/") ? (
+  ) : route.startsWith("/w/w/explore/clusters/") ? (
     <ClusterExplorer key={clusterId} clusterId={clusterId} />
   ) : (
     <ExploreOverview />
@@ -265,7 +268,7 @@ beforeEach(async () => {
     removeEventListener() {},
   }));
   sessionStorage.clear();
-  mock.route = "/explore";
+  mock.route = "/w/w/explore";
   mock.name = "Editor improvements";
   mock.calls = [];
   mock.fail = false;
@@ -319,7 +322,7 @@ test("overview requests one bounded page and pagination is explicit", async () =
 });
 test("opening a thread makes all notes and sources accessible with context", async () => {
   await click(
-    container.querySelector(`a[href="/explore/clusters/${clusterId}"]`),
+    container.querySelector(`a[href="/w/w/explore/clusters/${clusterId}"]`),
   );
   await settle();
   expect(container.querySelector("h1")?.textContent).toBe(
@@ -330,14 +333,18 @@ test("opening a thread makes all notes and sources accessible with context", asy
     "28 notes and 1 source outside this map.",
   );
   const list = container.querySelector('[aria-label="All notes and sources"]')!;
-  expect(list.querySelectorAll('a[href^="/explore/notes/"]')).toHaveLength(20);
+  expect(list.querySelectorAll('a[href^="/w/w/explore/notes/"]')).toHaveLength(
+    20,
+  );
   await click(button("Why here?", list));
   expect(list.textContent).toContain("The passage connecting these notes.");
   expect(
-    list.querySelector('a[href="/pages/decision#block=reference"]'),
+    list.querySelector('a[href="/w/w/pages/decision#block=reference"]'),
   ).not.toBeNull();
   await click(button("Next", list));
-  expect(list.querySelectorAll('a[href^="/explore/notes/"]')).toHaveLength(10);
+  expect(list.querySelectorAll('a[href^="/w/w/explore/notes/"]')).toHaveLength(
+    10,
+  );
   await click(button("Sources"));
   expect(container.textContent).toContain("Referenced in 2 notes");
   await click(
@@ -349,17 +356,17 @@ test("opening a thread makes all notes and sources accessible with context", asy
     "This passage explains the saved source.",
   );
   expect(
-    container.querySelector('a[href="/pages/decision#block=block"]'),
+    container.querySelector('a[href="/w/w/pages/decision#block=block"]'),
   ).not.toBeNull();
   expect(
     container.querySelector(
-      `a[href="/explore/notes/${noteId}?thread=${clusterId}"]`,
+      `a[href="/w/w/explore/notes/${noteId}?thread=${clusterId}"]`,
     ),
   ).not.toBeNull();
 });
 test("rename preserves the visible name and accessible note actions", async () => {
   await click(
-    container.querySelector(`a[href="/explore/clusters/${clusterId}"]`),
+    container.querySelector(`a[href="/w/w/explore/clusters/${clusterId}"]`),
   );
   await settle();
   await click(container.querySelector('[aria-label="Rename thread"]'));
@@ -481,7 +488,7 @@ test("retry clears a rejected pagination cursor rather than repeating it", async
 
 test("retired thread choices disclose counts and reach every successor", async () => {
   mock.retired = true;
-  await act(async () => navigate(`/explore/clusters/${clusterId}`));
+  await act(async () => navigate(`/w/w/explore/clusters/${clusterId}`));
   await settle();
   expect(container.textContent).toContain("26 current threads");
   expect(container.querySelectorAll('a[href*="successor-"]')).toHaveLength(24);

@@ -26,7 +26,7 @@ export function usePreloadTrees({
   owner,
 }: {
   ids: string[];
-  current: string;
+  current: string | undefined;
   owner: string;
 }) {
   const client = useQueryClient();

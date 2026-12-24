@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { writeToDocument } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
@@ -8,8 +9,11 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 async function openPage(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -122,6 +126,7 @@ test("a letter in an older note keeps the breaks of its block", async ({
   const editor = await openPage(page);
   const id = /\/pages\/([^/]+)$/.exec(new URL(page.url()).pathname)?.[1];
   const answer = await page.request.get("/api/trpc/pages.getById", {
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
     params: { input: JSON.stringify({ json: { id } }) },
   });
   const { document_id: documentId } = (await answer.json()).result.data.json;

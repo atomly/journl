@@ -1,8 +1,12 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
@@ -13,7 +17,7 @@ test("undo and redo appear when there is history and never close the phone keybo
     info.project.name !== "mobile-webkit",
     "Only phones show the toolbar without a selection",
   );
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   const undo = page.getByRole("button", { exact: true, name: "Undo" });

@@ -5,11 +5,14 @@ import {
   mockNoteSearch,
 } from "~/testing/browser/mocks/search-and-chat";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("search supports loading, results, empty, retry and keyboard navigation", async ({
   page,
 }) => {
   const control = await mockNoteSearch(page);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const trigger = page.getByRole("button", {
     exact: true,
     name: "Search notes",
@@ -41,7 +44,7 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
     node.closest("a")?.getAttribute("href"),
   );
   expect(href).toMatch(
-    new RegExp(`^/w/${browserFixture.owner}/(pages|journal)/`),
+    new RegExp(`^/w/${browserFixture.workspaces.owner}/(pages|journal)/`),
   );
   await input.press("Enter");
   await expect(dialog).not.toBeVisible();
@@ -77,7 +80,7 @@ test("search explains the AI limit and still lets users open text matches", asyn
 }) => {
   const search = await mockNoteSearch(page);
   search.set("quota");
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await page.getByRole("button", { exact: true, name: "Search notes" }).click();
   const dialog = page.getByRole("dialog", { name: "Search your notebook" });
   const input = dialog.getByRole("combobox", { name: "Search notes" });
@@ -93,7 +96,7 @@ test("search explains the AI limit and still lets users open text matches", asyn
     .getByRole("option", { name: /Controlled result: Browser note 25/ })
     .click();
   await expect(page).toHaveURL(
-    `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,
+    `/w/${browserFixture.workspaces.owner}/pages/${fixtureId(25)}`,
   );
 });
 
@@ -102,7 +105,7 @@ test("reopening a conversation restores its draft and reading position across co
   isMobile,
 }) => {
   await mockChatHistory(page);
-  await page.goto("/journal/2000-01-01");
+  await page.goto(`${home}/journal/2000-01-01`);
   const trigger = page.getByRole("button", {
     exact: true,
     name: isMobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",

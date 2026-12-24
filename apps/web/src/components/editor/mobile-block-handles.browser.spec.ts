@@ -1,10 +1,14 @@
 import type { Locator } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 async function touch(
@@ -41,7 +45,7 @@ test("mobile block handles follow taps and move nested blocks with stable identi
     info.project.name !== "mobile-webkit",
     "Touch handle acceptance runs on mobile WebKit",
   );
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await expect(page.locator("a a")).toHaveCount(0);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
@@ -149,7 +153,7 @@ test("deleting a block from the keyboard while its menu is open keeps the other 
     info.project.name !== "mobile-webkit",
     "On desktop the open menu takes the keyboard",
   );
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);

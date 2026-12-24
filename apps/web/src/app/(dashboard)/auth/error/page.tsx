@@ -3,13 +3,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import { withoutAuth } from "~/app/_guards/page-guards";
 
-type SearchParams = Record<string, string | string[] | undefined>;
-
-async function AuthErrorPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+async function AuthErrorPage({ searchParams }: PageProps<"/auth/error">) {
   const params = await searchParams;
   const errorCode = getSearchParam(params.error) ?? "unknown_error";
   const { description, title } = getErrorCopy(errorCode);

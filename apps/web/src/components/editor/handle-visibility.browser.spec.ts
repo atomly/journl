@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
@@ -5,11 +6,14 @@ import {
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test("handles follow focus and navigation, hide only for desktop typing, and persist on mobile", async ({
   page,
 }, info) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, [
@@ -75,7 +79,7 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
   page,
 }, info) => {
   await page.setViewportSize({ height: 844, width: 390 });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, [
@@ -131,7 +135,7 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
 });
 
 test("the handle is beside a new code block", async ({ page, isMobile }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await typeParagraphs(editor, ["Alpha", "Beta"]);

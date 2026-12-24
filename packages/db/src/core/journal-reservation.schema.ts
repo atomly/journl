@@ -25,5 +25,5 @@ export const JournalReservation = snakeCase.table.withRLS(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   }),
-  (t) => [primaryKey({ columns: [t.user_id, t.workspace_id, t.date] })],
+  (t) => [primaryKey({ columns: [t.workspace_id, t.date] })],
 );

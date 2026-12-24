@@ -11,16 +11,16 @@ import {
   queryOptions,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
-import { useWorkspaceRouter } from "~/workspaces/navigation";
-import { withinWorkspace } from "~/workspaces/paths";
 
 /** App-owned queries and navigation; editor packages receive only this interface. */
 export function useReferenceClient(): ReferenceClient {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   return useMemo<ReferenceClient>(() => {
     const loadWhole = (target: ReferenceTarget) =>
       queryClient.fetchQuery({
@@ -88,22 +88,7 @@ export function useReferenceClient(): ReferenceClient {
         if (target.kind === "external") {
           window.open(target.url, "_blank", "noopener,noreferrer");
         } else {
-          const navigate = (destination: string | undefined) => {
-            if (!destination) return;
-            try {
-              const route = new URL(destination, window.location.origin);
-              if (
-                route.origin === window.location.origin &&
-                /^\/(pages\/[0-9a-f-]{36}|journal\/\d{4}-\d{2}-\d{2})\/?$/i.test(
-                  withinWorkspace(route.pathname),
-                )
-              )
-                router.push(`${route.pathname}${route.search}${route.hash}`);
-            } catch {
-              /* Unavailable routes do not navigate. */
-            }
-          };
-          if (href) navigate(href);
+          if (href) router.push(noteRoute(href));
           else
             void queryClient
               .fetchQuery(
@@ -111,20 +96,16 @@ export function useReferenceClient(): ReferenceClient {
               )
               .then(({ items }) => {
                 const preview = items[0]?.preview;
-                if (preview?.status === "ready") navigate(preview.href);
+                if (preview?.status === "ready" && preview.href)
+                  router.push(noteRoute(preview.href));
               })
               .catch(() => {});
         }
       },
       readPreview,
       async resolveUrl(url) {
-        const parsed = new URL(url, window.location.origin);
-        const value =
-          parsed.origin === window.location.origin
-            ? `${parsed.pathname}${parsed.search}${parsed.hash}`
-            : parsed.href;
         const result = await queryClient.fetchQuery(
-          trpc.references.resolveUrls.queryOptions({ urls: [value] }),
+          trpc.references.resolveUrls.queryOptions({ urls: [url] }),
         );
         // The new reference shows its name as soon as it has its target.
         for (const { preview, target } of result.items)

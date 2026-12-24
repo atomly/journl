@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelLeft } from "lucide-react";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import {
@@ -12,7 +13,6 @@ import {
   useIsMobile,
   useShellViewport,
 } from "~/components/ui/use-shell-viewport";
-import { useWorkspacePathname } from "~/workspaces/navigation";
 import { WorkspaceDragProvider } from "~/workspaces/workspace-drag";
 import { WorkspaceProvider } from "~/workspaces/workspace-provider";
 
@@ -27,7 +27,7 @@ function NavigationScope({
   owner: string;
 }) {
   const sidebar = useSidebar();
-  const pathname = useWorkspacePathname();
+  const pathname = usePathname();
   const { setOpenMobile } = sidebar;
   // Account links used to unmount the workspace and its navigation sheet.
   React.useEffect(() => {

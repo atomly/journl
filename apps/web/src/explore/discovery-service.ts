@@ -161,17 +161,17 @@ export async function getCluster(
   const descendants = sql`
     with recursive descendants(id) as (
       select to_id from explore_cluster_lineage
-      where user_id = ${workspaceId} and from_id = ${clusterId}::uuid
+      where workspace_id = ${workspaceId} and from_id = ${clusterId}::uuid
         and source_revision <= ${context.revision}
       union
       select l.to_id from explore_cluster_lineage l
-      join descendants d on l.from_id = d.id where l.user_id = ${workspaceId}
+      join descendants d on l.from_id = d.id where l.workspace_id = ${workspaceId}
         and l.source_revision <= ${context.revision}
     ), active as (
       select c.id, coalesce(c.manual_name, s.generated_name) as name
-      from descendants d join explore_cluster c on c.id = d.id and c.user_id = ${workspaceId}
+      from descendants d join explore_cluster c on c.id = d.id and c.workspace_id = ${workspaceId}
       join explore_cluster_snapshot s on s.cluster_id = c.id
-        and s.user_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
+        and s.workspace_id = ${workspaceId} and s.snapshot_id = ${context.snapshotId}::uuid
     )`;
   const successorRows =
     !summary && context.snapshotId

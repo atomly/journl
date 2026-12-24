@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   browserFolder,
   expect,
@@ -6,11 +7,14 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("shipped account dropdown hosts the shipped theme control and signs out", async ({
   page,
 }, info) => {
   const errors = await observePageErrors(page);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await expect(page.getByRole("button", { name: "Toggle theme" })).toHaveCount(
     0,
   );
@@ -201,7 +205,7 @@ test("shipped Appearance card and account dropdown share the persisted theme", a
   await page.getByRole("radio", { name: /^Light\b/ }).click();
   await expect(root).toHaveClass(/\blight\b/);
   await expectReveal();
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const sidebarToggle = page
     .getByRole("button", { name: "Toggle Sidebar" })
     .first();
@@ -237,7 +241,7 @@ test("shipped account dropdown works in the collapsed desktop sidebar", async ({
     "Mobile uses the sidebar sheet rather than the desktop rail",
   );
   const errors = await observePageErrors(page);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const sidebar = page.locator('[data-slot="sidebar"][data-side="left"]');
   await expect(sidebar).toBeVisible();
   if ((await sidebar.getAttribute("data-state")) === "expanded")

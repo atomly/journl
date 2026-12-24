@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { DocumentOperation } from "@acme/document";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { browserFixture } from "~/testing/browser/data";
 import { writeToDocument } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 test("chat creates and writes a page, edits it unfocused, then opens it and writes again", async ({
   page,
@@ -191,7 +195,7 @@ test("chat creates and writes a page, edits it unfocused, then opens it and writ
     await composer.fill(text);
     await composer.press("Enter");
   };
-  await page.goto("/journal/1987-02-08");
+  await page.goto(`${home}/journal/1987-02-08`);
   await openChat();
   await ask("Create a page and write a recipe");
   await expect(page).toHaveURL(/\/pages\/[^/]+$/);
@@ -216,7 +220,7 @@ test("chat creates and writes a page, edits it unfocused, then opens it and writ
   await expect(page.locator("[data-save-status]")).toContainText("Saved", {
     timeout: 60_000,
   });
-  await page.goto("/journal/1987-02-09");
+  await page.goto(`${home}/journal/1987-02-09`);
   await openChat();
   await ask("Open the recipe and update it");
   await expect(

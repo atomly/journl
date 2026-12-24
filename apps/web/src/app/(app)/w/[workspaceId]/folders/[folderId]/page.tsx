@@ -1,21 +1,16 @@
 import { FolderDeleteAction } from "~/app/(app)/folders/_components/folder-delete-action";
 import { FolderNestedPagesList } from "~/app/(app)/folders/_components/folder-nested-pages-list";
 import { FolderTitleInput } from "~/app/(app)/folders/_components/folder-title-input";
-import { api } from "~/trpc/server";
-import { redirectMovedItem } from "~/workspaces/legacy-page";
+import { workspaceApi } from "~/trpc/server";
+import { redirectToMovedItem } from "~/workspaces/routes";
 
 export default async function FolderDetailsPage({
   params,
-  searchParams,
-}: {
-  params: Promise<{ id: string; workspaceId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { id, workspaceId } = await params;
-  const folder = await api.folders.getById({ id });
+}: PageProps<"/w/[workspaceId]/folders/[folderId]">) {
+  const { folderId: id, workspaceId } = await params;
+  const folder = await workspaceApi(workspaceId).folders.getById({ id });
 
-  if (!folder)
-    return redirectMovedItem("folders", id, workspaceId, await searchParams);
+  if (!folder) return redirectToMovedItem("folders", id);
 
   return (
     <div

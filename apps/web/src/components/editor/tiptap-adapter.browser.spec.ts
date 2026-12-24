@@ -1,14 +1,17 @@
 import { documentRows } from "@acme/document";
 import { parityBlocks } from "@acme/document/fixtures";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
 test("the actual page route loads every inventory block without an editor opt-in", async ({
   page,
 }) => {
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   const editor = page.locator(".better-editor-tiptap");
   await expect(editor).toHaveCount(1);
   await expect(editor).toBeVisible();
@@ -33,7 +36,7 @@ test("the actual page route loads every inventory block without an editor opt-in
   await expect(
     editor.locator('[data-better-editor-body="contentEmbed"]'),
   ).toHaveCount(1);
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   await expect(editor).toHaveCount(1);
   await expect(editor).toContainText("Styled writing 世界");
 });
@@ -42,7 +45,7 @@ test("split, duplicate, nest, undo and reload preserve committed block identitie
   page,
 }, info) => {
   const marker = `Split writing persisted ${info.project.name}`;
-  await page.goto(`/pages/${fixtureId(982)}`);
+  await page.goto(`${home}/pages/${fixtureId(982)}`);
   const editor = page.locator(".better-editor-tiptap");
   const original = fixtureId(983);
   const heading = editor

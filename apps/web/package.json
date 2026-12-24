@@ -62,6 +62,7 @@
     "@tiptap/extension-node-range": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
+    "@tiptap/suggestion": "catalog:",
     "@tiptap/y-tiptap": "catalog:",
     "@trpc/client": "~11.19.0",
     "@trpc/server": "~11.19.0",

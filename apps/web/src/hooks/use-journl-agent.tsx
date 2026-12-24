@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { type ChatModel, DEFAULT_CHAT_MODEL } from "~/ai/chat-models";
 import {
   DocumentEditSession,
   type DocumentWriter,
@@ -37,8 +38,10 @@ type Awareness = {
   cancelEdits: () => void;
   beginEditRequest: () => void;
   claimWriteRun: () => boolean;
+  getModel: () => ChatModel;
   getReasoning: () => AgentState["reasoning"];
   getView: () => AgentState["view"];
+  setModel: (model: ChatModel) => void;
   setReasoning: (reasoning: AgentState["reasoning"]) => void;
   setView: (view: AgentState["view"]) => void;
 };
@@ -47,6 +50,7 @@ type State = {
   editTarget: RegisteredEditor | undefined;
   focused: EditorId | undefined;
   listeners: Set<() => void>;
+  model: ChatModel;
   pathname: string | null;
   reasoning: AgentState["reasoning"];
   revision: number;
@@ -66,6 +70,7 @@ export function JournlAgentProvider({
     editTarget: undefined,
     focused: undefined,
     listeners: new Set(),
+    model: DEFAULT_CHAT_MODEL,
     pathname,
     reasoning: "instant",
     revision: 0,
@@ -132,6 +137,7 @@ export function JournlAgentProvider({
       },
       getEditors,
       getEditTarget: () => state.current.editTarget,
+      getModel: () => state.current.model,
       getReasoning: () => state.current.reasoning,
       getRevision: () => state.current.revision,
       getSelections: () =>
@@ -176,6 +182,10 @@ export function JournlAgentProvider({
           },
           session,
         };
+      },
+      setModel: (model) => {
+        state.current.model = model;
+        notify();
       },
       setReasoning: (reasoning) => {
         state.current.reasoning = reasoning;

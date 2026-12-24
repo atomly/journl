@@ -199,7 +199,7 @@ function EditorView({
       )}
       {afterContent}
       {showToolbar && (
-        <div className="journl-editor-toolbar-row" inert={!canEdit}>
+        <div className="journl-editor-toolbar-row">
           {editor && !unavailable && (mobile || canEdit) && (
             <DocumentToolbar
               services={services}

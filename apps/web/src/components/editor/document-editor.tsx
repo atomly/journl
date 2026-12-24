@@ -17,6 +17,8 @@ import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context
 import { useReferenceClient } from "~/components/references/use-reference-client";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { DocumentWritingStatus } from "./document-writing-status";
+import { NoteLinkMenu } from "./note-link-menu";
+import { createNoteLinks } from "./note-links";
 import { ReferenceClientContext } from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
@@ -46,6 +48,11 @@ export function ConnectedDocumentEditor(
     };
   }, [instance, props.agentEditorId, props.writer, registerEditor]);
   const services = useDocumentServices(props.services);
+  const [noteLinks] = useState(createNoteLinks);
+  const [extensions] = useState(() => [
+    ...(props.extensions ?? []),
+    noteLinks.extension,
+  ]);
   return (
     <ReferenceClientContext.Provider value={references ?? null}>
       <DocumentEditor
@@ -56,6 +63,7 @@ export function ConnectedDocumentEditor(
             <DocumentWritingStatus session={session} />
           ) : undefined
         }
+        extensions={extensions}
         services={services}
         onReady={(editor) => {
           setMounted({ document: props.document, editor });
@@ -65,6 +73,13 @@ export function ConnectedDocumentEditor(
       />
       {/* App-owned affordance driven by the editor's exposed selection state. */}
       {instance ? <SelectionQuoteAction editor={instance} /> : null}
+      {instance ? (
+        <NoteLinkMenu
+          documentId={props.document.id}
+          editor={instance}
+          keys={noteLinks.keys}
+        />
+      ) : null}
     </ReferenceClientContext.Provider>
   );
 }

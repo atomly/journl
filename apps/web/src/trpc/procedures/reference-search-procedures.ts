@@ -1,10 +1,30 @@
-import { and, asc, desc, eq, gt, ilike, inArray, lt, or, sql } from "@acme/db";
-import { BlockSearchText, JournalEntry, Page } from "@acme/db/schema";
+import {
+  alias,
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  lt,
+  or,
+  sql,
+} from "@acme/db";
+import {
+  BlockSearchText,
+  Folder,
+  JournalEntry,
+  Page,
+  TreeEdge,
+  TreeNode,
+} from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
-import { requireWorkspace } from "~/workspaces/server";
+import { nearbyDates } from "~/lib/journal-date";
+import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
 import { protectedProcedure } from "../trpc";
 
 import { truncate } from "./reference-api-helpers";
@@ -14,6 +34,11 @@ const zSearchAfter = z.object({
   documentId: z.uuid(),
   updatedAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
 });
+
+const ParentNode = alias(TreeNode, "parent_node");
+
+/** Every way someone types a date: 2026-12-18, December 18, Fri, 18 Dec. */
+const journalDateText = sql`concat_ws(' | ', ${JournalEntry.date}::text, to_char(${JournalEntry.date}::timestamp, 'FMDay, FMMonth FMDD, YYYY | Dy, Mon FMDD, YYYY | FMDD FMMonth YYYY | FMDD Mon YYYY'))`;
 
 export const referenceSearchProcedures = {
   searchBlocks: protectedProcedure
@@ -159,17 +184,32 @@ export const referenceSearchProcedures = {
         cursor: z.string().optional(),
         limit: z.number().min(1).max(50).default(20),
         query: z.string().max(200),
-        workspaceId: z.string().min(1).optional(),
+        today: z.iso
+          .date()
+          .optional()
+          .describe('The reader\'s date, so that "yesterday" finds an entry.'),
+        workspaceId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('A workspace, or "all". The current one if absent.'),
       }),
     )
     .query(async ({ ctx, input }) => {
-      const workspaceId = input.workspaceId
-        ? await requireWorkspace(ctx.db, ctx.session.user.id, input.workspaceId)
-        : ctx.workspaceId;
+      const userId = ctx.session.user.id;
+      const workspaceIds =
+        input.workspaceId === "all"
+          ? (await listWorkspaces(ctx.db, userId)).map(({ id }) => id).sort()
+          : [
+              input.workspaceId
+                ? await requireWorkspace(ctx.db, userId, input.workspaceId)
+                : ctx.workspaceId,
+            ];
       const cursorScope = JSON.stringify({
         limit: input.limit,
         query: input.query,
-        workspaceId,
+        today: input.today,
+        workspaceIds,
       });
       let pageAfter: z.infer<typeof zSearchAfter> | undefined;
       let journalAfter: z.infer<typeof zSearchAfter> | undefined;
@@ -198,18 +238,39 @@ export const referenceSearchProcedures = {
       const pattern = input.query
         ? `%${input.query.replace(/[\\%_]/g, "\\$&")}%`
         : "%";
+      const days =
+        input.today && input.query.trim()
+          ? nearbyDates(input.query, input.today).map((day) => day.date)
+          : [];
       const pages = await ctx.db
         .select({
           documentId: Page.document_id,
           entityId: Page.id,
-          kind: Page.title,
+          folder: Folder.name,
           title: Page.title,
           updatedAt: Page.updated_at,
+          workspaceId: Page.workspace_id,
         })
         .from(Page)
+        .leftJoin(
+          TreeNode,
+          and(
+            eq(TreeNode.workspace_id, Page.workspace_id),
+            eq(TreeNode.page_id, Page.id),
+          ),
+        )
+        .leftJoin(
+          TreeEdge,
+          and(
+            eq(TreeEdge.workspace_id, Page.workspace_id),
+            eq(TreeEdge.node_id, TreeNode.id),
+          ),
+        )
+        .leftJoin(ParentNode, eq(ParentNode.id, TreeEdge.parent_node_id))
+        .leftJoin(Folder, eq(Folder.id, ParentNode.folder_id))
         .where(
           and(
-            eq(Page.workspace_id, workspaceId),
+            inArray(Page.workspace_id, workspaceIds),
             ilike(Page.title, pattern),
             pageAfter
               ? or(
@@ -230,12 +291,16 @@ export const referenceSearchProcedures = {
           documentId: JournalEntry.document_id,
           entityId: JournalEntry.id,
           updatedAt: JournalEntry.updated_at,
+          workspaceId: JournalEntry.workspace_id,
         })
         .from(JournalEntry)
         .where(
           and(
-            eq(JournalEntry.workspace_id, workspaceId),
-            ilike(sql`${JournalEntry.date}::text`, pattern),
+            inArray(JournalEntry.workspace_id, workspaceIds),
+            or(
+              ilike(journalDateText, pattern),
+              days.length ? inArray(JournalEntry.date, days) : undefined,
+            ),
             journalAfter
               ? or(
                   lt(JournalEntry.updated_at, journalAfter.updatedAt),
@@ -253,18 +318,22 @@ export const referenceSearchProcedures = {
         ...pages.map((page) => ({
           documentId: page.documentId,
           entityId: page.entityId,
-          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${page.entityId}`,
+          folder: page.folder,
+          href: `${env.PUBLIC_WEB_URL}/w/${page.workspaceId}/pages/${page.entityId}`,
           kind: "page" as const,
           title: page.title,
           updatedAt: page.updatedAt,
+          workspaceId: page.workspaceId,
         })),
         ...entries.map((entry) => ({
           documentId: entry.documentId,
           entityId: entry.entityId,
-          href: `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${entry.date}`,
+          folder: null,
+          href: `${env.PUBLIC_WEB_URL}/w/${entry.workspaceId}/journal/${entry.date}`,
           kind: "journal" as const,
           title: entry.date,
           updatedAt: entry.updatedAt,
+          workspaceId: entry.workspaceId,
         })),
       ].sort(
         (a, b) =>

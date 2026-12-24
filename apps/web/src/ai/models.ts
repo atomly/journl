@@ -6,6 +6,7 @@ import {
   wrapLanguageModel,
 } from "ai";
 import { env } from "~/env";
+import { type ChatModel, DEFAULT_CHAT_MODEL } from "./chat-models";
 
 /**
  * Vercel AI Gateway. Deployments on Vercel sign in by themselves. Everywhere
@@ -18,7 +19,6 @@ const gateway = createGateway({
 
 /** Answer with another model when the first one is down. */
 function withFallback(model: GatewayModelId, fallback: GatewayModelId) {
-  if (model === fallback) return gateway(model);
   return wrapLanguageModel({
     middleware: defaultSettingsMiddleware({
       settings: { providerOptions: { gateway: { models: [fallback] } } },
@@ -29,12 +29,16 @@ function withFallback(model: GatewayModelId, fallback: GatewayModelId) {
 
 /**
  * The model for each task. This is the only module that knows about providers.
- * Set a model with its `AI_*_MODEL` variable, and add its prices first: usage
+ * People choose the model that answers and writes. The rest are settings: use
+ * the `AI_*_MODEL` variable, and add the model's prices first, because usage
  * without a price costs nothing and never reaches a limit.
  */
 export const models = {
-  /** Conversations in Ask Journl. */
-  chat: withFallback(env.AI_CHAT_MODEL, env.AI_LOOKUP_MODEL),
+  /**
+   * Conversations in Ask Journl and the edits they make. There is no fallback,
+   * so an answer never comes from a model the person did not choose.
+   */
+  chat: (model: ChatModel = DEFAULT_CHAT_MODEL) => gateway(model),
   /** Checks that an edit did what was asked. */
   checker: gateway(env.AI_CHECKER_MODEL),
   /**
@@ -43,11 +47,9 @@ export const models = {
    */
   embedding: gateway.embeddingModel("openai/text-embedding-3-small"),
   /** Quick questions about existing notes. */
-  lookup: withFallback(env.AI_LOOKUP_MODEL, env.AI_CHAT_MODEL),
+  lookup: withFallback(env.AI_LOOKUP_MODEL, DEFAULT_CHAT_MODEL),
   /** Searches the public web. Must be an OpenAI model, because of `webSearch`. */
   research: gateway(env.AI_RESEARCH_MODEL),
-  /** Writes edits to documents. */
-  writer: gateway(env.AI_WRITER_MODEL),
 };
 
 /** OpenAI runs this search itself. The gateway passes it through. */

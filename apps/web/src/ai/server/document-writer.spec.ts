@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   stream: vi.fn(),
   usage: vi.fn(),
 }));
-vi.mock("~/env", () => ({ env: { AI_WRITER_MODEL: "openai/gpt-5-mini" } }));
+vi.mock("~/env", () => ({ env: {} }));
 vi.mock("server-only", () => ({}));
 vi.mock("@mastra/core/agent", () => ({
   Agent: class {
@@ -1296,7 +1296,7 @@ describe("document writer proposal stream", () => {
   it("uses a bounded agent with the shared schema, native strict validation, and trusted usage identity", async () => {
     const extra = {
       ...request,
-      model: "forged",
+      model: "openai/gpt-6-luna" as const,
       reasoningEffort: "high" as const,
       tools: { forged: {} },
       userId: "forged",
@@ -1308,10 +1308,15 @@ describe("document writer proposal stream", () => {
         user,
       }),
     );
-    expect(mocks.agentOptions).toMatchObject({
-      id: "document-writer",
-      model: { modelId: "openai/gpt-5-mini" },
+    expect(mocks.agentOptions.id).toBe("document-writer");
+    const { requestContext } = mocks.stream.mock.calls[0]?.[1] ?? {};
+    const chooseModel = mocks.agentOptions.model as (input: {
+      requestContext: unknown;
+    }) => unknown;
+    expect(chooseModel({ requestContext })).toMatchObject({
+      modelId: "openai/gpt-6-luna",
     });
+    expect(mocks.model).toHaveBeenCalledWith({ requestContext });
     expect(Object.keys(mocks.agentOptions.tools as object)).toEqual([]);
     expect(mocks.agentOptions.memory).toEqual(expect.any(Function));
     const [prompt, options] = mocks.stream.mock.calls[0] ?? [];

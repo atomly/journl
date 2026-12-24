@@ -52,32 +52,47 @@ afterEach(async () => {
 });
 
 test("each task uses the model in its setting, and the rest keep theirs", async () => {
-  vi.stubEnv("AI_WRITER_MODEL", "anthropic/claude-haiku-4.5");
+  vi.stubEnv("AI_CHECKER_MODEL", "anthropic/claude-haiku-4.5");
   const { models } = await import("./models");
-  await generateText({ model: models.writer, prompt: "Hi" });
   await generateText({ model: models.checker, prompt: "Hi" });
+  await generateText({ model: models.research, prompt: "Hi" });
   expect(calls.map(({ model }) => model)).toEqual([
     "anthropic/claude-haiku-4.5",
-    "openai/gpt-5-mini",
+    "openai/gpt-5-nano",
   ]);
   expect(calls[0]?.token).toBe("Bearer test-key");
 });
 
-test("chat names a fallback model and keeps the options of the call", async () => {
+test("chat uses the chosen model and never answers with another", async () => {
+  const { models } = await import("./models");
+  await generateText({ model: models.chat(), prompt: "Hi" });
+  await generateText({
+    model: models.chat("openai/gpt-6-luna"),
+    prompt: "Hi",
+  });
+  expect(calls.map(({ model }) => model)).toEqual([
+    "openai/gpt-5-mini",
+    "openai/gpt-6-luna",
+  ]);
+  for (const { body } of calls)
+    expect(body).not.toHaveProperty("providerOptions.gateway.models");
+});
+
+test("lookup names a fallback model and keeps the options of the call", async () => {
   const { models } = await import("./models");
   await generateText({
-    model: models.chat,
+    model: models.lookup,
     prompt: "Hi",
     providerOptions: { openai: { reasoningEffort: "low", store: false } },
   });
   expect(calls[0]).toMatchObject({
     body: {
       providerOptions: {
-        gateway: { models: ["openai/gpt-5-nano"] },
+        gateway: { models: ["openai/gpt-5-mini"] },
         openai: { reasoningEffort: "low", store: false },
       },
     },
-    model: "openai/gpt-5-mini",
+    model: "openai/gpt-5-nano",
   });
 });
 

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   session: vi.fn(),
   stream: vi.fn(),
 }));
-vi.mock("~/workspaces/server", () => ({
+vi.mock("~/model/workspace", () => ({
   listWorkspaces: async () => [testWorkspace, otherWorkspace],
 }));
 vi.mock("~/auth/server", () => ({ getSession: mocks.session }));

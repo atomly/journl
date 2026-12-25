@@ -10,9 +10,8 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { blockText, truncate } from "~/references/note-text";
 import { workspaceProcedure } from "../trpc";
-
-import { blockText, truncate } from "./reference-api-helpers";
 
 export const referenceBacklinksProcedures = {
   listBacklinks: workspaceProcedure

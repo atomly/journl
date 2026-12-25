@@ -6,8 +6,8 @@ import {
   JournalEntry,
   Page,
 } from "@acme/db/schema";
+import { listWorkspaces } from "~/model/workspace";
 import type { TRPCContext } from "~/trpc/trpc";
-import { listWorkspaces } from "~/workspaces/server";
 import { canEditDocument } from "./access";
 import type { DocumentEvent } from "./events";
 import { documentEventChannel } from "./publish-event";

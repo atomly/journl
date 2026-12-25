@@ -8,9 +8,9 @@ import { ChatThreadError } from "~/ai/server/chat-threads";
 import { resolveWorkspaceScope } from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
+import { listWorkspaces } from "~/model/workspace";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
-import { listWorkspaces } from "~/workspaces/server";
 
 export const maxDuration = 30;
 

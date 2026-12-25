@@ -50,6 +50,7 @@ is superseded.
 | [0020 · Give each document one home workspace and each workspace one ordered page tree](0020-personal-workspaces.md) | 2026-12-24 | Accepted |
 | [0021 · Send model calls through AI Gateway and choose a model per task](0021-ai-gateway.md) | 2026-12-24 | Accepted |
 | [0022 · Load the journal around a date and move between days in the browser](0022-one-journal-list.md) | 2026-12-24 | Accepted |
+| [0023 · Keep the rules for each kind of record in one model](0023-entity-model.md) | 2026-12-25 | Accepted |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

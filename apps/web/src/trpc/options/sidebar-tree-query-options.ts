@@ -5,7 +5,6 @@ export function getInfiniteSidebarTreeQueryOptions(
 ): PaginatedTreeChildrenInput {
   return {
     cursor: undefined,
-    cursor_edge_id: undefined,
     /* 10 (journl) items per page */
     limit: 10,
     parent_node_id: parentNodeId,

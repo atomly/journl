@@ -1,7 +1,6 @@
 import type { Folder, Page } from "@acme/db/schema";
 import { isRecord } from "./is-record";
 
-const ROOT_PARENT_KEY = "root";
 export type TreeFolder = Folder & {
   edge_id: string;
   node_id: string;
@@ -57,111 +56,11 @@ export function isTreeDragData(data: unknown): data is TreeDragData {
   );
 }
 
-export type DropTarget =
-  | {
-      parentNodeId: string | null;
-      type: "inside" | "parent" | "end";
-    }
-  | {
-      anchorEdgeId: string;
-      parentNodeId: string | null;
-      type: "after" | "before";
-    };
-
-export function encodeParentKey(parentNodeId: string | null) {
-  return parentNodeId ?? ROOT_PARENT_KEY;
-}
-
-export function decodeParentKey(parentKey: string) {
-  return parentKey === ROOT_PARENT_KEY ? null : parentKey;
-}
-
 export function getDragId(item: TreeItemRef) {
   return `drag:${item.kind}:${item.nodeId}`;
 }
 
-export function getBeforeDropId({
-  anchorEdgeId,
-  parentNodeId,
-}: {
-  anchorEdgeId: string;
-  parentNodeId: string | null;
-}) {
-  return `drop:before:${encodeParentKey(parentNodeId)}:${anchorEdgeId}`;
-}
-
-export function getAfterDropId({
-  anchorEdgeId,
-  parentNodeId,
-}: {
-  anchorEdgeId: string;
-  parentNodeId: string | null;
-}) {
-  return `drop:after:${encodeParentKey(parentNodeId)}:${anchorEdgeId}`;
-}
-
-export function getInsideDropId(nodeId: string) {
-  return `drop:inside:${nodeId}`;
-}
-
-export function getParentDropId(parentNodeId: string | null) {
-  return `drop:parent:${encodeParentKey(parentNodeId)}`;
-}
-
-export function parseDropTarget(id: unknown): DropTarget | null {
-  if (typeof id !== "string") {
-    return null;
-  }
-
-  const parts = id.split(":");
-  if (parts[0] !== "drop") {
-    return null;
-  }
-
-  if (parts[1] === "inside") {
-    const nodeId = parts[2];
-    if (!nodeId) {
-      return null;
-    }
-
-    return {
-      parentNodeId: nodeId,
-      type: "inside",
-    };
-  }
-
-  if (parts[1] === "parent" || parts[1] === "end") {
-    const parentKey = parts[2];
-    if (!parentKey) {
-      return null;
-    }
-
-    return {
-      parentNodeId: decodeParentKey(parentKey),
-      type: parts[1],
-    };
-  }
-
-  const position = parts[1];
-  const parentKey = parts[2];
-  const anchorEdgeId = parts[3];
-
-  if (!parentKey || !anchorEdgeId) {
-    return null;
-  }
-
-  if (position !== "before" && position !== "after") {
-    return null;
-  }
-
-  return {
-    anchorEdgeId,
-    parentNodeId: decodeParentKey(parentKey),
-    type: position,
-  };
-}
-
-// Loaded ancestors are enough to reject known cycles before a drop is highlighted.
+// Loaded ancestors are enough to leave out folders inside the one that moves.
 // The server remains authoritative for destinations whose ancestry isn't loaded.
 export function isValidTreeDestination(
   nodeId: string,

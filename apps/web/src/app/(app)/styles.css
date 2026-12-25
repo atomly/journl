@@ -124,6 +124,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 - Progress Bar (`z-index`: 7000)
 - Notifications (`z-index`: 6500)
 - Sidebar Drag Handle Tooltips/Popover (`z-index`: 6000)
+- Label of a dragged page or folder (`z-index`: 6000)
 - Select list inside a dialog (`z-index`: 5600)
 - Dialog Content (Billing Modal, Auth Modal, etc.) (`z-index`: 5500)
 - Dialog Overlays (Billing Modal, Auth Modal, etc.) (`z-index`: 5000)
@@ -905,6 +906,23 @@ body:has([data-slot="dialog-content"][data-open])
   order: 2;
   margin-left: 0;
   letter-spacing: 0;
+}
+
+/* Dragging pages. Nothing in the tree changes while something is held. */
+[data-tree-dragging] * {
+  cursor: grabbing !important;
+}
+[data-tree-dragging] [data-tree-row] {
+  pointer-events: none;
+}
+/* A held row keeps its hover and focus. Show it at rest, like the others. */
+[data-tree-dragging] [data-tree-row] a > svg {
+  opacity: 1 !important;
+}
+[data-tree-dragging]
+  [data-tree-row]
+  :is([aria-haspopup="menu"], [draggable="true"]) {
+  opacity: 0 !important;
 }
 
 /* Four icons fill the strip. Tabs share its width, so a narrow panel shrinks

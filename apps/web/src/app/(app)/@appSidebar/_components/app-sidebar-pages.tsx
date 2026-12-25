@@ -6,28 +6,17 @@ import {
   CollapsibleTrigger,
 } from "@acme/ui/collapsible";
 import { cn } from "@acme/ui/utils";
-import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronRight,
-  Files,
-  FolderClosed,
-  FolderOpen,
-  Loader2,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
 import { useParams } from "next/navigation";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useState,
-} from "react";
-import { TreeEmptyDropTarget } from "~/components/tree-empty-drop-target";
-import { TreeInsertDropBands } from "~/components/tree-insert-drop-bands";
+  TreeDragProvider,
+  TreeFolderIcon,
+  useTreeItem,
+  useTreeRoot,
+} from "~/components/tree-drag";
+import { TreeDropLine } from "~/components/tree-drag-marks";
 import {
   SidebarMenuButton,
   SidebarMenuSub,
@@ -35,26 +24,11 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "~/components/ui/sidebar";
+import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import { useSidebarExpansion } from "~/hooks/use-sidebar-expansion";
 import { useTreeChildren } from "~/hooks/use-tree-children";
-import { useTreeController } from "~/hooks/use-tree-controller";
 import { TreeMoveProvider } from "~/hooks/use-tree-item-moves";
-import {
-  TREE_INSIDE_DROP_ZONE_CLASSNAME,
-  TreeDragOverlay,
-  TreeEndDropTarget,
-} from "~/lib/tree-dnd";
-import {
-  getBeforeDropId,
-  getDragId,
-  getInsideDropId,
-  getParentDropId,
-  type TreeDragData,
-  type TreeFolder,
-  type TreeItem,
-  type TreeItemRef,
-  type TreePage,
-} from "~/lib/tree-model";
+import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
@@ -69,9 +43,6 @@ type AppSidebarPagesProps = {
 };
 
 type SidebarTreeProps = {
-  activeDragId: string | null;
-  enabled?: boolean;
-  isDnDEnabled: boolean;
   openFolders: Record<string, boolean>;
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
@@ -87,188 +58,65 @@ type SidebarTreeData = {
 };
 
 const DEFAULT_TREE_ITEM_CLASSNAME = "journl-tree-item";
+const INDENT_PX = 12;
 const TreeDepth = createContext(0);
 
-type SidebarTreeInteractions = {
-  shouldSuppressClick: () => boolean;
-};
-
-const SidebarTreeInteractionsContext =
-  createContext<SidebarTreeInteractions | null>(null);
-
-function useSidebarTreeInteractions(): SidebarTreeInteractions {
-  const ctx = useContext(SidebarTreeInteractionsContext);
-  if (!ctx) {
-    throw new Error(
-      "useSidebarTreeInteractions must be used within SidebarTreeInteractionsProvider",
-    );
-  }
-  return ctx;
-}
-
-function SidebarTreeEmptyDropTarget({
-  activeDragId,
-  dropId,
-  isDnDEnabled,
-}: {
-  activeDragId: string | null;
-  dropId: string;
-  isDnDEnabled: boolean;
-}) {
-  const { isOver, setNodeRef } = useDroppable({
-    id: dropId,
-  });
-  const isDragActive = isDnDEnabled && !!activeDragId;
-
-  return (
-    <SidebarMenuSubItem className={DEFAULT_TREE_ITEM_CLASSNAME}>
-      <TreeEmptyDropTarget
-        active={isDragActive}
-        isOver={isOver}
-        targetRef={setNodeRef}
-      />
-    </SidebarMenuSubItem>
-  );
-}
-
 function DraggablePageRow({
-  activeDragId,
-  isDnDEnabled,
-  nextEdgeId,
   page,
   parentNodeId,
-  showBeforeLine = true,
 }: {
-  activeDragId: string | null;
-  isDnDEnabled: boolean;
-  nextEdgeId?: string;
   page: TreePage;
   parentNodeId: string | null;
-  showBeforeLine?: boolean;
 }) {
-  const { shouldSuppressClick } = useSidebarTreeInteractions();
-  const itemRef: TreeItemRef = {
-    kind: "page",
-    nodeId: page.node_id,
-  };
-  const draggableId = getDragId(itemRef);
-  const { attributes, listeners, setNodeRef } = useDraggable({
-    data: {
-      edgeId: page.edge_id,
-      item: itemRef,
-      label: page.title || "New page",
-      parentNodeId,
-    } satisfies TreeDragData,
-    disabled: !isDnDEnabled,
-    id: draggableId,
+  const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
+    edgeId: page.edge_id,
+    item: { kind: "page", nodeId: page.node_id },
+    label: page.title || "New page",
+    parentNodeId,
   });
-
   return (
     <AppSidebarPageItem
       page={page}
       className={DEFAULT_TREE_ITEM_CLASSNAME}
-      dragActivatorProps={
-        isDnDEnabled
-          ? {
-              ...attributes,
-              ...listeners,
-            }
-          : undefined
-      }
-      dropOverlay={
-        <TreeInsertDropBands
-          beforeBandClassName="top-0 h-1/2"
-          afterBandClassName="bottom-0 h-1/2"
-          activeDragId={activeDragId}
-          afterSiblingDropId={
-            nextEdgeId
-              ? getBeforeDropId({ anchorEdgeId: nextEdgeId, parentNodeId })
-              : undefined
-          }
-          anchorEdgeId={page.edge_id}
-          isDnDEnabled={isDnDEnabled}
-          parentNodeId={parentNodeId}
-          showBeforeLine={showBeforeLine}
-        />
-      }
-      isDragging={activeDragId === draggableId}
-      itemRef={setNodeRef}
-      onItemClickCapture={(event) => {
-        if (!shouldSuppressClick()) {
-          return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-      }}
+      dragActivatorProps={handleProps}
+      isDragging={isDragging}
+      itemProps={itemProps}
+      rowProps={rowProps}
     />
   );
 }
 
 function DraggableFolderRow({
-  activeDragId,
   folder,
-  isDnDEnabled,
   isPending = false,
-  nextEdgeId,
   openFolders,
   parentNodeId,
   setFolderOpen,
-  showBeforeLine = true,
 }: {
-  activeDragId: string | null;
   folder: TreeFolder;
-  isDnDEnabled: boolean;
   isPending?: boolean;
-  nextEdgeId?: string;
   openFolders: Record<string, boolean>;
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
-  showBeforeLine?: boolean;
 }) {
-  const { shouldSuppressClick } = useSidebarTreeInteractions();
   const pathname = useWorkspacePathname();
   const depth = useContext(TreeDepth);
   const { isMobile, setOpenMobile } = useSidebar();
-  const itemRef: TreeItemRef = {
-    kind: "folder",
-    nodeId: folder.node_id,
-  };
-  const draggableId = getDragId(itemRef);
   const folderHref = `/folders/${folder.id}`;
   const isActive = pathname === folderHref;
   const isOpen = openFolders[folder.node_id] ?? false;
-  const { attributes, listeners, setNodeRef } = useDraggable({
-    data: {
-      edgeId: folder.edge_id,
-      item: itemRef,
-      label: folder.name,
-      parentNodeId,
-    } satisfies TreeDragData,
-    disabled: !isDnDEnabled || isPending,
-    id: draggableId,
+  const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
+    disabled: isPending,
+    edgeId: folder.edge_id,
+    item: { kind: "folder", nodeId: folder.node_id },
+    label: folder.name || "New folder",
+    open: isOpen,
+    parentNodeId,
   });
-  const insideDropId = getInsideDropId(folder.node_id);
-  const { isOver: isOverInside, setNodeRef: setInsideDropNodeRef } =
-    useDroppable({
-      id: insideDropId,
-    });
   const treeData = useTreeChildren({
     enabled: isOpen,
     parentNodeId: folder.node_id,
   });
-  const isDragActive = isDnDEnabled && !!activeDragId;
-  const afterSiblingDropId = nextEdgeId
-    ? getBeforeDropId({ anchorEdgeId: nextEdgeId, parentNodeId })
-    : undefined;
-
-  const handleFolderToggle = useCallback(() => {
-    if (shouldSuppressClick()) {
-      return;
-    }
-
-    setFolderOpen(folder.node_id, !isOpen);
-  }, [folder.node_id, isOpen, setFolderOpen, shouldSuppressClick]);
 
   return (
     <Collapsible
@@ -279,53 +127,21 @@ function DraggableFolderRow({
       className="group/folder-collapsible"
     >
       <SidebarMenuSubItem
-        ref={setNodeRef}
-        onClickCapture={(event) => {
-          if (!shouldSuppressClick()) {
-            return;
-          }
-
-          event.preventDefault();
-          event.stopPropagation();
-        }}
+        {...itemProps}
         className={cn(
           "group/folder-item group/tree-row",
           isActive && "border-sidebar-primary",
-          activeDragId === draggableId && "opacity-60",
+          isDragging && "opacity-40",
           DEFAULT_TREE_ITEM_CLASSNAME,
         )}
       >
-        <div className="relative pointer-coarse:py-0.5">
-          <TreeInsertDropBands
-            activeDragId={activeDragId}
-            afterSiblingDropId={afterSiblingDropId}
-            anchorEdgeId={folder.edge_id}
-            isDnDEnabled={isDnDEnabled}
-            parentNodeId={parentNodeId}
-            showAfter={!treeData.shouldRenderNestedContent}
-            showBeforeLine={showBeforeLine}
-          />
+        <div
+          {...(isPending ? undefined : rowProps)}
+          className="relative pointer-coarse:py-0.5"
+        >
           <div
-            ref={setInsideDropNodeRef}
-            className={cn(
-              TREE_INSIDE_DROP_ZONE_CLASSNAME,
-              isDragActive ? "pointer-events-auto" : "pointer-events-none",
-            )}
-          />
-          <div
-            {...(isDnDEnabled
-              ? {
-                  ...attributes,
-                  ...listeners,
-                }
-              : undefined)}
-            className={cn(
-              "min-h-7 select-none rounded-md",
-              "group/folder-navigation relative z-10 flex min-w-0 items-center gap-0.5",
-              isOverInside &&
-                isDragActive &&
-                "bg-primary/20 ring-1 ring-primary/30",
-            )}
+            {...handleProps}
+            className="group/folder-navigation relative z-10 flex min-h-7 min-w-0 select-none items-center gap-0.5 rounded-md"
           >
             <SidebarMenuSubButton
               isActive={isActive}
@@ -336,17 +152,10 @@ function DraggableFolderRow({
                   data-tree-drag-handle
                   aria-expanded={isOpen}
                   aria-label={`${isOpen ? "Collapse" : "Expand"} ${folder.name || "New folder"}`}
-                  onClick={handleFolderToggle}
+                  onClick={() => setFolderOpen(folder.node_id, !isOpen)}
                   className="flex w-full min-w-0 items-center gap-1"
                 >
-                  <span className="relative flex size-3 shrink-0 items-center justify-center">
-                    {isOpen ? (
-                      <FolderOpen className="size-3 shrink-0 transition-opacity duration-150 group-focus-within/folder-navigation:opacity-0 group-hover/folder-navigation:opacity-0" />
-                    ) : (
-                      <FolderClosed className="size-3 shrink-0 transition-opacity duration-150 group-focus-within/folder-navigation:opacity-0 group-hover/folder-navigation:opacity-0" />
-                    )}
-                    <ChevronRight className="absolute inset-0 size-3 shrink-0 opacity-0 transition-all duration-150 group-focus-within/folder-navigation:opacity-100 group-hover/folder-navigation:opacity-100 group-data-[open]/folder-collapsible:rotate-90" />
-                  </span>
+                  <TreeFolderIcon nodeId={folder.node_id} open={isOpen} />
                   <span className="line-clamp-1 min-w-0 flex-1 truncate text-left">
                     {folder.name || "New folder"}
                   </span>
@@ -394,38 +203,21 @@ function DraggableFolderRow({
         </div>
 
         {treeData.shouldRenderNestedContent ? (
-          <>
-            <CollapsibleContent animateHeight>
-              <TreeDepth value={depth + 1}>
-                <SidebarMenuSub
-                  className="mx-0 mr-0 gap-0 border-none px-0"
-                  style={{ "--tree-indent": `${(depth + 1) * 12}px` }}
-                >
-                  <SidebarTreeRows
-                    activeDragId={activeDragId}
-                    isDnDEnabled={isDnDEnabled}
-                    openFolders={openFolders}
-                    parentNodeId={folder.node_id}
-                    setFolderOpen={setFolderOpen}
-                    showEmptyParentDropZone={false}
-                    treeData={treeData}
-                  />
-                </SidebarMenuSub>
-              </TreeDepth>
-            </CollapsibleContent>
-            <div className="relative h-0">
-              <TreeInsertDropBands
-                activeDragId={activeDragId}
-                afterSiblingDropId={afterSiblingDropId}
-                anchorEdgeId={folder.edge_id}
-                afterBandClassName="top-0 h-1"
-                afterLineClassName="top-0"
-                isDnDEnabled={isDnDEnabled}
-                parentNodeId={parentNodeId}
-                showBefore={false}
-              />
-            </div>
-          </>
+          <CollapsibleContent animateHeight>
+            <TreeDepth value={depth + 1}>
+              <SidebarMenuSub
+                className="mx-0 mr-0 gap-0 border-none px-0"
+                style={{ "--tree-indent": `${(depth + 1) * INDENT_PX}px` }}
+              >
+                <SidebarTreeRows
+                  openFolders={openFolders}
+                  parentNodeId={folder.node_id}
+                  setFolderOpen={setFolderOpen}
+                  treeData={treeData}
+                />
+              </SidebarMenuSub>
+            </TreeDepth>
+          </CollapsibleContent>
         ) : null}
       </SidebarMenuSubItem>
     </Collapsible>
@@ -433,36 +225,18 @@ function DraggableFolderRow({
 }
 
 function SidebarTreeRows({
-  activeDragId,
-  isDnDEnabled,
   openFolders,
   parentNodeId,
   setFolderOpen,
-  showEmptyParentDropZone,
   treeData,
-}: Omit<SidebarTreeProps, "enabled"> & {
-  showEmptyParentDropZone: boolean;
-  treeData: SidebarTreeData;
-}) {
+}: SidebarTreeProps & { treeData: SidebarTreeData }) {
   return (
     <>
       {treeData.shouldShowInitialSkeleton ? (
         <AppSidebarPageItemSkeleton className={DEFAULT_TREE_ITEM_CLASSNAME} />
       ) : null}
 
-      {showEmptyParentDropZone &&
-      treeData.items.length === 0 &&
-      !treeData.shouldShowInitialSkeleton ? (
-        <SidebarTreeEmptyDropTarget
-          activeDragId={activeDragId}
-          dropId={getParentDropId(parentNodeId)}
-          isDnDEnabled={isDnDEnabled}
-        />
-      ) : null}
-
-      {treeData.items.map((item, index) => {
-        const isFirst = index === 0;
-        const nextEdgeId = treeData.items[index + 1]?.edge_id;
+      {treeData.items.map((item) => {
         if (item.pending && item.kind === "page")
           return (
             <AppSidebarPageItemSkeleton
@@ -473,25 +247,17 @@ function SidebarTreeRows({
         return item.kind === "folder" ? (
           <DraggableFolderRow
             key={`${item.kind}-${item.node_id}`}
-            activeDragId={activeDragId}
             folder={item.folder}
-            isDnDEnabled={isDnDEnabled}
             isPending={item.pending}
-            nextEdgeId={nextEdgeId}
             openFolders={openFolders}
             parentNodeId={parentNodeId}
             setFolderOpen={setFolderOpen}
-            showBeforeLine={isFirst}
           />
         ) : (
           <DraggablePageRow
             key={`${item.kind}-${item.node_id}`}
-            activeDragId={activeDragId}
-            isDnDEnabled={isDnDEnabled}
-            nextEdgeId={nextEdgeId}
             page={item.page}
             parentNodeId={parentNodeId}
-            showBeforeLine={isFirst}
           />
         );
       })}
@@ -508,42 +274,36 @@ function SidebarTreeRows({
           <div ref={treeData.loadMoreRef} className="h-px w-full" />
         </SidebarMenuSubItem>
       ) : null}
-      {treeData.items.length > 0 ? (
-        <TreeEndDropTarget
-          as="li"
-          className={DEFAULT_TREE_ITEM_CLASSNAME}
-          fill={parentNodeId === null}
-          parentNodeId={parentNodeId}
-          active={isDnDEnabled && activeDragId !== null}
-        />
-      ) : null}
     </>
   );
 }
 
 function SidebarTree({
-  activeDragId,
-  enabled = true,
-  isDnDEnabled,
-  openFolders,
-  parentNodeId,
-  setFolderOpen,
-}: SidebarTreeProps) {
-  const treeData = useTreeChildren({
-    enabled,
-    parentNodeId,
+  expansion,
+}: {
+  expansion: ReturnType<typeof useSidebarExpansion>;
+}) {
+  const treeData = useTreeChildren({ parentNodeId: null });
+  const { line, openFolders, ref } = useTreeRoot({
+    ...expansion,
+    fill: true,
+    indent: INDENT_PX,
+    parentNodeId: null,
   });
-
   return (
-    <SidebarTreeRows
-      activeDragId={activeDragId}
-      isDnDEnabled={isDnDEnabled}
-      openFolders={openFolders}
-      parentNodeId={parentNodeId}
-      setFolderOpen={setFolderOpen}
-      showEmptyParentDropZone
-      treeData={treeData}
-    />
+    <SidebarMenuSub
+      ref={ref}
+      data-shell-tree-root
+      className="relative mx-0 mr-0 flex-1 gap-0 overflow-x-clip overflow-y-scroll border-none px-0"
+    >
+      <SidebarTreeRows
+        openFolders={openFolders}
+        parentNodeId={null}
+        setFolderOpen={expansion.setFolderOpen}
+        treeData={treeData}
+      />
+      <TreeDropLine as="li" at={line} />
+    </SidebarMenuSub>
   );
 }
 
@@ -583,15 +343,7 @@ const WorkspacePages = ({
     .filter((a) => a.node_type === "folder")
     .map((a) => a.node_id);
   const expansion = useSidebarExpansion(owner, pathname, ancestorIds);
-  const {
-    openFolders,
-    setFolderOpen,
-    activeDragId,
-    activeDragLabel,
-    isDnDEnabled,
-    shouldSuppressClick,
-    dndContextProps,
-  } = useTreeController(expansion);
+  const { mutate: moveItem, isPending: isMoving } = useMoveTreeItem();
   const queryClient = useQueryClient();
   useEffect(() => {
     // Fetch only the active path's first pages. Four in flight avoids a depth waterfall
@@ -672,27 +424,16 @@ const WorkspacePages = ({
         id={pagesContentId}
         className="flex h-full min-h-0 flex-col"
       >
-        <DndContext {...dndContextProps}>
+        <TreeDragProvider
+          disabled={isMoving}
+          onDrop={({ item }, { destination }) =>
+            moveItem({ destination, node_id: item.nodeId })
+          }
+        >
           <TreeMoveProvider>
-            <SidebarTreeInteractionsContext.Provider
-              value={{ shouldSuppressClick }}
-            >
-              <SidebarMenuSub
-                data-shell-tree-root
-                className="mx-0 mr-0 flex-1 gap-0 overflow-x-clip overflow-y-scroll border-none px-0"
-              >
-                <SidebarTree
-                  activeDragId={activeDragId}
-                  isDnDEnabled={isDnDEnabled}
-                  openFolders={openFolders}
-                  parentNodeId={null}
-                  setFolderOpen={setFolderOpen}
-                />
-              </SidebarMenuSub>
-            </SidebarTreeInteractionsContext.Provider>
+            <SidebarTree expansion={expansion} />
           </TreeMoveProvider>
-          <TreeDragOverlay label={activeDragLabel} />
-        </DndContext>
+        </TreeDragProvider>
       </CollapsibleContent>
     </Collapsible>
   );

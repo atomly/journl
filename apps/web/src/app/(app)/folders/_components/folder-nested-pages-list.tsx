@@ -12,11 +12,9 @@ import {
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
 import { cn } from "@acme/ui/utils";
-import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
-  ChevronRight,
   FileText,
   FolderClosed,
   FolderOpen,
@@ -26,38 +24,27 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  createContext,
   type RefObject,
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
-import { TreeInsertDropBands } from "~/components/tree-insert-drop-bands";
+import {
+  TreeDragProvider,
+  TreeFolderIcon,
+  useTreeItem,
+  useTreeRoot,
+} from "~/components/tree-drag";
+import { TreeDropLine } from "~/components/tree-drag-marks";
+import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import { useTreeChildren } from "~/hooks/use-tree-children";
-import { useTreeController } from "~/hooks/use-tree-controller";
 import {
   TreeMoveProvider,
   useTreeItemMoves,
 } from "~/hooks/use-tree-item-moves";
-import {
-  TREE_INSIDE_DROP_ZONE_CLASSNAME,
-  TreeDragOverlay,
-  TreeEndDropTarget,
-} from "~/lib/tree-dnd";
-import {
-  getBeforeDropId,
-  getDragId,
-  getInsideDropId,
-  getParentDropId,
-  type TreeDragData,
-  type TreeFolder,
-  type TreeItem,
-  type TreeItemRef,
-  type TreePage,
-} from "~/lib/tree-model";
+import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import {
   updateNode,
   updatePageTitleInNestedPages,
@@ -69,23 +56,7 @@ import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar
 import { DeleteFolderDialog } from "../../@appSidebar/_components/delete-folder-button";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
 
-type FolderTreeInteractions = {
-  shouldSuppressClick: () => boolean;
-};
-
-const FolderTreeInteractionsContext =
-  createContext<FolderTreeInteractions | null>(null);
-
-function useFolderTreeInteractions(): FolderTreeInteractions {
-  const ctx = useContext(FolderTreeInteractionsContext);
-  if (!ctx) {
-    throw new Error(
-      "useFolderTreeInteractions must be used within FolderTreeInteractionsProvider",
-    );
-  }
-  return ctx;
-}
-
+const INDENT_PX = 20;
 const TREE_ROW_CLASSNAME =
   "group/tree-row flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors";
 const MAX_PAGE_TITLE_LENGTH = 500;
@@ -101,11 +72,7 @@ type FolderNestedPagesListProps = {
 };
 
 type TreeLevelProps = {
-  activeDragId: string | null;
-  emptyStateVariant?: "root" | "tree";
-  enabled?: boolean;
   itemIndentClassName: string;
-  isDnDEnabled: boolean;
   openFolders: Record<string, boolean>;
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
@@ -121,25 +88,12 @@ type FolderTreeData = {
 };
 
 function RootFolderEmptyState({
-  isDnDEnabled,
   parentNodeId,
 }: {
-  isDnDEnabled: boolean;
   parentNodeId: string | null;
 }) {
-  const dropId = getParentDropId(parentNodeId);
-  const { isOver, setNodeRef } = useDroppable({
-    id: dropId,
-  });
-
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "-m-2 rounded-[calc(var(--radius-3xl)-2px)] bg-muted/25 px-5 py-6 transition-colors sm:px-6",
-        isOver && isDnDEnabled && "bg-primary/6 outline outline-primary/25",
-      )}
-    >
+    <div className="-m-2 rounded-[calc(var(--radius-3xl)-2px)] bg-muted/25 px-5 py-6 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background">
@@ -164,23 +118,14 @@ function RootFolderEmptyState({
 }
 
 function DraggablePageRow({
-  activeDragId,
-  isDnDEnabled,
   itemIndentClassName,
-  nextEdgeId,
   page,
   parentNodeId,
-  showBeforeLine = true,
 }: {
-  activeDragId: string | null;
-  isDnDEnabled: boolean;
   itemIndentClassName: string;
-  nextEdgeId?: string;
   page: TreePage;
   parentNodeId: string | null;
-  showBeforeLine?: boolean;
 }) {
-  const { shouldSuppressClick } = useFolderTreeInteractions();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const pathname = useWorkspacePathname();
@@ -190,11 +135,6 @@ function DraggablePageRow({
   const [titleError, setTitleError] = useState(false);
   const shouldSkipBlurCommitRef = useRef(false);
   const titleVersionRef = useRef(page.updated_at);
-  const itemRef: TreeItemRef = {
-    kind: "page",
-    nodeId: page.node_id,
-  };
-  const draggableId = getDragId(itemRef);
   const moves = useTreeItemMoves({
     label: page.title || "New page",
     node_id: page.node_id,
@@ -208,15 +148,12 @@ function DraggablePageRow({
   const { mutate: updatePageTitle } = useMutation(
     trpc.pages.updateTitle.mutationOptions({}),
   );
-  const { attributes, listeners, setNodeRef } = useDraggable({
-    data: {
-      edgeId: page.edge_id,
-      item: itemRef,
-      label: page.title || "New page",
-      parentNodeId,
-    } satisfies TreeDragData,
-    disabled: !isDnDEnabled || isEditing,
-    id: draggableId,
+  const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
+    disabled: isEditing,
+    edgeId: page.edge_id,
+    item: { kind: "page", nodeId: page.node_id },
+    label: page.title || "New page",
+    parentNodeId,
   });
 
   useEffect(() => {
@@ -295,46 +232,15 @@ function DraggablePageRow({
       onOpenChange={setIsDeleteDialogOpen}
     >
       <div className={itemIndentClassName}>
-        <div ref={setNodeRef} className="relative py-1">
-          <TreeInsertDropBands
-            beforeBandClassName="top-0 h-1/2"
-            afterBandClassName="bottom-0 h-1/2"
-            activeDragId={activeDragId}
-            afterSiblingDropId={
-              nextEdgeId
-                ? getBeforeDropId({ anchorEdgeId: nextEdgeId, parentNodeId })
-                : undefined
-            }
-            anchorEdgeId={page.edge_id}
-            isDnDEnabled={isDnDEnabled}
-            parentNodeId={parentNodeId}
-            showBeforeLine={showBeforeLine}
-          />
+        <div {...itemProps} {...rowProps} className="relative py-1">
           <div
             className={cn(
               TREE_ROW_CLASSNAME,
               "relative z-10 select-none hover:bg-muted/60",
               isActive && "bg-primary/5 ring-1 ring-primary/20",
-              activeDragId === draggableId && "opacity-60",
+              isDragging && "opacity-40",
             )}
-            onClickCapture={(event) => {
-              if (isEditing) {
-                return;
-              }
-
-              if (!shouldSuppressClick()) {
-                return;
-              }
-
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-            {...(isDnDEnabled && !isEditing
-              ? {
-                  ...attributes,
-                  ...listeners,
-                }
-              : undefined)}
+            {...handleProps}
           >
             {isEditing ? (
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
@@ -467,29 +373,20 @@ function DraggablePageRow({
 }
 
 function DraggableFolderRow({
-  activeDragId,
   folder,
-  isDnDEnabled,
   isPending = false,
   itemIndentClassName,
-  nextEdgeId,
   openFolders,
   parentNodeId,
   setFolderOpen,
-  showBeforeLine = true,
 }: {
-  activeDragId: string | null;
   folder: TreeFolder;
-  isDnDEnabled: boolean;
   isPending?: boolean;
   itemIndentClassName: string;
-  nextEdgeId?: string;
   openFolders: Record<string, boolean>;
   parentNodeId: string | null;
   setFolderOpen: (folderNodeId: string, open: boolean) => void;
-  showBeforeLine?: boolean;
 }) {
-  const { shouldSuppressClick } = useFolderTreeInteractions();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const pathname = useWorkspacePathname();
@@ -498,11 +395,6 @@ function DraggableFolderRow({
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [draftName, setDraftName] = useState(folder.name);
   const shouldSkipBlurCommitRef = useRef(false);
-  const itemRef: TreeItemRef = {
-    kind: "folder",
-    nodeId: folder.node_id,
-  };
-  const draggableId = getDragId(itemRef);
   const moves = useTreeItemMoves({
     label: folder.name || "New folder",
     node_id: folder.node_id,
@@ -511,30 +403,18 @@ function DraggableFolderRow({
   const folderHref = `/folders/${folder.id}`;
   const isActive = pathname === folderHref;
   const isOpen = openFolders[folder.node_id] ?? false;
-  const { attributes, listeners, setNodeRef } = useDraggable({
-    data: {
-      edgeId: folder.edge_id,
-      item: itemRef,
-      label: folder.name,
-      parentNodeId,
-    } satisfies TreeDragData,
-    disabled: !isDnDEnabled || isEditing || isPending,
-    id: draggableId,
+  const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
+    disabled: isEditing || isPending,
+    edgeId: folder.edge_id,
+    item: { kind: "folder", nodeId: folder.node_id },
+    label: folder.name || "New folder",
+    open: isOpen,
+    parentNodeId,
   });
-  const insideDropId = getInsideDropId(folder.node_id);
-  const { isOver: isOverInside, setNodeRef: setInsideDropNodeRef } =
-    useDroppable({
-      id: insideDropId,
-    });
   const treeData = useTreeChildren({
     enabled: isOpen,
     parentNodeId: folder.node_id,
   });
-  const isDragActive = isDnDEnabled && !!activeDragId;
-  const afterSiblingDropId = nextEdgeId
-    ? getBeforeDropId({ anchorEdgeId: nextEdgeId, parentNodeId })
-    : undefined;
-
   useEffect(() => {
     setDraftName(folder.name);
   }, [folder.name]);
@@ -605,14 +485,6 @@ function DraggableFolderRow({
     ],
   );
 
-  const handleFolderToggle = useCallback(() => {
-    if (isEditing || shouldSuppressClick()) {
-      return;
-    }
-
-    setFolderOpen(folder.node_id, !isOpen);
-  }, [folder.node_id, isEditing, isOpen, setFolderOpen, shouldSuppressClick]);
-
   return (
     <DeleteFolderDialog
       folder={folder}
@@ -626,54 +498,18 @@ function DraggableFolderRow({
         }}
         className="group/folder-collapsible"
       >
-        <div className={itemIndentClassName}>
+        <div {...itemProps} className={itemIndentClassName}>
           <div
-            ref={setNodeRef}
+            {...(isPending ? undefined : rowProps)}
             className="relative py-1"
-            onClickCapture={(event) => {
-              if (isEditing) {
-                return;
-              }
-
-              if (!shouldSuppressClick()) {
-                return;
-              }
-
-              event.preventDefault();
-              event.stopPropagation();
-            }}
           >
-            <TreeInsertDropBands
-              activeDragId={activeDragId}
-              afterSiblingDropId={afterSiblingDropId}
-              anchorEdgeId={folder.edge_id}
-              isDnDEnabled={isDnDEnabled}
-              parentNodeId={parentNodeId}
-              showAfter={!treeData.shouldRenderNestedContent}
-              showBeforeLine={showBeforeLine}
-            />
             <div
-              ref={setInsideDropNodeRef}
-              className={cn(
-                TREE_INSIDE_DROP_ZONE_CLASSNAME,
-                isDragActive ? "pointer-events-auto" : "pointer-events-none",
-              )}
-            />
-            <div
-              {...(isDnDEnabled && !isEditing
-                ? {
-                    ...attributes,
-                    ...listeners,
-                  }
-                : undefined)}
+              {...handleProps}
               className={cn(
                 TREE_ROW_CLASSNAME,
                 "group/folder-navigation relative z-10",
                 isActive && "bg-primary/5 ring-1 ring-primary/20",
-                activeDragId === draggableId && "opacity-60",
-                isOverInside &&
-                  isDragActive &&
-                  "bg-primary/20 ring-1 ring-primary/30",
+                isDragging && "opacity-40",
               )}
             >
               {isEditing ? (
@@ -730,17 +566,14 @@ function DraggableFolderRow({
                   type="button"
                   aria-expanded={isOpen}
                   aria-label={`${isOpen ? "Collapse" : "Expand"} ${folder.name || "New folder"}`}
-                  onClick={handleFolderToggle}
+                  onClick={() => setFolderOpen(folder.node_id, !isOpen)}
                   className="flex w-full min-w-0 items-center gap-1.5 text-left"
                 >
-                  <span className="relative flex size-3 shrink-0 items-center justify-center text-link">
-                    {isOpen ? (
-                      <FolderOpen className="size-3 shrink-0 transition-opacity duration-150 group-focus-within/folder-navigation:opacity-0 group-hover/folder-navigation:opacity-0" />
-                    ) : (
-                      <FolderClosed className="size-3 shrink-0 transition-opacity duration-150 group-focus-within/folder-navigation:opacity-0 group-hover/folder-navigation:opacity-0" />
-                    )}
-                    <ChevronRight className="absolute inset-0 size-3 shrink-0 opacity-0 transition-all duration-150 group-focus-within/folder-navigation:opacity-100 group-hover/folder-navigation:opacity-100 group-data-[open]/folder-collapsible:rotate-90" />
-                  </span>
+                  <TreeFolderIcon
+                    className="text-link"
+                    nodeId={folder.node_id}
+                    open={isOpen}
+                  />
                   <span className="line-clamp-1 min-w-0 flex-1 truncate text-left font-medium">
                     {folder.name || "New folder"}
                   </span>
@@ -841,34 +674,18 @@ function DraggableFolderRow({
           </div>
 
           {treeData.shouldRenderNestedContent ? (
-            <>
-              <CollapsibleContent
-                animateHeight
-                className={cn(treeData.items.length > 0 && "pt-1")}
-              >
-                <FolderTreeRows
-                  activeDragId={activeDragId}
-                  itemIndentClassName="ml-3 pl-2"
-                  isDnDEnabled={isDnDEnabled}
-                  openFolders={openFolders}
-                  parentNodeId={folder.node_id}
-                  setFolderOpen={setFolderOpen}
-                  treeData={treeData}
-                />
-              </CollapsibleContent>
-              <div className="relative h-1">
-                <TreeInsertDropBands
-                  activeDragId={activeDragId}
-                  afterSiblingDropId={afterSiblingDropId}
-                  anchorEdgeId={folder.edge_id}
-                  afterBandClassName="top-0 h-1"
-                  afterLineClassName="top-0"
-                  isDnDEnabled={isDnDEnabled}
-                  parentNodeId={parentNodeId}
-                  showBefore={false}
-                />
-              </div>
-            </>
+            <CollapsibleContent
+              animateHeight
+              className={cn(treeData.items.length > 0 && "py-1")}
+            >
+              <FolderTreeRows
+                itemIndentClassName="ml-3 pl-2"
+                openFolders={openFolders}
+                parentNodeId={folder.node_id}
+                setFolderOpen={setFolderOpen}
+                treeData={treeData}
+              />
+            </CollapsibleContent>
           ) : null}
         </div>
       </Collapsible>
@@ -877,14 +694,12 @@ function DraggableFolderRow({
 }
 
 function FolderTreeRows({
-  activeDragId,
   itemIndentClassName,
-  isDnDEnabled,
   openFolders,
   parentNodeId,
   setFolderOpen,
   treeData,
-}: Omit<TreeLevelProps, "emptyStateVariant" | "enabled"> & {
+}: TreeLevelProps & {
   treeData: FolderTreeData;
 }) {
   return (
@@ -897,9 +712,7 @@ function FolderTreeRows({
         </div>
       ) : null}
 
-      {treeData.items.map((item, index) => {
-        const isFirst = index === 0;
-        const nextEdgeId = treeData.items[index + 1]?.edge_id;
+      {treeData.items.map((item) => {
         if (item.pending && item.kind === "page")
           return (
             <div key={item.node_id} className={itemIndentClassName}>
@@ -909,27 +722,19 @@ function FolderTreeRows({
         return item.kind === "folder" ? (
           <DraggableFolderRow
             key={`${item.kind}-${item.node_id}`}
-            activeDragId={activeDragId}
             folder={item.folder}
-            isDnDEnabled={isDnDEnabled}
             isPending={item.pending}
             itemIndentClassName={itemIndentClassName}
-            nextEdgeId={nextEdgeId}
             openFolders={openFolders}
             parentNodeId={parentNodeId}
             setFolderOpen={setFolderOpen}
-            showBeforeLine={isFirst}
           />
         ) : (
           <DraggablePageRow
             key={`${item.kind}-${item.node_id}`}
-            activeDragId={activeDragId}
-            isDnDEnabled={isDnDEnabled}
             itemIndentClassName={itemIndentClassName}
-            nextEdgeId={nextEdgeId}
             page={item.page}
             parentNodeId={parentNodeId}
-            showBeforeLine={isFirst}
           />
         );
       })}
@@ -949,73 +754,49 @@ function FolderTreeRows({
           </div>
         </div>
       ) : null}
-      {treeData.items.length > 0 ? (
-        <TreeEndDropTarget
-          className={itemIndentClassName}
-          parentNodeId={parentNodeId}
-          active={isDnDEnabled && activeDragId !== null}
-        />
-      ) : null}
     </>
   );
 }
 
-function FolderTreeLevel({
-  activeDragId,
-  emptyStateVariant = "tree",
-  enabled = true,
-  itemIndentClassName,
-  isDnDEnabled,
-  openFolders,
-  parentNodeId,
-  setFolderOpen,
-}: TreeLevelProps) {
-  const treeData = useTreeChildren({
-    enabled,
+function FolderTree({ parentNodeId }: { parentNodeId: string | null }) {
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const setFolderOpen = useCallback(
+    (id: string, open: boolean) =>
+      setChosen((previous) => ({ ...previous, [id]: open })),
+    [],
+  );
+  const treeData = useTreeChildren({ parentNodeId });
+  const { line, openFolders, ref } = useTreeRoot({
+    indent: INDENT_PX,
+    openFolders: chosen,
     parentNodeId,
+    setFolderOpen,
   });
-
-  if (
-    emptyStateVariant === "root" &&
-    treeData.items.length === 0 &&
-    !treeData.shouldShowInitialSkeleton
-  ) {
-    return (
-      <RootFolderEmptyState
-        isDnDEnabled={isDnDEnabled}
-        parentNodeId={parentNodeId}
-      />
-    );
-  }
-
   return (
-    <FolderTreeRows
-      activeDragId={activeDragId}
-      itemIndentClassName={itemIndentClassName}
-      isDnDEnabled={isDnDEnabled}
-      openFolders={openFolders}
-      parentNodeId={parentNodeId}
-      setFolderOpen={setFolderOpen}
-      treeData={treeData}
-    />
+    <div
+      ref={ref}
+      className="relative overflow-x-clip rounded-3xl border bg-background/80 p-2 shadow-xs"
+    >
+      {treeData.items.length === 0 && !treeData.shouldShowInitialSkeleton ? (
+        <RootFolderEmptyState parentNodeId={parentNodeId} />
+      ) : (
+        <FolderTreeRows
+          itemIndentClassName=""
+          openFolders={openFolders}
+          parentNodeId={parentNodeId}
+          setFolderOpen={setFolderOpen}
+          treeData={treeData}
+        />
+      )}
+      <TreeDropLine at={line} />
+    </div>
   );
 }
 
 export function FolderNestedPagesList({
   rootParentNodeId = null,
 }: FolderNestedPagesListProps) {
-  const _trpc = useTRPC();
-  const _queryClient = useQueryClient();
-
-  const {
-    openFolders,
-    setFolderOpen,
-    activeDragId,
-    activeDragLabel,
-    isDnDEnabled,
-    shouldSuppressClick,
-    dndContextProps,
-  } = useTreeController();
+  const { mutate: moveItem, isPending: isMoving } = useMoveTreeItem();
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -1032,26 +813,16 @@ export function FolderNestedPagesList({
         />
       </div>
 
-      <DndContext {...dndContextProps}>
+      <TreeDragProvider
+        disabled={isMoving}
+        onDrop={({ item }, { destination }) =>
+          moveItem({ destination, node_id: item.nodeId })
+        }
+      >
         <TreeMoveProvider>
-          <FolderTreeInteractionsContext.Provider
-            value={{ shouldSuppressClick }}
-          >
-            <div className="overflow-x-clip rounded-3xl border bg-background/80 p-2 shadow-xs">
-              <FolderTreeLevel
-                activeDragId={activeDragId}
-                emptyStateVariant="root"
-                itemIndentClassName=""
-                isDnDEnabled={isDnDEnabled}
-                openFolders={openFolders}
-                parentNodeId={rootParentNodeId}
-                setFolderOpen={setFolderOpen}
-              />
-            </div>
-          </FolderTreeInteractionsContext.Provider>
+          <FolderTree parentNodeId={rootParentNodeId} />
         </TreeMoveProvider>
-        <TreeDragOverlay label={activeDragLabel} />
-      </DndContext>
+      </TreeDragProvider>
     </section>
   );
 }

@@ -12,13 +12,9 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { cn } from "@acme/ui/utils";
 import { FileText, MoreHorizontal, Trash2 } from "lucide-react";
-import type {
-  CSSProperties,
-  HTMLAttributes,
-  MouseEventHandler,
-  ReactNode,
-} from "react";
+import type { ComponentProps, HTMLAttributes } from "react";
 import { useRef, useState } from "react";
+import type { useTreeItem } from "~/components/tree-drag";
 import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
@@ -42,22 +38,18 @@ type AppSidebarPageItemProps = {
   page: Page;
   className?: string;
   dragActivatorProps?: HTMLAttributes<HTMLDivElement>;
-  dropOverlay?: ReactNode;
   isDragging?: boolean;
-  itemRef?: (node: HTMLLIElement | null) => void;
-  itemStyle?: CSSProperties;
-  onItemClickCapture?: MouseEventHandler<HTMLLIElement>;
+  itemProps?: ComponentProps<"li">;
+  rowProps?: ReturnType<typeof useTreeItem>["rowProps"];
 };
 
 export function AppSidebarPageItem({
   page,
   className,
   dragActivatorProps,
-  dropOverlay,
   isDragging = false,
-  itemRef,
-  itemStyle,
-  onItemClickCapture,
+  itemProps,
+  rowProps,
 }: AppSidebarPageItemProps) {
   const pathname = useWorkspacePathname();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -123,18 +115,15 @@ export function AppSidebarPageItem({
 
   return (
     <SidebarMenuSubItem
-      ref={itemRef}
-      style={itemStyle}
-      onClickCapture={onItemClickCapture}
+      {...itemProps}
       className={cn(
         "group/page-row",
-        isDragging && "opacity-60",
+        isDragging && "opacity-40",
         isActive && "border-sidebar-primary",
         className,
       )}
     >
-      <div className="relative pointer-coarse:py-0.5">
-        {dropOverlay}
+      <div {...rowProps} className="relative pointer-coarse:py-0.5">
         <div className="relative z-10">
           <DeletePageDialog
             page={page}

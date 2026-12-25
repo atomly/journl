@@ -151,29 +151,13 @@ beforeEach(() => {
     function (this: HTMLElement) {
       const row = this.closest("li");
       const label = row?.textContent ?? "";
-      let top = label.includes("Source page")
+      const top = label.includes("Source page")
         ? 0
         : label.includes("Target folder")
           ? 36
           : 72;
-      let height = 36;
-      if (
-        this.getAttribute("data-slot") === "tree-end-drop-target" ||
-        row?.querySelector("[data-slot=tree-end-drop-target]")
-      ) {
-        top = 108;
-        height = 28;
-      } else if (this.classList.contains("h-1/2")) {
-        height = 18;
-        if (this.classList.contains("bottom-0")) top += 18;
-      } else if (this.classList.contains("h-2")) {
-        height = 8;
-        if (this.classList.contains("bottom-0")) top += 28;
-      } else if (this.classList.contains("inset-y-2")) {
-        top += 8;
-        height = 20;
-      }
-      return new DOMRect(0, row ? top : 0, 200, row ? height : 108);
+      if (this === document.documentElement) return new DOMRect(0, 0, 200, 140);
+      return new DOMRect(0, row ? top : 0, 200, row ? 36 : 108);
     },
   );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
@@ -375,29 +359,63 @@ test("a quick full swipe still opens deletion confirmation without moving a page
 
 test("dropping in the space below the list requests true-tail placement", async () => {
   await render();
-  expect(
-    container
-      .querySelector("[data-slot=tree-end-drop-zone]")
-      ?.getAttribute("data-active"),
-  ).toBe("false");
+  const line = () => container.querySelector('[data-slot="tree-drop-line"]');
+  const rows = container.querySelectorAll("li").length;
   await mouse(pageLink("page"), "mousedown", 18);
   await mouse(document, "mousemove", 24);
-  expect(
-    container
-      .querySelector("[data-slot=tree-end-drop-zone]")
-      ?.getAttribute("data-active"),
-  ).toBe("true");
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  // Letting go here would leave the page where it is.
+  expect(line()).toBeNull();
+  expect(container.querySelectorAll("li")).toHaveLength(rows);
   await mouse(document, "mousemove", 120);
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  expect(line()?.getAttribute("style")).toContain("top: 108px");
   await mouse(document, "mouseup", 120);
   expect(fixture.move).toHaveBeenCalledExactlyOnceWith({
     destination: { parent_node_id: null, position: "after" },
     node_id: "page-node",
   });
+  expect(line()).toBeNull();
+});
+
+test("a folder that opened during a drag closes again, wherever the page goes", async () => {
+  await render();
+  const folder = (state: string) =>
+    container.querySelector(`button[aria-label='${state} Target folder']`);
+  for (const y of [54, 96]) {
+    fixture.move.mockReset();
+    await mouse(pageLink("page"), "mousedown", 18);
+    await mouse(document, "mousemove", 24);
+    await mouse(document, "mousemove", 54);
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    await act(async () => vi.advanceTimersByTimeAsync(700));
+    expect(folder("Collapse")).not.toBeNull();
+    await mouse(document, "mousemove", y);
+    await mouse(document, "mouseup", y);
+    expect(fixture.move).toHaveBeenCalledOnce();
+    expect(folder("Expand")).not.toBeNull();
+  }
+});
+
+test("Escape cancels a drag and closes what it opened", async () => {
+  await render();
+  await mouse(pageLink("page"), "mousedown", 18);
+  await mouse(document, "mousemove", 24);
+  await mouse(document, "mousemove", 54);
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  await act(async () => vi.advanceTimersByTimeAsync(700));
   expect(
-    container
-      .querySelector("[data-slot=tree-end-drop-zone]")
-      ?.getAttribute("data-active"),
-  ).toBe("false");
+    container.querySelector("button[aria-label='Collapse Target folder']"),
+  ).not.toBeNull();
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+  });
+  expect(
+    container.querySelector("button[aria-label='Expand Target folder']"),
+  ).not.toBeNull();
+  await mouse(document, "mouseup", 54);
+  expect(fixture.move).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-slot="tree-drag-label"]')).toBeNull();
 });
 
 test("holding before dragging disables swipe deletion and moves the page", async () => {

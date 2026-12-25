@@ -22,9 +22,11 @@ export type BlockChoice = {
   type: string;
   props?: Record<string, unknown>;
 };
+const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
+
 export const blockChoices: BlockChoice[] = [
   { aliases: "paragraph plain", title: "Text", type: "paragraph" },
-  ...[1, 2, 3, 4, 5, 6].map((level) => ({
+  ...HEADING_LEVELS.map((level) => ({
     aliases: `h${level} title`,
     props: { isToggleable: false, level },
     title: `Heading ${level}`,
@@ -39,12 +41,12 @@ export const blockChoices: BlockChoice[] = [
     type: "checkListItem",
   },
   { aliases: "collapse", title: "Toggle list", type: "toggleListItem" },
-  {
-    aliases: "collapse title",
-    props: { isToggleable: true, level: 2 },
-    title: "Toggle heading",
-    type: "heading",
-  },
+  ...HEADING_LEVELS.map((level) => ({
+    aliases: `h${level} collapse title`,
+    props: { isToggleable: true, level },
+    title: `Toggle heading ${level}`,
+    type: "heading" as const,
+  })),
   { aliases: "blockquote", title: "Quote", type: "quote" },
   {
     aliases: "source codeblock",

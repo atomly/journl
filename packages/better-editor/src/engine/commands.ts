@@ -16,7 +16,7 @@ import { duplicateBlock, editTree } from "../spec/tree";
 import { blockId } from "./block-id";
 import { defaultBody, definitionOf } from "./compile";
 import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
-import { closeEditorHistory, TOGGLE_BLOCK_META } from "./metadata";
+import { closeEditorHistory } from "./metadata";
 import { gapCursorAtEnd, restoreBlockSelection } from "./selection";
 
 declare module "@tiptap/core" {
@@ -544,13 +544,6 @@ export function editingExtension(
                 },
               }),
             );
-            return true;
-          }
-          if (
-            body.type.name === "toggleListItem" ||
-            (body.type.name === "heading" && body.attrs.props?.isToggleable)
-          ) {
-            view.dispatch(state.tr.setMeta(TOGGLE_BLOCK_META, target.id));
             return true;
           }
           return false;

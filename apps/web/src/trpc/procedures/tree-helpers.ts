@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, ne } from "@acme/db";
 import { Page, TreeEdge, TreeNode, Workspace } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
+import { z } from "zod/v4";
 import { workspaceOwner } from "../../workspaces/server";
 import type { TRPCContext } from "../trpc";
 
@@ -38,11 +39,12 @@ export async function detachDocumentPageEdges(
   }
 }
 
-export type TreeDestination = {
-  anchor_edge_id?: string;
-  parent_node_id: string | null;
-  position?: "after" | "before";
-};
+export const zTreeDestination = z.object({
+  anchor_edge_id: z.uuid().optional(),
+  parent_node_id: z.uuid().nullable(),
+  position: z.enum(["before", "after"]).optional(),
+});
+export type TreeDestination = z.infer<typeof zTreeDestination>;
 
 type OrderedEdge = Pick<
   typeof TreeEdge.$inferSelect,

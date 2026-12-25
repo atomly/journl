@@ -48,7 +48,10 @@ export function seedEmptyContainer({
   );
 }
 
-function setTreeItemParentNodeId(item: TreeItem, parentNodeId: string | null) {
+export function setTreeItemParentNodeId(
+  item: TreeItem,
+  parentNodeId: string | null,
+) {
   if (item.kind === "folder") {
     return {
       ...item,

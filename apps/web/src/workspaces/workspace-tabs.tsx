@@ -22,7 +22,16 @@ import {
 } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { dropSpot } from "~/components/tree-drag";
+import { pointOf } from "~/lib/pointer";
 import { linkPrefetch } from "./paths";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
@@ -34,6 +43,8 @@ export type WorkspaceTab = {
   href: string;
 };
 
+/** A page held over an icon this long shows its workspace. */
+export const SHOW_WORKSPACE_AFTER_MS = 550;
 /** More icons than this in view would crowd the narrow sidebar. */
 const GROUP = 4;
 const EDGE_PX = 14;
@@ -51,6 +62,7 @@ function Tab({
   item,
   index,
   active,
+  opening,
   onIntent,
   onSelect,
   onStep,
@@ -58,6 +70,7 @@ function Tab({
   item: WorkspaceTab;
   index: number;
   active: boolean;
+  opening: boolean;
   onIntent: () => void;
   onSelect: () => void;
   onStep: (delta: 1 | -1) => void;
@@ -78,6 +91,7 @@ function Tab({
             href={item.href}
             prefetch={linkPrefetch(item.href)}
             draggable={false}
+            {...dropSpot(item.id)}
             aria-label={item.name}
             aria-current={active ? "true" : undefined}
             aria-keyshortcuts={shortcut?.aria}
@@ -110,6 +124,16 @@ function Tab({
           >
             <span className="journl-workspace-tile">
               <WorkspaceIcon icon={item.icon} />
+              {opening && (
+                <svg aria-hidden className="journl-workspace-ring">
+                  <rect
+                    pathLength="100"
+                    style={{
+                      animationDuration: `${SHOW_WORKSPACE_AFTER_MS}ms`,
+                    }}
+                  />
+                </svg>
+              )}
             </span>
           </Link>
         }
@@ -188,9 +212,15 @@ export function WorkspaceTabs({
   onSelect,
   onReorder,
   onCreate,
+  receiving = false,
+  openingId,
 }: {
   items: WorkspaceTab[];
   currentId: string | undefined;
+  /** A page is being dragged, which can be held over a workspace. */
+  receiving?: boolean;
+  /** The workspace it is held over, until that one shows. */
+  openingId?: string;
   /** The pointer or focus is on a workspace, so a switch may follow. */
   onIntent?: (id: string) => void;
   onSelect: (id: string) => void;
@@ -273,7 +303,10 @@ export function WorkspaceTabs({
   const followEdge = () => {
     const element = strip.current;
     const x = pointerX.current;
-    if (!element || x === undefined) return;
+    if (!element || x === undefined) {
+      leaveEdge();
+      return;
+    }
     const box = element.getBoundingClientRect();
     const side = x < box.left + EDGE_PX ? -1 : x > box.right - EDGE_PX ? 1 : 0;
     if (side === (edge.current?.side ?? 0)) return;
@@ -287,6 +320,33 @@ export function WorkspaceTabs({
     };
     edge.current = { side, timer: setTimeout(flip, EDGE_DELAY_MS) };
   };
+
+  const follow = useEffectEvent(followEdge);
+  useEffect(() => {
+    if (!receiving || groups < 2) return;
+    const onMove = (event: Event) => {
+      const at = pointOf(event);
+      const box = strip.current?.getBoundingClientRect();
+      const over =
+        at &&
+        box &&
+        at.y > box.top &&
+        at.y < box.bottom &&
+        at.x > box.left - EDGE_PX &&
+        at.x < box.right + EDGE_PX;
+      pointerX.current = over ? at.x : undefined;
+      follow();
+    };
+    const options = { capture: true, passive: true };
+    window.addEventListener("mousemove", onMove, options);
+    window.addEventListener("touchmove", onMove, options);
+    return () => {
+      window.removeEventListener("mousemove", onMove, options);
+      window.removeEventListener("touchmove", onMove, options);
+      pointerX.current = undefined;
+      follow();
+    };
+  }, [receiving, groups]);
 
   const collisionDetection: CollisionDetection = (args) => {
     pointerX.current = args.pointerCoordinates?.x;
@@ -343,7 +403,7 @@ export function WorkspaceTabs({
             <div
               ref={strip}
               className="journl-workspace-strip"
-              data-dragging={dragged ? "" : undefined}
+              data-dragging={dragged || receiving ? "" : undefined}
               onScroll={measureGroup}
               style={{ "--visible": visible }}
             >
@@ -362,6 +422,7 @@ export function WorkspaceTabs({
                     item={item}
                     index={index}
                     active={item.id === currentId}
+                    opening={item.id === openingId}
                     onIntent={() => onIntent?.(item.id)}
                     onSelect={() => {
                       if (

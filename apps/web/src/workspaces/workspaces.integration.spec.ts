@@ -167,6 +167,80 @@ test("move a folder tree, preserving document IDs, child order and links while d
   ).toBe("unavailable");
 });
 
+test("move to an exact place in another workspace, and back again", async () => {
+  const work = await createWork();
+  const other = caller(work.id);
+  const page = (from: typeof personal, title: string, parent?: string) =>
+    from.tree.createPage({
+      destination: { parent_node_id: parent ?? null, position: "after" },
+      title,
+    });
+  const names = async (from: typeof personal, parent: string | null = null) =>
+    (
+      await from.tree.getChildrenPaginated({ limit: 9, parent_node_id: parent })
+    ).items.map((item) =>
+      item.kind === "page" ? item.page.title : item.folder.name,
+    );
+  const first = await page(personal, "First");
+  const folder = await personal.tree.createFolder({
+    destination: { parent_node_id: null, position: "after" },
+    name: "Project",
+  });
+  const brief = await page(personal, "Brief", folder.node_id);
+  await page(personal, "Last");
+  const plans = await other.tree.createFolder({ destination, name: "Plans" });
+  const spring = await page(other, "Spring", plans.node_id);
+  await page(other, "Summer", plans.node_id);
+
+  await personal.workspace.move({
+    destination: {
+      anchor_edge_id: spring.edge_id,
+      parent_node_id: plans.node_id,
+      position: "after",
+    },
+    nodeId: folder.node_id,
+    workspaceId: work.id,
+  });
+  expect(await names(personal)).toEqual(["First", "Last"]);
+  expect(await names(other, plans.node_id)).toEqual([
+    "Spring",
+    "Project",
+    "Summer",
+  ]);
+  expect(await names(other, folder.node_id)).toEqual(["Brief"]);
+
+  await other.workspace.move({
+    destination: {
+      anchor_edge_id: first.edge_id,
+      parent_node_id: null,
+      position: "after",
+    },
+    nodeId: folder.node_id,
+    workspaceId: "sam",
+  });
+  expect(await names(personal)).toEqual(["First", "Project", "Last"]);
+  expect(await names(other, plans.node_id)).toEqual(["Spring", "Summer"]);
+
+  // Not into itself, and not into a folder of a third place.
+  for (const parent_node_id of [folder.node_id, crypto.randomUUID()])
+    await expect(
+      personal.workspace.move({
+        destination: { parent_node_id },
+        nodeId: folder.node_id,
+        workspaceId: work.id,
+      }),
+    ).rejects.toThrow();
+  await expect(
+    personal.workspace.move({
+      destination: { anchor_edge_id: brief.edge_id, parent_node_id: null },
+      nodeId: folder.node_id,
+      workspaceId: work.id,
+    }),
+  ).rejects.toThrow();
+  expect(await names(personal)).toEqual(["First", "Project", "Last"]);
+  expect(await names(personal, folder.node_id)).toEqual(["Brief"]);
+});
+
 test("concurrent deletes leave one accessible workspace", async () => {
   const work = await createWork();
   const results = await Promise.allSettled([

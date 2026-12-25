@@ -83,3 +83,16 @@ export const KeyboardReorder = meta.story({
     await expect(args.onSelect).not.toHaveBeenCalled();
   },
 });
+
+/** A page is held over Work. The ring fills, and then the sidebar shows Work. */
+export const PageHeldOverAWorkspace = meta.story({
+  args: { openingId: "Work", receiving: true },
+  play: async ({ canvas }) => {
+    const ring = (name: string) =>
+      canvas
+        .getByRole("link", { name })
+        .querySelector("svg > rect[pathLength]");
+    await expect(ring("Work")).toBeVisible();
+    await expect(ring("Personal")).toBeNull();
+  },
+});

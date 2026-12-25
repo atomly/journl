@@ -74,6 +74,12 @@ export function locateDrop(tree: Tree, { x, y }: Point, item: TreeDragData) {
   );
 }
 
+/** The first place in a tree, wherever the pointer is. */
+export function locateTop(tree: Tree, item: TreeDragData) {
+  const { left, top } = tree.element.getBoundingClientRect();
+  return locateDrop(tree, { x: left, y: top - 1 }, item);
+}
+
 /** Scrolls a tree that is longer than its space, to reach the rest of it. */
 export function scrollNearEdge(tree: Tree, { x, y }: Point) {
   const box = tree.element.getBoundingClientRect();

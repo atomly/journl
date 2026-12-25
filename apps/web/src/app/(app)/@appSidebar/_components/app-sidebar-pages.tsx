@@ -11,7 +11,6 @@ import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import {
-  TreeDragProvider,
   TreeFolderIcon,
   useTreeItem,
   useTreeRoot,
@@ -24,7 +23,6 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "~/components/ui/sidebar";
-import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import { useSidebarExpansion } from "~/hooks/use-sidebar-expansion";
 import { useTreeChildren } from "~/hooks/use-tree-children";
 import { TreeMoveProvider } from "~/hooks/use-tree-item-moves";
@@ -343,7 +341,6 @@ const WorkspacePages = ({
     .filter((a) => a.node_type === "folder")
     .map((a) => a.node_id);
   const expansion = useSidebarExpansion(owner, pathname, ancestorIds);
-  const { mutate: moveItem, isPending: isMoving } = useMoveTreeItem();
   const queryClient = useQueryClient();
   useEffect(() => {
     // Fetch only the active path's first pages. Four in flight avoids a depth waterfall
@@ -424,16 +421,9 @@ const WorkspacePages = ({
         id={pagesContentId}
         className="flex h-full min-h-0 flex-col"
       >
-        <TreeDragProvider
-          disabled={isMoving}
-          onDrop={({ item }, { destination }) =>
-            moveItem({ destination, node_id: item.nodeId })
-          }
-        >
-          <TreeMoveProvider>
-            <SidebarTree expansion={expansion} />
-          </TreeMoveProvider>
-        </TreeDragProvider>
+        <TreeMoveProvider>
+          <SidebarTree expansion={expansion} />
+        </TreeMoveProvider>
       </CollapsibleContent>
     </Collapsible>
   );

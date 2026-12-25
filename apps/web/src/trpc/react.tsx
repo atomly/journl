@@ -6,7 +6,6 @@ import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
 import {
   createTRPCContext,
   createTRPCOptionsProxy,
-  type TRPCOptionsProxy,
 } from "@trpc/tanstack-react-query";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import SuperJSON from "superjson";
@@ -51,15 +50,51 @@ export function useAccountTRPC() {
   );
 }
 
-const WorkspaceTRPC = createContext<
-  ((workspaceId: string) => TRPCOptionsProxy<ApiRouter, WorkspaceKeys>) | null
+const WorkspaceClient = createContext<
+  ((workspaceId: string) => ReturnType<typeof createClient>) | null
 >(null);
+
+/** Calls the API in any workspace. */
+export function useWorkspaceClient() {
+  const clientFor = useContext(WorkspaceClient);
+  if (!clientFor)
+    throw new Error("Another workspace needs a TRPCReactProvider");
+  return clientFor;
+}
 
 /** Like `useTRPC`, for a workspace other than the one on screen. */
 export function useWorkspaceTRPC() {
-  const trpcFor = useContext(WorkspaceTRPC);
-  if (!trpcFor) throw new Error("useWorkspaceTRPC needs a TRPCReactProvider");
-  return trpcFor;
+  const clientFor = useWorkspaceClient();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (workspaceId: string) =>
+      createTRPCOptionsProxy<ApiRouter, WorkspaceKeys>({
+        client: clientFor(workspaceId),
+        keyPrefix: workspaceId,
+        queryClient,
+      }),
+    [clientFor, queryClient],
+  );
+}
+
+/** Makes `useTRPC` inside of it work in another workspace. */
+export function WorkspaceTRPCProvider({
+  children,
+  workspaceId,
+}: {
+  children: React.ReactNode;
+  workspaceId: string;
+}) {
+  const clientFor = useWorkspaceClient();
+  return (
+    <TRPCProvider
+      keyPrefix={workspaceId}
+      trpcClient={clientFor(workspaceId)}
+      queryClient={useQueryClient()}
+    >
+      {children}
+    </TRPCProvider>
+  );
 }
 
 /** Every request names one workspace, so each workspace has its own batches. */
@@ -90,6 +125,20 @@ function createClient(workspaceId?: string, onUnauthorized?: () => void) {
   });
 }
 
+/** Keeps one client for each workspace, so its requests share batches. */
+function createClients(onUnauthorized?: () => void) {
+  const clients = new Map<
+    string | undefined,
+    ReturnType<typeof createClient>
+  >();
+  return (workspaceId?: string) => {
+    const client =
+      clients.get(workspaceId) ?? createClient(workspaceId, onUnauthorized);
+    clients.set(workspaceId, client);
+    return client;
+  };
+}
+
 /**
  * @param props.onUnauthorized - A call failed because nobody is signed in.
  *   Read once, when the provider mounts.
@@ -103,28 +152,19 @@ export function TRPCReactProvider(props: {
   const queryClient = getQueryClient(props.owner);
 
   const { onUnauthorized, workspaceId } = props;
-  const trpcClient = useMemo(
-    () => createClient(workspaceId, onUnauthorized),
-    [workspaceId, onUnauthorized],
-  );
-  const trpcFor = useCallback(
-    (id: string) =>
-      createTRPCOptionsProxy<ApiRouter, WorkspaceKeys>({
-        client: createClient(id, onUnauthorized),
-        keyPrefix: id,
-        queryClient,
-      }),
-    [onUnauthorized, queryClient],
+  const clientFor = useMemo(
+    () => createClients(onUnauthorized),
+    [onUnauthorized],
   );
 
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider
         keyPrefix={workspaceId ?? ""}
-        trpcClient={trpcClient}
+        trpcClient={clientFor(workspaceId)}
         queryClient={queryClient}
       >
-        <WorkspaceTRPC value={trpcFor}>{props.children}</WorkspaceTRPC>
+        <WorkspaceClient value={clientFor}>{props.children}</WorkspaceClient>
       </TRPCProvider>
     </QueryClientProvider>
   );

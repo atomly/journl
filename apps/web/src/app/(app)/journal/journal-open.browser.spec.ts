@@ -255,6 +255,8 @@ test("edits kept for an entry that another device moves to a page come back on t
 
 /** Move the entry of a date to a page, and wait for that page. */
 async function convertToPage(page: Page, date: string, title: string) {
+  // The controls of a day show once someone turns to it.
+  await journalEditor(page, date).focus();
   await page
     .locator(`[data-journal-day="${date}"]`)
     .getByRole("button", { exact: true, name: "Convert entry to page" })

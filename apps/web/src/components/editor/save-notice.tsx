@@ -74,13 +74,6 @@ export function describeProblem({
         label: "Editor unavailable",
         title: "This document can’t be edited safely.",
       };
-    case "unreadable":
-      return {
-        description: write?.issue,
-        icon: TriangleAlertIcon,
-        label: "Entry not opened",
-        title: "A journal entry could not be opened.",
-      };
     case "conflict":
       return {
         description: write?.issue,

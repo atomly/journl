@@ -180,38 +180,6 @@ export const CannotBeOpened = meta.story({
   },
 });
 
-/** The rest of the journal still works, so it waits until it is pressed. */
-export const EntryNotOpened = meta.story({
-  args: {
-    problem: {
-      kind: "unreadable",
-      unsaved: false,
-      write: {
-        busy: false,
-        id: "view:1",
-        issue:
-          "The writing of Wednesday, December 23 can’t be shown. It has not been changed, and your other entries still work.",
-        status: "unreadable",
-      },
-    },
-  },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    await expect(page.queryByRole("dialog")).toBeNull();
-    await expect(page.queryByRole("alertdialog")).toBeNull();
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Entry not opened" }),
-    );
-    await expect(await page.findByRole("dialog")).toHaveTextContent(
-      "Wednesday, December 23",
-    );
-  },
-});
-
-export const DarkEntryNotOpened = EntryNotOpened.extend({
-  globals: { theme: "dark" },
-});
-
 export const DarkTitleNotSaved = TitleNotSaved.extend({
   globals: { theme: "dark" },
 });

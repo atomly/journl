@@ -27,10 +27,7 @@ export type WriteStatus = {
   href?: string;
   /** Unsaved changes exist. */
   busy: boolean;
-  /**
-   * `failed` is only for titles, and `unavailable` only for editors.
-   * `unreadable` is for one of several entries in a view.
-   */
+  /** `failed` is only for titles, and `unavailable` only for editors. */
   status: "ready" | (typeof PROBLEMS)[number];
   /** What happened or how to recover. */
   issue?: string;
@@ -56,7 +53,6 @@ const PROBLEMS = [
   "failed",
   "offline",
   "unavailable",
-  "unreadable",
 ] as const;
 
 /** The one problem to show, if any. Nothing else can be fixed while offline. */
@@ -340,10 +336,7 @@ async function hasUnsavedWrites(owners: Map<string, EditorWrites>) {
 export const useEditorWrites = () => useContext(Owner);
 
 /** A view can fail independently of the document that owns its edits. */
-export function useDocumentReadError(
-  issue: string | undefined,
-  status: "unavailable" | "unreadable" = "unavailable",
-) {
+export function useDocumentReadError(issue: string | undefined) {
   const writes = useEditorWrites();
   const id = useId();
   useEffect(() => {
@@ -354,10 +347,10 @@ export function useDocumentReadError(
       href: window.location.pathname,
       id: key,
       issue,
-      status,
+      status: "unavailable",
     });
     return () => writes.release(key);
-  }, [id, issue, status, writes]);
+  }, [id, issue, writes]);
 }
 
 const empty: WriteStatus[] = [];

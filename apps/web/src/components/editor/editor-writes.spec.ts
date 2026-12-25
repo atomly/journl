@@ -50,17 +50,6 @@ describe("the problem shown in the header", () => {
     expect(saveProblem([unavailable, conflict], true)?.write).toBe(conflict);
   });
 
-  test("is an unreadable entry only when nothing else is wrong", () => {
-    const entry = write({ id: "view:1", status: "unreadable" });
-    const view = write({ id: "view:2", status: "unavailable" });
-    expect(saveProblem([entry], true)).toEqual({
-      kind: "unreadable",
-      unsaved: false,
-      write: entry,
-    });
-    expect(saveProblem([entry, view], true)?.write).toBe(view);
-  });
-
   test("is about unsaved edits before anything else of its kind", () => {
     const viewed = write({ id: "a", status: "conflict" });
     const edited = write({ busy: true, id: "b", status: "conflict" });

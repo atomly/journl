@@ -86,14 +86,10 @@ export function WorkspaceTRPCProvider({
   workspaceId: string;
 }) {
   const clientFor = useWorkspaceClient();
-  const client = useMemo(
-    () => clientFor(workspaceId),
-    [clientFor, workspaceId],
-  );
   return (
     <TRPCProvider
       keyPrefix={workspaceId}
-      trpcClient={client}
+      trpcClient={clientFor(workspaceId)}
       queryClient={useQueryClient()}
     >
       {children}
@@ -129,6 +125,20 @@ function createClient(workspaceId?: string, onUnauthorized?: () => void) {
   });
 }
 
+/** Keeps one client for each workspace, so its requests share batches. */
+function createClients(onUnauthorized?: () => void) {
+  const clients = new Map<
+    string | undefined,
+    ReturnType<typeof createClient>
+  >();
+  return (workspaceId?: string) => {
+    const client =
+      clients.get(workspaceId) ?? createClient(workspaceId, onUnauthorized);
+    clients.set(workspaceId, client);
+    return client;
+  };
+}
+
 /**
  * @param props.onUnauthorized - A call failed because nobody is signed in.
  *   Read once, when the provider mounts.
@@ -142,12 +152,8 @@ export function TRPCReactProvider(props: {
   const queryClient = getQueryClient(props.owner);
 
   const { onUnauthorized, workspaceId } = props;
-  const trpcClient = useMemo(
-    () => createClient(workspaceId, onUnauthorized),
-    [workspaceId, onUnauthorized],
-  );
-  const clientFor = useCallback(
-    (id: string) => createClient(id, onUnauthorized),
+  const clientFor = useMemo(
+    () => createClients(onUnauthorized),
     [onUnauthorized],
   );
 
@@ -155,7 +161,7 @@ export function TRPCReactProvider(props: {
     <QueryClientProvider client={queryClient}>
       <TRPCProvider
         keyPrefix={workspaceId ?? ""}
-        trpcClient={trpcClient}
+        trpcClient={clientFor(workspaceId)}
         queryClient={queryClient}
       >
         <WorkspaceClient value={clientFor}>{props.children}</WorkspaceClient>

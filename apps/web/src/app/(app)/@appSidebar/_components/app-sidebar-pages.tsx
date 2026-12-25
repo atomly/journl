@@ -9,14 +9,7 @@ import { cn } from "@acme/ui/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
 import { useParams } from "next/navigation";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import {
   TreeDragProvider,
   TreeFolderIcon,
@@ -286,24 +279,17 @@ function SidebarTreeRows({
 }
 
 function SidebarTree({
-  expansion: { openFolders, setFolderOpen },
+  expansion,
 }: {
   expansion: ReturnType<typeof useSidebarExpansion>;
 }) {
   const treeData = useTreeChildren({ parentNodeId: null });
-  const { heldOpen, line, ref } = useTreeRoot({
+  const { line, openFolders, ref } = useTreeRoot({
+    ...expansion,
     fill: true,
     indent: INDENT_PX,
     parentNodeId: null,
-    setFolderOpen,
   });
-  const open = useMemo(
-    () => ({
-      ...openFolders,
-      ...Object.fromEntries(Array.from(heldOpen, (id) => [id, true])),
-    }),
-    [heldOpen, openFolders],
-  );
   return (
     <SidebarMenuSub
       ref={ref}
@@ -311,9 +297,9 @@ function SidebarTree({
       className="relative mx-0 mr-0 flex-1 gap-0 overflow-x-clip overflow-y-scroll border-none px-0"
     >
       <SidebarTreeRows
-        openFolders={open}
+        openFolders={openFolders}
         parentNodeId={null}
-        setFolderOpen={setFolderOpen}
+        setFolderOpen={expansion.setFolderOpen}
         treeData={treeData}
       />
       <TreeDropLine as="li" at={line} />

@@ -759,22 +759,19 @@ function FolderTreeRows({
 }
 
 function FolderTree({ parentNodeId }: { parentNodeId: string | null }) {
-  const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({});
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const setFolderOpen = useCallback(
     (id: string, open: boolean) =>
-      setOpenFolders((previous) => ({ ...previous, [id]: open })),
+      setChosen((previous) => ({ ...previous, [id]: open })),
     [],
   );
   const treeData = useTreeChildren({ parentNodeId });
-  const { heldOpen, line, ref } = useTreeRoot({
+  const { line, openFolders, ref } = useTreeRoot({
     indent: INDENT_PX,
+    openFolders: chosen,
     parentNodeId,
     setFolderOpen,
   });
-  const open = {
-    ...openFolders,
-    ...Object.fromEntries(Array.from(heldOpen, (id) => [id, true])),
-  };
   return (
     <div
       ref={ref}
@@ -785,7 +782,7 @@ function FolderTree({ parentNodeId }: { parentNodeId: string | null }) {
       ) : (
         <FolderTreeRows
           itemIndentClassName=""
-          openFolders={open}
+          openFolders={openFolders}
           parentNodeId={parentNodeId}
           setFolderOpen={setFolderOpen}
           treeData={treeData}

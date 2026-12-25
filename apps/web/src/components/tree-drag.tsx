@@ -214,19 +214,25 @@ export function TreeDragProvider({
 /**
  * Make an element a tree that things can be dropped in.
  *
- * Position the element, and end it with a `TreeDropLine` at `line`.
+ * Position the element, and end it with a `TreeDropLine` at `line`. Show the
+ * folders that it returns as open. They include the ones that only opened
+ * because something is held over them.
+ *
+ * @param tree.setFolderOpen - Keep it the same between renders.
  */
 export function useTreeRoot({
   fill,
   indent,
+  openFolders,
   parentNodeId,
   setFolderOpen,
-}: Omit<Tree, "element">) {
+}: Omit<Tree, "element"> & {
+  /** The folders that are open by choice, by node ID. */
+  openFolders: Readonly<Record<string, boolean>>;
+}) {
   const { heldOpen, register } = useTreeDrag();
   const drop = useContext(DropContext);
   const [element, setElement] = useState<HTMLElement | null>(null);
-  const setOpen = useRef(setFolderOpen);
-  setOpen.current = setFolderOpen;
   useEffect(() => {
     if (!element) return;
     return register({
@@ -234,12 +240,19 @@ export function useTreeRoot({
       fill,
       indent,
       parentNodeId,
-      setFolderOpen: (id, open) => setOpen.current(id, open),
+      setFolderOpen,
     });
-  }, [element, fill, indent, parentNodeId, register]);
+  }, [element, fill, indent, parentNodeId, register, setFolderOpen]);
+  const open = useMemo(
+    () => ({
+      ...openFolders,
+      ...Object.fromEntries(Array.from(heldOpen, (id) => [id, true])),
+    }),
+    [heldOpen, openFolders],
+  );
   return {
-    heldOpen,
     line: drop?.root === element ? drop?.line : undefined,
+    openFolders: open,
     ref: setElement,
   };
 }

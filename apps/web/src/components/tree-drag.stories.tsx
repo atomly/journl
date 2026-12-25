@@ -1,6 +1,6 @@
 import { cn } from "@acme/ui/utils";
 import { FileText } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { expect, fireEvent, fn, screen, waitFor } from "storybook/test";
 import { SidebarMenuSub } from "~/components/ui/sidebar";
 import type { TreeItemRef } from "~/lib/tree-model";
@@ -55,21 +55,20 @@ function TreeRow({ folder, kind, name, open }: Row & { open: boolean }) {
 }
 
 function Rows() {
-  const [closed, setClosed] = useState<ReadonlySet<string>>(
-    new Set(["Archive"]),
-  );
-  const { heldOpen, line, ref } = useTreeRoot({
-    indent: INDENT_PX,
-    parentNodeId: null,
-    setFolderOpen: (id, open) =>
-      setClosed((before) => {
-        const next = new Set(before);
-        if (open) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
+  const [chosen, setChosen] = useState<Record<string, boolean>>({
+    Recipes: true,
   });
-  const isOpen = (name: string) => heldOpen.has(name) || !closed.has(name);
+  const setFolderOpen = useCallback(
+    (id: string, open: boolean) =>
+      setChosen((before) => ({ ...before, [id]: open })),
+    [],
+  );
+  const { line, openFolders, ref } = useTreeRoot({
+    indent: INDENT_PX,
+    openFolders: chosen,
+    parentNodeId: null,
+    setFolderOpen,
+  });
   return (
     <SidebarMenuSub
       ref={ref}
@@ -77,13 +76,9 @@ function Rows() {
       className="relative mx-0 gap-0 border-none px-0"
     >
       {rows
-        .filter(({ folder }) => !folder || isOpen(folder))
+        .filter(({ folder }) => !folder || openFolders[folder])
         .map((row) => (
-          <TreeRow
-            key={row.name}
-            {...row}
-            open={row.kind === "folder" && isOpen(row.name)}
-          />
+          <TreeRow key={row.name} {...row} open={!!openFolders[row.name]} />
         ))}
       <TreeDropLine as="li" at={line} />
     </SidebarMenuSub>

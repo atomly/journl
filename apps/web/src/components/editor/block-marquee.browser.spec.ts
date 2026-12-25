@@ -254,7 +254,8 @@ test("a drag can start far outside the text, on both sides", async ({
   page,
 }) => {
   mouseOnly(isMobile);
-  await page.setViewportSize({ height: 900, width: 2000 });
+  // Wide enough for margins, even if an earlier test left the assistant open.
+  await page.setViewportSize({ height: 900, width: 2600 });
   const editor = await openPage(page);
   await writeSections(page);
   const panel = await box(page.locator("[data-app-container]"));

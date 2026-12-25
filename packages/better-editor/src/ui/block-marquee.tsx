@@ -20,7 +20,7 @@ const SCROLL_SPEED = 16;
 
 /** Elements that handle their own presses. */
 const INTERACTIVE =
-  'a,button,input,label,select,summary,textarea,[draggable="true"],[role="button"],[data-tiptap-controls]';
+  'a,button,input,label,select,summary,textarea,[role="button"],[data-tiptap-controls]';
 
 type Point = { x: number; y: number };
 type Box = { bottom: number; left: number; right: number; top: number };
@@ -150,6 +150,8 @@ function startsMarquee(
     return false;
   const inside = editorWith(editors, target);
   if (inside) return !inside.isEmpty && inside.isBlank(event);
+  // Only outside: ProseMirror marks an editor as draggable while it is pressed.
+  if (target.closest('[draggable="true"]')) return false;
   // A title or other text beside the editor keeps its own selection.
   if (
     [...target.childNodes].some(

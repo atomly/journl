@@ -19,12 +19,15 @@
   --background: #f3f3f4;
   --foreground: #202124;
   --card: #ffffff;
-  --secondary: #f3f3f4;
+  /* Neutral fills and lines are see-through, so they show on any surface. */
+  --secondary: #17191e0f;
   --muted-foreground: #575a60;
   --input: #858990;
   --field: #f3f3f4;
-  --border: #d9dade;
+  --border: #17191e29;
   --ring: #3156bd;
+  /* The space between a control and its focus ring. */
+  --ring-gap: var(--background);
   --link: #304d8b;
   --destructive: #a52638;
   --disabled: #dce3ef;
@@ -38,6 +41,7 @@
   --ambient: #f6f6f6;
   --ambient-secondary: #cacacc;
   --depth: 0 12px 32px #17191e24, 0 2px 6px #17191e12;
+  --depth-small: 0 1px 3px #17191e1a, 0 1px 2px #17191e0f;
   --scrim: rgb(5 15 32 / 45%);
   /* The open page, the chosen day and other current choices. */
   --selected: #d9dfff;
@@ -59,6 +63,7 @@
   --panel-depth: 0 12px 30px #17191e1a;
   --card-foreground: var(--foreground);
   --popover: var(--card);
+  --popover-edge: var(--border);
   --popover-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
@@ -95,11 +100,11 @@
   --background: #080809;
   --foreground: #f2f2f3;
   --card: #0e0e0f;
-  --secondary: #232325;
+  --secondary: #ffffff1c;
   --muted-foreground: #aeb0b6;
   --input: #757880;
   --field: #101011;
-  --border: #2c2c30;
+  --border: #ffffff26;
   --ring: #bacbff;
   --link: #bdccff;
   --destructive: #ffafbc;
@@ -113,7 +118,8 @@
   --glass-glint: rgb(255 255 255 / 5%);
   --ambient: #262626;
   --ambient-secondary: #343434;
-  --depth: 0 12px 32px #0006, 0 2px 6px #0003;
+  --depth: 0 12px 32px #000c, 0 2px 8px #0009;
+  --depth-small: 0 1px 3px #0006;
   --selected: #303f72;
   --selected-foreground: #c4ceff;
   --selected-hover: #3a4d89;
@@ -131,7 +137,10 @@
   --tag-peach-foreground: #ffcbaf;
   --panel-depth: 0 12px 30px #0008;
   --card-foreground: var(--foreground);
-  --popover: var(--card);
+  /* A black shadow barely shows on a black page, so a lighter surface and a
+     brighter edge raise a popup. */
+  --popover: #1a1a1d;
+  --popover-edge: var(--glass-edge);
   --popover-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
@@ -167,6 +176,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-popover-edge: var(--popover-edge);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -180,6 +190,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ring-gap: var(--ring-gap);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -203,14 +214,17 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --shadow-2xs: var(--shadow-2xs);
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow: var(--shadow);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-xl: var(--shadow-xl);
-  --shadow-2xl: var(--shadow-2xl);
+  --shadow-xs: var(--depth-small);
+  --shadow-sm: var(--depth-small);
+  --shadow: var(--depth-small);
+  --shadow-md: var(--depth);
+  --shadow-lg: var(--depth);
+  --shadow-xl: var(--depth);
+}
+
+/* Focus rings inside a popup leave the popup's color in their gap. */
+@utility bg-popover {
+  --ring-gap: var(--popover);
 }
 
 @layer base {

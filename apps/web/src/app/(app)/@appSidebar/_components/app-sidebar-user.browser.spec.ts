@@ -96,7 +96,9 @@ test("shipped account dropdown hosts the shipped theme control and signs out", a
   expect(colors.header).toBe(
     colors.dark ? "rgba(255, 255, 255, 0.23)" : "rgba(255, 255, 255, 0.93)",
   );
-  expect(colors.border).toBe(colors.sidebarDivider);
+  // A dark popup needs a brighter edge than a line inside it.
+  if (colors.dark) expect(colors.border).toBe(colors.header);
+  else expect(colors.border).toBe(colors.sidebarDivider);
   expect(colors.divider).toBe(colors.sidebarDivider);
   await page.getByRole("tab", { exact: true, name: "Light" }).click();
   await expect(page.locator("html")).toHaveClass(/\blight\b/);

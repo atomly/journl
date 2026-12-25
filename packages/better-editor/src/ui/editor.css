@@ -309,17 +309,23 @@
   flex-wrap: nowrap;
   gap: 4px;
   padding: 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--popover-edge);
   border-radius: var(--radius-lg);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  box-shadow: var(--depth);
   overflow-x: auto;
 }
 
 .better-editor-formatting-toolbar[data-better-editor-toolbar-mode="sticky"] {
   max-width: 100%;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+/* A toolbar in the page isn't a popup. */
+.better-editor-formatting-toolbar:not(
+  [data-better-editor-toolbar-mode="floating"]
+) {
+  border-color: var(--border);
+  box-shadow: var(--depth-small);
 }
 .better-editor-toolbar-separator {
   flex-shrink: 0;
@@ -335,7 +341,7 @@
   padding: 2px;
   border: 0;
   border-radius: 8px;
-  background: var(--popover);
+  background: var(--card);
   color: var(--foreground);
 }
 .better-editor-side-menu :where(button) {

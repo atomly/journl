@@ -147,7 +147,12 @@ for (const theme of ["light", "dark"]) {
     await expect(toolbar).toBeVisible();
     const toolbarSkin = await toolbar.evaluate((node) => {
       const probe = document.createElement("span");
-      probe.style.borderTop = "1px solid var(--sidebar-border)";
+      // A phone's toolbar sits in the page. A floating one is a popup.
+      probe.style.borderTop = `1px solid var(${
+        node.dataset.betterEditorToolbarMode === "floating"
+          ? "--popover-edge"
+          : "--border"
+      })`;
       document.body.append(probe);
       const skin = getComputedStyle(probe).borderTopColor;
       probe.remove();
@@ -159,9 +164,6 @@ for (const theme of ["light", "dark"]) {
       };
     });
     expect(toolbarSkin.radius).toBeGreaterThan(10);
-    // The approved workspace v2 joins the reading panel to the header and
-    // drops the surface's top border, so the floating toolbar carries the
-    // app's sidebar border color instead of matching a removed top edge.
     expect(toolbarSkin.border).toBe(toolbarSkin.skin);
     await page.keyboard.press("Escape");
     const paragraph = editor

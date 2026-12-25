@@ -28,7 +28,6 @@ import {
   SelectValue,
 } from "@acme/ui/select";
 import { Skeleton } from "@acme/ui/skeleton";
-import { Surface } from "@acme/ui/surface";
 
 import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -142,67 +141,62 @@ export function HeaderSearchButton({
               setKeyboardNavigation(true);
           }}
         >
-          <Surface
-            material="glass"
-            className="shrink-0 rounded-none border-x-0 border-t-0"
-          >
-            <DialogHeader className="flex-row items-center justify-between gap-3 px-4 py-3 text-left sm:px-6 sm:py-4">
-              <DialogTitle
-                className={cn(
-                  "text-xl leading-tight sm:text-2xl",
-                  // A phone has room for the title or the workspace, not both.
-                  list.length > 1 && "max-sm:sr-only",
-                )}
-              >
-                Search your notebook
-              </DialogTitle>
-              {list.length > 1 && (
-                <Select
-                  items={{
-                    all: "All workspaces",
-                    ...Object.fromEntries(
-                      list.map((item) => [item.id, item.name]),
-                    ),
-                  }}
-                  value={workspaceId}
-                  onValueChange={(value) => setSelected(value ?? "")}
-                >
-                  <SelectTrigger
-                    aria-label="Search in"
-                    className="pointer-coarse:h-11! min-w-0 max-w-44 max-sm:mr-auto sm:ml-auto"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="end" alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      <SelectItem value="all">
-                        <Layers aria-hidden />
-                        All workspaces
-                      </SelectItem>
-                      {list.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          <WorkspaceIcon icon={item.icon} />
-                          <span className="truncate">{item.name}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+          <DialogHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-4 py-3 text-left sm:px-6 sm:py-4">
+            <DialogTitle
+              className={cn(
+                "text-xl leading-tight sm:text-2xl",
+                // A phone has room for the title or the workspace, not both.
+                list.length > 1 && "max-sm:sr-only",
               )}
-              <DialogClose
-                aria-label="Close search"
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 shrink-0 focus-visible:ring-offset-0"
-                  />
-                }
+            >
+              Search your notebook
+            </DialogTitle>
+            {list.length > 1 && (
+              <Select
+                items={{
+                  all: "All workspaces",
+                  ...Object.fromEntries(
+                    list.map((item) => [item.id, item.name]),
+                  ),
+                }}
+                value={workspaceId}
+                onValueChange={(value) => setSelected(value ?? "")}
               >
-                <XIcon />
-              </DialogClose>
-            </DialogHeader>
-          </Surface>
+                <SelectTrigger
+                  aria-label="Search in"
+                  className="pointer-coarse:h-11! min-w-0 max-w-44 max-sm:mr-auto sm:ml-auto"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end" alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    <SelectItem value="all">
+                      <Layers aria-hidden />
+                      All workspaces
+                    </SelectItem>
+                    {list.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        <WorkspaceIcon icon={item.icon} />
+                        <span className="truncate">{item.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+            <DialogClose
+              aria-label="Close search"
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 shrink-0 focus-visible:ring-offset-0"
+                />
+              }
+            >
+              <XIcon />
+            </DialogClose>
+          </DialogHeader>
           <FieldGroup className="shrink-0 px-4 py-4 sm:px-6 sm:py-6">
             <Field>
               <CommandInput

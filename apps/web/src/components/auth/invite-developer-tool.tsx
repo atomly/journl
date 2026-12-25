@@ -59,12 +59,15 @@ export function InviteDeveloperTool({ className }: InviteDeveloperToolProps) {
 
   return (
     <div className={cn("space-y-6 rounded-xl p-6", className)}>
-      <p className="semibold inline-flex items-center gap-2 text-primary">
+      <p className="semibold inline-flex items-center gap-2 text-link">
         Invite Codes
       </p>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1 text-xs" htmlFor="invite-max-uses">
+        <label
+          className="flex flex-col gap-2 text-xs"
+          htmlFor="invite-max-uses"
+        >
           <span className="text-muted-foreground">Max uses</span>
           <Input
             id="invite-max-uses"
@@ -76,7 +79,10 @@ export function InviteDeveloperTool({ className }: InviteDeveloperToolProps) {
           />
         </label>
 
-        <label className="space-y-1 text-xs" htmlFor="invite-expires-days">
+        <label
+          className="flex flex-col gap-2 text-xs"
+          htmlFor="invite-expires-days"
+        >
           <span className="text-muted-foreground">Expires in days</span>
           <Input
             id="invite-expires-days"

@@ -422,7 +422,7 @@ function RecentNotes() {
                 sort: e.target.value === "oldest" ? "oldest" : "latest",
               }))
             }
-            className="min-h-11 rounded-lg border bg-background px-3"
+            className="min-h-11 rounded-lg border border-input bg-background px-3"
           >
             <option value="latest">Newest first</option>
             <option value="oldest">Oldest first</option>

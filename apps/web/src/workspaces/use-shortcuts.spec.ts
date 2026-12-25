@@ -26,3 +26,20 @@ test("other combinations, held keys and a tenth workspace do nothing", () => {
     expect(shortcutIndex(press(init), false)).toBeUndefined();
   expect(shortcutFor(9, false)).toBeUndefined();
 });
+
+test.each(["dialog", "alertdialog"])(
+  "a press inside of a %s does nothing",
+  (role) => {
+    const field = document.createElement("input");
+    const dialog = document.createElement("div");
+    dialog.role = role;
+    dialog.append(field);
+    document.body.append(dialog);
+    let index: number | undefined = -1;
+    field.addEventListener("keydown", (event) => {
+      index = shortcutIndex(event, false);
+    });
+    field.dispatchEvent(press({ altKey: true }));
+    expect(index).toBeUndefined();
+  },
+);

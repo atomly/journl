@@ -22,6 +22,12 @@ export function shortcutFor(index: number, mac: boolean) {
 /** Which workspace a key press asks for, if any. */
 export function shortcutIndex(event: KeyboardEvent, mac: boolean) {
   if (event.metaKey || event.shiftKey || event.repeat) return;
+  // An open dialog keeps the focus. Don't pull the page away from under it.
+  if (
+    event.target instanceof Element &&
+    event.target.closest('[role="dialog"], [role="alertdialog"]')
+  )
+    return;
   const pressed = mac
     ? event.ctrlKey && !event.altKey
     : event.altKey && !event.ctrlKey;

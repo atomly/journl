@@ -106,7 +106,10 @@ function EditWorkspace({
               variant="ghost"
               aria-pressed={emoji === choice}
               className="pointer-coarse:h-11 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-              onClick={() => setEmoji(choice)}
+              onClick={() => {
+                setEmoji(choice);
+                setTyped("");
+              }}
             >
               {choice ? "Emoji" : "Icons"}
             </Button>

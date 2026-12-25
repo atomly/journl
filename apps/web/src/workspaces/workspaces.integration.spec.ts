@@ -333,6 +333,39 @@ async function write(
   });
 }
 
+test("a move does not count as an edit", async () => {
+  const work = await createWork();
+  const { page, node_id } = await personal.tree.createPage({
+    destination,
+    title: "Old note",
+  });
+  const opened = await personal.document.open({
+    documentId: page.document_id,
+    protocol: documentProtocol,
+  });
+  await write(personal, opened, "Written long ago");
+  const edited = "2020-01-02 03:04:05+00";
+  const tables = [
+    "document",
+    "page",
+    "tree_node",
+    "block_node",
+    "block_search_text",
+  ];
+  for (const table of tables)
+    await client`UPDATE ${client(table)} SET updated_at = ${edited}`;
+
+  await personal.workspace.move({ nodeId: node_id, workspaceId: work.id });
+
+  for (const table of tables) {
+    const rows = await client`
+      SELECT workspace_id, updated_at = ${edited} AS unchanged FROM ${client(table)}`;
+    expect(rows, table).not.toHaveLength(0);
+    for (const row of rows)
+      expect(row, table).toEqual({ unchanged: true, workspace_id: work.id });
+  }
+});
+
 test("move a journal entry to the same empty day in another workspace", async () => {
   const work = await createWork();
   const other = caller(work.id);

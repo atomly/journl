@@ -8,8 +8,8 @@ import {
 } from "@acme/db/schema";
 import type { KnownReferences, ReferencePreviewData } from "@acme/references";
 import { env } from "~/env";
+import { listWorkspaces } from "~/model/workspace";
 import type { TRPCContext } from "~/trpc/trpc";
-import { listWorkspaces } from "~/workspaces/server";
 
 type ReadOptions = {
   /** The notes that are about to be shown. The caller may show all of them. */

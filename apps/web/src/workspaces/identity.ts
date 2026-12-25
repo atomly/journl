@@ -47,6 +47,7 @@ export const workspaceIdentity = z.object({
   icon: z.union([workspaceIcon, workspaceEmoji]),
   name: z.string().trim().min(1).max(40),
 });
+export type WorkspaceIdentity = z.infer<typeof workspaceIdentity>;
 
 /** Suggestions only: a workspace accepts any single emoji. */
 export const workspaceEmojiChoices = [

@@ -3,7 +3,7 @@ import {
   FolderDeletionOutbox,
   type FolderDeletionPayload,
 } from "@acme/db/schema";
-import { workspaceOwner } from "~/workspaces/server";
+import { workspaceOwner } from "~/model/workspace";
 
 /** Call inside the same transaction that removes the folder from the tree. */
 export async function queueFolderDeletionCleanup(

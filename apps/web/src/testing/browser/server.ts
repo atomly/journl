@@ -18,7 +18,7 @@ import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { MASTRA_SCHEMA } from "../../ai/mastra/memory/schema";
-import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
+import { insertEdge } from "../../model/tree/order";
 import { createTestTables } from "../postgres-schema";
 import { startAIGatewayStub } from "./ai-gateway";
 import { blockTypeExamples } from "./block-type-examples";
@@ -342,13 +342,15 @@ try {
     workspace_id: data.workspaces.paginationOwner,
   });
   await db.transaction((tx) =>
-    insertEdgeAtPosition({
-      db: tx,
-      nodeId: structuralId,
-      parentNodeId: null,
-      position: "after",
-      workspaceId: data.workspaces.paginationOwner,
-    }),
+    insertEdge(
+      tx,
+      {
+        userId: data.paginationOwner,
+        workspaceId: data.workspaces.paginationOwner,
+      },
+      structuralId,
+      { parent_node_id: null, position: "after" },
+    ),
   );
   const structural = documentRows([
     {
@@ -438,13 +440,15 @@ try {
       workspace_id: data.workspaces.paginationOwner,
     });
     await db.transaction((tx) =>
-      insertEdgeAtPosition({
-        db: tx,
-        nodeId: id,
-        parentNodeId: null,
-        position: "after",
-        workspaceId: data.workspaces.paginationOwner,
-      }),
+      insertEdge(
+        tx,
+        {
+          userId: data.paginationOwner,
+          workspaceId: data.workspaces.paginationOwner,
+        },
+        id,
+        { parent_node_id: null, position: "after" },
+      ),
     );
     for (const row of structural.blocks)
       await db.insert(schema.BlockNode).values({
@@ -674,13 +678,12 @@ try {
   });
   for (const id of notes)
     await db.transaction((tx) =>
-      insertEdgeAtPosition({
-        db: tx,
-        nodeId: id,
-        parentNodeId: fixtureId(401),
-        position: "after",
-        workspaceId: data.workspaces.owner,
-      }),
+      insertEdge(
+        tx,
+        { userId: data.owner, workspaceId: data.workspaces.owner },
+        id,
+        { parent_node_id: fixtureId(401), position: "after" },
+      ),
     );
 
   // Dedicated native-schema workspace for approved shell captures. Other suites
@@ -715,13 +718,15 @@ try {
       workspace_id: data.workspaces.workspaceOwner,
     });
     await db.transaction((tx) =>
-      insertEdgeAtPosition({
-        db: tx,
-        nodeId: id,
-        parentNodeId: null,
-        position: "after",
-        workspaceId: data.workspaces.workspaceOwner,
-      }),
+      insertEdge(
+        tx,
+        {
+          userId: data.workspaceOwner,
+          workspaceId: data.workspaces.workspaceOwner,
+        },
+        id,
+        { parent_node_id: null, position: "after" },
+      ),
     );
   }
   // The Pages screen orders rows by recency: garden first, seed notes last.
@@ -756,13 +761,15 @@ try {
       workspace_id: data.workspaces.workspaceOwner,
     });
     await db.transaction((tx) =>
-      insertEdgeAtPosition({
-        db: tx,
-        nodeId: id,
-        parentNodeId: fixtureId(parent),
-        position: "after",
-        workspaceId: data.workspaces.workspaceOwner,
-      }),
+      insertEdge(
+        tx,
+        {
+          userId: data.workspaceOwner,
+          workspaceId: data.workspaces.workspaceOwner,
+        },
+        id,
+        { parent_node_id: fixtureId(parent), position: "after" },
+      ),
     );
     const texts =
       number === 1610

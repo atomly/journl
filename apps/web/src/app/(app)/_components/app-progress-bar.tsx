@@ -106,15 +106,19 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
 }
 
 const content = /^\/(?:pages|folders|journal)\/[^/]+$/;
+const journal = /^\/journal(?:\/|$)/;
 const account = /^\/(?:account|subscription)(?:\/|$)/;
 
 /**
  * Only opening a page, a folder, a journal entry or an account screen shows
- * progress. Another workspace and the main views open at once.
+ * progress. Another workspace, the main views and the days of an open journal
+ * show at once.
  */
-export function showsProgress(from: string, to: string) {
+function showsProgress(from: string, to: string) {
   if (account.test(to)) return true;
   const fromWorkspace = workspaceIdFromPath(from);
   if (fromWorkspace && fromWorkspace !== workspaceIdFromPath(to)) return false;
-  return content.test(withinWorkspace(to));
+  const path = withinWorkspace(to);
+  if (journal.test(path) && journal.test(withinWorkspace(from))) return false;
+  return content.test(path);
 }

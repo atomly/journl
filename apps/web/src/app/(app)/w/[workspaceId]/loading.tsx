@@ -1,7 +1,7 @@
 "use client";
 
-import { JournalEntrySkeleton } from "~/app/(app)/journal/_components/journal-entry-skeleton";
 import { JournalListSkeleton } from "~/app/(app)/journal/_components/journal-list-skeleton";
+import { useJournalReading } from "~/app/(app)/journal/_components/journal-provider";
 import { useWorkspacePathname } from "~/workspaces/navigation";
 
 /**
@@ -11,12 +11,14 @@ import { useWorkspacePathname } from "~/workspaces/navigation";
  */
 export default function Loading() {
   const pathname = useWorkspacePathname();
-  if (pathname === "/journal") return <JournalListSkeleton />;
-  if (pathname.startsWith("/journal/"))
-    return (
-      <div data-reading-surface className="pt-8 pb-20">
-        <JournalEntrySkeleton hasContent />
+  const { calendarBeside } = useJournalReading();
+  if (!/^\/journal(\/|$)/.test(pathname)) return null;
+  // The same columns as the journal, so nothing moves when it takes over.
+  return (
+    <main className="h-full w-full">
+      <div className="journal-layout" data-calendar-beside={calendarBeside}>
+        <JournalListSkeleton />
       </div>
-    );
-  return null;
+    </main>
+  );
 }

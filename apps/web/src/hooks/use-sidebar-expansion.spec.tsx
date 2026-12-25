@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   readSidebarExpansion,
+  savedOpenFolders,
   useSidebarExpansion,
 } from "./use-sidebar-expansion";
 
@@ -90,4 +91,12 @@ test("disabled storage keeps manual expansion usable", async () => {
   await act(() => current.setFolderOpen("folder", true));
   expect(current.openFolders.folder).toBe(true);
   vi.restoreAllMocks();
+});
+
+test("lists the folders left open for one owner", async () => {
+  expect(savedOpenFolders("alice")).toEqual(new Set());
+  await act(() => root.render(<Harness />));
+  await act(() => current.setFolderOpen("folder", true));
+  expect(savedOpenFolders("alice")).toEqual(new Set(["folder"]));
+  expect(savedOpenFolders("bob")).toEqual(new Set());
 });

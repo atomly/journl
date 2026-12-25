@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { withinWorkspace, workspaceIdFromPath, workspacePath } from "./paths";
 
-export { switchWorkspacePath, workspacePath } from "./paths";
+export { linkPrefetch, switchWorkspacePath, workspacePath } from "./paths";
 
 export function useWorkspaceId() {
   return workspaceIdFromPath(usePathname());

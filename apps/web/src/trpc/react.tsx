@@ -6,8 +6,9 @@ import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
 import {
   createTRPCContext,
   createTRPCOptionsProxy,
+  type TRPCOptionsProxy,
 } from "@trpc/tanstack-react-query";
-import { useMemo } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import SuperJSON from "superjson";
 import { env } from "~/env";
 import type { ApiRouter } from "~/trpc";
@@ -50,6 +51,45 @@ export function useAccountTRPC() {
   );
 }
 
+const WorkspaceTRPC = createContext<
+  ((workspaceId: string) => TRPCOptionsProxy<ApiRouter, WorkspaceKeys>) | null
+>(null);
+
+/** Like `useTRPC`, for a workspace other than the one on screen. */
+export function useWorkspaceTRPC() {
+  const trpcFor = useContext(WorkspaceTRPC);
+  if (!trpcFor) throw new Error("useWorkspaceTRPC needs a TRPCReactProvider");
+  return trpcFor;
+}
+
+/** Every request names one workspace, so each workspace has its own batches. */
+function createClient(workspaceId?: string, onUnauthorized?: () => void) {
+  return createTRPCClient<ApiRouter>({
+    links: [
+      loggerLink({
+        enabled: (op) =>
+          env.NODE_ENV === "development" ||
+          (op.direction === "down" && op.result instanceof Error),
+      }),
+      ...(onUnauthorized ? [unauthorizedLink(onUnauthorized)] : []),
+      // Read batches as plain JSON. The streaming link releases a stream
+      // reader for every result, and WebKit can deadlock the page when a
+      // garbage collection starts inside releaseLock():
+      // https://bugs.webkit.org/show_bug.cgi?id=326046
+      httpBatchLink({
+        headers() {
+          const headers = new Headers();
+          headers.set("x-trpc-source", "nextjs-react");
+          if (workspaceId) headers.set("x-workspace-id", workspaceId);
+          return headers;
+        },
+        transformer: SuperJSON,
+        url: `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`,
+      }),
+    ],
+  });
+}
+
 /**
  * @param props.onUnauthorized - A call failed because nobody is signed in.
  *   Read once, when the provider mounts.
@@ -62,46 +102,29 @@ export function TRPCReactProvider(props: {
 }) {
   const queryClient = getQueryClient(props.owner);
 
+  const { onUnauthorized, workspaceId } = props;
   const trpcClient = useMemo(
-    () =>
-      createTRPCClient<ApiRouter>({
-        links: [
-          loggerLink({
-            enabled: (op) =>
-              env.NODE_ENV === "development" ||
-              (op.direction === "down" && op.result instanceof Error),
-          }),
-          ...(props.onUnauthorized
-            ? [unauthorizedLink(props.onUnauthorized)]
-            : []),
-          // Read batches as plain JSON. The streaming link releases a stream
-          // reader for every result, and WebKit can deadlock the page when a
-          // garbage collection starts inside releaseLock():
-          // https://bugs.webkit.org/show_bug.cgi?id=326046
-          httpBatchLink({
-            headers() {
-              const headers = new Headers();
-              headers.set("x-trpc-source", "nextjs-react");
-              if (props.workspaceId)
-                headers.set("x-workspace-id", props.workspaceId);
-              return headers;
-            },
-            transformer: SuperJSON,
-            url: `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`,
-          }),
-        ],
+    () => createClient(workspaceId, onUnauthorized),
+    [workspaceId, onUnauthorized],
+  );
+  const trpcFor = useCallback(
+    (id: string) =>
+      createTRPCOptionsProxy<ApiRouter, WorkspaceKeys>({
+        client: createClient(id, onUnauthorized),
+        keyPrefix: id,
+        queryClient,
       }),
-    [props.workspaceId, props.onUnauthorized],
+    [onUnauthorized, queryClient],
   );
 
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider
-        keyPrefix={props.workspaceId ?? ""}
+        keyPrefix={workspaceId ?? ""}
         trpcClient={trpcClient}
         queryClient={queryClient}
       >
-        {props.children}
+        <WorkspaceTRPC value={trpcFor}>{props.children}</WorkspaceTRPC>
       </TRPCProvider>
     </QueryClientProvider>
   );

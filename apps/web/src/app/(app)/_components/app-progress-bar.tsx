@@ -1,8 +1,9 @@
 "use client";
 
 import { Progress } from "@acme/ui/progress";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import React from "react";
+import { withinWorkspace, workspaceIdFromPath } from "~/workspaces/paths";
 
 const START_PROGRESS_INTERVAL_MS = 120;
 const END_PROGRESS_TIMEOUT_MS = START_PROGRESS_INTERVAL_MS * 3;
@@ -15,7 +16,6 @@ type ApplicationProgressProps = Omit<
 
 export function AppProgressBar({ ...props }: ApplicationProgressProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const [progress, setProgress] = React.useState(0);
 
@@ -23,12 +23,7 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
   const progressIntervalRef = React.useRef<number | null>(null);
   const completionTimeoutRef = React.useRef<number | null>(null);
 
-  const navKey = React.useMemo(
-    () => buildNavKey(pathname, searchParams),
-    [pathname, searchParams],
-  );
-
-  const prevNavKeyRef = React.useRef(navKey);
+  const prevPathnameRef = React.useRef(pathname);
 
   const clearTimers = React.useEffectEvent(() => {
     if (progressIntervalRef.current) {
@@ -82,8 +77,14 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
   });
 
   React.useEffect(() => {
-    const prev = prevNavKeyRef.current;
-    if (navKey === prev) return;
+    const prev = prevPathnameRef.current;
+    if (pathname === prev) return;
+    prevPathnameRef.current = pathname;
+
+    if (!showsProgress(prev, pathname)) {
+      resetProgress();
+      return;
+    }
 
     // If the bar isn't running, we still want a quick "pop" to indicate nav.
     if (isIdle()) resetProgress();
@@ -93,10 +94,8 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
       endProgress();
     }, 0);
 
-    prevNavKeyRef.current = navKey;
-
     return () => window.clearTimeout(timeoutId);
-  }, [navKey]);
+  }, [pathname]);
 
   React.useEffect(() => clearTimers, []);
 
@@ -106,7 +105,20 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
   return <Progress value={progress} {...props} />;
 }
 
-function buildNavKey(pathname: string, searchParams: URLSearchParams | null) {
-  const qs = searchParams ? searchParams.toString() : "";
-  return qs ? `${pathname}?${qs}` : pathname;
+const content = /^\/(?:pages|folders|journal)\/[^/]+$/;
+const journal = /^\/journal(?:\/|$)/;
+const account = /^\/(?:account|subscription)(?:\/|$)/;
+
+/**
+ * Only opening a page, a folder, a journal entry or an account screen shows
+ * progress. Another workspace, the main views and the days of an open journal
+ * show at once.
+ */
+function showsProgress(from: string, to: string) {
+  if (account.test(to)) return true;
+  const fromWorkspace = workspaceIdFromPath(from);
+  if (fromWorkspace && fromWorkspace !== workspaceIdFromPath(to)) return false;
+  const path = withinWorkspace(to);
+  if (journal.test(path) && journal.test(withinWorkspace(from))) return false;
+  return content.test(path);
 }

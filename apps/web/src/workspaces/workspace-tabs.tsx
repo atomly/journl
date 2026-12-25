@@ -21,7 +21,9 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { linkPrefetch } from "./paths";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
 
@@ -49,12 +51,14 @@ function Tab({
   item,
   index,
   active,
+  onIntent,
   onSelect,
   onStep,
 }: {
   item: WorkspaceTab;
   index: number;
   active: boolean;
+  onIntent: () => void;
   onSelect: () => void;
   onStep: (delta: 1 | -1) => void;
 }) {
@@ -65,14 +69,14 @@ function Tab({
     <Tooltip disabled={drag.isDragging}>
       <TooltipTrigger
         render={
-          // biome-ignore lint/a11y/useAnchorContent: The icon is decorative; `aria-label` names the link.
-          <a
+          <Link
             ref={(node) => {
               drag.setNodeRef(node);
               drop.setNodeRef(node);
             }}
             {...drag.listeners}
             href={item.href}
+            prefetch={linkPrefetch(item.href)}
             draggable={false}
             aria-label={item.name}
             aria-current={active ? "true" : undefined}
@@ -81,6 +85,8 @@ function Tab({
               "journl-workspace-tab",
               drag.isDragging && "opacity-30",
             )}
+            onFocus={onIntent}
+            onPointerEnter={onIntent}
             onClick={(event) => {
               // Let the browser open a new tab or window when it was asked to.
               if (
@@ -105,7 +111,7 @@ function Tab({
             <span className="journl-workspace-tile">
               <WorkspaceIcon icon={item.icon} />
             </span>
-          </a>
+          </Link>
         }
       />
       <TooltipContent className="pointer-coarse:hidden">
@@ -178,12 +184,15 @@ function Dots({
 export function WorkspaceTabs({
   items,
   currentId,
+  onIntent,
   onSelect,
   onReorder,
   onCreate,
 }: {
   items: WorkspaceTab[];
   currentId: string | undefined;
+  /** The pointer or focus is on a workspace, so a switch may follow. */
+  onIntent?: (id: string) => void;
   onSelect: (id: string) => void;
   onReorder: (ids: string[]) => void;
   onCreate: () => void;
@@ -353,6 +362,7 @@ export function WorkspaceTabs({
                     item={item}
                     index={index}
                     active={item.id === currentId}
+                    onIntent={() => onIntent?.(item.id)}
                     onSelect={() => {
                       if (
                         performance.now() - lastDrag.current >

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  linkPrefetch,
   switchWorkspacePath,
   withinWorkspace,
   workspaceIdFromPath,
@@ -45,4 +46,17 @@ test.each([
   ["/explore/clusters/id/sources?key=abc", "/explore"],
 ])("switching from %s forgets source-specific identities", (path, expected) => {
   expect(switchWorkspacePath(`/w/one${path}`, "two")).toBe(`/w/two${expected}`);
+});
+
+test("preloads whole pages only when they carry no content of their own", () => {
+  for (const path of ["/pages", "/pages?tab=folders", "/explore"])
+    expect(linkPrefetch(`/w/a${path}`)).toBe(true);
+  for (const path of [
+    "/journal",
+    "/journal/2026-12-24",
+    "/pages/one",
+    "/explore?documentId=one",
+    "/explore/notes/one",
+  ])
+    expect(linkPrefetch(`/w/a${path}`)).toBeUndefined();
 });

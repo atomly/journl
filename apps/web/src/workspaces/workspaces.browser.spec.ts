@@ -110,6 +110,58 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await other.close();
 });
 
+test("a switch opens the workspace before the server answers", async ({
+  page,
+  isMobile,
+}) => {
+  const { id } = await addWorkspace(page, "Garden", "Sprout");
+  const created = await page.request.post("/api/trpc/pages.create", {
+    data: { json: { title: "Seed list" } },
+    headers: { "x-workspace-id": id },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+
+  const preloaded = Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes("tree.getChildrenPaginated") &&
+        response.request().headers()["x-workspace-id"] === id,
+    ),
+    page.waitForResponse(
+      (response) =>
+        response.url().includes(`/w/${id}/journal`) &&
+        "next-router-prefetch" in response.request().headers(),
+    ),
+  ]);
+  await page.goto(`/w/${browserFixture.owner}/journal`);
+  await openNavigation(page, isMobile);
+  await preloaded;
+
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(
+    (url) =>
+      url.pathname.startsWith(`/w/${id}/`) ||
+      url.pathname.startsWith("/api/trpc/"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  await tab(page, "Garden").click();
+  await expect(page).toHaveURL(`/w/${id}/journal`);
+  await expect(page.getByRole("heading", { name: "Garden" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Seed list" })).toBeVisible();
+  await expect(page.locator(".better-editor-tiptap")).toHaveCount(0);
+
+  answer();
+  await expect(
+    page.locator('.better-editor-tiptap[contenteditable="true"]').first(),
+  ).toBeVisible();
+});
+
 test("reorder, rename and permanently delete a workspace", async ({
   page,
   isMobile,

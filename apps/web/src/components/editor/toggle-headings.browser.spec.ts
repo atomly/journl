@@ -1,13 +1,10 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 /** Open an empty journal entry. Each test and browser needs its own date. */
 async function openEntry(page: Page, date: string) {
   await page.goto(`/journal/${date}`);
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.click();
   return editor;

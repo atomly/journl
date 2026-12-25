@@ -249,18 +249,20 @@ test("after a touch drag the caret stays with the block, and the handle follows 
       return selection?.isCollapsed ? block?.textContent : null;
     });
 
-  await drag.reach(row("Row 24"));
-  await beside("Row 24");
-  await move("Row 24", "Row 21");
-  await expect.poll(caret).toBe("Row 24");
+  // Near the top or bottom edge the page scrolls during a drag, so these rows are
+  // in the middle of the screen.
+  await drag.reach(row("Row 18"));
+  await beside("Row 18");
+  await move("Row 18", "Row 15");
+  await expect.poll(caret).toBe("Row 18");
 
-  await drag.reach(row("Row 26"));
-  await beside("Row 26");
+  await drag.reach(row("Row 20"));
+  await beside("Row 20");
   await expect(handle).toBeVisible();
   // The second drag moves this block only.
   const before = (await layout(editor)).map((block) => block.text);
-  const moved = await move("Row 26", "Row 22");
-  await expect.poll(caret).toBe("Row 26");
-  const others = (texts: string[]) => texts.filter((text) => text !== "Row 26");
+  const moved = await move("Row 20", "Row 16");
+  await expect.poll(caret).toBe("Row 20");
+  const others = (texts: string[]) => texts.filter((text) => text !== "Row 20");
   expect(others(moved)).toEqual(others(before));
 });

@@ -129,7 +129,14 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
       <span ref={icon} className="inline-flex rounded-full">
         <PopoverTrigger render={<ProblemIcon problem={problem} />} />
       </span>
-      <PopoverContent align="end" sideOffset={8} className="gap-3 p-4">
+      {/* Without a press on the icon it opened in the middle of a sentence.
+          The next space would press the button if that took the focus. */}
+      <PopoverContent
+        initialFocus={(pressedWith) => pressedWith !== ""}
+        align="end"
+        sideOffset={8}
+        className="gap-3 p-4"
+      >
         <PopoverHeader className="gap-1">
           <PopoverTitle>{title}</PopoverTitle>
           <PopoverDescription>{description}</PopoverDescription>

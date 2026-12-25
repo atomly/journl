@@ -78,13 +78,36 @@ export const OfflineWithUnsavedEdits = meta.story({
 
 export const OutdatedTab = meta.story({
   args: { problem: { kind: "reload", unsaved: false } },
-  play: async ({ args, canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Reload" }));
+  play: async ({ args, canvasElement, userEvent }) => {
+    const typingIn = canvasElement.ownerDocument.activeElement;
+    // The notice opens in the middle of a sentence and leaves the focus there.
+    await userEvent.keyboard("s");
     const page = within(canvasElement.ownerDocument.body);
     const details = await page.findByRole("dialog");
+    await waitFor(() => expect(details).toBeVisible());
+    await userEvent.keyboard("till writing ");
+    await expect(canvasElement.ownerDocument.activeElement).toBe(typingIn);
+    await expect(args.onReload).not.toHaveBeenCalled();
     await userEvent.click(
       within(details).getByRole("button", { name: "Reload" }),
     );
+    await expect(args.onReload).toHaveBeenCalledOnce();
+  },
+});
+
+export const OutdatedTabWithKeyboard = meta.story({
+  args: { problem: { kind: "reload", unsaved: false } },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    canvas.getByRole("button", { name: "Reload" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const page = within(canvasElement.ownerDocument.body);
+    const details = await page.findByRole("dialog");
+    await waitFor(() =>
+      expect(
+        within(details).getByRole("button", { name: "Reload" }),
+      ).toHaveFocus(),
+    );
+    await userEvent.keyboard("{Enter}");
     await expect(args.onReload).toHaveBeenCalledOnce();
   },
 });

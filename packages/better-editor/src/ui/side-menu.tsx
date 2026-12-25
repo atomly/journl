@@ -284,15 +284,18 @@ export function TiptapSideMenu({
       // The block was deleted, perhaps while its menu was open or mid-drag.
       cancelNativeBlockDrag(editor);
       release();
+      // The caret may not move after this, so nothing else would do it.
+      setId(selectedBlock(editor.state)?.id);
       return;
     }
     const node = editor.view.nodeDOM(target.pos);
     if (!(node instanceof HTMLElement)) return;
-    const body =
-      node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
     floating.refs.setPositionReference({
       contextElement: node,
       getBoundingClientRect() {
+        // React adds the row of a code block after the document changes.
+        const body =
+          node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
         const rect = body.getBoundingClientRect();
         const codeHeader =
           body.dataset.betterEditorBody === "codeBlock"
@@ -331,7 +334,7 @@ export function TiptapSideMenu({
         );
       },
     });
-  }, [editor, id, state, mobile, release, floating.refs]);
+  }, [editor, id, state, mobile, release, setId, floating.refs]);
   if (
     !editable ||
     !id ||
@@ -414,9 +417,6 @@ export function TiptapSideMenu({
           dragClosedMenu.current = true;
           setOpen(false);
         } else setPressed(false);
-      }}
-      select={() => {
-        select();
       }}
     >
       {(handle) =>

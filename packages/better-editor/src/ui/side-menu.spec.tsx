@@ -144,6 +144,8 @@ test.each(Object.entries(interactions))(
       });
       expect(editor.state.doc.textContent).toBe("BetaGamma");
       expect(document.body.textContent).not.toContain("Block menu contents");
+      // It goes to the caret's block, also when the caret does not move again.
+      expect(findHandle()).not.toBeNull();
       await act(async () => editor.commands.setTextSelection(12));
       expect(findHandle()).not.toBeNull();
     } finally {

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
@@ -53,13 +52,6 @@ for (const ending of ["touchend", "touchcancel"] as const) {
           <TouchBlockDrag
             editor={editor}
             id="first"
-            select={() =>
-              editor.view.dispatch(
-                editor.state.tr.setSelection(
-                  NodeSelection.create(editor.state.doc, 0),
-                ),
-              )
-            }
             onActiveChange={(active) => activity.push(active)}
           >
             {(handle) => (

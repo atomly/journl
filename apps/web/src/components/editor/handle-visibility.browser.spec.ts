@@ -129,3 +129,30 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
     .poll(async () => Math.abs((await relativeTop()) - initial))
     .toBeLessThan(2);
 });
+
+test("the handle is beside a new code block", async ({ page, isMobile }) => {
+  await page.goto("/journal");
+  await createPageFromSidebar(page);
+  const editor = page.locator(".better-editor-tiptap");
+  await typeParagraphs(editor, ["Alpha", "Beta"]);
+  await editor.press("Enter");
+  await page.keyboard.type("``` ");
+  const code = editor.locator('[data-better-editor-body="codeBlock"]');
+  await expect(code).toBeVisible();
+  // Desktop hides the handle while typing, until the mouse moves.
+  if (!isMobile) await code.hover();
+  const handle = page.getByRole("button", {
+    exact: true,
+    name: "Block actions",
+  });
+  await expect(handle).toBeVisible();
+  await expect
+    .poll(async () => {
+      const grip = await handle.boundingBox();
+      const block = await code.boundingBox();
+      if (!grip || !block) return false;
+      const center = grip.y + grip.height / 2;
+      return center > block.y && center < block.y + block.height;
+    })
+    .toBe(true);
+});

@@ -19,6 +19,8 @@ const { db, client } = createPostgresFixture({
   BlockNode: schema.BlockNode,
   Document: schema.Document,
   DocumentCollaboration: schema.DocumentCollaboration,
+  ExploreSnapshot: schema.ExploreSnapshot,
+  ExploreState: schema.ExploreState,
   JournalEntry: schema.JournalEntry,
   JournalReservation: schema.JournalReservation,
   user: schema.user,

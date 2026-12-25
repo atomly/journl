@@ -1,6 +1,6 @@
 "use client";
 
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { observeElementOffset, useVirtualizer } from "@tanstack/react-virtual";
 import {
   type ReactNode,
   useCallback,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { watchFling } from "./watch-fling";
 
 /** Rows mount this far outside the page, so their content opens before it shows. */
 const MOUNT_AHEAD = 800;
@@ -24,7 +25,7 @@ export function LongList<Row extends { key: string }>({
   children,
   estimateHeight,
   header,
-  rows,
+  rows: loaded,
   scroller,
   start,
 }: {
@@ -35,6 +36,13 @@ export function LongList<Row extends { key: string }>({
   scroller: HTMLElement;
   start: number;
 }) {
+  // Rows that load above a moving page wait until it stops. Making room for them
+  // sets the scroll position, which iOS ignores during a fling.
+  const [moving, setMoving] = useState(false);
+  const [rows, setRows] = useState(loaded);
+  if (rows !== loaded && !(moving && rows[0]?.key !== loaded[0]?.key))
+    setRows(loaded);
+
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const heightOf = (index: number) => {
@@ -55,6 +63,31 @@ export function LongList<Row extends { key: string }>({
       rows
         .slice(0, start)
         .reduce((height, row) => height + estimateHeight(row), 0),
+    observeElementOffset: useCallback<typeof observeElementOffset>(
+      (instance, report) => {
+        const stopObserving = observeElementOffset(instance, report);
+        // Without a scroll event for 150 ms the list takes a fling to be over,
+        // and sets the position too early. Tell it that the page still moves.
+        // It ignores a position it already has, so report one a hair away from it
+        // and from the last.
+        let hair = 0.01;
+        const stopWatching = watchFling(scroller, {
+          onChange: (isMoving) => {
+            setMoving(isMoving);
+            if (!isMoving) report(scroller.scrollTop, false);
+          },
+          onMoving: () => {
+            hair = 0.03 - hair;
+            report(scroller.scrollTop + hair, true);
+          },
+        });
+        return () => {
+          stopObserving?.();
+          stopWatching();
+        };
+      },
+      [scroller],
+    ),
     paddingStart: headerHeight,
     // A number of rows says little: a day has one line or a hundred.
     rangeExtractor: ({ count, endIndex, startIndex }) => {
@@ -69,6 +102,13 @@ export function LongList<Row extends { key: string }>({
     // while its rows grow.
     scrollEndThreshold: -1,
   });
+  // The rule of the list itself, without its exception: a row above that changes
+  // height again would move the text while someone scrolls up.
+  list.shouldAdjustScrollPositionOnItemSizeChange = (row, _, instance) => {
+    const top = instance.scrollOffset ?? 0;
+    const measured = instance.itemSizeCache.has(row.key);
+    return measured ? row.end <= top : row.start < top;
+  };
 
   const atTop = useRef(true);
   useLayoutEffect(() => {

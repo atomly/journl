@@ -69,6 +69,30 @@ Two of its options need care:
   holds the first day when that height changes. At the very top we show the line
   instead.
 
+#### Flings on iPhones
+
+Someone flicks hard towards newer days, and ten entries load while the page still
+glides. From iOS 27, momentum keeps its own position and drops any position that
+a script sets. The library knows this and waits for the fling to end. But it
+takes 150 ms without a scroll event for the end, and the page can be too busy to
+report one, often because the entries just loaded. The library then set the
+position too early, iOS dropped it, and the text jumped by the height of
+everything that had loaded. The maintainers
+[list this as a known gap](https://github.com/TanStack/virtual/issues/1307), and
+[virtua has it too](https://github.com/inokawa/virtua/issues/1067).
+
+So `long-list.tsx` does three things:
+
+- Days that load above wait until the page stops. The fling could not have
+  reached them anyway.
+- Until the page stops, `watch-fling.ts` tells the library every 50 ms that it
+  still moves. The browser's `scrollend` event ends that, or a second without
+  any movement.
+- A day above that changes height again also counts while scrolling up. The
+  library leaves that out by default.
+
+If the library waits for `scrollend` itself one day, `watch-fling.ts` can go.
+
 We tried three other ways:
 
 | Option | What happened |

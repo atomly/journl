@@ -23,13 +23,21 @@ async function openSlowly(page: Page, delay = 800) {
 /**
  * Scroll by `step` in every frame, and report each time the text moved by
  * anything else.
+ *
+ * @param options.fling - Scroll like the momentum of a finger on iOS 27. It
+ *   keeps its own position, so it drops any position that the page sets.
  */
 async function jumps(
   page: Page,
-  { ms, pause = 0, step }: { ms: number; pause?: number; step: number },
+  {
+    fling = false,
+    ms,
+    pause = 0,
+    step,
+  }: { fling?: boolean; ms: number; pause?: number; step: number },
 ) {
   return page.evaluate(
-    async ({ ms, pause, step }) => {
+    async ({ fling, ms, pause, step }) => {
       const scroller = document.querySelector("[data-app-container]");
       if (!scroller) throw new Error("The page does not scroll");
       const places = () => {
@@ -61,13 +69,27 @@ async function jumps(
             probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
           });
         });
+      // Scrolling by script ends after each step. Momentum ends once.
+      const hideEnd = (event: Event) => event.stopImmediatePropagation();
+      if (fling) {
+        window.addEventListener("scrollend", hideEnd, true);
+        scroller.dispatchEvent(new Event("touchstart"));
+        scroller.dispatchEvent(new Event("touchend"));
+      }
+      let momentum = scroller.scrollTop;
       const start = performance.now();
       let asked = 0;
       let before = await frame();
       while (performance.now() - start < ms) {
         const at = performance.now() - start;
         // Stopping between flings lets the page settle, as a reader would.
-        if (step && at % (500 + pause) < 500) {
+        if (fling) {
+          const from = momentum;
+          momentum = Math.max(0, momentum + step);
+          scroller.scrollTop = momentum;
+          scroller.dispatchEvent(new Event("scroll"));
+          asked = momentum - from;
+        } else if (step && at % (500 + pause) < 500) {
           const from = scroller.scrollTop;
           scroller.scrollBy(0, step);
           // A finger or a wheel moves the page and reports it at once. After
@@ -85,9 +107,13 @@ async function jumps(
           found.push({ at: Math.round(at), moved });
         before = now;
       }
+      if (fling) {
+        window.removeEventListener("scrollend", hideEnd, true);
+        scroller.dispatchEvent(new Event("scrollend"));
+      }
       return found;
     },
-    { ms, pause, step },
+    { fling, ms, pause, step },
   );
 }
 
@@ -109,6 +135,23 @@ test("the text follows the scroll while newer days load above", async ({
   const feed = await openSlowly(page);
   expect(await jumps(page, { ms: 4000, pause: 500, step: -50 })).toEqual([]);
   expect(feed.newer()).toBeGreaterThan(0);
+});
+
+test("a fling keeps the text in place while newer days load above", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(!isMobile, "Only iOS drops the position that a page sets.");
+  const feed = await openSlowly(page, 500);
+  const scroller = page.locator("[data-app-container]");
+  expect(await jumps(page, { fling: true, ms: 4000, step: -30 })).toEqual([]);
+  expect(feed.newer()).toBeGreaterThan(0);
+  // The days that loaded meanwhile take their place once the page stops, and
+  // the text still does not move.
+  const height = () => scroller.evaluate((element) => element.scrollHeight);
+  const before = await height();
+  expect(await jumps(page, { ms: 1500, step: 0 })).toEqual([]);
+  expect(await height()).toBeGreaterThan(before);
 });
 
 test("the text follows the scroll while older days load below", async ({

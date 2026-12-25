@@ -21,6 +21,7 @@ import { insertEdgeAtPosition } from "../../trpc/procedures/tree-helpers";
 import { listWorkspaces } from "../../workspaces/server";
 import { createTestTables } from "../postgres-schema";
 import { startAIGatewayStub } from "./ai-gateway";
+import { blockTypeExamples } from "./block-type-examples";
 import { browserFixture as data, fixtureId } from "./data";
 
 /**
@@ -496,6 +497,27 @@ try {
       workspace_id: data.owner,
     })),
   );
+  const blockTypesId = fixtureId(3000);
+  const blockTypesOwned = {
+    document_id: blockTypesId,
+    user_id: data.otherOwner,
+    workspace_id: data.otherOwner,
+  };
+  const blockTypes = documentRows(blockTypeExamples(blockTypesId));
+  await db.insert(schema.Document).values({
+    id: blockTypesId,
+    user_id: data.otherOwner,
+    workspace_id: data.otherOwner,
+  });
+  await db
+    .insert(schema.JournalEntry)
+    .values({ date: data.blockTypesDate, ...blockTypesOwned });
+  await db
+    .insert(schema.BlockNode)
+    .values(blockTypes.blocks.map((row) => ({ ...row, ...blockTypesOwned })));
+  await db
+    .insert(schema.BlockEdge)
+    .values(blockTypes.edges.map((row) => ({ ...row, ...blockTypesOwned })));
   for (const number of [2700, 2701]) {
     const id = fixtureId(number);
     await db

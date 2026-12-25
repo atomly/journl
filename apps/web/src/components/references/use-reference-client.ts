@@ -1,5 +1,10 @@
 "use client";
-import type { ReferenceClient, ReferenceTarget } from "@acme/references";
+import type {
+  KnownPreview,
+  ReferenceClient,
+  ReferencePreviewData,
+  ReferenceTarget,
+} from "@acme/references";
 import { QueryObserver, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTRPC } from "~/trpc/react";
@@ -11,8 +16,24 @@ export function useReferenceClient(): ReferenceClient {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const router = useWorkspaceRouter();
-  return useMemo<ReferenceClient>(
-    () => ({
+  return useMemo<ReferenceClient>(() => {
+    const previewKey = (target: ReferenceTarget) =>
+      trpc.references.getPreviews.queryKey({ targets: [target] });
+    const readPreview = (target: ReferenceTarget, known?: KnownPreview) => {
+      const cached = queryClient.getQueryData(previewKey(target))?.items[0]
+        ?.preview;
+      return known && isNewer(known.preview, cached) ? known.preview : cached;
+    };
+    const keepPreview = (
+      target: ReferenceTarget,
+      { preview, readAt }: KnownPreview,
+    ) =>
+      queryClient.setQueryData(
+        previewKey(target),
+        { items: [{ preview, target }] },
+        { updatedAt: readAt },
+      );
+    return {
       async loadEmbedContent(target, cursor) {
         const result = await queryClient.fetchQuery({
           ...trpc.references.getEmbedContent.queryOptions({
@@ -31,7 +52,8 @@ export function useReferenceClient(): ReferenceClient {
       async loadPreview(target) {
         const { items } = await queryClient.fetchQuery({
           ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
-          staleTime: 30_000,
+          // What is known can be just the name.
+          staleTime: 0,
         });
         return (
           items[0]?.preview ?? {
@@ -71,15 +93,20 @@ export function useReferenceClient(): ReferenceClient {
               .catch(() => {});
         }
       },
-      resolveUrl(url) {
+      readPreview,
+      async resolveUrl(url) {
         const parsed = new URL(url, window.location.origin);
         const value =
           parsed.origin === window.location.origin
             ? `${parsed.pathname}${parsed.search}${parsed.hash}`
             : parsed.href;
-        return queryClient.fetchQuery(
+        const result = await queryClient.fetchQuery(
           trpc.references.resolveUrls.queryOptions({ urls: [value] }),
         );
+        // The new reference shows its name as soon as it has its target.
+        for (const { preview, target } of result.items)
+          if (target) keepPreview(target, { preview, readAt: Date.now() });
+        return result;
       },
       subscribeEmbedContent(target, cursor, listener) {
         const observer = new QueryObserver(queryClient, {
@@ -108,7 +135,9 @@ export function useReferenceClient(): ReferenceClient {
           observer.destroy();
         };
       },
-      subscribePreview(target, listener) {
+      subscribePreview(target, listener, known) {
+        if (known && readPreview(target, known) === known.preview)
+          keepPreview(target, known);
         const observer = new QueryObserver(queryClient, {
           ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
           staleTime: 30_000,
@@ -128,7 +157,12 @@ export function useReferenceClient(): ReferenceClient {
           observer.destroy();
         };
       },
-    }),
-    [queryClient, router, trpc],
-  );
+    };
+  }, [queryClient, router, trpc]);
+}
+
+/** Whether a preview that came with a note replaces the cached one. */
+function isNewer(known: ReferencePreviewData, cached?: ReferencePreviewData) {
+  if (!cached) return true;
+  return (known.metadataUpdatedAt ?? "") > (cached.metadataUpdatedAt ?? "");
 }

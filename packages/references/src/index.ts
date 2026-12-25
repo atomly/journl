@@ -16,6 +16,8 @@ export type ReferencePreviewData = {
   compactLabel?: string;
   sourceStatus?: string;
   contentUpdatedAt?: string;
+  /** When the title last changed. The newest of two previews is right. */
+  metadataUpdatedAt?: string;
   /** Where the note lives, when the reader is in another workspace. */
   workspace?: { icon: string; name: string };
 };
@@ -107,6 +109,21 @@ export type InternalReferenceTarget = {
 };
 export type ExternalReferenceTarget = { kind: "external"; url: string };
 export type ReferenceTarget = InternalReferenceTarget | ExternalReferenceTarget;
+/**
+ * What the references in a note are called, read together with that note.
+ *
+ * A preview here has a name, but no `excerpt`. That loads when it is shown.
+ */
+export type KnownReferences = {
+  /** Milliseconds since 1970, by the clock of the server. */
+  readAt: number;
+  items: { target: InternalReferenceTarget; preview: ReferencePreviewData }[];
+};
+/** One of those, for its target. */
+export type KnownPreview = {
+  readAt: number;
+  preview: ReferencePreviewData;
+};
 export type ReferenceEmbedBlock = {
   id?: string;
   type: string;
@@ -119,6 +136,8 @@ export type ReferenceEmbedResult = {
   title?: string;
   href?: string;
   blocks?: ReferenceEmbedBlock[];
+  /** What the notes that the blocks refer to are called. */
+  references?: KnownReferences;
   truncated?: boolean;
   nextCursor?: string | null;
   contentUpdatedAt?: string;
@@ -131,10 +150,22 @@ export type ReferenceClient = {
       url?: string;
     }[];
   }>;
+  /** Load a preview with its excerpt. */
   loadPreview(target: ReferenceTarget): Promise<ReferencePreviewData>;
+  /**
+   * The best preview without loading anything, for the first render.
+   *
+   * @param known - What came with the note.
+   */
+  readPreview?(
+    target: ReferenceTarget,
+    known?: KnownPreview,
+  ): ReferencePreviewData | undefined;
+  /** Hear a preview now, unless it has to load, and each time it changes. */
   subscribePreview?(
     target: ReferenceTarget,
     listener: (preview: ReferencePreviewData) => void,
+    known?: KnownPreview,
   ): () => void;
   loadEmbedContent(
     target: Extract<ReferenceTarget, { kind: "document" }>,

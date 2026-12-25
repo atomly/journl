@@ -3,6 +3,7 @@
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { Page } from "@acme/db/schema";
+import type { KnownReferences } from "@acme/references";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
@@ -18,7 +19,7 @@ import { PageTitleTextarea } from "./page-title-textarea";
 export function PageEditor({
   page,
 }: {
-  page: Page & { document: DocumentSnapshot };
+  page: Page & { document: DocumentSnapshot; references?: KnownReferences };
 }) {
   const { id, document_id: documentId } = page;
   const title = usePageTitle(page);
@@ -58,6 +59,7 @@ export function PageEditor({
           showToolbar
           editable={editable}
           document={document}
+          knownReferences={page.references}
           onReady={(instance) => {
             editor.current = instance;
           }}

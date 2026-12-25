@@ -14,6 +14,11 @@
   text-decoration: none;
 }
 
+/* The name was not known when the chip first showed. */
+.content-reference[data-keeps-width] {
+  width: 12rem;
+}
+
 .content-reference > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -195,7 +200,13 @@
   line-height: 1.6;
 }
 
+/* The excerpt loads after the card shows. Keep room for its two lines. */
+.content-reference-card .content-reference-card-excerpt {
+  min-height: 2lh;
+}
+
 .content-reference-source {
+  min-height: 1lh;
   color: var(--muted-foreground);
   font-size: 0.7rem;
 }

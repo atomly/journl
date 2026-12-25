@@ -10,6 +10,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { readKnownReferences } from "~/references/known-references";
 import {
   classifyInternalUrl,
   getTargetKey,
@@ -88,7 +89,7 @@ export const referenceEmbedProcedures = {
           results.push({ status: "unavailable", target });
           continue;
         }
-        const [blocks, edges] = await Promise.all([
+        const [blocks, edges, references] = await Promise.all([
           ctx.db
             .select()
             .from(BlockNode)
@@ -107,6 +108,12 @@ export const referenceEmbedProcedures = {
                 eq(BlockEdge.document_id, target.documentId),
               ),
             ),
+          readKnownReferences(ctx.db, {
+            documentIds: [target.documentId],
+            readerWorkspaceId: ctx.workspaceId,
+            userId: ctx.session.user.id,
+            workspaceId: preview.workspaceId,
+          }),
         ]);
         const tree = documentBlocks(blocks, edges);
         const content = collectBlock(tree, target.blockId);
@@ -150,6 +157,7 @@ export const referenceEmbedProcedures = {
           blocks: pageBlocks,
           contentUpdatedAt: preview.contentUpdatedAt,
           href: preview.href,
+          references: references.get(target.documentId),
           status: "ready",
           target,
           title: preview.title,

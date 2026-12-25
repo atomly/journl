@@ -2,6 +2,7 @@
 
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
+import type { KnownReferences } from "@acme/references";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -44,6 +45,7 @@ type JournalEntryContextValue = {
   today: string;
   /** The saved copy. Absent until it is loaded. */
   document?: DocumentSnapshot;
+  references?: KnownReferences;
   isUnreadable: boolean;
   /** Ask the server for the day again, because its document is another one. */
   lookUp: () => void;
@@ -81,6 +83,7 @@ export function JournalEntryProvider({
       lookUp,
       markWritten: () =>
         onEntryChange({ ...entry, document_id: entry.document?.documentId }),
+      references: entry.references,
       today,
     }),
     [entry, lookUp, onEntryChange, today],
@@ -259,7 +262,7 @@ function OpenJournalEntry({
   snapshot,
 }: JournalEntryEditorProps & { snapshot: DocumentSnapshot }) {
   const entry = useJournalEntry();
-  const { date, documentId, lookUp, markWritten, today } = entry;
+  const { date, documentId, lookUp, markWritten, references, today } = entry;
   const { document, editable, flush, missing, writer } = useDocument(snapshot, {
     href: `/journal/${date}`,
     onEvent(event) {
@@ -304,6 +307,7 @@ function OpenJournalEntry({
           showToolbar="writing"
           agentEditorId={`journal-entry:${date}`}
           document={document}
+          knownReferences={references}
           editable={editable}
           writer={writer}
         >

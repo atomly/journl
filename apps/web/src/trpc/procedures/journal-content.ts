@@ -8,10 +8,12 @@ import {
 } from "@acme/db/schema";
 import { DocumentReadError } from "@acme/document";
 import { emptyDocument } from "@acme/document/empty-document";
+import type { KnownReferences } from "@acme/references";
 import { TRPCError } from "@trpc/server";
 import { canEditDocument } from "~/documents/access";
 import { documentServer } from "~/documents/document-adapter";
 import { lockExploreOwner } from "~/explore/refresh";
+import { readKnownReferences } from "~/references/known-references";
 import { workspaceOwner } from "~/workspaces/server";
 import type { TRPCContext } from "../trpc";
 
@@ -22,6 +24,8 @@ export type JournalListEntry = {
   document_id?: string;
   /** The saved copy. A date without writing has one to start typing in. */
   document?: DocumentSnapshot;
+  /** What the notes that the day refers to are called. */
+  references?: KnownReferences;
   /** The saved content could not be read. It is unchanged. */
   contentReadError?: true;
 };
@@ -94,11 +98,22 @@ export async function readEntries(
     )
     .$dynamic();
   const rows = await (limit === undefined ? query : query.limit(limit));
-  return Promise.all(
-    rows.map((row) =>
-      readJournalContent(row, (id) => documentServer(ctx).load(id)),
+  const [entries, references] = await Promise.all([
+    Promise.all(
+      rows.map((row) =>
+        readJournalContent(row, (id) => documentServer(ctx).load(id)),
+      ),
     ),
-  );
+    readKnownReferences(ctx.db, {
+      documentIds: rows.map((row) => row.document_id),
+      userId: ctx.session.user.id,
+      workspaceId: ctx.workspaceId,
+    }),
+  ]);
+  return entries.map((entry) => {
+    const known = entry.document_id && references.get(entry.document_id);
+    return known ? { ...entry, references: known } : entry;
+  });
 }
 
 /**

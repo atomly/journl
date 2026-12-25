@@ -1,33 +1,28 @@
 import { and, desc, eq, gt, inArray } from "@acme/db";
 import {
-  Document,
   DocumentEmbedding,
   JournalEntry,
-  Page,
-  TreeNode,
   zJournalEntryDate,
 } from "@acme/db/schema";
-import { documentBlocks, parseBlock } from "@acme/document";
+import { documentBlocks } from "@acme/document";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { publishNewName } from "~/documents/mentions";
-import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
-import { lockExploreOwner } from "~/explore/refresh";
-import { moveJournalEntry } from "~/workspaces/move";
-import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
-import { requireWorkspace } from "~/workspaces/server";
-import { saveBlocks } from "../shared/block-transaction";
-import { usageGuard, workspaceProcedure } from "../trpc";
 import {
-  type JournalListEntry,
-  readEntries,
+  convertEntryToPage,
+  moveJournalEntry,
   reserveDates,
-} from "./journal-content";
+} from "~/model/journal-entry";
+import {
+  readableWorkspaces,
+  requireWorkspace,
+  zReadFrom,
+} from "~/model/workspace";
+import { usageGuard, workspaceProcedure } from "../trpc";
+import { type JournalListEntry, readEntries } from "./journal-content";
 import { journalFeedProcedures } from "./journal-feed";
-import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 export const journalRouter = {
   ...journalFeedProcedures,
@@ -41,121 +36,15 @@ export const journalRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const owner = ctx.workspaceId;
-      const result = await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, owner);
-        await lockExploreOwner(tx, owner);
-        const current = await tx.query.JournalEntry.findFirst({
-          where: { date: input.date, workspace_id: owner },
-        });
-        if (current?.document_id !== input.documentId)
-          throw new TRPCError({
-            code: "CONFLICT",
-            message:
-              "This entry has changed. Reload it before moving it to a page.",
-          });
-        const [original] = await tx
-          .select({ id: Document.id })
-          .from(Document)
-          .where(
-            and(
-              eq(Document.id, current.document_id),
-              eq(Document.workspace_id, owner),
-            ),
-          )
-          .for("update");
-        if (!original)
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Journal document not found",
-          });
-        // Transfer the document, rather than copying its blocks. Existing block
-        // IDs, children, edges and references continue to identify the writing.
-        // Edits still arriving from open tabs follow it to the page.
-        const [page] = await tx
-          .insert(Page)
-          .values({
-            document_id: original.id,
-            title: input.title,
-            updated_at: current.updated_at,
-            user_id: ctx.session.user.id,
-            workspace_id: owner,
-          })
-          .returning();
-        if (!page)
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to create page",
-          });
-        const [node] = await tx
-          .insert(TreeNode)
-          .values({
-            node_type: "page",
-            page_id: page.id,
-            user_id: ctx.session.user.id,
-            workspace_id: owner,
-          })
-          .returning();
-        if (!node)
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to add the page to the page tree",
-          });
-        await insertEdgeAtPosition({
-          db: tx,
-          nodeId: node.id,
-          parentNodeId: input.parentNodeId,
-          workspaceId: owner,
-        });
-        const [replacement] = await tx
-          .insert(Document)
-          .values({ user_id: ctx.session.user.id, workspace_id: owner })
-          .returning();
-        if (!replacement)
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to create journal reference",
-          });
-        await tx
-          .update(JournalEntry)
-          .set({
-            document_id: replacement.id,
-            updated_at: replacement.updated_at,
-          })
-          .where(eq(JournalEntry.id, current.id));
-        const reference = parseBlock({
-          id: crypto.randomUUID(),
-          props: {
-            blockId: "",
-            documentId: original.id,
-            label: input.title,
-            targetKind: "document",
-            url: `/w/${owner}/pages/${page.id}`,
-            version: 1,
-          },
-          type: "referenceCard",
-        });
-        await saveBlocks(tx, replacement, [
-          {
-            args: {
-              data: { props: reference.props, type: reference.type },
-              id: reference.id,
-              parent_id: null,
-            },
-            type: "block_upsert",
-          },
-        ]);
-        await publishDocumentEvent(tx, {
-          documentId: original.id,
-          type: "moved",
-        });
-        await publishNewName(tx, {
-          documentId: original.id,
-          userId: ctx.session.user.id,
-        });
-        return { page };
-      });
-      await dispatchExploreRefresh(owner);
+      const { workspaceId } = ctx;
+      const result = await ctx.db.transaction((tx) =>
+        convertEntryToPage(
+          tx,
+          { userId: ctx.session.user.id, workspaceId },
+          input,
+        ),
+      );
+      await dispatchExploreRefresh(workspaceId);
       return result;
     }),
   getBetween: workspaceProcedure
@@ -196,7 +85,11 @@ export const journalRouter = {
       const read = () => readEntries(ctx, eq(JournalEntry.date, date));
       const [entry] = await read();
       if (entry) return entry;
-      const [empty] = await reserveDates(ctx, [date]);
+      const [empty] = await reserveDates(
+        ctx.db,
+        { userId: ctx.session.user.id, workspaceId: ctx.workspaceId },
+        [date],
+      );
       if (empty) return empty;
       // Someone started writing in between.
       const [created] = await read();

@@ -1,9 +1,9 @@
 import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
 import type { ApiRouter } from "./procedures";
 
+export type { BlockTransaction } from "~/model/blocks";
 export type { JournalListEntry } from "./procedures/journal-content";
 export type { JournalFeedPage } from "./procedures/journal-feed";
-export type { BlockTransaction } from "./shared/block-transaction";
 
 export type Subscription = inferProcedureOutput<
   ApiRouter["subscription"]["getSubscription"]

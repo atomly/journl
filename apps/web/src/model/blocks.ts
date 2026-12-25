@@ -11,15 +11,15 @@ import {
 } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
-import { env } from "../../env";
-import { markExploreDirty } from "../../explore/refresh";
-import { isRecord } from "../../lib/is-record";
+import { env } from "~/env";
+import { markExploreDirty } from "~/explore/refresh";
+import { isRecord } from "~/lib/is-record";
 import {
   extractReferenceOccurrences,
   getTargetKey,
   zReferenceProps,
-} from "../../references/reference-utils";
-import type { TRPCContext } from "../trpc";
+} from "~/references/reference-utils";
+import type { Db } from "./db";
 
 type BlockInsert = typeof BlockNode.$inferInsert;
 type EdgeInsert = typeof BlockEdge.$inferInsert;
@@ -66,7 +66,7 @@ function authoredText(value: unknown): string {
 }
 
 export async function rebuildReferenceProjection(
-  db: TRPCContext["db"],
+  db: Db,
   workspaceId: string,
   documentId: string,
   blocks: BlockNode[],
@@ -383,7 +383,7 @@ function validateReferenceProps(value: unknown) {
  * Does nothing for a document that no date has reserved.
  */
 async function createReservedEntry(
-  tx: TRPCContext["db"],
+  tx: Db,
   document: Pick<Document, "id" | "workspace_id" | "user_id">,
 ) {
   const [reservation] = await tx
@@ -412,7 +412,7 @@ async function createReservedEntry(
  * access and locked the owner and the document, in that order.
  */
 export async function saveBlocks(
-  db: TRPCContext["db"],
+  db: Db,
   source: Pick<Document, "id" | "workspace_id" | "user_id">,
   transactions: readonly BlockTransaction[],
 ) {

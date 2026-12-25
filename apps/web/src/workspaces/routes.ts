@@ -5,7 +5,7 @@ import { Folder, Page } from "@acme/db/schema";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getUser } from "~/auth/server";
-import { openWorkspaces } from "./server";
+import { openWorkspaces } from "~/model/workspace";
 
 /** The signed-in person's workspaces, loaded once for each request. */
 export const getWorkspaces = cache(async () => {

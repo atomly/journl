@@ -1041,8 +1041,9 @@ body:has([data-slot="dialog-content"][data-open])
   y: 1px;
   width: calc(100% - 2px);
   height: calc(100% - 2px);
-  rx: 9px;
-  animation: journl-workspace-ring 550ms linear both;
+  rx: var(--radius-xs);
+  /* The duration comes from the component, which switches when it is over. */
+  animation: journl-workspace-ring linear both;
   stroke-dasharray: 100;
 }
 @keyframes journl-workspace-ring {

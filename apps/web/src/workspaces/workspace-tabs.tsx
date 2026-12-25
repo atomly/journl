@@ -23,6 +23,8 @@ import {
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { SHOW_WORKSPACE_AFTER_MS } from "~/components/tree-drag";
+import { pointOf } from "~/lib/pointer";
 import { linkPrefetch } from "./paths";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
@@ -115,7 +117,12 @@ function Tab({
               <WorkspaceIcon icon={item.icon} />
               {opening && (
                 <svg aria-hidden className="journl-workspace-ring">
-                  <rect pathLength="100" />
+                  <rect
+                    pathLength="100"
+                    style={{
+                      animationDuration: `${SHOW_WORKSPACE_AFTER_MS}ms`,
+                    }}
+                  />
                 </svg>
               )}
             </span>
@@ -310,21 +317,16 @@ export function WorkspaceTabs({
   useEffect(() => {
     if (!receiving || groups < 2) return;
     const onMove = (event: Event) => {
-      const at =
-        "touches" in event && event instanceof TouchEvent
-          ? event.touches[0]
-          : event instanceof MouseEvent
-            ? event
-            : undefined;
+      const at = pointOf(event);
       const box = strip.current?.getBoundingClientRect();
       const over =
         at &&
         box &&
-        at.clientY > box.top &&
-        at.clientY < box.bottom &&
-        at.clientX > box.left - EDGE_PX &&
-        at.clientX < box.right + EDGE_PX;
-      pointerX.current = over ? at.clientX : undefined;
+        at.y > box.top &&
+        at.y < box.bottom &&
+        at.x > box.left - EDGE_PX &&
+        at.x < box.right + EDGE_PX;
+      pointerX.current = over ? at.x : undefined;
       follow.current();
     };
     const options = { capture: true, passive: true };

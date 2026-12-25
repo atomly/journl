@@ -324,7 +324,7 @@ function useStartWriting(
 ) {
   const arrival = useRef(arriving);
   useEffect(() => {
-    if (!arrival.current || !editor?.isEditable) return;
+    if (!arrival.current || !editor) return;
     let frameId: number;
     const arrive = () => {
       // The list hides its rows until it has reached the day, and a hidden

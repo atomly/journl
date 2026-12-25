@@ -230,11 +230,10 @@ export function DocumentToolbar({
           }
         }}
       >
-        {/* Only the buttons are inert while the note is offline or catching up.
-            An inert bar would ignore a swipe too, and could not be scrolled.
-            The delay keeps a short catch-up from flashing. */}
+        {/* Only the buttons are inert while the note can't be edited. An inert
+            bar would ignore a swipe too, and could not be scrolled. */}
         <div
-          className="flex shrink-0 items-center gap-1 inert:opacity-50 inert:transition-opacity inert:delay-300"
+          className="flex shrink-0 items-center gap-1 inert:opacity-50 inert:transition-opacity"
           inert={!editable}
         >
           <EditorToolbarItems

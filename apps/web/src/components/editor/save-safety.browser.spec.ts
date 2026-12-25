@@ -260,8 +260,6 @@ test.describe("document editor", () => {
       await proceed;
       await route.continue();
     });
-    // The day is read-only until its document has opened.
-    await expect(editor).toHaveAttribute("contenteditable", "true");
     await expect(editor).toContainText("Paragraph 60:");
     const firstParagraph = editor.getByText(/^Paragraph 1:/);
     await firstParagraph.click();

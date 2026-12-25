@@ -478,7 +478,7 @@ test("a lookup that finishes while the editor is read-only settles once editing 
       "Alias",
       "contentReference",
     );
-    // A session catching up locks the editor for a moment.
+    // The editor is locked while the assistant writes.
     editor.setEditable(false);
     finish?.(resolved);
     await delayed;

@@ -78,6 +78,8 @@ Add a token when none fits.
 
 ## Stories
 
+Throwaway change to test the preview clean-up.
+
 Each primitive's stories sit next to it, such as `src/button.stories.tsx`.
 Journl's own components have a separate Storybook in `apps/web` that uses the
 same commands. Read the project-level Storybook skills before writing stories.

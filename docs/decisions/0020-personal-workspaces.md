@@ -108,7 +108,7 @@ or slide along the dots to look around. Only a press on an icon switches.
 | Switch while the sidebar is closed | The workspace name in the header becomes a menu. |
 | Switch from the keyboard | `Ctrl+1` to `Ctrl+9` on a Mac, `Alt+1` to `Alt+9` elsewhere. Browsers reserve `⌘` and `Ctrl` with a number for their own tabs. |
 | Reorder | Drag an icon, or press `Alt` with an arrow key on it. Hold it at an edge to reach the next group. |
-| Rename or delete | Open the menu on the workspace's name. No separate management screen. |
+| Rename, create or delete | Open the menu on the workspace's name. It also switches by name, for people who don't recognize an icon. No separate management screen. |
 
 A switch keeps the kind of screen. December 19 opens December 19, and Pages
 opens Pages. An open page has no equivalent, so Journl opens the Pages screen.

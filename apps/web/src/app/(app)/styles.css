@@ -891,6 +891,21 @@ body:has([data-slot="dialog-content"][data-open])
     opacity: 0;
   }
 }
+/* The check comes before the shortcut, so the shortcuts line up. */
+[data-slot="dropdown-menu-radio-item"].journl-workspace-heading-choice {
+  padding-right: 8px;
+}
+.journl-workspace-heading-choice
+  > [data-slot="dropdown-menu-radio-item-indicator"] {
+  position: static;
+  order: 1;
+  margin-left: auto;
+}
+.journl-workspace-heading-choice > [data-slot="dropdown-menu-shortcut"] {
+  order: 2;
+  margin-left: 0;
+  letter-spacing: 0;
+}
 
 /* Four icons fill the strip. Tabs share its width, so a narrow panel shrinks
    their hit areas instead of cutting one off. */
@@ -1252,7 +1267,8 @@ div.journl-workspace-list > button {
   .journl-workspace-list button[data-edit] {
     width: 48px;
   }
-  .journl-workspace-list kbd {
+  .journl-workspace-list kbd,
+  .journl-workspace-heading-choice > [data-slot="dropdown-menu-shortcut"] {
     display: none;
   }
 }

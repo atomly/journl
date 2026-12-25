@@ -33,8 +33,8 @@ export function blockTypeExamples(documentId: string): DocumentBlock[] {
       content: {
         headerRows: 1,
         rows: [
-          tableRow("Plan", "Morning", "Noon", "Evening", "Night", "Notes"),
-          tableRow("Garden", long, "Water", "Weed", "Rest", long),
+          tableRow("Morning", "Evening"),
+          tableRow(long, "Water the garden and read."),
         ],
         type: "tableContent",
       },

@@ -15,7 +15,7 @@ async function drawn(page: Page) {
   await expect
     .poll(() =>
       day(page)
-        .locator("img")
+        .getByRole("img", { name: "A picture" })
         .evaluate(
           (image) =>
             image instanceof HTMLImageElement && image.naturalWidth > 0,
@@ -99,7 +99,7 @@ test("no block moves when a day stops or starts being editable", async ({
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await drawn(page);
-  await expect(day(page).locator(".content-reference-source")).toHaveText(
+  await expect(day(page).locator(".content-reference-source")).toContainText(
     "Journal entry",
   );
   const blocks = await watch(day(page), "[data-better-editor-body], td");

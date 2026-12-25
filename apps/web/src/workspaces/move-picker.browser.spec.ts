@@ -20,7 +20,9 @@ const option = (page: Page, name: string | RegExp) =>
   page
     .getByRole("listbox", { name: "Places" })
     .getByRole("option", { exact: true, name });
-const toast = (page: Page) => page.locator('[data-slot="toast"]');
+/** The message on screen, without an older one that is still fading out. */
+const toast = (page: Page) =>
+  page.locator('[data-slot="toast"]:not([data-ending-style])');
 
 async function openPicker(scope: Page | Locator, page: Page, name: string) {
   const actions = scope.getByRole("button", {

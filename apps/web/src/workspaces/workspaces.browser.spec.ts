@@ -336,6 +336,7 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   await expect(page).toHaveURL(`/w/${browserFixture.owner}/journal`);
   await toast.getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
+  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
 
   await page.goto(`/w/${work.id}/pages/${note.id}`);
   await expect(page.getByPlaceholder("New page")).toHaveValue(title);

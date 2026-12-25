@@ -53,7 +53,8 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await page.getByRole("menuitem", { name: "New workspace" }).click();
   const create = page.getByRole("dialog", { name: "New workspace" });
   await create.getByRole("textbox", { name: "Name" }).fill("Garden");
-  await create.getByRole("button", { exact: true, name: "Sprout" }).click();
+  await create.getByRole("button", { name: "Change icon" }).click();
+  await page.getByRole("gridcell", { exact: true, name: "Sprout" }).click();
   await create.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
   await expect(page.locator("header[data-hidden]")).toContainText("Garden");
@@ -164,7 +165,7 @@ test("a new account opens its journal in a workspace of its own", async ({
 test("reorder, rename and permanently delete a workspace", async ({
   page,
   isMobile,
-}) => {
+}, info) => {
   await addWorkspace(page, "Research notes for a very long project");
   await addWorkspace(page, "Travel", "Mountain");
   await page.goto(`${home}/pages`);
@@ -201,8 +202,24 @@ test("reorder, rename and permanently delete a workspace", async ({
   await page.getByRole("menuitem", { name: "Edit workspace" }).click();
   const edit = page.getByRole("dialog", { name: "Edit workspace" });
   await edit.getByRole("textbox", { name: "Name" }).fill("Reading");
+  const change = edit.getByRole("button", { name: "Change icon" });
+  const picker = page.getByRole("dialog", { name: "Choose an icon" });
+  await change.click();
+  await page.screenshot({
+    animations: "disabled",
+    path: info.outputPath("icon-picker.png"),
+  });
+  // Escape closes the picker and leaves the dialog.
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await change.click();
+  await picker.getByRole("tab", { name: "Emoji" }).click();
+  await picker.getByRole("combobox", { name: "Search emoji" }).fill("library");
+  await picker.getByRole("gridcell", { exact: true, name: "books" }).click();
+  await expect(picker).toBeHidden();
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
+  await expect(heading("Reading")).toContainText("📚");
 
   await heading("Reading").click();
   await page.getByRole("menuitem", { name: "Delete workspace…" }).click();

@@ -160,6 +160,31 @@ function ComboboxItem({
   );
 }
 
+/** A row of a `grid` list. Its columns come from `className`. */
+function ComboboxRow({ className, ...props }: ComboboxPrimitive.Row.Props) {
+  return (
+    <ComboboxPrimitive.Row
+      data-slot="combobox-row"
+      className={cn(className)}
+      {...props}
+    />
+  );
+}
+
+/** An item of a `grid` list. Its color shows that it's chosen, not a check. */
+function ComboboxCell({ className, ...props }: ComboboxPrimitive.Item.Props) {
+  return (
+    <ComboboxPrimitive.Item
+      data-slot="combobox-cell"
+      className={cn(
+        "flex cursor-default select-none items-center justify-center rounded-md leading-none outline-hidden data-highlighted:data-selected:bg-(--selected-hover) data-disabled:pointer-events-none data-highlighted:bg-muted data-selected:bg-(--selected) data-selected:text-(--selected-foreground) data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
   return (
     <ComboboxPrimitive.Group
@@ -282,6 +307,7 @@ function useComboboxAnchor() {
 
 export {
   Combobox,
+  ComboboxCell,
   ComboboxChip,
   ComboboxChips,
   ComboboxChipsInput,
@@ -293,6 +319,7 @@ export {
   ComboboxItem,
   ComboboxLabel,
   ComboboxList,
+  ComboboxRow,
   ComboboxSeparator,
   ComboboxTrigger,
   ComboboxValue,

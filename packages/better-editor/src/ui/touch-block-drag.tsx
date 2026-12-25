@@ -1,15 +1,20 @@
 "use client";
 import {
+  type Activators,
   DndContext,
+  type SensorInstance,
+  type SensorProps,
   TouchSensor,
   useDraggable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection } from "@tiptap/pm/state";
 import {
   type ReactNode,
+  type TouchEvent as ReactTouchEvent,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -24,25 +29,89 @@ import { closeEditorHistory } from "../engine/metadata";
 
 export const BLOCK_DRAG_DISTANCE = 6;
 
-/** How long dnd-kit keeps clearing the page's selection after a drag. */
-const SELECTION_CLEARED_MS = 50;
+type Point = { x: number; y: number };
 
-// dnd-kit 6.3.1 can lose a quick release or let the next tap inherit an old
-// activation. Commit public lifecycle callbacks atomically; keep sensor behavior.
-class ImmediateTouchSensor extends TouchSensor {
-  constructor(props: ConstructorParameters<typeof TouchSensor>[0]) {
-    super({
-      ...props,
-      onCancel: () =>
-        flushSync(() => {
-          props.onCancel();
-        }),
-      onEnd: () =>
-        flushSync(() => {
-          props.onEnd();
-        }),
-      onStart: (coordinates) => flushSync(() => props.onStart(coordinates)),
+/**
+ * Reports one finger that drags a handle.
+ *
+ * dnd-kit's `TouchSensor` clears the page's selection, which loses the caret.
+ * Its updates can also arrive after a quick release or the next tap, so this
+ * one applies them at once.
+ */
+class FingerSensor implements SensorInstance {
+  static activators: Activators<{ point: RefObject<Point | null> }> = [
+    {
+      eventName: "onTouchStart",
+      handler: ({ nativeEvent }: ReactTouchEvent) =>
+        nativeEvent.touches.length === 1,
+    },
+  ];
+  static setup = TouchSensor.setup;
+  autoScrollEnabled = true;
+
+  constructor({
+    active,
+    event,
+    onAbort,
+    onCancel,
+    onEnd,
+    onMove,
+    onStart,
+    options: { point },
+  }: SensorProps<{ point: RefObject<Point | null> }>) {
+    const finger = event instanceof TouchEvent && event.touches[0];
+    if (!finger) return;
+    const start = { x: finger.clientX, y: finger.clientY };
+    const listening = new AbortController();
+    let dragging = false;
+
+    const listen = (
+      target: EventTarget,
+      type: string,
+      listener: (event: Event) => void,
+    ) =>
+      target.addEventListener(type, listener, {
+        passive: false,
+        signal: listening.signal,
+      });
+    const finish = (report: () => void) => {
+      listening.abort();
+      if (!dragging) onAbort(active);
+      flushSync(report);
+    };
+    const cancel = () => finish(onCancel);
+
+    // Touches go to the element they started on, even after it was removed.
+    listen(finger.target, "touchmove", (event) => {
+      const touch = event instanceof TouchEvent && event.touches[0];
+      if (!touch) return;
+      point.current = { x: touch.clientX, y: touch.clientY };
+      const { x, y } = point.current;
+      if (!dragging) {
+        if (Math.hypot(x - start.x, y - start.y) <= BLOCK_DRAG_DISTANCE) return;
+        dragging = true;
+        flushSync(() => onStart(start));
+      }
+      event.preventDefault();
+      onMove(point.current);
     });
+    listen(finger.target, "touchend", (event) => {
+      // The end of a drag is not a click.
+      if (dragging) event.preventDefault();
+      finish(onEnd);
+    });
+    listen(finger.target, "touchcancel", cancel);
+    listen(document, "touchstart", (event) => {
+      if (event instanceof TouchEvent && event.touches.length > 1) cancel();
+    });
+    listen(document, "keydown", (event) => {
+      if (event instanceof KeyboardEvent && event.key === "Escape") cancel();
+    });
+    listen(document, "visibilitychange", cancel);
+    listen(window, "resize", cancel);
+    // A long press opens a menu or starts the browser's own drag.
+    listen(window, "contextmenu", (event) => event.preventDefault());
+    listen(window, "dragstart", (event) => event.preventDefault());
   }
 }
 
@@ -140,53 +209,18 @@ function DraggableHandle({
 export function TouchBlockDrag({
   editor,
   id,
-  select,
   onActiveChange,
   children,
 }: {
   editor: Editor;
   id: string;
-  select: () => void;
   onActiveChange: (active: boolean) => void;
   children: (handle: Handle) => ReactNode;
 }) {
   const ids = useRef<string[]>([]);
-  const point = useRef<{ x: number; y: number } | null>(null);
-  const cancelled = useRef(false);
-  const stopTracking = useRef<(() => void) | undefined>(undefined);
+  const point = useRef<Point | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const line = useRef<BlockDropLine>(undefined);
-  const restoring = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      stopTracking.current?.();
-      clearTimeout(restoring.current);
-    },
-    [],
-  );
-  /**
-   * Put the caret back that dnd-kit cleared. Without one, Chromium moves it to
-   * the start of the document, and the handle and the next letter go there too.
-   * dnd-kit starts its own timer before it reports the end, so this one is last.
-   */
-  const restoreCaret = () => {
-    clearTimeout(restoring.current);
-    restoring.current = setTimeout(() => {
-      if (editor.isDestroyed || !editor.view.hasFocus()) return;
-      const { doc, selection, tr } = editor.state;
-      // A drag selects its block. Chromium extends that into the next block at
-      // a tap, and another drag would then move both.
-      const text =
-        selection instanceof NodeSelection ? selection.node.firstChild : null;
-      if (text?.isTextblock)
-        editor.view.dispatch(
-          tr.setSelection(
-            TextSelection.create(doc, selection.from + text.nodeSize),
-          ),
-        );
-      editor.view.focus();
-    }, SELECTION_CLEARED_MS);
-  };
   useLayoutEffect(() => {
     line.current ??= new BlockDropLine();
     if (drop)
@@ -194,57 +228,7 @@ export function TouchBlockDrag({
     else line.current.hide();
   }, [drop, editor]);
   useLayoutEffect(() => () => line.current?.hide(), []);
-  const sensors = useSensors(
-    useSensor(ImmediateTouchSensor, {
-      activationConstraint: { distance: BLOCK_DRAG_DISTANCE },
-      onActivation({ event }) {
-        stopTracking.current?.();
-        if (!(event instanceof TouchEvent)) return;
-        const start = event.touches[0];
-        if (!start) return;
-        cancelled.current = false;
-        point.current = { x: start.clientX, y: start.clientY };
-        const doc =
-          (event.target instanceof Node && event.target.ownerDocument) ||
-          document;
-        const track = (event: TouchEvent) => {
-          // TouchSensor ends on any finger's release. Once another contact joins,
-          // this single-finger gesture must stay cancelled through that end.
-          if (event.touches.length > 1 || event.type === "touchcancel") {
-            cancelled.current = true;
-            point.current = null;
-            setDrop(null);
-          }
-          const touch = Array.from(event.changedTouches).find(
-            (touch) => touch.identifier === start.identifier,
-          );
-          if (touch && !cancelled.current)
-            point.current = { x: touch.clientX, y: touch.clientY };
-          if (event.type === "touchend" || event.type === "touchcancel")
-            stopTracking.current?.();
-        };
-        // Capture runs before the library's move/end listeners. Client positions
-        // stay in viewport space; dnd-kit deltas also contain scroll adjustment.
-        for (const type of [
-          "touchstart",
-          "touchmove",
-          "touchend",
-          "touchcancel",
-        ] as const)
-          doc.addEventListener(type, track, { capture: true, passive: true });
-        stopTracking.current = () => {
-          for (const type of [
-            "touchstart",
-            "touchmove",
-            "touchend",
-            "touchcancel",
-          ] as const)
-            doc.removeEventListener(type, track, true);
-          stopTracking.current = undefined;
-        };
-      },
-    }),
-  );
+  const sensors = useSensors(useSensor(FingerSensor, { point }));
   const resolve = () => {
     const current = point.current;
     if (!current) return null;
@@ -260,14 +244,12 @@ export function TouchBlockDrag({
       onDragStart={() => {
         editor.view.dragging = null;
         onActiveChange(true);
-        select();
-        ids.current = selectedBlocks(editor.state).map((block) => block.id);
+        const selected = selectedBlocks(editor.state).map((block) => block.id);
+        ids.current = selected.includes(id) ? selected : [id];
         setDrop(resolve());
       }}
       onDragMove={() => setDrop(resolve())}
       onDragCancel={() => {
-        restoreCaret();
-        stopTracking.current?.();
         point.current = null;
         editor.view.dragging = null;
         ids.current = [];
@@ -275,9 +257,7 @@ export function TouchBlockDrag({
         onActiveChange(false);
       }}
       onDragEnd={() => {
-        restoreCaret();
         const target = resolve();
-        stopTracking.current?.();
         point.current = null;
         editor.view.dragging = null;
         onActiveChange(false);

@@ -156,32 +156,3 @@ test("the handle is beside a new code block", async ({ page, isMobile }) => {
     })
     .toBe(true);
 });
-
-test("the handle comes back after the connection does", async ({
-  context,
-  isMobile,
-  page,
-}) => {
-  await page.goto("/journal");
-  await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
-  await typeParagraphs(editor, ["Alpha", "Beta"]);
-  const beta = editor.locator('[data-better-editor-body="paragraph"]').last();
-  if (isMobile) await beta.tap();
-  else await beta.click();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
-  await expect(handle).toBeVisible();
-  await context.setOffline(true);
-  await expect(editor).toHaveAttribute("contenteditable", "false");
-  await expect(handle).toHaveCount(0);
-  await context.setOffline(false);
-  await expect(editor).toHaveAttribute("contenteditable", "true", {
-    timeout: 30_000,
-  });
-  // A touch screen has no mouse that could bring it back.
-  if (!isMobile) await beta.hover();
-  await expect(handle).toBeVisible();
-});

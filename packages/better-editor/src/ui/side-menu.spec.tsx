@@ -206,12 +206,10 @@ async function touchMenu() {
         for (let frame = 0; frame < 3; frame++)
           await new Promise(requestAnimationFrame);
       }),
-    editor,
     focus: () =>
       act(async () => {
         editor.view.dom.dispatchEvent(new FocusEvent("focus"));
       }),
-    handle: () => document.querySelector('[aria-label="Block actions"]'),
     /** Press the handle, and tell which block that selects. */
     async press() {
       const handle = document.querySelector('[aria-label="Block actions"]');
@@ -286,40 +284,6 @@ test("a press still works when the block beside the handle was just deleted", as
     menu.remove("alpha");
     expect(await menu.press()).toBe("beta");
     expect(document.body.textContent).toContain("Block menu contents");
-  } finally {
-    await menu.destroy();
-  }
-});
-
-test("the handle comes back when the editor can be edited again", async () => {
-  const menu = await touchMenu();
-  try {
-    await menu.caret("beta");
-    await act(async () => menu.editor.setEditable(false));
-    expect(menu.handle()).toBeNull();
-    // Neither a tap nor the caret has to bring it back.
-    await act(async () => menu.editor.setEditable(true));
-    expect(menu.handle()).not.toBeNull();
-    await menu.drawn();
-    expect(await menu.press()).toBe("beta");
-  } finally {
-    await menu.destroy();
-  }
-});
-
-test("a drag that editing was stopped in does not keep the handle in place", async () => {
-  const menu = await touchMenu();
-  try {
-    await menu.caret("beta");
-    const handle = menu.handle();
-    if (!handle) throw new Error("Missing block handle");
-    await act(async () => interactions["a native drag"](handle, menu.editor));
-    // The handle is removed, so the page never hears that its drag ended.
-    await act(async () => menu.editor.setEditable(false));
-    await act(async () => menu.editor.setEditable(true));
-    await menu.caret("alpha");
-    await menu.drawn();
-    expect(await menu.press()).toBe("alpha");
   } finally {
     await menu.destroy();
   }

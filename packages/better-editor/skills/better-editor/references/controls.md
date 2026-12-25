@@ -93,8 +93,10 @@ const extensions = [blockSelectionExtension];
 ```
 
 A drag that starts in blank space selects each block it touches and everything
-inside those blocks. `surface` names an ancestor whose margins can start the
-drag too. A drag from text still selects text, and touch screens keep scrolling.
+inside those blocks. An empty block and the space beside a short line are
+blank too. `surface` names an ancestor whose margins can start the
+drag too. A drag from text, or from close to it,
+still selects text. Nothing happens on touch screens, where a drag scrolls.
 
 Commands that work on the selection, such as Indent, then change all the
 selected blocks. Backspace removes them and Escape returns to a text cursor.

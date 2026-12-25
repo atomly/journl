@@ -1,14 +1,22 @@
 "use client";
 
 import type { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { cn } from "cn";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   clearBlockSelection,
   hasBlockSelection,
   selectBlocks,
 } from "../engine/block-selection";
+import { blockAt } from "../engine/identity";
 import { useEditorInstance } from "./editor-root";
 import { useEditorEditable } from "./use-editor-editable";
 
@@ -18,6 +26,12 @@ const DRAG_DISTANCE = 4;
 const SCROLL_EDGE = 48;
 /** The fastest that the page scrolls, in pixels per frame. */
 const SCROLL_SPEED = 16;
+
+/**
+ * How close a press is to text when it still means that text, in pixels. Wide
+ * enough to start a selection a little beside a word or between two lines.
+ */
+const NEAR_TEXT = { x: 24, y: 10 };
 
 /** Elements that handle their own presses. */
 const INTERACTIVE =
@@ -30,9 +44,10 @@ type Row = Box & { id: string };
 /**
  * Select whole blocks by dragging a box over them with the mouse.
  *
- * The drag starts in the blank space around the text. Dragging from text still
- * selects text. Touch screens scroll with the same gesture, so it is only for a
- * mouse. Install `blockSelectionExtension` to show which blocks are selected.
+ * The drag starts in blank space: around the blocks, in an empty block, or
+ * beside a short line. Dragging from text or close to it still selects text.
+ * Touch screens scroll with the same gesture, so nothing happens there. Install
+ * `blockSelectionExtension` to show which blocks are selected.
  *
  * @param surface - Selector for an ancestor of the editor whose blank space can
  *   start a drag too, such as a page with wide margins.
@@ -57,10 +72,11 @@ export function BlockMarquee({
 }) {
   const editor = useEditorInstance(explicit);
   const editable = useEditorEditable(editor);
+  const mouse = useSyncExternalStore(subscribeToPointer, hasMouse, () => false);
   const stop = useRef<() => void>(undefined);
   const [box, setBox] = useState<Box>();
   useEffect(() => {
-    if (!editor || !editable) return;
+    if (!editor || !editable || !mouse) return;
     const { dom } = editor.view;
     const area =
       dom.closest<HTMLElement>(surface ?? "[data-better-editor-root]") ?? dom;
@@ -76,7 +92,7 @@ export function BlockMarquee({
       area.removeEventListener("mousedown", press);
       stop.current?.();
     };
-  }, [editor, editable, surface]);
+  }, [editor, editable, mouse, surface]);
   if (!box) return null;
   return createPortal(
     <div
@@ -95,6 +111,14 @@ export function BlockMarquee({
   );
 }
 
+/** Whether people mainly point with something precise. Phones do not. */
+const hasMouse = () => window.matchMedia("(pointer: fine)").matches;
+function subscribeToPointer(changed: () => void) {
+  const query = window.matchMedia("(pointer: fine)");
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+
 /** Whether a press is on blank space, and not the start of something else. */
 function startsMarquee(event: MouseEvent, editor: Editor) {
   const { target } = event;
@@ -108,16 +132,37 @@ function startsMarquee(event: MouseEvent, editor: Editor) {
     editor.isDestroyed ||
     editor.isEmpty ||
     !(target instanceof Element) ||
-    // Phones report a tap as a mouse press too.
-    window.matchMedia("(pointer: coarse)").matches ||
     target.closest(INTERACTIVE)
   )
     return false;
-  if (editor.view.dom.contains(target))
-    return !target.closest("[data-better-editor-body]");
+  if (editor.view.dom.contains(target)) {
+    const body = target.closest("[data-better-editor-body]");
+    return !body || isBlankIn(body, event, editor);
+  }
   // A title or other text beside the editor keeps its own selection.
   return ![...target.childNodes].some(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+  );
+}
+
+/** Whether a press inside a block is away from everything in it. */
+function isBlankIn(body: Element, press: MouseEvent, editor: Editor) {
+  // The second press of a double click selects a word, wherever it is.
+  if (press.detail > 1) return false;
+  // Tables, images and embedded notes have their own way to be selected.
+  const id = body.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+  if (body.closest(".better-editor-tiptap") !== editor.view.dom || !id)
+    return false;
+  if (!blockAt(editor.state.doc, id).node.firstChild?.isTextblock) return false;
+  const content = document.createRange();
+  content.selectNodeContents(body);
+  return ![...content.getClientRects()].some(
+    (rect) =>
+      rect.width > 0 &&
+      press.clientX > rect.left - NEAR_TEXT.x &&
+      press.clientX < rect.right + NEAR_TEXT.x &&
+      press.clientY > rect.top - NEAR_TEXT.y &&
+      press.clientY < rect.bottom + NEAR_TEXT.y,
   );
 }
 
@@ -237,8 +282,12 @@ function click(editor: Editor, { clientX, clientY, target }: MouseEvent) {
   const cleared = clearBlockSelection(editor.state);
   const inside = target instanceof Node && view.dom.contains(target);
   const pos = inside && view.posAtCoords({ left: clientX, top: clientY });
-  if (pos) editor.chain().focus(pos.pos, { scrollIntoView: false }).run();
-  else {
+  if (pos) {
+    // Tiptap's focus command waits for a frame, and would lose the next key.
+    const caret = TextSelection.near(view.state.doc.resolve(pos.pos));
+    view.dispatch(view.state.tr.setSelection(caret));
+    view.focus();
+  } else {
     if (cleared) view.dispatch(cleared);
     releaseFocus();
   }

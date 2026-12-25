@@ -5,8 +5,6 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
-test.skip(({ isMobile }) => Boolean(isMobile), "Selects with a mouse");
-
 async function openPage(page: Page) {
   await page.goto("/journal");
   await createPageFromSidebar(page);
@@ -49,14 +47,20 @@ async function drag(page: Page, editor: Locator, from: Locator, to: Locator) {
   await page.mouse.move(end.x + 60, end.y + end.height / 2, { steps: 8 });
 }
 
+/** Skip a test on phones, which have no mouse to drag with. */
+const mouseOnly = (isMobile: boolean) =>
+  test.skip(isMobile, "Selects with a mouse");
+
 const selected = (editor: Locator) =>
   editor
     .locator("[data-block-selected] > * > [data-better-editor-body]")
     .filter({ visible: true });
 
 test("dragging a box from blank space selects whole blocks", async ({
+  isMobile,
   page,
 }) => {
+  mouseOnly(isMobile);
   const editor = await openPage(page);
   await writeSections(page);
   await drag(
@@ -94,8 +98,10 @@ test("dragging a box from blank space selects whole blocks", async ({
 });
 
 test("one arrow opens every selected toggle, with its content selected", async ({
+  isMobile,
   page,
 }) => {
+  mouseOnly(isMobile);
   const editor = await openPage(page);
   await writeSections(page);
   const collapse = editor.getByRole("button", { name: "Collapse content" });
@@ -124,8 +130,10 @@ test("one arrow opens every selected toggle, with its content selected", async (
 });
 
 test("a click on blank space clears the selection, and text still selects", async ({
+  isMobile,
   page,
 }) => {
+  mouseOnly(isMobile);
   const editor = await openPage(page);
   await writeSections(page);
   const first = editor.getByText("Content one");
@@ -142,4 +150,130 @@ test("a click on blank space clears the selection, and text still selects", asyn
   await page.mouse.up();
   await expect(selected(editor)).toHaveCount(0);
   expect(await page.evaluate(() => getSelection()?.toString())).toBeTruthy();
+});
+
+test("a drag from an empty block or beside a short line selects blocks", async ({
+  isMobile,
+  page,
+}) => {
+  mouseOnly(isMobile);
+  const editor = await openPage(page);
+  await page.keyboard.type("Short");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Below the empty line");
+  const bodies = editor.locator('[data-better-editor-body="paragraph"]');
+  await expect(bodies).toHaveText(["Short", "", "Below the empty line"]);
+  const [short, empty, below] = [
+    await box(bodies.nth(0)),
+    await box(bodies.nth(1)),
+    await box(bodies.nth(2)),
+  ];
+  const middle = short.x + short.width / 2;
+
+  for (const start of [short, empty]) {
+    await page.mouse.move(middle, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(middle + 40, below.y + below.height / 2, {
+      steps: 6,
+    });
+    await expect(page.locator(".better-editor-marquee")).toBeVisible();
+    await page.mouse.up();
+    await expect(selected(editor)).toHaveCount(start === short ? 3 : 2);
+    await page.keyboard.press("Escape");
+  }
+
+  // Close to the text, a drag still selects text.
+  const end = await editor.getByText("Short").evaluate((body) => {
+    const range = document.createRange();
+    range.selectNodeContents(body);
+    return range.getBoundingClientRect().right;
+  });
+  await page.mouse.move(end + 8, short.y + short.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(short.x + 1, short.y + short.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(selected(editor)).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBe("Short");
+});
+
+test("a click beside a line or in an empty block puts the caret there", async ({
+  isMobile,
+  page,
+}) => {
+  mouseOnly(isMobile);
+  const editor = await openPage(page);
+  await page.keyboard.type("Short");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Last");
+  const bodies = editor.locator('[data-better-editor-body="paragraph"]');
+  const [short, empty] = [await box(bodies.nth(0)), await box(bodies.nth(1))];
+  const middle = short.x + short.width / 2;
+  await page.mouse.click(middle, empty.y + empty.height / 2);
+  await page.keyboard.type("Filled");
+  await page.mouse.click(middle, short.y + short.height / 2);
+  await page.keyboard.type("er");
+  await expect(bodies).toHaveText(["Shorter", "Filled", "Last"]);
+  await page.mouse.dblclick(middle, short.y + short.height / 2);
+  await page.keyboard.type("Word");
+  await expect(bodies.first()).toHaveText("Word");
+});
+
+test("in the journal, only the entry beside the mouse is selected", async ({
+  isMobile,
+  page,
+}) => {
+  mouseOnly(isMobile);
+  await page.goto("/journal");
+  const entries = page.locator("[data-journal-entry]").filter({
+    has: page.locator('[data-better-editor-body="paragraph"]', {
+      hasText: /\S/,
+    }),
+  });
+  const entry = entries.nth(1);
+  await entry.scrollIntoViewIfNeeded();
+  const body = entry
+    .locator('[data-better-editor-body="paragraph"]')
+    .filter({ hasText: /\S/ })
+    .first();
+  const [area, text] = [await box(entry), await box(body)];
+  await page.mouse.move(area.x + area.width - 6, text.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(text.x + 20, text.y + text.height - 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(selected(entry)).not.toHaveCount(0);
+  const all = await page.locator("[data-block-selected]").count();
+  expect(await entry.locator("[data-block-selected]").count()).toBe(all);
+});
+
+test("a phone never draws a box", async ({ isMobile, page }) => {
+  test.skip(!isMobile, "Phones only");
+  const editor = await openPage(page);
+  await page.keyboard.type("Short");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second");
+  const short = await box(editor.getByText("Short"));
+  // A phone reports a mouse press after a tap. It must not start a box.
+  await editor.getByText("Short").evaluate(
+    (body, { x, y }) => {
+      const at = (type: string, clientX: number, clientY: number) =>
+        body.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            buttons: 1,
+            cancelable: true,
+            clientX,
+            clientY,
+          }),
+        );
+      at("mousedown", x, y);
+      at("mousemove", x + 30, y + 40);
+    },
+    { x: short.x + short.width - 10, y: short.y + 5 },
+  );
+  await expect(page.locator(".better-editor-marquee")).toHaveCount(0);
+  await expect(selected(editor)).toHaveCount(0);
 });

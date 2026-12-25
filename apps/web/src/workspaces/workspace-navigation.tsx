@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
-import { useHeldWorkspace } from "~/components/tree-drag";
+import { useIsTreeDragging } from "~/components/tree-drag";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useWorkspaceId } from "./navigation";
@@ -34,15 +34,14 @@ export function SidebarWorkspaceHeading() {
 export function SidebarWorkspaceTabs() {
   const { items, current, dialog, preload, reorder, select, show } =
     useWorkspaceSwitcher();
-  const { visiting } = useSidebarWorkspace();
-  const { dragging, next } = useHeldWorkspace();
+  const { opening, visiting } = useSidebarWorkspace();
   return (
     <>
       <WorkspaceTabs
         items={items}
         currentId={visiting ?? current?.id}
-        receiving={dragging}
-        openingId={next}
+        receiving={useIsTreeDragging()}
+        openingId={opening}
         onCreate={() => show({ kind: "create" })}
         onIntent={preload}
         onReorder={reorder}

@@ -22,8 +22,15 @@ import {
 } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { SHOW_WORKSPACE_AFTER_MS } from "~/components/tree-drag";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { dropSpot } from "~/components/tree-drag";
 import { pointOf } from "~/lib/pointer";
 import { linkPrefetch } from "./paths";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
@@ -36,6 +43,8 @@ export type WorkspaceTab = {
   href: string;
 };
 
+/** A page held over an icon this long shows its workspace. */
+export const SHOW_WORKSPACE_AFTER_MS = 550;
 /** More icons than this in view would crowd the narrow sidebar. */
 const GROUP = 4;
 const EDGE_PX = 14;
@@ -82,7 +91,7 @@ function Tab({
             href={item.href}
             prefetch={linkPrefetch(item.href)}
             draggable={false}
-            data-drop-workspace={item.id}
+            {...dropSpot(item.id)}
             aria-label={item.name}
             aria-current={active ? "true" : undefined}
             aria-keyshortcuts={shortcut?.aria}
@@ -312,8 +321,7 @@ export function WorkspaceTabs({
     edge.current = { side, timer: setTimeout(flip, EDGE_DELAY_MS) };
   };
 
-  const follow = useRef(followEdge);
-  follow.current = followEdge;
+  const follow = useEffectEvent(followEdge);
   useEffect(() => {
     if (!receiving || groups < 2) return;
     const onMove = (event: Event) => {
@@ -327,7 +335,7 @@ export function WorkspaceTabs({
         at.x > box.left - EDGE_PX &&
         at.x < box.right + EDGE_PX;
       pointerX.current = over ? at.x : undefined;
-      follow.current();
+      follow();
     };
     const options = { capture: true, passive: true };
     window.addEventListener("mousemove", onMove, options);
@@ -336,7 +344,7 @@ export function WorkspaceTabs({
       window.removeEventListener("mousemove", onMove, options);
       window.removeEventListener("touchmove", onMove, options);
       pointerX.current = undefined;
-      follow.current();
+      follow();
     };
   }, [receiving, groups]);
 

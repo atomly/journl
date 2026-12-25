@@ -10,16 +10,21 @@ import {
 } from "react";
 import { TreeDragProvider } from "~/components/tree-drag";
 import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
+import type { TreeDragData } from "~/lib/tree-model";
+import type { TreeDestination } from "~/trpc/cache/tree-cache";
 import { useWorkspaceId } from "./navigation";
 import { useMoveToWorkspace } from "./use-move-to-workspace";
 import { useWorkspaces } from "./use-workspaces";
+import { SHOW_WORKSPACE_AFTER_MS } from "./workspace-tabs";
 
 const SidebarWorkspace = createContext<{
   /** Another workspace that the sidebar shows, while the page stays open. */
   visiting: string | undefined;
   /** The page is opening the workspace that the sidebar already shows. */
   arriving: boolean;
-}>({ arriving: false, visiting: undefined });
+  /** It shows soon, because its icon has something over it. */
+  opening: string | undefined;
+}>({ arriving: false, opening: undefined, visiting: undefined });
 
 export const useSidebarWorkspace = () => useContext(SidebarWorkspace);
 
@@ -34,6 +39,10 @@ export function WorkspaceDragProvider({ children }: { children: ReactNode }) {
   const routeId = useWorkspaceId();
   const { list } = useWorkspaces();
   const [visit, setVisit] = useState<string>();
+  /** The workspace whose icon has the dragged item over it. */
+  const [over, setOver] = useState<string>();
+  /** It showed during this drag, so its icon also stands for its top. */
+  const [shown, setShown] = useState<string>();
   const { isPending: isReordering, mutate: moveItem } = useMoveTreeItem();
   const { isPending: isMoving, move } = useMoveToWorkspace();
   const arriving = visit === routeId;
@@ -41,27 +50,61 @@ export function WorkspaceDragProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (arriving) setVisit(undefined);
   }, [arriving]);
-  const value = useMemo(() => ({ arriving, visiting }), [arriving, visiting]);
+  const onScreen = visiting ?? routeId;
+  const opening = over === onScreen ? undefined : over;
+  useEffect(() => {
+    if (!opening) return;
+    const timer = setTimeout(() => {
+      navigator.vibrate?.(12);
+      setShown(opening);
+      setVisit(opening === routeId ? undefined : opening);
+    }, SHOW_WORKSPACE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [opening, routeId]);
+
+  async function drop(
+    { item }: TreeDragData,
+    destination: TreeDestination,
+    workspaceId: string | undefined,
+  ) {
+    const to = list.find(({ id }) => id === workspaceId);
+    if (!to || to.id === routeId) {
+      setVisit(undefined);
+      moveItem({ destination, node_id: item.nodeId });
+      return;
+    }
+    const moved = await move({
+      destination,
+      from: routeId,
+      nodeId: item.nodeId,
+      to,
+    });
+    if (!moved) setVisit(undefined);
+  }
+
+  const value = useMemo(
+    () => ({ arriving, opening, visiting }),
+    [arriving, opening, visiting],
+  );
   return (
     <TreeDragProvider
       disabled={isReordering || isMoving || !!visiting}
       onCancel={() => setVisit(undefined)}
-      onDrop={async ({ item }, { destination }, workspaceId = visiting) => {
-        const to = list.find(({ id }) => id === workspaceId);
-        if (!to || to.id === routeId) {
-          moveItem({ destination, node_id: item.nodeId });
-          return;
-        }
-        const moved = await move({
-          destination,
-          from: routeId,
-          nodeId: item.nodeId,
-          to,
-        });
-        if (!moved) setVisit(undefined);
+      onDrop={(item, { destination }) => void drop(item, destination, visiting)}
+      onStart={() => setShown(undefined)}
+      spots={{
+        describe: (id) => {
+          const to = list.find((workspace) => workspace.id === id);
+          return to && id !== onScreen ? `Place in ${to.name}.` : undefined;
+        },
+        onDrop: (item, id) => {
+          // It was let go where it was picked up, before going anywhere else.
+          if (id === onScreen) setVisit(undefined);
+          else void drop(item, { parent_node_id: null }, id);
+        },
+        onOver: setOver,
+        top: shown,
       }}
-      shownWorkspace={visiting ?? routeId}
-      onShowWorkspace={(id) => setVisit(id === routeId ? undefined : id)}
     >
       <SidebarWorkspace value={value}>{children}</SidebarWorkspace>
     </TreeDragProvider>

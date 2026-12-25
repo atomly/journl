@@ -6,6 +6,7 @@ import { SidebarMenuSub } from "~/components/ui/sidebar";
 import type { TreeItemRef } from "~/lib/tree-model";
 import preview from "../../.storybook/preview";
 import {
+  dropSpot,
   TreeDragProvider,
   TreeFolderIcon,
   useTreeItem,
@@ -169,5 +170,43 @@ export const Drop = meta.story({
     await waitFor(() => expect(args.onDrop).toHaveBeenCalledOnce());
     await expect(line()).toBeNull();
     await expect(label()).toBeNull();
+  },
+});
+
+const spots = {
+  describe: () => "Place in the box.",
+  onDrop: fn(),
+  onOver: fn(),
+};
+
+/** A place outside of the tree that things can be dropped on, without a line. */
+export const OntoASpot = meta.story({
+  args: {
+    children: (
+      <>
+        <Rows />
+        <p {...dropSpot("box")} className="mt-2 rounded-md border p-2 text-sm">
+          Box
+        </p>
+      </>
+    ),
+    spots,
+  },
+  play: async ({ args }) => {
+    await hold("Garden", "Pancakes", 0.9);
+    await waitFor(() => expect(line()).not.toBeNull());
+    const { left, top } = screen.getByText("Box").getBoundingClientRect();
+    const box = { clientX: left + 8, clientY: top + 8 };
+    await fireEvent.mouseMove(document, box);
+    await waitFor(() => expect(spots.onOver).toHaveBeenLastCalledWith("box"));
+    await waitFor(() => expect(line()).toBeNull());
+    await fireEvent.mouseUp(document, box);
+    await waitFor(() =>
+      expect(spots.onDrop).toHaveBeenCalledWith(
+        expect.objectContaining({ label: "Garden" }),
+        "box",
+      ),
+    );
+    await expect(args.onDrop).not.toHaveBeenCalled();
   },
 });

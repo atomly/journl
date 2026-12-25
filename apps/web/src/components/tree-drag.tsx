@@ -15,6 +15,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -34,7 +35,6 @@ import { TreeMouseSensor, TreeTouchSensor } from "~/lib/tree-sensors";
 import { TreeDragLabel } from "./tree-drag-marks";
 
 const OPEN_FOLDER_AFTER_MS = 650;
-export const SHOW_WORKSPACE_AFTER_MS = 550;
 
 const DragContext = createContext<{
   disabled: boolean;
@@ -47,21 +47,26 @@ const DragContext = createContext<{
 const DropContext = createContext<(TreeDrop & { root: HTMLElement }) | null>(
   null,
 );
-const HeldWorkspace = createContext<{
-  /** Something from a page tree is being dragged. */
-  dragging: boolean;
-  /** The workspace that shows soon, because its icon has something over it. */
-  next: string | undefined;
-}>({ dragging: false, next: undefined });
 
-/** For the workspace icons, each marked with `data-drop-workspace`. */
-export const useHeldWorkspace = () => useContext(HeldWorkspace);
+/** Places outside of the trees that an item can be held over or dropped on. */
+export type DropSpots = {
+  /** What dropping an item there does, for screen readers. */
+  describe: (spot: string) => string | undefined;
+  onDrop: (item: TreeDragData, spot: string) => void;
+  /** The item is now over this spot, or over none. */
+  onOver: (spot: string | undefined) => void;
+  /** This spot stands for the first place in the tree on screen. */
+  top?: string;
+};
 
-function workspaceAt({ x, y }: Point) {
+/** The props that make an element a spot. Its ID is for `DropSpots`. */
+export const dropSpot = (id: string) => ({ "data-drop-spot": id });
+
+function spotAt({ x, y }: Point) {
   return document
     .elementsFromPoint(x, y)
-    .map((element) => element.closest<HTMLElement>("[data-drop-workspace]"))
-    .find((element) => element)?.dataset.dropWorkspace;
+    .map((element) => element.closest<HTMLElement>("[data-drop-spot]"))
+    .find((element) => element)?.dataset.dropSpot;
 }
 
 function useTreeDrag() {
@@ -69,6 +74,9 @@ function useTreeDrag() {
   if (!context) throw new Error("A page tree needs a TreeDragProvider");
   return context;
 }
+
+/** Whether something from a page tree is being dragged. */
+export const useIsTreeDragging = () => useTreeDrag().draggedId !== undefined;
 
 /**
  * Drag pages and folders around in the trees inside of it.
@@ -82,31 +90,22 @@ export function TreeDragProvider({
   disabled = false,
   onCancel,
   onDrop,
-  onShowWorkspace,
-  shownWorkspace,
+  onStart,
+  spots,
 }: {
   children: ReactNode;
   /** An earlier move is still being saved. */
   disabled?: boolean;
   /** The drag ended without a drop. */
   onCancel?: () => void;
-  /** With a workspace when the drop was on its icon, before it was shown. */
-  onDrop: (
-    item: TreeDragData,
-    drop: Pick<TreeDrop, "destination">,
-    workspaceId?: string,
-  ) => void;
-  /** Something was held over the icon of a workspace that isn't shown. */
-  onShowWorkspace?: (id: string) => void;
-  shownWorkspace?: string;
+  onDrop: (item: TreeDragData, drop: TreeDrop) => void;
+  onStart?: () => void;
+  spots?: DropSpots;
 }) {
-  const receives = !!onShowWorkspace;
   const [dragged, setDragged] = useState<TreeDragData>();
   const [drop, setDrop] = useState<ReturnType<typeof locateDrop>>();
   const [heldOpen, setHeldOpen] = useState<ReadonlySet<string>>(new Set());
-  const [overWorkspace, setOverWorkspace] = useState<string>();
-  /** It was shown during this drag, so its icon also stands for its top. */
-  const visited = useRef<string>(undefined);
+  const [spot, setSpot] = useState<string>();
   const trees = useRef<Tree[]>([]);
   const pointer = useRef<Point>(undefined);
   const ghost = useRef<HTMLDivElement>(null);
@@ -123,14 +122,36 @@ export function TreeDragProvider({
       trees.current = trees.current.filter((other) => other !== tree);
     };
   }, []);
-  /** Between the trees and the icons, only one can be under the pointer. */
-  const find = useCallback(
-    (tree: Tree, at: Point, item: TreeDragData, over: string | undefined) => {
-      if (!over) return locateDrop(tree, at, item);
-      return over === visited.current ? locateTop(tree, item) : undefined;
-    },
-    [],
-  );
+  /** Between the trees and the spots, only one can be under the pointer. */
+  const locate = (tree: Tree | undefined, at: Point, item: TreeDragData) => {
+    const over = spots && spotAt(at);
+    if (!tree) return { over };
+    if (!over) return { drop: locateDrop(tree, at, item), over };
+    return {
+      drop: over === spots.top ? locateTop(tree, item) : undefined,
+      over,
+    };
+  };
+  const track = useEffectEvent((at: Point, item: TreeDragData) => {
+    const tree = trees.current.at(-1);
+    const { drop: next, over } = locate(tree, at, item);
+    if (over !== spot) {
+      setSpot(over);
+      spots?.onOver(over);
+    }
+    if (tree && !over) scrollNearEdge(tree, at);
+    setDrop((previous) =>
+      previous?.root === next?.root &&
+      previous?.line.top === next?.line.top &&
+      previous?.line.left === next?.line.left &&
+      previous?.into?.nodeId === next?.into?.nodeId &&
+      previous?.into?.open === next?.into?.open
+        ? previous
+        : next,
+    );
+    if (ghost.current)
+      ghost.current.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  });
 
   useEffect(() => {
     if (!dragged) return;
@@ -143,25 +164,7 @@ export function TreeDragProvider({
     document.documentElement.dataset.treeDragging = "";
     let frame = 0;
     const update = () => {
-      const tree = trees.current.at(-1);
-      const at = pointer.current;
-      if (at) {
-        const over = receives ? workspaceAt(at) : undefined;
-        setOverWorkspace(over);
-        if (tree && !over) scrollNearEdge(tree, at);
-        const next = tree && find(tree, at, dragged, over);
-        setDrop((previous) =>
-          previous?.root === next?.root &&
-          previous?.line.top === next?.line.top &&
-          previous?.line.left === next?.line.left &&
-          previous?.into?.nodeId === next?.into?.nodeId &&
-          previous?.into?.open === next?.into?.open
-            ? previous
-            : next,
-        );
-        if (ghost.current)
-          ghost.current.style.transform = `translate(${at.x}px, ${at.y}px)`;
-      }
+      if (pointer.current) track(pointer.current, dragged);
       frame = requestAnimationFrame(update);
     };
     update();
@@ -171,20 +174,7 @@ export function TreeDragProvider({
       window.removeEventListener("touchmove", follow, options);
       delete document.documentElement.dataset.treeDragging;
     };
-  }, [dragged, find, receives]);
-
-  const next = overWorkspace !== shownWorkspace ? overWorkspace : undefined;
-  const show = useRef(onShowWorkspace);
-  show.current = onShowWorkspace;
-  useEffect(() => {
-    if (!next) return;
-    const timer = setTimeout(() => {
-      navigator.vibrate?.(12);
-      visited.current = next;
-      show.current?.(next);
-    }, SHOW_WORKSPACE_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [next]);
+  }, [dragged]);
 
   const closedFolder =
     drop?.into && !drop.into.open ? drop.into.nodeId : undefined;
@@ -203,25 +193,25 @@ export function TreeDragProvider({
     pointer.current = pointOf(activatorEvent);
     navigator.vibrate?.(50);
     ignoreClickAfterDrag();
-    visited.current = undefined;
     setDragged(item);
+    onStart?.();
   };
   const finish = () => {
     setDragged(undefined);
     setDrop(undefined);
     setHeldOpen(new Set());
-    setOverWorkspace(undefined);
+    setSpot(undefined);
+    spots?.onOver(undefined);
   };
   const end = () => {
     const tree = trees.current.at(-1);
     const at = pointer.current;
     // Look once more. The pointer can move after the last frame.
-    const over = receives && at ? workspaceAt(at) : undefined;
-    const target =
-      dragged && tree && at ? find(tree, at, dragged, over) : undefined;
+    const { drop: target, over } =
+      dragged && at ? locate(tree, at, dragged) : {};
     finish();
-    if (dragged && over && over !== shownWorkspace) {
-      onDrop(dragged, { destination: { parent_node_id: null } }, over);
+    if (dragged && over && over !== spots?.top) {
+      spots?.onDrop(dragged, over);
       return;
     }
     if (!dragged || !target) {
@@ -245,7 +235,9 @@ export function TreeDragProvider({
     }),
     [disabled, dragged, heldOpen, register],
   );
-  const held = useMemo(() => ({ dragging: !!dragged, next }), [dragged, next]);
+  const description =
+    drop?.description ??
+    (spot === undefined ? undefined : spots?.describe(spot));
   return (
     <DndContext
       id={useId()}
@@ -261,10 +253,10 @@ export function TreeDragProvider({
         announcements: {
           onDragCancel: () => "Move cancelled.",
           onDragEnd: () =>
-            drop
-              ? `Moving ${dragged?.label || "item"}. ${drop.description}`
+            description
+              ? `Moving ${dragged?.label || "item"}. ${description}`
               : "Move cancelled.",
-          onDragMove: () => drop?.description ?? "Outside the page tree.",
+          onDragMove: () => description ?? "Outside the page tree.",
           onDragOver: () => undefined,
           onDragStart: ({ active }) =>
             `Picked up ${active.data.current?.label || "item"}.`,
@@ -278,9 +270,7 @@ export function TreeDragProvider({
       }}
     >
       <DragContext value={context}>
-        <HeldWorkspace value={held}>
-          <DropContext value={drop ?? null}>{children}</DropContext>
-        </HeldWorkspace>
+        <DropContext value={drop ?? null}>{children}</DropContext>
       </DragContext>
       {dragged &&
         createPortal(

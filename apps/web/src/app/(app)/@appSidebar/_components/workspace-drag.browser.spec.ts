@@ -149,6 +149,20 @@ test("letting go on an icon puts the open page at the top of that workspace", as
   await expect(page.locator(".better-editor-tiptap").first()).toBeVisible();
 });
 
+test("letting go on the icon it came from closes the other workspace again", async ({
+  page,
+}) => {
+  await pickUp(page, "Budget");
+  await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
+  await expect(heading(page, "Work")).toBeVisible();
+  await page.mouse.move(...(await center(icon(page, "Garden"))));
+  await page.mouse.up();
+  await expect(heading(page, "Garden")).toBeVisible();
+  await expect
+    .poll(() => names(page))
+    .toEqual(["Budget", "Seed list", "Watering"]);
+});
+
 test("a move that fails returns to the workspace it started in", async ({
   page,
 }) => {

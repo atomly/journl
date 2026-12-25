@@ -11,6 +11,7 @@ import { useIsMobile } from "@acme/ui/use-mobile";
 import {
   autoUpdate,
   hide,
+  type Middleware,
   offset,
   shift,
   useFloating,
@@ -40,6 +41,31 @@ import { inToolbarCorridor } from "./pointer-corridor";
 import { BLOCK_DRAG_DISTANCE, TouchBlockDrag } from "./touch-block-drag";
 import { useEditorEditable } from "./use-editor-editable";
 import { useEditorSnapshot } from "./use-editor-snapshot";
+
+/**
+ * Keeps the block of a position together with that position. The handle moves
+ * a moment after its block changes, so the two can differ.
+ */
+const drawnBlock: Middleware = {
+  fn({ elements: { reference } }) {
+    const node =
+      "contextElement" in reference ? reference.contextElement : undefined;
+    return {
+      data: {
+        id: node instanceof HTMLElement ? node.dataset.blockId : undefined,
+      },
+    };
+  },
+  name: "drawnBlock",
+};
+
+function hasBlock(editor: Editor, id: string) {
+  try {
+    return Boolean(blockAt(editor.state.doc, id));
+  } catch {
+    return false;
+  }
+}
 
 /** A handle selects the complete BetterEditor wrapper, including descendants. Native
  * ProseMirror drag/drop owns moves; the identity adapter gives copies fresh IDs. */
@@ -88,6 +114,7 @@ export function TiptapSideMenu({
         padding: 4,
       }),
       hide({ strategy: "referenceHidden" }),
+      drawnBlock,
     ],
     placement: "left-start",
     strategy: "fixed",
@@ -207,15 +234,21 @@ export function TiptapSideMenu({
       if (row)
         setId(row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId);
     };
-    const focus = () => {
+    const follow = () => {
       if (open || pressed || frozen.current || nativeBlockDragActive(editor))
         return;
       const target = selectedBlock(editor.state);
       if (target) setId(target.id);
     };
+    // A tap focuses the editor before it moves the caret. The handle is beside
+    // the tapped block by then, so do not take it back to the old caret. With a
+    // mouse it can be beside a block that was only hovered.
+    const focus = () => {
+      if (!touchPointer || !activeId.current) follow();
+    };
     document.addEventListener("pointermove", move);
     editor.on("focus", focus);
-    editor.on("selectionUpdate", focus);
+    editor.on("selectionUpdate", follow);
     const tap = (event: PointerEvent) => {
       if (
         event.pointerType !== "touch" ||
@@ -238,7 +271,7 @@ export function TiptapSideMenu({
     return () => {
       document.removeEventListener("pointermove", move);
       editor.off("focus", focus);
-      editor.off("selectionUpdate", focus);
+      editor.off("selectionUpdate", follow);
       root.removeEventListener("pointerup", tap);
     };
   }, [editor, open, pressed, mobile, touchPointer, setId]);
@@ -436,6 +469,10 @@ export function TiptapSideMenu({
                     y: event.clientY,
                   };
                   consumedClick.current = false;
+                  // Take the block that the person sees the handle beside.
+                  const drawn: unknown = floating.middlewareData.drawnBlock?.id;
+                  if (typeof drawn === "string" && hasBlock(editor, drawn))
+                    setId(drawn);
                   touchOwner.current = event.pointerType === "touch";
                   setPressed(true);
                 }}

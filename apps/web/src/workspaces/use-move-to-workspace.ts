@@ -22,7 +22,13 @@ import { notifyWorkspaceChanges } from "./workspace-changes";
 
 const address = () => window.location.pathname + window.location.search;
 
-/** Says that something moved to another workspace, with a way back. */
+/**
+ * Says that something moved to another workspace, with a way back.
+ *
+ * It reads the address from `window`, not from `usePathname`. The message and
+ * its buttons outlive the component that moved the item, and need the address
+ * of the moment they are used.
+ */
 export function useWorkspaceMoved() {
   const client = useQueryClient();
   const router = useRouter();
@@ -137,12 +143,12 @@ export function useMoveToWorkspace() {
   const clientFor = useWorkspaceClient();
   const announce = useWorkspaceMoved();
   const { isPending, mutateAsync } = useMutation({
-    mutationFn: ({ destination, from, nodeId, to }: WorkspaceMove) =>
-      clientFor(from).workspace.move.mutate({
-        destination,
-        nodeId,
-        workspaceId: to.id,
-      }),
+    mutationFn: ({
+      from,
+      ...move
+    }: Pick<WorkspaceMove, "destination" | "from" | "nodeId"> & {
+      workspaceId: string;
+    }) => clientFor(from).workspace.move.mutate(move),
   });
 
   function showMoved({ destination, from, nodeId, to }: WorkspaceMove) {
@@ -173,14 +179,19 @@ export function useMoveToWorkspace() {
     isPending,
     /** @returns Whether it moved. */
     async move(move: WorkspaceMove) {
-      const { follow, from, nodeId, to } = move;
+      const { destination, follow, from, nodeId, to } = move;
       const trees = [from, to.id].map((id) => trpcFor(id).tree.pathKey());
       await Promise.all(
         trees.map((queryKey) => client.cancelQueries({ queryKey })),
       );
       showMoved(move);
       try {
-        const { paths, previous } = await mutateAsync(move);
+        const { paths, previous } = await mutateAsync({
+          destination,
+          from,
+          nodeId,
+          workspaceId: to.id,
+        });
         announce({
           follow,
           from,
@@ -191,7 +202,7 @@ export function useMoveToWorkspace() {
               destination: previous,
               from: to.id,
               nodeId,
-              to: { id: from, name: "" },
+              workspaceId: from,
             }),
         });
         return true;

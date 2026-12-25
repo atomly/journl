@@ -69,7 +69,8 @@ function MoveList({
     firstMoveRow(rows, query);
   const hasFolders = groups.some((group) => group.folders);
 
-  // Command gives its rows their ids. The focus stays in the search field.
+  // `CommandInput` would do this, but cmdk only follows a selection that it made
+  // itself. This list chooses its own first row, so screen readers would miss it.
   useEffect(() => {
     const option = [
       ...(list.current?.querySelectorAll<HTMLElement>("[cmdk-item]") ?? []),

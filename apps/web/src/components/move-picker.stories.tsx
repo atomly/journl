@@ -153,3 +153,37 @@ export const LoadingFolders = meta.story({
     );
   },
 });
+
+/** What did load can still be chosen. Opening the panel again tries again. */
+export const SomeFoldersFailed = meta.story({
+  args: {
+    groups: [
+      { folders: [folder("Books")], here: null, workspace: personal },
+      { folders: [], workspace: work },
+    ],
+    status: "Couldn’t load every folder. Check your connection.",
+  },
+  play: async ({ args, userEvent }) => {
+    await expect(await screen.findByRole("status")).toHaveTextContent(
+      "Couldn’t load every folder.",
+    );
+    await userEvent.click(await option("Books"));
+    await expect(args.onChoose).toHaveBeenCalledExactlyOnceWith({
+      folderId: "Books",
+      workspace: personal,
+    });
+  },
+});
+
+/** A sheet at the bottom. The keyboard waits for a tap on the search. */
+export const OnAPhone = meta.story({
+  globals: { viewport: { value: "mobile" } },
+  play: async () => {
+    const sheet = await screen.findByRole("dialog", {
+      name: "Move Reading list",
+    });
+    await waitFor(() => expect(sheet).toHaveFocus());
+    const { bottom, top } = sheet.getBoundingClientRect();
+    await expect(window.innerHeight - bottom).toBeLessThan(top);
+  },
+});

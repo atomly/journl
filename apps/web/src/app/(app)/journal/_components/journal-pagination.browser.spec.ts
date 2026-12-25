@@ -38,6 +38,7 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
   const scroller = await openJournal(page);
   const unavailable = page.locator("[data-journal-content-unavailable]");
   await scrollToOlder(scroller, unavailable);
+  await expect(unavailable).toContainText("This entry can’t be shown.");
   // The header explains it when asked. Nothing opens over the other entries.
   const icon = page.getByRole("button", { name: "Entry not opened" });
   await expect(icon).toBeVisible();
@@ -89,12 +90,16 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
     await scroller.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
-    await expect(page.getByText("Couldn’t load older entries.")).toBeVisible({
+    await expect(
+      page.getByText("Older entries couldn’t be loaded."),
+    ).toBeVisible({
       timeout: 1000,
     });
   }).toPass({ timeout: 30_000 });
   expect(aborted).toBeGreaterThan(0);
-  await expect(page.getByText("Sorry, something went wrong.")).toHaveCount(0);
+  await expect(page.getByText("The journal couldn’t be loaded.")).toHaveCount(
+    0,
+  );
   await scroller.evaluate((element) => {
     element.scrollTop = 0;
   });

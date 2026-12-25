@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@acme/ui/button";
 import {
   useInfiniteQuery,
   useQuery,
@@ -32,6 +31,7 @@ import {
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalGap, JournalUpcoming, MAX_GAP_BUTTONS } from "./journal-fold";
 import { JournalListSkeleton } from "./journal-list-skeleton";
+import { JournalLoadFailed } from "./journal-load-failed";
 import {
   type JournalVisit,
   savePosition,
@@ -161,17 +161,12 @@ function JournalDays({
     );
   if (feed.isPending) return <JournalListSkeleton />;
   return (
-    <div className="journal-column flex min-h-full flex-col items-center justify-center gap-6 text-center">
-      <div>
-        <div>Sorry, something went wrong.</div>
-        <div>Please try again.</div>
-      </div>
-      {feed.error?.message && (
-        <code className="text-destructive/80 text-sm">
-          Error: {feed.error.message}
-        </code>
-      )}
-      <Button onClick={() => void feed.refetch()}>Try again</Button>
+    <div className="journal-column flex min-h-full">
+      <JournalLoadFailed
+        part="The journal"
+        loading={feed.isFetching}
+        onRetry={() => void feed.refetch()}
+      />
     </div>
   );
 }
@@ -378,7 +373,7 @@ function JournalListStart(context: ListContext) {
   return (
     <div className="journal-column journal-column-start">
       {context.failed === "newer" && (
-        <LoadFailed {...context} label="Couldn’t load newer entries." />
+        <JournalLoadFailed {...context} part="Newer entries" />
       )}
       {context.upcoming.length > 0 && (
         <JournalUpcoming
@@ -395,27 +390,12 @@ function JournalListEnd(context: ListContext) {
   return (
     <div className="journal-column journal-column-end">
       {context.failed === "older" ? (
-        <LoadFailed {...context} label="Couldn’t load older entries." />
+        <JournalLoadFailed {...context} part="Older entries" />
       ) : context.older ? (
         context.loading && <JournalEntrySkeleton className="journal-day" />
       ) : (
         context.hasEntries && <p>That’s your first entry.</p>
       )}
-    </div>
-  );
-}
-
-function LoadFailed({
-  label,
-  loading,
-  onRetry,
-}: Pick<ListContext, "loading" | "onRetry"> & { label: string }) {
-  return (
-    <div role="status" className="flex flex-col items-center gap-3 text-center">
-      <p>{label}</p>
-      <Button disabled={loading} onClick={onRetry}>
-        {loading ? "Retrying…" : "Try again"}
-      </Button>
     </div>
   );
 }

@@ -227,6 +227,49 @@ async function journalFixture(transactions: BlockTransaction[]) {
   return documentId;
 }
 
+test("a page with damaged writing opens without a document", async () => {
+  const documentId = randomUUID();
+  await db
+    .insert(schema.Document)
+    .values({ id: documentId, user_id: owner, workspace_id: owner });
+  const pageId = randomUUID();
+  await db.insert(schema.Page).values({
+    document_id: documentId,
+    id: pageId,
+    title: "Summer in Lisbon",
+    user_id: owner,
+    workspace_id: owner,
+  });
+  const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+  const owned = {
+    document_id: documentId,
+    user_id: owner,
+    workspace_id: owner,
+  };
+  await db.insert(schema.BlockNode).values(
+    [first, second, third].map((id) => ({
+      ...owned,
+      data: { content: "Original stored writing", type: "paragraph" as const },
+      id,
+    })),
+  );
+  // Two blocks claim the same place.
+  await db.insert(schema.BlockEdge).values(
+    [second, third].map((id) => ({
+      ...owned,
+      from_id: first,
+      to_id: id,
+      type: "sibling" as const,
+    })),
+  );
+
+  expect(await caller.pages.getById({ id: pageId })).toMatchObject({
+    document: null,
+    title: "Summer in Lisbon",
+  });
+  expect(await db.select().from(schema.BlockNode)).toHaveLength(3);
+});
+
 test("Journl content survives the existing save/read API with nested IDs and JSON-null table widths", async () => {
   const page = await pageFixture();
   const parent = randomUUID();

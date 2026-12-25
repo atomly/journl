@@ -84,24 +84,42 @@ async function signOut() {
   const open = vi.fn();
   const assign = vi.fn();
   vi.stubGlobal("location", { assign });
-  await leave?.(SIGN_OUT, { open });
-  return { loaded: assign.mock.calls.flat(), opened: open.mock.calls.length };
+  await act(async () => leave?.(SIGN_OUT, { open }));
+  return {
+    asked: Boolean(document.querySelector('[role="alertdialog"]')),
+    async choose(name: string) {
+      const button = [...document.querySelectorAll("button")].find(
+        (item) => item.textContent === name,
+      );
+      if (!button) throw new Error(`There is no button "${name}"`);
+      await act(async () => button.click());
+      return assign.mock.calls.flat();
+    },
+    opened: open.mock.calls.length,
+  };
 }
 
 test("signing out opens at once when everything is saved", async () => {
-  expect(await signOut()).toEqual({ loaded: [], opened: 1 });
-  expect(unload()).toBe(false);
+  expect(await signOut()).toMatchObject({ asked: false, opened: 1 });
 });
 
 test("signing out asks first about edits that this tab did not send yet", async () => {
   documents.type(NOTE, "Not sent");
-  expect(await signOut()).toEqual({ loaded: [SIGN_OUT], opened: 0 });
-  expect(unload()).toBe(true);
-  // The user stayed. A later reload keeps the edits.
+  const { asked, choose, opened } = await signOut();
+  expect({ asked, opened }).toEqual({ asked: true, opened: 0 });
+  // The user stays. Nothing happens, and a later reload keeps the edits.
+  expect(await choose("Stay signed in")).toEqual([]);
+  expect(unload()).toBe(false);
+});
+
+test("signing out anyway loads the page in full, without asking again", async () => {
+  documents.type(NOTE, "Not sent");
+  const { choose } = await signOut();
+  expect(await choose("Sign out anyway")).toEqual([SIGN_OUT]);
   expect(unload()).toBe(false);
 });
 
 test("signing out asks first about edits that another tab kept on the device", async () => {
   useDocuments({ kept: 1 });
-  expect(await signOut()).toEqual({ loaded: [SIGN_OUT], opened: 0 });
+  expect(await signOut()).toMatchObject({ asked: true, opened: 0 });
 });

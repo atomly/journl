@@ -1045,7 +1045,14 @@ accepted against a still-valid target.
 | Another account signs in, in another tab | The transport names its account, so the server refuses to mix them. Nothing is offered for deletion. |
 | Someone signs out with unsent edits in any tab | Journl asks first. Then they are deleted, and other tabs cannot store them again. |
 | Storage is missing or full | Edits are kept in memory, and the browser asks before leaving. Mobile browsers often skip that question. |
-| A saved copy is damaged | That note shows a read error. It never opens as a blank editor. |
+| A saved copy is damaged | That page or journal entry says so in its place. It never opens as a blank editor, and other notes still work. |
+| A page or the journal does not load | It says so in its place and offers to try again |
+
+Problems with text that is on the screen show in the header, so nothing covers
+or moves the text. [`SaveNotice`](../../apps/web/src/components/editor/save-notice.tsx)
+is that icon. When there is no text to show,
+[`DocumentProblem`](../../apps/web/src/components/editor/document-problem.tsx)
+takes its place. Both have a story for each case.
 
 ## Compatibility and adoption
 

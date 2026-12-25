@@ -219,3 +219,15 @@ export const DarkTitleNotSaved = TitleNotSaved.extend({
 export const DarkEditingPaused = EditingPaused.extend({
   globals: { theme: "dark" },
 });
+
+export const DarkOffline = OfflineWithUnsavedEdits.extend({
+  globals: { theme: "dark" },
+});
+
+export const DarkCannotBeOpened = CannotBeOpened.extend({
+  globals: { theme: "dark" },
+});
+
+export const PhoneEditingPaused = EditingPaused.extend({
+  globals: { viewport: { value: "mobile" } },
+});

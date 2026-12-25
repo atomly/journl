@@ -160,16 +160,12 @@ test("signing out removes kept edits", async ({ page }, info) => {
   await page
     .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
     .click();
-  // Signing out deletes them, so the browser asks first.
-  const asked = page.waitForEvent("dialog");
-  // The click waits for a navigation that the dialog holds back.
-  const click = page
-    .getByRole("menuitem", { exact: true, name: "Sign Out" })
-    .click({ noWaitAfter: true });
-  const dialog = await asked;
-  expect(dialog.type()).toBe("beforeunload");
-  await dialog.accept();
-  await click;
+  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+  // Signing out deletes them, so Journl asks first.
+  await page
+    .getByRole("alertdialog", { name: "Sign out and lose unsent edits?" })
+    .getByRole("button", { name: "Sign out anyway" })
+    .click();
   await expect(page).toHaveURL("/");
   await expect.poll(() => keptRecords(page)).toBe(0);
 });

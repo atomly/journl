@@ -1,19 +1,14 @@
-import { useDocumentReadError } from "~/components/editor/editor-writes";
+import { DocumentProblem } from "~/components/editor/document-problem";
 
-type UnreadableEntryProps = {
-  /** Names the entry in the header, away from the entry itself. */
-  date: string;
-  children?: React.ReactNode;
-};
-
-/**
- * Shown instead of the editor when the saved writing of a date is damaged. The
- * header says so. It does not interrupt, because the other entries still work.
- */
-export function UnreadableEntry({ date, children }: UnreadableEntryProps) {
-  useDocumentReadError(
-    `The writing of ${date} can’t be shown. It has not been changed, and your other entries still work.`,
-    "unreadable",
+/** Shown instead of the editor when the saved writing of a day is damaged. */
+export function UnreadableEntry({ children }: { children?: React.ReactNode }) {
+  return (
+    <div data-journal-content-unavailable>
+      {children}
+      <DocumentProblem
+        title="This entry can’t be shown."
+        description="Its saved writing is damaged. It has not been changed, and your other entries still work."
+      />
+    </div>
   );
-  return <div data-journal-content-unavailable>{children}</div>;
 }

@@ -10,6 +10,7 @@
     "./kbd": "./src/kbd.tsx",
     "./button": "./src/button.tsx",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
+    "./empty": "./src/empty.tsx",
     "./select": "./src/select.tsx",
     "./input": "./src/input.tsx",
     "./alert": "./src/alert.tsx",

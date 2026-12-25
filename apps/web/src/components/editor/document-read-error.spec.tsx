@@ -3,12 +3,19 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { EditorOwnerProvider } from "~/components/editor/editor-writes";
-import { SaveStatus } from "~/components/editor/save-status";
-import { UnreadableEntry } from "./unreadable-entry";
+import { EditorOwnerProvider, useDocumentReadError } from "./editor-writes";
+import { SaveStatus } from "./save-status";
 
 vi.mock("~/env", () => ({ env: {} }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/journal" }));
+
+function UnreadableNote() {
+  useDocumentReadError(
+    "Wednesday, December 23 has not been changed.",
+    "unreadable",
+  );
+  return null;
+}
 
 test("the header explains an unreadable entry when asked, and only while it shows", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -36,14 +43,7 @@ test("the header explains an unreadable entry when asked, and only while it show
   const details = () =>
     document.querySelector('[role="dialog"], [role="alertdialog"]');
 
-  await render(
-    <UnreadableEntry date="Wednesday, December 23">
-      <h2>Wednesday, December 23</h2>
-    </UnreadableEntry>,
-  );
-  expect(container.querySelector("main")?.textContent).toBe(
-    "Wednesday, December 23",
-  );
+  await render(<UnreadableNote />);
   expect(icon()?.getAttribute("aria-label")).toBe("Entry not opened");
   expect(details()).toBeNull();
 

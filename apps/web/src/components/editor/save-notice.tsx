@@ -255,7 +255,7 @@ function ProblemIcon({ problem, ...props }: ProblemIconProps) {
         "pointer-coarse:size-11 size-8 rounded-full",
         needsUser
           ? "text-destructive hover:text-destructive aria-expanded:text-destructive"
-          : "text-amber-600 hover:text-amber-600 aria-expanded:text-amber-600 dark:text-amber-400 dark:aria-expanded:text-amber-400 dark:hover:text-amber-400",
+          : "text-warning hover:text-warning aria-expanded:text-warning",
       )}
     >
       <Icon aria-hidden="true" className="size-4" />

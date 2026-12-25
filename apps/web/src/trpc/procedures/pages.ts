@@ -14,7 +14,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { documentServer } from "~/documents/document-adapter";
+import { loadReadableDocument } from "~/documents/document-adapter";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -401,7 +401,7 @@ export const pagesRouter = {
       }
 
       const [document, node] = await Promise.all([
-        documentServer(ctx).load(page.document_id),
+        loadReadableDocument(ctx, page.document_id),
         ctx.db.query.TreeNode.findFirst({
           where: {
             node_type: "page",
@@ -418,7 +418,7 @@ export const pagesRouter = {
 
       return {
         ...page,
-        /** The saved copy that an editor opens. */
+        /** The saved copy that an editor opens. Null if it can’t be read. */
         document,
         edge_id: edge?.id ?? null,
         node_id: node?.id ?? null,

@@ -17,9 +17,11 @@ import {
   useState,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
+import { useOnline } from "~/hooks/use-online";
 import { formatDate } from "~/lib/format-date";
 import { journalTitle } from "~/lib/journal-date";
 import type { JournalListEntry } from "~/trpc";
@@ -30,6 +32,7 @@ import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntryMove } from "./journal-entry-move";
 import { useJournal } from "./journal-provider";
 import { UnreadableEntry } from "./unreadable-entry";
+import { WaitingForConnection } from "./waiting-for-connection";
 
 type JournalEntryContextValue = {
   documentId: string | null;
@@ -215,15 +218,28 @@ type JournalEntryEditorProps = Pick<
  */
 export function JournalEntryEditor(props: JournalEntryEditorProps) {
   const { document, formattedDate, isUnreadable, lookUp } = useJournalEntry();
+  const isOnline = useOnline();
   const isUnknown = !document && !isUnreadable;
   useEffect(() => {
     if (isUnknown) lookUp();
   }, [isUnknown, lookUp]);
+  // The header says so too, also while the entry is out of view. It does not
+  // interrupt, because the other entries still work.
+  useDocumentReadError(
+    isUnreadable
+      ? `The writing of ${formattedDate} can’t be shown. It has not been changed, and your other entries still work.`
+      : undefined,
+    "unreadable",
+  );
 
   if (document) return <OpenJournalEntry {...props} snapshot={document} />;
-  if (isUnreadable)
+  if (isUnreadable) return <UnreadableEntry>{props.children}</UnreadableEntry>;
+  if (!isOnline)
     return (
-      <UnreadableEntry date={formattedDate}>{props.children}</UnreadableEntry>
+      <div>
+        {props.children}
+        <WaitingForConnection />
+      </div>
     );
   // Keep the writing space in place while the day is looked up.
   return (

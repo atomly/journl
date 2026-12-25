@@ -18,6 +18,7 @@ import {
 import { useOnline } from "~/hooks/use-online";
 import { type DocumentSync, documentSync } from "./document-sync";
 import type { PageTitleWrite, Title } from "./page-title-write";
+import { SignOutNotice } from "./sign-out-notice";
 
 /** Status of one title, open document or mounted editor. */
 export type WriteStatus = {
@@ -229,8 +230,8 @@ const problemKey = ({ id, issue }: WriteStatus) => `${id} ${issue}`;
 const Root = createContext<Map<string, EditorWrites> | null>(null);
 const Owner = createContext<EditorWrites | null>(null);
 
-/** Signing out follows, which deletes the edits on this device. */
-let isSigningOut = false;
+/** Asks about unsent edits, then opens the sign-out page. */
+const LeaveAccount = createContext<((path: string) => void) | null>(null);
 
 /** Holds the writes above all routes, so navigation does not interrupt them. */
 export function EditorWritesProvider({
@@ -239,13 +240,12 @@ export function EditorWritesProvider({
   children: React.ReactNode;
 }) {
   const [owners] = useState(() => new Map<string, EditorWrites>());
+  /** The sign-out page, while the user decides about unsent edits. */
+  const [leavingFor, setLeavingFor] = useState<string>();
   useEffect(() => {
     // Documents ask for themselves, only while an edit is not on the device.
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      const ask = isSigningOut || hasUnsavedTitle(owners);
-      // If the user stays, later reloads keep the edits again.
-      isSigningOut = false;
-      if (!ask) return;
+      if (!hasUnsavedTitle(owners)) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -260,7 +260,23 @@ export function EditorWritesProvider({
       window.removeEventListener("online", online);
     };
   }, [owners]);
-  return <Root.Provider value={owners}>{children}</Root.Provider>;
+  return (
+    <Root.Provider value={owners}>
+      <LeaveAccount.Provider value={setLeavingFor}>
+        {children}
+      </LeaveAccount.Provider>
+      <SignOutNotice
+        open={leavingFor !== undefined}
+        onStay={() => setLeavingFor(undefined)}
+        onSignOut={() => {
+          // The user gave these up, so the browser must not ask again.
+          owners.clear();
+          // A full load, so that no open document keeps sending its edits.
+          if (leavingFor) window.location.assign(leavingFor);
+        }}
+      />
+    </Root.Provider>
+  );
 }
 
 function hasUnsavedTitle(owners: Map<string, EditorWrites>) {
@@ -293,19 +309,18 @@ const MAX_COUNT_MS = 1000;
 /**
  * Signing out deletes the edits on this device, also those of other tabs.
  *
- * @returns Opens the sign-out page. If edits would be lost, it loads the page
- *   in full, so that the browser asks first. Otherwise it calls `open`.
+ * @returns Opens the sign-out page with `open`. If edits would be lost, it asks
+ *   first and then loads the page in full.
  */
 export function useSignOut() {
   const owners = useContext(Root);
+  const ask = useContext(LeaveAccount);
   return useCallback(
     async (path: string, { open }: { open(): void }) => {
-      if (owners && (await hasUnsavedWrites(owners))) {
-        isSigningOut = true;
-        window.location.assign(path);
-      } else open();
+      if (owners && ask && (await hasUnsavedWrites(owners))) ask(path);
+      else open();
     },
-    [owners],
+    [ask, owners],
   );
 }
 

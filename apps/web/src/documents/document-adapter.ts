@@ -14,7 +14,7 @@ import {
   DocumentCollaboration,
   DocumentCommit,
 } from "@acme/db/schema";
-import { documentBlocks } from "@acme/document";
+import { DocumentReadError, documentBlocks } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
@@ -41,6 +41,23 @@ export function documentServer(ctx: DocumentContext) {
     adapter: documentAdapter(ctx),
     definition: journlDocument,
   });
+}
+
+/**
+ * The saved copy of a document, for a view that can say that it is damaged.
+ *
+ * @returns Null if the stored blocks cannot be read. They are unchanged.
+ */
+export async function loadReadableDocument(
+  ctx: DocumentContext,
+  documentId: string,
+) {
+  try {
+    return await documentServer(ctx).load(documentId);
+  } catch (error) {
+    if (error instanceof DocumentReadError) return null;
+    throw error;
+  }
 }
 
 /** Where Journl keeps documents. See `documentServer` for editing them. */

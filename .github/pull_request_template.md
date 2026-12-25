@@ -7,8 +7,8 @@ sections that don't apply, and these comments. -->
 
 <!-- For a UI change, uncomment these two sections and keep one of the tables.
 Each image must show the thing this pull request is about.
-Name the stories that show it. Link the ones that https://atomly.github.io/journl/
-already has, and mark the new ones. If the change has no story, say why.
+Link the stories that show it, in the Storybook of this pull request. A comment
+has the address. If the change has no story, say why.
 
 ## How it looks
 
@@ -28,7 +28,6 @@ Something new:
 ## Stories
 
 - [Component: story](link)
-- Component: story (new)
 -->
 
 ## Walkthrough

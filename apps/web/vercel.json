@@ -13,5 +13,10 @@
       "path": "/api/cron/subscription-sync",
       "schedule": "20 6 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "gh-pages": false
+    }
+  }
 }

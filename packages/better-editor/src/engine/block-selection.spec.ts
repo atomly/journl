@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "vitest";
 import { fromTiptapDocument } from "../serialization/tiptap";
 import { type DocumentBlock, testDocument } from "../testing/contract";
 import { blockPresentationExtensions } from "../ui/block-presentation";
-import { blockSelectionExtension, selectBlocks } from "./block-selection";
+import { selectBlocks } from "./block-selection";
 import { selectedBlocks } from "./commands";
 import { createDocumentEditor } from "./editor";
 import { blockAt } from "./identity";
@@ -26,7 +26,7 @@ function setup() {
   const editor = createDocumentEditor({
     definition: testDocument,
     element: document.createElement("div"),
-    extensions: [...blockPresentationExtensions(), blockSelectionExtension],
+    extensions: blockPresentationExtensions(),
     initialBlocks: [
       paragraph("a", [paragraph("a1"), paragraph("a2", [paragraph("a2x")])]),
       paragraph("b"),

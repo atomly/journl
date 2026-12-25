@@ -76,27 +76,27 @@ action if the block disappeared or the user lost write access.
 
 ## Select whole blocks with the mouse
 
-Add `BlockMarquee` inside `EditorRoot`, next to the other controls. Install
-`blockSelectionExtension` with the editor's extensions to highlight the
-selected blocks.
+Put `BlockMarquee` around the page. It renders a `div`, and a drag can start
+in all of its blank space, including the margins beside the editor.
 
 ```tsx
-import { blockSelectionExtension } from "@acme/better-editor/engine/block-selection";
 import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 
-const extensions = [blockSelectionExtension];
-
-<EditorRoot editor={editor}>
-  <EditorContent />
-  <BlockMarquee surface="main" />
-</EditorRoot>;
+<BlockMarquee className="page">
+  <h1>{title}</h1>
+  <EditorRoot editor={editor}>
+    <EditorContent />
+  </EditorRoot>
+</BlockMarquee>;
 ```
 
 A drag that starts in blank space selects each block it touches and everything
 inside those blocks. An empty block and the space beside a short line are
-blank too. `surface` names an ancestor whose margins can start the
-drag too. A drag from text, or from close to it,
-still selects text. Nothing happens on touch screens, where a drag scrolls.
+blank too. A drag from text, or from close to it, still selects text. Nothing
+happens on touch screens, where a drag scrolls.
+
+One `BlockMarquee` can hold several editors, such as the days of a journal. A
+drag selects in the editor at the height of the press.
 
 Commands that work on the selection, such as Indent, then change all the
 selected blocks. Backspace removes them and Escape returns to a text cursor.

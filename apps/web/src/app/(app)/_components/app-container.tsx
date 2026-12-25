@@ -1,5 +1,6 @@
 "use client";
 
+import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { useCallback, useEffect, useRef, ViewTransition } from "react";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
@@ -126,7 +127,8 @@ export function AppContainer({ children, ...props }: AppContainerProps) {
   }, [isMobile]);
 
   return (
-    <div
+    // People can start selecting blocks from anywhere beside a note.
+    <BlockMarquee
       data-app-container
       ref={handleRef}
       inert={assistantCoversContent}
@@ -143,6 +145,6 @@ export function AppContainer({ children, ...props }: AppContainerProps) {
           {children}
         </div>
       </ViewTransition>
-    </div>
+    </BlockMarquee>
   );
 }

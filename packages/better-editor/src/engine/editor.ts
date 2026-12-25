@@ -15,6 +15,7 @@ import {
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
+import { blockSelectionExtension } from "./block-selection";
 import { diffDocumentSnapshots } from "./changes";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import type { CollaborativeDocument } from "./collaboration";
@@ -339,6 +340,7 @@ function mountEditor(
       suggestionExtension(() => createEditorId()),
       identityExtension(() => createEditorId()),
       toggleExtension,
+      blockSelectionExtension,
       nativeBlockDragExtension,
       listNumberingExtension,
     ],

@@ -249,6 +249,68 @@ test("in the journal, only the entry beside the mouse is selected", async ({
   expect(await entry.locator("[data-block-selected]").count()).toBe(all);
 });
 
+test("a drag can start far outside the text, on both sides", async ({
+  isMobile,
+  page,
+}) => {
+  mouseOnly(isMobile);
+  await page.setViewportSize({ height: 900, width: 2000 });
+  const editor = await openPage(page);
+  await writeSections(page);
+  const panel = await box(page.locator("[data-app-container]"));
+  const surface = await box(page.locator("[data-reading-surface]"));
+  const first = await box(editor.getByText("Content one"));
+  const last = await box(editor.getByText("Last line"));
+  for (const x of [panel.x + 8, panel.x + panel.width - 24]) {
+    // Outside the column of the note, not only outside its text.
+    expect(x < surface.x || x > surface.x + surface.width).toBe(true);
+    await page.mouse.move(x, first.y + first.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(last.x + 20, last.y + last.height / 2, { steps: 8 });
+    await expect(page.locator(".better-editor-marquee")).toBeVisible();
+    await page.mouse.up();
+    await expect(selected(editor).last()).toHaveText("Last line");
+    await expect(selected(editor).first()).toHaveText("Content one");
+
+    // A click out there leaves the selection.
+    await page.mouse.click(x, first.y);
+    await expect(selected(editor)).toHaveCount(0);
+  }
+});
+
+test("between two days, a drag selects in the day that it goes towards", async ({
+  isMobile,
+  page,
+}) => {
+  mouseOnly(isMobile);
+  await page.setViewportSize({ height: 1000, width: 2000 });
+  await page.goto("/journal");
+  const written = page.locator("[data-journal-entry]").filter({
+    has: page.locator('[data-better-editor-body="paragraph"]', {
+      hasText: /\S/,
+    }),
+  });
+  const day = written.nth(1);
+  await day.scrollIntoViewIfNeeded();
+  const root = day.locator("[data-better-editor-root]");
+  const text = day
+    .locator('[data-better-editor-body="paragraph"]')
+    .filter({ hasText: /\S/ })
+    .first();
+  await expect(text).toBeVisible();
+  const [area, target] = [await box(root), await box(text)];
+  const panel = await box(page.locator("[data-app-container]"));
+  await page.mouse.move(panel.x + 10, area.y - 4);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 20, target.y + target.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(selected(day)).not.toHaveCount(0);
+  const all = await page.locator("[data-block-selected]").count();
+  expect(await day.locator("[data-block-selected]").count()).toBe(all);
+});
+
 test("a phone never draws a box", async ({ isMobile, page }) => {
   test.skip(!isMobile, "Phones only");
   const editor = await openPage(page);

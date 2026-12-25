@@ -435,8 +435,9 @@ Tiptap can expand the full set of extensions at mount.
 
 A [read failure](../../packages/better-editor/src/serialization/tiptap.ts) retains
 the original content and stops unsafe writes. Journl uses its [header](../../apps/web/src/components/editor/save-status.tsx)
-to show recovery instructions. Invalid
-extensions, validators that throw or return promises, and unexpected construction errors reach the React error
+to show recovery instructions. A dialog opens when the open document fails. One
+damaged journal entry among others only shows an icon, because the rest still
+works. Invalid extensions, validators that throw or return promises, and unexpected construction errors reach the React error
 boundary so developers can diagnose them.
 
 ```tsx

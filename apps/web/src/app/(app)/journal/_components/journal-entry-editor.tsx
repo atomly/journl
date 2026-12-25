@@ -214,14 +214,17 @@ type JournalEntryEditorProps = Pick<
  * something is written.
  */
 export function JournalEntryEditor(props: JournalEntryEditorProps) {
-  const { document, isUnreadable, lookUp } = useJournalEntry();
+  const { document, formattedDate, isUnreadable, lookUp } = useJournalEntry();
   const isUnknown = !document && !isUnreadable;
   useEffect(() => {
     if (isUnknown) lookUp();
   }, [isUnknown, lookUp]);
 
   if (document) return <OpenJournalEntry {...props} snapshot={document} />;
-  if (isUnreadable) return <UnreadableEntry>{props.children}</UnreadableEntry>;
+  if (isUnreadable)
+    return (
+      <UnreadableEntry date={formattedDate}>{props.children}</UnreadableEntry>
+    );
   // Keep the writing space in place while the day is looked up.
   return (
     <div className="journl-document-editor flex flex-col" aria-busy="true">

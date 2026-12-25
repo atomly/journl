@@ -38,7 +38,15 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
   const scroller = await openJournal(page);
   const unavailable = page.locator("[data-journal-content-unavailable]");
   await scrollToOlder(scroller, unavailable);
-  await expect(unavailable).toContainText("Its saved content is unchanged");
+  // The header explains it when asked. Nothing opens over the other entries.
+  const icon = page.getByRole("button", { name: "Entry not opened" });
+  await expect(icon).toBeVisible();
+  const details = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await expect(details).toHaveCount(0);
+  await icon.click();
+  await expect(details).toContainText("It has not been changed");
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
   await expect(unavailable.locator('[contenteditable="true"]')).toHaveCount(0);
   await expect(
     page.getByText("Failed to fetch journal entries", { exact: false }),

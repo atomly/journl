@@ -306,7 +306,7 @@ body:has([data-slot="dialog-content"][data-open])
   }
 }
 
-[data-app-container]:not(:has([data-virtuoso-scroller]))::after {
+[data-app-container]:not(:has([data-journal-list]))::after {
   content: "";
   display: block;
   height: 112px;
@@ -390,12 +390,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-reading-surface] {
     --better-editor-gutter-start: 54px;
   }
-}
-
-/* Journal day rows close with the approved workspace hairline, matching the
-   reading panel's composed separators instead of the stronger form border. */
-[data-journal-entry] {
-  border-bottom-color: var(--border);
 }
 
 [data-slot="sidebar"][data-side="right"][data-state="collapsed"]
@@ -1559,9 +1553,9 @@ div.journl-workspace-list > button {
 }
 @media (min-width: 701px) {
   [data-slot="header-actions"]
-    > :is(
-      button:not([data-slot="header-subscription-button"]),
-      [data-journal-back]
+    > button:not(
+      [data-slot="header-subscription-button"],
+      [data-journal-today]
     ) {
     width: 32px;
     height: 32px;
@@ -2102,15 +2096,7 @@ div.journl-workspace-list > button {
   background-color: var(--row-hover);
 }
 
-.journal-header-controls .journal-route-modes {
-  grid-template-columns: repeat(2, auto);
-  padding: 2px;
-}
-.journal-header-controls .journal-route-modes > button {
-  height: 28px;
-}
-:is([data-journal-route-menu], [data-pages-route-menu])
-  [data-route-menu-heading] {
+[data-pages-route-menu] [data-route-menu-heading] {
   min-height: 44px;
   padding-block: 4px;
   border-bottom-color: var(--border);
@@ -2118,17 +2104,15 @@ div.journl-workspace-list > button {
   box-shadow: none;
   backdrop-filter: none;
 }
-:is([data-journal-route-menu], [data-pages-route-menu])
+[data-pages-route-menu]
   :is([data-slot="dialog-title"], [data-slot="popover-title"]) {
   font-size: 14px;
 }
-:is([data-journal-route-menu], [data-pages-route-menu])
-  [data-route-menu-close] {
+[data-pages-route-menu] [data-route-menu-close] {
   width: 32px;
   height: 32px;
 }
-:is([data-journal-route-menu], [data-pages-route-menu])
-  [data-slot="dialog-close"] {
+[data-pages-route-menu] [data-slot="dialog-close"] {
   top: 0;
   right: 6px;
   width: 44px;
@@ -2136,7 +2120,7 @@ div.journl-workspace-list > button {
   border: 0;
   border-radius: 8px;
 }
-:is([data-journal-route-menu], [data-pages-route-menu])
+[data-pages-route-menu]
   :is([data-slot="dialog-close"], [data-route-menu-close]):focus-visible {
   box-shadow: none;
   outline: 2px solid var(--ring);
@@ -2151,72 +2135,6 @@ div.journl-workspace-list > button {
   padding: 6px;
   gap: 2px;
 }
-[data-journal-route-menu] .journl-route-menu {
-  padding: 10px;
-  gap: 8px;
-}
-.journal-route-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--background);
-}
-.journal-route-modes > button,
-.journal-route-dates > button {
-  border-radius: 7px;
-}
-.journal-route-modes > button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 23%, var(--background));
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  color: var(--foreground);
-  font-weight: 650;
-}
-@media (forced-colors: active) {
-  .journal-route-modes > button[aria-pressed="true"] {
-    border-color: Highlight;
-  }
-}
-.journal-route-dates {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-}
-.journal-route-dates > button:first-child {
-  gap: 6px;
-}
-.journal-route-dates > button[aria-expanded] > svg:last-child {
-  color: var(--muted-foreground);
-}
-.journal-route-dates > button[aria-expanded="true"] > svg:last-child {
-  rotate: 180deg;
-}
-[data-journal-route-menu] [data-slot="calendar"] {
-  --cell-size: 32px;
-  padding: 4px 0 0;
-}
-@media (pointer: coarse) {
-  .journal-route-modes > button,
-  .journal-route-dates > button {
-    min-height: 44px;
-  }
-  [data-journal-route-menu] [data-slot="calendar"] {
-    --cell-size: clamp(28px, 9vw, 40px);
-  }
-}
-
-/* The shadcn calendar centers in the route popover and carries the approved
-   selected-day tokens instead of the default primary fill. */
-.journl-route-menu [data-slot="calendar"] {
-  margin-inline: auto;
-}
-.journl-route-menu [data-slot="calendar"] [data-selected-single="true"] {
-  background: var(--selected);
-  color: var(--selected-foreground);
-}
-
 /* The compact rail centers every control on the settled 64px centerline.
    Fixed left insets mean nothing reflows while the panel width animates. */
 [data-state="collapsed"] .journl-navigation-shortcuts,

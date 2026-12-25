@@ -22,23 +22,8 @@ import { requireWorkspace, workspaceOwner } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
 import { editProcedure } from "../shared/edit-procedure";
 import { protectedProcedure, type TRPCContext, usageGuard } from "../trpc";
-import { readJournalContent } from "./journal-content";
-import { journalFeedProcedures, latestToday } from "./journal-feed";
+import { journalFeedProcedures } from "./journal-feed";
 import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
-
-type JournalContentEntry = JournalEntry & ReturnType<typeof readJournalContent>;
-
-type JournalContentEntries = (
-  | { date: string }
-  | Exclude<JournalContentEntry, undefined>
-)[];
-
-function formatDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 /** Find or create the document that an empty date will use. */
 async function reserveDocument(
@@ -275,59 +260,6 @@ export const journalRouter = {
         });
       }
     }),
-  getEntries: protectedProcedure
-    .input(
-      z.object({
-        cursor: z
-          .string()
-          .nullable()
-          .default(null)
-          .describe("The cursor to start the search from, null is newest"),
-        limit: z
-          .number()
-          .min(1)
-          .max(30)
-          .default(10)
-          .describe("The number of entries to return per page"),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      try {
-        const results = await ctx.db.query.JournalEntry.findMany({
-          limit: input.limit + 1,
-          orderBy: { date: "desc" },
-          where: {
-            date: input.cursor ? { lt: input.cursor } : { lte: latestToday() },
-            workspace_id: ctx.workspaceId,
-          },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
-
-        const hasMore = results.length > input.limit;
-        const pageResults = hasMore ? results.slice(0, input.limit) : results;
-
-        const timeline: JournalContentEntries =
-          pageResults.map(readJournalContent);
-
-        const nextPage = hasMore
-          ? (pageResults[pageResults.length - 1]?.date ?? null)
-          : null;
-
-        return {
-          nextPage,
-          timeline,
-        };
-      } catch (error) {
-        console.error("Database error in journal.getEntries:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch journal entries",
-        });
-      }
-    }),
   getRelevantEntries: protectedProcedure
     .use(usageGuard)
     .input(
@@ -386,96 +318,6 @@ export const journalRouter = {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to fetch similar journal entries",
-        });
-      }
-    }),
-  getTimeline: protectedProcedure
-    .input(
-      z.object({
-        cursor: z
-          .number()
-          .default(0)
-          .describe("The cursor to start the search from, 0 is newest"),
-        limit: z
-          .number()
-          .min(1)
-          .max(30)
-          .default(7)
-          .describe("The number of days to search for, 7 is a week"),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      try {
-        const startDate = new Date(input.cursor || `${latestToday()}T00:00:00`);
-        startDate.setHours(0, 0, 0, 0);
-
-        // Given a limit of 7 days, 1 page will be equivalent to 7 days going backward from today
-        const from = new Date(startDate);
-        const to = new Date(from);
-        to.setDate(to.getDate() - (input.limit - 1)); // Subtract (limit - 1) to get exactly 'limit' days
-        to.setHours(0, 0, 0, 0); // Start of day
-        const fromKey = formatDateKey(from);
-        const toKey = formatDateKey(to);
-
-        const results = await ctx.db.query.JournalEntry.findMany({
-          orderBy: { date: "asc" },
-          where: {
-            date: { gte: toKey, lte: fromKey },
-            workspace_id: ctx.workspaceId,
-          },
-          with: {
-            block_edges: true,
-            block_nodes: true,
-          },
-        });
-
-        const entriesByDate = new Map(
-          results.map((entry) => {
-            return [entry.date, readJournalContent(entry)];
-          }),
-        );
-
-        // Generate all dates in the range and fill missing days with placeholders
-        // Start from the newest date and work backwards for descending order
-        const timeline: JournalContentEntries = [];
-        const currentDate = new Date(from);
-        const endDate = new Date(to);
-
-        while (currentDate >= endDate) {
-          const dateKey = formatDateKey(currentDate);
-
-          if (!dateKey) continue;
-
-          const entry = entriesByDate.get(dateKey);
-
-          if (entry) {
-            // Use actual entry
-            timeline.push(entry);
-          } else {
-            // Create placeholder entry
-            timeline.push({
-              date: dateKey,
-            });
-          }
-
-          // Move to previous day
-          currentDate.setDate(currentDate.getDate() - 1);
-        }
-
-        // Calculate next page cursor: continue from where this page ends
-        // If current page is July 8th to July 2nd, next page should start July 1st
-        const nextPageDate = new Date(from);
-        nextPageDate.setDate(nextPageDate.getDate() - input.limit);
-
-        return {
-          nextPage: nextPageDate.getTime(),
-          timeline,
-        };
-      } catch (error) {
-        console.error("Database error in journal.getTimeline:", error);
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch journal entries",
         });
       }
     }),

@@ -31,7 +31,14 @@ import type { AnyExtension, Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
 import { cn } from "cn";
 import { common } from "lowlight";
-import { useContext, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
@@ -54,7 +61,11 @@ type ViewProps = {
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
   services?: DocumentEditorServices;
-  showToolbar?: boolean;
+  /**
+   * On phones the toolbar is always there. With `writing` it waits until
+   * someone starts writing, for a list with many editors.
+   */
+  showToolbar?: boolean | "writing";
   onReady?: (editor: Editor) => void;
   slashMenu?: React.ReactNode;
   slashItems?: SlashItemSource;
@@ -164,6 +175,15 @@ function EditorView({
         : "Try reopening this document. If it still won’t open, contact support.",
   );
   const handlesVisible = useHandleVisibility(editor);
+  const [focused, setFocused] = useState(false);
+  const started = showToolbar !== "writing" || focused;
+  useEffect(() => {
+    const onFocus = () => setFocused(true);
+    editor?.on("focus", onFocus);
+    return () => {
+      editor?.off("focus", onFocus);
+    };
+  }, [editor]);
   return (
     <EditorRoot
       editor={editor}
@@ -183,7 +203,7 @@ function EditorView({
       {afterContent}
       {showToolbar && (
         <div className="journl-editor-toolbar-row">
-          {editor && !unavailable && (mobile || canEdit) && (
+          {editor && !unavailable && (mobile ? started : canEdit) && (
             <DocumentToolbar
               services={services}
               editor={editor}

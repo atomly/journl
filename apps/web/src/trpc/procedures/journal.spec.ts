@@ -32,7 +32,7 @@ const metadata = {
   user_id: "user",
 };
 
-test("Entries pagination continues past an unreadable older document without dropping healthy entries", async () => {
+test("the journal continues past an unreadable older document without dropping healthy entries", async () => {
   const entry = (date: string, supported = true) => ({
     ...metadata,
     block_edges: [],
@@ -64,62 +64,32 @@ test("Entries pagination continues past an unreadable older document without dro
     .create()
     .router(journalRouter)
     .createCaller({
-      db: { query: { JournalEntry: { findMany } } },
+      db: {
+        query: { JournalEntry: { findFirst: async () => undefined, findMany } },
+      },
       session: { user: { id: "user" } },
     } as unknown as TRPCContext);
-  const first = await caller.getEntries({ limit: 1 });
-  expect(first.nextPage).toBe(newer.date);
-  expect(first.timeline.find((row) => row.date === newer.date)).toMatchObject({
-    blocks: expect.any(Array),
+  const first = await caller.getFeed({ limit: 1 });
+  expect(first.older).toBe(newer.date);
+  expect(first.entries).toMatchObject([
+    { blocks: expect.any(Array), date: newer.date },
+  ]);
+  const second = await caller.getFeed({
+    cursor: { before: newer.date },
+    limit: 1,
   });
-  const second = await caller.getEntries({ cursor: first.nextPage, limit: 1 });
-  expect(second.nextPage).toBe(unreadable.date);
-  expect(second.timeline).toEqual([
+  expect(second.older).toBe(unreadable.date);
+  expect(second.entries).toEqual([
     { ...metadata, contentReadError: true, date: unreadable.date },
   ]);
-  expect(second.timeline[0]).not.toHaveProperty("blocks");
   expect(JSON.stringify(second)).not.toContain("Original saved writing");
-  const third = await caller.getEntries({ cursor: second.nextPage, limit: 1 });
-  expect(third.nextPage).toBeNull();
-  expect(third.timeline[0]).toMatchObject({
-    blocks: expect.any(Array),
-    date: older.date,
+  const third = await caller.getFeed({
+    cursor: { before: unreadable.date },
+    limit: 1,
   });
-  expect(unreadable).toEqual(original);
-});
-
-test("Timeline isolates unreadable saved entries instead of treating them as empty days", async () => {
-  const findMany = vi.fn().mockResolvedValue([
-    {
-      ...metadata,
-      block_edges: [],
-      block_nodes: [
-        {
-          data: { type: "futureBlock" },
-          document_id: metadata.document_id,
-          id: "stored-block",
-          parent_id: null,
-          user_id: metadata.user_id,
-        },
-      ],
-    },
+  expect(third.older).toBeNull();
+  expect(third.entries).toMatchObject([
+    { blocks: expect.any(Array), date: older.date },
   ]);
-  const caller = initTRPC
-    .context<TRPCContext>()
-    .create()
-    .router(journalRouter)
-    .createCaller({
-      db: { query: { JournalEntry: { findMany } } },
-      session: { user: { id: "user" } },
-    } as unknown as TRPCContext);
-  const result = await caller.getTimeline({
-    cursor: new Date(`${metadata.date}T12:00:00`).getTime(),
-    limit: 2,
-  });
-  expect(result.timeline[0]).toMatchObject({
-    contentReadError: true,
-    date: metadata.date,
-  });
-  expect(result.timeline[0]).not.toHaveProperty("blocks");
-  expect(result.timeline[1]).toEqual({ date: "2026-09-28" });
+  expect(unreadable).toEqual(original);
 });

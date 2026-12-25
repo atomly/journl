@@ -1,7 +1,16 @@
+import { Journal } from "~/app/(app)/journal/_components/journal-list";
+
+/** The journal stays mounted while someone moves between its days. */
 export default function JournalLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <main className="h-full w-full">{children}</main>;
+  return (
+    <main className="h-full w-full">
+      {/* First, so the entries a page loads are there when the list starts. */}
+      {children}
+      <Journal />
+    </main>
+  );
 }

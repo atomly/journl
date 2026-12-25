@@ -13,10 +13,7 @@ export const CHAT_SIDEBAR_WIDTH_REM_MAX = 32.5;
 // Existing expanded assistant mode remains available independently of normal resize bounds.
 export const CHAT_SIDEBAR_EXPANDED_WIDTH_REM = 44;
 
-export type JournalTimelineView = "timeline" | "entries";
-
 export type AppPreferences = {
-  journalTimelineView: JournalTimelineView;
   appSidebarOpen: boolean;
   appSidebarWidthRem: number;
   chatSidebarOpen: boolean;
@@ -28,7 +25,6 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   appSidebarWidthRem: APP_SIDEBAR_WIDTH_REM_DEFAULT,
   chatSidebarOpen: true,
   chatSidebarWidthRem: CHAT_SIDEBAR_WIDTH_REM_DEFAULT,
-  journalTimelineView: "entries",
 };
 
 function normalizeSidebarWidth(
@@ -55,7 +51,6 @@ function normalizeSidebarWidth(
 export function normalizeAppPreferences(
   input?: { [Name in keyof AppPreferences]?: unknown } | null,
 ): AppPreferences {
-  const journalTimelineView = input?.journalTimelineView;
   const appSidebarOpen = input?.appSidebarOpen;
   const chatSidebarOpen = input?.chatSidebarOpen;
 
@@ -80,10 +75,6 @@ export function normalizeAppPreferences(
       CHAT_SIDEBAR_EXPANDED_WIDTH_REM,
       DEFAULT_APP_PREFERENCES.chatSidebarWidthRem,
     ),
-    journalTimelineView:
-      journalTimelineView === "timeline" || journalTimelineView === "entries"
-        ? journalTimelineView
-        : DEFAULT_APP_PREFERENCES.journalTimelineView,
   };
 }
 

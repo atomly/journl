@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -34,11 +35,21 @@ type AppSidebarNavigationProps = {
 export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
   const pathname = useWorkspacePathname();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const { openDay, today, visit } = useJournal();
 
   const isActive = (url: string) =>
     pathname === url ||
     (url === "/journal" && pathname.startsWith("/journal/"));
-  const handleNavigationClick = () => {
+  const handleNavigationClick = (event: MouseEvent, url: string) => {
+    // From another day, Journal leads back to today.
+    if (
+      url === "/journal" &&
+      visit &&
+      !(event.metaKey || event.ctrlKey || event.shiftKey)
+    ) {
+      event.preventDefault();
+      openDay(today);
+    }
     if (isMobile || openMobile) {
       setOpenMobile(false);
     }
@@ -56,7 +67,7 @@ export function AppSidebarNavigation({ items }: AppSidebarNavigationProps) {
               <Link
                 href={item.url}
                 aria-current={isActive(item.url) ? "page" : undefined}
-                onClick={handleNavigationClick}
+                onClick={(event) => handleNavigationClick(event, item.url)}
               >
                 {item.icon && item.icon}
                 <span className="group-data-[collapsible=icon]:sr-only">

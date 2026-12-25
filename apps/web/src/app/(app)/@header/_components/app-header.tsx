@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useHasSaveProblem } from "~/components/editor/editor-writes";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useAppLayout } from "../../../_components/app-layout-provider";
+import { useJournal } from "../../journal/_components/journal-provider";
 
 type AppHeaderProps = React.ComponentProps<"header">;
 
@@ -15,6 +16,7 @@ const SHOW_SCROLL_DELTA = SHOW_AT_SCROLL_TOP * 6;
 export function AppHeader({ className, ...props }: AppHeaderProps) {
   const isMobile = useIsMobile();
   const { scrollElement } = useAppLayout();
+  const { arriving } = useJournal();
   const [scrolledAway, setScrolledAway] = useState(false);
   const hasSaveProblem = useHasSaveProblem();
   const isHidden = scrolledAway && !hasSaveProblem;
@@ -48,7 +50,8 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
       const delta = currentScrollY - lastScrollY;
       lastScrollY = currentScrollY;
 
-      if (currentScrollY <= SHOW_AT_SCROLL_TOP) {
+      // Only the reader's own scrolling hides the header.
+      if (currentScrollY <= SHOW_AT_SCROLL_TOP || arriving.current) {
         directionDistance = 0;
         setScrolledAway(false);
         return;
@@ -91,7 +94,7 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
         window.cancelAnimationFrame(animationFrameId);
       }
     };
-  }, [isMobile, scrollElement]);
+  }, [arriving, isMobile, scrollElement]);
 
   // Client navigation retains pointer focus; only keyboard focus should keep
   // the header visible while the content scrolls.

@@ -9,6 +9,8 @@ export const browserFixture = {
   paginationEmail: "journal-pagination@example.invalid",
   paginationOwner: "journal-pagination",
   password: "disposable-browser-password-354",
+  scrollEmail: "journal-scroll@example.invalid",
+  scrollOwner: "journal-scroll",
   workspaceEmail: "workspace-review@example.invalid",
   workspaceOwner: "workspace-review",
 };

@@ -99,8 +99,7 @@ export function JournalEntryConvertToPage({
                 );
                 await Promise.all(
                   [
-                    trpc.journal.getEntries.infiniteQueryKey(),
-                    trpc.journal.getTimeline.infiniteQueryKey(),
+                    trpc.journal.getFeed.infiniteQueryKey(),
                     trpc.tree.getChildrenPaginated.infiniteQueryKey(),
                     trpc.folders.getByUser.queryKey(),
                     trpc.references.getPreviews.queryKey(),

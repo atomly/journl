@@ -13,6 +13,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
   ConnectedDocumentEditor,
@@ -23,15 +24,15 @@ import { useDocumentSession } from "~/components/editor/use-document-session";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { documentProtocol } from "~/documents/protocol";
-import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { useToday } from "~/hooks/use-today";
 import { formatDate } from "~/lib/format-date";
+import { journalTitle } from "~/lib/journal-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
+import { weekday } from "./journal-dates";
 import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
 import { JournalEntryMove } from "./journal-entry-move";
-import { JournalEntrySkeleton } from "./journal-entry-skeleton";
+import { useJournal } from "./journal-provider";
 
 type JournalEntryContextValue = {
   documentId: string | null;
@@ -40,44 +41,35 @@ type JournalEntryContextValue = {
   editor: RefObject<Editor | undefined>;
   formattedDate: string;
   flush?: () => Promise<void>;
-  isToday: boolean;
+  today: string;
 };
 
 const JournalEntryContext = createContext<JournalEntryContextValue | undefined>(
   undefined,
 );
 
-type JournalEntryProviderProps = ComponentProps<"div"> & {
-  entry: JournalListEntry;
-};
-
 export function JournalEntryProvider({
-  className,
   children,
   entry,
-  ...rest
-}: JournalEntryProviderProps) {
+}: {
+  children?: React.ReactNode;
+  entry: JournalListEntry;
+}) {
   const editor = useRef<Editor>(undefined);
-  const today = useToday();
+  const { today } = useJournal();
   const value = useMemo(
     () => ({
       date: entry.date,
       documentId: "document_id" in entry ? entry.document_id : null,
       editor,
       formattedDate: formatDate(new Date(`${entry.date}T00:00:00`)),
-      isToday: entry.date === today,
+      today,
     }),
     [entry, today],
   );
-
   return (
     <JournalEntryContext.Provider value={value}>
-      <div
-        className={cn(value.isToday && "min-h-96 md:min-h-124", className)}
-        {...rest}
-      >
-        {children}
-      </div>
+      {children}
     </JournalEntryContext.Provider>
   );
 }
@@ -92,56 +84,62 @@ function useJournalEntry() {
   return context;
 }
 
-type JournalEntryWrapperProps = ComponentProps<"div">;
-
 export function JournalEntryWrapper({
   className,
   children,
   ...rest
-}: JournalEntryWrapperProps) {
-  const { editor, isToday } = useJournalEntry();
+}: ComponentProps<"section">) {
+  const { date, editor } = useJournalEntry();
 
   return (
-    <div
-      data-reading-surface
+    <section
+      aria-label={journalTitle(date)}
+      data-journal-day={date}
       data-journal-entry
+      data-reading-surface
       onPointerDown={(event) =>
         focusEmptyEditor(event, editor.current, "[data-journal-backlinks]")
       }
-      className={cn(isToday && "min-h-96 md:min-h-124", className)}
+      className={cn("journal-column journal-day", className)}
       {...rest}
     >
       {children}
-    </div>
+    </section>
   );
 }
 
-type JournalEntryHeaderProps = Omit<ComponentProps<"div">, "children"> & {
-  forceDate?: boolean;
-  linkDate?: boolean;
-};
-
 export function JournalEntryHeader({
   className,
-  forceDate = false,
-  linkDate = false,
   ...rest
-}: JournalEntryHeaderProps) {
-  const { date, formattedDate, isToday, documentId, flush } = useJournalEntry();
-  const label = isToday && !forceDate ? "Today" : formattedDate;
+}: Omit<ComponentProps<"div">, "children">) {
+  const { openDay } = useJournal();
+  const { date, formattedDate, today, documentId, flush } = useJournalEntry();
 
   return (
-    <div
-      className={cn(
-        "flex min-h-10 pointer-coarse:min-h-11 items-start gap-3",
-        className,
-      )}
-      {...rest}
-    >
-      <h2 className="journl-editor-title min-w-0 flex-1">
-        {linkDate ? <Link href={`/journal/${date}`}>{label}</Link> : label}
-      </h2>
-      <div className="flex shrink-0 items-center gap-0">
+    <div className={cn("journal-day-heading", className)} {...rest}>
+      <div className="min-w-0 flex-1">
+        <p>
+          {weekday(date)}
+          {date === today && " · Today"}
+          {date > today && " · Upcoming"}
+        </p>
+        <h2 className="journl-editor-title">
+          <Link
+            href={date === today ? "/journal" : `/journal/${date}`}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              openDay(date);
+            }}
+          >
+            {journalTitle(date)}
+          </Link>
+        </h2>
+      </div>
+      <div
+        className="-my-1 flex shrink-0 items-center gap-0"
+        data-journal-day-actions
+      >
         {documentId && <ExploreNoteLink documentId={documentId} />}
         {documentId && (
           <JournalEntryMove
@@ -168,8 +166,14 @@ type JournalEntryEditorProps = Pick<
   ComponentProps<typeof ConnectedDocumentEditor>,
   "children" | "className"
 > & {
-  previewBlocks?: readonly DocumentBlock[];
-  onCreateAction?: (newEntry: JournalListEntry) => void;
+  previewBlocks: readonly DocumentBlock[];
+  /** The reader came for this day: `picked` starts typing on an empty one. */
+  arriving?: "picked" | "opened";
+  onArrived?: () => void;
+  /** Someone started writing on a day without an entry. */
+  onDraft?: (date: string) => void;
+  /** Writing was saved. Can run after the row has left the page. */
+  onWritten?: (date: string) => void;
 };
 
 /**
@@ -180,46 +184,82 @@ type JournalEntryEditorProps = Pick<
  */
 export function JournalEntryEditor({
   previewBlocks,
-  onCreateAction,
+  arriving,
+  onArrived,
+  onDraft,
+  onWritten,
   className,
   children,
 }: JournalEntryEditorProps) {
   const entry = useJournalEntry();
-  const live = useJournalDocument(entry.date);
-  useCreatedEntry(
-    entry.date,
-    live.persisted,
-    entry.documentId ? undefined : onCreateAction,
-  );
-  if (!live.doc && !previewBlocks && live.status === "connecting")
-    return <JournalEntrySkeleton />;
+  const live = useJournalDocument(entry.date, onWritten);
+  const [editor, setEditor] = useState<Editor>();
+  const empty = useIsEmpty(editor) ?? previewBlocks.length === 0;
+  const editable = live.status === "ready";
+  const documentId = (live.persisted && live.documentId) || entry.documentId;
+
+  const drafting = !empty && !documentId;
+  useEffect(() => {
+    if (drafting) onDraft?.(entry.date);
+  }, [drafting, entry.date, onDraft]);
+
+  const arrival = useRef(arriving);
+  useEffect(() => {
+    if (!arrival.current || !editable || !editor?.isEditable) return;
+    let frameId: number;
+    const arrive = () => {
+      // The list hides its rows until it has reached the day, and a hidden
+      // editor cannot take the focus.
+      if (!editor.view.dom.checkVisibility({ visibilityProperty: true })) {
+        frameId = requestAnimationFrame(arrive);
+        return;
+      }
+      if (arrival.current === "picked" && editor.isEmpty)
+        editor.commands.focus(undefined, { scrollIntoView: false });
+      arrival.current = undefined;
+      onArrived?.();
+    };
+    frameId = requestAnimationFrame(arrive);
+    return () => cancelAnimationFrame(frameId);
+  }, [editable, editor, onArrived]);
+
   const view = {
     children,
     className,
     onReady(instance: Editor) {
       entry.editor.current = instance;
+      setEditor(instance);
     },
-    showToolbar: true,
+    // A row mounts again when the reader scrolls back. Only go to a linked
+    // block on arrival, or it would pull them away from what they read.
+    revealLinkedBlock: arriving !== undefined,
+    showToolbar: "writing" as const,
   };
-  const documentId = (live.persisted && live.documentId) || entry.documentId;
   return (
     <JournalEntryContext.Provider
       value={{ ...entry, documentId, flush: live.flush }}
     >
-      {live.doc ? (
-        <ConnectedDocumentEditor
-          {...view}
-          agentEditorId={`journal-entry:${entry.date}`}
-          document={live.doc}
-          documentId={documentId ?? undefined}
-          editable={live.status === "ready"}
-          writer={live.writer}
-        />
-      ) : previewBlocks ? (
-        <ConnectedDocumentPreview {...view} blocks={previewBlocks} />
-      ) : (
-        children
-      )}
+      <div
+        data-journal-empty={
+          empty ? (entry.date > entry.today ? "upcoming" : "past") : undefined
+        }
+      >
+        {live.doc ? (
+          <ConnectedDocumentEditor
+            {...view}
+            agentEditorId={`journal-entry:${entry.date}`}
+            document={live.doc}
+            documentId={documentId ?? undefined}
+            editable={editable}
+            writer={live.writer}
+          />
+        ) : (
+          <ConnectedDocumentPreview {...view} blocks={previewBlocks} />
+        )}
+        {empty && !documentId && entry.date !== entry.today && (
+          <p className="journal-day-hint">Nothing is saved until you write.</p>
+        )}
+      </div>
       {live.persisted && live.documentId && (
         <div data-journal-backlinks>
           <ReferenceBacklinks documentId={live.documentId} />
@@ -229,13 +269,31 @@ export function JournalEntryEditor({
   );
 }
 
+/** Undefined until the editor has mounted. */
+function useIsEmpty(editor: Editor | undefined) {
+  const [empty, setEmpty] = useState<boolean>();
+  useEffect(() => {
+    if (!editor) return;
+    const update = () => setEmpty(editor.isEmpty);
+    update();
+    editor.on("update", update);
+    return () => {
+      editor.off("update", update);
+    };
+  }, [editor]);
+  return empty;
+}
+
 /**
  * Open the document of a journal date.
  *
  * An empty date already has a document to type in. It only becomes an entry,
  * and shows up in the rest of the app, once something is written.
  */
-function useJournalDocument(date: string) {
+function useJournalDocument(
+  date: string,
+  onWritten: ((date: string) => void) | undefined,
+) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const source = useMemo<DocumentSource>(
@@ -249,62 +307,13 @@ function useJournalDocument(date: string) {
   );
   return useDocumentSession(source, {
     saved() {
+      onWritten?.(date);
       // Refresh on the next visit. The feed must not change while being edited.
       for (const queryKey of [
         trpc.journal.getByDate.queryKey({ date }),
-        trpc.journal.getEntries.infiniteQueryKey(),
-        trpc.journal.getTimeline.infiniteQueryKey(),
+        trpc.journal.getFeed.infiniteQueryKey(),
       ])
         void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
     },
   });
-}
-
-/** Report the new entry once the first writing on an empty date is saved. */
-function useCreatedEntry(
-  date: string,
-  persisted: boolean,
-  onCreate: ((entry: JournalListEntry) => void) | undefined,
-) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const created = useRef(onCreate);
-  created.current = onCreate;
-  useEffect(() => {
-    if (!persisted || !created.current) return;
-    let active = true;
-    void queryClient
-      .fetchQuery({
-        ...trpc.journal.getByDate.queryOptions({ date }),
-        staleTime: 0,
-      })
-      .then((entry) => {
-        if (active) created.current?.(entry);
-      })
-      .catch(() => {
-        // The list still picks up the entry on its next refresh.
-      });
-    return () => {
-      active = false;
-    };
-  }, [date, persisted, queryClient, trpc]);
-}
-
-export function JournalEntryAgentView() {
-  const { date } = useJournalEntry();
-  const { setView } = useJournlAgent();
-
-  useEffect(() => {
-    setView({
-      date,
-      name: "journal-entry",
-    });
-    return () => {
-      setView({
-        name: "other",
-      });
-    };
-  }, [date, setView]);
-
-  return null;
 }

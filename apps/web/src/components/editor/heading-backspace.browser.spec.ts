@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 const writingState = (element: HTMLElement) => {
   const { editor } = element as HTMLElement & { editor: Editor };
@@ -22,13 +22,9 @@ const headingCaretStart = (element: HTMLElement) => {
 test("Backspace at a heading start merges it into the paragraph above", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`,
-  );
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();
   await page.keyboard.type("Above text");
@@ -67,13 +63,9 @@ const blockSummary = (element: HTMLElement) => {
 test("Backspace at a heading start consumes the empty block above it", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`,
-  );
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();
   await page.keyboard.press("Enter");
@@ -108,13 +100,9 @@ test("Backspace at a heading start consumes the empty block above it", async ({
 test("Backspace at a leading heading start keeps its text as a paragraph", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/1989-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`,
-  );
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
   await editor.focus();
   await page.keyboard.type("## ");

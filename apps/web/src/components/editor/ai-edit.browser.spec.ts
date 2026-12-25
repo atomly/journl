@@ -1,7 +1,7 @@
 import type { DocumentOperation } from "@acme/document";
 import type { Editor } from "@tiptap/core";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 declare global {
   interface Window {
@@ -66,9 +66,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       };
     });
     await page.goto(`/journal/${date}`);
-    const editor = page
-      .locator('.better-editor-tiptap[contenteditable="true"]')
-      .first();
+    const editor = journalEditor(page, date);
     await editor.fill("Keep original ending");
     await expect(page.locator("[data-save-status]")).toContainText("Saved", {
       timeout: 60_000,
@@ -255,6 +253,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         viewport?.setAttribute("data-test-writing-viewport", "");
       });
       const viewport = page.locator("[data-test-writing-viewport]");
+      const followed = await viewport.evaluate((node) => node.scrollTop);
       await viewport.hover({ position: { x: 120, y: 100 } });
       await page.mouse.wheel(0, -800);
       const follow = page.getByRole("button", {
@@ -264,7 +263,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       await expect(follow).toBeVisible();
       await expect
         .poll(() => viewport.evaluate((node) => node.scrollTop))
-        .toBeLessThan(500);
+        .toBeLessThan(followed - 500);
       const top = await viewport.evaluate((node) => node.scrollTop);
       const lastId = "8cce33a2-d8d9-4b09-a2bc-000000000999";
       operations.push({
@@ -313,7 +312,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       const peer = await page.context().newPage();
       try {
         await peer.goto(`/journal/${date}`);
-        const other = peer.getByRole("textbox", { name: "Document editor" });
+        const other = journalEditor(peer, date);
         await expect(other).toHaveText("Keep original ending");
         await other.fill("New writing from the other tab");
         await expect(draft).toHaveCount(0);

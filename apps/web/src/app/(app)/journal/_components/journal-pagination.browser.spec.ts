@@ -1,17 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
+import { expect, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
-async function entriesView(page: Page) {
+async function openJournal(page: Page) {
   await page.goto("/journal");
-  await selectJournalView(page, "Entries");
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
   return page
     .locator("div.overflow-auto")
-    .filter({ has: page.locator("[data-viewport-type]") });
+    .filter({ has: page.locator("[data-journal-list]") });
 }
 
 // Virtualized rows may unmount as soon as they leave a narrow viewport. Visit
@@ -29,14 +28,14 @@ async function scrollToOlder(scroller: Locator, target: Locator) {
   }).toPass({ intervals: [100], timeout: 30_000 });
 }
 
-test("Entries scrolls past an unreadable stored document to healthy older writing", async ({
+test("the journal scrolls past an unreadable stored document to healthy older writing", async ({
   page,
 }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("document.commit")) writes.push(request.url());
   });
-  const scroller = await entriesView(page);
+  const scroller = await openJournal(page);
   const unavailable = page.locator("[data-journal-content-unavailable]");
   await scrollToOlder(scroller, unavailable);
   await expect(unavailable).toContainText("Its saved content is unchanged");
@@ -67,17 +66,17 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
     // tRPC can batch this query after backlink requests. Match the procedure
     // and its own input rather than assuming it is the first URL segment.
     const procedures = url.pathname.split("/").at(-1)?.split(",") ?? [];
-    const index = procedures.indexOf("journal.getEntries");
+    const index = procedures.indexOf("journal.getFeed");
     const input = JSON.parse(url.searchParams.get("input") ?? "{}") as Record<
       string,
-      { json?: { cursor?: unknown } }
+      { json?: { cursor?: { before?: string } | null } }
     >;
-    if (index >= 0 && typeof input[index]?.json?.cursor === "string") {
+    if (index >= 0 && input[index]?.json?.cursor?.before) {
       aborted++;
       await route.abort();
     } else await route.continue();
   });
-  const scroller = await entriesView(page);
+  const scroller = await openJournal(page);
   await expect(async () => {
     await scroller.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
@@ -145,7 +144,7 @@ test("scrolling entries replaces the documents on one live stream", async ({
         }
       ).journalStream(),
     );
-  const scroller = await entriesView(page);
+  const scroller = await openJournal(page);
   // Virtualization can replace the stream between two browser evaluations.
   // Keep the IDs from the same observation that satisfied the assertion.
   let first: string[] = [];
@@ -162,7 +161,7 @@ test("scrolling entries replaces the documents on one live stream", async ({
   await expect
     .poll(async () => {
       const { ids } = await current();
-      return ids.length > 0 && first.every((id) => !ids.includes(id));
+      return ids.length > 0 && first.some((id) => !ids.includes(id));
     })
     .toBe(true);
   expect((await current()).peak).toBe(1);

@@ -1,21 +1,28 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import type React from "react";
-import { useEffect, useMemo } from "react";
-import { Virtuoso } from "react-virtuoso";
-import { useAppLayout } from "~/app/_components/app-layout-provider";
-import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
-import { useShellReady } from "~/components/ui/use-shell-viewport";
-import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { useToday } from "~/hooks/use-today";
-import type { JournalListEntry } from "~/trpc";
 import {
-  journalEntriesOptions,
-  journalTimelineOptions,
-} from "~/trpc/options/journal-entries-query-options";
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useAppLayout } from "~/app/_components/app-layout-provider";
+import { useAssistantPanelOpen } from "~/app/(app)/@chatSidebar/_components/chat-sidebar-provider";
+import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { addDays } from "~/lib/local-date";
+import type { JournalListEntry } from "~/trpc";
+import { journalFeedOptions } from "~/trpc/options/journal-entries-query-options";
 import { useTRPC } from "~/trpc/react";
+import { JournalCalendar } from "./journal-calendar";
 import {
   JournalEntryEditor,
   JournalEntryHeader,
@@ -23,297 +30,552 @@ import {
   JournalEntryWrapper,
 } from "./journal-entry-editor";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
+import { JournalGap, JournalUpcoming, MAX_GAP_BUTTONS } from "./journal-fold";
 import { JournalListSkeleton } from "./journal-list-skeleton";
-import { listEntries } from "./list-entries";
+import {
+  type JournalVisit,
+  savePosition,
+  useJournal,
+  useJournalReading,
+} from "./journal-provider";
+import {
+  covers,
+  type JournalFeed,
+  type JournalRow,
+  journalRows,
+  recordEntry,
+} from "./journal-rows";
+import { LongList } from "./long-list";
 
-type JournalListProps = Omit<
-  React.ComponentProps<typeof Virtuoso>,
-  "data" | "endReached" | "increaseViewportBy" | "itemContent" | "components"
->;
-
-export function JournalList(props: JournalListProps) {
-  const { preferences } = useAppPreferences();
-  const isEntriesOnly = preferences.journalTimelineView === "entries";
-
-  return isEntriesOnly ? (
-    <JournalEntries {...props} />
-  ) : (
-    <JournalTimeline {...props} />
-  );
-}
-
-export function JournalEntries(props: JournalListProps) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const queryOptions = journalEntriesOptions(trpc);
-  const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
-    useInfiniteQuery({
-      ...queryOptions,
-      gcTime: 0,
-    });
-
-  return (
-    <VirtualizedJournalList
-      {...props}
-      data={data}
-      error={error}
-      fetchNextPage={fetchNextPage}
-      hasNextPage={hasNextPage ?? false}
-      isFetching={isFetching}
-      onCreateAction={(newEntry) => {
-        queryClient.setQueryData(queryOptions.queryKey, (old) => {
-          const pages = [...(old?.pages ?? [])];
-          if (pages.length === 0) {
-            return {
-              ...old,
-              pageParams: [...(old?.pageParams ?? [])],
-              pages,
-            };
-          }
-
-          let didReplace = false;
-          const updatedPages = pages.map((page) => ({
-            ...page,
-            timeline: page.timeline.map((entry) => {
-              if (entry.date === newEntry.date) {
-                didReplace = true;
-                return newEntry;
-              }
-              return entry;
-            }),
-          }));
-
-          if (!didReplace) {
-            const [firstPage, ...restPages] = updatedPages;
-            if (firstPage) {
-              return {
-                ...old,
-                pageParams: [...(old?.pageParams ?? [])],
-                pages: [
-                  {
-                    ...firstPage,
-                    timeline: [newEntry, ...firstPage.timeline],
-                  },
-                  ...restPages,
-                ],
-              };
-            }
-          }
-
-          return {
-            ...old,
-            pageParams: [...(old?.pageParams ?? [])],
-            pages: updatedPages,
-          };
-        });
-      }}
-      status={status}
-    />
-  );
-}
-
-export function JournalTimeline(props: JournalListProps) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const queryOptions = journalTimelineOptions(trpc);
-  const { status, data, error, fetchNextPage, hasNextPage, isFetching } =
-    useInfiniteQuery({
-      ...queryOptions,
-      gcTime: 0,
-    });
-
-  return (
-    <VirtualizedJournalList
-      {...props}
-      data={data}
-      error={error}
-      fetchNextPage={fetchNextPage}
-      hasNextPage={hasNextPage ?? false}
-      isFetching={isFetching}
-      onCreateAction={(newEntry) => {
-        queryClient.setQueryData(queryOptions.queryKey, (old) => ({
-          ...old,
-          pageParams: [...(old?.pageParams ?? [])],
-          pages: [...(old?.pages ?? [])].map((page) => {
-            return {
-              ...page,
-              timeline: page.timeline.map((entry) =>
-                entry.date === newEntry.date ? newEntry : entry,
-              ),
-            };
-          }),
-        }));
-      }}
-      status={status}
-    />
-  );
-}
-
-type VirtualizedJournalListProps = JournalListProps & {
-  status: "pending" | "error" | "success";
-  data:
-    | {
-        pages: Array<{ timeline: JournalListEntry[] }>;
-      }
-    | undefined;
-  error: { message?: string } | null;
-  fetchNextPage: () => Promise<unknown>;
-  hasNextPage: boolean;
-  isFetching: boolean;
-  onCreateAction: (newEntry: JournalListEntry) => void;
-};
-
-function VirtualizedJournalList({
-  status,
-  data,
-  error,
-  fetchNextPage,
-  hasNextPage,
-  isFetching,
-  onCreateAction,
-  ...rest
-}: VirtualizedJournalListProps) {
-  const { setView } = useJournlAgent();
+/** The calendar needs this much width to leave the writing its own. */
+const CALENDAR_MIN_WIDTH = 800;
+/** Space above the day that someone opens. */
+const DAY_OFFSET = 14;
+/** On phones the editor's toolbar needs that space while writing. */
+const PHONE_DAY_OFFSET = 54;
+/** A day counts as being read from here, just before it reaches the top. */
+const READING_LINE = 110;
+/** A day has arrived after half a second in its place. */
+const ARRIVED_FRAMES = 30;
+/** Stop trying after ten seconds, for a place that no longer exists. */
+const MAX_ARRIVING_FRAMES = 600;
+/** Load more this far before the reader gets there. */
+const LOAD_AHEAD = 1600;
+/** Wait for scrolling to stop before remembering the place. */
+const SAVE_POSITION_MS = 100;
+/** The journal: every day with writing in one list, and its calendar. */
+export function Journal() {
   const { scrollElement } = useAppLayout();
-  const ready = useShellReady();
+  const { setCalendarBeside, visit } = useJournal();
+  const { calendarBeside } = useJournalReading();
+  const assistantOpen = useAssistantPanelOpen();
+  const mobile = useIsMobile();
 
-  const today = useToday();
-  const entries = useMemo(
-    () => listEntries(data?.pages ?? [], today),
-    [data, today],
-  );
-
-  useEffect(() => {
-    setView({
-      name: "journal",
-    });
-    return () => {
-      setView({
-        name: "other",
-      });
-    };
-  }, [setView]);
-
-  // The prefetched result may arrive before hydration. Keep the same
-  // placeholders until the browser can measure its scroll container.
-  if (!ready || !scrollElement || status === "pending") {
-    return <JournalListSkeleton />;
-  }
-
-  if (status === "error" && !data) {
-    return (
-      <div className="mx-auto flex h-full max-w-4xl flex-1 flex-col items-center justify-center gap-y-6 text-center md:gap-y-8">
-        <div>
-          <div>Sorry, something went wrong.</div>
-          <div>Please try again.</div>
-        </div>
-        {error?.message && (
-          <code className="text-destructive/80 text-sm">
-            Error: {error?.message}
-          </code>
-        )}
-        <Button onClick={() => void fetchNextPage()}>Try again</Button>
-      </div>
-    );
-  }
+  useLayoutEffect(() => {
+    if (!scrollElement || mobile || assistantOpen) {
+      setCalendarBeside(false);
+      return;
+    }
+    const update = () =>
+      setCalendarBeside(scrollElement.clientWidth >= CALENDAR_MIN_WIDTH);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(scrollElement);
+    return () => observer.disconnect();
+  }, [assistantOpen, mobile, scrollElement, setCalendarBeside]);
 
   return (
-    <Virtuoso
-      computeItemKey={(_, entry) => entry.date}
-      customScrollParent={scrollElement}
-      data={entries}
-      endReached={() => {
-        if (hasNextPage && !isFetching && !error) {
-          void fetchNextPage();
-        }
-      }}
-      // Mount roughly one screen in either direction so sessions can catch
-      // up before their rows appear, including when scrolling back.
-      increaseViewportBy={800}
-      // Replace both placeholders together, including Virtuoso's first measurement.
-      initialItemCount={Math.min(2, entries.length)}
-      itemContent={(_, entry) => (
-        <JournalEntryProvider entry={entry}>
-          <JournalEntryWrapper className="border-b pt-8 pb-20">
-            {"contentReadError" in entry && entry.contentReadError ? (
-              <div
-                className="space-y-4"
-                data-editor-heading
-                data-journal-content-unavailable
-              >
-                <JournalEntryHeader />
-                <p role="status" className="text-muted-foreground text-sm">
-                  This entry could not be opened safely. Its saved content is
-                  unchanged. Other entries are still available.
-                </p>
-              </div>
-            ) : (
-              <JournalEntryEditor
-                onCreateAction={onCreateAction}
-                previewBlocks={"blocks" in entry ? (entry.blocks ?? []) : []}
-              >
-                <JournalEntryHeader data-editor-heading linkDate />
-              </JournalEntryEditor>
-            )}
-          </JournalEntryWrapper>
-        </JournalEntryProvider>
+    <div className="journal-layout" data-calendar-beside={calendarBeside}>
+      {visit && scrollElement ? (
+        <JournalDays scroller={scrollElement} visit={visit} />
+      ) : (
+        <JournalListSkeleton />
       )}
-      components={{
-        Footer: () => (
-          <JournalListFooter
-            className="mt-8 pb-28"
-            hasNextPage={hasNextPage}
-            isFetching={isFetching}
-            error={error}
-            onRetry={() => void fetchNextPage()}
-          />
-        ),
-      }}
-      {...rest}
-    />
+      {visit && calendarBeside && (
+        <aside aria-label="Calendar">
+          <JournalCalendar />
+        </aside>
+      )}
+    </div>
   );
 }
 
-type JournalListFooterProps = Omit<React.ComponentProps<"div">, "children"> & {
-  hasNextPage: boolean;
-  isFetching: boolean;
-  error: { message?: string } | null;
-  onRetry: () => void;
-};
+/** Loads the days around a visit, and keeps them while they still cover it. */
+function JournalDays({
+  scroller,
+  visit,
+}: {
+  scroller: HTMLElement;
+  visit: JournalVisit;
+}) {
+  const trpc = useTRPC();
+  /** Days with writing that is not saved yet. They must not fold away. */
+  const [drafts, setDrafts] = useState<readonly string[]>([]);
+  const onDraft = useCallback(
+    (date: string) =>
+      setDrafts((dates) => (dates.includes(date) ? dates : [...dates, date])),
+    [],
+  );
+  const [loaded, setLoaded] = useState({
+    around: startOf(visit),
+    visit: visit.id,
+  });
+  const feed = useInfiniteQuery({
+    ...journalFeedOptions(trpc, loaded.around),
+    gcTime: 0,
+  });
+  const onWritten = useRecordEntry(loaded.around);
+  if (loaded.visit !== visit.id)
+    setLoaded({
+      around: covers(feed.data, visit.start.date)
+        ? loaded.around
+        : startOf(visit),
+      visit: visit.id,
+    });
 
-function JournalListFooter({
-  hasNextPage,
-  isFetching,
-  error,
-  onRetry,
-  ...rest
-}: JournalListFooterProps) {
-  if (error) {
+  if (feed.data)
     return (
-      <div {...rest}>
-        <div
-          role="status"
-          className="flex flex-col items-center gap-3 text-center"
-        >
-          <p>Couldn’t load older entries.</p>
-          <Button disabled={isFetching} onClick={onRetry}>
-            {isFetching ? "Retrying…" : "Try again"}
-          </Button>
-        </div>
-      </div>
+      <JournalList
+        key={visit.id}
+        data={feed.data}
+        drafts={drafts}
+        failed={
+          feed.isFetchPreviousPageError
+            ? "newer"
+            : feed.isFetchNextPageError
+              ? "older"
+              : undefined
+        }
+        loadNewer={feed.fetchPreviousPage}
+        loadOlder={feed.fetchNextPage}
+        loading={feed.isFetching}
+        onDraft={onDraft}
+        onWritten={onWritten}
+        scroller={scroller}
+        visit={visit}
+      />
     );
-  }
-  if (isFetching && hasNextPage) {
-    return <JournalEntrySkeleton data-reading-surface hasContent {...rest} />;
-  }
-
-  if (hasNextPage) return null;
-
+  if (feed.isPending) return <JournalListSkeleton />;
   return (
-    <div {...rest}>
-      <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-        No older entries
+    <div className="journal-column flex min-h-full flex-col items-center justify-center gap-6 text-center">
+      <div>
+        <div>Sorry, something went wrong.</div>
+        <div>Please try again.</div>
+      </div>
+      {feed.error?.message && (
+        <code className="text-destructive/80 text-sm">
+          Error: {feed.error.message}
+        </code>
+      )}
+      <Button onClick={() => void feed.refetch()}>Try again</Button>
+    </div>
+  );
+}
+
+/** The server prepares the journal around today without knowing its date. */
+function startOf(visit: JournalVisit) {
+  return visit.start.date === visit.today ? null : visit.start.date;
+}
+
+function JournalList({
+  data,
+  drafts,
+  failed,
+  loading,
+  loadNewer,
+  loadOlder,
+  onDraft,
+  onWritten,
+  scroller,
+  visit,
+}: {
+  data: JournalFeed;
+  drafts: readonly string[];
+  failed: "newer" | "older" | undefined;
+  loading: boolean;
+  loadNewer: () => Promise<unknown>;
+  loadOlder: () => Promise<unknown>;
+  onDraft: (date: string) => void;
+  onWritten: (date: string) => void;
+  scroller: HTMLElement;
+  visit: JournalVisit;
+}) {
+  const { openDay, showMonth, showUpcoming, today } = useJournal();
+  const mobile = useIsMobile();
+  const arrived = useRef(false);
+  const [openGaps, setOpenGaps] = useState<ReadonlySet<string>>(new Set());
+  const later = visit.start.date > today || visit.day > today;
+  const upcoming = useUpcoming(!later);
+  const rows = useMemo(
+    () =>
+      journalRows(data, {
+        open: [today, visit.today, visit.day, ...drafts],
+        until: later ? undefined : today,
+      }),
+    [data, drafts, later, today, visit],
+  );
+
+  // Today opens at the very top of the list, below the later days.
+  const top = visit.start.date === today && visit.start.offset === undefined;
+  const [first] = useState(() => {
+    const row = rows.findIndex((row) => row.key === visit.start.date);
+    return top || row < 0
+      ? { offset: undefined, row: 0 }
+      : {
+          offset:
+            visit.start.offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET),
+          row,
+        };
+  });
+  useArrival({
+    date: visit.start.date,
+    loading,
+    offset: first.offset,
+    scroller,
+  });
+  useReadingPosition(scroller);
+
+  const newer = data.pages[0]?.newer ?? null;
+  const older = data.pages.at(-1)?.older ?? null;
+  const needsNewer = newer !== null && (later || newer < today);
+  const before = useRef<HTMLDivElement>(null);
+  const after = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading || failed) return;
+    // A new observer reports once the browser has placed the last rows, so
+    // rows that just loaded count.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const near = entries.filter((entry) => entry.isIntersecting);
+        if (near.length === 0) return;
+        observer.disconnect();
+        if (near.some((entry) => entry.target === before.current))
+          void loadNewer();
+        else void loadOlder();
+      },
+      { root: scroller, rootMargin: `${LOAD_AHEAD}px 0px` },
+    );
+    if (needsNewer && before.current) observer.observe(before.current);
+    if (older && after.current) observer.observe(after.current);
+    return () => observer.disconnect();
+  }, [failed, loadNewer, loadOlder, loading, needsNewer, older, scroller]);
+
+  function toggleGap(gap: Extract<JournalRow, { type: "gap" }>) {
+    if (gap.days > MAX_GAP_BUTTONS) return showMonth(gap.to.slice(0, 7));
+    setOpenGaps((open) => {
+      const next = new Set(open);
+      if (!next.delete(gap.key)) next.add(gap.key);
+      return next;
+    });
+  }
+
+  const context: ListContext = {
+    failed,
+    hasEntries: data.pages.some((page) => page.entries.length > 0),
+    loading,
+    older: older !== null,
+    onRetry: () => void (failed === "newer" ? loadNewer() : loadOlder()),
+    onUpcoming: () => upcoming[0] && showUpcoming(upcoming[0]),
+    today,
+    upcoming,
+  };
+  return (
+    <div data-journal-list>
+      <LongList
+        estimateHeight={(row) =>
+          row.type === "gap" ? 50 : estimateHeight(row.entry)
+        }
+        header={
+          <div ref={before}>
+            <JournalListStart {...context} />
+          </div>
+        }
+        rows={rows}
+        scroller={scroller}
+        start={first.row}
+      >
+        {(row) =>
+          row.type === "gap" ? (
+            <JournalGap
+              gap={row}
+              onPick={openDay}
+              onToggle={() => toggleGap(row)}
+              open={openGaps.has(row.key)}
+              today={today}
+            />
+          ) : (
+            <JournalDay
+              arriving={
+                row.key !== visit.day || arrived.current
+                  ? undefined
+                  : visit.picked && !mobile
+                    ? "picked"
+                    : "opened"
+              }
+              entry={row.entry}
+              onArrived={() => {
+                arrived.current = true;
+              }}
+              onDraft={onDraft}
+              onWritten={onWritten}
+            />
+          )
+        }
+      </LongList>
+      <div ref={after}>
+        <JournalListEnd {...context} />
       </div>
     </div>
   );
+}
+
+/** Roughly how tall a day will be: its heading, and two lines for each block. */
+function estimateHeight(entry: JournalListEntry) {
+  return 120 + 54 * ("blocks" in entry ? (entry.blocks?.length ?? 0) : 0);
+}
+
+function JournalDay({
+  entry,
+  ...editor
+}: { entry: JournalListEntry } & Pick<
+  ComponentProps<typeof JournalEntryEditor>,
+  "arriving" | "onArrived" | "onDraft" | "onWritten"
+>) {
+  return (
+    <JournalEntryProvider entry={entry}>
+      <JournalEntryWrapper>
+        {"contentReadError" in entry && entry.contentReadError ? (
+          <div data-journal-content-unavailable>
+            <JournalEntryHeader data-editor-heading />
+            <p role="status" className="journal-day-hint">
+              This entry could not be opened safely. Its saved content is
+              unchanged. Other entries are still available.
+            </p>
+          </div>
+        ) : (
+          <JournalEntryEditor
+            {...editor}
+            previewBlocks={"blocks" in entry ? (entry.blocks ?? []) : []}
+          >
+            <JournalEntryHeader data-editor-heading />
+          </JournalEntryEditor>
+        )}
+      </JournalEntryWrapper>
+    </JournalEntryProvider>
+  );
+}
+
+type ListContext = {
+  failed: "newer" | "older" | undefined;
+  hasEntries: boolean;
+  loading: boolean;
+  older: boolean;
+  onRetry: () => void;
+  onUpcoming: () => void;
+  today: string;
+  upcoming: readonly string[];
+};
+
+function JournalListStart(context: ListContext) {
+  return (
+    <div className="journal-column journal-column-start">
+      {context.failed === "newer" && (
+        <LoadFailed {...context} label="Couldn’t load newer entries." />
+      )}
+      {context.upcoming.length > 0 && (
+        <JournalUpcoming
+          dates={context.upcoming}
+          onOpen={context.onUpcoming}
+          today={context.today}
+        />
+      )}
+    </div>
+  );
+}
+
+function JournalListEnd(context: ListContext) {
+  return (
+    <div className="journal-column journal-column-end">
+      {context.failed === "older" ? (
+        <LoadFailed {...context} label="Couldn’t load older entries." />
+      ) : context.older ? (
+        context.loading && <JournalEntrySkeleton className="journal-day" />
+      ) : (
+        context.hasEntries && <p>That’s your first entry.</p>
+      )}
+    </div>
+  );
+}
+
+function LoadFailed({
+  label,
+  loading,
+  onRetry,
+}: Pick<ListContext, "loading" | "onRetry"> & { label: string }) {
+  return (
+    <div role="status" className="flex flex-col items-center gap-3 text-center">
+      <p>{label}</p>
+      <Button disabled={loading} onClick={onRetry}>
+        {loading ? "Retrying…" : "Try again"}
+      </Button>
+    </div>
+  );
+}
+
+/** The next days after today with writing. */
+function useUpcoming(enabled: boolean) {
+  const trpc = useTRPC();
+  const { today } = useJournal();
+  const { data = [] } = useQuery({
+    ...trpc.journal.getDates.queryOptions({
+      from: addDays(today, 1),
+      limit: 2,
+    }),
+    enabled,
+  });
+  return enabled ? data : [];
+}
+
+/** Add a day to the list and the calendar once its first writing is saved. */
+function useRecordEntry(around: string | null) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  // The save can finish after the reader moved to another part of the journal.
+  const current = useRef(around);
+  current.current = around;
+  return useCallback(
+    async (date: string) => {
+      const { queryKey } = journalFeedOptions(trpc, current.current);
+      const listed = queryClient
+        .getQueryData(queryKey)
+        ?.pages.some((page) =>
+          page.entries.some(
+            (entry) => entry.date === date && "document_id" in entry,
+          ),
+        );
+      if (listed) return;
+      const entry = await queryClient.fetchQuery({
+        ...trpc.journal.getByDate.queryOptions({ date }),
+        staleTime: 0,
+      });
+      if (!("document_id" in entry)) return;
+      queryClient.setQueryData(
+        queryKey,
+        (feed) => feed && recordEntry(feed, entry),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: trpc.journal.getDates.queryKey(),
+      });
+    },
+    [queryClient, trpc],
+  );
+}
+
+/**
+ * Hold the day that someone opens in its place until it stays there by itself,
+ * or until the reader takes over. A place inside a long day only exists once
+ * the text of that day is there.
+ *
+ * @param options.offset - How far the day is scrolled past the top. Undefined
+ *   leaves the list at its very top.
+ */
+function useArrival({
+  date,
+  loading,
+  offset,
+  scroller,
+}: {
+  date: string;
+  loading: boolean;
+  offset: number | undefined;
+  scroller: HTMLElement;
+}) {
+  const { arriving } = useJournal();
+  const latest = useRef(loading);
+  useLayoutEffect(() => {
+    latest.current = loading;
+  });
+  useLayoutEffect(() => {
+    if (offset === undefined) return;
+    arriving.current = true;
+    let frameId: number;
+    let frames = 0;
+    let inPlace = 0;
+    const distance = () => {
+      const day = scroller.querySelector(`[data-row="${date}"]`);
+      return (
+        day && Math.min(offset, day.clientHeight) - scrolledPast(scroller, day)
+      );
+    };
+    const hold = () => {
+      const left = distance();
+      if (left) scroller.scrollTop += left;
+      // Until the text below has loaded, the page may be too short to reach it.
+      inPlace = left !== null && Math.abs(left) < 1 ? inPlace + 1 : 0;
+      frames++;
+      const arrived = inPlace >= ARRIVED_FRAMES && !latest.current;
+      if (!arrived && frames < MAX_ARRIVING_FRAMES)
+        frameId = requestAnimationFrame(hold);
+      else arriving.current = false;
+    };
+    hold();
+    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const stop = () => {
+      cancelAnimationFrame(frameId);
+      arriving.current = false;
+      for (const input of inputs) window.removeEventListener(input, stop);
+    };
+    for (const input of inputs)
+      window.addEventListener(input, stop, { passive: true });
+    return stop;
+  }, [arriving, date, offset, scroller]);
+}
+
+/** How far a day is scrolled past the top. Negative while it is below. */
+function scrolledPast(scroller: HTMLElement, day: Element) {
+  return scroller.getBoundingClientRect().top - day.getBoundingClientRect().top;
+}
+
+/** Follow the day being read, and remember the place for Back and reload. */
+function useReadingPosition(scroller: HTMLElement) {
+  const { arriving, leaving, setReading } = useJournal();
+  useEffect(() => {
+    let frameId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      let current: { date: string; offset: number } | undefined;
+      for (const day of scroller.querySelectorAll<HTMLElement>(
+        "[data-journal-day]",
+      )) {
+        const offset = scrolledPast(scroller, day);
+        if (current && offset < -READING_LINE) break;
+        current = { date: day.dataset.journalDay ?? "", offset };
+      }
+      return current;
+    };
+    const save = () => {
+      clearTimeout(timeoutId);
+      // On the way to a day the page passes others. Those are not being read.
+      if (arriving.current) return;
+      const position = read();
+      if (position) savePosition(position);
+    };
+    const onScroll = () => {
+      frameId ??= requestAnimationFrame(() => {
+        frameId = undefined;
+        const position = arriving.current ? undefined : read();
+        if (position) setReading(position.date);
+      });
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(save, SAVE_POSITION_MS);
+    };
+    leaving.current = save;
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      leaving.current = undefined;
+      scroller.removeEventListener("scroll", onScroll);
+      clearTimeout(timeoutId);
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
+    };
+  }, [arriving, leaving, scroller, setReading]);
 }

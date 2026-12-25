@@ -136,27 +136,25 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     .select()
     .from(schema.BlockEdge)
     .orderBy(schema.BlockEdge.to_id);
-  const first = await caller.journal.getEntries({ limit: 1 });
-  expect(first.nextPage).toBe("2020-01-31");
-  const second = await caller.journal.getEntries({
-    cursor: first.nextPage,
+  const first = await caller.journal.getFeed({ limit: 1 });
+  expect(first.older).toBe("2020-01-31");
+  const second = await caller.journal.getFeed({
+    cursor: { before: "2020-01-31" },
     limit: 1,
   });
-  expect(second.nextPage).toBe("2020-01-30");
-  expect(second.timeline[0]).toMatchObject({
-    contentReadError: true,
-    date: "2020-01-30",
-  });
-  expect(second.timeline[0]).not.toHaveProperty("blocks");
-  const third = await caller.journal.getEntries({
-    cursor: second.nextPage,
+  expect(second.older).toBe("2020-01-30");
+  expect(second.entries).toMatchObject([
+    { contentReadError: true, date: "2020-01-30" },
+  ]);
+  expect(second.entries[0]).not.toHaveProperty("blocks");
+  const third = await caller.journal.getFeed({
+    cursor: { before: "2020-01-30" },
     limit: 1,
   });
-  expect(third.timeline[0]).toMatchObject({
-    blocks: expect.any(Array),
-    date: "2020-01-29",
-  });
-  expect(third.nextPage).toBeNull();
+  expect(third.entries).toMatchObject([
+    { blocks: expect.any(Array), date: "2020-01-29" },
+  ]);
+  expect(third.older).toBeNull();
   expect(
     await db.select().from(schema.BlockNode).orderBy(schema.BlockNode.id),
   ).toEqual(originalNodes);

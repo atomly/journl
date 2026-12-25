@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
+import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useWorkspaceId } from "./navigation";
 import { useWorkspaces } from "./use-workspaces";
@@ -72,9 +73,7 @@ export function HeaderWorkspace() {
           <span className="truncate">{active.name}</span>
         </span>
       )}
-      <span aria-hidden className="journl-crumb-separator">
-        /
-      </span>
+      <CrumbSeparator />
     </>
   );
 }

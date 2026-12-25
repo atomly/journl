@@ -1,4 +1,4 @@
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 test("handle menu opens once, add picker leaves no slash, and divider needs no space", async ({
   page,
@@ -42,10 +42,9 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
 test("code language picker produces visible colors and survives save/reload", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/1988-08-${info.project.name === "desktop-chromium" ? "26" : "29"}`,
-  );
-  const editor = page.locator(".better-editor-tiptap").first();
+  const date = `1988-08-${info.project.name === "desktop-chromium" ? "26" : "29"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   await editor.pressSequentially("```javascript ");
   await editor.pressSequentially("console.log('hello world');");
   await editor.press("Enter");
@@ -82,7 +81,7 @@ test("pasting a plain multiline list creates nested list blocks", async ({
   test.skip(info.project.name !== "desktop-chromium", "Desktop clipboard API");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/journal/1988-08-27");
-  const editor = page.locator(".better-editor-tiptap").first();
+  const editor = journalEditor(page, "1988-08-27");
   await editor.click();
   await page.evaluate(() =>
     navigator.clipboard.writeText("- First **bold**\n  - Child\n- Second"),
@@ -240,7 +239,7 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Touch handle acceptance");
   await page.goto("/journal/1988-08-28");
-  const editor = page.locator(".better-editor-tiptap").first();
+  const editor = journalEditor(page, "1988-08-28");
   await editor.fill(
     Array.from({ length: 40 }, (_, i) => `Line ${i}`).join("\n"),
   );
@@ -264,8 +263,13 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
       })
       .toBeLessThan(3);
     const bounds = await handle.boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    // The margin of the journal is narrow. The handle must not cover the text.
+    expect(bounds?.width).toBeGreaterThanOrEqual(24);
+    const text = await body.boundingBox();
+    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(
+      (text?.x ?? 0) + 4,
+    );
   };
   await anchored();
   // Move the real scroll ancestor, rather than synthesizing a scroll event.
@@ -280,7 +284,8 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
         parent.scrollHeight > parent.clientHeight &&
         /auto|scroll/.test(getComputedStyle(parent).overflowY)
       ) {
-        parent.scrollTop += Math.min(32, Math.max(0, top - 100));
+        // Less than a line, so the last tap stays over the same block.
+        parent.scrollTop += Math.min(16, Math.max(0, top - 100));
         break;
       }
     }

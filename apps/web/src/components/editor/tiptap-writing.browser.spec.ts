@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -9,11 +9,9 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
 }, info) => {
   const year = 2099 + info.repeatEachIndex;
   const day = info.project.name === "desktop-chromium" ? "22" : "23";
-  await page.goto(`/journal/${year}-11-${day}`);
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const date = `${year}-11-${day}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   const commands = page.getByRole("listbox", { name: "Block commands" });
   await expect(editor).toBeEditable();
   const firstId = await editor
@@ -221,13 +219,9 @@ test("page code indentation and table navigation edit bodies without moving bloc
 test("block menus move, copy, delete and undo the selected block while text formatting persists", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`,
-  );
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
+  const date = `2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   await editor.pressSequentially("Move me");
   await editor.press("Enter");
   await page.keyboard.insertText("Keep me ");

@@ -6,12 +6,16 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppHeader } from "~/app/(app)/@header/_components/app-header";
 
 const fixture = vi.hoisted(() => ({
+  arriving: { current: false },
   isMobile: true,
   scrollElement: null as HTMLDivElement | null,
 }));
 
 vi.mock("~/components/ui/use-shell-viewport", () => ({
   useIsMobile: () => fixture.isMobile,
+}));
+vi.mock("~/app/(app)/journal/_components/journal-provider", () => ({
+  useJournal: () => ({ arriving: fixture.arriving }),
 }));
 vi.mock("~/app/_components/app-layout-provider", () => ({
   useAppLayout: () => ({ scrollElement: fixture.scrollElement }),
@@ -23,6 +27,7 @@ let root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture.arriving.current = false;
   fixture.isMobile = true;
   fixture.scrollElement = document.createElement("div");
   Object.defineProperties(fixture.scrollElement, {
@@ -76,6 +81,16 @@ test("slow scrolling hides and reveals the header across multiple frames", async
   expect(isHidden()).toBe(true);
   await scrollTo(96, 88, 80, 72, 64, 56, 48, 40, 32);
   expect(isHidden()).toBe(false);
+});
+
+test("scrolling to the day someone opened keeps the header", async () => {
+  fixture.arriving.current = true;
+  await render();
+  await scrollTo(200, 400, 600);
+  expect(isHidden()).toBe(false);
+  fixture.arriving.current = false;
+  await scrollTo(700, 800);
+  expect(isHidden()).toBe(true);
 });
 
 test("small direction reversals do not reveal the header", async () => {

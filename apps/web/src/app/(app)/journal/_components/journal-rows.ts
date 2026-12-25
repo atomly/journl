@@ -1,0 +1,97 @@
+import { addDays } from "~/lib/local-date";
+import type { JournalListEntry } from "~/trpc";
+
+/** The loaded part of the journal, newest first. */
+export type JournalFeed = {
+  pages: {
+    entries: JournalListEntry[];
+    /** Load past this date for newer entries. Null when there are none. */
+    newer: string | null;
+    /** Load past this date for older entries. Null when there are none. */
+    older: string | null;
+  }[];
+};
+
+export type JournalRow =
+  | { type: "day"; key: string; entry: JournalListEntry }
+  /** Days without writing, folded into one line. */
+  | { type: "gap"; key: string; from: string; to: string; days: number };
+
+/** Whether the feed has loaded everything that was written around a date. */
+export function covers(feed: JournalFeed | undefined, date: string) {
+  const newer = feed?.pages[0]?.newer;
+  const older = feed?.pages.at(-1)?.older;
+  if (newer === undefined || older === undefined) return false;
+  return (newer === null || date <= newer) && (older === null || date >= older);
+}
+
+/**
+ * The rows of the journal, newest first.
+ *
+ * Days with writing show in full. `open` days, such as today and a day someone
+ * picked, also show while they are empty. The days between fold into one line.
+ *
+ * @param options.until - Leave out later days.
+ */
+export function journalRows(
+  feed: JournalFeed,
+  { open, until }: { open: Iterable<string>; until?: string },
+): JournalRow[] {
+  const days = new Map<string, JournalListEntry>();
+  // An empty day whose neighbors have not loaded yet has no place to go.
+  for (const date of open) if (covers(feed, date)) days.set(date, { date });
+  for (const page of feed.pages)
+    for (const entry of page.entries) days.set(entry.date, entry);
+
+  const rows: JournalRow[] = [];
+  let newer: string | undefined;
+  for (const entry of [...days.values()].sort((a, b) =>
+    b.date.localeCompare(a.date),
+  )) {
+    if (until && entry.date > until) continue;
+    if (newer) {
+      const from = addDays(entry.date, 1);
+      const to = addDays(newer, -1);
+      if (from <= to)
+        rows.push({
+          days: daysBetween(from, to) + 1,
+          from,
+          key: `gap:${from}`,
+          to,
+          type: "gap",
+        });
+    }
+    rows.push({ entry, key: entry.date, type: "day" });
+    newer = entry.date;
+  }
+  return rows;
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** Add a new entry in its place, or replace what the feed has for its date. */
+export function recordEntry<T extends JournalFeed>(
+  feed: T,
+  entry: JournalListEntry,
+): T {
+  const index = feed.pages.findIndex(
+    (page) => page.older === null || entry.date >= page.older,
+  );
+  return {
+    ...feed,
+    pages: feed.pages.map((page, at) =>
+      at === index
+        ? {
+            ...page,
+            entries: [
+              ...page.entries.filter((other) => other.date > entry.date),
+              entry,
+              ...page.entries.filter((other) => other.date < entry.date),
+            ],
+          }
+        : page,
+    ),
+  };
+}

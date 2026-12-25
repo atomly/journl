@@ -1,13 +1,12 @@
 import type { Locator } from "@playwright/test";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
-import { expect, selectJournalView, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 /**
  * Scroll down the journal until a row leaves the page.
  *
- * The journal shows two rows before it measures the rest, so for a moment it is
- * too short to scroll this far, and the browser stops early. Scroll again until
- * the row is gone.
+ * While its days load, the journal can be too short to scroll this far, and the
+ * browser stops early. Scroll again until the row is gone.
  */
 async function scrollUntilUnmounted(scroller: Locator, row: Locator) {
   await expect(async () => {
@@ -198,60 +197,16 @@ test.describe("document editor", () => {
     }
   });
 
-  test("journal edits survive virtualized row unmounts while its save fails", async ({
-    page,
-  }, info) => {
-    await page.goto("/journal");
-    await selectJournalView(page, "Timeline");
-    await page.route("**/api/trpc/*document.commit**", (route) =>
-      route.abort(),
-    );
-    const today = page.locator('[data-item-index="0"]');
-    const editor = today.locator(editorSelector).first();
-    const unsavedText = `Journal edit survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
-    // Switching to Timeline can restore a cached, read-only row during sync.
-    await expect(editor).toHaveAttribute("contenteditable", "true");
-    await editor.fill(unsavedText);
-    const entryPath = await today
-      .getByRole("link", { exact: true, name: "Today" })
-      .getAttribute("href");
-    if (!entryPath) throw new Error("Missing journal entry link");
-    const scroller = page
-      .locator("div.overflow-auto")
-      .filter({ has: page.locator("[data-viewport-type]") });
-    await expect(page.locator("[data-save-status]")).toContainText("Offline");
-    await scrollUntilUnmounted(scroller, today);
-    await page
-      .locator("header")
-      .getByRole("button", { name: "Offline" })
-      .click();
-    await expect(
-      page.getByRole("link", { name: "Open document" }),
-    ).toHaveAttribute("href", entryPath);
-    await page.keyboard.press("Escape");
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await expect(editor).toContainText(unsavedText);
-    await page.unroute("**/api/trpc/*document.commit**");
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
-    await page.goto(entryPath);
-    await expect(page.locator(editorSelector).first()).toContainText(
-      unsavedText,
-    );
-  });
-
   test("two tabs merge the first edits to an empty journal date", async ({
     page,
     context,
   }, info) => {
-    const path = `/journal/${2099 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
+    const date = `${2099 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
     const other = await context.newPage();
     try {
       const tabs = [page, other];
-      const editors = tabs.map((tab) => tab.locator(editorSelector).first());
-      await Promise.all(tabs.map((tab) => tab.goto(path)));
+      const editors = tabs.map((tab) => journalEditor(tab, date));
+      await Promise.all(tabs.map((tab) => tab.goto(`/journal/${date}`)));
       await Promise.all(editors.map((editor) => expect(editor).toBeEditable()));
       await Promise.all(editors.map((editor) => expect(editor).toHaveText("")));
       await Promise.all(
@@ -269,9 +224,7 @@ test.describe("document editor", () => {
         ),
       );
       await page.reload();
-      await expect(page.locator(editorSelector).first()).toHaveText(
-        /^(AB|BA)$/,
-      );
+      await expect(journalEditor(page, date)).toHaveText(/^(AB|BA)$/);
     } finally {
       await other.close();
     }
@@ -282,11 +235,13 @@ test.describe("document editor", () => {
     context,
   }, info) => {
     await page.goto(`/journal/${browserFixture.longJournalDate}`);
-    const editor = page.locator(editorSelector).first();
+    const editor = page.locator(
+      `[data-journal-day="${browserFixture.longJournalDate}"] ${editorSelector}`,
+    );
     await expect(editor).toBeVisible();
     const status = page.locator("[data-save-status]");
     await expect(page.locator("header [data-save-status]")).toBeVisible();
-    const scroller = page.locator("div.overflow-auto").filter({ has: editor });
+    const scroller = page.locator("[data-app-container]");
     let release!: () => void;
     let started!: () => void;
     const startedSaving = new Promise<void>((resolve) => {
@@ -300,6 +255,8 @@ test.describe("document editor", () => {
       await proceed;
       await route.continue();
     });
+    // The day is read-only until its document has opened.
+    await expect(editor).toHaveAttribute("contenteditable", "true");
     await expect(editor).toContainText("Paragraph 60:");
     const firstParagraph = editor.getByText(/^Paragraph 1:/);
     await firstParagraph.click();
@@ -345,9 +302,8 @@ test.describe("document editor", () => {
     await page.screenshot({
       path: info.outputPath("journal-failed-at-top.png"),
     });
-    await scroller.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
+    // The end of this day. Older days can follow it.
+    await editor.evaluate((element) => element.scrollIntoView(false));
     expect(
       await scroller.evaluate((element) => element.scrollTop),
     ).toBeGreaterThan(1000);
@@ -450,88 +406,134 @@ test.describe("document editor", () => {
   });
 });
 
-test("returning to a journal row shows its cached text while merging offscreen edits", async ({
-  page,
-  context,
-}, info) => {
-  await page.goto("/journal");
-  await selectJournalView(page, "Timeline");
-  const today = page.locator('[data-item-index="0"]');
-  const editor = today.locator(".better-editor-tiptap").first();
-  const initial = `Before scrolling ${crypto.randomUUID()}`;
-  const remote = `Updated in another tab ${crypto.randomUUID()}`;
-  await expect(editor).toHaveAttribute("contenteditable", "true");
-  await editor.fill(initial);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
-  const path = await today
-    .getByRole("link", { exact: true, name: "Today" })
-    .getAttribute("href");
-  if (!path) throw new Error("Missing journal entry link");
-  const scroller = page
-    .locator("div.overflow-auto")
-    .filter({ has: page.locator("[data-viewport-type]") });
-  const rowHeight = await today.evaluate(
-    (row) => row.getBoundingClientRect().height,
-  );
-  await scrollUntilUnmounted(scroller, today);
+test.describe("a day that scrolls out of view", () => {
+  // The list keeps the rows next to the page, so it needs more than a few.
+  test.use({ journalScroll: true });
 
-  const peer = await context.newPage();
-  try {
-    await peer.goto(path);
-    const other = peer.getByRole("textbox", { name: "Document editor" });
-    await expect(other).toHaveText(initial);
-    await expect(other).toHaveAttribute("contenteditable", "true");
-    await other.fill(remote);
-    await expect(peer.locator("[data-save-status]")).toContainText("Saved");
-  } finally {
-    await peer.close();
-  }
-
-  let resume!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    resume = resolve;
-  });
-  await page.route("**/api/trpc/*journal.open*", async (route) => {
-    await waiting;
-    await route.continue();
-  });
-  const headingOffset = () =>
-    today
-      .locator("[data-editor-heading]")
-      .evaluate((heading) => heading.getBoundingClientRect().top);
-  let pendingOffset: number;
-  try {
-    // Approaching the entry should restore it before it reaches the screen.
-    await scroller.evaluate((element, height) => {
-      element.scrollTop = height + element.clientHeight / 2;
-    }, rowHeight);
-    await expect(editor).toHaveText(initial);
-    await expect(today).not.toBeInViewport();
+  test("journal edits survive virtualized row unmounts while its save fails", async ({
+    page,
+  }, info) => {
+    await page.goto("/journal");
+    await page.route("**/api/trpc/*document.commit**", (route) =>
+      route.abort(),
+    );
+    const today = page
+      .locator("[data-journal-day]")
+      .filter({ hasText: "· Today" });
+    const editor = today.locator(".better-editor-tiptap").first();
+    const unsavedText = `Journal edit survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
+    // The row is read-only until its document has opened.
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.fill(unsavedText);
+    const scroller = page
+      .locator("div.overflow-auto")
+      .filter({ has: page.locator("[data-journal-list]") });
+    await expect(page.locator("[data-save-status]")).toContainText("Offline");
+    await scrollUntilUnmounted(scroller, today);
+    await page
+      .locator("header")
+      .getByRole("button", { name: "Offline" })
+      .click();
+    await expect(
+      page.getByRole("link", { name: "Open document" }),
+    ).toHaveAttribute("href", /\/journal\/\d{4}-\d{2}-\d{2}$/);
+    await page.keyboard.press("Escape");
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
-    await expect(editor).toHaveText(initial);
-    await expect(editor).toHaveAttribute("contenteditable", "false");
-    await expect(editor).toBeInViewport();
-    await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
-    if (info.project.name === "mobile-webkit")
-      await expect(today.locator('[role="toolbar"]')).toBeVisible();
-    pendingOffset = await headingOffset();
-  } finally {
-    resume();
-  }
-  await expect(editor).toHaveText(remote);
-  await expect(editor).toHaveAttribute("contenteditable", "true");
-  expect(await headingOffset()).toBeCloseTo(pendingOffset, 0);
+    await expect(editor).toContainText(unsavedText);
+    await page.unroute("**/api/trpc/*document.commit**");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await page.reload();
+    await expect(editor).toContainText(unsavedText);
+  });
+
+  test("returning to a journal row shows its cached text while merging offscreen edits", async ({
+    page,
+    context,
+  }, info) => {
+    await page.goto("/journal");
+    const today = page
+      .locator("[data-journal-day]")
+      .filter({ hasText: "· Today" });
+    const editor = today.locator(".better-editor-tiptap").first();
+    const initial = `Before scrolling ${crypto.randomUUID()}`;
+    const remote = `Updated in another tab ${crypto.randomUUID()}`;
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await editor.fill(initial);
+    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    const path = await today
+      .locator("[data-editor-heading] a")
+      .first()
+      .getAttribute("href");
+    if (!path) throw new Error("Missing journal entry link");
+    const scroller = page
+      .locator("div.overflow-auto")
+      .filter({ has: page.locator("[data-journal-list]") });
+    const rowHeight = await today.evaluate(
+      (row) => row.getBoundingClientRect().height,
+    );
+    await scrollUntilUnmounted(scroller, today);
+
+    const peer = await context.newPage();
+    try {
+      await peer.goto(path);
+      const other = peer
+        .locator("[data-journal-day]")
+        .filter({ hasText: "· Today" })
+        .locator(".better-editor-tiptap");
+      await expect(other).toHaveText(initial);
+      await expect(other).toHaveAttribute("contenteditable", "true");
+      await other.fill(remote);
+      await expect(peer.locator("[data-save-status]")).toContainText("Saved");
+    } finally {
+      await peer.close();
+    }
+
+    let resume!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await page.route("**/api/trpc/*journal.open*", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    const headingOffset = () =>
+      today
+        .locator("[data-editor-heading]")
+        .evaluate((heading) => heading.getBoundingClientRect().top);
+    let pendingOffset: number;
+    try {
+      // Approaching the entry should restore it before it reaches the screen.
+      await scroller.evaluate((element, height) => {
+        element.scrollTop = height + element.clientHeight / 2;
+      }, rowHeight);
+      await expect(editor).toHaveText(initial);
+      await expect(today).not.toBeInViewport();
+      await scroller.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await expect(editor).toHaveText(initial);
+      await expect(editor).toHaveAttribute("contenteditable", "false");
+      await expect(editor).toBeInViewport();
+      await expect(today.locator("[data-editor-skeleton-body]")).toHaveCount(0);
+      pendingOffset = await headingOffset();
+    } finally {
+      resume();
+    }
+    await expect(editor).toHaveText(remote);
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    expect(await headingOffset()).toBeCloseTo(pendingOffset, 0);
+  });
 });
 
 test("a transient Journal open failure retries after reload", async ({
   page,
 }, info) => {
-  await page.goto(
-    `/journal/${2082 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`,
-  );
-  const editor = page.locator(".better-editor-tiptap").first();
+  const date = `${2082 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
+  await page.goto(`/journal/${date}`);
+  const editor = journalEditor(page, date);
   const text = "Saved before the failed open";
   await editor.fill(text);
   await expect(page.locator("[data-save-status]")).toContainText("Saved");

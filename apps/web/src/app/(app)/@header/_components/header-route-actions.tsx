@@ -30,19 +30,12 @@ import {
   JournalCrumbs,
   JournalHeaderActions,
 } from "~/app/(app)/journal/_components/journal-header";
+import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
 import { useWorkspacePathname } from "~/workspaces/navigation";
-
-function CrumbSeparator({ className }: { className?: string }) {
-  return (
-    <span aria-hidden className={cn("journl-crumb-separator", className)}>
-      /
-    </span>
-  );
-}
 
 function RouteDisclosure({
   open,

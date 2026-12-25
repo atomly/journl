@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
 import { CalendarDays, ChevronUp } from "lucide-react";
 import { addDays } from "~/lib/local-date";
 import {
@@ -30,16 +31,18 @@ export function JournalGap({
 }) {
   return (
     <div className="journal-column journal-gap">
-      <button
-        type="button"
+      <Button
+        variant="link"
+        size="sm"
+        className="h-9 w-full justify-start gap-3 px-0 font-normal text-muted-foreground after:h-px after:flex-1 after:bg-border hover:text-foreground hover:no-underline"
         aria-expanded={days > MAX_GAP_BUTTONS ? undefined : open}
         onClick={onToggle}
       >
         <span>
-          <b>{dateRange(from, to, today)}</b>{" "}
+          <b className="font-medium">{dateRange(from, to, today)}</b>{" "}
           {days === 1 ? "nothing written" : `${days} days without writing`}
         </span>
-      </button>
+      </Button>
       {open && (
         <ul>
           {Array.from({ length: days }, (_, index) => {
@@ -47,13 +50,15 @@ export function JournalGap({
             const day = `${dayOf(date).getDate()} ${weekday(date).slice(0, 3)}`;
             return (
               <li key={date}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 border-border font-normal"
                   aria-label={`${day}, ${monthName(date)}`}
                   onClick={() => onPick(date)}
                 >
                   {day}
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -74,13 +79,18 @@ export function JournalUpcoming({
   onOpen: () => void;
 }) {
   return (
-    <button type="button" className="journal-upcoming" onClick={onOpen}>
-      <CalendarDays aria-hidden="true" />
+    <Button
+      variant="ghost"
+      size="sm"
+      className="journal-upcoming h-10 justify-start gap-2.5 border-border px-3 font-normal text-muted-foreground"
+      onClick={onOpen}
+    >
+      <CalendarDays aria-hidden="true" className="size-4" />
       <span>
-        <b>Upcoming</b>{" "}
+        <b className="font-medium text-foreground">Upcoming</b>{" "}
         {dates.map((date) => shortDate(date, today)).join(" · ")}
       </span>
-      <ChevronUp aria-hidden="true" />
-    </button>
+      <ChevronUp aria-hidden="true" className="ml-auto size-4" />
+    </Button>
   );
 }

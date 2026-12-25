@@ -11,6 +11,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { journalTitle } from "~/lib/journal-date";
 import { JournalCalendar } from "./journal-calendar";
@@ -28,9 +29,7 @@ export function JournalCrumbs() {
     return (
       <>
         <span className="shrink-0 text-muted-foreground">Journal</span>
-        <span aria-hidden className="journl-crumb-separator">
-          /
-        </span>
+        <CrumbSeparator />
         <span className="min-w-0 truncate font-medium">
           {journalTitle(reading)}
         </span>
@@ -105,7 +104,7 @@ export function JournalHeaderActions() {
           <PopoverContent
             align="end"
             aria-label="Choose a day"
-            className="journal-popover"
+            className="p-3"
             // A picked day takes the focus itself.
             finalFocus={() => !picked.current}
           >

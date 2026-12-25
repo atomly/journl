@@ -2,6 +2,7 @@ import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { JournalGap, JournalUpcoming } from "./journal-fold";
+import "../journal.css";
 
 const today = "2026-12-24";
 

@@ -82,12 +82,12 @@ mise exec -- gh pr edit <number> --body-file body.md --attach before.png --attac
 Don't show private data. Only images of a [released design](#design-references)
 belong in the repository.
 
-### Name the stories
+### Link the stories
 
-List the stories that show the change, so a reviewer can find them. Link the
-ones that are in the [published Storybook](https://atomly.github.io/journl/). It
-shows `main`, so a new story isn't there yet, and a changed one still looks the
-way it did before. The images show the new look.
+A pull request that touches the app or a package gets its own Storybook, unless
+it comes from a fork. A comment has the address. Open the stories that show the
+change there, and copy their links into the description. The links stop working
+when the pull request closes, so they don't replace images.
 
 ### Walk through the code
 

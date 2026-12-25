@@ -1,0 +1,73 @@
+name: Storybook preview
+
+# Publishes the Storybooks of a pull request under /pr-preview/pr-<number>/,
+# links them in a comment, and removes them when the pull request closes.
+# Pull requests from forks get none, because publishing needs write access.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - "tooling/github/storybook/**"
+      - ".github/workflows/storybook-preview.yml"
+  # Unlike pull_request, this also runs when a closed pull request has
+  # conflicts. It runs from main and must never check out the pull request.
+  pull_request_target:
+    types: [closed]
+
+# Closing waits for a running build, so that the build can't bring back what
+# closing removes.
+concurrency: storybook-preview-${{ github.event.number }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup
+        uses: ./tooling/github/setup
+      - name: Build Storybooks
+        run: pnpm exec turbo run build:storybook --filter=@acme/ui --filter=@acme/web
+      - name: Assemble the preview
+        run: |
+          mkdir -p _site
+          cp tooling/github/storybook/index.html _site/
+          cp -R packages/ui/storybook-static _site/ui
+          cp -R apps/web/storybook-static _site/web
+      - uses: actions/upload-artifact@v7
+        with:
+          name: storybook
+          path: _site
+          retention-days: 1
+
+  # Deploys after a build, and removes the preview after closing.
+  preview:
+    needs: build
+    if: >-
+      !cancelled() && github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.build.result == 'success' || github.event.action == 'closed')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    # One push to gh-pages at a time, shared with storybook.yml.
+    concurrency:
+      group: gh-pages
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: github.event.action != 'closed'
+        with:
+          name: storybook
+          path: _site
+      - uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1.8.2
+        with:
+          source-dir: _site
+          # The default loads an image from the author's own server.
+          qr-code: false

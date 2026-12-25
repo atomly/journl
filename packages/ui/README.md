@@ -94,4 +94,5 @@ Install Chromium with `mise exec -- pnpm exec playwright install --with-deps chr
 when needed.
 
 `build:storybook` writes a static Storybook to `storybook-static`. The Storybook
-workflow publishes both Storybooks to GitHub Pages from `main`.
+workflows publish both Storybooks of `main` and of each open pull request to
+GitHub Pages.

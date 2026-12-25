@@ -1,7 +1,8 @@
 name: Storybook
 
-# Publishes both Storybooks to GitHub Pages: @acme/ui under /ui/ and the
-# Journl app under /web/. Pages must use "GitHub Actions" as its source.
+# Publishes both Storybooks of main to the gh-pages branch: @acme/ui under /ui/
+# and the Journl app under /web/. GitHub Pages must use that branch as its
+# source. storybook-preview.yml adds those of pull requests to it.
 on:
   push:
     branches: ["main"]
@@ -9,11 +10,6 @@ on:
 
 permissions:
   contents: read
-
-# One deployment at a time. A newer push waits instead of cancelling a deploy.
-concurrency:
-  group: storybook-pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,19 +26,35 @@ jobs:
           cp tooling/github/storybook/index.html _site/
           cp -R packages/ui/storybook-static _site/ui
           cp -R apps/web/storybook-static _site/web
-      - uses: actions/upload-pages-artifact@v5
+          # Pages hides files that start with an underscore without this.
+          touch _site/.nojekyll
+          # Tells Vercel, which reads it from each branch, to skip gh-pages.
+          cp --parents apps/web/vercel.json _site/
+      - uses: actions/upload-artifact@v7
         with:
+          name: storybook
           path: _site
+          include-hidden-files: true
+          retention-days: 1
 
-  deploy:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
+    # One push to gh-pages at a time, shared with storybook-preview.yml.
+    concurrency:
+      group: gh-pages
+      queue: max
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: storybook
+          path: _site
+      - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: _site
+          clean-exclude: pr-preview
+          # Drops the history of the branch, which grows with every preview.
+          single-commit: true

@@ -59,12 +59,19 @@ const drawnBlock: Middleware = {
   name: "drawnBlock",
 };
 
-function hasBlock(editor: Editor, id: string) {
+function hasBlock(doc: Editor["state"]["doc"], id: string) {
   try {
-    return Boolean(blockAt(editor.state.doc, id));
+    return Boolean(blockAt(doc, id));
   } catch {
     return false;
   }
+}
+
+function blockElement(editor: Editor, id: string) {
+  const { doc } = editor.state;
+  if (!hasBlock(doc, id)) return;
+  const node = editor.view.nodeDOM(blockAt(doc, id).pos);
+  return node instanceof HTMLElement ? node : undefined;
 }
 
 /** A handle selects the complete BetterEditor wrapper, including descendants. Native
@@ -138,17 +145,18 @@ export function TiptapSideMenu({
   const [open, setOpen] = useState(false);
   const frozen = useRef(false);
   const [pressed, setPressed] = useState(false);
-  /** Let go of the block. An unfinished press, menu or drag would otherwise
-   * stay active without it, and keep the handles of every other block hidden. */
+  /** End what someone is doing with the handle. An unfinished press, menu or
+   * drag would otherwise keep it from moving to any other block. */
   const release = useCallback(() => {
     pressPoint.current = null;
     consumedClick.current = true;
     frozen.current = false;
     setPressed(false);
     setOpen(false);
-    setId(undefined);
-  }, [setId]);
+    if (!editor.isDestroyed) cancelNativeBlockDrag(editor);
+  }, [editor]);
   useEffect(() => {
+    // Keep the block, so the handle is back as soon as editing is.
     if (!editable) release();
   }, [editable, release]);
   useEffect(() => {
@@ -277,22 +285,27 @@ export function TiptapSideMenu({
   }, [editor, open, pressed, mobile, touchPointer, setId]);
   useEffect(() => {
     if (!id) return;
-    let target: ReturnType<typeof blockAt>;
-    try {
-      target = blockAt(state?.doc ?? editor.state.doc, id);
-    } catch {
-      // The block was deleted, perhaps while its menu was open or mid-drag.
-      cancelNativeBlockDrag(editor);
+    if (!hasBlock(state?.doc ?? editor.state.doc, id)) {
+      // The block was deleted, perhaps while its menu was open or mid-drag. The
+      // caret may not move after that, so nothing else would show the handle.
       release();
+      const hasCaret = touchPointer || editor.isFocused;
+      setId(hasCaret ? selectedBlock(editor.state)?.id : undefined);
       return;
     }
-    const node = editor.view.nodeDOM(target.pos);
-    if (!(node instanceof HTMLElement)) return;
-    const body =
-      node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
+    const initial = blockElement(editor, id);
+    if (!initial) return;
+    // Look the elements up for every measurement. A code block adds its row a
+    // moment after the document changes, and a removed row measures as zero.
+    const current = () => blockElement(editor, id) ?? initial;
     floating.refs.setPositionReference({
-      contextElement: node,
+      get contextElement() {
+        return current();
+      },
       getBoundingClientRect() {
+        const node = current();
+        const body =
+          node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
         const rect = body.getBoundingClientRect();
         const codeHeader =
           body.dataset.betterEditorBody === "codeBlock"
@@ -331,7 +344,7 @@ export function TiptapSideMenu({
         );
       },
     });
-  }, [editor, id, state, mobile, release, floating.refs]);
+  }, [editor, id, state, mobile, touchPointer, release, setId, floating.refs]);
   if (
     !editable ||
     !id ||
@@ -471,7 +484,10 @@ export function TiptapSideMenu({
                   consumedClick.current = false;
                   // Take the block that the person sees the handle beside.
                   const drawn: unknown = floating.middlewareData.drawnBlock?.id;
-                  if (typeof drawn === "string" && hasBlock(editor, drawn))
+                  if (
+                    typeof drawn === "string" &&
+                    hasBlock(editor.state.doc, drawn)
+                  )
                     setId(drawn);
                   touchOwner.current = event.pointerType === "touch";
                   setPressed(true);

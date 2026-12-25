@@ -86,7 +86,7 @@ export function DocumentPreview({ blocks, ...props }: DocumentPreviewProps) {
     editable: false,
     initialBlocks: blocks,
   });
-  return <EditorView {...props} {...view} binding={binding} />;
+  return <EditorView {...props} {...view} binding={binding} readOnly />;
 }
 
 function useDocumentOptions({
@@ -148,7 +148,10 @@ function EditorView({
   slashMenu,
   slashItems = defaultSlashItems(),
   services,
+  readOnly = false,
 }: ViewProps & {
+  /** It can never be edited, so it has no block handle. */
+  readOnly?: boolean;
   views: ReturnType<typeof useReferenceViews>;
   resolveUrl: ReferenceClient["resolveUrl"];
   binding: Pick<ReturnType<typeof useEditor>, "editor" | "host" | "error">;
@@ -211,29 +214,31 @@ function EditorView({
           <DocumentPreview blocks={blocks} services={services} />
         )}
       />
+      {/* It hides itself while the document cannot be edited. Removing it would
+          make it forget its block, and touch screens have no hover to find it. */}
+      {editor && !unavailable && !readOnly && (
+        <BlockHandle
+          editor={editor}
+          visible={handlesVisible}
+          renderMenu={({ editor, blockId }) => (
+            <BlockMenuContent
+              services={services}
+              editor={editor}
+              blockId={blockId}
+            />
+          )}
+        />
+      )}
       {canEdit && (
         <>
           {editor && (
-            <>
-              <BlockHandle
-                editor={editor}
-                visible={handlesVisible}
-                renderMenu={({ editor, blockId }) => (
-                  <BlockMenuContent
-                    services={services}
-                    editor={editor}
-                    blockId={blockId}
-                  />
-                )}
-              />
-              <TableControls
-                editor={editor}
-                visible={handlesVisible}
-                renderMenu={({ editor, axis }) => (
-                  <DocumentTableMenu editor={editor} axis={axis} />
-                )}
-              />
-            </>
+            <TableControls
+              editor={editor}
+              visible={handlesVisible}
+              renderMenu={({ editor, axis }) => (
+                <DocumentTableMenu editor={editor} axis={axis} />
+              )}
+            />
           )}
           {slashMenu !== undefined ? (
             slashMenu

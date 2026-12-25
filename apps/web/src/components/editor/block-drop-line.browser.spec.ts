@@ -185,3 +185,82 @@ for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
         });
       }
   });
+
+test("after a touch drag the caret stays with the block, and the handle follows the next tap", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "Trusted touch input through CDP",
+  );
+  await page.setViewportSize({ height: 720, width: 390 });
+  await page.goto("/journal");
+  await createPageFromSidebar(page);
+  const editor = page.locator(".better-editor-tiptap");
+  // The first block is off the screen, like in any longer note.
+  await editor.fill("Row 0");
+  for (let index = 1; index < 30; index++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(`Row ${index}`);
+  }
+  const row = (text: string) => editor.getByText(text, { exact: true });
+  await expect(row("Row 0")).not.toBeInViewport();
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 1,
+  });
+  const drag = touchDrag(session);
+  const handle = page.getByRole("button", {
+    exact: true,
+    name: "Block actions",
+  });
+  const beside = (text: string) =>
+    expect
+      .poll(async () => {
+        const grip = await handle.boundingBox();
+        const box = await row(text).boundingBox();
+        if (!grip || !box) return false;
+        const center = grip.y + grip.height / 2;
+        return center > box.y && center < box.y + box.height;
+      })
+      .toBe(true);
+
+  const move = async (text: string, after: string) => {
+    const grip = await handle.boundingBox();
+    const target = await row(after).boundingBox();
+    if (!grip || !target) throw new Error("Missing drag geometry");
+    await drag.start(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await drag.move(target.x + 60, target.y + target.height * 0.75);
+    await expect(lines(page)).toHaveCount(1);
+    await drag.drop();
+    await expect(lines(page)).toHaveCount(0);
+    const texts = (await layout(editor)).map((block) => block.text);
+    expect(texts[texts.indexOf(after) + 1]).toBe(text);
+    return texts;
+  };
+  const caret = () =>
+    editor.evaluate(() => {
+      const selection = getSelection();
+      const block = selection?.anchorNode?.parentElement?.closest(
+        "[data-better-editor-body]",
+      );
+      return selection?.isCollapsed ? block?.textContent : null;
+    });
+
+  await drag.reach(row("Row 24"));
+  await beside("Row 24");
+  await move("Row 24", "Row 21");
+  await expect.poll(caret).toBe("Row 24");
+
+  await drag.reach(row("Row 26"));
+  await beside("Row 26");
+  await expect(handle).toBeVisible();
+  // The second drag moves this block only.
+  const before = (await layout(editor)).map((block) => block.text);
+  const moved = await move("Row 26", "Row 22");
+  await expect.poll(caret).toBe("Row 26");
+  const others = (texts: string[]) => texts.filter((text) => text !== "Row 26");
+  expect(others(moved)).toEqual(others(before));
+});

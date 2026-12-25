@@ -7,7 +7,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import {
   type ReactNode,
   useEffect,
@@ -23,6 +23,9 @@ import { blockAt } from "../engine/identity";
 import { closeEditorHistory } from "../engine/metadata";
 
 export const BLOCK_DRAG_DISTANCE = 6;
+
+/** How long dnd-kit keeps clearing the page's selection after a drag. */
+const SELECTION_CLEARED_MS = 50;
 
 // dnd-kit 6.3.1 can lose a quick release or let the next tap inherit an old
 // activation. Commit public lifecycle callbacks atomically; keep sensor behavior.
@@ -153,7 +156,37 @@ export function TouchBlockDrag({
   const stopTracking = useRef<(() => void) | undefined>(undefined);
   const [drop, setDrop] = useState<Drop | null>(null);
   const line = useRef<BlockDropLine>(undefined);
-  useEffect(() => () => stopTracking.current?.(), []);
+  const restoring = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      stopTracking.current?.();
+      clearTimeout(restoring.current);
+    },
+    [],
+  );
+  /**
+   * Put the caret back that dnd-kit cleared. Without one, Chromium moves it to
+   * the start of the document, and the handle and the next letter go there too.
+   * dnd-kit starts its own timer before it reports the end, so this one is last.
+   */
+  const restoreCaret = () => {
+    clearTimeout(restoring.current);
+    restoring.current = setTimeout(() => {
+      if (editor.isDestroyed || !editor.view.hasFocus()) return;
+      const { doc, selection, tr } = editor.state;
+      // A drag selects its block. Chromium extends that into the next block at
+      // a tap, and another drag would then move both.
+      const text =
+        selection instanceof NodeSelection ? selection.node.firstChild : null;
+      if (text?.isTextblock)
+        editor.view.dispatch(
+          tr.setSelection(
+            TextSelection.create(doc, selection.from + text.nodeSize),
+          ),
+        );
+      editor.view.focus();
+    }, SELECTION_CLEARED_MS);
+  };
   useLayoutEffect(() => {
     line.current ??= new BlockDropLine();
     if (drop)
@@ -233,6 +266,7 @@ export function TouchBlockDrag({
       }}
       onDragMove={() => setDrop(resolve())}
       onDragCancel={() => {
+        restoreCaret();
         stopTracking.current?.();
         point.current = null;
         editor.view.dragging = null;
@@ -241,6 +275,7 @@ export function TouchBlockDrag({
         onActiveChange(false);
       }}
       onDragEnd={() => {
+        restoreCaret();
         const target = resolve();
         stopTracking.current?.();
         point.current = null;

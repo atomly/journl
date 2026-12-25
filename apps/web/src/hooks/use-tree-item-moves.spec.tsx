@@ -12,73 +12,73 @@ import {
   TreeMoveProvider,
   useTreeItemMoves,
 } from "~/hooks/use-tree-item-moves";
+import type { MovingItem } from "~/workspaces/tree-move-picker";
 
-const fixture = vi.hoisted(() => ({
-  move: vi.fn(),
-  pending: false,
-  showRow: true,
-}));
-vi.mock("~/workspaces/move-to-workspace", () => ({
-  MoveToWorkspace: () => null,
+const fixture = vi.hoisted(() => ({ move: vi.fn(), pending: false }));
+vi.mock("~/workspaces/tree-move-picker", () => ({
+  TreeMovePicker: (props: {
+    anchor: Element | null;
+    item: MovingItem;
+    open: boolean;
+  }) => (
+    <output data-open={props.open}>
+      {props.item.label} beside {props.anchor?.textContent}
+    </output>
+  ),
 }));
 vi.mock("~/hooks/use-move-tree-item", () => ({
   useMoveTreeItem: () => ({
     isPending: fixture.pending,
-    loadedItems: () => [],
+    loadedItems: () =>
+      ["above", "source", "below"].map((id) => ({
+        edge_id: `${id}-edge`,
+        node_id: id,
+        parent_node_id: null,
+      })),
     mutate: fixture.move,
   }),
 }));
-vi.mock("~/workspaces/use-workspaces", () => ({
-  useTopLevelName: () => "Personal",
-  useWorkspaces: () => ({ active: undefined, list: [] }),
-}));
-vi.mock("~/trpc/react", () => ({
-  useTRPC: () => ({ folders: { getByUser: { queryOptions: () => ({}) } } }),
-}));
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({
-    data: [
-      {
-        edge_id: "destination-edge",
-        name: "Recipes",
-        node_id: "destination",
-        parent_node_id: null,
-      },
-    ],
-    isPending: false,
-  }),
-}));
 
-function SourceRow() {
+function Row({ id }: { id: string }) {
   const moves = useTreeItemMoves({
-    label: "Source page",
-    node_id: "source",
+    label: `Page ${id}`,
+    node_id: id,
     parent_node_id: null,
   });
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger>Source actions</DropdownMenuTrigger>
-      <DropdownMenuContent>{moves.menuItems}</DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function Fixture() {
-  return (
-    <TreeMoveProvider>
-      {fixture.showRow ? <SourceRow /> : <p>Moved source row</p>}
-    </TreeMoveProvider>
+    <div data-tree-row={id}>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>{id}</DropdownMenuTrigger>
+        <DropdownMenuContent>{moves.menuItems}</DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
 let container: HTMLDivElement;
 let root: Root;
 
+const render = (id?: string) =>
+  act(async () =>
+    root.render(<TreeMoveProvider>{id && <Row id={id} />}</TreeMoveProvider>),
+  );
+
+async function openMenu(id = "source") {
+  await render(id);
+  await act(async () => container.querySelector("button")?.click());
+  return (label: string) => {
+    const item = [
+      ...document.querySelectorAll<HTMLElement>("[role=menuitem]"),
+    ].find((element) => element.textContent === label);
+    if (!item) throw new Error(`No ${label}`);
+    return item;
+  };
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.move.mockReset();
   fixture.pending = false;
-  fixture.showRow = true;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -90,67 +90,40 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function openPickerAndMove() {
-  await act(async () => root.render(<Fixture />));
-  await act(async () => container.querySelector("button")?.click());
-  const item = Array.from(
-    document.querySelectorAll<HTMLElement>("[role=menuitem]"),
-  ).find((element) => element.textContent === "Move to…");
-  await act(async () => item?.click());
-  const destination = Array.from(
-    document.querySelectorAll<HTMLButtonElement>("button"),
-  ).find((button) => button.textContent === "Recipes");
-  expect(destination).toBeDefined();
-  await act(async () => destination?.click());
-  expect(fixture.move).toHaveBeenCalledExactlyOnceWith(
-    {
-      destination: { parent_node_id: "destination", position: "after" },
-      node_id: "source",
-    },
-    expect.objectContaining({ onSuccess: expect.any(Function) }),
-  );
-  fixture.showRow = false;
-  fixture.pending = true;
-  await act(async () => root.render(<Fixture />));
-  return fixture.move.mock.calls[0]?.[1] as { onSuccess: () => void };
-}
-
-test("cross-parent optimistic removal keeps picker mounted and restores focus to the stable tree", async () => {
-  const callbacks = await openPickerAndMove();
-  const dialog = document.querySelector<HTMLElement>("[role=dialog]");
-  expect(dialog?.textContent).toContain("Move Source page");
-  expect(container.textContent).toContain("Moved source row");
-  expect(
-    Array.from(
-      dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-    ).find((button) => button.textContent === "Recipes")?.disabled,
-  ).toBe(true);
-  fixture.pending = false;
-  await act(async () => {
-    callbacks.onSuccess();
-    root.render(<Fixture />);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(document.querySelector("[role=dialog]")).toBeNull();
-  expect(document.activeElement).toBe(
-    container.querySelector("section[aria-label='Page tree']"),
-  );
-});
-
-test("failed cross-parent save leaves the picker and destination available for retry after source removal", async () => {
-  await openPickerAndMove();
-  fixture.pending = false;
-  await act(async () => root.render(<Fixture />));
-  const dialog = document.querySelector("[role=dialog]");
-  expect(dialog?.textContent).toContain("Move Source page");
-  const destination = Array.from(
-    dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-  ).find((button) => button.textContent === "Recipes");
-  expect(destination?.disabled).toBe(false);
-  await act(async () => destination?.click());
-  expect(fixture.move).toHaveBeenCalledTimes(2);
-  expect(fixture.move.mock.calls[1]?.[0]).toEqual({
-    destination: { parent_node_id: "destination", position: "after" },
+test.each([
+  ["Move up", "above-edge", "before"],
+  ["Move down", "below-edge", "after"],
+])("%s moves past the next item", async (label, anchor_edge_id, position) => {
+  const item = await openMenu();
+  await act(async () => item(label).click());
+  expect(fixture.move).toHaveBeenCalledExactlyOnceWith({
+    destination: { anchor_edge_id, parent_node_id: null, position },
     node_id: "source",
   });
+});
+
+test.each([
+  ["above", "Move up"],
+  ["below", "Move down"],
+])("the %s item can't %s", async (id, label) => {
+  const item = await openMenu(id);
+  expect(item(label).getAttribute("aria-disabled")).toBe("true");
+});
+
+test("nothing moves while a move is being saved", async () => {
+  fixture.pending = true;
+  const item = await openMenu();
+  for (const label of ["Move up", "Move down", "Move to…"])
+    expect(item(label).getAttribute("aria-disabled")).toBe("true");
+});
+
+test("the panel opens beside the row, and stays when the row leaves", async () => {
+  const item = await openMenu();
+  await act(async () => item("Move to…").click());
+  const panel = () => container.querySelector("output");
+  expect(panel()?.dataset.open).toBe("true");
+  expect(panel()?.textContent).toBe("Page source beside source");
+  await render();
+  expect(container.querySelector("[data-tree-row]")).toBeNull();
+  expect(panel()?.textContent).toContain("Page source");
 });

@@ -41,14 +41,17 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  dimNested = false,
   showCloseButton = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  /** Dim what is behind it, also when that is another dialog. */
+  dimNested?: boolean;
   showCloseButton?: boolean;
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay forceRender={dimNested} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

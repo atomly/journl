@@ -5,24 +5,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FolderClosed, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
-import { TreeMoveDialog } from "~/components/tree-move-actions";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
-import {
-  folderDestinationLabels,
-  isValidTreeDestination,
-} from "~/lib/tree-model";
 import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options";
 import { useTRPC } from "~/trpc/react";
 import Link from "~/workspaces/link";
-import { MoveToWorkspace } from "~/workspaces/move-to-workspace";
-import { useTopLevelName } from "~/workspaces/use-workspaces";
+import { type MovingItem, TreeMovePicker } from "~/workspaces/tree-move-picker";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
-import {
-  type FolderTone,
-  type PagesRowMove,
-  PagesViewRow,
-} from "./pages-view-row";
+import { type FolderTone, PagesViewRow } from "./pages-view-row";
 
 /** The approved plates keep the first two folders scannable with pastels. */
 const FOLDER_TONES: readonly FolderTone[] = ["mint", "peach"];
@@ -33,7 +22,11 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
   const { setView } = useJournlAgent();
   const [search, setSearch] = useState("");
   const [committedSearch, setCommittedSearch] = useState("");
-  const [moving, setMoving] = useState<PagesRowMove | null>(null);
+  const [moving, setMoving] = useState<{
+    anchor: Element | null;
+    item: MovingItem;
+  }>();
+  const [isMoveOpen, setIsMoveOpen] = useState(false);
   const focusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -67,29 +60,6 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
     }
     return tones;
   }, [items]);
-
-  const { mutate: moveItem, isPending: isMovePending } = useMoveTreeItem();
-  const destinations = (foldersQuery.data ?? []).flatMap((folder) =>
-    folder.node_id && folder.edge_id
-      ? [{ ...folder, node_id: folder.node_id }]
-      : [],
-  );
-  const labels = folderDestinationLabels(destinations);
-  const topLevel = useTopLevelName();
-  const moveDestinations = [
-    { label: topLevel, nodeId: null },
-    ...destinations
-      .filter(
-        (folder) =>
-          !moving ||
-          isValidTreeDestination(moving.node_id, folder.node_id, destinations),
-      )
-      .map((folder) => ({
-        label: labels.get(folder.node_id) ?? folder.name,
-        nodeId: folder.node_id,
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-  ];
 
   const directPageCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -185,7 +155,10 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
               key={page.id}
               page={page}
               tone={folderTones.get(page.folder_name ?? "") ?? "neutral"}
-              onMoveToFolder={setMoving}
+              onMove={(item, anchor) => {
+                setMoving({ anchor, item });
+                setIsMoveOpen(true);
+              }}
             />
           ))}
           {pagesQuery.isError && !items.length ? (
@@ -272,38 +245,17 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
           ) : null}
         </div>
       )}
-      <TreeMoveDialog
-        workspaceAction={
-          moving && (
-            <MoveToWorkspace
-              key={moving.node_id}
-              label={moving.label}
-              nodeId={moving.node_id}
-              onMoved={() => setMoving(null)}
-              disabled={isMovePending}
-            />
-          )
-        }
-        open={!!moving}
-        onOpenChange={(open) => {
-          if (!open) setMoving(null);
-        }}
-        finalFocus={focusRef}
-        itemLabel={moving?.label ?? "page"}
-        currentParentNodeId={moving?.parent_node_id ?? null}
-        pending={isMovePending || foldersQuery.isPending}
-        destinations={moveDestinations}
-        onMove={(parentId) => {
-          if (!moving) return;
-          moveItem(
-            {
-              destination: { parent_node_id: parentId, position: "after" },
-              node_id: moving.node_id,
-            },
-            { onSuccess: () => setMoving(null) },
-          );
-        }}
-      />
+      {moving && (
+        <TreeMovePicker
+          key={moving.item.node_id}
+          anchor={moving.anchor}
+          listRef={focusRef}
+          item={moving.item}
+          onOpenChange={setIsMoveOpen}
+          open={isMoveOpen}
+          side="bottom"
+        />
+      )}
     </section>
   );
 }

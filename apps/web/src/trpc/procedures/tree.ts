@@ -858,7 +858,7 @@ export const treeRouter = {
         position: input.destination.position,
       };
 
-      const edge = await (async () => {
+      const { edge, previous } = await (async () => {
         try {
           return await ctx.db.transaction(async (tx) => {
             return await moveNode({
@@ -892,6 +892,7 @@ export const treeRouter = {
         edge_id: edge.id,
         node_id: edge.node_id,
         parent_node_id: edge.parent_node_id,
+        previous,
       };
     }),
 } satisfies TRPCRouterRecord;

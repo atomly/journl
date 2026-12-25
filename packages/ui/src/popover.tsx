@@ -16,6 +16,8 @@ function PopoverContent({
   className,
   align = "center",
   alignOffset = 0,
+  anchor,
+  collisionPadding,
   side = "bottom",
   sideOffset = 4,
   container,
@@ -23,7 +25,12 @@ function PopoverContent({
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
+    | "align"
+    | "alignOffset"
+    | "anchor"
+    | "collisionPadding"
+    | "side"
+    | "sideOffset"
   > &
   Pick<PopoverPrimitive.Portal.Props, "container">) {
   return (
@@ -32,6 +39,8 @@ function PopoverContent({
         data-slot="popover-positioner"
         align={align}
         alignOffset={alignOffset}
+        anchor={anchor}
+        collisionPadding={collisionPadding}
         side={side}
         sideOffset={sideOffset}
         className="isolate z-50"

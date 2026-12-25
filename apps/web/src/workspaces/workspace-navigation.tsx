@@ -12,19 +12,18 @@ import { useWorkspaceSwitcher } from "./workspace-provider";
 import { WorkspaceTabs } from "./workspace-tabs";
 
 export function SidebarWorkspaceHeading() {
-  const { items, show } = useWorkspaceSwitcher();
+  const { items, select, show } = useWorkspaceSwitcher();
   // Unlike the tabs, the heading waits for the content that it describes.
   const { active } = useWorkspaces();
   if (!active) return null;
   return (
     <WorkspaceHeading
-      item={active}
-      onEdit={() => show({ item: active, kind: "edit" })}
-      onDelete={
-        items.length > 1
-          ? () => show({ item: active, kind: "delete" })
-          : undefined
-      }
+      items={items}
+      current={active}
+      onCreate={() => show({ kind: "create" })}
+      onDelete={(item) => show({ item, kind: "delete" })}
+      onEdit={(item) => show({ item, kind: "edit" })}
+      onSelect={select}
     />
   );
 }

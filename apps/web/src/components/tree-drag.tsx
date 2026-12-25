@@ -8,10 +8,9 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ChevronRight, FileText, FolderClosed, FolderOpen } from "lucide-react";
+import { ChevronRight, FolderClosed, FolderOpen } from "lucide-react";
 import {
   createContext,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -21,47 +20,20 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { findTreeDrop, readTreeRows, type TreeDrop } from "~/lib/tree-drop";
+import { ignoreClickAfterDrag, type Point, pointOf } from "~/lib/pointer";
+import { locateDrop, scrollNearEdge, type Tree } from "~/lib/tree-area";
+import type { TreeDrop } from "~/lib/tree-drop";
 import { getDragId, isTreeDragData, type TreeDragData } from "~/lib/tree-model";
 import { TreeMouseSensor, TreeTouchSensor } from "~/lib/tree-sensors";
+import { TreeDragLabel } from "./tree-drag-marks";
 
-const CLICK_AFTER_DRAG_MS = 200;
 const OPEN_FOLDER_AFTER_MS = 650;
-/** How far outside the tree the pointer can be and still point at its edge. */
-const SLACK = { bottom: 12, side: 16, top: 36 };
-/** Close to an edge of the scroller, the tree scrolls under the pointer. */
-const SCROLL = { edge: 26, step: 4 };
-
-type Point = { x: number; y: number };
-
-function pointOf(event: Event): Point | undefined {
-  const at =
-    "touches" in event && event instanceof TouchEvent
-      ? event.touches[0]
-      : event instanceof MouseEvent
-        ? event
-        : undefined;
-  return at && { x: at.clientX, y: at.clientY };
-}
-
-type Tree = {
-  element: HTMLElement;
-  /** How much further in each level of folders starts. */
-  indent: number;
-  /** The folder it shows, or `null` for the whole workspace. */
-  parentNodeId: string | null;
-  setFolderOpen: (nodeId: string, open: boolean) => void;
-  /** The empty space below it still belongs to it. */
-  fill?: boolean;
-};
-
 const DragContext = createContext<{
   disabled: boolean;
   draggedId: string | undefined;
   /** Folders that opened because something was held over them. */
   heldOpen: ReadonlySet<string>;
   register: (tree: Tree) => () => void;
-  wasDragged: () => boolean;
 } | null>(null);
 /** Changes while the pointer moves, so only the line and the folder icons use it. */
 const DropContext = createContext<(TreeDrop & { root: HTMLElement }) | null>(
@@ -72,72 +44,6 @@ function useTreeDrag() {
   const context = useContext(DragContext);
   if (!context) throw new Error("A page tree needs a TreeDragProvider");
   return context;
-}
-
-function scrollerOf(element: HTMLElement) {
-  for (
-    let current: HTMLElement | null = element;
-    current;
-    current = current.parentElement
-  ) {
-    if (
-      current.scrollHeight > current.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(current).overflowY)
-    )
-      return current;
-  }
-  return document.documentElement;
-}
-
-function visibleArea(element: HTMLElement) {
-  const { bottom, top } = element.getBoundingClientRect();
-  return {
-    bottom: Math.min(bottom, window.innerHeight),
-    top: Math.max(top, 0),
-  };
-}
-
-/** Where the dragged item would land in a tree, with the line inside of it. */
-function locate(tree: Tree, { x, y }: Point, item: TreeDragData) {
-  const { element, fill, indent, parentNodeId } = tree;
-  const box = element.getBoundingClientRect();
-  const area = visibleArea(scrollerOf(element));
-  if (
-    x < box.left - SLACK.side ||
-    x > box.right + SLACK.side ||
-    y < Math.max(box.top, area.top) - SLACK.top ||
-    y > (fill ? area.bottom : Math.min(box.bottom + SLACK.bottom, area.bottom))
-  )
-    return;
-  const drop = findTreeDrop({
-    empty: { left: box.left + 8, top: box.top + 2 },
-    indent,
-    parentNodeId,
-    rows: readTreeRows(element, item.item.nodeId),
-    y,
-  });
-  return (
-    drop && {
-      ...drop,
-      line: {
-        // Positions inside an element start after its border.
-        left: drop.line.left - box.left - element.clientLeft,
-        top: drop.line.top - box.top - element.clientTop + element.scrollTop,
-      },
-      root: element,
-    }
-  );
-}
-
-function scrollNearEdge(tree: Tree, { x, y }: Point) {
-  const box = tree.element.getBoundingClientRect();
-  if (x < box.left - SLACK.side || x > box.right + SLACK.side) return;
-  const scroller = scrollerOf(tree.element);
-  const area = visibleArea(scroller);
-  if (y > area.top - SLACK.top && y < area.top + SCROLL.edge)
-    scroller.scrollTop -= SCROLL.step;
-  else if (y < area.bottom && y > area.bottom - SCROLL.edge)
-    scroller.scrollTop += SCROLL.step;
 }
 
 /**
@@ -158,12 +64,11 @@ export function TreeDragProvider({
   onDrop: (item: TreeDragData, drop: TreeDrop) => void;
 }) {
   const [dragged, setDragged] = useState<TreeDragData>();
-  const [drop, setDrop] = useState<ReturnType<typeof locate>>();
+  const [drop, setDrop] = useState<ReturnType<typeof locateDrop>>();
   const [heldOpen, setHeldOpen] = useState<ReadonlySet<string>>(new Set());
   const trees = useRef<Tree[]>([]);
   const pointer = useRef<Point>(undefined);
   const ghost = useRef<HTMLDivElement>(null);
-  const lastDrag = useRef(Number.NEGATIVE_INFINITY);
   const sensors = useSensors(
     useSensor(TreeMouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TreeTouchSensor, {
@@ -177,10 +82,6 @@ export function TreeDragProvider({
       trees.current = trees.current.filter((other) => other !== tree);
     };
   }, []);
-  const wasDragged = useCallback(
-    () => performance.now() - lastDrag.current < CLICK_AFTER_DRAG_MS,
-    [],
-  );
 
   useEffect(() => {
     if (!dragged) return;
@@ -197,7 +98,7 @@ export function TreeDragProvider({
       const at = pointer.current;
       if (at) {
         if (tree) scrollNearEdge(tree, at);
-        const next = tree && locate(tree, at, dragged);
+        const next = tree && locateDrop(tree, at, dragged);
         setDrop((previous) =>
           previous?.root === next?.root &&
           previous?.line.top === next?.line.top &&
@@ -237,10 +138,10 @@ export function TreeDragProvider({
     if (!isTreeDragData(item)) return;
     pointer.current = pointOf(activatorEvent);
     navigator.vibrate?.(50);
+    ignoreClickAfterDrag();
     setDragged(item);
   };
   const finish = () => {
-    lastDrag.current = performance.now();
     setDragged(undefined);
     setDrop(undefined);
     setHeldOpen(new Set());
@@ -250,7 +151,7 @@ export function TreeDragProvider({
     // Look once more. The pointer can move after the last frame.
     const target =
       dragged && tree && pointer.current
-        ? locate(tree, pointer.current, dragged)
+        ? locateDrop(tree, pointer.current, dragged)
         : undefined;
     finish();
     if (!dragged || !target) return;
@@ -268,11 +169,9 @@ export function TreeDragProvider({
       draggedId: dragged?.item.nodeId,
       heldOpen,
       register,
-      wasDragged,
     }),
-    [disabled, dragged, heldOpen, register, wasDragged],
+    [disabled, dragged, heldOpen, register],
   );
-  const Icon = dragged?.item.kind === "folder" ? FolderClosed : FileText;
   return (
     <DndContext
       autoScroll={false}
@@ -303,12 +202,9 @@ export function TreeDragProvider({
       </DragContext>
       {dragged &&
         createPortal(
-          <div ref={ghost} aria-hidden className="journl-tree-ghost">
-            <span>
-              <Icon />
-              <span className="truncate">{dragged.label || "New page"}</span>
-            </span>
-          </div>,
+          <TreeDragLabel ref={ghost} kind={dragged.item.kind}>
+            {dragged.label || "New page"}
+          </TreeDragLabel>,
           document.body,
         )}
     </DndContext>
@@ -318,15 +214,14 @@ export function TreeDragProvider({
 /**
  * Make an element a tree that things can be dropped in.
  *
- * Render `line` as the last thing inside of it, and position the element.
+ * Position the element, and end it with a `TreeDropLine` at `line`.
  */
 export function useTreeRoot({
-  as: Tag = "div",
   fill,
   indent,
   parentNodeId,
   setFolderOpen,
-}: Omit<Tree, "element"> & { as?: "div" | "li" }) {
+}: Omit<Tree, "element">) {
   const { heldOpen, register } = useTreeDrag();
   const drop = useContext(DropContext);
   const [element, setElement] = useState<HTMLElement | null>(null);
@@ -344,13 +239,7 @@ export function useTreeRoot({
   }, [element, fill, indent, parentNodeId, register]);
   return {
     heldOpen,
-    line: drop && drop.root === element && (
-      <Tag
-        aria-hidden
-        className="journl-tree-line"
-        style={{ left: drop.line.left, top: drop.line.top }}
-      />
-    ),
+    line: drop?.root === element ? drop?.line : undefined,
     ref: setElement,
   };
 }
@@ -380,11 +269,6 @@ export function useTreeItem({
     /** For the element around the row and, for a folder, everything in it. */
     itemProps: {
       "data-tree-item": item.nodeId,
-      onClickCapture: (event: ReactMouseEvent) => {
-        if (!drag.wasDragged()) return;
-        event.preventDefault();
-        event.stopPropagation();
-      },
       ref: setNodeRef,
     },
     /** For the row itself, without what is nested in it. */

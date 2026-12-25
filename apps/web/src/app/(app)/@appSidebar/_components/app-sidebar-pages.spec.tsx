@@ -359,7 +359,7 @@ test("a quick full swipe still opens deletion confirmation without moving a page
 
 test("dropping in the space below the list requests true-tail placement", async () => {
   await render();
-  const line = () => container.querySelector(".journl-tree-line");
+  const line = () => container.querySelector('[data-slot="tree-drop-line"]');
   const rows = container.querySelectorAll("li").length;
   await mouse(pageLink("page"), "mousedown", 18);
   await mouse(document, "mousemove", 24);
@@ -394,8 +394,6 @@ test("a folder that opened during a drag closes again, wherever the page goes", 
     await mouse(document, "mouseup", y);
     expect(fixture.move).toHaveBeenCalledOnce();
     expect(folder("Expand")).not.toBeNull();
-    // A click right after a drag is ignored.
-    await act(async () => vi.advanceTimersByTimeAsync(300));
   }
 });
 
@@ -417,7 +415,7 @@ test("Escape cancels a drag and closes what it opened", async () => {
   ).not.toBeNull();
   await mouse(document, "mouseup", 54);
   expect(fixture.move).not.toHaveBeenCalled();
-  expect(document.querySelector(".journl-tree-ghost")).toBeNull();
+  expect(document.querySelector('[data-slot="tree-drag-label"]')).toBeNull();
 });
 
 test("holding before dragging disables swipe deletion and moves the page", async () => {

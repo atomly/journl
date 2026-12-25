@@ -23,6 +23,7 @@ import {
   useTreeItem,
   useTreeRoot,
 } from "~/components/tree-drag";
+import { TreeDropLine } from "~/components/tree-drag-marks";
 import {
   SidebarMenuButton,
   SidebarMenuSub,
@@ -291,7 +292,6 @@ function SidebarTree({
 }) {
   const treeData = useTreeChildren({ parentNodeId: null });
   const { heldOpen, line, ref } = useTreeRoot({
-    as: "li",
     fill: true,
     indent: INDENT_PX,
     parentNodeId: null,
@@ -316,7 +316,7 @@ function SidebarTree({
         setFolderOpen={setFolderOpen}
         treeData={treeData}
       />
-      {line}
+      <TreeDropLine as="li" at={line} />
     </SidebarMenuSub>
   );
 }

@@ -37,6 +37,7 @@ import {
   useTreeItem,
   useTreeRoot,
 } from "~/components/tree-drag";
+import { TreeDropLine } from "~/components/tree-drag-marks";
 import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import { useTreeChildren } from "~/hooks/use-tree-children";
 import {
@@ -790,7 +791,7 @@ function FolderTree({ parentNodeId }: { parentNodeId: string | null }) {
           treeData={treeData}
         />
       )}
-      {line}
+      <TreeDropLine at={line} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ test.skip(({ isMobile }) => isMobile, "Dragging here uses a mouse");
 test.afterEach(({ page }) => removeAddedWorkspaces(page));
 
 const tree = (page: Page) => page.locator("[data-shell-tree-root]");
-const line = (page: Page) => page.locator(".journl-tree-line");
+const line = (page: Page) => page.locator('[data-slot="tree-drop-line"]');
 const row = (page: Page, name: string) =>
   tree(page).locator(`[data-tree-row][data-tree-label="${name}"]`);
 const rows = (page: Page) =>
@@ -35,7 +35,9 @@ async function pickUp(page: Page, name: string) {
   await page.mouse.move(x + 60, y + height / 2);
   await page.mouse.down();
   await page.mouse.move(x + 60, y + height / 2 + 6, { steps: 3 });
-  await expect(page.locator(".journl-tree-ghost")).toContainText(name);
+  await expect(page.locator('[data-slot="tree-drag-label"]')).toContainText(
+    name,
+  );
 }
 
 /** Point at a part of a row, from 0 for its top to 1 for its bottom. */
@@ -90,7 +92,7 @@ test("one line follows the pointer, and nothing else in the tree moves", async (
 
   await page.keyboard.press("Escape");
   await expect(line(page)).toHaveCount(0);
-  await expect(page.locator(".journl-tree-ghost")).toHaveCount(0);
+  await expect(page.locator('[data-slot="tree-drag-label"]')).toHaveCount(0);
   await page.mouse.up();
   expect(await rows(page)).toEqual(before);
 });

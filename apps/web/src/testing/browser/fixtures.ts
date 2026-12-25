@@ -217,6 +217,13 @@ export async function createPageFromSidebar(page: Page) {
 }
 
 /** The editor of one day. The journal shows the days around it as well. */
+/**
+ * Everything written so far is saved. Use it in a journal with a damaged day,
+ * where the header warns about that day and doesn't say "Saved".
+ */
+export const expectSaved = (page: Page) =>
+  expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+
 export function journalEditor(page: Page, date: string) {
   return page
     .locator(`[data-journal-day="${date}"]`)

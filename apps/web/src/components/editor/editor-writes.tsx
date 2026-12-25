@@ -27,7 +27,10 @@ export type WriteStatus = {
   href?: string;
   /** Unsaved changes exist. */
   busy: boolean;
-  /** `failed` is only for titles, and `unavailable` only for editors. */
+  /**
+   * `failed` is only for titles, and `unavailable` only for editors.
+   * `unreadable` is for one of several entries in a view.
+   */
   status: "ready" | (typeof PROBLEMS)[number];
   /** What happened or how to recover. */
   issue?: string;
@@ -46,13 +49,17 @@ export type SaveProblem = {
   unsaved: boolean;
 };
 
-/** Most urgent first. */
+/**
+ * Most urgent first. Saving is not a problem, so it hides none of these. The
+ * header would switch back and forth with every save.
+ */
 const PROBLEMS = [
   "reload",
   "conflict",
   "failed",
   "offline",
   "unavailable",
+  "unreadable",
 ] as const;
 
 /** The one problem to show, if any. Nothing else can be fixed while offline. */
@@ -151,7 +158,11 @@ export class EditorWrites {
     }
     return this.snapshot;
   };
-  hasProblem = () => Boolean(saveProblem(this.getSnapshot(), true));
+  /** Something needs attention now. An unreadable entry can wait. */
+  hasProblem = () => {
+    const problem = saveProblem(this.getSnapshot(), true);
+    return problem !== undefined && problem.kind !== "unreadable";
+  };
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     const stop = onSaveState(this.documents.storage, listener);
@@ -339,7 +350,10 @@ async function hasUnsavedWrites(owners: Map<string, EditorWrites>) {
 export const useEditorWrites = () => useContext(Owner);
 
 /** A view can fail independently of the document that owns its edits. */
-export function useDocumentReadError(issue: string | undefined) {
+export function useDocumentReadError(
+  issue: string | undefined,
+  status: "unavailable" | "unreadable" = "unavailable",
+) {
   const writes = useEditorWrites();
   const id = useId();
   useEffect(() => {
@@ -350,10 +364,10 @@ export function useDocumentReadError(issue: string | undefined) {
       href: window.location.pathname,
       id: key,
       issue,
-      status: "unavailable",
+      status,
     });
     return () => writes.release(key);
-  }, [id, issue, writes]);
+  }, [id, issue, status, writes]);
 }
 
 const empty: WriteStatus[] = [];

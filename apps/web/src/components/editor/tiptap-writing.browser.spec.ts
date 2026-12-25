@@ -1,6 +1,11 @@
 import type { Editor } from "@tiptap/core";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  expectSaved,
+  journalEditor,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -90,7 +95,7 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
     .first()
     .click();
   await expect(child).toBeVisible();
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expectSaved(page);
   const ids = await editor
     .locator("[data-block-id]")
     .evaluateAll((items) =>
@@ -316,7 +321,7 @@ test("block menus move, copy, delete and undo the selected block while text form
   await expect(editor.locator("[data-block-id]")).toHaveCount(2);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor.locator(`[data-block-id="${copied}"]`)).toHaveCount(1);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expectSaved(page);
   await page.reload();
   await expect(
     editor.locator(`[data-block-id="${copied}"] strong`),

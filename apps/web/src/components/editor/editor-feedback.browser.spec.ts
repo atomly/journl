@@ -2,6 +2,7 @@ import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
+  expectSaved,
   focusNewPageEditor,
   insertTableOnNewPage,
   observePageErrors,
@@ -112,7 +113,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
       '[data-better-editor-children] [data-better-editor-body="paragraph"]',
     ),
   ).toHaveText("Nested writing");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expectSaved(page);
   const ids = await editor
     .locator("[data-block-id]")
     .evaluateAll((nodes) =>
@@ -168,7 +169,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await expect(editor.locator(".content-embed-content")).toContainText(
     "Nested writing",
   );
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expectSaved(page);
   await refreshed;
   await page.reload();
   await expect(editor.locator(".content-embed")).toHaveCount(1);

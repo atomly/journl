@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
@@ -216,12 +217,19 @@ type JournalEntryEditorProps = Pick<
  * something is written.
  */
 export function JournalEntryEditor(props: JournalEntryEditorProps) {
-  const { document, isUnreadable, lookUp } = useJournalEntry();
+  const { document, formattedDate, isUnreadable, lookUp } = useJournalEntry();
   const isOnline = useOnline();
   const isUnknown = !document && !isUnreadable;
   useEffect(() => {
     if (isUnknown) lookUp();
   }, [isUnknown, lookUp]);
+  // The header says so too, unless something is more urgent.
+  useDocumentReadError(
+    isUnreadable
+      ? `The writing of ${formattedDate} can’t be shown. It has not been changed.`
+      : undefined,
+    "unreadable",
+  );
 
   if (document) return <OpenJournalEntry {...props} snapshot={document} />;
   if (isUnreadable) return <UnreadableEntry>{props.children}</UnreadableEntry>;

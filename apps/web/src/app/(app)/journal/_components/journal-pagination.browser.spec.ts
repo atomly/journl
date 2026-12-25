@@ -28,6 +28,16 @@ async function scrollToOlder(scroller: Locator, target: Locator) {
   }).toPass({ intervals: [100], timeout: 30_000 });
 }
 
+/** Phones hide the header while reading on. Scrolling up brings it back. */
+async function pressInHeader(scroller: Locator, button: Locator) {
+  await expect(async () => {
+    await scroller.evaluate((element) => {
+      element.scrollTop -= 40;
+    });
+    await button.click({ timeout: 1000 });
+  }).toPass();
+}
+
 test("the journal scrolls past an unreadable stored document to healthy older writing", async ({
   page,
 }) => {
@@ -39,8 +49,15 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
   const unavailable = page.locator("[data-journal-content-unavailable]");
   await scrollToOlder(scroller, unavailable);
   await expect(unavailable).toContainText("This entry can’t be shown.");
-  // The header is about the whole journal, and the other days still save.
-  await expect(page.locator("[data-save-status]")).not.toContainText("opened");
+  // The header explains it when asked. Nothing opens over the other entries.
+  const icon = page.getByRole("button", { name: "Entry not opened" });
+  await expect(icon).toBeVisible();
+  const details = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await expect(details).toHaveCount(0);
+  await pressInHeader(scroller, icon);
+  await expect(details).toContainText("It has not been changed");
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
   await expect(unavailable.locator('[contenteditable="true"]')).toHaveCount(0);
   await expect(
     page.getByText("Failed to fetch journal entries", { exact: false }),
@@ -56,6 +73,66 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
   expect(writes).toEqual([]);
+});
+
+test("the header keeps pointing out a damaged day while someone writes beside it", async ({
+  page,
+}) => {
+  const commits = "**/api/trpc/*document.commit**";
+  await page.goto("/journal/2020-01-22");
+  const day = page.locator('[data-journal-day="2020-01-22"]');
+  const editor = day.locator('[contenteditable="true"]');
+  const icon = page.getByRole("button", { name: "Entry not opened" });
+  await expect(editor).toBeVisible();
+  await expect(icon).toBeVisible();
+
+  // Every state of the header, from the first letter to the last save.
+  const states = await page.evaluateHandle(() => {
+    const seen = new Set<string>();
+    const look = () =>
+      seen.add(document.querySelector("[data-save-status]")?.textContent ?? "");
+    look();
+    new MutationObserver(look).observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return seen;
+  });
+  let saves = 0;
+  page.on("response", (response) => {
+    if (response.url().includes("document.commit")) saves += 1;
+  });
+  await editor.focus();
+  await page.keyboard.type("Walked along the harbor and back. ", {
+    delay: 60,
+  });
+  await expect.poll(() => saves).toBeGreaterThan(1);
+
+  // The last letters, while their save is on the way.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(commits, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const saving = page.waitForRequest(commits);
+  await page.keyboard.type("Rain.");
+  await saving;
+  const scroller = page.locator("[data-app-container]");
+  await pressInHeader(scroller, icon);
+  const details = page.getByRole("dialog");
+  await expect(details).toContainText("Your other entries are being saved.");
+  release();
+  await expect(details).toContainText("Your other entries are saved.");
+  expect(await states.evaluate((seen) => [...seen])).toEqual([
+    "A journal entry could not be opened.",
+  ]);
+
+  await page.reload();
+  await expect(editor).toContainText("Walked along the harbor and back. Rain.");
 });
 
 test("a failed next-page request preserves loaded entries and Retry resumes pagination", async ({

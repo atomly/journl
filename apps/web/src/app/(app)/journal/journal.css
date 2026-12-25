@@ -339,6 +339,11 @@
   /* The date and the way back to today come first where space is short. */
   [data-slot="header-actions"]:has(> [data-journal-today])
   [data-slot="header-subscription-button"],
+  [data-slot="header-crumbs"]:has(
+      + [data-slot="header-actions"] > [data-journal-today]
+    )
+    .journl-crumb-workspace
+    > .truncate,
   [data-slot="header-crumbs"]:has(> [data-journal-date])
     .journl-crumb-separator,
   /* A date with a year leaves no room for the workspaces. The menu has them. */

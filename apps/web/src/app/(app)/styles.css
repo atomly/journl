@@ -125,7 +125,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 - Notifications (`z-index`: 6500)
 - Sidebar Drag Handle Tooltips/Popover (`z-index`: 6000)
 - Label of a dragged page or folder (`z-index`: 6000)
-- Select list inside a dialog (`z-index`: 5600)
+- Select list or popover inside a dialog (`z-index`: 5600)
 - Dialog Content (Billing Modal, Auth Modal, etc.) (`z-index`: 5500)
 - Dialog Overlays (Billing Modal, Auth Modal, etc.) (`z-index`: 5000)
 - Header Search Modal and Overlay (`z-index`: 5000)
@@ -193,9 +193,9 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   z-index: 4600 !important;
 }
 
-/* A list that was opened from a dialog belongs above it. */
+/* A list or panel that was opened from a dialog belongs above it. */
 body:has([data-slot="dialog-content"][data-open])
-[data-slot="select-positioner"] {
+:is([data-slot="select-positioner"], [data-slot="popover-positioner"]) {
   z-index: 5600 !important;
 }
 

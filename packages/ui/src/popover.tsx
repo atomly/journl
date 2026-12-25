@@ -17,6 +17,7 @@ function PopoverContent({
   align = "center",
   alignOffset = 0,
   anchor,
+  collisionAvoidance,
   collisionPadding,
   side = "bottom",
   sideOffset = 4,
@@ -28,6 +29,7 @@ function PopoverContent({
     | "align"
     | "alignOffset"
     | "anchor"
+    | "collisionAvoidance"
     | "collisionPadding"
     | "side"
     | "sideOffset"
@@ -40,6 +42,7 @@ function PopoverContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
+        collisionAvoidance={collisionAvoidance}
         collisionPadding={collisionPadding}
         side={side}
         sideOffset={sideOffset}

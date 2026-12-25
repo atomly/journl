@@ -7,13 +7,11 @@ import {
   CommandList,
   CommandShortcut,
 } from "@acme/ui/command";
-import { Dialog, DialogContent, DialogTitle } from "@acme/ui/dialog";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@acme/ui/input-group";
-import { Popover, PopoverContent, PopoverTitle } from "@acme/ui/popover";
 import { cn } from "@acme/ui/utils";
 import { ChevronDown, Folder, Search } from "lucide-react";
 import {
@@ -24,7 +22,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { ResponsivePanel } from "~/components/responsive-panel";
 import {
   firstMoveRow,
   listMoveRows,
@@ -221,10 +219,7 @@ function MoveList({
   );
 }
 
-/**
- * Choose where something goes. A small panel beside it, or a sheet at the
- * bottom of a phone.
- */
+/** Choose where something goes. */
 export function MovePicker({
   anchor,
   finalFocus,
@@ -235,49 +230,27 @@ export function MovePicker({
 }: MoveListProps & {
   /** What moves, on screen. */
   anchor: Element | null;
-  finalFocus?: ComponentProps<typeof PopoverContent>["finalFocus"];
+  finalFocus?: ComponentProps<typeof ResponsivePanel>["finalFocus"];
   onOpenChange: (open: boolean) => void;
   open: boolean;
   /** Where the panel has room. It moves itself when there is none. */
   side?: "bottom" | "right";
 }) {
-  const phone = useIsMobile();
-  const sheet = useRef<HTMLDivElement>(null);
-  const title = `Move ${list.label}`;
-  if (phone)
-    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          ref={sheet}
-          data-shell-menu
-          // On a phone the sidebar is a dialog too.
-          dimNested
-          className="flex translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
-          finalFocus={finalFocus}
-          // The keyboard would cover half of the list. It opens on a tap.
-          initialFocus={sheet}
-          showCloseButton={false}
-        >
-          <DialogTitle className="sr-only">{title}</DialogTitle>
-          <MoveList {...list} />
-        </DialogContent>
-      </Dialog>
-    );
+  const beside = side === "right";
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverContent
-        align={side === "right" ? "start" : "end"}
-        alignOffset={side === "right" ? -6 : 0}
-        anchor={anchor}
-        className="flex max-h-[min(--spacing(108),var(--available-height))] w-75 flex-col gap-0 overflow-hidden p-0"
-        collisionPadding={12}
-        finalFocus={finalFocus}
-        side={side}
-        sideOffset={side === "right" ? 14 : 4}
-      >
-        <PopoverTitle className="sr-only">{title}</PopoverTitle>
-        <MoveList {...list} />
-      </PopoverContent>
-    </Popover>
+    <ResponsivePanel
+      align={beside ? "start" : "end"}
+      alignOffset={beside ? -6 : 0}
+      anchor={anchor}
+      className="w-75"
+      finalFocus={finalFocus}
+      onOpenChange={onOpenChange}
+      open={open}
+      side={side}
+      sideOffset={beside ? 14 : 4}
+      title={`Move ${list.label}`}
+    >
+      <MoveList {...list} />
+    </ResponsivePanel>
   );
 }

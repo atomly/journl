@@ -37,7 +37,6 @@ own.
 - Put groundwork at the bottom of the stack and features on top.
 - If code is cleaned up later in the stack, fold the cleanup into the layer
   that adds the code instead.
-- When a layer is big, give a reading order in its description.
 
 ## Validation
 
@@ -47,7 +46,7 @@ own.
 - Add tests for new or changed behavior. A test should check what the user or
   caller sees, not repeat how the code works.
 - For a bug fix, first write a test that fails, then fix the bug.
-- Check UI changes in a running app, and include screenshots or a recording.
+- Check UI changes in a running app.
 - Don't weaken tests, assertions, timeouts or CI to get a change through.
   Fix the cause instead.
 - Never make up results. Say which checks you ran, which failed, and which you
@@ -56,16 +55,45 @@ own.
 
 ## Pull requests
 
-- Fill in the [pull request template](.github/pull_request_template.md). Leave
-  out sections that don't apply instead of writing filler.
+- Fill in the [pull request template](.github/pull_request_template.md). Delete
+  sections that don't apply instead of writing filler.
 - Describe the net change against the target branch, not the history of how
-  you got there.
-- Explain why, the decisions you made and the evidence that it works. Don't
-  list files or restate the diff.
+  you got there. Don't list files or restate the diff.
 - Use plain sentences for titles, such as "Show messages that were silently
   lost".
 - Open a draft until the change is ready for review.
 - Keep the description up to date when the change moves on.
+
+### Show how it looks
+
+A reviewer should see a UI change without running it. Show before and after for
+a change, and light and dark for something new. Add a phone when it looks
+different there. Use real screenshots of the app or a story, or a recording for
+motion.
+
+Drag images into the description on GitHub. From a terminal, write the
+description to a file that shows them as `![What it shows](before.png)`, and let
+the GitHub CLI upload them and fill in the links:
+
+```sh
+mise exec -- gh pr edit <number> --body-file body.md --attach before.png --attach after.png
+```
+
+Don't show private data. Only images of a [released design](#design-references)
+belong in the repository.
+
+### Name the stories
+
+List the stories that show the change, so a reviewer can find them. Link the
+ones that are in the [published Storybook](https://atomly.github.io/journl/). It
+shows `main`, so a new story isn't there yet, and a changed one still looks the
+way it did before. The images show the new look.
+
+### Walk through the code
+
+Say where to start reading and why. A few short snippets of what matters are
+better than a tour of every file. When other code calls what you changed, show
+the calling code before and after.
 
 ## Review
 

@@ -5,16 +5,13 @@ name: Storybook preview
 # Pull requests from forks get none, because publishing needs write access.
 on:
   pull_request:
+    types: [opened, reopened, synchronize, closed]
     paths:
       - "apps/web/**"
       - "packages/**"
       - "pnpm-lock.yaml"
       - "tooling/github/storybook/**"
       - ".github/workflows/storybook-preview.yml"
-  # Unlike pull_request, this also runs when a closed pull request has
-  # conflicts. It runs from main and must never check out the pull request.
-  pull_request_target:
-    types: [closed]
 
 # Closing waits for a running build, so that the build can't bring back what
 # closing removes.
@@ -25,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

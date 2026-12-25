@@ -258,6 +258,8 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const places = page.getByRole("listbox", { name: "Places" });
   const toast = page.locator('[data-slot="toast"]');
   const moveToWork = async () => {
+    // A day shows its controls once someone turns to it.
+    await editor.focus();
     await move.click();
     await expect(
       places.getByRole("option", { name: "Personal Here now" }),

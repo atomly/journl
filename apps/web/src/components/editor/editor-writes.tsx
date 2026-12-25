@@ -265,7 +265,10 @@ export function EditorWritesProvider({
         open={leavingFor !== undefined}
         onStay={() => setLeavingFor(undefined)}
         onSignOut={() => {
-          // The user gave these up, so the browser must not ask again.
+          // The user gave these up, so the browser must not ask again. The
+          // sign-out page deletes what is on the device.
+          for (const { documents } of owners.values())
+            void documents.storage.clear().catch(() => {});
           owners.clear();
           // A full load, so that no open document keeps sending its edits.
           if (leavingFor) window.location.assign(leavingFor);

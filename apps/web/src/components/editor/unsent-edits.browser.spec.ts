@@ -151,11 +151,9 @@ test("two tabs restoring the same edits save one copy", async ({
   );
 });
 
-test("signing out removes kept edits", async ({ page }, info) => {
-  const path = await createPage(page, "Removed on sign-out");
-  await typeUnsent(page, path, " Not for the next person.");
-
-  if (info.project.name === "mobile-webkit")
+/** Sign out from the account menu, and give up what is not saved. */
+async function signOutAnyway(page: Page, project: string) {
+  if (project === "mobile-webkit")
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
   await page
     .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
@@ -167,7 +165,30 @@ test("signing out removes kept edits", async ({ page }, info) => {
     .getByRole("button", { name: "Sign out anyway" })
     .click();
   await expect(page).toHaveURL("/");
+}
+
+test("signing out removes kept edits", async ({ page }, info) => {
+  const path = await createPage(page, "Removed on sign-out");
+  await typeUnsent(page, path, " Not for the next person.");
+  await signOutAnyway(page, info.project.name);
   await expect.poll(() => keptRecords(page)).toBe(0);
+});
+
+test("signing out asks only once if the device keeps no edits", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "indexedDB", { value: undefined }),
+  );
+  await page.goto(await createPage(page, "Never on the device"));
+  await expect(body(page)).toBeEditable();
+  await page.route(COMMITS, (route) => route.abort());
+  await body(page).focus();
+  await page.keyboard.insertText("Given up.");
+  await expect(status(page)).toContainText("Offline");
+  const asked = recordLeavePrompts(page);
+  await signOutAnyway(page, info.project.name);
+  expect(asked).toEqual([]);
 });
 
 test("an expired session keeps the edits for when the same account signs in", async ({

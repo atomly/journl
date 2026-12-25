@@ -120,7 +120,8 @@ test("typing through an editing pause leaves its dialog open, and the header ope
 
   const dialog = page.getByRole("alertdialog");
   await body(page).locator("p").last().click();
-  await page.keyboard.type(" and words that keep coming after the pause", {
+  await page.keyboard.insertText(" and");
+  await page.keyboard.type(" words that keep coming after the pause", {
     delay: 60,
   });
   await expect(dialog).toBeVisible();
@@ -137,8 +138,8 @@ test("typing through an editing pause leaves its dialog open, and the header ope
 
   await dialog.getByRole("button", { name: "Review my edits first" }).click();
   await expect(dialog).toBeHidden();
-  // The pause stopped the typing after the first letters.
-  await expect(body(page)).toContainText("Line 60 of a page a");
+  // The pause stopped the typing at some point.
+  await expect(body(page)).toContainText("Line 60 of a page and");
   await icon(page, "Editing paused").click();
   await page.unroute(COMMITS);
   await dialog
@@ -146,5 +147,5 @@ test("typing through an editing pause leaves its dialog open, and the header ope
     .click();
   await expect(dialog).toBeHidden();
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
-  await expect(body(page)).not.toContainText("Line 60 of a page a");
+  await expect(body(page)).not.toContainText("Line 60 of a page and");
 });

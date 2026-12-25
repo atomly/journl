@@ -5,7 +5,12 @@ import type {
   ReferencePreviewData,
   ReferenceTarget,
 } from "@acme/references";
-import { QueryObserver, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  QueryObserver,
+  queryOptions,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceRouter } from "~/workspaces/navigation";
@@ -17,11 +22,35 @@ export function useReferenceClient(): ReferenceClient {
   const queryClient = useQueryClient();
   const router = useWorkspaceRouter();
   return useMemo<ReferenceClient>(() => {
-    const previewKey = (target: ReferenceTarget) =>
-      trpc.references.getPreviews.queryKey({ targets: [target] });
+    const loadWhole = (target: ReferenceTarget) =>
+      queryClient.fetchQuery({
+        ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
+        staleTime: 0,
+      });
+    /**
+     * What a reference shows, which can be just the name. Others, such as
+     * Explore, read `getPreviews` and expect a whole preview there. The key
+     * starts with the one of `getPreviews`, so both are invalidated together.
+     */
+    const shownPreview = (target: ReferenceTarget) =>
+      queryOptions({
+        queryFn: () => loadWhole(target),
+        queryKey: [
+          ...trpc.references.getPreviews.queryKey({ targets: [target] }),
+          "shown",
+        ],
+        staleTime: 30_000,
+      });
     const readPreview = (target: ReferenceTarget, known?: KnownPreview) => {
-      const cached = queryClient.getQueryData(previewKey(target))?.items[0]
-        ?.preview;
+      const whole = trpc.references.getPreviews.queryKey({ targets: [target] });
+      const shown = shownPreview(target).queryKey;
+      const readAt = (queryKey: QueryKey) =>
+        queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? -1;
+      const cached = (
+        readAt(shown) >= readAt(whole)
+          ? queryClient.getQueryData(shown)
+          : queryClient.getQueryData(whole)
+      )?.items[0]?.preview;
       return known && isNewer(known.preview, cached) ? known.preview : cached;
     };
     const keepPreview = (
@@ -29,7 +58,7 @@ export function useReferenceClient(): ReferenceClient {
       { preview, readAt }: KnownPreview,
     ) =>
       queryClient.setQueryData(
-        previewKey(target),
+        shownPreview(target).queryKey,
         { items: [{ preview, target }] },
         { updatedAt: readAt },
       );
@@ -50,16 +79,10 @@ export function useReferenceClient(): ReferenceClient {
         };
       },
       async loadPreview(target) {
-        const { items } = await queryClient.fetchQuery({
-          ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
-          // What is known can be just the name.
-          staleTime: 0,
-        });
-        return (
-          items[0]?.preview ?? {
-            status: "unavailable",
-          }
-        );
+        const whole = await loadWhole(target);
+        // Other references to the same note show it too.
+        queryClient.setQueryData(shownPreview(target).queryKey, whole);
+        return whole.items[0]?.preview ?? { status: "unavailable" };
       },
       openTarget(target: ReferenceTarget, href?: string) {
         if (target.kind === "external") {
@@ -138,10 +161,7 @@ export function useReferenceClient(): ReferenceClient {
       subscribePreview(target, listener, known) {
         if (known && readPreview(target, known) === known.preview)
           keepPreview(target, known);
-        const observer = new QueryObserver(queryClient, {
-          ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
-          staleTime: 30_000,
-        });
+        const observer = new QueryObserver(queryClient, shownPreview(target));
         const unsubscribe = observer.subscribe((result) => {
           if (result.data)
             listener(

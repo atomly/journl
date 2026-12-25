@@ -76,6 +76,25 @@ test("a name that came with the note is not asked for again, and later changes a
   await vi.waitFor(() => expect(heard).toHaveBeenLastCalledWith(preview));
 });
 
+test("a name that came with the note does not stand in for the whole preview", async () => {
+  const { queryClient, subscribePreview } = await setUp();
+  onTestFinished(
+    subscribePreview(target, vi.fn(), named("Garden", "2026-04-10")),
+  );
+  const { preview } = named("Garden", "2026-04-10");
+  const whole = {
+    items: [{ preview: { ...preview, excerpt: "Peas" }, target }],
+  };
+  load.mockResolvedValue(whole);
+  // Explore shows the excerpt, and asks for the preview in this way.
+  const shown = await queryClient.fetchQuery({
+    queryFn: load,
+    queryKey: ["previews", { targets: [target] }],
+    staleTime: 30_000,
+  });
+  expect(shown).toEqual(whole);
+});
+
 test("the newest name shows, whether it is cached or came with the note", async () => {
   const { readPreview, subscribePreview } = await setUp();
   const older = named("Garden", "2026-04-10");

@@ -52,7 +52,7 @@ const LanguageMenu = memo(function LanguageMenu({
         )}
         disabled={!editable}
         onValueChange={(value) => {
-          if (!value || editor.isDestroyed || !editor.isEditable) return;
+          if (!value || editor.isDestroyed) return;
           const pos = getPos();
           const current =
             pos === undefined ? null : editor.state.doc.nodeAt(pos);

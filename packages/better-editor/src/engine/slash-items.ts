@@ -105,14 +105,7 @@ export function executeSlashItem(
   if (editor.isDestroyed || !editor.isEditable) return false;
   const query = slashKey.getState(editor.state);
   const item = query?.items.find((candidate) => candidate.id === id);
-  if (
-    !query ||
-    !item ||
-    item.disabled ||
-    !editor.isEditable ||
-    editor.view.composing
-  )
-    return false;
+  if (!query || !item || item.disabled || editor.view.composing) return false;
   try {
     const transaction = item.run({
       createId,

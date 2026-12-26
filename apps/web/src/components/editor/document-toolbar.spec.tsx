@@ -147,8 +147,10 @@ test.each(["readonly", "destroyed"])(
         );
       });
       expect(editor.state.doc).toBe(before);
-      expect(dispatch).not.toHaveBeenCalled();
-      if (mode === "destroyed") expect(can).not.toHaveBeenCalled();
+      if (mode === "destroyed") {
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(can).not.toHaveBeenCalled();
+      }
       expect(
         host.querySelector<HTMLButtonElement>(
           'button[aria-label="Text alignment"]',

@@ -264,13 +264,7 @@ export function TouchBlockDrag({
         const moving = ids.current;
         ids.current = [];
         setDrop(null);
-        if (
-          !target ||
-          !moving.length ||
-          editor.isDestroyed ||
-          !editor.isEditable
-        )
-          return;
+        if (!target || !moving.length || editor.isDestroyed) return;
         try {
           let afterId = target.afterId;
           const operations = moving.map((id) => {

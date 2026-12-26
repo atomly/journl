@@ -165,7 +165,7 @@ export function BlockTypeMenu({ editor }: { editor: Editor }) {
           choices={choices}
           current={current}
           onChoose={({ props, type }) => {
-            if (editor.isDestroyed || !editor.isEditable) return;
+            if (editor.isDestroyed) return;
             const tr = changeBlockType(editor.state, type, props);
             if (tr) editor.view.dispatch(tr);
             editor.view.focus();

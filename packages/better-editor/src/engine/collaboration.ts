@@ -1,3 +1,4 @@
+import type { Command } from "@tiptap/core";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
 import type { ContentMatch, Node, Schema } from "@tiptap/pm/model";
 import {
@@ -154,6 +155,15 @@ const keepCursorInRebuiltBlock = new Plugin({
 
 /** The Tiptap binding to Yjs, adjusted so that one drag is one undo step. */
 const editorCollaboration = Collaboration.extend({
+  addCommands() {
+    const { redo, undo } = this.parent?.() ?? {};
+    // Yjs changes the shared document before the editor hears of it, so an undo
+    // can't be refused later. `can()` still answers, for buttons that wait.
+    const whileEditable = (command: typeof undo) => (): Command => (props) =>
+      (!props.dispatch || props.editor.isEditable) &&
+      Boolean(command?.()(props));
+    return { redo: whileEditable(redo), undo: whileEditable(undo) };
+  },
   addProseMirrorPlugins() {
     return [...(this.parent?.() ?? []), keepCursorInRebuiltBlock];
   },

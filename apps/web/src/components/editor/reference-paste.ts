@@ -121,7 +121,7 @@ export function referencePaste(
           },
           props: {
             handleDrop: (view, event, slice, moved) => {
-              if (moved || !view.editable) return false;
+              if (moved) return false;
               // Only the final drop event knows the current copy modifier.
               if (view.dragging)
                 return dropCopy(
@@ -161,7 +161,6 @@ export function referencePaste(
               );
             },
             handlePaste: (view, event) => {
-              if (!view.editable) return false;
               const url = getPlainUrlForAutomaticReference({
                 html: event.clipboardData?.getData("text/html") ?? "",
                 selectionEmpty: view.state.selection.empty,

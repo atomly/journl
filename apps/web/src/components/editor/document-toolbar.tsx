@@ -183,14 +183,14 @@ export function EditorToolbarItems({
   }, editor);
   const [colorsOpen, setColorsOpen] = useState(false);
   const dispatch = (create: (state: EditorState) => Transaction | null) => {
-    if (editor.isDestroyed || !editor.isEditable) return;
+    if (editor.isDestroyed) return;
     const tr = create(editor.state);
     if (tr) editor.view.dispatch(tr.scrollIntoView());
     editor.view.focus();
   };
   const formattable = editable && (capabilities?.formattable ?? false);
   const history = (command: "undo" | "redo") => {
-    if (editor.isDestroyed || !editor.isEditable) return;
+    if (editor.isDestroyed) return;
     editor.commands[command]();
     editor.view.focus();
   };
@@ -420,12 +420,7 @@ export function EditorToolbarItems({
             size="sm"
             disabled={!safeEditorUrl(url)}
             onClick={() => {
-              if (
-                editor.isDestroyed ||
-                !editor.isEditable ||
-                !restoreSelection()
-              )
-                return;
+              if (editor.isDestroyed || !restoreSelection()) return;
               const existing = captureLink(editor.state);
               if (existing)
                 editor.view.dispatch(

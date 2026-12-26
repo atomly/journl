@@ -13,6 +13,7 @@
     "./engine/commands": "./src/engine/commands.ts",
     "./engine/compile": "./src/engine/compile.ts",
     "./engine/drop-cursor": "./src/engine/drop-cursor.ts",
+    "./engine/editable": "./src/engine/editable.ts",
     "./engine/editor": "./src/engine/editor.ts",
     "./engine/headings": "./src/engine/headings.ts",
     "./engine/identity": "./src/engine/identity.ts",

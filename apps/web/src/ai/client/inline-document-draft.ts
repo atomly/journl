@@ -1,7 +1,9 @@
-import { isCollaborationTransaction } from "@acme/better-editor/engine/collaboration";
+import {
+  editableExtension,
+  lockEditing,
+} from "@acme/better-editor/engine/editable";
 import { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
 
 /** Called only for AI transactions, never for ordinary editor input. */
 export function fadeAIChanges(editor: Editor, previous: Node) {
@@ -44,27 +46,6 @@ export function fadeAIChanges(editor: Editor, previous: Node) {
   }
 }
 
-const writingLock = new PluginKey<boolean>("journl-ai-writing-lock");
-
-/** Keep the plugin installed so toggling a preview preserves the Yjs binding and undo manager. */
-export function installWritingLock(editor: Editor) {
-  if (writingLock.get(editor.state)) return;
-  editor.registerPlugin(
-    new Plugin<boolean>({
-      filterTransaction: (tr, state) =>
-        !writingLock.getState(state) ||
-        !tr.docChanged ||
-        isCollaborationTransaction(tr),
-      key: writingLock,
-      props: { editable: (state) => !writingLock.getState(state) },
-      state: {
-        apply: (tr, previous) => tr.getMeta(writingLock) ?? previous,
-        init: () => false,
-      },
-    }),
-  );
-}
-
 /** An inline, read-only view of generated blocks. The accepted editor retains
  * its exact document, selection and history until the final atomic edit. */
 export class InlineDocumentDraft {
@@ -77,6 +58,7 @@ export class InlineDocumentDraft {
   private following = true;
   private frame: number | undefined;
   private changedPosition: number | undefined;
+  private unlock?: () => void;
 
   constructor(
     private readonly editor: Editor,
@@ -109,16 +91,17 @@ export class InlineDocumentDraft {
         },
       },
       element: mount,
-      // Preview transactions belong to this temporary editor only.
+      // Preview transactions belong to this temporary editor only. They show a
+      // draft while nobody can edit, so nothing may refuse them.
       extensions: editor.options.extensions.filter(
-        (extension) => extension.name !== "collaboration",
+        (extension) =>
+          extension.name !== "collaboration" && extension !== editableExtension,
       ),
     });
     try {
       this.source.before(this.host);
       // A retained menu or asynchronous command must not mutate hidden writing.
-      installWritingLock(editor);
-      editor.view.dispatch(editor.state.tr.setMeta(writingLock, true));
+      this.unlock = lockEditing(editor, "draft");
       this.source.hidden = true;
       this.source.setAttribute("aria-hidden", "true");
       this.source
@@ -132,8 +115,6 @@ export class InlineDocumentDraft {
       });
       this.viewport.addEventListener("keydown", this.onKeyDown);
       this.viewport.addEventListener("pointerdown", this.onPointerDown);
-      // Notify native editability subscribers without changing accepted content.
-      editor.setEditable(editor.options.editable);
     } catch (error) {
       this.destroy();
       throw error;
@@ -240,7 +221,7 @@ export class InlineDocumentDraft {
     this.preview.destroy();
     this.host.remove();
     if (this.editor.isDestroyed) return;
-    this.editor.view.dispatch(this.editor.state.tr.setMeta(writingLock, false));
+    this.unlock?.();
     this.source.hidden = this.originalHidden;
     if (this.originalAriaHidden === null)
       this.source.removeAttribute("aria-hidden");
@@ -248,6 +229,5 @@ export class InlineDocumentDraft {
     this.source
       .closest(".journl-document-editor")
       ?.removeAttribute("data-ai-writing");
-    this.editor.setEditable(this.editor.options.editable);
   }
 }

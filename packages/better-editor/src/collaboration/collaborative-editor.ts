@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { lockEditing } from "../engine/editable";
 import { type EditorViewOptions, mountEditor } from "../engine/mount-editor";
 import type { DocumentDefinition } from "../spec/types";
 import type { CollaborativeDocument } from "./collaborative-document";
@@ -18,7 +19,6 @@ export type CollaborativeEditorOptions<D extends DocumentDefinition> =
  */
 export function createCollaborativeEditor<const D extends DocumentDefinition>({
   document,
-  editable = true,
   ...options
 }: CollaborativeEditorOptions<D>): Editor {
   const live = liveOf(document);
@@ -26,10 +26,11 @@ export function createCollaborativeEditor<const D extends DocumentDefinition>({
     ...options,
     collaboration: live.doc.extension,
     definition: document.definition,
-    editable: editable && !live.ended,
   });
   // Nothing sends what is typed after a discard.
-  const stopListening = live.onDiscard(() => editor.setEditable(false));
+  const stop = () => void lockEditing(editor, "unsaved");
+  if (live.ended) stop();
+  const stopListening = live.onDiscard(stop);
   const stopFollowing = live.sync();
   editor.on("destroy", () => {
     stopListening();

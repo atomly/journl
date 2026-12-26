@@ -79,21 +79,19 @@ export function BlockActions({
         ({ name }) => state && canSetBlockProperties(state, { [name]: "red" }),
       ),
       count: state ? selectedBlocks(state).length : 0,
-      indent: Boolean(instance.isEditable && state && canIndentBlock(state)),
-      outdent: Boolean(
-        instance.isEditable && state && canIndentBlock(state, true),
-      ),
-      redo: instance.isEditable && instance.can().redo(),
+      indent: Boolean(state && canIndentBlock(state)),
+      outdent: Boolean(state && canIndentBlock(state, true)),
+      redo: instance.can().redo(),
       table:
         state && selectedBlock(state)?.node.firstChild?.type.name === "table",
       types: state && blockTypes(state),
-      undo: instance.isEditable && instance.can().undo(),
+      undo: instance.can().undo(),
     };
   }, editor);
   const targetState = () => targetBlockState(editor.state, blockId);
   const execute = (command: (state: Editor["state"]) => Transaction | null) => {
     const target = targetState();
-    if (editor.isDestroyed || !editor.isEditable || !target) return;
+    if (editor.isDestroyed || !target) return;
     const tr = command(target);
     if (tr) editor.view.dispatch(tr.scrollIntoView());
     editor.view.focus();
@@ -222,7 +220,7 @@ export function BlockActions({
         shortcut="Mod-z"
         disabled={!editable || !capabilities.undo}
         onClick={() => {
-          if (editor.isDestroyed || !editor.isEditable) return;
+          if (editor.isDestroyed) return;
           editor.commands.undo();
           editor.view.focus();
         }}
@@ -235,7 +233,7 @@ export function BlockActions({
         shortcut="Mod-Shift-z"
         disabled={!editable || !capabilities.redo}
         onClick={() => {
-          if (editor.isDestroyed || !editor.isEditable) return;
+          if (editor.isDestroyed) return;
           editor.commands.redo();
           editor.view.focus();
         }}

@@ -45,7 +45,7 @@ export function tableMenuActions(
   const table = target?.node.firstChild;
   if (!target || table?.type.name !== "table") return [];
   const currentTarget = () => {
-    if (editor.isDestroyed || !editor.isEditable) return null;
+    if (editor.isDestroyed) return null;
     const current = selectedBlock(editor.state);
     return current?.id === target.id &&
       current.node.firstChild?.type.name === "table"

@@ -2,7 +2,6 @@ import type { NodeViewRendererProps } from "@tiptap/core";
 import type { NodeView } from "@tiptap/pm/view";
 import { editorColor } from "../engine/colors";
 import { isCollapsed, isToggle, toggleCollapsed } from "../engine/toggle";
-import { editorEditability } from "./editor-editability";
 
 /** Controls are view state, outside contentDOM and clipboard/storage serialization. */
 export function blockView({
@@ -27,11 +26,10 @@ export function blockView({
   contentDOM.dataset.betterEditorContent = "";
   controls.append(check, toggle);
   dom.append(controls, contentDOM);
-  const editable = editorEditability(editor);
   const syncEditable = () => {
-    check.disabled = !editable.snapshot();
+    check.disabled = !editor.isEditable;
   };
-  const unsubscribeEditable = editable.subscribe(syncEditable);
+  editor.on("editableChange", syncEditable);
   const sync = () => {
     dom.dataset.blockId = node.attrs.id;
     const body = node.firstChild;
@@ -64,11 +62,7 @@ export function blockView({
   check.addEventListener("change", () => {
     const pos = getPos();
     const body = node.firstChild;
-    if (
-      !editor.isEditable ||
-      pos === undefined ||
-      body?.type.name !== "checkListItem"
-    ) {
+    if (pos === undefined || body?.type.name !== "checkListItem") {
       sync();
       return;
     }
@@ -93,7 +87,8 @@ export function blockView({
     contentDOM,
     destroy: () => {
       editor.off("transaction", syncCollapsed);
-      unsubscribeEditable();
+      editor.off("editableChange", syncEditable);
+      check.disabled = true;
     },
     dom,
     ignoreMutation: (mutation) =>

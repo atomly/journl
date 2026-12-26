@@ -21,8 +21,7 @@ export function useEditorCommand(command: EditorCommand, explicit?: Editor) {
         ? { active: undefined, disabled: true }
         : {
             active: command.isActive?.(instance),
-            disabled:
-              !instance.isEditable || !(command.canRun?.(instance) ?? true),
+            disabled: !(command.canRun?.(instance) ?? true),
           },
     editor,
   );

@@ -15,11 +15,7 @@ import {
   captureDocumentEditTarget,
   type DocumentEditTarget,
 } from "./document-edit-target";
-import {
-  fadeAIChanges,
-  InlineDocumentDraft,
-  installWritingLock,
-} from "./inline-document-draft";
+import { fadeAIChanges, InlineDocumentDraft } from "./inline-document-draft";
 
 type Instruction = Pick<
   DocumentWriterRequest,
@@ -107,7 +103,6 @@ export class DocumentEditSession {
     private stream: EditTransport = transport,
     private writer?: DocumentWriter,
   ) {
-    installWritingLock(editor);
     editor.on("transaction", this.onTransaction);
     editor.on("destroy", this.destroy);
   }

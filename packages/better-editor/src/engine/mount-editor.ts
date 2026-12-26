@@ -13,6 +13,7 @@ import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";
 import { compileExtensions, firstBlock } from "./compile";
+import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
@@ -199,6 +200,7 @@ export function mountEditor({
     enableContentCheck: true,
     extensions: [
       ...schemaExtensions,
+      editableExtension,
       clipboardPasteExtension(() => createEditorId()),
       editingExtension(() => createEditorId(), { history: !collaboration }),
       writingExtension(() => createEditorId()),

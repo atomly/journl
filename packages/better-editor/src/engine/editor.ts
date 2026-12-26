@@ -7,6 +7,7 @@ import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { diffDocumentSnapshots } from "./changes";
+import { lockEditing } from "./editable";
 import { type EditorViewOptions, mountEditor } from "./mount-editor";
 
 /** @param operations - The changes since the last call. */
@@ -59,8 +60,6 @@ export function createEditor({
     throw AdapterReadError.from(initialBlocks, cause);
   }
   const readDocument = createDocumentReader(definition);
-  // Commands can still dispatch on a read-only view.
-  let stopped = false;
 
   function onUpdate({
     appendedTransactions,
@@ -70,9 +69,8 @@ export function createEditor({
     // Tiptap also emits update for option-only changes such as setEditable.
     // Those notifications must not normalize content into an edit.
     if (
-      stopped ||
-      (!transaction.docChanged &&
-        !appendedTransactions.some((item) => item.docChanged))
+      !transaction.docChanged &&
+      !appendedTransactions.some((item) => item.docChanged)
     )
       return;
     let next: readonly DocumentBlock[];
@@ -81,8 +79,7 @@ export function createEditor({
       next = readDocument(editor.state.doc);
       operations = diffDocumentSnapshots(previous, next, definition);
     } catch (error) {
-      stopped = true;
-      editor.setEditable(false, false);
+      lockEditing(editor, "unsaved");
       onError?.(error);
       return;
     }

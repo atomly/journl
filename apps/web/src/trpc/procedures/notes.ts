@@ -9,7 +9,7 @@ import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
+import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { protectedProcedure, type TRPCContext } from "../trpc";
 
 type Note =
@@ -128,24 +128,15 @@ export const notesRouter = {
         limit: z.number().min(1).max(20).default(5),
         offset: z.number().min(0).default(0),
         query: z.string().max(10000),
+        readFrom: zReadFrom,
         threshold: z.number().min(0).max(1).default(0.3),
-        workspaceId: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('A workspace, or "all". The current one if absent.'),
       }),
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const workspaceIds =
-        input.workspaceId === "all"
-          ? (await listWorkspaces(ctx.db, userId)).map(({ id }) => id)
-          : [
-              input.workspaceId
-                ? await requireWorkspace(ctx.db, userId, input.workspaceId)
-                : ctx.workspaceId,
-            ];
+      const workspaceIds = (await readableWorkspaces(ctx, input.readFrom)).map(
+        ({ id }) => id,
+      );
       const end = input.offset + input.limit;
       const textNotes = await textSimilarNotes(
         ctx.db,

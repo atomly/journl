@@ -150,13 +150,16 @@ test("search returns text matches without calling embeddings when AI quota is ex
 
   const everywhere = await caller.getSimilarNotes({
     query: "work",
-    workspaceId: "all",
+    readFrom: "all",
   });
   expect(everywhere.notes.map((note) => note.workspaceId).sort()).toEqual(
     [workspaceId, otherWorkspaceId].sort(),
   );
   await expect(
-    caller.getSimilarNotes({ query: "work", workspaceId: crypto.randomUUID() }),
+    caller.getSimilarNotes({
+      query: "work",
+      readFrom: [workspaceId, crypto.randomUUID()],
+    }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
     caller.getSimilarNotes({ query: "work" }),

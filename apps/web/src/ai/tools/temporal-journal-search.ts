@@ -13,11 +13,12 @@ Use for:
 
 Compose with semantic search when topical filtering is also needed.`,
   execute: async ({ from, to }, context) => {
-    const api = await workspaceReader(context?.requestContext);
-    if (!api) return [];
-    const results = await api.journal.getBetween({
-      from: from,
-      to: to,
+    const reader = await workspaceReader(context?.requestContext);
+    if (!reader) return [];
+    const results = await reader.api.journal.getBetween({
+      from,
+      readFrom: reader.readFrom,
+      to,
     });
 
     return await Promise.all(

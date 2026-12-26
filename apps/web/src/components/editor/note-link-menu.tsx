@@ -170,8 +170,8 @@ function useNoteSearch({
   const all = useQuery({
     ...trpc.references.searchTargets.queryOptions({
       query,
+      readFrom: "all",
       today,
-      workspaceId: "all",
     }),
     ...options,
     enabled: everywhere,

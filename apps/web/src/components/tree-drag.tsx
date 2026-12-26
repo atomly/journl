@@ -153,14 +153,25 @@ export function TreeDragProvider({
       ghost.current.style.transform = `translate(${at.x}px, ${at.y}px)`;
   });
 
+  // Always, and not only during a drag. The move that starts one can also be
+  // its last, and dnd-kit only says where the pointer was pressed.
   useEffect(() => {
-    if (!dragged) return;
+    const unmounted = new AbortController();
+    const options = {
+      capture: true,
+      passive: true,
+      signal: unmounted.signal,
+    };
     const follow = (event: Event) => {
       pointer.current = pointOf(event) ?? pointer.current;
     };
-    const options = { capture: true, passive: true };
-    window.addEventListener("mousemove", follow, options);
-    window.addEventListener("touchmove", follow, options);
+    for (const type of ["mousedown", "mousemove", "touchstart", "touchmove"])
+      window.addEventListener(type, follow, options);
+    return () => unmounted.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!dragged) return;
     document.documentElement.dataset.treeDragging = "";
     let frame = 0;
     const update = () => {
@@ -170,8 +181,6 @@ export function TreeDragProvider({
     update();
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("mousemove", follow, options);
-      window.removeEventListener("touchmove", follow, options);
       delete document.documentElement.dataset.treeDragging;
     };
   }, [dragged]);
@@ -187,10 +196,9 @@ export function TreeDragProvider({
     return () => clearTimeout(timer);
   }, [closedFolder]);
 
-  const start = ({ active, activatorEvent }: DragStartEvent) => {
+  const start = ({ active }: DragStartEvent) => {
     const item = active.data.current;
     if (!isTreeDragData(item)) return;
-    pointer.current = pointOf(activatorEvent);
     navigator.vibrate?.(50);
     ignoreClickAfterDrag();
     setDragged(item);

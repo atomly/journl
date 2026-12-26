@@ -25,6 +25,45 @@ const bodies = new Set([
 ]);
 const externalBlockSelector = [...containers, ...bodies].join(",");
 
+/** Leave only items, and the blocks that nested lists became, in a list. Loose
+ * text gets an item and a wrapper around items goes away, so nothing is lost. */
+function tidyList(list: Element) {
+  let loose: Element | undefined;
+  const tidy = (node: ChildNode) => {
+    const element = node instanceof HTMLElement ? node : undefined;
+    if (
+      element?.tagName === "LI" ||
+      element?.hasAttribute("data-better-editor-block")
+    )
+      loose = undefined;
+    else if (element?.querySelector("li,[data-better-editor-block]")) {
+      const inside = [...element.childNodes];
+      element.replaceWith(...inside);
+      inside.forEach(tidy);
+    } else if (
+      element?.tagName === "IMG" ||
+      (!(node instanceof Comment) && node.textContent?.trim())
+    ) {
+      if (!loose) {
+        loose = document.createElement("li");
+        node.before(loose);
+      }
+      loose.append(node);
+    } else node.remove();
+  };
+  [...list.childNodes].forEach(tidy);
+}
+
+/** The element that holds the children of a block, made when it has none. */
+function childrenOf(wrapper: Element): Element {
+  const last = wrapper.lastElementChild;
+  if (last?.hasAttribute("data-better-editor-children")) return last;
+  const children = document.createElement("div");
+  children.dataset.betterEditorChildren = "";
+  wrapper.append(children);
+  return children;
+}
+
 /** Give external HTML blocks explicit siblings while retaining authored lists.
  * ProseMirror still parses marks, links, filtering and insertion. */
 export function normalizePastedHTML(html: string, createId: IdFactory): string {
@@ -38,8 +77,15 @@ export function normalizePastedHTML(html: string, createId: IdFactory): string {
   ].reverse()) {
     const result = document.createDocumentFragment();
     const start = Number.parseInt(list.getAttribute("start") ?? "1", 10);
+    tidyList(list);
     for (const item of [...list.children]) {
-      if (item.tagName !== "LI") continue;
+      // Google Docs and Word put a nested list beside the item it belongs to.
+      if (item.hasAttribute("data-better-editor-block")) {
+        const parent = result.lastElementChild;
+        if (parent) childrenOf(parent).append(item);
+        else result.append(item);
+        continue;
+      }
       const wrapper = document.createElement("div");
       wrapper.dataset.betterEditorBlock = "";
       wrapper.dataset.blockId = createId();
@@ -51,7 +97,7 @@ export function normalizePastedHTML(html: string, createId: IdFactory): string {
         const props = Number.isNaN(explicit)
           ? {
               start:
-                result.childNodes.length === 0 && !Number.isNaN(start)
+                !item.previousElementSibling && !Number.isNaN(start)
                   ? start
                   : undefined,
             }

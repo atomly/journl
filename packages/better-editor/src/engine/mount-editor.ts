@@ -22,7 +22,7 @@ import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
 import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
-import { firstCursor } from "./selection";
+import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
 import { writingExtension } from "./writing-extension";
@@ -229,9 +229,9 @@ export function mountEditor({
     },
     ...(content.onUpdate && { onUpdate: content.onUpdate }),
   });
-  const { doc, selection, tr } = editor.state;
+  const { selection, tr } = editor.state;
   if (!selection.$from.parent.isTextblock) {
-    const start = firstCursor(doc);
+    const start = nearestCursor(selection.$from);
     if (start) editor.view.dispatch(tr.setSelection(start));
   }
   return editor;

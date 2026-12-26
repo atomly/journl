@@ -19,8 +19,8 @@ import { blockAt, type IdFactory } from "./identity";
 import { closeEditorHistory } from "./metadata";
 import {
   BlockRangeSelection,
-  firstCursor,
   gapCursorAtEnd,
+  nearestCursor,
   restoreBlockSelection,
 } from "./selection";
 
@@ -405,7 +405,7 @@ const cursorPlugin = new Plugin({
     const cursor =
       !(old instanceof TextSelection) && before.doc.eq(doc)
         ? old.getBookmark().resolve(doc)
-        : firstCursor(doc);
+        : nearestCursor(selection.$from);
     return cursor ? tr.setSelection(cursor) : null;
   },
   props: {

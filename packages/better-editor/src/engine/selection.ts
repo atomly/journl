@@ -134,9 +134,13 @@ export function gapCursorAtEnd(doc: Node): GapCursor | undefined {
   return selection instanceof GapCursor ? selection : undefined;
 }
 
-/** Where writing starts: in the first text, or below everything without one. */
-export function firstCursor(doc: Node): Selection | undefined {
-  return Selection.findFrom(doc.resolve(0), 1, true) ?? gapCursorAtEnd(doc);
+/** The nearest place to write: text, or below everything if there is none. */
+export function nearestCursor($pos: ResolvedPos): Selection | undefined {
+  return (
+    Selection.findFrom($pos, 1, true) ??
+    Selection.findFrom($pos, -1, true) ??
+    gapCursorAtEnd($pos.doc)
+  );
 }
 
 /** Replacing a body or the document cannot map text offsets through deleted

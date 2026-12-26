@@ -2,9 +2,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
+import type { listWorkspaces } from "~/model/workspace";
 import { useAccountTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
-import type { listWorkspaces } from "./server";
 
 type Workspaces = Awaited<ReturnType<typeof listWorkspaces>>;
 

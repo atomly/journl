@@ -3,8 +3,8 @@ import {
   addGraphOccurrence,
   createGraphSourceExcerpt,
   type GraphSourceExcerpt,
-  resolveInternal,
-} from "./reference-api-helpers";
+} from "./graph-sources";
+import { resolveInternal } from "./resolve-target";
 
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 

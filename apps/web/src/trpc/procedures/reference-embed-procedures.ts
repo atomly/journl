@@ -10,21 +10,20 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { listWorkspaces } from "~/model/workspace";
 import { readKnownReferences } from "~/references/known-references";
+import { collectBlock } from "~/references/note-text";
 import {
   classifyInternalUrl,
   getTargetKey,
   normalizeExternalUrl,
 } from "~/references/reference-utils";
-import { listWorkspaces } from "~/workspaces/server";
-import { workspaceProcedure } from "../trpc";
-
 import {
-  collectBlock,
   externalPreview,
   resolveInternal,
   zTarget,
-} from "./reference-api-helpers";
+} from "~/references/resolve-target";
+import { workspaceProcedure } from "../trpc";
 
 /** How many blocks of each target were already sent, and of which version. */
 const zOffsets = z.record(

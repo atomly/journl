@@ -19,7 +19,7 @@ import { journlDocument } from "@acme/document/definition";
 import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
 import { lockExploreOwner } from "~/explore/refresh";
-import { saveBlocks } from "~/trpc/shared/block-transaction";
+import { saveBlocks } from "~/model/blocks";
 import type { TRPCContext } from "~/trpc/trpc";
 import {
   dispatchDocumentEmbedding,

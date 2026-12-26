@@ -30,12 +30,12 @@ async function createPage(
   page: Page,
   title: string,
 ): Promise<{ id: string; documentId: string }> {
-  const response = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title } },
+  const response = await page.request.post("/api/trpc/tree.createPage", {
+    data: { json: { destination: { parent_node_id: null }, title } },
     headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  const { id, document_id } = (await response.json()).result.data.json;
+  const { id, document_id } = (await response.json()).result.data.json.page;
   return { documentId: document_id, id };
 }
 

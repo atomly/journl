@@ -18,12 +18,12 @@ async function signIn(page: Page, origin: string, email: string) {
 
 /** Open a new page that contains saved text. */
 async function openPage(page: Page, text: string) {
-  const response = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: text } },
+  const response = await page.request.post("/api/trpc/tree.createPage", {
+    data: { json: { destination: { parent_node_id: null }, title: text } },
     headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  const path = `/w/${browserFixture.workspaces.owner}/pages/${(await response.json()).result.data.json.id}`;
+  const path = `/w/${browserFixture.workspaces.owner}/pages/${(await response.json()).result.data.json.page.id}`;
   await page.goto(path);
   const editor = page.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeEditable();

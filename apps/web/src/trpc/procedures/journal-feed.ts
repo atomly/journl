@@ -3,12 +3,12 @@ import { JournalEntry } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { addDays } from "~/lib/local-date";
+import { reserveDates } from "~/model/journal-entry";
 import { workspaceProcedure } from "../trpc";
 import {
   type JournalContext,
   type JournalListEntry,
   readEntries,
-  reserveDates,
 } from "./journal-content";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -56,6 +56,14 @@ async function readPage(
     oldest: entries.at(-1)?.date ?? null,
   };
 }
+
+/** One row for each date without writing, with a document to start typing in. */
+const readEmpty = (ctx: JournalContext, dates: readonly string[]) =>
+  reserveDates(
+    ctx.db,
+    { userId: ctx.session.user.id, workspaceId: ctx.workspaceId },
+    dates,
+  );
 
 /** Part of the journal, newest first. */
 export type JournalFeedPage = {
@@ -155,7 +163,7 @@ export const journalFeedProcedures = {
           // Entries for later days stay folded, so only check that they exist.
           const [page, empty, later] = await Promise.all([
             readPage(ctx, lte(JournalEntry.date, today), limit),
-            reserveDates(ctx, possibleTodays()),
+            readEmpty(ctx, possibleTodays()),
             ctx.db.query.JournalEntry.findFirst({
               columns: { id: true },
               where: { date: { gt: today }, workspace_id: ctx.workspaceId },
@@ -173,7 +181,7 @@ export const journalFeedProcedures = {
           readPage(ctx, gt(JournalEntry.date, around), NEWER_ENTRIES, {
             first: "oldest",
           }),
-          reserveDates(ctx, [...new Set([around, ...possibleTodays()])]),
+          readEmpty(ctx, [...new Set([around, ...possibleTodays()])]),
         ]);
         return {
           empty,

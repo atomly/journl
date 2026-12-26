@@ -10,12 +10,12 @@ const body = (page: Page) => page.locator(".better-editor-tiptap").first();
 const status = (page: Page) => page.locator("[data-save-status]");
 
 async function createPage(page: Page, title: string) {
-  const response = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title } },
+  const response = await page.request.post("/api/trpc/tree.createPage", {
+    data: { json: { destination: { parent_node_id: null }, title } },
     headers: { "x-workspace-id": browserFixture.workspaces.owner },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  const { id } = (await response.json()).result.data.json;
+  const { id } = (await response.json()).result.data.json.page;
   return `${home}/pages/${id}`;
 }
 

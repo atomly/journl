@@ -2,19 +2,33 @@ import { randomUUID } from "node:crypto";
 import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import { createPostgresFixture } from "~/testing/postgres";
+import { deleteDocument } from "../document";
+import { createFolder, deleteFolder } from "../folder";
+import { readPages } from "../page";
+import { moveNode } from "./move";
+import { insertEdge, readSiblings } from "./order";
 import {
-  detachDocumentPageEdges,
-  insertEdgeAtPosition,
-  moveNode,
-  orderedChildren,
-} from "~/trpc/procedures/tree-helpers";
-import { queueFolderDeletionCleanup } from "~/workflows/folder-deletion-queue";
-import { createPostgresFixture } from "../../testing/postgres";
-import { ancestorNodeIds } from "./tree-ancestors";
+  ancestorNodeIds,
+  readChildren,
+  readNestedPages,
+  readPath,
+} from "./read";
+
+vi.mock("@acme/db/client", () => ({ db: {} }));
+vi.mock("~/env", () => ({ env: {} }));
+vi.mock("~/workflows/document-embedding", () => ({
+  startDocumentEmbedding: vi.fn(),
+}));
 
 const { client, db, queries } = createPostgresFixture({
+  BlockNode: schema.BlockNode,
   Document: schema.Document,
+  DocumentReference: schema.DocumentReference,
+  ExploreRefreshOutbox: schema.ExploreRefreshOutbox,
+  ExploreSnapshot: schema.ExploreSnapshot,
+  ExploreState: schema.ExploreState,
   Folder: schema.Folder,
   FolderDeletionOutbox: schema.FolderDeletionOutbox,
   Page: schema.Page,
@@ -25,6 +39,7 @@ const { client, db, queries } = createPostgresFixture({
 const integration = test;
 const owner = "tree-order-fixture";
 const workspaceId = crypto.randomUUID();
+const author = { userId: owner, workspaceId };
 const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
 const folderId = randomUUID();
 
@@ -48,25 +63,13 @@ beforeEach(async () => {
     await client`INSERT INTO page (id, document_id, workspace_id,user_id, title) VALUES (${id}, ${id}, ${workspaceId}, ${owner}, ${id})`;
     await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, page_id) VALUES (${id}, ${workspaceId}, ${owner}, 'page', ${id})`;
     await db.transaction((tx) =>
-      insertEdgeAtPosition({
-        db: tx,
-        nodeId: id,
-        parentNodeId: null,
-        position: "after",
-        workspaceId,
-      }),
+      insertEdge(tx, author, id, { parent_node_id: null, position: "after" }),
     );
   }
 });
 
 async function read(parentNodeId: string | null = null) {
-  const result = await orderedChildren({
-    db,
-    limit: 50,
-    parentNodeId,
-    workspaceId,
-  });
-  const edges = result.edges;
+  const edges = await readSiblings(db, workspaceId, parentNodeId);
   for (const [index, edge] of edges.entries()) {
     expect(edge.prev_edge_id).toBe(edges[index - 1]?.id ?? null);
     expect(edge.next_edge_id).toBe(edges[index + 1]?.id ?? null);
@@ -80,11 +83,9 @@ integration(
     for (const parentNodeId of [null, folderId]) {
       queries.length = 0;
       await db.transaction((tx) =>
-        moveNode({
-          db: tx,
-          destination: { parent_node_id: parentNodeId, position: "after" },
-          nodeId: ids[0] ?? "",
-          workspaceId,
+        moveNode(tx, workspaceId, ids[0] ?? "", {
+          parent_node_id: parentNodeId,
+          position: "after",
         }),
       );
       expect(
@@ -100,78 +101,68 @@ integration(
 );
 
 integration(
-  "deletion and its durable cleanup request commit or roll back together",
+  "deleting a folder and queueing its contents commit or roll back together",
   async () => {
-    const documentId = ids[0] ?? "";
+    const [pageId, ...others] = ids;
+    if (!pageId) throw new Error("The fixture has no page.");
+    await db.transaction(async (tx) => {
+      await insertEdge(tx, author, folderId, { parent_node_id: null });
+      await moveNode(tx, workspaceId, pageId, { parent_node_id: folderId });
+    });
     await expect(
       db.transaction(async (tx) => {
-        await detachDocumentPageEdges(tx, documentId, workspaceId);
-        await tx
-          .delete(schema.TreeEdge)
-          .where(eq(schema.TreeEdge.node_id, documentId));
-        await queueFolderDeletionCleanup(
-          tx,
-          {
-            documentIds: [documentId],
-            folderIds: [],
-            subtreeNodeIds: [documentId],
-          },
-          workspaceId,
-        );
+        await deleteFolder(tx, workspaceId, folderId);
         throw new Error("Injected transaction failure");
       }),
     ).rejects.toThrow("Injected transaction failure");
-    expect((await read()).map((edge) => edge.node_id)).toEqual(ids);
+    expect((await read()).map((edge) => edge.node_id)).toEqual([
+      folderId,
+      ...others,
+    ]);
+    expect((await read(folderId)).map((edge) => edge.node_id)).toEqual([
+      pageId,
+    ]);
     expect(await db.select().from(schema.FolderDeletionOutbox)).toEqual([]);
-    await db.transaction(async (tx) => {
-      await detachDocumentPageEdges(tx, documentId, workspaceId);
-      await tx
-        .delete(schema.TreeEdge)
-        .where(eq(schema.TreeEdge.node_id, documentId));
-      await queueFolderDeletionCleanup(
-        tx,
-        {
-          documentIds: [documentId],
+
+    const jobId = await db.transaction((tx) =>
+      deleteFolder(tx, workspaceId, folderId),
+    );
+    expect((await read()).map((edge) => edge.node_id)).toEqual(others);
+    expect(await db.select().from(schema.Folder)).toEqual([]);
+    expect(await db.select().from(schema.FolderDeletionOutbox)).toMatchObject([
+      {
+        dispatched_at: null,
+        id: jobId,
+        payload: {
+          documentIds: [pageId],
           folderIds: [],
-          subtreeNodeIds: [documentId],
+          subtreeNodeIds: [pageId],
         },
-        workspaceId,
-      );
-    });
-    expect((await read()).map((edge) => edge.node_id)).toEqual(ids.slice(1));
-    const jobs = await db.select().from(schema.FolderDeletionOutbox);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]?.payload.documentIds).toEqual([documentId]);
-    expect(jobs[0]?.dispatched_at).toBeNull();
+      },
+    ]);
   },
 );
 
 integration(
   "a concurrent reorder invalidates the next page cursor",
   async () => {
-    const first = await orderedChildren({
-      db,
+    const first = await readChildren(db, workspaceId, {
       limit: 2,
       parentNodeId: null,
-      workspaceId,
     });
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: null, position: "after" },
-        nodeId: ids[1] ?? "",
-        workspaceId,
+      moveNode(tx, workspaceId, ids[1] ?? "", {
+        parent_node_id: null,
+        position: "after",
       }),
     );
-    const second = await orderedChildren({
-      cursorEdgeId: first.nextCursor,
-      db,
+    const second = await readChildren(db, workspaceId, {
+      cursor: first.nextCursor,
       limit: 2,
       parentNodeId: null,
-      workspaceId,
     });
     expect(second.resetRequired).toBe(true);
-    expect(second.edges.map((edge) => edge.node_id)).toEqual([ids[0], ids[2]]);
+    expect(second.items.map((edge) => edge.node_id)).toEqual([ids[0], ids[2]]);
   },
 );
 
@@ -179,28 +170,22 @@ integration(
   "paginating a fresh read after a bottom move yields every node exactly once",
   async () => {
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: null, position: "after" },
-        nodeId: ids[0] ?? "",
-        workspaceId,
+      moveNode(tx, workspaceId, ids[0] ?? "", {
+        parent_node_id: null,
+        position: "after",
       }),
     );
-    const first = await orderedChildren({
-      db,
+    const first = await readChildren(db, workspaceId, {
       limit: 2,
       parentNodeId: null,
-      workspaceId,
     });
-    const second = await orderedChildren({
-      cursorEdgeId: first.nextCursor,
-      db,
+    const second = await readChildren(db, workspaceId, {
+      cursor: first.nextCursor,
       limit: 2,
       parentNodeId: null,
-      workspaceId,
     });
     expect(
-      [...first.edges, ...second.edges].map((edge) => edge.node_id),
+      [...first.items, ...second.items].map((edge) => edge.node_id),
     ).toEqual([...ids.slice(1), ids[0]]);
     expect(second.nextCursor).toBeUndefined();
   },
@@ -211,14 +196,12 @@ integration(
   async () => {
     await expect(
       db.transaction((tx) =>
-        moveNode({
-          db: tx,
-          destination: { parent_node_id: randomUUID(), position: "after" },
-          nodeId: ids[0] ?? "",
-          workspaceId,
+        moveNode(tx, workspaceId, ids[0] ?? "", {
+          parent_node_id: randomUUID(),
+          position: "after",
         }),
       ),
-    ).rejects.toThrow("Destination parent node not found");
+    ).rejects.toThrow("Destination folder not found");
     expect((await read()).map((edge) => edge.node_id)).toEqual(ids);
   },
 );
@@ -230,11 +213,9 @@ integration(
       .delete(schema.Document)
       .where(eq(schema.Document.id, ids[1] ?? ""));
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: null, position: "after" },
-        nodeId: ids[2] ?? "",
-        workspaceId,
+      moveNode(tx, workspaceId, ids[2] ?? "", {
+        parent_node_id: null,
+        position: "after",
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -250,15 +231,10 @@ integration(
   async () => {
     const original = await read();
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: {
-          anchor_edge_id: original[3]?.id,
-          parent_node_id: null,
-          position: "after",
-        },
-        nodeId: ids[0] ?? "",
-        workspaceId,
+      moveNode(tx, workspaceId, ids[0] ?? "", {
+        anchor_edge_id: original[3]?.id,
+        parent_node_id: null,
+        position: "after",
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -273,11 +249,9 @@ integration(
   async () => {
     for (let i = 0; i < 2; i++) {
       await db.transaction((tx) =>
-        moveNode({
-          db: tx,
-          destination: { parent_node_id: null, position: "after" },
-          nodeId: ids[0] ?? "",
-          workspaceId,
+        moveNode(tx, workspaceId, ids[0] ?? "", {
+          parent_node_id: null,
+          position: "after",
         }),
       );
     }
@@ -293,11 +267,9 @@ integration(
   async () => {
     for (const id of ids.slice(0, 2)) {
       await db.transaction((tx) =>
-        moveNode({
-          db: tx,
-          destination: { parent_node_id: folderId, position: "after" },
-          nodeId: id,
-          workspaceId,
+        moveNode(tx, workspaceId, id, {
+          parent_node_id: folderId,
+          position: "after",
         }),
       );
     }
@@ -312,23 +284,16 @@ integration(
   "deleting a middle page reconnects siblings before its document cascades",
   async () => {
     const documentId = ids[1] ?? "";
-    await db.transaction(async (tx) => {
-      await detachDocumentPageEdges(tx, documentId, workspaceId);
-      await tx
-        .delete(schema.Document)
-        .where(eq(schema.Document.id, documentId));
-    });
+    await db.transaction((tx) => deleteDocument(tx, workspaceId, documentId));
     expect((await read()).map((edge) => edge.node_id)).toEqual([
       ids[0],
       ids[2],
       ids[3],
     ]);
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: null, position: "after" },
-        nodeId: ids[0] ?? "",
-        workspaceId,
+      moveNode(tx, workspaceId, ids[0] ?? "", {
+        parent_node_id: null,
+        position: "after",
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -345,11 +310,9 @@ integration(
     await Promise.all(
       ids.slice(0, 3).map((id) =>
         db.transaction((tx) =>
-          moveNode({
-            db: tx,
-            destination: { parent_node_id: null, position: "after" },
-            nodeId: id,
-            workspaceId,
+          moveNode(tx, workspaceId, id, {
+            parent_node_id: null,
+            position: "after",
           }),
         ),
       ),
@@ -365,12 +328,7 @@ integration(
   "ancestor reads stay on the owned chain after moves and deletion",
   async () => {
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: folderId },
-        nodeId: ids[0]!,
-        workspaceId,
-      }),
+      moveNode(tx, workspaceId, ids[0]!, { parent_node_id: folderId }),
     );
     expect(await ancestorNodeIds(db, workspaceId, ids[0]!)).toEqual([
       ids[0],
@@ -384,15 +342,92 @@ integration(
     expect(queries).toHaveLength(1);
     expect(queries[0]).toContain("WITH RECURSIVE");
     await db.transaction((tx) =>
-      moveNode({
-        db: tx,
-        destination: { parent_node_id: null },
-        nodeId: ids[0]!,
-        workspaceId,
-      }),
+      moveNode(tx, workspaceId, ids[0]!, { parent_node_id: null }),
     );
     expect(await ancestorNodeIds(db, workspaceId, ids[0]!)).toEqual([ids[0]]);
     await db.delete(schema.TreeNode).where(eq(schema.TreeNode.id, folderId));
     expect(await ancestorNodeIds(db, workspaceId, folderId)).toEqual([]);
   },
 );
+
+integration("pages and paths are read through nested folders", async () => {
+  const { inner, outer } = await db.transaction(async (tx) => {
+    const top = { parent_node_id: null };
+    const outer = await createFolder(tx, author, "Outer", top);
+    const inner = await createFolder(tx, author, "Inner", {
+      parent_node_id: outer.node_id,
+    });
+    for (const [index, id] of ids.slice(0, 3).entries())
+      await moveNode(tx, workspaceId, id, {
+        parent_node_id: index ? inner.node_id : outer.node_id,
+      });
+    return { inner, outer };
+  });
+  // Two pages edited at the same moment must not repeat or go missing.
+  await db
+    .update(schema.Page)
+    .set({ updated_at: "2026-01-01 00:00:00.123456+00" });
+  const nodeId = outer.node_id;
+  const first = await readNestedPages(db, workspaceId, { limit: 2, nodeId });
+  const second = await readNestedPages(db, workspaceId, {
+    cursor: first.nextCursor,
+    limit: 2,
+    nodeId,
+  });
+  expect([...first.items, ...second.items].map(({ id }) => id)).toEqual(
+    ids.slice(0, 3).sort().reverse(),
+  );
+  expect(second.nextCursor).toBeUndefined();
+
+  const page = ids[1] ?? "";
+  expect(await readPath(db, workspaceId, page)).toEqual([
+    {
+      id: outer.folder.id,
+      name: "Outer",
+      node_id: nodeId,
+      node_type: "folder",
+    },
+    {
+      id: inner.folder.id,
+      name: "Inner",
+      node_id: inner.node_id,
+      node_type: "folder",
+    },
+    { id: page, name: page, node_id: page, node_type: "page" },
+  ]);
+  const pages = await readPages(db, workspaceId);
+  expect(new Map(pages.map((row) => [row.id, row.folder_name]))).toEqual(
+    new Map(
+      ids.map((id, index) => [id, ["Outer", "Inner", "Inner"][index] ?? null]),
+    ),
+  );
+  expect(await readPages(db, workspaceId, page)).toHaveLength(1);
+});
+
+integration("a folder can't move inside itself", async () => {
+  const { inner, outer } = await db.transaction(async (tx) => {
+    const outer = await createFolder(tx, author, "Outer", {
+      parent_node_id: null,
+    });
+    const inner = await createFolder(tx, author, "Inner", {
+      parent_node_id: outer.node_id,
+    });
+    return { inner, outer };
+  });
+  for (const parent_node_id of [outer.node_id, inner.node_id])
+    await expect(
+      db.transaction((tx) =>
+        moveNode(tx, workspaceId, outer.node_id, { parent_node_id }),
+      ),
+    ).rejects.toThrow("inside itself");
+});
+
+integration("a move returns the place to undo it", async () => {
+  const id = ids[2] ?? "";
+  const { previous } = await db.transaction((tx) =>
+    moveNode(tx, workspaceId, id, { parent_node_id: null }),
+  );
+  expect((await read())[0]?.node_id).toBe(id);
+  await db.transaction((tx) => moveNode(tx, workspaceId, id, previous));
+  expect((await read()).map((edge) => edge.node_id)).toEqual(ids);
+});

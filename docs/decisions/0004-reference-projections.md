@@ -114,4 +114,4 @@ target navigable, without scheduling a rewrite of the author’s note.
 - [#316](https://github.com/atomly/journl/pull/316) added background refresh.
 - [#322](https://github.com/atomly/journl/pull/322) made reference updates part of block saves.
 - [#400](https://github.com/atomly/journl/pull/400) separated preview providers.
-- See the [block transaction](../../apps/web/src/trpc/shared/block-transaction.ts), [refresh logic](../../apps/web/src/explore/refresh.ts) and [concurrency tests](../../apps/web/src/explore/snapshots.concurrency.integration.spec.ts).
+- See the [block changes](../../apps/web/src/model/blocks.ts), [refresh logic](../../apps/web/src/explore/refresh.ts) and [concurrency tests](../../apps/web/src/explore/snapshots.concurrency.integration.spec.ts).

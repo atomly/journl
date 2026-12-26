@@ -14,9 +14,9 @@ import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
 import { documentServer } from "~/documents/document-adapter";
 import { documentProtocol } from "~/documents/protocol";
+import { listWorkspaces } from "~/model/workspace";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
-import { listWorkspaces } from "~/workspaces/server";
 
 export const maxDuration = 300;
 

@@ -13,8 +13,8 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError, z } from "zod/v4";
 import { env } from "~/env";
+import { requireWorkspace } from "~/model/workspace";
 import { checkUsageQuota } from "~/usage/guards";
-import { requireWorkspace } from "~/workspaces/server";
 
 /**
  * 1. CONTEXT

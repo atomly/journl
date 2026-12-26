@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@acme/ui/button";
 import {
   useInfiniteQuery,
   useQuery,
@@ -32,6 +31,7 @@ import {
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
 import { JournalGap, JournalUpcoming, MAX_GAP_BUTTONS } from "./journal-fold";
 import { JournalListSkeleton } from "./journal-list-skeleton";
+import { JournalLoadFailed } from "./journal-load-failed";
 import {
   type JournalVisit,
   savePosition,
@@ -63,6 +63,10 @@ const MAX_ARRIVING_FRAMES = 600;
 const LOAD_AHEAD = 1600;
 /** Wait for scrolling to stop before remembering the place. */
 const SAVE_POSITION_MS = 100;
+/** The heading of a day, with the space around it. */
+const DAY_HEADING_HEIGHT = 120;
+/** A saved copy grows with the text and the number of blocks, as the day does. */
+const CHARACTERS_PER_PIXEL = 5;
 /** The journal: every day with writing in one list, and its calendar. */
 export function Journal() {
   const { scrollElement } = useAppLayout();
@@ -124,7 +128,7 @@ function JournalDays({
     ...journalFeedOptions(trpc, loaded.around),
     gcTime: 0,
   });
-  const onWritten = useRecordEntry(loaded.around);
+  const onEntryChange = useRecordEntry(loaded.around);
   if (loaded.visit !== visit.id)
     setLoaded({
       around: covers(feed.data, visit.start.date)
@@ -150,24 +154,19 @@ function JournalDays({
         loadOlder={feed.fetchNextPage}
         loading={feed.isFetching}
         onDraft={onDraft}
-        onWritten={onWritten}
+        onEntryChange={onEntryChange}
         scroller={scroller}
         visit={visit}
       />
     );
   if (feed.isPending) return <JournalListSkeleton />;
   return (
-    <div className="journal-column flex min-h-full flex-col items-center justify-center gap-6 text-center">
-      <div>
-        <div>Sorry, something went wrong.</div>
-        <div>Please try again.</div>
-      </div>
-      {feed.error?.message && (
-        <code className="text-destructive/80 text-sm">
-          Error: {feed.error.message}
-        </code>
-      )}
-      <Button onClick={() => void feed.refetch()}>Try again</Button>
+    <div className="journal-column flex min-h-full">
+      <JournalLoadFailed
+        part="The journal"
+        loading={feed.isFetching}
+        onRetry={() => void feed.refetch()}
+      />
     </div>
   );
 }
@@ -185,7 +184,7 @@ function JournalList({
   loadNewer,
   loadOlder,
   onDraft,
-  onWritten,
+  onEntryChange,
   scroller,
   visit,
 }: {
@@ -196,7 +195,7 @@ function JournalList({
   loadNewer: () => Promise<unknown>;
   loadOlder: () => Promise<unknown>;
   onDraft: (date: string) => void;
-  onWritten: (date: string) => void;
+  onEntryChange: (entry: JournalListEntry) => void;
   scroller: HTMLElement;
   visit: JournalVisit;
 }) {
@@ -317,7 +316,7 @@ function JournalList({
                 arrived.current = true;
               }}
               onDraft={onDraft}
-              onWritten={onWritten}
+              onEntryChange={onEntryChange}
             />
           )
         }
@@ -329,37 +328,31 @@ function JournalList({
   );
 }
 
-/** Roughly how tall a day will be: its heading, and two lines for each block. */
-function estimateHeight(entry: JournalListEntry) {
-  return 120 + 54 * ("blocks" in entry ? (entry.blocks?.length ?? 0) : 0);
+/** Roughly how tall a day will be: its heading, and its writing. */
+function estimateHeight({ document }: JournalListEntry) {
+  return (
+    DAY_HEADING_HEIGHT + (document?.state.length ?? 0) / CHARACTERS_PER_PIXEL
+  );
 }
 
 function JournalDay({
   entry,
+  onEntryChange,
   ...editor
-}: { entry: JournalListEntry } & Pick<
-  ComponentProps<typeof JournalEntryEditor>,
-  "arriving" | "onArrived" | "onDraft" | "onWritten"
->) {
+}: Pick<
+  ComponentProps<typeof JournalEntryProvider>,
+  "entry" | "onEntryChange"
+> &
+  Pick<
+    ComponentProps<typeof JournalEntryEditor>,
+    "arriving" | "onArrived" | "onDraft"
+  >) {
   return (
-    <JournalEntryProvider entry={entry}>
+    <JournalEntryProvider entry={entry} onEntryChange={onEntryChange}>
       <JournalEntryWrapper>
-        {"contentReadError" in entry && entry.contentReadError ? (
-          <div data-journal-content-unavailable>
-            <JournalEntryHeader data-editor-heading />
-            <p role="status" className="journal-day-hint">
-              This entry could not be opened safely. Its saved content is
-              unchanged. Other entries are still available.
-            </p>
-          </div>
-        ) : (
-          <JournalEntryEditor
-            {...editor}
-            previewBlocks={"blocks" in entry ? (entry.blocks ?? []) : []}
-          >
-            <JournalEntryHeader data-editor-heading />
-          </JournalEntryEditor>
-        )}
+        <JournalEntryEditor {...editor}>
+          <JournalEntryHeader data-editor-heading />
+        </JournalEntryEditor>
       </JournalEntryWrapper>
     </JournalEntryProvider>
   );
@@ -380,7 +373,7 @@ function JournalListStart(context: ListContext) {
   return (
     <div className="journal-column journal-column-start">
       {context.failed === "newer" && (
-        <LoadFailed {...context} label="Couldn’t load newer entries." />
+        <JournalLoadFailed {...context} part="Newer entries" />
       )}
       {context.upcoming.length > 0 && (
         <JournalUpcoming
@@ -397,27 +390,12 @@ function JournalListEnd(context: ListContext) {
   return (
     <div className="journal-column journal-column-end">
       {context.failed === "older" ? (
-        <LoadFailed {...context} label="Couldn’t load older entries." />
+        <JournalLoadFailed {...context} part="Older entries" />
       ) : context.older ? (
         context.loading && <JournalEntrySkeleton className="journal-day" />
       ) : (
         context.hasEntries && <p>That’s your first entry.</p>
       )}
-    </div>
-  );
-}
-
-function LoadFailed({
-  label,
-  loading,
-  onRetry,
-}: Pick<ListContext, "loading" | "onRetry"> & { label: string }) {
-  return (
-    <div role="status" className="flex flex-col items-center gap-3 text-center">
-      <p>{label}</p>
-      <Button disabled={loading} onClick={onRetry}>
-        {loading ? "Retrying…" : "Try again"}
-      </Button>
     </div>
   );
 }
@@ -436,34 +414,20 @@ function useUpcoming(enabled: boolean) {
   return enabled ? data : [];
 }
 
-/** Add a day to the list and the calendar once its first writing is saved. */
+/** Keep the list and the calendar in step with a day that changed. */
 function useRecordEntry(around: string | null) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  // The save can finish after the reader moved to another part of the journal.
+  // The change can arrive after the reader moved to another part of the journal.
   const current = useRef(around);
   current.current = around;
   return useCallback(
-    async (date: string) => {
-      const { queryKey } = journalFeedOptions(trpc, current.current);
-      const listed = queryClient
-        .getQueryData(queryKey)
-        ?.pages.some((page) =>
-          page.entries.some(
-            (entry) => entry.date === date && "document_id" in entry,
-          ),
-        );
-      if (listed) return;
-      const entry = await queryClient.fetchQuery({
-        ...trpc.journal.getByDate.queryOptions({ date }),
-        staleTime: 0,
-      });
-      if (!("document_id" in entry)) return;
+    (entry: JournalListEntry) => {
       queryClient.setQueryData(
-        queryKey,
+        journalFeedOptions(trpc, current.current).queryKey,
         (feed) => feed && recordEntry(feed, entry),
       );
-      await queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: trpc.journal.getDates.queryKey(),
       });
     },

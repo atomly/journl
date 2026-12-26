@@ -119,15 +119,11 @@ test("signing out asks before it drops unsaved edits", async ({
   await expect(page.locator("[data-save-status]")).toContainText("Offline");
 
   await openAccountMenu(page, info.project.name);
-  const asked = page.waitForEvent("dialog");
-  // The click waits for a navigation that the dialog below cancels.
-  const click = page
-    .getByRole("menuitem", { exact: true, name: "Sign Out" })
-    .click({ noWaitAfter: true });
-  const dialog = await asked;
-  expect(dialog.type()).toBe("beforeunload");
-  await dialog.dismiss();
-  await click;
+  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Sign out and lose unsent edits?" })
+    .getByRole("button", { name: "Stay signed in" })
+    .click();
 
   await expect(page).toHaveURL(
     `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,

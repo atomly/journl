@@ -22,7 +22,9 @@ sources:
   - 'atomly/journl:packages/better-editor/src/ui/slash-menu.tsx'
   - 'atomly/journl:packages/better-editor/src/serialization/*.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-editor.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/use-collaborative-document.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-collaborative-editor.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/use-save-state.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-editor-engine.ts'
   - 'atomly/journl:packages/better-editor/src/ui/views.tsx'
   - 'atomly/journl:packages/better-editor/src/collaboration/*.ts'
@@ -111,7 +113,6 @@ export function open(element: HTMLElement, input: unknown) {
     element,
     definition,
     initialBlocks: blocks,
-    extensions: [],
     onCommit(next) {
       blocks = next;
     },
@@ -149,11 +150,11 @@ All paths below start with `@acme/better-editor/`.
 | React layout and custom nodes | [React views](references/editing.md#render-a-custom-atom-in-react) uses `ui/use-editor` and `ui/views`. |
 | App services | [Directory lookup](references/editing.md#connect-a-host-service-to-a-custom-node) connects a search API to a custom inline node. |
 | Buttons, menus and keyboard actions | [Controls](references/controls.md) uses `engine/commands` and `ui/*`. |
-| Shared editing and server writes | [Collaboration](references/collaboration.md) uses `engine/collaboration` and `collaboration/*`. |
+| Shared editing and server writes | [Collaboration](references/collaboration.md) uses `collaboration/*` and `ui/use-collaborative-document`. |
 
 Choose one save path per document. A standalone editor gives the app
-blocks and operations through `onCommit`. A shared editor sends binary
-updates through its session. Saving both independently can overwrite edits.
+blocks and operations through `onCommit`. A shared editor saves through its
+document's transport. Saving both independently can overwrite edits.
 
 ## Handle missing views and unknown content
 

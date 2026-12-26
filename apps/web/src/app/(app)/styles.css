@@ -147,11 +147,13 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 
 /* NOTE: This affects all dialog overlays */
 /* Ensure dialog content appears above the overlay */
-[data-slot="dialog-content"] {
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
   z-index: 5500;
 }
 
-[data-slot="dialog-overlay"] {
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
   z-index: 5000;
 }
 

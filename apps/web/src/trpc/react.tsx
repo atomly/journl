@@ -51,7 +51,7 @@ export function useAccountTRPC() {
 }
 
 const WorkspaceClient = createContext<
-  ((workspaceId: string) => ReturnType<typeof createClient>) | null
+  ((workspaceId: string) => ReturnType<typeof createApiClient>) | null
 >(null);
 
 /** Calls the API in any workspace. */
@@ -97,8 +97,30 @@ export function WorkspaceTRPCProvider({
   );
 }
 
-/** Every request names one workspace, so each workspace has its own batches. */
-function createClient(workspaceId?: string, onUnauthorized?: () => void) {
+/** Keeps one client for each workspace, so its requests share batches. */
+function createClients(onUnauthorized?: () => void) {
+  const clients = new Map<
+    string | undefined,
+    ReturnType<typeof createApiClient>
+  >();
+  return (workspaceId?: string) => {
+    const client =
+      clients.get(workspaceId) ??
+      createApiClient({ onUnauthorized, workspaceId });
+    clients.set(workspaceId, client);
+    return client;
+  };
+}
+
+/**
+ * @param options.onUnauthorized - A call failed because nobody is signed in.
+ * @param options.workspaceId - Where calls work. Without it, they work in the
+ *   workspace used last.
+ */
+export function createApiClient(options: {
+  onUnauthorized?: () => void;
+  workspaceId?: string;
+}) {
   return createTRPCClient<ApiRouter>({
     links: [
       loggerLink({
@@ -106,7 +128,9 @@ function createClient(workspaceId?: string, onUnauthorized?: () => void) {
           env.NODE_ENV === "development" ||
           (op.direction === "down" && op.result instanceof Error),
       }),
-      ...(onUnauthorized ? [unauthorizedLink(onUnauthorized)] : []),
+      ...(options.onUnauthorized
+        ? [unauthorizedLink(options.onUnauthorized)]
+        : []),
       // Read batches as plain JSON. The streaming link releases a stream
       // reader for every result, and WebKit can deadlock the page when a
       // garbage collection starts inside releaseLock():
@@ -115,7 +139,8 @@ function createClient(workspaceId?: string, onUnauthorized?: () => void) {
         headers() {
           const headers = new Headers();
           headers.set("x-trpc-source", "nextjs-react");
-          if (workspaceId) headers.set("x-workspace-id", workspaceId);
+          if (options.workspaceId)
+            headers.set("x-workspace-id", options.workspaceId);
           return headers;
         },
         transformer: SuperJSON,
@@ -123,20 +148,6 @@ function createClient(workspaceId?: string, onUnauthorized?: () => void) {
       }),
     ],
   });
-}
-
-/** Keeps one client for each workspace, so its requests share batches. */
-function createClients(onUnauthorized?: () => void) {
-  const clients = new Map<
-    string | undefined,
-    ReturnType<typeof createClient>
-  >();
-  return (workspaceId?: string) => {
-    const client =
-      clients.get(workspaceId) ?? createClient(workspaceId, onUnauthorized);
-    clients.set(workspaceId, client);
-    return client;
-  };
 }
 
 /**

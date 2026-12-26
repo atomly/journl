@@ -18,7 +18,11 @@ const { db, client } = createPostgresFixture({
   BlockEdge: schema.BlockEdge,
   BlockNode: schema.BlockNode,
   Document: schema.Document,
+  DocumentCollaboration: schema.DocumentCollaboration,
+  ExploreSnapshot: schema.ExploreSnapshot,
+  ExploreState: schema.ExploreState,
   JournalEntry: schema.JournalEntry,
+  JournalReservation: schema.JournalReservation,
   user: schema.user,
 });
 const callerFor = (id: string) =>
@@ -84,6 +88,28 @@ test("the journal opens on the latest writing and says that later days exist", a
   expect(page).toMatchObject({ newer: "2026-12-25", older: "2026-12-06" });
 });
 
+test("each day that can be today for the reader comes with a document", async () => {
+  const page = await journal.getFeed({ limit: 2 });
+  // Midday in UTC on the 24th. Nobody is behind that date, and a tab can stay
+  // open for a while. The days with writing are left out.
+  expect(page.empty.map((entry) => entry.date).sort()).toEqual([
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+  ]);
+  expect(page.empty.every((entry) => entry.document)).toBe(true);
+  // The later pages belong to other days.
+  const next = await journal.getFeed({ cursor: { before: "2026-12-06" } });
+  expect(next.empty).toEqual([]);
+});
+
 test("a date opens with entries on both sides, and more load either way", async () => {
   const page = await journal.getFeed({ around: "2026-11-03", limit: 1 });
   expect(days(page)).toEqual([
@@ -122,11 +148,20 @@ test("an empty date opens between its neighbors", async () => {
   const page = await journal.getFeed({ around: "2026-12-17", limit: 1 });
   expect(days(page)).toEqual(["2027-01-08", "2026-12-23", "2026-12-06"]);
   expect(page).toMatchObject({ newer: null, older: "2026-12-06" });
+  expect(page.empty).toContainEqual({
+    date: "2026-12-17",
+    document: expect.objectContaining({ revision: 0 }),
+  });
 });
 
 test("a page that became empty still leads back to the entries before it", async () => {
   const page = await journal.getFeed({ cursor: { after: "2027-01-08" } });
-  expect(page).toEqual({ entries: [], newer: null, older: "2027-01-09" });
+  expect(page).toEqual({
+    empty: [],
+    entries: [],
+    newer: null,
+    older: "2027-01-09",
+  });
   const next = await journal.getFeed({
     cursor: { before: "2027-01-09" },
     limit: 1,

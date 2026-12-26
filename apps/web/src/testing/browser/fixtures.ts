@@ -152,6 +152,26 @@ export const test = base.extend<
 });
 export { expect };
 
+/** Answer every save the way the server does for edits it can never store. */
+export async function refuseSaves(page: Page) {
+  await page.route("**/api/trpc/*document.commit**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    const paths = pathname.slice("/api/trpc/".length).split(",");
+    return route.fulfill({
+      json: paths.map((path) => ({
+        error: {
+          json: {
+            code: -32600,
+            data: { code: "BAD_REQUEST", httpStatus: 400, path },
+            message: "The document could not be read or saved: refused.",
+          },
+        },
+      })),
+      status: 400,
+    });
+  });
+}
+
 /** The seeded "Browser folder" in the page tree, expanded or not. */
 export function browserFolder(page: Page) {
   return page.getByRole("button", {
@@ -197,6 +217,13 @@ export async function createPageFromSidebar(page: Page) {
 }
 
 /** The editor of one day. The journal shows the days around it as well. */
+/**
+ * Everything written so far is saved. Use it in a journal with a damaged day,
+ * where the header warns about that day and doesn't say "Saved".
+ */
+export const expectSaved = (page: Page) =>
+  expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+
 export function journalEditor(page: Page, date: string) {
   return page
     .locator(`[data-journal-day="${date}"]`)

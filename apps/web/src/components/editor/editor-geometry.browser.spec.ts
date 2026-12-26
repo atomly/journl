@@ -217,30 +217,15 @@ test("mobile toolbar does not move the editor heading during initialization", as
           }
         ).headingSamples,
     );
-  // Hold the document back so the loading skeleton is always on screen first.
-  let release!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/api/trpc/*document.open*", async (route) => {
-    await waiting;
-    await route.continue();
-  });
-  let loadingTop: number | undefined;
-  try {
-    const opening = page.waitForRequest("**/api/trpc/*document.open*");
-    await page.goto(`/pages/${fixtureId(980)}`);
-    await opening;
-    await expect(page.locator("[data-editor-skeleton-body]")).toBeVisible();
-    loadingTop = (await page.locator("[data-editor-heading]").boundingBox())?.y;
-  } finally {
-    release();
-  }
-  expect(loadingTop).toBeDefined();
+  // The page arrives with a loading skeleton. The editor's code replaces it.
+  await page.goto(`/pages/${fixtureId(980)}`);
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeVisible();
-  const mounted = (await samples()).filter((sample) => !sample.loading);
+  const all = await samples();
+  const loadingTop = all.filter((sample) => sample.loading).at(-1)?.top;
+  expect(loadingTop).toBeDefined();
+  const mounted = all.filter((sample) => !sample.loading);
   expect(mounted.length).toBeGreaterThan(0);
   for (const { top } of mounted)
     expect(

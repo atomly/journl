@@ -30,6 +30,8 @@
   --ring-gap: var(--background);
   --link: #304d8b;
   --destructive: #a52638;
+  /* Something needs attention, and nothing is lost. */
+  --warning: #b45309;
   --disabled: #dce3ef;
   --disabled-foreground: #59677e;
   --sidebar: #f3f3f4;
@@ -108,6 +110,7 @@
   --ring: #bacbff;
   --link: #bdccff;
   --destructive: #ffafbc;
+  --warning: #fbbf24;
   --disabled: #35445c;
   --disabled-foreground: #c2cde1;
   --sidebar: #101011;
@@ -187,6 +190,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

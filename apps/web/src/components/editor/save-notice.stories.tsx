@@ -18,7 +18,7 @@ const paused: SaveProblem = {
   write: {
     ...unsavedPage,
     issue:
-      "This document changed too much while you were away. Your unsaved edits are still in the editor.",
+      "These edits could not be saved. You can copy them from the editor before you discard them.",
     status: "conflict",
   },
 };
@@ -53,7 +53,7 @@ export const Offline = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: "Offline" }));
     const page = within(canvasElement.ownerDocument.body);
     await expect(await page.findByRole("dialog")).toHaveTextContent(
-      "You can continue once the connection is back.",
+      "You can keep writing.",
     );
   },
 });
@@ -67,7 +67,9 @@ export const OfflineWithUnsavedEdits = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: "Offline" }));
     const page = within(canvasElement.ownerDocument.body);
     const details = await page.findByRole("dialog");
-    await expect(details).toHaveTextContent("Keep this tab open.");
+    await expect(details).toHaveTextContent(
+      "Your edits will be saved once the connection is back.",
+    );
     await expect(
       within(details).getByRole("link", { name: "Open document" }),
     ).toHaveAttribute("href", "/pages/1");
@@ -76,13 +78,36 @@ export const OfflineWithUnsavedEdits = meta.story({
 
 export const OutdatedTab = meta.story({
   args: { problem: { kind: "reload", unsaved: false } },
-  play: async ({ args, canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Reload" }));
+  play: async ({ args, canvasElement, userEvent }) => {
+    const typingIn = canvasElement.ownerDocument.activeElement;
+    // The notice opens in the middle of a sentence and leaves the focus there.
+    await userEvent.keyboard("s");
     const page = within(canvasElement.ownerDocument.body);
     const details = await page.findByRole("dialog");
+    await waitFor(() => expect(details).toBeVisible());
+    await userEvent.keyboard("till writing ");
+    await expect(canvasElement.ownerDocument.activeElement).toBe(typingIn);
+    await expect(args.onReload).not.toHaveBeenCalled();
     await userEvent.click(
       within(details).getByRole("button", { name: "Reload" }),
     );
+    await expect(args.onReload).toHaveBeenCalledOnce();
+  },
+});
+
+export const OutdatedTabWithKeyboard = meta.story({
+  args: { problem: { kind: "reload", unsaved: false } },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    canvas.getByRole("button", { name: "Reload" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const page = within(canvasElement.ownerDocument.body);
+    const details = await page.findByRole("dialog");
+    await waitFor(() =>
+      expect(
+        within(details).getByRole("button", { name: "Reload" }),
+      ).toHaveFocus(),
+    );
+    await userEvent.keyboard("{Enter}");
     await expect(args.onReload).toHaveBeenCalledOnce();
   },
 });
@@ -112,7 +137,7 @@ export const EditingPaused = meta.story({
   play: async ({ args, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     const dialog = await page.findByRole("alertdialog");
-    await expect(dialog).toHaveTextContent("changed too much");
+    await expect(dialog).toHaveTextContent("could not be saved");
     await userEvent.click(
       page.getByRole("button", { name: "Review my edits first" }),
     );
@@ -121,12 +146,7 @@ export const EditingPaused = meta.story({
 });
 
 export const ReviewingPausedEdits = meta.story({
-  args: {
-    problem: {
-      ...paused,
-      write: { ...unsavedPage, ...paused.write, minimized: true },
-    },
-  },
+  args: { minimized: true, problem: paused },
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.queryByRole("alertdialog")).toBeNull();
@@ -159,10 +179,78 @@ export const NoLongerAvailable = meta.story({
   },
 });
 
+/** The saved note is damaged, or needs a newer editor. */
+export const CannotBeOpened = meta.story({
+  args: {
+    problem: {
+      kind: "unavailable",
+      unsaved: false,
+      write: {
+        ...unsavedPage,
+        busy: false,
+        issue:
+          "Try reopening this document. If it still won’t open, contact support.",
+        status: "unavailable",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByRole("alertdialog")).toHaveTextContent(
+      "This document can’t be edited safely.",
+    );
+    await expect(page.queryByRole("button", { name: /Discard/ })).toBeNull();
+  },
+});
+
+/** The rest of the journal still works, so it waits until it is pressed. */
+export const EntryNotOpened = meta.story({
+  args: {
+    problem: {
+      kind: "unreadable",
+      unsaved: false,
+      write: {
+        busy: false,
+        id: "view:1",
+        issue:
+          "The writing of Wednesday, December 23 can’t be shown. It has not been changed.",
+        status: "unreadable",
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(page.queryByRole("dialog")).toBeNull();
+    await expect(page.queryByRole("alertdialog")).toBeNull();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Entry not opened" }),
+    );
+    const details = await page.findByRole("dialog");
+    await expect(details).toHaveTextContent("Wednesday, December 23");
+    await expect(details).toHaveTextContent("Your other entries are saved.");
+  },
+});
+
+export const DarkEntryNotOpened = EntryNotOpened.extend({
+  globals: { theme: "dark" },
+});
+
 export const DarkTitleNotSaved = TitleNotSaved.extend({
   globals: { theme: "dark" },
 });
 
 export const DarkEditingPaused = EditingPaused.extend({
   globals: { theme: "dark" },
+});
+
+export const DarkOffline = OfflineWithUnsavedEdits.extend({
+  globals: { theme: "dark" },
+});
+
+export const DarkCannotBeOpened = CannotBeOpened.extend({
+  globals: { theme: "dark" },
+});
+
+export const PhoneEditingPaused = EditingPaused.extend({
+  globals: { viewport: { value: "mobile" } },
 });

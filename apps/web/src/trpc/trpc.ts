@@ -64,10 +64,14 @@ export const createTRPCContext = async (opts: {
  * transformer
  */
 const t = initTRPC.context<typeof createTRPCContext>().create({
-  errorFormatter: ({ shape, error }) => ({
+  errorFormatter: ({ shape, error, type }) => ({
     ...shape,
     data: {
       ...shape.data,
+      // The app and its API are deployed together. Only a tab from before a
+      // deployment asks for a procedure that is gone, and it has to reload.
+      ...(error.code === "NOT_FOUND" &&
+        type === "unknown" && { code: "PRECONDITION_FAILED" as const }),
       zodError:
         error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
     },

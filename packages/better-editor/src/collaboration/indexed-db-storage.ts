@@ -110,11 +110,12 @@ export function createIndexedDbStorage({
 
   return {
     async clear() {
+      // Open documents forget their edits, even if the device never answers.
+      tellListeners();
       await transact("readwrite", async (rows) => {
         const keys = await request(rows.index(BY_ACCOUNT).getAllKeys(account));
         for (const key of keys) rows.delete(key);
       });
-      tellListeners();
       tab.announceCleared(account);
     },
     async count() {

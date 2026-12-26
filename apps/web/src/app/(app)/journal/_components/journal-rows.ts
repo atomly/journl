@@ -1,16 +1,8 @@
 import { addDays } from "~/lib/local-date";
-import type { JournalListEntry } from "~/trpc";
+import type { JournalFeedPage, JournalListEntry } from "~/trpc";
 
 /** The loaded part of the journal, newest first. */
-export type JournalFeed = {
-  pages: {
-    entries: JournalListEntry[];
-    /** Load past this date for newer entries. Null when there are none. */
-    newer: string | null;
-    /** Load past this date for older entries. Null when there are none. */
-    older: string | null;
-  }[];
-};
+export type JournalFeed = { pages: JournalFeedPage[] };
 
 export type JournalRow =
   | { type: "day"; key: string; entry: JournalListEntry }
@@ -40,6 +32,8 @@ export function journalRows(
   const days = new Map<string, JournalListEntry>();
   // An empty day whose neighbors have not loaded yet has no place to go.
   for (const date of open) if (covers(feed, date)) days.set(date, { date });
+  for (const entry of feed.pages.flatMap((page) => page.empty))
+    if (days.has(entry.date)) days.set(entry.date, entry);
   for (const page of feed.pages)
     for (const entry of page.entries) days.set(entry.date, entry);
 
@@ -71,27 +65,34 @@ function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
-/** Add a new entry in its place, or replace what the feed has for its date. */
+/**
+ * Replace what the feed has for a date, or add the date in its place.
+ *
+ * A date the feed has not loaded around yet stays out. It comes with the rest.
+ */
 export function recordEntry<T extends JournalFeed>(
   feed: T,
   entry: JournalListEntry,
 ): T {
+  if (!covers(feed, entry.date)) return feed;
   const index = feed.pages.findIndex(
     (page) => page.older === null || entry.date >= page.older,
   );
+  const list = entry.document_id ? "entries" : "empty";
+  const others = ({ date }: JournalListEntry) => date !== entry.date;
   return {
     ...feed,
-    pages: feed.pages.map((page, at) =>
-      at === index
-        ? {
-            ...page,
-            entries: [
-              ...page.entries.filter((other) => other.date > entry.date),
-              entry,
-              ...page.entries.filter((other) => other.date < entry.date),
-            ],
-          }
-        : page,
-    ),
+    pages: feed.pages.map((page, at) => {
+      const next = {
+        ...page,
+        empty: page.empty.filter(others),
+        entries: page.entries.filter(others),
+      };
+      if (at === index)
+        next[list] = [...next[list], entry].sort((a, b) =>
+          b.date.localeCompare(a.date),
+        );
+      return next;
+    }),
   };
 }

@@ -1,5 +1,5 @@
+import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
 import { db } from "@acme/db/client";
-import { TRPCError } from "@trpc/server";
 import { after } from "next/server";
 import { streamDocumentWriter } from "~/ai/server/document-writer";
 import {
@@ -12,7 +12,7 @@ import {
 } from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
-import { openServerDraft } from "~/documents/collaboration";
+import { documentServer } from "~/documents/document-adapter";
 import { documentProtocol } from "~/documents/protocol";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
@@ -61,12 +61,15 @@ const handler = withAuthGuard(
               { error: "Document not found" },
               { status: 404 },
             );
-          const draft = await openServerDraft(
-            { afterResponse: after, db, session },
-            documentId,
-          );
+          const documents = documentServer({
+            afterResponse: after,
+            db,
+            session,
+          });
+          const draft = await documents.open(documentId);
           return await streamDocumentWriter({
-            commit: (operations) => draft.commit(runId, operations, req.signal),
+            commit: (operations) =>
+              draft.save(operations, { id: runId, signal: req.signal }),
             request: { ...request, blocks: draft.blocks },
             signal: req.signal,
             user,
@@ -95,9 +98,7 @@ const handler = withAuthGuard(
         if (req.signal.aborted) return new Response(null, { status: 499 });
         if (error instanceof InvalidDocumentWriterRequest)
           return Response.json({ error: error.message }, { status: 400 });
-        if (error instanceof TRPCError && error.code === "CONFLICT")
-          return Response.json({ error: error.message }, { status: 409 });
-        if (error instanceof TRPCError && error.code === "NOT_FOUND")
+        if (error instanceof DocumentError && error.reason === "missing")
           return Response.json(
             { error: "Document not found" },
             { status: 404 },

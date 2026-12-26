@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
+  expectSaved,
   journalEditor,
   observePageErrors,
   test,
@@ -53,7 +54,7 @@ async function write(page: Page, date: string, text: string) {
   await page.goto(`/journal/${date}`);
   await expect(journalEditor(page, date)).toBeEditable();
   await journalEditor(page, date).fill(text);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expectSaved(page);
 }
 
 test.describe("with saved writing", () => {
@@ -176,7 +177,7 @@ test.describe("with saved writing", () => {
 
     // Other tests expect the seeded writing right below today.
     await journalEditor(page, long).fill("");
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await expectSaved(page);
   });
 });
 

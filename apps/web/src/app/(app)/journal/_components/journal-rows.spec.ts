@@ -6,14 +6,19 @@ import {
   recordEntry,
 } from "./journal-rows";
 
-const entry = (date: string) => ({ date });
+const entry = (date: string) => ({ date, document_id: date });
 const page = (
   dates: string[],
   {
     newer = null,
     older = null,
   }: Partial<Omit<JournalFeed["pages"][0], "entries">> = {},
-) => ({ entries: dates.map(entry), newer, older });
+): JournalFeed["pages"][0] => ({
+  empty: [],
+  entries: dates.map(entry),
+  newer,
+  older,
+});
 
 const feed: JournalFeed = {
   pages: [
@@ -91,9 +96,63 @@ test("a new entry takes its place, also on a page without entries", () => {
     ["2026-12-20", "2026-12-19", "2026-11-28"],
   ]);
   const again = recordEntry(next, entry("2026-12-20"));
-  expect(again.pages[1]?.entries[0]).toEqual({ date: "2026-12-20" });
+  expect(again.pages[1]?.entries[0]).toEqual(entry("2026-12-20"));
   expect(again.pages[1]?.entries).toHaveLength(3);
   expect(recordEntry({ pages: [page([])] }, entry("2026-12-24"))).toEqual({
     pages: [page(["2026-12-24"])],
   });
+});
+
+const document = { documentId: "reserved", revision: 0, state: "" };
+
+test("an empty day opens with the document that the server prepared for it", () => {
+  const prepared = {
+    pages: [
+      {
+        ...page(["2026-12-23"]),
+        empty: [
+          { date: "2026-12-25", document },
+          { date: "2026-12-24", document },
+        ],
+      },
+    ],
+  };
+  // The server prepares later days too. They only show once they start.
+  expect(journalRows(prepared, { open: ["2026-12-24"] })).toEqual([
+    {
+      entry: { date: "2026-12-24", document },
+      key: "2026-12-24",
+      type: "day",
+    },
+    { entry: entry("2026-12-23"), key: "2026-12-23", type: "day" },
+  ]);
+});
+
+test("a day moves between the written and the empty ones as its writing does", () => {
+  const empty = { date: "2026-12-20", document };
+  const opened = recordEntry(feed, empty);
+  expect(opened.pages[1]?.empty).toEqual([empty]);
+  expect(read(opened, { open: [] })).toEqual(read(feed, { open: [] }));
+
+  const written = recordEntry(opened, { ...empty, document_id: "reserved" });
+  expect(written.pages[1]?.empty).toEqual([]);
+  expect(read(written, { open: [] })).toContain("2026-12-20");
+
+  // Its writing moved to another workspace.
+  expect(read(recordEntry(written, empty), { open: [] })).toEqual(
+    read(feed, { open: [] }),
+  );
+});
+
+test("a day outside the loaded part stays out until the days between have loaded", () => {
+  const middle = {
+    pages: [
+      page(["2026-11-21", "2026-11-03"], {
+        newer: "2026-11-21",
+        older: "2026-11-03",
+      }),
+    ],
+  };
+  expect(recordEntry(middle, entry("2026-12-24"))).toBe(middle);
+  expect(recordEntry(middle, entry("2026-10-01"))).toBe(middle);
 });

@@ -7,7 +7,7 @@ const fixture = vi.hoisted(() => ({
   navigate: (_options: { replace?: boolean; to: string }) => {},
   pathname: "/auth/sign-in",
   push: vi.fn(),
-  unsaved: false,
+  signOut: vi.fn((_path: string, { open }: { open(): void }) => open()),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +18,7 @@ vi.mock("~/auth/client", () => ({
   authClient: { signIn: { social: vi.fn() } },
 }));
 vi.mock("~/components/editor/editor-writes", () => ({
-  useUnsavedWrites: () => () => fixture.unsaved,
+  useSignOut: () => fixture.signOut,
 }));
 vi.mock("~/components/auth/auth-provider", () => ({
   AuthProvider: ({
@@ -44,7 +44,6 @@ vi.mock("~/components/auth/auth-provider", () => ({
 
 beforeEach(() => {
   fixture.pathname = "/auth/sign-in";
-  fixture.unsaved = false;
 });
 
 test("nested sign-in providers inherit preview password login without a reset-email link", () => {
@@ -99,34 +98,42 @@ test.each([
 });
 
 test.each([
-  ["/auth/sign-out", "unsaved", false, "assign"],
-  [
-    "/auth/sign-in?reauthenticate=true&redirectTo=%2Fjournal",
-    "saved",
-    false,
-    "assign",
-  ],
-  ["/auth/sign-in", "saved", true, "replace"],
-] as const)(
-  "opening %s with %s edits loads the page in full",
-  (to, edits, replace, method) => {
-    fixture.unsaved = edits === "unsaved";
-    renderToStaticMarkup(
-      <BetterAuthProvider passwordSignIn>Sign in</BetterAuthProvider>,
-    );
-    const location = {
-      assign: vi.fn(),
-      origin: "https://journl.test",
-      replace: vi.fn(),
-    };
-    vi.stubGlobal("window", { location });
-    fixture.push.mockClear();
-    try {
-      fixture.navigate({ replace, to });
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    expect(location[method]).toHaveBeenCalledExactlyOnceWith(to);
-    expect(fixture.push).not.toHaveBeenCalled();
-  },
-);
+  ["/auth/sign-in?reauthenticate=true&redirectTo=%2Fjournal", false, "assign"],
+  ["/auth/sign-in", true, "replace"],
+] as const)("opening %s loads the page in full", (to, replace, method) => {
+  renderToStaticMarkup(
+    <BetterAuthProvider passwordSignIn>Sign in</BetterAuthProvider>,
+  );
+  const location = {
+    assign: vi.fn(),
+    origin: "https://journl.test",
+    replace: vi.fn(),
+  };
+  vi.stubGlobal("window", { location });
+  fixture.push.mockClear();
+  try {
+    fixture.navigate({ replace, to });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(location[method]).toHaveBeenCalledExactlyOnceWith(to);
+  expect(fixture.push).not.toHaveBeenCalled();
+});
+
+test("signing out can ask about unsaved edits before it opens", () => {
+  fixture.signOut.mockImplementationOnce(() => {});
+  renderToStaticMarkup(
+    <BetterAuthProvider passwordSignIn>Sign in</BetterAuthProvider>,
+  );
+  vi.stubGlobal("window", { location: { origin: "https://journl.test" } });
+  fixture.push.mockClear();
+  try {
+    fixture.navigate({ to: "/auth/sign-out" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(fixture.signOut).toHaveBeenLastCalledWith("/auth/sign-out", {
+    open: expect.any(Function),
+  });
+  expect(fixture.push).not.toHaveBeenCalled();
+});

@@ -13,8 +13,9 @@ Choose a path through the decisions.
 - **Editor.** Follow a [custom reference](0018-better-editor-definitions.md)
   from its definition through React, a concurrent move and a saved edit.
 - **Concurrent editing.** Start with [document sessions](0014-document-sessions.md),
-  then read about [event delivery](0010-document-events.md) and
-  [overlapping edits](0015-merge-overlapping-edits.md).
+  then read about [event delivery](0010-document-events.md),
+  [overlapping edits](0015-merge-overlapping-edits.md) and
+  [opening, saving and restoring edits](0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it).
 - **AI.** Connect [chat and writing](0009-chat-and-writing.md) to
   [quota checks](0003-usage-guards.md) and [background work](0002-app-workflows.md).
   See how each task [chooses its model](0021-ai-gateway.md).
@@ -40,8 +41,8 @@ is superseded.
 | [0011 · Run CI browser tests against one production build](0011-production-browser-tests.md) | 2026-12-18 | Accepted |
 | [0012 · Enable row-level security and enforce ownership in the app](0012-database-access.md) | 2026-12-18 | Accepted |
 | [0013 · Keep workspace dependencies explicit and align shared versions](0013-workspace-dependencies.md) | 2026-12-18 | Accepted |
-| [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Accepted |
-| [0015 · Merge overlapping edits in the session and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
+| [0014 · Use one document session for pages, journals and agents](0014-document-sessions.md) | 2026-12-18 | Browser session superseded by [0018](0018-better-editor-definitions.md) |
+| [0015 · Merge overlapping edits in the browser and on the server](0015-merge-overlapping-edits.md) | 2026-12-18 | Accepted |
 | [0016 · Keep navigation and Ask Journl independent of the open note](0016-independent-workspace-panels.md) | 2026-12-01 | Accepted |
 | [0017 · Keep Mastra's tables in their own schema](0017-mastra-schema.md) | 2026-12-18 | Accepted |
 | [0018 · Compose document definitions and keep application behavior outside BetterEditor](0018-better-editor-definitions.md) | 2026-12-18 | Table cell rule superseded by [0019](0019-structured-table-cells.md) |

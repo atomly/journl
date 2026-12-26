@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "@acme/db";
+import { eq, inArray } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import { documentProtocol } from "~/documents/protocol";
 import { createPostgresFixture } from "~/testing/postgres";
+import { storedBlocks } from "~/testing/stored-blocks";
 import { listWorkspaces } from "~/workspaces/server";
 import { type BlockTransaction, saveBlocks } from "../shared/block-transaction";
 import type { TRPCContext } from "../trpc";
@@ -21,12 +21,13 @@ vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
   return {
+    accountProcedure: t.procedure,
     protectedProcedure: t.procedure,
     usageGuard: t.middleware(({ next }) => next()),
   };
 });
 
-const { db, client } = createPostgresFixture(
+const { db, client, queries } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
       ([name]) =>
@@ -138,6 +139,15 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     .orderBy(schema.BlockEdge.to_id);
   const first = await caller.journal.getFeed({ limit: 1 });
   expect(first.older).toBe("2020-01-31");
+  expect(first.entries).toMatchObject([
+    { document: { documentId: docs[0], state: expect.any(String) } },
+  ]);
+  // Only what was asked for is converted.
+  const converted = await db
+    .select({ id: schema.DocumentCollaboration.document_id })
+    .from(schema.DocumentCollaboration)
+    .where(inArray(schema.DocumentCollaboration.document_id, docs));
+  expect(converted).toEqual([{ id: docs[0] }]);
   const second = await caller.journal.getFeed({
     cursor: { before: "2020-01-31" },
     limit: 1,
@@ -146,15 +156,19 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
   expect(second.entries).toMatchObject([
     { contentReadError: true, date: "2020-01-30" },
   ]);
-  expect(second.entries[0]).not.toHaveProperty("blocks");
+  expect(second.entries[0]).not.toHaveProperty("document");
   const third = await caller.journal.getFeed({
     cursor: { before: "2020-01-30" },
     limit: 1,
   });
   expect(third.entries).toMatchObject([
-    { blocks: expect.any(Array), date: "2020-01-29" },
+    {
+      date: "2020-01-29",
+      document: { documentId: docs[2], state: expect.any(String) },
+    },
   ]);
   expect(third.older).toBeNull();
+  expect(JSON.stringify(second)).not.toContain("Original stored writing");
   expect(
     await db.select().from(schema.BlockNode).orderBy(schema.BlockNode.id),
   ).toEqual(originalNodes);
@@ -206,13 +220,55 @@ const save = (documentId: string, transactions: BlockTransaction[]) =>
 
 /** Returns the document of a journal entry with the given blocks. */
 async function journalFixture(transactions: BlockTransaction[]) {
-  const { documentId } = await caller.journal.open({
-    date,
-    protocol: documentProtocol,
-  });
+  const { document } = await caller.journal.getByDate({ date });
+  if (!document) throw new Error("Missing document");
+  const { documentId } = document;
   await save(documentId, transactions);
   return documentId;
 }
+
+test("a page with damaged writing opens without a document", async () => {
+  const documentId = randomUUID();
+  await db
+    .insert(schema.Document)
+    .values({ id: documentId, user_id: owner, workspace_id: owner });
+  const pageId = randomUUID();
+  await db.insert(schema.Page).values({
+    document_id: documentId,
+    id: pageId,
+    title: "Summer in Lisbon",
+    user_id: owner,
+    workspace_id: owner,
+  });
+  const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+  const owned = {
+    document_id: documentId,
+    user_id: owner,
+    workspace_id: owner,
+  };
+  await db.insert(schema.BlockNode).values(
+    [first, second, third].map((id) => ({
+      ...owned,
+      data: { content: "Original stored writing", type: "paragraph" as const },
+      id,
+    })),
+  );
+  // Two blocks claim the same place.
+  await db.insert(schema.BlockEdge).values(
+    [second, third].map((id) => ({
+      ...owned,
+      from_id: first,
+      to_id: id,
+      type: "sibling" as const,
+    })),
+  );
+
+  expect(await caller.pages.getById({ id: pageId })).toMatchObject({
+    document: null,
+    title: "Summer in Lisbon",
+  });
+  expect(await db.select().from(schema.BlockNode)).toHaveLength(3);
+});
 
 test("Journl content survives the existing save/read API with nested IDs and JSON-null table widths", async () => {
   const page = await pageFixture();
@@ -264,12 +320,13 @@ test("Journl content survives the existing save/read API with nested IDs and JSO
   const saved = await caller.pages.getById({ id: page.id });
   expect(saved?.node_id).toEqual(expect.any(String));
   expect(saved?.edge_id).toEqual(expect.any(String));
-  expect(saved?.blocks?.map((block) => block.id)).toEqual([parent, table]);
-  expect(saved?.blocks?.[0].children?.[0]).toMatchObject({
+  const blocks = await storedBlocks(db, page.document_id);
+  expect(blocks.map((block) => block.id)).toEqual([parent, table]);
+  expect(blocks[0]?.children?.[0]).toMatchObject({
     content: "Nested writing",
     id: child,
   });
-  expect(saved?.blocks?.[1]).toMatchObject({
+  expect(blocks[1]).toMatchObject({
     content: {
       columnWidths: [undefined, 140],
       headerRows: 1,
@@ -316,9 +373,9 @@ test("Tiptap save adapter retains a moved child when its former parent is remove
     { id: parent, type: "remove" },
   ]);
   await save(page.document_id, documentSaveTransactions(before, after));
-  const read = await caller.pages.getById({ id: page.id });
-  expect(read?.blocks?.map((block) => block.id)).toEqual([sibling, child]);
-  expect(read?.blocks?.[1]).toMatchObject({
+  const blocks = await storedBlocks(db, page.document_id);
+  expect(blocks.map((block) => block.id)).toEqual([sibling, child]);
+  expect(blocks[1]).toMatchObject({
     content: "Child writing",
     id: child,
   });
@@ -358,7 +415,10 @@ test("converting a journal entry transfers its document and leaves an indexed pa
     title: "Moved writing",
   });
   expect(moved.page.document_id).toBe(documentId);
-  expect(moved.entry.document_id).not.toBe(documentId);
+  const entry = await caller.journal.getByDate({ date });
+  const replacementId = entry.document?.documentId;
+  if (!replacementId) throw new Error("Missing journal document");
+  expect(replacementId).not.toBe(documentId);
   expect(
     await db
       .select()
@@ -371,20 +431,22 @@ test("converting a journal entry transfers its document and leaves an indexed pa
       .from(schema.BlockEdge)
       .where(eq(schema.BlockEdge.document_id, documentId)),
   ).toEqual(originalEdges);
-  expect(moved.entry.blocks[0]).toMatchObject({
+  expect((await storedBlocks(db, replacementId))[0]).toMatchObject({
     props: { documentId, url: `/w/${owner}/pages/${moved.page.id}` },
     type: "referenceCard",
   });
   expect(await caller.pages.getById({ id: moved.page.id })).toMatchObject({
-    blocks: [{ children: [{ id: child }], id: first }, { id: second }],
+    document: { documentId },
     node_id: expect.any(String),
   });
+  expect(await storedBlocks(db, documentId)).toMatchObject([
+    { children: [{ id: child }], id: first },
+    { id: second },
+  ]);
   const refs = await db
     .select()
     .from(schema.DocumentReference)
-    .where(
-      eq(schema.DocumentReference.source_document_id, moved.entry.document_id),
-    );
+    .where(eq(schema.DocumentReference.source_document_id, replacementId));
   expect(refs).toHaveLength(1);
   expect(refs[0]?.target_document_id).toBe(documentId);
   await expect(
@@ -459,4 +521,38 @@ test("a delayed rename cannot undo an acknowledged revert", async () => {
     title: current.title,
     updated_at: expect.any(String),
   });
+});
+
+test("a saved date transfers its shared content once and verifies the revision before editing", async () => {
+  const documentId = randomUUID();
+  await db
+    .insert(schema.Document)
+    .values({ id: documentId, user_id: owner, workspace_id: owner });
+  await db.insert(schema.JournalEntry).values({
+    date,
+    document_id: documentId,
+    user_id: owner,
+    workspace_id: owner,
+  });
+  await db.insert(schema.BlockNode).values({
+    data: { content: "Saved writing", type: "paragraph" },
+    document_id: documentId,
+    id: randomUUID(),
+    user_id: owner,
+    workspace_id: owner,
+  });
+  const before = { cursor: { before: "2026-10-02" }, limit: 1 };
+  const page = await caller.journal.getFeed(before);
+  const entry = page.entries[0];
+  expect(entry).not.toHaveProperty("blocks");
+  expect(entry?.document).toEqual({
+    documentId,
+    revision: 0,
+    state: expect.any(String),
+  });
+  // Later reads get everything in one query, so scrolling back stays fast.
+  queries.length = 0;
+  const later = await caller.journal.getFeed(before);
+  expect(later.entries).toEqual([entry]);
+  expect(queries).toHaveLength(1);
 });

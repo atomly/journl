@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { DynamicPageEditor } from "~/app/(app)/pages/_components/page-editor.dynamic";
 import { PageShell } from "~/app/(app)/pages/_components/page-shell";
+import { UnreadablePage } from "~/app/(app)/pages/_components/unreadable-page";
 import { getSession } from "~/auth/server";
 import { api } from "~/trpc/server";
 import { redirectMovedItem } from "~/workspaces/legacy-page";
@@ -22,7 +23,14 @@ export default async function Page({
     return redirectMovedItem("pages", id, workspaceId, await searchParams);
   return (
     <PageShell page={{ id }}>
-      <DynamicPageEditor key={`${session.user.id}:${id}`} page={page} />
+      {page.document ? (
+        <DynamicPageEditor
+          key={`${session.user.id}:${id}`}
+          page={{ ...page, document: page.document }}
+        />
+      ) : (
+        <UnreadablePage title={page.title} />
+      )}
     </PageShell>
   );
 }

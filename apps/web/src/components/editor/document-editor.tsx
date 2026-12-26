@@ -6,8 +6,6 @@ import type { DocumentEditorServices } from "./document-editor-services";
 import {
   DocumentEditor,
   type DocumentEditorProps,
-  DocumentPreview,
-  type DocumentPreviewProps,
 } from "./document-editor-view";
 import "./document-editor.css";
 import type { Editor } from "@tiptap/core";
@@ -24,22 +22,16 @@ import { createNoteLinks } from "./note-links";
 import { ReferenceClientContext } from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
-type LinkedBlockProps = {
-  /** Go to the block in the address, if this document has it. On by default. */
-  revealLinkedBlock?: boolean;
-};
-
 export function ConnectedDocumentEditor({
   revealLinkedBlock = true,
   ...props
-}: DocumentEditorProps &
-  LinkedBlockProps & {
-    agentEditorId?: JournlAgentContext["activeEditors"][number];
-    /** Lets the assistant save whole-document edits on the server. */
-    writer?: DocumentWriter;
-    /** The note being edited, which `@` leaves out of its suggestions. */
-    documentId?: string;
-  }) {
+}: DocumentEditorProps & {
+  agentEditorId?: JournlAgentContext["activeEditors"][number];
+  /** Go to the block in the address, if this document has it. On by default. */
+  revealLinkedBlock?: boolean;
+  /** Lets the assistant save whole-document edits on the server. */
+  writer?: DocumentWriter;
+}) {
   const references = useReferenceClient();
   const { registerEditor } = useJournlAgent();
   const [mounted, setMounted] = useState<{
@@ -86,32 +78,11 @@ export function ConnectedDocumentEditor({
       {instance ? <SelectionQuoteAction editor={instance} /> : null}
       {instance ? (
         <NoteLinkMenu
-          documentId={props.documentId}
+          documentId={props.document.id}
           editor={instance}
           keys={noteLinks.keys}
         />
       ) : null}
-    </ReferenceClientContext.Provider>
-  );
-}
-
-export function ConnectedDocumentPreview({
-  revealLinkedBlock = true,
-  ...props
-}: DocumentPreviewProps & LinkedBlockProps) {
-  const references = useReferenceClient();
-  const services = useDocumentServices(props.services);
-  return (
-    <ReferenceClientContext.Provider value={references ?? null}>
-      <DocumentPreview
-        {...props}
-        className={cn("journl-document-editor", props.className)}
-        services={services}
-        onReady={(editor) => {
-          if (revealLinkedBlock) goToLinkedBlock(editor);
-          props.onReady?.(editor);
-        }}
-      />
     </ReferenceClientContext.Provider>
   );
 }

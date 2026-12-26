@@ -155,8 +155,8 @@ export function insertTiptapReference(
       apply(resolved, failed);
       return;
     }
-    // A session can lock the editor while it catches up. Finish the lookup
-    // once editing resumes, rather than leaving the reference pending.
+    // The editor is locked while the assistant writes. Finish the lookup once
+    // it is unlocked, rather than leaving the reference pending.
     const observer = new MutationObserver(() => {
       if (view.isDestroyed) observer.disconnect();
       else if (view.editable) {

@@ -10,7 +10,10 @@ type TimeoutId = ReturnType<typeof setTimeout>;
 
 /** Receives what happens to one document. */
 export type StreamListener<Event> = {
-  /** The stream connected or dropped. Called once immediately with the current state. */
+  /**
+   * The stream connected or dropped. Called once immediately with the current
+   * state. It does not drop while the page is hidden.
+   */
   connection(connected: boolean): void;
   event(event: Event): void;
 };
@@ -30,7 +33,7 @@ export type StreamListener<Event> = {
  * @param options.decode - Reads one message. Return undefined to ignore it.
  * @returns A function that subscribes to one document and returns its unsubscribe.
  */
-export function createSseTransport<Event>(options: {
+export function createEventStream<Event>(options: {
   url(documentIds: string[]): string;
   decode(data: string): { documentId: string; event: Event } | undefined;
 }) {
@@ -59,12 +62,9 @@ export function createSseTransport<Event>(options: {
 
   function connect() {
     closeSource();
-    if (
-      !subscriptions.size ||
-      suspended ||
-      document.hidden ||
-      !navigator.onLine
-    ) {
+    // Closing the stream of a hidden page is not a failure to look into.
+    if (suspended || document.hidden) return;
+    if (!subscriptions.size || !navigator.onLine) {
       notifyConnection(false);
       return;
     }

@@ -1,12 +1,9 @@
 import type { inferProcedureInput, inferProcedureOutput } from "@trpc/server";
 import type { ApiRouter } from "./procedures";
 
+export type { JournalListEntry } from "./procedures/journal-content";
+export type { JournalFeedPage } from "./procedures/journal-feed";
 export type { BlockTransaction } from "./shared/block-transaction";
-
-/** A day in the journal. Without writing, it is only a date. */
-export type JournalListEntry =
-  | { date: string }
-  | inferProcedureOutput<ApiRouter["journal"]["getFeed"]>["entries"][number];
 
 export type Subscription = inferProcedureOutput<
   ApiRouter["subscription"]["getSubscription"]

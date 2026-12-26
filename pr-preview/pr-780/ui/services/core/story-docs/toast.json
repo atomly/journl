@@ -1,0 +1,66 @@
+{
+  "components": {
+    "toast": {
+      "id": "toast",
+      "name": "Message",
+      "path": "./src/toast.stories.tsx",
+      "import": "import { Button, Toaster } from '@acme/ui';",
+      "stories": {
+        "toast--one-action": {
+          "id": "toast--one-action",
+          "name": "One Action",
+          "snippet": "const OneAction = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const OneAction = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `undo` could not be resolved statically."
+        },
+        "toast--two-actions": {
+          "id": "toast--two-actions",
+          "name": "Two Actions",
+          "snippet": "const TwoActions = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const TwoActions = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "For a message that also leads somewhere.",
+          "warning": "Incomplete snippet: `undo`, `open` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

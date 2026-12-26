@@ -1,0 +1,262 @@
+{
+  "components": {
+    "workspaces-workspace-tabs": {
+      "id": "workspaces-workspace-tabs",
+      "path": "./src/workspaces/workspace-tabs.stories.tsx",
+      "name": "WorkspaceTabs",
+      "description": "The account's workspaces as a row of icons, four at a time.\n\nDrag an icon to reorder, or focus it and press Alt with an arrow key. Hold a\ndragged icon at either edge to carry it to the next group.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WorkspaceTabs",
+        "exportName": "WorkspaceTabs",
+        "filePath": "src/workspaces/workspace-tabs.tsx",
+        "props": {
+          "items": {
+            "name": "items",
+            "required": true,
+            "type": {
+              "name": "WorkspaceTab[]",
+              "element": {
+                "name": "WorkspaceTab"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "currentId": {
+            "name": "currentId",
+            "required": true,
+            "type": {
+              "name": "string | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "receiving": {
+            "name": "receiving",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "A page is being dragged, which can be held over a workspace.",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "openingId": {
+            "name": "openingId",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "The workspace it is held over, until that one shows.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "onIntent": {
+            "name": "onIntent",
+            "required": false,
+            "type": {
+              "name": "(id: string) => void"
+            },
+            "description": "The pointer or focus is on a workspace, so a switch may follow.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "onSelect": {
+            "name": "onSelect",
+            "required": true,
+            "type": {
+              "name": "(id: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "onReorder": {
+            "name": "onReorder",
+            "required": true,
+            "type": {
+              "name": "(ids: string[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          },
+          "onCreate": {
+            "name": "onCreate",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-tabs.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "items": {
+          "name": "items",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "WorkspaceTab[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "WorkspaceTab"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "WorkspaceTab[]"
+            }
+          }
+        },
+        "currentId": {
+          "name": "currentId",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "string | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | undefined"
+            }
+          }
+        },
+        "receiving": {
+          "name": "receiving",
+          "description": "A page is being dragged, which can be held over a workspace.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "openingId": {
+          "name": "openingId",
+          "description": "The workspace it is held over, until that one shows.",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onIntent": {
+          "name": "onIntent",
+          "description": "The pointer or focus is on a workspace, so a switch may follow.",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(id: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: string) => void"
+            }
+          }
+        },
+        "onSelect": {
+          "name": "onSelect",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(id: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: string) => void"
+            }
+          }
+        },
+        "onReorder": {
+          "name": "onReorder",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(ids: string[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(ids: string[]) => void"
+            }
+          }
+        },
+        "onCreate": {
+          "name": "onCreate",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "components": {
+    "app-app-subscription-components-plan-summary": {
+      "id": "app-app-subscription-components-plan-summary",
+      "path": "./src/app/(app)/subscription/_components/plan-summary.stories.tsx",
+      "name": "PlanSummary",
+      "description": "Someone's plan on one card: what they have, what happens next, and what they used.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlanSummary",
+        "exportName": "PlanSummary",
+        "filePath": "src/app/(app)/subscription/_components/plan-summary.tsx",
+        "props": {
+          "children": {
+            "name": "children",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "The button that changes the plan.",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          },
+          "label": {
+            "name": "label",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"Active\" | \"Ending\" | \"Paused\" | \"Payment problem\" | \"Trial\"",
+              "value": [
+                {
+                  "value": "\"Active\""
+                },
+                {
+                  "value": "\"Ending\""
+                },
+                {
+                  "value": "\"Paused\""
+                },
+                {
+                  "value": "\"Payment problem\""
+                },
+                {
+                  "value": "\"Trial\""
+                }
+              ]
+            },
+            "description": "The state of a paid plan.",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          },
+          "message": {
+            "name": "message",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "What happens next.",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          },
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          },
+          "price": {
+            "name": "price",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          },
+          "usage": {
+            "name": "usage",
+            "required": true,
+            "type": {
+              "name": "{ percent: number; resetsOn: string | null; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "PlanSummaryProps",
+              "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/subscription/_components/plan-summary.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "children": {
+          "name": "children",
+          "description": "The button that changes the plan.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "label": {
+          "name": "label",
+          "description": "The state of a paid plan.",
+          "type": {
+            "required": false,
+            "raw": "\"Active\" | \"Ending\" | \"Paused\" | \"Payment problem\" | \"Trial\"",
+            "name": "enum",
+            "value": [
+              "Active",
+              "Ending",
+              "Paused",
+              "Payment problem",
+              "Trial"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"Active\" | \"Ending\" | \"Paused\" | \"Payment problem\" | \"Trial\""
+            }
+          }
+        },
+        "message": {
+          "name": "message",
+          "description": "What happens next.",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "price": {
+          "name": "price",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "usage": {
+          "name": "usage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ percent: number; resetsOn: string | null; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ percent: number; resetsOn: string | null; }"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,293 @@
+{
+  "components": {
+    "app-app-journal-components-journal-month": {
+      "id": "app-app-journal-components-journal-month",
+      "name": "JournalMonth",
+      "path": "./src/app/(app)/journal/_components/journal-month.stories.tsx",
+      "import": "import { JournalMonth } from './journal-month';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "app-app-journal-components-journal-month--month": {
+          "id": "app-app-journal-components-journal-month--month",
+          "name": "Month",
+          "snippet": "const Month = () => (\n  <JournalMonth\n    month=\"2026-12\"\n    onMonthChange={fn()}\n    onPick={fn()}\n    reading=\"2026-12-14\"\n    today=\"2026-12-24\"\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}\n  />\n);",
+          "template": [
+            "const Month = () => (\n  <JournalMonth",
+            {
+              "kind": "attr",
+              "arg": "month",
+              "text": "\n    month=\"2026-12\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onMonthChange",
+              "text": "\n    onMonthChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "reading",
+              "text": "\n    reading=\"2026-12-14\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "written",
+              "text": "\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "month",
+                "onMonthChange",
+                "onPick",
+                "reading",
+                "today",
+                "written"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "app-app-journal-components-journal-month--loading": {
+          "id": "app-app-journal-components-journal-month--loading",
+          "name": "Loading",
+          "snippet": "const Loading = () => (\n  <JournalMonth\n    month=\"2026-12\"\n    onMonthChange={fn()}\n    onPick={fn()}\n    reading=\"2026-12-14\"\n    today=\"2026-12-24\"\n    written={[]}\n    loading\n  />\n);",
+          "template": [
+            "const Loading = () => (\n  <JournalMonth",
+            {
+              "kind": "attr",
+              "arg": "month",
+              "text": "\n    month=\"2026-12\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onMonthChange",
+              "text": "\n    onMonthChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "reading",
+              "text": "\n    reading=\"2026-12-14\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "written",
+              "text": "\n    written={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "loading",
+              "text": "\n    loading",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "month",
+                "onMonthChange",
+                "onPick",
+                "reading",
+                "today",
+                "written",
+                "loading"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "A faint dot waits under every day until the real ones are known."
+        },
+        "app-app-journal-components-journal-month--loads": {
+          "id": "app-app-journal-components-journal-month--loads",
+          "name": "Loads",
+          "snippet": "const Loads = (args) => {\n  const [month, setMonth] = useState(args.month);\n  const [loading, setLoading] = useState(false);\n  return (\n    <>\n      <JournalMonth\n        onPick={fn()} reading=\"2026-12-14\" today=\"2026-12-24\"\n        loading={loading}\n        month={month}\n        onMonthChange={(next) => {\n          setMonth(next);\n          setLoading(true);\n        }}\n        written={loading ? [] : [`${month}-06`, `${month}-13`]}\n      />\n      <button onClick={() => setLoading(false)} type=\"button\">\n        Finish\n      </button>\n    </>\n  );\n};",
+          "template": [
+            "const Loads = (args) => {\n  const [month, setMonth] = useState(args.month);\n  const [loading, setLoading] = useState(false);\n  return (\n    <>\n      <JournalMonth",
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n        onPick={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "reading",
+              "text": " reading=\"2026-12-14\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": " today=\"2026-12-24\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "loading",
+                "month",
+                "onMonthChange",
+                "written",
+                "onPick",
+                "reading",
+                "today"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n        loading={loading}\n        month={month}\n        onMonthChange={(next) => {\n          setMonth(next);\n          setLoading(true);\n        }}\n        written={loading ? [] : [`${month}-06`, `${month}-13`]}\n      />\n      <button onClick={() => setLoading(false)} type=\"button\">\n        Finish\n      </button>\n    </>\n  );\n};"
+          ],
+          "description": "Change the month to load it. A fast load only fades in the real dots."
+        },
+        "app-app-journal-components-journal-month--reading-today": {
+          "id": "app-app-journal-components-journal-month--reading-today",
+          "name": "Reading Today",
+          "snippet": "const ReadingToday = () => (\n  <JournalMonth\n    month=\"2026-12\"\n    onMonthChange={fn()}\n    onPick={fn()}\n    reading=\"2026-12-24\"\n    today=\"2026-12-24\"\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}\n  />\n);",
+          "template": [
+            "const ReadingToday = () => (\n  <JournalMonth",
+            {
+              "kind": "attr",
+              "arg": "month",
+              "text": "\n    month=\"2026-12\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onMonthChange",
+              "text": "\n    onMonthChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "reading",
+              "text": "\n    reading=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "written",
+              "text": "\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "month",
+                "onMonthChange",
+                "onPick",
+                "reading",
+                "today",
+                "written"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "app-app-journal-components-journal-month--other-years": {
+          "id": "app-app-journal-components-journal-month--other-years",
+          "name": "Other Years",
+          "snippet": "const OtherYears = (args) => {\n  const [month, setMonth] = useState(args.month);\n  return <JournalMonth\n    onPick={fn()}\n    reading=\"2026-12-14\"\n    today=\"2026-12-24\"\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}\n    month={month}\n    onMonthChange={setMonth}\n  />;\n};",
+          "template": [
+            "const OtherYears = (args) => {\n  const [month, setMonth] = useState(args.month);\n  return <JournalMonth",
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "reading",
+              "text": "\n    reading=\"2026-12-14\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "written",
+              "text": "\n    written={[\"2026-12-06\", \"2026-12-13\", \"2026-12-14\", \"2026-12-23\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "month",
+                "onMonthChange",
+                "onPick",
+                "reading",
+                "today",
+                "written"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n    month={month}\n    onMonthChange={setMonth}\n  />;\n};"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

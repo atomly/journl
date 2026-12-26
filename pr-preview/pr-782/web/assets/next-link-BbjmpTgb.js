@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{s as t}from"./chunk-242VQQM5-CCLELUHC.js";function n(e){return(0,r.jsx)(`a`,{...e})}var r;function i(){return(i=e((()=>{r=t()})))()}export{i as n,n as t};

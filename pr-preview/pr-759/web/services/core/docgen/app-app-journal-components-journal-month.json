@@ -1,0 +1,281 @@
+{
+  "components": {
+    "app-app-journal-components-journal-month": {
+      "id": "app-app-journal-components-journal-month",
+      "path": "./src/app/(app)/journal/_components/journal-month.stories.tsx",
+      "name": "JournalMonth",
+      "description": "One month to pick a day from.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "JournalMonth",
+        "exportName": "JournalMonth",
+        "filePath": "src/app/(app)/journal/_components/journal-month.tsx",
+        "props": {
+          "className": {
+            "name": "className",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "loading": {
+            "name": "loading",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Its days with writing are not known yet.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "month": {
+            "name": "month",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "Such as `2026-12`.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "onMonthChange": {
+            "name": "onMonthChange",
+            "required": true,
+            "type": {
+              "name": "(month: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "onPick": {
+            "name": "onPick",
+            "required": true,
+            "type": {
+              "name": "(date: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "reading": {
+            "name": "reading",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "The highlighted day.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "today": {
+            "name": "today",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "written": {
+            "name": "written",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "Days with writing.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          },
+          "autoFocus": {
+            "name": "autoFocus",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Start on the highlighted day, for a calendar that opens on request.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-month.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "className": {
+          "name": "className",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "loading": {
+          "name": "loading",
+          "description": "Its days with writing are not known yet.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "month": {
+          "name": "month",
+          "description": "Such as `2026-12`.",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onMonthChange": {
+          "name": "onMonthChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(month: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(month: string) => void"
+            }
+          }
+        },
+        "onPick": {
+          "name": "onPick",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(date: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(date: string) => void"
+            }
+          }
+        },
+        "reading": {
+          "name": "reading",
+          "description": "The highlighted day.",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "today": {
+          "name": "today",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "written": {
+          "name": "written",
+          "description": "Days with writing.",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "autoFocus": {
+          "name": "autoFocus",
+          "description": "Start on the highlighted day, for a calendar that opens on request.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,352 @@
+{
+  "components": {
+    "components-move-picker": {
+      "id": "components-move-picker",
+      "path": "./src/components/move-picker.stories.tsx",
+      "name": "MovePicker",
+      "description": "Choose where something goes. A small panel beside it, or a sheet at the\nbottom of a phone.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "MovePicker",
+        "exportName": "MovePicker",
+        "filePath": "src/components/move-picker.tsx",
+        "props": {
+          "groups": {
+            "name": "groups",
+            "required": true,
+            "type": {
+              "name": "readonly MoveGroup[]",
+              "element": {
+                "name": "MoveGroup"
+              }
+            },
+            "description": "Workspaces in order. The first one starts expanded.",
+            "defaultValue": null,
+            "parent": {
+              "name": "MoveListProps",
+              "fileName": "src/components/move-picker.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "MoveListProps",
+              "fileName": "src/components/move-picker.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "movingId": {
+            "name": "movingId",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "MoveListProps",
+              "fileName": "src/components/move-picker.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "onChoose": {
+            "name": "onChoose",
+            "required": true,
+            "type": {
+              "name": "(choice: MoveChoice) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "MoveListProps",
+              "fileName": "src/components/move-picker.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "status": {
+            "name": "status",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "Shown under the list, such as a load that failed.",
+            "defaultValue": null,
+            "parent": {
+              "name": "MoveListProps",
+              "fileName": "src/components/move-picker.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "anchor": {
+            "name": "anchor",
+            "required": true,
+            "type": {
+              "name": "Element | null"
+            },
+            "description": "What moves, on screen.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "finalFocus": {
+            "name": "finalFocus",
+            "required": false,
+            "type": {
+              "name": "boolean | RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null) | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "onOpenChange": {
+            "name": "onOpenChange",
+            "required": true,
+            "type": {
+              "name": "(open: boolean) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "open": {
+            "name": "open",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          },
+          "side": {
+            "name": "side",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"bottom\" | \"right\"",
+              "value": [
+                {
+                  "value": "\"bottom\""
+                },
+                {
+                  "value": "\"right\""
+                }
+              ]
+            },
+            "description": "Where the panel has room. It moves itself when there is none.",
+            "defaultValue": {
+              "value": "\"right\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/move-picker.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "groups": {
+          "name": "groups",
+          "description": "Workspaces in order. The first one starts expanded.",
+          "type": {
+            "required": true,
+            "raw": "readonly MoveGroup[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "MoveGroup"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly MoveGroup[]"
+            }
+          }
+        },
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "movingId": {
+          "name": "movingId",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onChoose": {
+          "name": "onChoose",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(choice: MoveChoice) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(choice: MoveChoice) => void"
+            }
+          }
+        },
+        "status": {
+          "name": "status",
+          "description": "Shown under the list, such as a load that failed.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "anchor": {
+          "name": "anchor",
+          "description": "What moves, on screen.",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Element | null"
+          },
+          "table": {
+            "type": {
+              "summary": "Element | null"
+            }
+          }
+        },
+        "finalFocus": {
+          "name": "finalFocus",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "boolean | RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null) | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean | RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null) | undefined"
+            }
+          }
+        },
+        "onOpenChange": {
+          "name": "onOpenChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(open: boolean) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(open: boolean) => void"
+            }
+          }
+        },
+        "open": {
+          "name": "open",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "side": {
+          "name": "side",
+          "description": "Where the panel has room. It moves itself when there is none.",
+          "type": {
+            "required": false,
+            "raw": "\"bottom\" | \"right\"",
+            "name": "enum",
+            "value": [
+              "bottom",
+              "right"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"bottom\" | \"right\""
+            },
+            "defaultValue": {
+              "summary": "\"right\""
+            }
+          }
+        }
+      }
+    }
+  }
+}

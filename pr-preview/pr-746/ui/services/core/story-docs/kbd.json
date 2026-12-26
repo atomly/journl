@@ -1,0 +1,46 @@
+{
+  "components": {
+    "kbd": {
+      "id": "kbd",
+      "name": "Kbd",
+      "path": "./src/kbd.stories.tsx",
+      "import": "import {\n  Button,\n  Kbd,\n  KbdGroup,\n  Tooltip,\n  TooltipContent,\n  TooltipProvider,\n  TooltipTrigger,\n} from '@acme/ui';",
+      "stories": {
+        "kbd--keys": {
+          "id": "kbd--keys",
+          "name": "Keys",
+          "snippet": "const Keys = () => (\n  <KbdGroup>\n    <Kbd>⌘</Kbd>\n    <Kbd>⇧</Kbd>\n    <Kbd>Z</Kbd>\n  </KbdGroup>\n);",
+          "template": [
+            "const Keys = () => (\n  <KbdGroup>\n    <Kbd>⌘</Kbd>\n    <Kbd>⇧</Kbd>\n    <Kbd>Z</Kbd>\n  </KbdGroup>\n);"
+          ]
+        },
+        "kbd--in-tooltip": {
+          "id": "kbd--in-tooltip",
+          "name": "In Tooltip",
+          "snippet": "const InTooltip = () => (\n  <TooltipProvider delay={0}>\n    <Tooltip defaultOpen>\n      <TooltipTrigger\n        aria-keyshortcuts=\"Shift+W\"\n        render={<Button variant=\"outline\">Close window</Button>}\n      />\n      <TooltipContent>\n        Close window\n        <KbdGroup>\n          <Kbd>Shift</Kbd>\n          <Kbd>W</Kbd>\n        </KbdGroup>\n      </TooltipContent>\n    </Tooltip>\n  </TooltipProvider>\n);",
+          "template": [
+            "const InTooltip = () => (\n  <TooltipProvider delay={0}>\n    <Tooltip defaultOpen>\n      <TooltipTrigger\n        aria-keyshortcuts=\"Shift+W\"\n        render={<Button variant=\"outline\">Close window</Button>}\n      />\n      <TooltipContent>\n        Close window\n        <KbdGroup>\n          <Kbd>Shift</Kbd>\n          <Kbd>W</Kbd>\n        </KbdGroup>\n      </TooltipContent>\n    </Tooltip>\n  </TooltipProvider>\n);"
+          ]
+        },
+        "kbd--dark-in-tooltip": {
+          "id": "kbd--dark-in-tooltip",
+          "name": "Dark In Tooltip",
+          "snippet": "const DarkInTooltip = () => <Kbd />;",
+          "template": [
+            "const DarkInTooltip = () => <Kbd",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

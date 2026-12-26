@@ -1,0 +1,48 @@
+{
+  "components": {
+    "app-app-header-components-header-crumbs": {
+      "id": "app-app-header-components-header-crumbs",
+      "name": "Line",
+      "path": "./src/app/(app)/@header/_components/header-crumbs.stories.tsx",
+      "import": "import { Button } from '@acme/ui/button';\nimport { CrumbSeparator } from '~/components/ui/crumb-separator';\nimport { CurrentCrumb, RouteMenu } from './header-crumbs';",
+      "stories": {
+        "app-app-header-components-header-crumbs--closed": {
+          "id": "app-app-header-components-header-crumbs--closed",
+          "name": "Closed",
+          "snippet": "const Closed = () => <Line />;",
+          "template": [
+            "const Closed = () => <Line",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A name that doesn't fit is cut off. The rest of the line stays readable."
+        },
+        "app-app-header-components-header-crumbs--open": {
+          "id": "app-app-header-components-header-crumbs--open",
+          "name": "Open",
+          "snippet": "const Open = () => <Line />;",
+          "template": [
+            "const Open = () => <Line",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{s as t}from"./chunk-242VQQM5-CCLELUHC.js";import{n,t as r}from"./dist-naAhVPNt.js";function i({className:e,...t}){return(0,a.jsx)(`div`,{"data-slot":`skeleton`,className:r(`rounded-md bg-muted motion-safe:animate-pulse`,e),...t})}var a;function o(){return(o=e((()=>{n(),a=t()})))()}export{o as n,i as t};

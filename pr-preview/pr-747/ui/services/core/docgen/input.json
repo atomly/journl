@@ -1,0 +1,31 @@
+{
+  "components": {
+    "input": {
+      "id": "input",
+      "path": "./src/input.stories.tsx",
+      "name": "Input",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Input",
+        "exportName": "Input",
+        "filePath": "src/input.tsx",
+        "props": {},
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "InputHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 310
+          }
+        ]
+      },
+      "argTypes": {}
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "components": {
+    "workspaces-workspace-dialog": {
+      "id": "workspaces-workspace-dialog",
+      "path": "./src/workspaces/workspace-dialog.stories.tsx",
+      "name": "WorkspaceDialog",
+      "description": "Creates, edits and deletes a workspace.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WorkspaceDialog",
+        "exportName": "WorkspaceDialog",
+        "filePath": "src/workspaces/workspace-dialog.tsx",
+        "props": {
+          "view": {
+            "name": "view",
+            "required": true,
+            "type": {
+              "name": "WorkspaceDialogView | null"
+            },
+            "description": "What the dialog shows, or `null` while it is closed.",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onViewChange": {
+            "name": "onViewChange",
+            "required": true,
+            "type": {
+              "name": "(view: WorkspaceDialogView | null) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "items": {
+            "name": "items",
+            "required": true,
+            "type": {
+              "name": "Item[]",
+              "element": {
+                "name": "Item"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "contents": {
+            "name": "contents",
+            "required": true,
+            "type": {
+              "name": "Contents"
+            },
+            "description": "What the workspace that is about to be deleted contains.",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onSave": {
+            "name": "onSave",
+            "required": true,
+            "type": {
+              "name": "(identity: Identity, id?: string | undefined) => Promise<void>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onRemove": {
+            "name": "onRemove",
+            "required": true,
+            "type": {
+              "name": "(item: Item) => Promise<void>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceDialogProps",
+              "fileName": "src/workspaces/workspace-dialog.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "view": {
+          "name": "view",
+          "description": "What the dialog shows, or `null` while it is closed.",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "WorkspaceDialogView | null"
+          },
+          "table": {
+            "type": {
+              "summary": "WorkspaceDialogView | null"
+            }
+          }
+        },
+        "onViewChange": {
+          "name": "onViewChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(view: WorkspaceDialogView | null) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(view: WorkspaceDialogView | null) => void"
+            }
+          }
+        },
+        "items": {
+          "name": "items",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "Item[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Item"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "Item[]"
+            }
+          }
+        },
+        "contents": {
+          "name": "contents",
+          "description": "What the workspace that is about to be deleted contains.",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Contents"
+          },
+          "table": {
+            "type": {
+              "summary": "Contents"
+            }
+          }
+        },
+        "onSave": {
+          "name": "onSave",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(identity: Identity, id?: string | undefined) => Promise<void>"
+          },
+          "table": {
+            "type": {
+              "summary": "(identity: Identity, id?: string | undefined) => Promise<void>"
+            }
+          }
+        },
+        "onRemove": {
+          "name": "onRemove",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(item: Item) => Promise<void>"
+          },
+          "table": {
+            "type": {
+              "summary": "(item: Item) => Promise<void>"
+            }
+          }
+        }
+      }
+    }
+  }
+}

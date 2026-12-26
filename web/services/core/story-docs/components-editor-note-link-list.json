@@ -1,0 +1,594 @@
+{
+  "components": {
+    "components-editor-note-link-list": {
+      "id": "components-editor-note-link-list",
+      "name": "NoteLinkList",
+      "path": "./src/components/editor/note-link-list.stories.tsx",
+      "import": "import { NoteLinkList } from './note-link-list';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-editor-note-link-list--recent": {
+          "id": "components-editor-note-link-list--recent",
+          "name": "Recent",
+          "snippet": "const Recent = () => (\n  <NoteLinkList\n    active={0}\n    everywhere={false}\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"2026-12-18\"),\n      note(\"Weekend in Lisbon\"),\n      note(\"2026-12-12\"),\n    ]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n  />\n);",
+          "template": [
+            "const Recent = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={0}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"2026-12-18\"),\n      note(\"Weekend in Lisbon\"),\n      note(\"2026-12-12\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `note`, `personal`, `work` could not be resolved statically."
+        },
+        "components-editor-note-link-list--matches": {
+          "id": "components-editor-note-link-list--matches",
+          "name": "Matches",
+          "snippet": "const Matches = () => (\n  <NoteLinkList\n    active={1}\n    everywhere={false}\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"Basil and tomatoes\", \"Home\"),\n    ]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"ba\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n  />\n);",
+          "template": [
+            "const Matches = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={1}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"Basil and tomatoes\", \"Home\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"ba\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `note`, `personal`, `work` could not be resolved statically."
+        },
+        "components-editor-note-link-list--every-workspace": {
+          "id": "components-editor-note-link-list--every-workspace",
+          "name": "Every Workspace",
+          "snippet": "const EveryWorkspace = () => (\n  <NoteLinkList\n    active={0}\n    everywhere\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"Backlog\", \"Spring launch\", work.id),\n    ]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"ba\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n  />\n);",
+          "template": [
+            "const EveryWorkspace = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={0}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"Backlog\", \"Spring launch\", work.id),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"ba\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `note`, `work`, `personal` could not be resolved statically."
+        },
+        "components-editor-note-link-list--no-match": {
+          "id": "components-editor-note-link-list--no-match",
+          "name": "No Match",
+          "snippet": "const NoMatch = () => (\n  <NoteLinkList\n    active={0}\n    everywhere={false}\n    notes={[]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"offsite\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n  />\n);",
+          "template": [
+            "const NoMatch = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={0}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"offsite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "components-editor-note-link-list--long-list": {
+          "id": "components-editor-note-link-list--long-list",
+          "name": "Long List",
+          "snippet": "const LongList = () => (\n  <NoteLinkList\n    active={11}\n    everywhere={false}\n    notes={Array.from({ length: 12 }, (_, index) => note(`Note ${index + 1}`))}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n  />\n);",
+          "template": [
+            "const LongList = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={11}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={Array.from({ length: 12 }, (_, index) => note(`Note ${index + 1}`))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `note`, `personal`, `work` could not be resolved statically."
+        },
+        "components-editor-note-link-list--one-workspace": {
+          "id": "components-editor-note-link-list--one-workspace",
+          "name": "One Workspace",
+          "snippet": "const OneWorkspace = () => (\n  <NoteLinkList\n    active={0}\n    everywhere={false}\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"2026-12-18\"),\n      note(\"Weekend in Lisbon\"),\n      note(\"2026-12-12\"),\n    ]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal]}\n  />\n);",
+          "template": [
+            "const OneWorkspace = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={0}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[\n      note(\"A small balcony garden\", \"Home\"),\n      note(\"2026-12-18\"),\n      note(\"Weekend in Lisbon\"),\n      note(\"2026-12-12\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `note`, `personal` could not be resolved statically."
+        },
+        "components-editor-note-link-list--offline": {
+          "id": "components-editor-note-link-list--offline",
+          "name": "Offline",
+          "snippet": "const Offline = () => (\n  <NoteLinkList\n    active={0}\n    everywhere={false}\n    notes={[]}\n    onActiveChange={fn()}\n    onPick={fn()}\n    query=\"\"\n    today=\"2026-12-19\"\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    workspaces={[personal, work]}\n    status=\"failed\"\n  />\n);",
+          "template": [
+            "const Offline = () => (\n  <NoteLinkList",
+            {
+              "kind": "attr",
+              "arg": "active",
+              "text": "\n    active={0}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "everywhere",
+              "text": "\n    everywhere={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "notes",
+              "text": "\n    notes={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onActiveChange",
+              "text": "\n    onActiveChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "query",
+              "text": "\n    query=\"\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-19\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspace",
+              "text": "\n    workspace={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n    workspaces={[personal, work]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "status",
+              "text": "\n    status=\"failed\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "active",
+                "everywhere",
+                "notes",
+                "onActiveChange",
+                "onPick",
+                "query",
+                "today",
+                "workspace",
+                "workspaces",
+                "status"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

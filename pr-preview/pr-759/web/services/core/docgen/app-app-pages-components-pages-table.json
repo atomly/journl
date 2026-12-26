@@ -1,0 +1,162 @@
+{
+  "components": {
+    "app-app-pages-components-pages-table": {
+      "id": "app-app-pages-components-pages-table",
+      "path": "./src/app/(app)/pages/_components/pages-table.stories.tsx",
+      "name": "PagesTable",
+      "description": "Lists pages or folders. The last column holds the actions of each row.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PagesTable",
+        "exportName": "PagesTable",
+        "filePath": "src/app/(app)/pages/_components/pages-table.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/pages/_components/pages-table.tsx"
+              }
+            ]
+          },
+          "columns": {
+            "name": "columns",
+            "required": true,
+            "type": {
+              "name": "[string, string]"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/pages/_components/pages-table.tsx"
+              }
+            ]
+          },
+          "pending": {
+            "name": "pending",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/pages/_components/pages-table.tsx"
+              }
+            ]
+          },
+          "message": {
+            "name": "message",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "Shown instead of rows, when there are none.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/pages/_components/pages-table.tsx"
+              }
+            ]
+          },
+          "children": {
+            "name": "children",
+            "required": true,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/pages/_components/pages-table.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "columns": {
+          "name": "columns",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "[string, string]"
+          },
+          "table": {
+            "type": {
+              "summary": "[string, string]"
+            }
+          }
+        },
+        "pending": {
+          "name": "pending",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "message": {
+          "name": "message",
+          "description": "Shown instead of rows, when there are none.",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        }
+      }
+    }
+  }
+}

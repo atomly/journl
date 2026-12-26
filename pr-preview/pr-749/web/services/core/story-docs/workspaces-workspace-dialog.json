@@ -1,0 +1,278 @@
+{
+  "components": {
+    "workspaces-workspace-dialog": {
+      "id": "workspaces-workspace-dialog",
+      "name": "WorkspaceForm",
+      "path": "./src/workspaces/workspace-dialog.stories.tsx",
+      "import": "import { DeleteWorkspaceForm, WorkspaceDialog, WorkspaceForm } from './workspace-dialog';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "workspaces-workspace-dialog--create": {
+          "id": "workspaces-workspace-dialog--create",
+          "name": "Create",
+          "snippet": "const Create = () => <Example\n  defaultValue={{ icon: \"House\", name: \"\" }}\n  onCancel={fn()}\n  onDelete={undefined}\n  onSubmit={fn()}\n  submitLabel=\"Create\"\n  title=\"New workspace\"\n/>;",
+          "template": [
+            "const Create = () => <Example",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n  defaultValue={{ icon: \"House\", name: \"\" }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n  onCancel={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": "\n  onDelete={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSubmit",
+              "text": "\n  onSubmit={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "submitLabel",
+              "text": "\n  submitLabel=\"Create\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"New workspace\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onCancel",
+                "onDelete",
+                "onSubmit",
+                "submitLabel",
+                "title"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "workspaces-workspace-dialog--edit": {
+          "id": "workspaces-workspace-dialog--edit",
+          "name": "Edit",
+          "snippet": "const Edit = () => <Example\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}\n  onCancel={fn()}\n  onDelete={fn()}\n  onSubmit={fn()}\n  submitLabel=\"Save\"\n  title=\"Edit workspace\"\n/>;",
+          "template": [
+            "const Edit = () => <Example",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n  onCancel={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": "\n  onDelete={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSubmit",
+              "text": "\n  onSubmit={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "submitLabel",
+              "text": "\n  submitLabel=\"Save\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"Edit workspace\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onCancel",
+                "onDelete",
+                "onSubmit",
+                "submitLabel",
+                "title"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "workspaces-workspace-dialog--invalid-emoji": {
+          "id": "workspaces-workspace-dialog--invalid-emoji",
+          "name": "Invalid Emoji",
+          "snippet": "const InvalidEmoji = () => <Example\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}\n  onCancel={fn()}\n  onDelete={fn()}\n  onSubmit={fn()}\n  submitLabel=\"Save\"\n  title=\"Edit workspace\"\n/>;",
+          "template": [
+            "const InvalidEmoji = () => <Example",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n  onCancel={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": "\n  onDelete={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSubmit",
+              "text": "\n  onSubmit={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "submitLabel",
+              "text": "\n  submitLabel=\"Save\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"Edit workspace\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onCancel",
+                "onDelete",
+                "onSubmit",
+                "submitLabel",
+                "title"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "description": "A mistake in the emoji field can't block saving from the other tab."
+        },
+        "workspaces-workspace-dialog--save-error": {
+          "id": "workspaces-workspace-dialog--save-error",
+          "name": "Save Error",
+          "snippet": "const SaveError = () => <Example\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}\n  onCancel={fn()}\n  onDelete={fn()}\n  onSubmit={fn()}\n  submitLabel=\"Save\"\n  title=\"Edit workspace\"\n  failed\n/>;",
+          "template": [
+            "const SaveError = () => <Example",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n  defaultValue={{ icon: \"BriefcaseBusiness\", name: \"Work\" }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCancel",
+              "text": "\n  onCancel={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": "\n  onDelete={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSubmit",
+              "text": "\n  onSubmit={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "submitLabel",
+              "text": "\n  submitLabel=\"Save\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"Edit workspace\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "failed",
+              "text": "\n  failed",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "onCancel",
+                "onDelete",
+                "onSubmit",
+                "submitLabel",
+                "title",
+                "failed"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "workspaces-workspace-dialog--delete": {
+          "id": "workspaces-workspace-dialog--delete",
+          "name": "Delete",
+          "snippet": "const Delete = ({ onCancel }) => (\n  <WorkspaceDialog defaultOpen>\n    <DeleteWorkspaceForm\n      name=\"Work\"\n      contents={{ entries: 14, folders: 2, pages: 1 }}\n      onCancel={onCancel}\n      onRetry={onRetry}\n      onSubmit={onDelete}\n    />\n  </WorkspaceDialog>\n);",
+          "template": [
+            "const Delete = ({ onCancel }) => (\n  <WorkspaceDialog defaultOpen>\n    <DeleteWorkspaceForm\n      name=\"Work\"\n      contents={{ entries: 14, folders: 2, pages: 1 }}\n      onCancel={onCancel}\n      onRetry={onRetry}\n      onSubmit={onDelete}\n    />\n  </WorkspaceDialog>\n);"
+          ]
+        },
+        "workspaces-workspace-dialog--delete-without-counts": {
+          "id": "workspaces-workspace-dialog--delete-without-counts",
+          "name": "Delete Without Counts",
+          "snippet": "const DeleteWithoutCounts = ({ onCancel }) => (\n  <WorkspaceDialog defaultOpen>\n    <DeleteWorkspaceForm\n      name=\"Work\"\n      contents={null}\n      onCancel={onCancel}\n      onRetry={onRetry}\n      onSubmit={onDelete}\n    />\n  </WorkspaceDialog>\n);",
+          "template": [
+            "const DeleteWithoutCounts = ({ onCancel }) => (\n  <WorkspaceDialog defaultOpen>\n    <DeleteWorkspaceForm\n      name=\"Work\"\n      contents={null}\n      onCancel={onCancel}\n      onRetry={onRetry}\n      onSubmit={onDelete}\n    />\n  </WorkspaceDialog>\n);"
+          ],
+          "description": "Nothing can be deleted before its contents are known."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

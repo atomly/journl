@@ -1,0 +1,5427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Components Manifest</title>
+  <style>
+      :root {
+          --bg: #0b0c10;
+          --panel: #121318;
+          --muted: #9aa0a6;
+          --fg: #e8eaed;
+          --ok: #22c55e;
+          --info: #1e88e5;
+          --err: #c62828;
+          --ok-bg: #0c1a13;
+          --info-bg: #0c1624;
+          --err-bg: #1a0e0e;
+          --chip: #1f2330;
+          --border: #2b2f3a;
+          --link: #8ab4f8;
+          --active-ring: 1px; /* 1px active ring for pills and toggles */
+      }
+
+      * {
+          box-sizing: border-box;
+      }
+
+      html,
+      body {
+          margin: 0;
+          background: var(--bg);
+          color: var(--fg);
+          font: 14px/1.5 system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          Ubuntu,
+          Cantarell,
+          'Helvetica Neue',
+          Arial,
+          'Noto Sans';
+      }
+
+      .wrap {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 16px 20px;
+      }
+
+      header {
+          position: sticky;
+          top: 0;
+          backdrop-filter: blur(6px);
+          background: color-mix(in srgb, var(--bg) 84%, transparent);
+          border-bottom: 1px solid var(--border);
+          z-index: 10;
+      }
+
+      h1 {
+          font-size: 20px;
+          margin: 0 0 6px;
+      }
+
+      .summary {
+          display: flex;
+          gap: 12px;
+          flex-wrap: wrap;
+          align-items: center;
+      }
+
+      /* Top filter pills */
+      .filter-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 12px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: var(--panel);
+          text-decoration: none;
+          cursor: pointer;
+          user-select: none;
+          color: var(--fg);
+      }
+
+      .filter-pill.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: color-mix(in srgb, var(--ok) 18%, #000);
+      }
+
+      .filter-pill.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+      }
+
+      .filter-pill.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+      }
+
+      .filter-pill.all {
+          color: #d7dbe0;
+          border-color: var(--border);
+          background: var(--panel);
+      }
+
+      .filter-pill[aria-disabled='true'] {
+          cursor: default;
+          text-decoration: none;
+      }
+
+      .filter-pill:focus,
+      .filter-pill:active {
+          outline: none;
+          box-shadow: none;
+      }
+
+      /* Selected top pill ring via :target */
+      #filter-all:target ~ header .filter-pill[data-k='all'],
+      #filter-errors:target ~ header .filter-pill[data-k='errors'],
+      #filter-infos:target ~ header .filter-pill[data-k='infos'],
+      #filter-story-errors:target ~ header .filter-pill[data-k='story-errors'],
+      #filter-story-warnings:target ~ header .filter-pill[data-k='story-warnings'],
+      #filter-no-api:target ~ header .filter-pill[data-k='no-api'],
+      #filter-doc-errors:target ~ header .filter-pill[data-k='docs'],
+      #filter-docs:target ~ header .filter-pill[data-k='docs'] {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Hidden targets for filtering */
+      #filter-all,
+      #filter-errors,
+      #filter-infos,
+      #filter-story-errors,
+      #filter-story-warnings,
+      #filter-no-api,
+      #filter-doc-errors,
+      #filter-docs {
+          display: none;
+      }
+
+      main {
+          padding: 36px 0 40px;
+      }
+
+      .grid {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 18px;
+      }
+
+      /* one card per row */
+
+      .card {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          padding: 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          /* Keep a deep-linked card clear of the sticky header when scrolled into view */
+          scroll-margin-top: 110px;
+      }
+
+      /* Highlight the card deep-linked via components.html#<manifest-id> */
+      .card:target {
+          box-shadow: 0 0 0 2px var(--info);
+          border-color: var(--info);
+      }
+
+      .head {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+      }
+
+      .title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+      }
+
+      .title h2 {
+          font-size: 16px;
+          margin: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .meta {
+          font-size: 12px;
+          color: var(--muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .kv {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+      }
+
+      .chip {
+          font-size: 12px;
+          padding: 4px 8px;
+          border-radius: 999px;
+          background: var(--chip);
+          border: 1px solid var(--border);
+      }
+
+      .hint {
+          color: var(--muted);
+          font-size: 12px;
+      }
+
+      .badges {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      /* Per-card badges: labels become toggles when clickable */
+      .badge {
+          font-size: 12px;
+          padding: 3px 8px;
+          border-radius: 999px;
+          border: 1px solid var(--border);
+          background: var(--chip);
+          color: #d7dbe0;
+      }
+
+      .badge.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+      }
+
+      .badge.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+      }
+
+      .badge.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .snippet-warning {
+          margin-top: 8px;
+          padding: 8px 10px;
+          border-radius: 8px;
+          border: 1px solid color-mix(in srgb, var(--info) 45%, var(--border));
+          background: var(--info-bg);
+          color: #b3d9ff;
+          font-size: 12px;
+      }
+
+      .as-toggle {
+          cursor: pointer;
+      }
+
+      /* 1px ring on active toggle */
+      .tg-err:checked + label.as-toggle,
+      .tg-info:checked + label.as-toggle,
+      .tg-stories:checked + label.as-toggle,
+      .tg-docs:checked + label.as-toggle,
+      .tg-subcomponents:checked + label.as-toggle,
+      .tg-content:checked + label.as-toggle,
+      .tg-props:checked + label.as-toggle {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Panels: hidden by default, shown when respective toggle checked */
+      .panels {
+          display: grid;
+          gap: 10px;
+      }
+
+      .panel {
+          display: none;
+      }
+
+      .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+
+      .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-props:checked ~ .panels .panel-props {
+          display: grid;
+      }
+
+      /* Colored notes for API error + info */
+      .note {
+          padding: 12px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+      }
+
+      .note.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+          color: #ffd1d4;
+      }
+
+      .note.info {
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+          color: #d6e8ff;
+      }
+
+      .note.ok {
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: var(--ok-bg);
+          color: var(--fg);
+      }
+
+      .note-title {
+          font-weight: 600;
+          margin-bottom: 6px;
+      }
+
+      .note-body {
+          white-space: normal;
+      }
+
+      /* Story error cards */
+      .ex {
+          padding: 10px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          background: #0f131b;
+      }
+
+      .ex.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          display: inline-block;
+      }
+
+      .dot-ok {
+          background: var(--ok);
+      }
+
+      .dot-err {
+          background: var(--err);
+      }
+
+      .ex-name {
+          font-weight: 600;
+      }
+
+      /* Error groups (visible in errors filter) */
+      .error-groups {
+          display: none;
+          margin-bottom: 16px;
+      }
+
+      .group {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          overflow: hidden;
+      }
+
+      .group + .group {
+          margin-top: 12px;
+      }
+
+      .group-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 14px;
+          cursor: pointer;
+          border-bottom: 1px solid var(--border);
+      }
+
+      .group-header:hover {
+          background: #141722;
+      }
+
+      .group-title {
+          font-weight: 600;
+          flex: 1;
+      }
+
+      .group-count {
+          font-size: 12px;
+          color: var(--muted);
+      }
+
+      .group-cards {
+          display: none;
+          padding: 12px;
+      }
+
+      .group .card {
+          margin: 12px 0;
+      }
+
+      .group .card:first-child {
+          margin-top: 0;
+      }
+
+      .group .card:last-child {
+          margin-bottom: 0;
+      }
+
+      /* caret rotation */
+      .group-tg:checked + label .caret {
+          transform: rotate(90deg);
+      }
+
+      .caret {
+          transition: transform 0.15s ease;
+      }
+
+      /* toggle body */
+      .group-tg:checked ~ .group-cards {
+          display: block;
+      }
+
+      /* CSS-only filtering of cards via top pills */
+      #filter-errors:target ~ main .card:not(.has-error):not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-infos:target ~ main .card:not(.has-info) {
+          display: none;
+      }
+
+      #filter-story-errors:target ~ main .card:not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-story-warnings:target ~ main .card:not(.has-story-warning) {
+          display: none;
+      }
+
+      #filter-no-api:target ~ main .card:not(.missing-api) {
+          display: none;
+      }
+
+      #filter-doc-errors:target ~ main .card:not(.has-doc-error) {
+          display: none;
+      }
+
+      #filter-docs:target ~ main .card:has(> .tg-docs),
+      #filter-docs:target ~ main .card.is-doc {
+          display: block;
+      }
+
+      #filter-docs:target ~ main .card:not(:has(> .tg-docs)):not(.is-doc) {
+          display: none;
+      }
+
+      #filter-all:target ~ main .card {
+          display: block;
+      }
+
+      /* In errors view, hide standalone component-error cards in the regular grid (they will appear in groups) */
+      #filter-errors:target ~ main .grid .card.has-error {
+          display: none;
+      }
+
+      /* Show grouped section only in errors view */
+      #filter-errors:target ~ main .error-groups {
+          display: block;
+      }
+
+      /* Section titles */
+      .section-title {
+          font-size: 16px;
+          font-weight: 600;
+          color: var(--muted);
+          margin: 24px 0 12px;
+          padding-bottom: 8px;
+          border-bottom: 1px solid var(--border);
+      }
+      .section-title:first-child {
+          margin-top: 0;
+      }
+
+      /* When a toggle is checked, show the corresponding panel */
+      .card > .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+      
+      .card > .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+      }
+      
+      .card > .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+      }
+
+      .card > .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+      }
+
+      .card > .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+      }
+
+      .card > .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+      }
+
+      /* Add vertical spacing around panels only when any panel is visible */
+      .card > .tg-err:checked ~ .panels,
+      .card > .tg-info:checked ~ .panels,
+      .card > .tg-stories:checked ~ .panels,
+      .card > .tg-docs:checked ~ .panels,
+      .card > .tg-subcomponents:checked ~ .panels,
+      .card > .tg-content:checked ~ .panels,
+      .card > .tg-props:checked ~ .panels {
+          margin: 10px 0;
+      }
+
+      /* Optional: a subtle 1px ring on the active badge, using :has() if available */
+      @supports selector(.card:has(.tg-err:checked)) {
+          .card:has(.tg-err:checked) label[for$='-err'],
+          .card:has(.tg-info:checked) label[for$='-info'],
+          .card:has(.tg-stories:checked) label[for$='-stories'],
+          .card:has(.tg-docs:checked) label[for$='-docs'],
+          .card:has(.tg-subcomponents:checked) label[for$='-subcomponents'],
+          .card:has(.tg-content:checked) label[for$='-content'],
+          .card:has(.tg-props:checked) label[for$='-props'] {
+              box-shadow: 0 0 0 1px currentColor;
+              border-color: currentColor;
+          }
+      }
+
+      /* Wrap long lines in code blocks at ~120 characters */
+      pre, code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      pre {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          overflow-x: auto; /* fallback for extremely long tokens */
+          margin: 8px 0 0;
+      }
+      pre > code {
+          display: block;
+          white-space: inherit;
+          overflow-wrap: inherit;
+          word-break: inherit;
+          inline-size: min(100%, 120ch);
+      }
+
+      /* MDX content container for docs */
+      .mdx-content {
+          background: #0f131b;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          padding: 12px;
+          max-height: 400px;
+          overflow-y: auto;
+          margin-top: 8px;
+      }
+  </style>
+</head>
+<body>
+<!-- Hidden targets for the top-level filters -->
+<span id="filter-all"></span>
+<span id="filter-errors"></span>
+<span id="filter-infos"></span>
+<span id="filter-story-errors"></span>
+<span id="filter-story-warnings"></span>
+<span id="filter-no-api"></span>
+<span id="filter-doc-errors"></span>
+<span id="filter-docs"></span>
+<header>
+  <div class="wrap">
+    <h1>Manifest Debugger</h1>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">2/15 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">2/15 infos</a><a class="filter-pill err" data-k="story-errors" href="#filter-story-errors">20/111 story errors</a><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">49/111 incomplete snippets</a></div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <div class="note ok" style="margin-bottom: 16px;">
+              Using <code>react-component-meta</code>. Generation took <strong>0.0s</strong>.
+            </div>
+    <h2 class="section-title">Components</h2>
+    <div class="grid" role="list">
+      
+<article
+  id="components-brand"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Brand">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Brand</h2>
+      <div class="badges">
+        <label for="c-0-components-brand-props" class="badge ok as-toggle">1 prop type</label>
+        
+        <label for="c-0-components-brand-stories" class="badge ok as-toggle">4 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/brand.stories.tsx">components-brand · ./src/components/brand.stories.tsx</div>
+    
+    <div class="hint">Exact approved artwork. Consumers own link semantics and placement.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-0-components-brand-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-0-components-brand-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">1 prop type</span>
+            </div>
+            <pre><code>Component: src/components/brand.tsx::Brand</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>className?: string</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Brand } from './brand';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Light</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Light = () =&gt; &lt;Brand /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Dark = () =&gt; &lt;Brand /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Marketing Size</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const MarketingSize = () =&gt; &lt;Brand className=&quot;h-8&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Forced Colors</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ForcedColors = () =&gt; &lt;Brand /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-document-problem"
+  class="card 
+  no-error
+  no-info
+  has-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="DocumentProblem">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> DocumentProblem</h2>
+      <div class="badges">
+        <label for="c-1-components-editor-document-problem-props" class="badge ok as-toggle">4 prop types</label>
+        
+        <label for="c-1-components-editor-document-problem-stories" class="badge err as-toggle">10/18 story errors</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/document-problem.stories.tsx">components-editor-document-problem · ./src/components/editor/document-problem.stories.tsx</div>
+    
+    <div class="hint">Takes the place of a page or journal entry that cannot be shown.
+
+A problem with text that is on the screen belongs in the header instead, see
+`SaveNotice`. There it does not move or cover the text.</div>
+    <div class="kv"><span class="chip">example: &lt;DocumentProblem
+  title=&quot;This page couldn’t be loaded.&quot;
+  description=&quot;Your writing is safe. Check your connection and try again.&quot;
+&gt;
+  &lt;Button onClick={retry}&gt;Try again&lt;/Button&gt;
+&lt;/DocumentProblem&gt;</span></div>
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-1-components-editor-document-problem-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-1-components-editor-document-problem-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">4 prop types</span>
+            </div>
+            <pre><code>Component: src/components/editor/document-problem.tsx::DocumentProblem</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * The buttons and links that help.
+ */
+children?: ReactNode
+
+/**
+ * Whether anything is lost, and what to do.
+ */
+description: string
+
+icon?: ReactNode = &lt;TriangleAlertIcon /&gt;
+
+title: string</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Page Not Loaded</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (209:54)
+&gt; 209 | export const DarkPageNotLoaded = PageNotLoaded.extend(dark);
+      |                                                       ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Page Not Readable</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (210:58)
+&gt; 210 | export const DarkPageNotReadable = PageNotReadable.extend(dark);
+      |                                                           ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Journal Not Loaded</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (211:60)
+&gt; 211 | export const DarkJournalNotLoaded = JournalNotLoaded.extend(dark);
+      |                                                             ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Older Entries Not Loaded</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (212:70)
+&gt; 212 | export const DarkOlderEntriesNotLoaded = OlderEntriesNotLoaded.extend(dark);
+      |                                                                       ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Entry Not Readable</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (213:60)
+&gt; 213 | export const DarkEntryNotReadable = EntryNotReadable.extend(dark);
+      |                                                             ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Entry Not Readable While Saving</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (215:37)
+&gt; 215 |   EntryNotReadableWhileSaving.extend(dark);
+      |                                      ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Entry Not Readable After Saving</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (217:37)
+&gt; 217 |   EntryNotReadableAfterSaving.extend(dark);
+      |                                      ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Day Needs Connection</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (218:64)
+&gt; 218 | export const DarkDayNeedsConnection = DayNeedsConnection.extend(dark);
+      |                                                                 ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Entry Not Readable After Saving</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (220:37)
+&gt; 220 |   EntryNotReadableAfterSaving.extend(phone);
+      |                                      ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Entry Not Readable</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-problem.stories.tsx: (221:61)
+&gt; 221 | export const PhoneEntryNotReadable = EntryNotReadable.extend(phone);
+      |                                                              ^</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button } from '@acme/ui/button';
+import { DocumentProblem } from './document-problem';
+import { JournalLoadFailed } from '~/app/(app)/journal/_components/journal-load-failed';
+import { SaveIndicator } from './save-indicator';
+import { SaveNotice } from './save-notice';
+import { UnreadableEntry } from '~/app/(app)/journal/_components/unreadable-entry';
+import { UnreadablePage } from '~/app/(app)/pages/_components/unreadable-page';
+import { WaitingForConnection } from '~/app/(app)/journal/_components/waiting-for-connection';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Page Not Loaded</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">What `LoadError` shows on the error page of a route with notes.</div>
+              <pre><code>const PageNotLoaded = () =&gt; (
+  &lt;div className=&quot;flex h-120&quot;&gt;
+    &lt;DocumentProblem
+      title=&quot;This page couldn’t be loaded.&quot;
+      description=&quot;Your writing is safe. Check your connection and try again.&quot;
+    &gt;
+      &lt;Button onClick={retry}&gt;Try again&lt;/Button&gt;
+      &lt;a href=&quot;/journal&quot; className={buttonVariants({ variant: &quot;outline&quot; })}&gt;
+        Go to the journal
+      &lt;/a&gt;
+    &lt;/DocumentProblem&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Page Not Readable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageNotReadable = () =&gt; (
+  &lt;div className=&quot;mx-auto max-w-3xl&quot;&gt;
+    &lt;UnreadablePage title=&quot;Summer in Lisbon&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Journal Not Loaded</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const JournalNotLoaded = () =&gt; (
+  &lt;div className=&quot;journal-column flex h-120&quot;&gt;
+    &lt;JournalLoadFailed part=&quot;The journal&quot; loading={false} onRetry={retry} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Older Entries Not Loaded</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const OlderEntriesNotLoaded = () =&gt; (
+  &lt;&gt;
+    &lt;Day date=&quot;December 24&quot;&gt;Walked to the harbor before breakfast.&lt;/Day&gt;
+    &lt;div className=&quot;journal-column&quot;&gt;
+      &lt;JournalLoadFailed
+        part=&quot;Older entries&quot;
+        loading={false}
+        onRetry={retry}
+      /&gt;
+    &lt;/div&gt;
+  &lt;/&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Entry Not Readable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EntryNotReadable = () =&gt; (
+  &lt;&gt;
+    &lt;Day date=&quot;December 24&quot;&gt;Walked to the harbor before breakfast.&lt;/Day&gt;
+    &lt;section className=&quot;journal-column journal-day&quot; data-reading-surface&gt;
+      &lt;UnreadableEntry&gt;
+        &lt;DayHeading&gt;December 23&lt;/DayHeading&gt;
+      &lt;/UnreadableEntry&gt;
+    &lt;/section&gt;
+    &lt;Day date=&quot;December 22&quot;&gt;Finished the second chapter.&lt;/Day&gt;
+  &lt;/&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Entry Not Readable While Saving</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The header keeps the same icon, and its text doesn&#39;t claim too much.</div>
+              <pre><code>const EntryNotReadableWhileSaving = () =&gt; (
+  &lt;JournalWithDamagedDay unsaved written=&quot;Walked to the harbor before&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Entry Not Readable After Saving</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EntryNotReadableAfterSaving = () =&gt; (
+  &lt;JournalWithDamagedDay
+    unsaved={false}
+    written=&quot;Walked to the harbor before breakfast.&quot;
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Day Needs Connection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">Someone offline picked a day in the calendar that this tab never loaded.</div>
+              <pre><code>const DayNeedsConnection = () =&gt; (
+  &lt;section className=&quot;journal-column journal-day&quot; data-reading-surface&gt;
+    &lt;DayHeading&gt;December 3&lt;/DayHeading&gt;
+    &lt;WaitingForConnection /&gt;
+  &lt;/section&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="app-app-journal-components-journal-fold"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="JournalGap">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> JournalGap</h2>
+      <div class="badges">
+        <label for="c-2-app-app-journal-components-journal-fold-props" class="badge ok as-toggle">5 prop types</label>
+        
+        <label for="c-2-app-app-journal-components-journal-fold-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/app/(app)/journal/_components/journal-fold.stories.tsx">app-app-journal-components-journal-fold · ./src/app/(app)/journal/_components/journal-fold.stories.tsx</div>
+    
+    <div class="hint">One line for the days without writing between two days.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-2-app-app-journal-components-journal-fold-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-2-app-app-journal-components-journal-fold-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">5 prop types</span>
+            </div>
+            <pre><code>Component: src/app/(app)/journal/_components/journal-fold.tsx::JournalGap</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>gap: { type: &quot;gap&quot;; key: string; from: string; to: string; days: number; }
+
+onPick: (date: string) =&gt; void
+
+onToggle: () =&gt; void
+
+open: boolean
+
+today: string</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { JournalGap, JournalUpcoming } from './journal-fold';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Short Gap</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ShortGap = (args) =&gt; {
+  const [open, setOpen] = useState(args.open);
+  return &lt;JournalGap
+    gap={{
+      days: 3,
+      from: &quot;2026-12-15&quot;,
+      key: &quot;gap&quot;,
+      to: &quot;2026-12-17&quot;,
+      type: &quot;gap&quot;,
+    }}
+    onPick={fn()}
+    today=&quot;2026-12-24&quot;
+    open={open}
+    onToggle={() =&gt; setOpen(!open)}
+  /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Long Gap</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LongGap = () =&gt; (
+  &lt;JournalGap
+    gap={{
+      days: 34,
+      from: &quot;2027-01-09&quot;,
+      key: &quot;gap&quot;,
+      to: &quot;2027-02-11&quot;,
+      type: &quot;gap&quot;,
+    }}
+    onPick={fn()}
+    onToggle={fn()}
+    open={false}
+    today=&quot;2026-12-24&quot;
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Upcoming</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Upcoming = () =&gt; (
+  &lt;div className=&quot;journal-column&quot;&gt;
+    &lt;JournalUpcoming
+      dates={[&quot;2026-12-31&quot;, &quot;2027-01-08&quot;]}
+      onOpen={onOpen}
+      today={today}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="app-app-journal-components-journal-month"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="JournalMonth">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> JournalMonth</h2>
+      <div class="badges">
+        <label for="c-3-app-app-journal-components-journal-month-props" class="badge ok as-toggle">9 prop types</label>
+        
+        <label for="c-3-app-app-journal-components-journal-month-stories" class="badge ok as-toggle">5 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/app/(app)/journal/_components/journal-month.stories.tsx">app-app-journal-components-journal-month · ./src/app/(app)/journal/_components/journal-month.stories.tsx</div>
+    
+    <div class="hint">One month to pick a day from.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-3-app-app-journal-components-journal-month-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-3-app-app-journal-components-journal-month-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">9 prop types</span>
+            </div>
+            <pre><code>Component: src/app/(app)/journal/_components/journal-month.tsx::JournalMonth</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * Start on the highlighted day, for a calendar that opens on request.
+ */
+autoFocus?: boolean
+
+className?: string
+
+/**
+ * Its days with writing are not known yet.
+ */
+loading?: boolean
+
+/**
+ * Such as `2026-12`.
+ */
+month: string
+
+onMonthChange: (month: string) =&gt; void
+
+onPick: (date: string) =&gt; void
+
+/**
+ * The highlighted day.
+ */
+reading: string
+
+today: string
+
+/**
+ * Days with writing.
+ */
+written: readonly string[]</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { JournalMonth } from './journal-month';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Month</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Month = () =&gt; (
+  &lt;JournalMonth
+    month=&quot;2026-12&quot;
+    onMonthChange={fn()}
+    onPick={fn()}
+    reading=&quot;2026-12-14&quot;
+    today=&quot;2026-12-24&quot;
+    written={[&quot;2026-12-06&quot;, &quot;2026-12-13&quot;, &quot;2026-12-14&quot;, &quot;2026-12-23&quot;]}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Loading</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">A faint dot waits under every day until the real ones are known.</div>
+              <pre><code>const Loading = () =&gt; (
+  &lt;JournalMonth
+    month=&quot;2026-12&quot;
+    onMonthChange={fn()}
+    onPick={fn()}
+    reading=&quot;2026-12-14&quot;
+    today=&quot;2026-12-24&quot;
+    written={[]}
+    loading
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Loads</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">Change the month to load it. A fast load only fades in the real dots.</div>
+              <pre><code>const Loads = (args) =&gt; {
+  const [month, setMonth] = useState(args.month);
+  const [loading, setLoading] = useState(false);
+  return (
+    &lt;&gt;
+      &lt;JournalMonth
+        onPick={fn()} reading=&quot;2026-12-14&quot; today=&quot;2026-12-24&quot;
+        loading={loading}
+        month={month}
+        onMonthChange={(next) =&gt; {
+          setMonth(next);
+          setLoading(true);
+        }}
+        written={loading ? [] : [`${month}-06`, `${month}-13`]}
+      /&gt;
+      &lt;button onClick={() =&gt; setLoading(false)} type=&quot;button&quot;&gt;
+        Finish
+      &lt;/button&gt;
+    &lt;/&gt;
+  );
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Reading Today</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReadingToday = () =&gt; (
+  &lt;JournalMonth
+    month=&quot;2026-12&quot;
+    onMonthChange={fn()}
+    onPick={fn()}
+    reading=&quot;2026-12-24&quot;
+    today=&quot;2026-12-24&quot;
+    written={[&quot;2026-12-06&quot;, &quot;2026-12-13&quot;, &quot;2026-12-14&quot;, &quot;2026-12-23&quot;]}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Other Years</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const OtherYears = (args) =&gt; {
+  const [month, setMonth] = useState(args.month);
+  return &lt;JournalMonth
+    onPick={fn()}
+    reading=&quot;2026-12-14&quot;
+    today=&quot;2026-12-24&quot;
+    written={[&quot;2026-12-06&quot;, &quot;2026-12-13&quot;, &quot;2026-12-14&quot;, &quot;2026-12-23&quot;]}
+    month={month}
+    onMonthChange={setMonth}
+  /&gt;;
+};</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-move-picker"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="MovePicker">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> MovePicker</h2>
+      <div class="badges">
+        <label for="c-4-components-move-picker-props" class="badge ok as-toggle">10 prop types</label>
+        
+        <label for="c-4-components-move-picker-stories" class="badge ok as-toggle">7 stories · 7 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/move-picker.stories.tsx">components-move-picker · ./src/components/move-picker.stories.tsx</div>
+    
+    <div class="hint">Choose where something goes. A small panel beside it, or a sheet at the
+bottom of a phone.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-4-components-move-picker-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-4-components-move-picker-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">10 prop types</span>
+            </div>
+            <pre><code>Component: src/components/move-picker.tsx::MovePicker</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * What moves, on screen.
+ */
+anchor: Element | null
+
+finalFocus?: boolean | RefObject&lt;HTMLElement | null&gt; | ((closeType: InteractionType) =&gt; boolean | void | HTMLElement | null) | undefined
+
+/**
+ * Workspaces in order. The first one starts expanded.
+ */
+groups: readonly MoveGroup[]
+
+label: string
+
+movingId?: string
+
+onChoose: (choice: MoveChoice) =&gt; void
+
+onOpenChange: (open: boolean) =&gt; void
+
+open: boolean
+
+/**
+ * Where the panel has room. It moves itself when there is none.
+ */
+side?: &quot;bottom&quot; | &quot;right&quot; = &quot;right&quot;
+
+/**
+ * Shown under the list, such as a load that failed.
+ */
+status?: ReactNode</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { MovePicker } from './move-picker';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Pages And Folders</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const PagesAndFolders = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    {
+      folders: [
+        folder(&quot;Books&quot;),
+        folder(&quot;Recipes&quot;),
+        folder(&quot;Desserts&quot;, &quot;Recipes&quot;),
+      ],
+      here: &quot;Books&quot;,
+      workspace: personal,
+    },
+    {
+      folders: [folder(&quot;Clients&quot;), folder(&quot;Launch&quot;, &quot;Clients&quot;)],
+      workspace: work,
+    },
+    { folders: [], workspace: garden },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Searching</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Searching = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    {
+      folders: [
+        folder(&quot;Books&quot;),
+        folder(&quot;Recipes&quot;),
+        folder(&quot;Desserts&quot;, &quot;Recipes&quot;),
+      ],
+      here: &quot;Books&quot;,
+      workspace: personal,
+    },
+    {
+      folders: [folder(&quot;Clients&quot;), folder(&quot;Launch&quot;, &quot;Clients&quot;)],
+      workspace: work,
+    },
+    { folders: [], workspace: garden },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Nothing Found</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const NothingFound = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    {
+      folders: [
+        folder(&quot;Books&quot;),
+        folder(&quot;Recipes&quot;),
+        folder(&quot;Desserts&quot;, &quot;Recipes&quot;),
+      ],
+      here: &quot;Books&quot;,
+      workspace: personal,
+    },
+    {
+      folders: [folder(&quot;Clients&quot;), folder(&quot;Launch&quot;, &quot;Clients&quot;)],
+      workspace: work,
+    },
+    { folders: [], workspace: garden },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Journal Entry</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const JournalEntry = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    { here: null, workspace: personal },
+    { unavailable: &quot;Already has an entry&quot;, workspace: work },
+    { workspace: garden },
+  ]}
+  label=&quot;December 24, 2026&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work`, `garden` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Loading Folders</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const LoadingFolders = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    { folders: [], here: null, workspace: personal },
+    { folders: [], workspace: work },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+  status=&quot;Loading folders…&quot;
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Some Folders Failed</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">What did load can still be chosen. Opening the panel again tries again.</div>
+              <pre><code>const SomeFoldersFailed = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    { folders: [folder(&quot;Books&quot;)], here: null, workspace: personal },
+    { folders: [], workspace: work },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+  status=&quot;Couldn’t load every folder. Check your connection.&quot;
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `folder`, `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">On A Phone</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A sheet at the bottom. The keyboard waits for a tap on the search.</div>
+              <pre><code>const OnAPhone = () =&gt; &lt;Beside
+  anchor={null}
+  groups={[
+    {
+      folders: [
+        folder(&quot;Books&quot;),
+        folder(&quot;Recipes&quot;),
+        folder(&quot;Desserts&quot;, &quot;Recipes&quot;),
+      ],
+      here: &quot;Books&quot;,
+      workspace: personal,
+    },
+    {
+      folders: [folder(&quot;Clients&quot;), folder(&quot;Launch&quot;, &quot;Clients&quot;)],
+      workspace: work,
+    },
+    { folders: [], workspace: garden },
+  ]}
+  label=&quot;Reading list&quot;
+  onChoose={fn()}
+  onOpenChange={fn()}
+  open
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-document-editor"
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Note">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Note</h2>
+      <div class="badges">
+        <label for="c-5-components-editor-document-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-components-editor-document-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-components-editor-document-editor-stories" class="badge err as-toggle">6/14 story errors · 8 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/document-editor.stories.tsx">components-editor-document-editor · ./src/components/editor/document-editor.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-5-components-editor-document-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-components-editor-document-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-components-editor-document-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Note&quot; component.
+src/components/editor/document-editor.stories.tsx: (72:0)
+&gt; 72 | const meta = preview.meta({
+     | ^
+
+./src/components/editor/document-editor.stories.tsx:
+import &quot;./document-editor.css&quot;;
+import &quot;./reference.css&quot;;
+import { createEditorId } from &quot;@acme/better-editor/engine/id&quot;;
+import { placeholderExtension } from &quot;@acme/better-editor/engine/placeholder&quot;;
+import { BlockMarquee } from &quot;@acme/better-editor/ui/block-marquee&quot;;
+import { blockPresentationExtensions } from &quot;@acme/better-editor/ui/block-presentation&quot;;
+import { EditorContent } from &quot;@acme/better-editor/ui/editor-content&quot;;
+import { EditorRoot } from &quot;@acme/better-editor/ui/editor-root&quot;;
+import { SlashMenu } from &quot;@acme/better-editor/ui/slash-menu&quot;;
+import { useEditor } from &quot;@acme/better-editor/ui/use-editor&quot;;
+import type { DocumentBlock } from &quot;@acme/document&quot;;
+import { journlDocument } from &quot;@acme/document/definition&quot;;
+import { useState } from &quot;react&quot;;
+import { expect, userEvent, waitFor, within } from &quot;storybook/test&quot;;
+import preview from &quot;../../../.storybook/preview&quot;;
+import { noteCommands } from &quot;./block-commands&quot;;
+import { ReferenceViews, useReferenceViews } from &quot;./reference-views&quot;;
+
+const text = (content: string): DocumentBlock =&gt; ({
+  content,
+  id: createEditorId(),
+  type: &quot;paragraph&quot;,
+});
+
+const heading = (level: 1 | 2 | 3, content: string): DocumentBlock =&gt; ({
+  content,
+  id: createEditorId(),
+  props: { level },
+  type: &quot;heading&quot;,
+});
+
+function Note({
+  blocks,
+  placeholder,
+  readOnly = false,
+}: {
+  blocks: DocumentBlock[];
+  placeholder?: string;
+  readOnly?: boolean;
+}) {
+  const views = useReferenceViews();
+  const [extensions] = useState(() =&gt; [
+    views.extension,
+    ...blockPresentationExtensions(),
+    placeholderExtension.configure({
+      emptyDocument: () =&gt; placeholder,
+    }),
+  ]);
+  const { editor } = useEditor({
+    definition: journlDocument,
+    editable: !readOnly,
+    extensions,
+    initialBlocks: blocks,
+  });
+  return (
+    &lt;BlockMarquee className=&quot;p-8&quot;&gt;
+      &lt;EditorRoot
+        editor={editor}
+        className=&quot;journl-document-editor mx-auto max-w-2xl&quot;
+      &gt;
+        &lt;EditorContent /&gt;
+        &lt;ReferenceViews store={views} /&gt;
+        &lt;SlashMenu
+          className=&quot;w-72 max-w-[calc(100vw-1rem)]&quot;
+          items={noteCommands}
+        /&gt;
+      &lt;/EditorRoot&gt;
+    &lt;/BlockMarquee&gt;
+  );
+}
+
+const meta = preview.meta({
+  component: Note,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;The blocks of a note, and what helps to write them. It can be edited.&quot;,
+      },
+    },
+  },
+  tags: [&quot;ai-generated&quot;],
+});
+
+const dark = { globals: { theme: &quot;dark&quot; } };
+const phone = { globals: { viewport: { value: &quot;mobile&quot; } } };
+
+/** Drag from the margin beside &quot;Book the ferry&quot; to the next line. */
+async function dragFromMargin(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const first = await canvas.findByText(&quot;Book the ferry&quot;);
+  const page = canvasElement.querySelector(&quot;section&quot;)?.parentElement;
+  if (!page) throw new Error(&quot;The note is not on screen&quot;);
+  const from = first.getBoundingClientRect();
+  const to = canvas.getByText(&quot;Ask Ana about the keys&quot;).getBoundingClientRect();
+  await userEvent.pointer([
+    {
+      coords: { clientX: from.right + 12, clientY: from.top + 5 },
+      keys: &quot;[MouseLeft&gt;]&quot;,
+      target: page,
+    },
+    { coords: { clientX: to.left + 40, clientY: to.top + 5 } },
+  ]);
+  return {
+    release: () =&gt; userEvent.pointer([{ keys: &quot;[/MouseLeft]&quot;, target: page }]),
+    selected: () =&gt; canvasElement.querySelectorAll(&quot;[data-block-selected]&quot;),
+  };
+}
+
+/** Drag from the blank space around the text to select whole blocks. */
+export const SelectBlocks = meta.story({
+  args: {
+    blocks: [
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ],
+  },
+  play: async ({ canvasElement }) =&gt; {
+    const { release, selected } = await dragFromMargin(canvasElement);
+    await waitFor(() =&gt; expect(selected()).toHaveLength(2));
+    await release();
+  },
+});
+
+/** Nobody can change these blocks, so a drag selects no blocks either. */
+export const ReadOnly = SelectBlocks.extend({
+  args: { readOnly: true },
+  play: async ({ canvasElement }) =&gt; {
+    const { release, selected } = await dragFromMargin(canvasElement);
+    await new Promise(requestAnimationFrame);
+    await expect(document.querySelector(&quot;.better-editor-marquee&quot;)).toBeNull();
+    await expect(selected()).toHaveLength(0);
+    await release();
+  },
+});
+
+/** An empty note says what to do with it. */
+export const EmptyNote = meta.story({
+  args: { blocks: [text(&quot;&quot;)] },
+  play: async ({ canvas }) =&gt; {
+    const editor = await canvas.findByRole(&quot;textbox&quot;);
+    await expect(editor.querySelector(&quot;[data-placeholder]&quot;)).toHaveAttribute(
+      &quot;data-placeholder&quot;,
+      &quot;Type text or / for commands&quot;,
+    );
+  },
+});
+
+/** An app can say something else in a note that has nothing in it yet. */
+export const EmptyJournalDay = meta.story({
+  args: { blocks: [text(&quot;&quot;)], placeholder: &quot;Start writing&quot; },
+  play: async ({ canvas }) =&gt; {
+    const editor = await canvas.findByRole(&quot;textbox&quot;);
+    await expect(editor.querySelector(&quot;[data-placeholder]&quot;)).toHaveAttribute(
+      &quot;data-placeholder&quot;,
+      &quot;Start writing&quot;,
+    );
+  },
+});
+
+/** The menu that opens after typing `/`. */
+export const SlashCommands = meta.story({
+  args: { blocks: [text(&quot;&quot;)] },
+  parameters: {
+    a11y: {
+      // The keys go to the editor, which moves and scrolls this list. The rule
+      // only knows that pattern from comboboxes.
+      config: {
+        rules: [{ enabled: false, id: &quot;scrollable-region-focusable&quot; }],
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement }) =&gt; {
+    await userEvent.click(await canvas.findByRole(&quot;textbox&quot;));
+    await userEvent.keyboard(&quot;/&quot;);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      &quot;listbox&quot;,
+      { name: &quot;Block commands&quot; },
+    );
+    const toggles = within(menu).getByRole(&quot;group&quot;, { name: &quot;Toggles&quot; });
+    // The toggle list, and toggle headings 1 to 3.
+    await expect(within(toggles).getAllByRole(&quot;option&quot;)).toHaveLength(4);
+  },
+});
+
+/** A remark that stands out from the text around it, with more blocks inside. */
+export const Callout = meta.story({
+  args: {
+    blocks: [
+      text(&quot;The ferry leaves from pier 4.&quot;),
+      {
+        children: [
+          text(&quot;The gate closes on time.&quot;),
+          {
+            content: &quot;Tickets are in the blue folder&quot;,
+            id: createEditorId(),
+            type: &quot;bulletListItem&quot;,
+          },
+        ],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        type: &quot;callout&quot;,
+      },
+      text(&quot;The way back is on Sunday.&quot;),
+    ],
+  },
+  play: async ({ canvas }) =&gt; {
+    const remark = await canvas.findByText(&quot;Be there 30 minutes early.&quot;);
+    const box = remark.closest(&#39;[data-block-type=&quot;callout&quot;]&#39;);
+    await expect(box).toBeVisible();
+    await expect(box).toContainElement(
+      canvas.getByText(&quot;Tickets are in the blue folder&quot;),
+    );
+  },
+});
+
+/** The color of a callout fills its whole box. */
+export const ColoredCallout = meta.story({
+  args: {
+    blocks: [
+      {
+        children: [text(&quot;The gate closes on time.&quot;)],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        props: { backgroundColor: &quot;blue&quot; },
+        type: &quot;callout&quot;,
+      },
+    ],
+  },
+});
+
+/** Lists the headings of the note. A click leads to one. */
+export const TableOfContents = meta.story({
+  args: {
+    blocks: [
+      { id: createEditorId(), type: &quot;tableOfContents&quot; },
+      heading(1, &quot;Moving house&quot;),
+      text(&quot;Everything for the move in March.&quot;),
+      heading(2, &quot;Rooms&quot;),
+      heading(3, &quot;Kitchen&quot;),
+      text(&quot;Two boxes of plates.&quot;),
+      heading(3, &quot;Bedroom&quot;),
+      heading(2, &quot;Costs&quot;),
+      text(&quot;The van is the largest one.&quot;),
+    ],
+  },
+  play: async ({ canvas }) =&gt; {
+    const contents = await canvas.findByRole(&quot;navigation&quot;, {
+      name: &quot;Table of contents&quot;,
+    });
+    await expect(
+      within(contents)
+        .getAllByRole(&quot;button&quot;)
+        .map((row) =&gt; row.textContent),
+    ).toEqual([&quot;Moving house&quot;, &quot;Rooms&quot;, &quot;Kitchen&quot;, &quot;Bedroom&quot;, &quot;Costs&quot;]);
+  },
+});
+
+export const DarkEmptyNote = EmptyNote.extend(dark);
+export const DarkSlashCommands = SlashCommands.extend(dark);
+export const DarkCallout = Callout.extend(dark);
+export const PhoneCallout = Callout.extend(phone);
+export const DarkTableOfContents = TableOfContents.extend(dark);
+export const PhoneTableOfContents = TableOfContents.extend(phone);
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Empty Note</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (260:46)
+&gt; 260 | export const DarkEmptyNote = EmptyNote.extend(dark);
+      |                                               ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Slash Commands</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (261:54)
+&gt; 261 | export const DarkSlashCommands = SlashCommands.extend(dark);
+      |                                                       ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Callout</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (262:42)
+&gt; 262 | export const DarkCallout = Callout.extend(dark);
+      |                                           ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Callout</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (263:43)
+&gt; 263 | export const PhoneCallout = Callout.extend(phone);
+      |                                            ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Table Of Contents</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (264:58)
+&gt; 264 | export const DarkTableOfContents = TableOfContents.extend(dark);
+      |                                                           ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Table Of Contents</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (265:59)
+&gt; 265 | export const PhoneTableOfContents = TableOfContents.extend(phone);
+      |                                                            ^</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { BlockMarquee } from '@acme/better-editor/ui/block-marquee';
+import { EditorContent } from '@acme/better-editor/ui/editor-content';
+import { EditorRoot } from '@acme/better-editor/ui/editor-root';
+import { ReferenceViews } from './reference-views';
+import { SlashMenu } from '@acme/better-editor/ui/slash-menu';
+import { createEditorId } from '@acme/better-editor/engine/id';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Select Blocks</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Drag from the blank space around the text to select whole blocks.</div>
+              <pre><code>const SelectBlocks = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Read Only</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Nobody can change these blocks, so a drag selects no blocks either.</div>
+              <pre><code>const ReadOnly = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ]}
+    readOnly
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Empty Note</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">An empty note says what to do with it.</div>
+              <pre><code>const EmptyNote = () =&gt; &lt;Note blocks={[text(&quot;&quot;)]} /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Empty Journal Day</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">An app can say something else in a note that has nothing in it yet.</div>
+              <pre><code>const EmptyJournalDay = () =&gt; (
+  &lt;Note blocks={[text(&quot;&quot;)]} placeholder=&quot;Start writing&quot; /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Slash Commands</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The menu that opens after typing `/`.</div>
+              <pre><code>const SlashCommands = () =&gt; &lt;Note blocks={[text(&quot;&quot;)]} /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Callout</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A remark that stands out from the text around it, with more blocks inside.</div>
+              <pre><code>const Callout = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;The ferry leaves from pier 4.&quot;),
+      {
+        children: [
+          text(&quot;The gate closes on time.&quot;),
+          {
+            content: &quot;Tickets are in the blue folder&quot;,
+            id: createEditorId(),
+            type: &quot;bulletListItem&quot;,
+          },
+        ],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        type: &quot;callout&quot;,
+      },
+      text(&quot;The way back is on Sunday.&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Colored Callout</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The color of a callout fills its whole box.</div>
+              <pre><code>const ColoredCallout = () =&gt; (
+  &lt;Note
+    blocks={[
+      {
+        children: [text(&quot;The gate closes on time.&quot;)],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        props: { backgroundColor: &quot;blue&quot; },
+        type: &quot;callout&quot;,
+      },
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Table Of Contents</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Lists the headings of the note. A click leads to one.</div>
+              <pre><code>const TableOfContents = () =&gt; (
+  &lt;Note
+    blocks={[
+      { id: createEditorId(), type: &quot;tableOfContents&quot; },
+      heading(1, &quot;Moving house&quot;),
+      text(&quot;Everything for the move in March.&quot;),
+      heading(2, &quot;Rooms&quot;),
+      heading(3, &quot;Kitchen&quot;),
+      text(&quot;Two boxes of plates.&quot;),
+      heading(3, &quot;Bedroom&quot;),
+      heading(2, &quot;Costs&quot;),
+      text(&quot;The van is the largest one.&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `heading`, `text` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-reference-names"
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Note">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Note</h2>
+      <div class="badges">
+        <label for="c-6-components-editor-reference-names-err" class="badge err as-toggle">API error</label>
+        <label for="c-6-components-editor-reference-names-info" class="badge info as-toggle">1 info</label>
+        <label for="c-6-components-editor-reference-names-stories" class="badge err as-toggle">4/7 story errors</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/reference-names.stories.tsx">components-editor-reference-names · ./src/components/editor/reference-names.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-6-components-editor-reference-names-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-6-components-editor-reference-names-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-6-components-editor-reference-names-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Note&quot; component.
+src/components/editor/reference-names.stories.tsx: (80:0)
+&gt; 80 | const meta = preview.meta({
+     | ^
+
+./src/components/editor/reference-names.stories.tsx:
+import &quot;./document-editor.css&quot;;
+import &quot;./reference.css&quot;;
+import { EditorContent } from &quot;@acme/better-editor/ui/editor-content&quot;;
+import { EditorRoot } from &quot;@acme/better-editor/ui/editor-root&quot;;
+import { useEditor } from &quot;@acme/better-editor/ui/use-editor&quot;;
+import { journlDocument } from &quot;@acme/document/definition&quot;;
+import type {
+  KnownReferences,
+  ReferenceClient,
+  ReferencePreviewData,
+} from &quot;@acme/references&quot;;
+import { expect } from &quot;storybook/test&quot;;
+import preview from &quot;../../../.storybook/preview&quot;;
+import {
+  KnownReferencesContext,
+  ReferenceClientContext,
+} from &quot;./reference-client&quot;;
+import { ReferenceViews, useReferenceViews } from &quot;./reference-views&quot;;
+
+const GARDEN = &quot;garden&quot;;
+
+/** Previews never arrive, so the story keeps what shows first. */
+const client: ReferenceClient = {
+  loadEmbedContent: () =&gt; new Promise(() =&gt; {}),
+  loadPreview: () =&gt; new Promise(() =&gt; {}),
+  openTarget: () =&gt; {},
+  resolveUrl: () =&gt; new Promise(() =&gt; {}),
+};
+
+const props = {
+  blockId: &quot;&quot;,
+  documentId: GARDEN,
+  label: &quot;&quot;,
+  resolutionToken: &quot;&quot;,
+  targetKind: &quot;document&quot;,
+  url: &quot;&quot;,
+  version: 1,
+} as const;
+
+function Note({ known }: { known?: ReferencePreviewData }) {
+  const views = useReferenceViews();
+  const { editor } = useEditor({
+    definition: journlDocument,
+    editable: false,
+    extensions: [views.extension],
+    initialBlocks: [
+      {
+        content: [
+          { styles: {}, text: &quot;Buy soil for &quot;, type: &quot;text&quot; },
+          { props, type: &quot;contentReference&quot; },
+          { styles: {}, text: &quot; before the weekend.&quot;, type: &quot;text&quot; },
+        ],
+        id: &quot;sentence&quot;,
+        type: &quot;paragraph&quot;,
+      },
+      { id: &quot;card&quot;, props, type: &quot;referenceCard&quot; },
+    ],
+  });
+  const references: KnownReferences | undefined = known &amp;&amp; {
+    items: [
+      { preview: known, target: { documentId: GARDEN, kind: &quot;document&quot; } },
+    ],
+    readAt: 0,
+  };
+  return (
+    &lt;ReferenceClientContext.Provider value={client}&gt;
+      &lt;KnownReferencesContext.Provider value={references}&gt;
+        &lt;EditorRoot
+          editor={editor}
+          className=&quot;journl-document-editor mx-auto max-w-2xl p-8&quot;
+        &gt;
+          &lt;EditorContent /&gt;
+          &lt;ReferenceViews store={views} /&gt;
+        &lt;/EditorRoot&gt;
+      &lt;/KnownReferencesContext.Provider&gt;
+    &lt;/ReferenceClientContext.Provider&gt;
+  );
+}
+
+const meta = preview.meta({
+  component: Note,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;What a note shows for its references in the first frame, before any preview has loaded.&quot;,
+      },
+    },
+  },
+  tags: [&quot;ai-generated&quot;],
+});
+
+/** The name came with the note. Only the excerpt of a card still loads. */
+export const NameKnown = meta.story({
+  args: {
+    known: {
+      href: &quot;/pages/garden&quot;,
+      kind: &quot;page&quot;,
+      status: &quot;ready&quot;,
+      title: &quot;Small balcony garden&quot;,
+    },
+  },
+  play: async ({ canvas }) =&gt; {
+    await expect(
+      await canvas.findAllByText(&quot;Small balcony garden&quot;),
+    ).toHaveLength(2);
+  },
+});
+
+/** A link that was just pasted. The chip keeps this width once it has a name. */
+export const NameUnknown = meta.story({
+  play: async ({ canvasElement, canvas }) =&gt; {
+    await canvas.findAllByText(&quot;Referenced note&quot;);
+    await expect(
+      canvasElement.querySelector(&quot;.content-reference&quot;),
+    ).toHaveAttribute(&quot;data-keeps-width&quot;);
+  },
+});
+
+/** The note was deleted, or belongs to someone else. */
+export const NotAvailable = meta.story({
+  args: {
+    known: {
+      status: &quot;unavailable&quot;,
+      unavailableReason: &quot;target-unavailable&quot;,
+    },
+  },
+  play: async ({ canvas }) =&gt; {
+    await expect(await canvas.findAllByText(&quot;Referenced note&quot;)).toHaveLength(2);
+  },
+});
+
+const dark = { globals: { theme: &quot;dark&quot; } };
+const phone = { globals: { viewport: { value: &quot;mobile&quot; } } };
+
+export const DarkNameKnown = NameKnown.extend(dark);
+export const DarkNameUnknown = NameUnknown.extend(dark);
+export const DarkNotAvailable = NotAvailable.extend(dark);
+export const PhoneNameUnknown = NameUnknown.extend(phone);
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Name Known</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (136:46)
+&gt; 136 | export const DarkNameKnown = NameKnown.extend(dark);
+      |                                               ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Name Unknown</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (137:50)
+&gt; 137 | export const DarkNameUnknown = NameUnknown.extend(dark);
+      |                                                   ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Not Available</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (138:52)
+&gt; 138 | export const DarkNotAvailable = NotAvailable.extend(dark);
+      |                                                     ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Name Unknown</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (139:51)
+&gt; 139 | export const PhoneNameUnknown = NameUnknown.extend(phone);
+      |                                                    ^</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { EditorContent } from '@acme/better-editor/ui/editor-content';
+import { EditorRoot } from '@acme/better-editor/ui/editor-root';
+import { KnownReferencesContext, ReferenceClientContext } from './reference-client';
+import { ReferenceViews } from './reference-views';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Name Known</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The name came with the note. Only the excerpt of a card still loads.</div>
+              <pre><code>const NameKnown = () =&gt; (
+  &lt;Note
+    known={{
+      href: &quot;/pages/garden&quot;,
+      kind: &quot;page&quot;,
+      status: &quot;ready&quot;,
+      title: &quot;Small balcony garden&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Name Unknown</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">A link that was just pasted. The chip keeps this width once it has a name.</div>
+              <pre><code>const NameUnknown = () =&gt; &lt;Note /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Not Available</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The note was deleted, or belongs to someone else.</div>
+              <pre><code>const NotAvailable = () =&gt; (
+  &lt;Note
+    known={{
+      status: &quot;unavailable&quot;,
+      unavailableReason: &quot;target-unavailable&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-note-link-list"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="NoteLinkList">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> NoteLinkList</h2>
+      <div class="badges">
+        <label for="c-7-components-editor-note-link-list-props" class="badge ok as-toggle">19 prop types</label>
+        
+        <label for="c-7-components-editor-note-link-list-stories" class="badge ok as-toggle">7 stories · 7 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/note-link-list.stories.tsx">components-editor-note-link-list · ./src/components/editor/note-link-list.stories.tsx</div>
+    
+    <div class="hint">The notes that `@` finds. Focus stays in the editor, which sends the keys.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-7-components-editor-note-link-list-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-7-components-editor-note-link-list-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">19 prop types</span>
+            </div>
+            <pre><code>Component: src/components/editor/note-link-list.tsx::NoteLinkList</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * Position of the active row. The row after the notes changes the scope.
+ */
+active: number
+
+asChild?: boolean
+
+children?: ReactNode
+
+/**
+ * Optional default item value when it is initially rendered.
+ */
+defaultValue?: string | (readonly string[] &amp; string) | undefined
+
+/**
+ * Optionally set to `true` to disable selection via pointer events.
+ */
+disablePointerSelection?: boolean
+
+/**
+ * Tells screen readers about the active row while they are in this editor.
+ */
+editor?: Editor
+
+/**
+ * Whether the notes come from every workspace, or only from `workspace`.
+ */
+everywhere: boolean
+
+/**
+ * Custom filter function for whether each command menu item should matches the given search query.
+ * It should return a number between 0 and 1, with 1 being the best match and 0 being hidden entirely.
+ * By default, uses the `command-score` library.
+ */
+filter?: CommandFilter
+
+/**
+ * Optionally set to `true` to turn on looping around when using the arrow keys.
+ */
+loop?: boolean
+
+notes: readonly LinkableNote[]
+
+onActiveChange: (index: number) =&gt; void
+
+onPick: (index: number) =&gt; void
+
+query: string
+
+/**
+ * Optionally set to `false` to turn off the automatic filtering and sorting.
+ * If `false`, you must conditionally render valid items based on the search query yourself.
+ */
+shouldFilter?: boolean
+
+status?: &quot;loading&quot; | &quot;failed&quot; | &quot;ready&quot; = &quot;ready&quot;
+
+today: string
+
+/**
+ * Set to `false` to disable ctrl+n/j/p/k shortcuts. Defaults to `true`.
+ */
+vimBindings?: boolean
+
+workspace: Workspace | undefined
+
+workspaces: readonly Workspace[]</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { NoteLinkList } from './note-link-list';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Recent</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Recent = () =&gt; (
+  &lt;NoteLinkList
+    active={0}
+    everywhere={false}
+    notes={[
+      note(&quot;A small balcony garden&quot;, &quot;Home&quot;),
+      note(&quot;2026-12-18&quot;),
+      note(&quot;Weekend in Lisbon&quot;),
+      note(&quot;2026-12-12&quot;),
+    ]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `note`, `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Matches</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Matches = () =&gt; (
+  &lt;NoteLinkList
+    active={1}
+    everywhere={false}
+    notes={[
+      note(&quot;A small balcony garden&quot;, &quot;Home&quot;),
+      note(&quot;Basil and tomatoes&quot;, &quot;Home&quot;),
+    ]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;ba&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `note`, `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Every Workspace</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const EveryWorkspace = () =&gt; (
+  &lt;NoteLinkList
+    active={0}
+    everywhere
+    notes={[
+      note(&quot;A small balcony garden&quot;, &quot;Home&quot;),
+      note(&quot;Backlog&quot;, &quot;Spring launch&quot;, work.id),
+    ]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;ba&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `note`, `work`, `personal` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">No Match</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const NoMatch = () =&gt; (
+  &lt;NoteLinkList
+    active={0}
+    everywhere={false}
+    notes={[]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;offsite&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Long List</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const LongList = () =&gt; (
+  &lt;NoteLinkList
+    active={11}
+    everywhere={false}
+    notes={Array.from({ length: 12 }, (_, index) =&gt; note(`Note ${index + 1}`))}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `note`, `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">One Workspace</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OneWorkspace = () =&gt; (
+  &lt;NoteLinkList
+    active={0}
+    everywhere={false}
+    notes={[
+      note(&quot;A small balcony garden&quot;, &quot;Home&quot;),
+      note(&quot;2026-12-18&quot;),
+      note(&quot;Weekend in Lisbon&quot;),
+      note(&quot;2026-12-12&quot;),
+    ]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `note`, `personal` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Offline</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Offline = () =&gt; (
+  &lt;NoteLinkList
+    active={0}
+    everywhere={false}
+    notes={[]}
+    onActiveChange={fn()}
+    onPick={fn()}
+    query=&quot;&quot;
+    today=&quot;2026-12-19&quot;
+    workspace={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    workspaces={[personal, work]}
+    status=&quot;failed&quot;
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="app-app-subscription-components-plan-summary"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="PlanSummary">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> PlanSummary</h2>
+      <div class="badges">
+        <label for="c-8-app-app-subscription-components-plan-summary-props" class="badge ok as-toggle">6 prop types</label>
+        
+        <label for="c-8-app-app-subscription-components-plan-summary-stories" class="badge ok as-toggle">9 stories · 7 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/app/(app)/subscription/_components/plan-summary.stories.tsx">app-app-subscription-components-plan-summary · ./src/app/(app)/subscription/_components/plan-summary.stories.tsx</div>
+    
+    <div class="hint">Someone&#39;s plan on one card: what they have, what happens next, and what they used.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-8-app-app-subscription-components-plan-summary-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-8-app-app-subscription-components-plan-summary-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">6 prop types</span>
+            </div>
+            <pre><code>Component: src/app/(app)/subscription/_components/plan-summary.tsx::PlanSummary</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * The button that changes the plan.
+ */
+children?: ReactNode
+
+/**
+ * The state of a paid plan.
+ */
+label?: &quot;Active&quot; | &quot;Ending&quot; | &quot;Paused&quot; | &quot;Payment problem&quot; | &quot;Trial&quot;
+
+/**
+ * What happens next.
+ */
+message: string
+
+name: string
+
+price?: string
+
+usage: { percent: number; resetsOn: string | null; }</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button } from '@acme/ui/button';
+import { PlanSummary } from './plan-summary';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Active</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Active = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({})` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Trial</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Trial = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ status: &quot;trialing&quot; }, 0)` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Ending</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Ending = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ cancelAtPeriodEnd: true })` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Payment Problem</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const PaymentProblem = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ status: &quot;past_due&quot; })` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Unpaid</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Unpaid = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ status: &quot;unpaid&quot; })` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Paused</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Paused = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ status: &quot;paused&quot; })` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Stripe Unreachable</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const StripeUnreachable = () =&gt; &lt;PlanSummary /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `args: paid({ periodEnd: new Date(&quot;2026-01-26T00:00:00.000Z&quot;) })` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Ended</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Ended = () =&gt; (
+  &lt;PlanSummary
+    message=&quot;Pro ended on January 26, 2026.&quot;
+    name=&quot;Free&quot;
+    usage={{ percent: 100, resetsOn: &quot;January 12, 2027&quot; }}
+  &gt;
+    &lt;Button&gt;Upgrade to Pro for $4.99 per month&lt;/Button&gt;
+  &lt;/PlanSummary&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Free</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Free = () =&gt; (
+  &lt;PlanSummary
+    message=&quot;You’re on the free plan.&quot;
+    name=&quot;Free&quot;
+    usage={{ percent: 0, resetsOn: null }}
+  &gt;
+    &lt;Button&gt;Upgrade to Pro for $4.99 per month&lt;/Button&gt;
+  &lt;/PlanSummary&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-save-notice"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="SaveNotice">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> SaveNotice</h2>
+      <div class="badges">
+        <label for="c-9-components-editor-save-notice-props" class="badge ok as-toggle">5 prop types</label>
+        
+        <label for="c-9-components-editor-save-notice-stories" class="badge ok as-toggle">16 stories · 2 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/save-notice.stories.tsx">components-editor-save-notice · ./src/components/editor/save-notice.stories.tsx</div>
+    
+    <div class="hint">An icon for a problem with saving. Press it to see what happened and what to
+do about it.
+
+Open the dialog automatically when editing has stopped or cannot start.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-9-components-editor-save-notice-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-9-components-editor-save-notice-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">5 prop types</span>
+            </div>
+            <pre><code>Component: src/components/editor/save-notice.tsx::SaveNotice</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * Where the unsaved changes are, if that is not the current page.
+ */
+documentHref?: string
+
+/**
+ * The user closed the dialog about this problem without resolving it.
+ */
+minimized?: boolean
+
+/**
+ * The user closed the dialog without deciding, or opened it again.
+ */
+onMinimize: (minimized: boolean) =&gt; void
+
+onReload: () =&gt; void
+
+problem: SaveProblem</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { SaveNotice } from './save-notice';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Offline</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Offline = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{ kind: &quot;offline&quot;, unsaved: false }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Offline With Unsaved Edits</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OfflineWithUnsavedEdits = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{ kind: &quot;offline&quot;, unsaved: true, write: unsavedPage }}
+    documentHref={unsavedPage.href}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `unsavedPage` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Outdated Tab</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const OutdatedTab = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{ kind: &quot;reload&quot;, unsaved: false }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Outdated Tab With Keyboard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const OutdatedTabWithKeyboard = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{ kind: &quot;reload&quot;, unsaved: false }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Title Not Saved</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const TitleNotSaved = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;failed&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;failed&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Editing Paused</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EditingPaused = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;conflict&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;conflict&quot;,
+        issue: &quot;These edits could not be saved. You can copy them from the editor before you discard them.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Reviewing Paused Edits</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReviewingPausedEdits = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;conflict&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;conflict&quot;,
+        issue: &quot;These edits could not be saved. You can copy them from the editor before you discard them.&quot;,
+      },
+    }}
+    minimized
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">No Longer Available</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NoLongerAvailable = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;conflict&quot;,
+      unsaved: false,
+      write: {
+        busy: false,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;conflict&quot;,
+        issue: &quot;This document is no longer available.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Cannot Be Opened</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The saved note is damaged, or needs a newer editor.</div>
+              <pre><code>const CannotBeOpened = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;unavailable&quot;,
+      unsaved: false,
+      write: {
+        busy: false,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;unavailable&quot;,
+        issue: &quot;Try reopening this document. If it still won’t open, contact support.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Entry Not Opened</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The rest of the journal still works, so it waits until it is pressed.</div>
+              <pre><code>const EntryNotOpened = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;unreadable&quot;,
+      unsaved: false,
+      write: {
+        busy: false,
+        id: &quot;view:1&quot;,
+        issue:
+          &quot;The writing of Wednesday, December 23 can’t be shown. It has not been changed.&quot;,
+        status: &quot;unreadable&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Entry Not Opened</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkEntryNotOpened = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;unreadable&quot;,
+      unsaved: false,
+      write: {
+        busy: false,
+        id: &quot;view:1&quot;,
+        issue:
+          &quot;The writing of Wednesday, December 23 can’t be shown. It has not been changed.&quot;,
+        status: &quot;unreadable&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Title Not Saved</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkTitleNotSaved = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;failed&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;failed&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Editing Paused</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkEditingPaused = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;conflict&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;conflict&quot;,
+        issue: &quot;These edits could not be saved. You can copy them from the editor before you discard them.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Offline</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const DarkOffline = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{ kind: &quot;offline&quot;, unsaved: true, write: unsavedPage }}
+    documentHref={unsavedPage.href}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `unsavedPage` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Cannot Be Opened</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkCannotBeOpened = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;unavailable&quot;,
+      unsaved: false,
+      write: {
+        busy: false,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;unavailable&quot;,
+        issue: &quot;Try reopening this document. If it still won’t open, contact support.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Phone Editing Paused</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PhoneEditingPaused = () =&gt; (
+  &lt;SaveNotice
+    onMinimize={fn()}
+    onReload={fn()}
+    problem={{
+      kind: &quot;conflict&quot;,
+      unsaved: true,
+      write: {
+        busy: true,
+        discard: fn(),
+        href: &quot;/pages/1&quot;,
+        id: &quot;page:1&quot;,
+        retry: fn(),
+        status: &quot;conflict&quot;,
+        issue: &quot;These edits could not be saved. You can copy them from the editor before you discard them.&quot;,
+      },
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-editor-sign-out-notice"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="SignOutNotice">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> SignOutNotice</h2>
+      <div class="badges">
+        <label for="c-10-components-editor-sign-out-notice-props" class="badge ok as-toggle">3 prop types</label>
+        
+        <label for="c-10-components-editor-sign-out-notice-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/sign-out-notice.stories.tsx">components-editor-sign-out-notice · ./src/components/editor/sign-out-notice.stories.tsx</div>
+    
+    <div class="hint">Asks before signing out deletes edits that only this device has.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-10-components-editor-sign-out-notice-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-10-components-editor-sign-out-notice-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">3 prop types</span>
+            </div>
+            <pre><code>Component: src/components/editor/sign-out-notice.tsx::SignOutNotice</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>onSignOut: () =&gt; void
+
+onStay: () =&gt; void
+
+open: boolean</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { SignOutNotice } from './sign-out-notice';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Unsent Edits</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const UnsentEdits = () =&gt; &lt;SignOutNotice onSignOut={fn()} onStay={fn()} open /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Unsent Edits</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkUnsentEdits = () =&gt; (
+  &lt;SignOutNotice onSignOut={fn()} onStay={fn()} open /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Phone Unsent Edits</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PhoneUnsentEdits = () =&gt; (
+  &lt;SignOutNotice onSignOut={fn()} onStay={fn()} open /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components-tree-drag"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="TreeDragProvider">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> TreeDragProvider</h2>
+      <div class="badges">
+        <label for="c-11-components-tree-drag-props" class="badge ok as-toggle">6 prop types</label>
+        
+        <label for="c-11-components-tree-drag-stories" class="badge ok as-toggle">4 stories · 4 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/tree-drag.stories.tsx">components-tree-drag · ./src/components/tree-drag.stories.tsx</div>
+    
+    <div class="hint">Drag pages and folders around in the trees inside of it.
+
+Nothing in a tree moves or changes size during a drag. One line shows where
+the item would land, and it is found again on every frame, so it stays right
+while the tree scrolls, opens a folder or loads more rows.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-11-components-tree-drag-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-11-components-tree-drag-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">6 prop types</span>
+            </div>
+            <pre><code>Component: src/components/tree-drag.tsx::TreeDragProvider</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>children: ReactNode
+
+/**
+ * An earlier move is still being saved.
+ */
+disabled?: boolean = false
+
+/**
+ * The drag ended without a drop.
+ */
+onCancel?: () =&gt; void
+
+onDrop: (item: TreeDragData, drop: TreeDrop) =&gt; void
+
+onStart?: () =&gt; void
+
+spots?: DropSpots</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { FileText } from 'lucide-react';
+import { SidebarMenuSub } from '~/components/ui/sidebar';
+import { TreeDragProvider, TreeFolderIcon, dropSpot } from './tree-drag';
+import { TreeDropLine } from './tree-drag-marks';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Between Pages</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">One line shows where the page lands. The rows stay where they are.</div>
+              <pre><code>const BetweenPages = () =&gt; (
+  &lt;TreeDragProvider onDrop={fn()}&gt;
+    &lt;Rows /&gt;
+  &lt;/TreeDragProvider&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `Rows` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Into A Folder</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The line starts further in, and the folder&#39;s icon takes its color.</div>
+              <pre><code>const IntoAFolder = () =&gt; (
+  &lt;TreeDragProvider onDrop={fn()}&gt;
+    &lt;Rows /&gt;
+  &lt;/TreeDragProvider&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `Rows` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Drop</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Letting go moves it. A place that changes nothing has no line.</div>
+              <pre><code>const Drop = () =&gt; &lt;TreeDragProvider onDrop={fn()}&gt;&lt;Rows /&gt;&lt;/TreeDragProvider&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `Rows` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Onto A Spot</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A place outside of the tree that things can be dropped on, without a line.</div>
+              <pre><code>const OntoASpot = () =&gt; (
+  &lt;TreeDragProvider
+    onDrop={fn()}
+    spots={{
+      describe: () =&gt; &quot;Place in the box.&quot;,
+      onDrop: fn(),
+      onOver: fn(),
+    }}
+  &gt;
+    &lt;&gt;
+      &lt;Rows /&gt;
+      &lt;p {...dropSpot(&quot;box&quot;)} className=&quot;mt-2 rounded-md border p-2 text-sm&quot;&gt;
+        Box
+      &lt;/p&gt;
+    &lt;/&gt;
+  &lt;/TreeDragProvider&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `Rows` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="workspaces-workspace-dialog"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="WorkspaceDialog">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> WorkspaceDialog</h2>
+      <div class="badges">
+        <label for="c-12-workspaces-workspace-dialog-props" class="badge ok as-toggle">6 prop types</label>
+        
+        <label for="c-12-workspaces-workspace-dialog-stories" class="badge ok as-toggle">6 stories · 6 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/workspaces/workspace-dialog.stories.tsx">workspaces-workspace-dialog · ./src/workspaces/workspace-dialog.stories.tsx</div>
+    
+    <div class="hint">Creates, edits and deletes a workspace.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-12-workspaces-workspace-dialog-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-12-workspaces-workspace-dialog-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">6 prop types</span>
+            </div>
+            <pre><code>Component: src/workspaces/workspace-dialog.tsx::WorkspaceDialog</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * What the workspace that is about to be deleted contains.
+ */
+contents: Contents
+
+items: Item[]
+
+onRemove: (item: Item) =&gt; Promise&lt;void&gt;
+
+onSave: (identity: Identity, id?: string | undefined) =&gt; Promise&lt;void&gt;
+
+onViewChange: (view: WorkspaceDialogView | null) =&gt; void
+
+/**
+ * What the dialog shows, or `null` while it is closed.
+ */
+view: WorkspaceDialogView | null</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { WorkspaceDialog } from './workspace-dialog';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Create</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Create = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{
+        data: { entries: 14, folders: 2, pages: 1 },
+        isError: false,
+        refetch: fn(),
+      }} items={[personal, work]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {})}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Invalid Emoji</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A mistake in the emoji field can&#39;t block saving from the other tab.</div>
+              <pre><code>const InvalidEmoji = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{
+        data: { entries: 14, folders: 2, pages: 1 },
+        isError: false,
+        refetch: fn(),
+      }} items={[personal, work]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {})}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Save Error</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The dialog stays open with what was typed.</div>
+              <pre><code>const SaveError = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{
+        data: { entries: 14, folders: 2, pages: 1 },
+        isError: false,
+        refetch: fn(),
+      }} items={[personal, work]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {
+        throw new Error(&quot;Offline&quot;);
+      })}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Only Workspace</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OnlyWorkspace = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{
+        data: { entries: 14, folders: 2, pages: 1 },
+        isError: false,
+        refetch: fn(),
+      }} items={[personal]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {})}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Delete</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Delete = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{
+        data: { entries: 14, folders: 2, pages: 1 },
+        isError: false,
+        refetch: fn(),
+      }} items={[personal, work]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {})}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Delete Without Counts</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Nothing can be deleted before its contents are known.</div>
+              <pre><code>const DeleteWithoutCounts = (args) =&gt; {
+  const [view, setView] = useState(args.view);
+  return (
+    &lt;WorkspaceDialog
+      contents={{ isError: true, refetch: fn() }} items={[personal, work]} onRemove={fn(async () =&gt; {})} onSave={fn(async () =&gt; {})}
+      view={view}
+      onViewChange={(next) =&gt; {
+        args.onViewChange(next);
+        setView(next);
+      }}
+    /&gt;
+  );
+};</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="workspaces-workspace-menus"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="WorkspaceMenu">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> WorkspaceMenu</h2>
+      <div class="badges">
+        <label for="c-13-workspaces-workspace-menus-props" class="badge ok as-toggle">5 prop types</label>
+        
+        <label for="c-13-workspaces-workspace-menus-stories" class="badge ok as-toggle">3 stories · 3 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/workspaces/workspace-menus.stories.tsx">workspaces-workspace-menus · ./src/workspaces/workspace-menus.stories.tsx</div>
+    
+    <div class="hint">Switches workspace from the header while the sidebar is out of view.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-13-workspaces-workspace-menus-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-13-workspaces-workspace-menus-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">5 prop types</span>
+            </div>
+            <pre><code>Component: src/workspaces/workspace-menus.tsx::WorkspaceMenu</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>current: Item
+
+items: Item[]
+
+onCreate: () =&gt; void
+
+onEdit: (item: Item) =&gt; void
+
+onSelect: (id: string) =&gt; void</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { WorkspaceHeading, WorkspaceMenu } from './workspace-menus';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Header Menu</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const HeaderMenu = () =&gt; (
+  &lt;WorkspaceMenu
+    current={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    items={[personal, work, { icon: &quot;🌿&quot;, id: &quot;garden&quot;, name: &quot;Garden club&quot; }]}
+    onCreate={fn()}
+    onEdit={fn()}
+    onSelect={fn()}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Sidebar Heading</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SidebarHeading = () =&gt; &lt;div className=&quot;w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground&quot;&gt;
+  &lt;WorkspaceHeading
+    current={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    items={[personal, work, { icon: &quot;🌿&quot;, id: &quot;garden&quot;, name: &quot;Garden club&quot; }]}
+    onCreate={fn()}
+    onEdit={fn()}
+    onSelect={fn()}
+    onDelete={onDelete}
+  /&gt;
+&lt;/div&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal`, `work` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Sidebar Heading With One Workspace</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SidebarHeadingWithOneWorkspace = () =&gt; &lt;div className=&quot;w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground&quot;&gt;
+  &lt;WorkspaceHeading
+    current={{ icon: &quot;House&quot;, id: &quot;personal&quot;, name: &quot;Personal&quot; }}
+    items={[personal]}
+    onCreate={fn()}
+    onEdit={fn()}
+    onSelect={fn()}
+    onDelete={onDelete}
+  /&gt;
+&lt;/div&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `personal` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="workspaces-workspace-tabs"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="WorkspaceTabs">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> WorkspaceTabs</h2>
+      <div class="badges">
+        <label for="c-14-workspaces-workspace-tabs-props" class="badge ok as-toggle">8 prop types</label>
+        
+        <label for="c-14-workspaces-workspace-tabs-stories" class="badge ok as-toggle">5 stories · 5 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/workspaces/workspace-tabs.stories.tsx">workspaces-workspace-tabs · ./src/workspaces/workspace-tabs.stories.tsx</div>
+    
+    <div class="hint">The account&#39;s workspaces as a row of icons, four at a time.
+
+Drag an icon to reorder, or focus it and press Alt with an arrow key. Hold a
+dragged icon at either edge to carry it to the next group.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-14-workspaces-workspace-tabs-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-14-workspaces-workspace-tabs-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">8 prop types</span>
+            </div>
+            <pre><code>Component: src/workspaces/workspace-tabs.tsx::WorkspaceTabs</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>currentId: string | undefined
+
+items: WorkspaceTab[]
+
+onCreate: () =&gt; void
+
+/**
+ * The pointer or focus is on a workspace, so a switch may follow.
+ */
+onIntent?: (id: string) =&gt; void
+
+onReorder: (ids: string[]) =&gt; void
+
+onSelect: (id: string) =&gt; void
+
+/**
+ * The workspace it is held over, until that one shows.
+ */
+openingId?: string
+
+/**
+ * A page is being dragged, which can be held over a workspace.
+ */
+receiving?: boolean = false</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { WorkspaceTabs } from './workspace-tabs';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Switch</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const Switch = () =&gt; (
+  &lt;WorkspaceTabs
+    currentId=&quot;Personal&quot;
+    items={[
+      tab(&quot;Personal&quot;, &quot;House&quot;),
+      tab(&quot;Work&quot;, &quot;BriefcaseBusiness&quot;),
+      tab(&quot;Garden club&quot;, &quot;🌿&quot;),
+    ]}
+    onCreate={fn()}
+    onReorder={fn()}
+    onSelect={fn()}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `tab` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Only One</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OnlyOne = () =&gt; (
+  &lt;WorkspaceTabs
+    currentId=&quot;Personal&quot;
+    items={items.slice(0, 1)}
+    onCreate={fn()}
+    onReorder={fn()}
+    onSelect={fn()}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `items` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Groups</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Dots appear from the fifth workspace. They look around without switching.</div>
+              <pre><code>const Groups = () =&gt; (
+  &lt;WorkspaceTabs
+    currentId=&quot;Personal&quot;
+    items={[
+      ...items,
+      tab(&quot;Books&quot;, &quot;BookOpen&quot;),
+      tab(&quot;Music&quot;, &quot;Music&quot;),
+      tab(&quot;Family&quot;, &quot;Heart&quot;),
+      tab(&quot;Photography&quot;, &quot;Camera&quot;),
+      tab(&quot;Cooking&quot;, &quot;Coffee&quot;),
+      tab(&quot;Languages&quot;, &quot;Globe&quot;),
+    ]}
+    onCreate={fn()}
+    onReorder={fn()}
+    onSelect={fn()}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `items`, `tab` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Keyboard Reorder</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const KeyboardReorder = () =&gt; (
+  &lt;WorkspaceTabs
+    currentId=&quot;Personal&quot;
+    items={[
+      tab(&quot;Personal&quot;, &quot;House&quot;),
+      tab(&quot;Work&quot;, &quot;BriefcaseBusiness&quot;),
+      tab(&quot;Garden club&quot;, &quot;🌿&quot;),
+    ]}
+    onCreate={fn()}
+    onReorder={fn()}
+    onSelect={fn()}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `tab` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Page Held Over A Workspace</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A page is held over Work. The ring fills, and then the sidebar shows Work.</div>
+              <pre><code>const PageHeldOverAWorkspace = () =&gt; (
+  &lt;WorkspaceTabs
+    currentId=&quot;Personal&quot;
+    items={[
+      tab(&quot;Personal&quot;, &quot;House&quot;),
+      tab(&quot;Work&quot;, &quot;BriefcaseBusiness&quot;),
+      tab(&quot;Garden club&quot;, &quot;🌿&quot;),
+    ]}
+    onCreate={fn()}
+    onReorder={fn()}
+    onSelect={fn()}
+    openingId=&quot;Work&quot;
+    receiving
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `tab` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+    </div>
+    <div class="error-groups" role="region" aria-label="API error groups">
+        <section class="group">
+          <input id="no-component-import-found-toggle" class="group-tg" type="checkbox" hidden />
+          <label for="no-component-import-found-toggle" class="group-header">
+            <span class="caret">▸</span>
+            <span class="group-title">No component import found</span>
+            <span class="group-count">2</span>
+          </label>
+          <div class="group-cards">
+<article
+  
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Note">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Note</h2>
+      <div class="badges">
+        <label for="c-error-0-components-editor-document-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-0-components-editor-document-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-0-components-editor-document-editor-stories" class="badge err as-toggle">6/14 story errors · 8 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/document-editor.stories.tsx">components-editor-document-editor · ./src/components/editor/document-editor.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-0-components-editor-document-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-0-components-editor-document-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-0-components-editor-document-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Note&quot; component.
+src/components/editor/document-editor.stories.tsx: (72:0)
+&gt; 72 | const meta = preview.meta({
+     | ^
+
+./src/components/editor/document-editor.stories.tsx:
+import &quot;./document-editor.css&quot;;
+import &quot;./reference.css&quot;;
+import { createEditorId } from &quot;@acme/better-editor/engine/id&quot;;
+import { placeholderExtension } from &quot;@acme/better-editor/engine/placeholder&quot;;
+import { BlockMarquee } from &quot;@acme/better-editor/ui/block-marquee&quot;;
+import { blockPresentationExtensions } from &quot;@acme/better-editor/ui/block-presentation&quot;;
+import { EditorContent } from &quot;@acme/better-editor/ui/editor-content&quot;;
+import { EditorRoot } from &quot;@acme/better-editor/ui/editor-root&quot;;
+import { SlashMenu } from &quot;@acme/better-editor/ui/slash-menu&quot;;
+import { useEditor } from &quot;@acme/better-editor/ui/use-editor&quot;;
+import type { DocumentBlock } from &quot;@acme/document&quot;;
+import { journlDocument } from &quot;@acme/document/definition&quot;;
+import { useState } from &quot;react&quot;;
+import { expect, userEvent, waitFor, within } from &quot;storybook/test&quot;;
+import preview from &quot;../../../.storybook/preview&quot;;
+import { noteCommands } from &quot;./block-commands&quot;;
+import { ReferenceViews, useReferenceViews } from &quot;./reference-views&quot;;
+
+const text = (content: string): DocumentBlock =&gt; ({
+  content,
+  id: createEditorId(),
+  type: &quot;paragraph&quot;,
+});
+
+const heading = (level: 1 | 2 | 3, content: string): DocumentBlock =&gt; ({
+  content,
+  id: createEditorId(),
+  props: { level },
+  type: &quot;heading&quot;,
+});
+
+function Note({
+  blocks,
+  placeholder,
+  readOnly = false,
+}: {
+  blocks: DocumentBlock[];
+  placeholder?: string;
+  readOnly?: boolean;
+}) {
+  const views = useReferenceViews();
+  const [extensions] = useState(() =&gt; [
+    views.extension,
+    ...blockPresentationExtensions(),
+    placeholderExtension.configure({
+      emptyDocument: () =&gt; placeholder,
+    }),
+  ]);
+  const { editor } = useEditor({
+    definition: journlDocument,
+    editable: !readOnly,
+    extensions,
+    initialBlocks: blocks,
+  });
+  return (
+    &lt;BlockMarquee className=&quot;p-8&quot;&gt;
+      &lt;EditorRoot
+        editor={editor}
+        className=&quot;journl-document-editor mx-auto max-w-2xl&quot;
+      &gt;
+        &lt;EditorContent /&gt;
+        &lt;ReferenceViews store={views} /&gt;
+        &lt;SlashMenu
+          className=&quot;w-72 max-w-[calc(100vw-1rem)]&quot;
+          items={noteCommands}
+        /&gt;
+      &lt;/EditorRoot&gt;
+    &lt;/BlockMarquee&gt;
+  );
+}
+
+const meta = preview.meta({
+  component: Note,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;The blocks of a note, and what helps to write them. It can be edited.&quot;,
+      },
+    },
+  },
+  tags: [&quot;ai-generated&quot;],
+});
+
+const dark = { globals: { theme: &quot;dark&quot; } };
+const phone = { globals: { viewport: { value: &quot;mobile&quot; } } };
+
+/** Drag from the margin beside &quot;Book the ferry&quot; to the next line. */
+async function dragFromMargin(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const first = await canvas.findByText(&quot;Book the ferry&quot;);
+  const page = canvasElement.querySelector(&quot;section&quot;)?.parentElement;
+  if (!page) throw new Error(&quot;The note is not on screen&quot;);
+  const from = first.getBoundingClientRect();
+  const to = canvas.getByText(&quot;Ask Ana about the keys&quot;).getBoundingClientRect();
+  await userEvent.pointer([
+    {
+      coords: { clientX: from.right + 12, clientY: from.top + 5 },
+      keys: &quot;[MouseLeft&gt;]&quot;,
+      target: page,
+    },
+    { coords: { clientX: to.left + 40, clientY: to.top + 5 } },
+  ]);
+  return {
+    release: () =&gt; userEvent.pointer([{ keys: &quot;[/MouseLeft]&quot;, target: page }]),
+    selected: () =&gt; canvasElement.querySelectorAll(&quot;[data-block-selected]&quot;),
+  };
+}
+
+/** Drag from the blank space around the text to select whole blocks. */
+export const SelectBlocks = meta.story({
+  args: {
+    blocks: [
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ],
+  },
+  play: async ({ canvasElement }) =&gt; {
+    const { release, selected } = await dragFromMargin(canvasElement);
+    await waitFor(() =&gt; expect(selected()).toHaveLength(2));
+    await release();
+  },
+});
+
+/** Nobody can change these blocks, so a drag selects no blocks either. */
+export const ReadOnly = SelectBlocks.extend({
+  args: { readOnly: true },
+  play: async ({ canvasElement }) =&gt; {
+    const { release, selected } = await dragFromMargin(canvasElement);
+    await new Promise(requestAnimationFrame);
+    await expect(document.querySelector(&quot;.better-editor-marquee&quot;)).toBeNull();
+    await expect(selected()).toHaveLength(0);
+    await release();
+  },
+});
+
+/** An empty note says what to do with it. */
+export const EmptyNote = meta.story({
+  args: { blocks: [text(&quot;&quot;)] },
+  play: async ({ canvas }) =&gt; {
+    const editor = await canvas.findByRole(&quot;textbox&quot;);
+    await expect(editor.querySelector(&quot;[data-placeholder]&quot;)).toHaveAttribute(
+      &quot;data-placeholder&quot;,
+      &quot;Type text or / for commands&quot;,
+    );
+  },
+});
+
+/** An app can say something else in a note that has nothing in it yet. */
+export const EmptyJournalDay = meta.story({
+  args: { blocks: [text(&quot;&quot;)], placeholder: &quot;Start writing&quot; },
+  play: async ({ canvas }) =&gt; {
+    const editor = await canvas.findByRole(&quot;textbox&quot;);
+    await expect(editor.querySelector(&quot;[data-placeholder]&quot;)).toHaveAttribute(
+      &quot;data-placeholder&quot;,
+      &quot;Start writing&quot;,
+    );
+  },
+});
+
+/** The menu that opens after typing `/`. */
+export const SlashCommands = meta.story({
+  args: { blocks: [text(&quot;&quot;)] },
+  parameters: {
+    a11y: {
+      // The keys go to the editor, which moves and scrolls this list. The rule
+      // only knows that pattern from comboboxes.
+      config: {
+        rules: [{ enabled: false, id: &quot;scrollable-region-focusable&quot; }],
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement }) =&gt; {
+    await userEvent.click(await canvas.findByRole(&quot;textbox&quot;));
+    await userEvent.keyboard(&quot;/&quot;);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      &quot;listbox&quot;,
+      { name: &quot;Block commands&quot; },
+    );
+    const toggles = within(menu).getByRole(&quot;group&quot;, { name: &quot;Toggles&quot; });
+    // The toggle list, and toggle headings 1 to 3.
+    await expect(within(toggles).getAllByRole(&quot;option&quot;)).toHaveLength(4);
+  },
+});
+
+/** A remark that stands out from the text around it, with more blocks inside. */
+export const Callout = meta.story({
+  args: {
+    blocks: [
+      text(&quot;The ferry leaves from pier 4.&quot;),
+      {
+        children: [
+          text(&quot;The gate closes on time.&quot;),
+          {
+            content: &quot;Tickets are in the blue folder&quot;,
+            id: createEditorId(),
+            type: &quot;bulletListItem&quot;,
+          },
+        ],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        type: &quot;callout&quot;,
+      },
+      text(&quot;The way back is on Sunday.&quot;),
+    ],
+  },
+  play: async ({ canvas }) =&gt; {
+    const remark = await canvas.findByText(&quot;Be there 30 minutes early.&quot;);
+    const box = remark.closest(&#39;[data-block-type=&quot;callout&quot;]&#39;);
+    await expect(box).toBeVisible();
+    await expect(box).toContainElement(
+      canvas.getByText(&quot;Tickets are in the blue folder&quot;),
+    );
+  },
+});
+
+/** The color of a callout fills its whole box. */
+export const ColoredCallout = meta.story({
+  args: {
+    blocks: [
+      {
+        children: [text(&quot;The gate closes on time.&quot;)],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        props: { backgroundColor: &quot;blue&quot; },
+        type: &quot;callout&quot;,
+      },
+    ],
+  },
+});
+
+/** Lists the headings of the note. A click leads to one. */
+export const TableOfContents = meta.story({
+  args: {
+    blocks: [
+      { id: createEditorId(), type: &quot;tableOfContents&quot; },
+      heading(1, &quot;Moving house&quot;),
+      text(&quot;Everything for the move in March.&quot;),
+      heading(2, &quot;Rooms&quot;),
+      heading(3, &quot;Kitchen&quot;),
+      text(&quot;Two boxes of plates.&quot;),
+      heading(3, &quot;Bedroom&quot;),
+      heading(2, &quot;Costs&quot;),
+      text(&quot;The van is the largest one.&quot;),
+    ],
+  },
+  play: async ({ canvas }) =&gt; {
+    const contents = await canvas.findByRole(&quot;navigation&quot;, {
+      name: &quot;Table of contents&quot;,
+    });
+    await expect(
+      within(contents)
+        .getAllByRole(&quot;button&quot;)
+        .map((row) =&gt; row.textContent),
+    ).toEqual([&quot;Moving house&quot;, &quot;Rooms&quot;, &quot;Kitchen&quot;, &quot;Bedroom&quot;, &quot;Costs&quot;]);
+  },
+});
+
+export const DarkEmptyNote = EmptyNote.extend(dark);
+export const DarkSlashCommands = SlashCommands.extend(dark);
+export const DarkCallout = Callout.extend(dark);
+export const PhoneCallout = Callout.extend(phone);
+export const DarkTableOfContents = TableOfContents.extend(dark);
+export const PhoneTableOfContents = TableOfContents.extend(phone);
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Empty Note</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (260:46)
+&gt; 260 | export const DarkEmptyNote = EmptyNote.extend(dark);
+      |                                               ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Slash Commands</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (261:54)
+&gt; 261 | export const DarkSlashCommands = SlashCommands.extend(dark);
+      |                                                       ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Callout</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (262:42)
+&gt; 262 | export const DarkCallout = Callout.extend(dark);
+      |                                           ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Callout</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (263:43)
+&gt; 263 | export const PhoneCallout = Callout.extend(phone);
+      |                                            ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Table Of Contents</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (264:58)
+&gt; 264 | export const DarkTableOfContents = TableOfContents.extend(dark);
+      |                                                           ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Table Of Contents</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/document-editor.stories.tsx: (265:59)
+&gt; 265 | export const PhoneTableOfContents = TableOfContents.extend(phone);
+      |                                                            ^</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { BlockMarquee } from '@acme/better-editor/ui/block-marquee';
+import { EditorContent } from '@acme/better-editor/ui/editor-content';
+import { EditorRoot } from '@acme/better-editor/ui/editor-root';
+import { ReferenceViews } from './reference-views';
+import { SlashMenu } from '@acme/better-editor/ui/slash-menu';
+import { createEditorId } from '@acme/better-editor/engine/id';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Select Blocks</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Drag from the blank space around the text to select whole blocks.</div>
+              <pre><code>const SelectBlocks = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Read Only</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Nobody can change these blocks, so a drag selects no blocks either.</div>
+              <pre><code>const ReadOnly = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;Book the ferry&quot;),
+      text(&quot;Ask Ana about the keys&quot;),
+      text(&quot;Water the plants&quot;),
+    ]}
+    readOnly
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Empty Note</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">An empty note says what to do with it.</div>
+              <pre><code>const EmptyNote = () =&gt; &lt;Note blocks={[text(&quot;&quot;)]} /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Empty Journal Day</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">An app can say something else in a note that has nothing in it yet.</div>
+              <pre><code>const EmptyJournalDay = () =&gt; (
+  &lt;Note blocks={[text(&quot;&quot;)]} placeholder=&quot;Start writing&quot; /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Slash Commands</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The menu that opens after typing `/`.</div>
+              <pre><code>const SlashCommands = () =&gt; &lt;Note blocks={[text(&quot;&quot;)]} /&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Callout</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">A remark that stands out from the text around it, with more blocks inside.</div>
+              <pre><code>const Callout = () =&gt; (
+  &lt;Note
+    blocks={[
+      text(&quot;The ferry leaves from pier 4.&quot;),
+      {
+        children: [
+          text(&quot;The gate closes on time.&quot;),
+          {
+            content: &quot;Tickets are in the blue folder&quot;,
+            id: createEditorId(),
+            type: &quot;bulletListItem&quot;,
+          },
+        ],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        type: &quot;callout&quot;,
+      },
+      text(&quot;The way back is on Sunday.&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Colored Callout</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">The color of a callout fills its whole box.</div>
+              <pre><code>const ColoredCallout = () =&gt; (
+  &lt;Note
+    blocks={[
+      {
+        children: [text(&quot;The gate closes on time.&quot;)],
+        content: &quot;Be there 30 minutes early.&quot;,
+        id: createEditorId(),
+        props: { backgroundColor: &quot;blue&quot; },
+        type: &quot;callout&quot;,
+      },
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `text` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Table Of Contents</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">Lists the headings of the note. A click leads to one.</div>
+              <pre><code>const TableOfContents = () =&gt; (
+  &lt;Note
+    blocks={[
+      { id: createEditorId(), type: &quot;tableOfContents&quot; },
+      heading(1, &quot;Moving house&quot;),
+      text(&quot;Everything for the move in March.&quot;),
+      heading(2, &quot;Rooms&quot;),
+      heading(3, &quot;Kitchen&quot;),
+      text(&quot;Two boxes of plates.&quot;),
+      heading(3, &quot;Bedroom&quot;),
+      heading(2, &quot;Costs&quot;),
+      text(&quot;The van is the largest one.&quot;),
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `heading`, `text` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Note">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Note</h2>
+      <div class="badges">
+        <label for="c-error-1-components-editor-reference-names-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-1-components-editor-reference-names-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-1-components-editor-reference-names-stories" class="badge err as-toggle">4/7 story errors</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/components/editor/reference-names.stories.tsx">components-editor-reference-names · ./src/components/editor/reference-names.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-1-components-editor-reference-names-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-1-components-editor-reference-names-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-1-components-editor-reference-names-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Note&quot; component.
+src/components/editor/reference-names.stories.tsx: (80:0)
+&gt; 80 | const meta = preview.meta({
+     | ^
+
+./src/components/editor/reference-names.stories.tsx:
+import &quot;./document-editor.css&quot;;
+import &quot;./reference.css&quot;;
+import { EditorContent } from &quot;@acme/better-editor/ui/editor-content&quot;;
+import { EditorRoot } from &quot;@acme/better-editor/ui/editor-root&quot;;
+import { useEditor } from &quot;@acme/better-editor/ui/use-editor&quot;;
+import { journlDocument } from &quot;@acme/document/definition&quot;;
+import type {
+  KnownReferences,
+  ReferenceClient,
+  ReferencePreviewData,
+} from &quot;@acme/references&quot;;
+import { expect } from &quot;storybook/test&quot;;
+import preview from &quot;../../../.storybook/preview&quot;;
+import {
+  KnownReferencesContext,
+  ReferenceClientContext,
+} from &quot;./reference-client&quot;;
+import { ReferenceViews, useReferenceViews } from &quot;./reference-views&quot;;
+
+const GARDEN = &quot;garden&quot;;
+
+/** Previews never arrive, so the story keeps what shows first. */
+const client: ReferenceClient = {
+  loadEmbedContent: () =&gt; new Promise(() =&gt; {}),
+  loadPreview: () =&gt; new Promise(() =&gt; {}),
+  openTarget: () =&gt; {},
+  resolveUrl: () =&gt; new Promise(() =&gt; {}),
+};
+
+const props = {
+  blockId: &quot;&quot;,
+  documentId: GARDEN,
+  label: &quot;&quot;,
+  resolutionToken: &quot;&quot;,
+  targetKind: &quot;document&quot;,
+  url: &quot;&quot;,
+  version: 1,
+} as const;
+
+function Note({ known }: { known?: ReferencePreviewData }) {
+  const views = useReferenceViews();
+  const { editor } = useEditor({
+    definition: journlDocument,
+    editable: false,
+    extensions: [views.extension],
+    initialBlocks: [
+      {
+        content: [
+          { styles: {}, text: &quot;Buy soil for &quot;, type: &quot;text&quot; },
+          { props, type: &quot;contentReference&quot; },
+          { styles: {}, text: &quot; before the weekend.&quot;, type: &quot;text&quot; },
+        ],
+        id: &quot;sentence&quot;,
+        type: &quot;paragraph&quot;,
+      },
+      { id: &quot;card&quot;, props, type: &quot;referenceCard&quot; },
+    ],
+  });
+  const references: KnownReferences | undefined = known &amp;&amp; {
+    items: [
+      { preview: known, target: { documentId: GARDEN, kind: &quot;document&quot; } },
+    ],
+    readAt: 0,
+  };
+  return (
+    &lt;ReferenceClientContext.Provider value={client}&gt;
+      &lt;KnownReferencesContext.Provider value={references}&gt;
+        &lt;EditorRoot
+          editor={editor}
+          className=&quot;journl-document-editor mx-auto max-w-2xl p-8&quot;
+        &gt;
+          &lt;EditorContent /&gt;
+          &lt;ReferenceViews store={views} /&gt;
+        &lt;/EditorRoot&gt;
+      &lt;/KnownReferencesContext.Provider&gt;
+    &lt;/ReferenceClientContext.Provider&gt;
+  );
+}
+
+const meta = preview.meta({
+  component: Note,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;What a note shows for its references in the first frame, before any preview has loaded.&quot;,
+      },
+    },
+  },
+  tags: [&quot;ai-generated&quot;],
+});
+
+/** The name came with the note. Only the excerpt of a card still loads. */
+export const NameKnown = meta.story({
+  args: {
+    known: {
+      href: &quot;/pages/garden&quot;,
+      kind: &quot;page&quot;,
+      status: &quot;ready&quot;,
+      title: &quot;Small balcony garden&quot;,
+    },
+  },
+  play: async ({ canvas }) =&gt; {
+    await expect(
+      await canvas.findAllByText(&quot;Small balcony garden&quot;),
+    ).toHaveLength(2);
+  },
+});
+
+/** A link that was just pasted. The chip keeps this width once it has a name. */
+export const NameUnknown = meta.story({
+  play: async ({ canvasElement, canvas }) =&gt; {
+    await canvas.findAllByText(&quot;Referenced note&quot;);
+    await expect(
+      canvasElement.querySelector(&quot;.content-reference&quot;),
+    ).toHaveAttribute(&quot;data-keeps-width&quot;);
+  },
+});
+
+/** The note was deleted, or belongs to someone else. */
+export const NotAvailable = meta.story({
+  args: {
+    known: {
+      status: &quot;unavailable&quot;,
+      unavailableReason: &quot;target-unavailable&quot;,
+    },
+  },
+  play: async ({ canvas }) =&gt; {
+    await expect(await canvas.findAllByText(&quot;Referenced note&quot;)).toHaveLength(2);
+  },
+});
+
+const dark = { globals: { theme: &quot;dark&quot; } };
+const phone = { globals: { viewport: { value: &quot;mobile&quot; } } };
+
+export const DarkNameKnown = NameKnown.extend(dark);
+export const DarkNameUnknown = NameUnknown.extend(dark);
+export const DarkNotAvailable = NotAvailable.extend(dark);
+export const PhoneNameUnknown = NameUnknown.extend(phone);
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Name Known</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (136:46)
+&gt; 136 | export const DarkNameKnown = NameKnown.extend(dark);
+      |                                               ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Name Unknown</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (137:50)
+&gt; 137 | export const DarkNameUnknown = NameUnknown.extend(dark);
+      |                                                   ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark Not Available</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (138:52)
+&gt; 138 | export const DarkNotAvailable = NotAvailable.extend(dark);
+      |                                                     ^</code></pre>
+            </div>
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Phone Name Unknown</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Expected story to be csf factory, function or an object expression
+src/components/editor/reference-names.stories.tsx: (139:51)
+&gt; 139 | export const PhoneNameUnknown = NameUnknown.extend(phone);
+      |                                                    ^</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { EditorContent } from '@acme/better-editor/ui/editor-content';
+import { EditorRoot } from '@acme/better-editor/ui/editor-root';
+import { KnownReferencesContext, ReferenceClientContext } from './reference-client';
+import { ReferenceViews } from './reference-views';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Name Known</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The name came with the note. Only the excerpt of a card still loads.</div>
+              <pre><code>const NameKnown = () =&gt; (
+  &lt;Note
+    known={{
+      href: &quot;/pages/garden&quot;,
+      kind: &quot;page&quot;,
+      status: &quot;ready&quot;,
+      title: &quot;Small balcony garden&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Name Unknown</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">A link that was just pasted. The chip keeps this width once it has a name.</div>
+              <pre><code>const NameUnknown = () =&gt; &lt;Note /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Not Available</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The note was deleted, or belongs to someone else.</div>
+              <pre><code>const NotAvailable = () =&gt; (
+  &lt;Note
+    known={{
+      status: &quot;unavailable&quot;,
+      unavailableReason: &quot;target-unavailable&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article></div>
+        </section>
+      </div>
+    
+    
+  </div>
+</main>
+</body>
+</html>  

@@ -1,0 +1,31 @@
+{
+  "components": {
+    "textarea": {
+      "id": "textarea",
+      "path": "./src/textarea.stories.tsx",
+      "name": "Textarea",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Textarea",
+        "exportName": "Textarea",
+        "filePath": "src/textarea.tsx",
+        "props": {},
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "TextareaHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 294
+          }
+        ]
+      },
+      "argTypes": {}
+    }
+  }
+}

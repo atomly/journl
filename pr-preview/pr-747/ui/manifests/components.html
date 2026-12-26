@@ -1,0 +1,2986 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Components Manifest</title>
+  <style>
+      :root {
+          --bg: #0b0c10;
+          --panel: #121318;
+          --muted: #9aa0a6;
+          --fg: #e8eaed;
+          --ok: #22c55e;
+          --info: #1e88e5;
+          --err: #c62828;
+          --ok-bg: #0c1a13;
+          --info-bg: #0c1624;
+          --err-bg: #1a0e0e;
+          --chip: #1f2330;
+          --border: #2b2f3a;
+          --link: #8ab4f8;
+          --active-ring: 1px; /* 1px active ring for pills and toggles */
+      }
+
+      * {
+          box-sizing: border-box;
+      }
+
+      html,
+      body {
+          margin: 0;
+          background: var(--bg);
+          color: var(--fg);
+          font: 14px/1.5 system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          Ubuntu,
+          Cantarell,
+          'Helvetica Neue',
+          Arial,
+          'Noto Sans';
+      }
+
+      .wrap {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 16px 20px;
+      }
+
+      header {
+          position: sticky;
+          top: 0;
+          backdrop-filter: blur(6px);
+          background: color-mix(in srgb, var(--bg) 84%, transparent);
+          border-bottom: 1px solid var(--border);
+          z-index: 10;
+      }
+
+      h1 {
+          font-size: 20px;
+          margin: 0 0 6px;
+      }
+
+      .summary {
+          display: flex;
+          gap: 12px;
+          flex-wrap: wrap;
+          align-items: center;
+      }
+
+      /* Top filter pills */
+      .filter-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 12px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: var(--panel);
+          text-decoration: none;
+          cursor: pointer;
+          user-select: none;
+          color: var(--fg);
+      }
+
+      .filter-pill.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: color-mix(in srgb, var(--ok) 18%, #000);
+      }
+
+      .filter-pill.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+      }
+
+      .filter-pill.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+      }
+
+      .filter-pill.all {
+          color: #d7dbe0;
+          border-color: var(--border);
+          background: var(--panel);
+      }
+
+      .filter-pill[aria-disabled='true'] {
+          cursor: default;
+          text-decoration: none;
+      }
+
+      .filter-pill:focus,
+      .filter-pill:active {
+          outline: none;
+          box-shadow: none;
+      }
+
+      /* Selected top pill ring via :target */
+      #filter-all:target ~ header .filter-pill[data-k='all'],
+      #filter-errors:target ~ header .filter-pill[data-k='errors'],
+      #filter-infos:target ~ header .filter-pill[data-k='infos'],
+      #filter-story-errors:target ~ header .filter-pill[data-k='story-errors'],
+      #filter-story-warnings:target ~ header .filter-pill[data-k='story-warnings'],
+      #filter-no-api:target ~ header .filter-pill[data-k='no-api'],
+      #filter-doc-errors:target ~ header .filter-pill[data-k='docs'],
+      #filter-docs:target ~ header .filter-pill[data-k='docs'] {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Hidden targets for filtering */
+      #filter-all,
+      #filter-errors,
+      #filter-infos,
+      #filter-story-errors,
+      #filter-story-warnings,
+      #filter-no-api,
+      #filter-doc-errors,
+      #filter-docs {
+          display: none;
+      }
+
+      main {
+          padding: 36px 0 40px;
+      }
+
+      .grid {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 18px;
+      }
+
+      /* one card per row */
+
+      .card {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          padding: 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          /* Keep a deep-linked card clear of the sticky header when scrolled into view */
+          scroll-margin-top: 110px;
+      }
+
+      /* Highlight the card deep-linked via components.html#<manifest-id> */
+      .card:target {
+          box-shadow: 0 0 0 2px var(--info);
+          border-color: var(--info);
+      }
+
+      .head {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+      }
+
+      .title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+      }
+
+      .title h2 {
+          font-size: 16px;
+          margin: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .meta {
+          font-size: 12px;
+          color: var(--muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .kv {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+      }
+
+      .chip {
+          font-size: 12px;
+          padding: 4px 8px;
+          border-radius: 999px;
+          background: var(--chip);
+          border: 1px solid var(--border);
+      }
+
+      .hint {
+          color: var(--muted);
+          font-size: 12px;
+      }
+
+      .badges {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      /* Per-card badges: labels become toggles when clickable */
+      .badge {
+          font-size: 12px;
+          padding: 3px 8px;
+          border-radius: 999px;
+          border: 1px solid var(--border);
+          background: var(--chip);
+          color: #d7dbe0;
+      }
+
+      .badge.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+      }
+
+      .badge.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+      }
+
+      .badge.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .snippet-warning {
+          margin-top: 8px;
+          padding: 8px 10px;
+          border-radius: 8px;
+          border: 1px solid color-mix(in srgb, var(--info) 45%, var(--border));
+          background: var(--info-bg);
+          color: #b3d9ff;
+          font-size: 12px;
+      }
+
+      .as-toggle {
+          cursor: pointer;
+      }
+
+      /* 1px ring on active toggle */
+      .tg-err:checked + label.as-toggle,
+      .tg-info:checked + label.as-toggle,
+      .tg-stories:checked + label.as-toggle,
+      .tg-docs:checked + label.as-toggle,
+      .tg-subcomponents:checked + label.as-toggle,
+      .tg-content:checked + label.as-toggle,
+      .tg-props:checked + label.as-toggle {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Panels: hidden by default, shown when respective toggle checked */
+      .panels {
+          display: grid;
+          gap: 10px;
+      }
+
+      .panel {
+          display: none;
+      }
+
+      .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+
+      .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-props:checked ~ .panels .panel-props {
+          display: grid;
+      }
+
+      /* Colored notes for API error + info */
+      .note {
+          padding: 12px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+      }
+
+      .note.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+          color: #ffd1d4;
+      }
+
+      .note.info {
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+          color: #d6e8ff;
+      }
+
+      .note.ok {
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: var(--ok-bg);
+          color: var(--fg);
+      }
+
+      .note-title {
+          font-weight: 600;
+          margin-bottom: 6px;
+      }
+
+      .note-body {
+          white-space: normal;
+      }
+
+      /* Story error cards */
+      .ex {
+          padding: 10px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          background: #0f131b;
+      }
+
+      .ex.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          display: inline-block;
+      }
+
+      .dot-ok {
+          background: var(--ok);
+      }
+
+      .dot-err {
+          background: var(--err);
+      }
+
+      .ex-name {
+          font-weight: 600;
+      }
+
+      /* Error groups (visible in errors filter) */
+      .error-groups {
+          display: none;
+          margin-bottom: 16px;
+      }
+
+      .group {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          overflow: hidden;
+      }
+
+      .group + .group {
+          margin-top: 12px;
+      }
+
+      .group-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 14px;
+          cursor: pointer;
+          border-bottom: 1px solid var(--border);
+      }
+
+      .group-header:hover {
+          background: #141722;
+      }
+
+      .group-title {
+          font-weight: 600;
+          flex: 1;
+      }
+
+      .group-count {
+          font-size: 12px;
+          color: var(--muted);
+      }
+
+      .group-cards {
+          display: none;
+          padding: 12px;
+      }
+
+      .group .card {
+          margin: 12px 0;
+      }
+
+      .group .card:first-child {
+          margin-top: 0;
+      }
+
+      .group .card:last-child {
+          margin-bottom: 0;
+      }
+
+      /* caret rotation */
+      .group-tg:checked + label .caret {
+          transform: rotate(90deg);
+      }
+
+      .caret {
+          transition: transform 0.15s ease;
+      }
+
+      /* toggle body */
+      .group-tg:checked ~ .group-cards {
+          display: block;
+      }
+
+      /* CSS-only filtering of cards via top pills */
+      #filter-errors:target ~ main .card:not(.has-error):not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-infos:target ~ main .card:not(.has-info) {
+          display: none;
+      }
+
+      #filter-story-errors:target ~ main .card:not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-story-warnings:target ~ main .card:not(.has-story-warning) {
+          display: none;
+      }
+
+      #filter-no-api:target ~ main .card:not(.missing-api) {
+          display: none;
+      }
+
+      #filter-doc-errors:target ~ main .card:not(.has-doc-error) {
+          display: none;
+      }
+
+      #filter-docs:target ~ main .card:has(> .tg-docs),
+      #filter-docs:target ~ main .card.is-doc {
+          display: block;
+      }
+
+      #filter-docs:target ~ main .card:not(:has(> .tg-docs)):not(.is-doc) {
+          display: none;
+      }
+
+      #filter-all:target ~ main .card {
+          display: block;
+      }
+
+      /* In errors view, hide standalone component-error cards in the regular grid (they will appear in groups) */
+      #filter-errors:target ~ main .grid .card.has-error {
+          display: none;
+      }
+
+      /* Show grouped section only in errors view */
+      #filter-errors:target ~ main .error-groups {
+          display: block;
+      }
+
+      /* Section titles */
+      .section-title {
+          font-size: 16px;
+          font-weight: 600;
+          color: var(--muted);
+          margin: 24px 0 12px;
+          padding-bottom: 8px;
+          border-bottom: 1px solid var(--border);
+      }
+      .section-title:first-child {
+          margin-top: 0;
+      }
+
+      /* When a toggle is checked, show the corresponding panel */
+      .card > .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+      
+      .card > .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+      }
+      
+      .card > .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+      }
+
+      .card > .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+      }
+
+      .card > .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+      }
+
+      .card > .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+      }
+
+      /* Add vertical spacing around panels only when any panel is visible */
+      .card > .tg-err:checked ~ .panels,
+      .card > .tg-info:checked ~ .panels,
+      .card > .tg-stories:checked ~ .panels,
+      .card > .tg-docs:checked ~ .panels,
+      .card > .tg-subcomponents:checked ~ .panels,
+      .card > .tg-content:checked ~ .panels,
+      .card > .tg-props:checked ~ .panels {
+          margin: 10px 0;
+      }
+
+      /* Optional: a subtle 1px ring on the active badge, using :has() if available */
+      @supports selector(.card:has(.tg-err:checked)) {
+          .card:has(.tg-err:checked) label[for$='-err'],
+          .card:has(.tg-info:checked) label[for$='-info'],
+          .card:has(.tg-stories:checked) label[for$='-stories'],
+          .card:has(.tg-docs:checked) label[for$='-docs'],
+          .card:has(.tg-subcomponents:checked) label[for$='-subcomponents'],
+          .card:has(.tg-content:checked) label[for$='-content'],
+          .card:has(.tg-props:checked) label[for$='-props'] {
+              box-shadow: 0 0 0 1px currentColor;
+              border-color: currentColor;
+          }
+      }
+
+      /* Wrap long lines in code blocks at ~120 characters */
+      pre, code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      pre {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          overflow-x: auto; /* fallback for extremely long tokens */
+          margin: 8px 0 0;
+      }
+      pre > code {
+          display: block;
+          white-space: inherit;
+          overflow-wrap: inherit;
+          word-break: inherit;
+          inline-size: min(100%, 120ch);
+      }
+
+      /* MDX content container for docs */
+      .mdx-content {
+          background: #0f131b;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          padding: 12px;
+          max-height: 400px;
+          overflow-y: auto;
+          margin-top: 8px;
+      }
+  </style>
+</head>
+<body>
+<!-- Hidden targets for the top-level filters -->
+<span id="filter-all"></span>
+<span id="filter-errors"></span>
+<span id="filter-infos"></span>
+<span id="filter-story-errors"></span>
+<span id="filter-story-warnings"></span>
+<span id="filter-no-api"></span>
+<span id="filter-doc-errors"></span>
+<span id="filter-docs"></span>
+<header>
+  <div class="wrap">
+    <h1>Manifest Debugger</h1>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">2/9 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">6/9 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">3/9 without API description</a><a class="filter-pill err" data-k="story-errors" href="#filter-story-errors">1/45 story errors</a><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">2/45 incomplete snippets</a></div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <div class="note ok" style="margin-bottom: 16px;">
+              Using <code>react-component-meta</code>. Generation took <strong>0.0s</strong>.
+            </div>
+    <h2 class="section-title">Components</h2>
+    <div class="grid" role="list">
+      
+<article
+  id="button"
+  class="card 
+  no-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Button">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Button</h2>
+      <div class="badges">
+        <label for="c-0-button-props" class="badge ok as-toggle">7 prop types</label>
+        <label for="c-0-button-info" class="badge info as-toggle">1 info</label>
+        <label for="c-0-button-stories" class="badge ok as-toggle">12 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/button.stories.tsx">button · ./src/button.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  <input id="c-0-button-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-0-button-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-0-button-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">7 prop types</span>
+            </div>
+            <pre><code>Component: src/button.tsx::Button</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * CSS class applied to the element, or a function that
+ * returns a class based on the component&#39;s state.
+ */
+className?: string | ((state: ButtonState) =&gt; string | undefined) | undefined
+
+/**
+ * Whether the button should be focusable when disabled.
+ */
+focusableWhenDisabled?: boolean = false
+
+/**
+ * Whether the component renders a native `&lt;button&gt;` element when replacing it
+ * via the `render` prop.
+ * Set to `false` if the rendered element is not a button (for example, `&lt;div&gt;`).
+ */
+nativeButton?: boolean = true
+
+/**
+ * Allows you to replace the component&#39;s HTML element
+ * with a different tag, or compose it with another component.
+ * 
+ * Accepts a `ReactElement` or a function that returns the element to render.
+ */
+render?: ReactElement&lt;unknown, string | JSXElementConstructor&lt;any&gt;&gt; | ComponentRenderFn&lt;HTMLProps, ButtonState&gt; | undefined
+
+size?: &quot;default&quot; | &quot;icon&quot; | &quot;icon-lg&quot; | &quot;icon-sm&quot; | &quot;icon-xs&quot; | &quot;lg&quot; | &quot;sm&quot; | &quot;xs&quot; | null | undefined = &quot;default&quot;
+
+/**
+ * Style applied to the element, or a function that
+ * returns a style object based on the component&#39;s state.
+ */
+style?: CSSProperties | ((state: ButtonState) =&gt; CSSProperties | undefined) | undefined
+
+variant?: &quot;link&quot; | &quot;default&quot; | &quot;assistant&quot; | &quot;background&quot; | &quot;destructive&quot; | &quot;ghost&quot; | &quot;outline&quot; | &quot;secondary&quot; | &quot;selected&quot; | null | undefined = &quot;default&quot;</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button } from '@acme/ui';
+import { fn } from 'storybook/test';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Primary</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Primary = () =&gt; &lt;Button onClick={fn()}&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Variants</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Variants = () =&gt; (
+  &lt;div className=&quot;review-row&quot;&gt;
+    {(
+      [
+        &quot;default&quot;,
+        &quot;outline&quot;,
+        &quot;secondary&quot;,
+        &quot;ghost&quot;,
+        &quot;background&quot;,
+        &quot;link&quot;,
+        &quot;selected&quot;,
+        &quot;assistant&quot;,
+        &quot;destructive&quot;,
+      ] as const
+    ).map((variant) =&gt; (
+      &lt;Button
+        key={variant}
+        variant={variant}
+        aria-pressed={variant === &quot;selected&quot; ? true : undefined}
+      &gt;
+        {variant}
+      &lt;/Button&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Sizes</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Sizes = () =&gt; (
+  &lt;div className=&quot;review-row&quot;&gt;
+    {(
+      [
+        &quot;xs&quot;,
+        &quot;sm&quot;,
+        &quot;default&quot;,
+        &quot;lg&quot;,
+        &quot;icon-xs&quot;,
+        &quot;icon-sm&quot;,
+        &quot;icon&quot;,
+        &quot;icon-lg&quot;,
+      ] as const
+    ).map((size) =&gt; (
+      &lt;Button key={size} size={size} aria-label={size}&gt;
+        {size.startsWith(&quot;icon&quot;) ? &quot;+&quot; : size}
+      &lt;/Button&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Disabled</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Disabled = () =&gt; &lt;Button onClick={fn()} disabled&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Pending</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Pending = () =&gt; (
+  &lt;Button onClick={fn()} aria-busy disabled&gt;
+    Saving…
+  &lt;/Button&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Keyboard Focus</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KeyboardFocus = () =&gt; &lt;Button onClick={fn()}&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Hover</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Hover = () =&gt; &lt;Button onClick={fn()}&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Native Link</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NativeLink = () =&gt; (
+  &lt;a href=&quot;#reference&quot; className={buttonVariants({ variant: &quot;link&quot; })}&gt;
+    Open reference
+  &lt;/a&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Non Native Button</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NonNativeButton = () =&gt; (
+  &lt;Button onClick={fn()} nativeButton={false} render={&lt;span /&gt;}&gt;
+    Save
+  &lt;/Button&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Css Check</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CssCheck = () =&gt; &lt;Button onClick={fn()}&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Forced Colors Selected</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ForcedColorsSelected = () =&gt; (
+  &lt;Button onClick={fn()} aria-pressed variant=&quot;selected&quot;&gt;
+    selected
+  &lt;/Button&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Variants</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkVariants = () =&gt; &lt;Button onClick={fn()}&gt;Save&lt;/Button&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="contrast"
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Contrast">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Contrast</h2>
+      <div class="badges">
+        <label for="c-1-contrast-err" class="badge err as-toggle">API error</label>
+        <label for="c-1-contrast-info" class="badge info as-toggle">1 info</label>
+        <label for="c-1-contrast-stories" class="badge err as-toggle">1/2 story errors</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/contrast.stories.tsx">contrast · ./src/contrast.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-1-contrast-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-1-contrast-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-1-contrast-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+src/contrast.stories.tsx: (24:0)
+&gt; 24 | const meta = preview.meta({
+     | ^
+
+./src/contrast.stories.tsx:
+import { expect } from &quot;storybook/test&quot;;
+import preview from &quot;../.storybook/preview&quot;;
+import { Avatar, AvatarFallback } from &quot;./avatar&quot;;
+import { Badge } from &quot;./badge&quot;;
+import { Button } from &quot;./button&quot;;
+import { Checkbox } from &quot;./checkbox&quot;;
+import { Command, CommandItem, CommandList } from &quot;./command&quot;;
+import { Input } from &quot;./input&quot;;
+import { Kbd } from &quot;./kbd&quot;;
+import { Skeleton } from &quot;./skeleton&quot;;
+import { Switch } from &quot;./switch&quot;;
+import { Tabs, TabsList, TabsTrigger } from &quot;./tabs&quot;;
+
+const surfaces = {
+  Background: &quot;bg-background&quot;,
+  Card: &quot;bg-card&quot;,
+  Page: &quot;bg-(--page-background)&quot;,
+  Paper: &quot;bg-(--paper)&quot;,
+  Popup: &quot;border border-popover-edge bg-popover shadow-md&quot;,
+  &quot;Popup footer&quot;: &quot;bg-popover *:bg-muted/50&quot;,
+  Sidebar: &quot;bg-sidebar&quot;,
+};
+
+const meta = preview.meta({
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;Every control on every surface. The test fails when a neutral background disappears into the surface behind it, or when the edge of a field or switch is too faint to find.&quot;,
+      },
+    },
+  },
+  title: &quot;Contrast&quot;,
+});
+
+/** Reads any CSS color as 0–255 channels and an alpha of 0–1. */
+function channels(color: string) {
+  const context = Object.assign(document.createElement(&quot;canvas&quot;), {
+    height: 1,
+    width: 1,
+  }).getContext(&quot;2d&quot;, { willReadFrequently: true });
+  if (!context) throw new Error(&quot;This browser has no 2D canvas.&quot;);
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(
+    0,
+    0,
+    1,
+    1,
+  ).data;
+  return { alpha: alpha / 255, rgb: [red, green, blue] };
+}
+
+function paint(color: string, below: number[]) {
+  const { alpha, rgb } = channels(color);
+  return rgb.map((value, i) =&gt; value * alpha + (below[i] ?? 0) * (1 - alpha));
+}
+
+/** The color you see at an element, with every layer behind it. */
+function visibleBackground(element: Element | null): number[] {
+  if (!element) return [255, 255, 255];
+  return paint(
+    getComputedStyle(element).backgroundColor,
+    visibleBackground(element.parentElement),
+  );
+}
+
+function luminance(rgb: number[]) {
+  const [red = 0, green = 0, blue = 0] = rgb.map((value) =&gt; {
+    const channel = value / 255;
+    return channel &lt;= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(one: number[], other: number[]) {
+  const [dark = 0, light = 0] = [luminance(one), luminance(other)].sort(
+    (a, b) =&gt; a - b,
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export const Light = meta.story({
+  play: async ({ canvasElement }) =&gt; {
+    const faint: string[] = [];
+    for (const surface of canvasElement.querySelectorAll(&quot;[data-surface]&quot;)) {
+      const check = (selector: string, minimum: number, edge = false) =&gt; {
+        const elements = surface.querySelectorAll(selector);
+        if (elements.length === 0) faint.push(`${selector} is missing`);
+        for (const element of elements) {
+          const behind = visibleBackground(element.parentElement);
+          const seen = edge
+            ? paint(getComputedStyle(element).borderTopColor, behind)
+            : visibleBackground(element);
+          const ratio = contrast(seen, behind);
+          if (ratio &lt; minimum)
+            faint.push(
+              `${surface.getAttribute(&quot;data-surface&quot;)}: ${selector} ${ratio.toFixed(2)}`,
+            );
+        }
+      };
+      // Decoration only has to be visible. An edge that shows where a control
+      // is needs 3:1 (WCAG 1.4.11).
+      check(&quot;[data-fill]&quot;, 1.1);
+      check(&quot;[data-edge]&quot;, 3, true);
+      check(&quot;[data-slot=switch]&quot;, 3);
+    }
+    await expect(faint).toEqual([]);
+  },
+  render: () =&gt; (
+    &lt;div className=&quot;review-stack max-w-none!&quot;&gt;
+      &lt;h1 className=&quot;font-semibold text-2xl&quot;&gt;Controls on every surface&lt;/h1&gt;
+      {Object.entries(surfaces).map(([name, classes]) =&gt; (
+        &lt;section
+          key={name}
+          className={`rounded-xl text-foreground ${classes}`}
+          data-surface={name}
+        &gt;
+          &lt;div className=&quot;review-row p-4&quot;&gt;
+            &lt;h2 className=&quot;w-28 font-medium text-sm&quot;&gt;{name}&lt;/h2&gt;
+            &lt;Button data-fill variant=&quot;secondary&quot;&gt;
+              Secondary
+            &lt;/Button&gt;
+            &lt;Button data-edge variant=&quot;outline&quot;&gt;
+              Outline
+            &lt;/Button&gt;
+            &lt;Button data-edge variant=&quot;destructive&quot;&gt;
+              Delete
+            &lt;/Button&gt;
+            &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+            &lt;Button data-fill aria-expanded variant=&quot;ghost&quot;&gt;
+              Ghost, open
+            &lt;/Button&gt;
+            &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+            &lt;Badge data-fill variant=&quot;secondary&quot;&gt;
+              Badge
+            &lt;/Badge&gt;
+            &lt;Badge variant=&quot;outline&quot;&gt;Outline badge&lt;/Badge&gt;
+            &lt;Kbd data-fill&gt;K&lt;/Kbd&gt;
+            &lt;Avatar&gt;
+              &lt;AvatarFallback data-fill&gt;JO&lt;/AvatarFallback&gt;
+            &lt;/Avatar&gt;
+            &lt;Skeleton data-fill className=&quot;h-6 w-16 animate-none&quot; /&gt;
+            &lt;Checkbox data-edge aria-label={`${name} checkbox`} /&gt;
+            &lt;Switch aria-label={`${name} switch`} /&gt;
+            &lt;Input
+              data-edge
+              aria-label={`${name} input`}
+              className=&quot;w-32&quot;
+              placeholder=&quot;Input&quot;
+            /&gt;
+            &lt;Tabs defaultValue=&quot;one&quot;&gt;
+              &lt;TabsList data-fill&gt;
+                &lt;TabsTrigger value=&quot;one&quot;&gt;One&lt;/TabsTrigger&gt;
+                &lt;TabsTrigger value=&quot;two&quot;&gt;Two&lt;/TabsTrigger&gt;
+              &lt;/TabsList&gt;
+            &lt;/Tabs&gt;
+            &lt;Command
+              className=&quot;h-auto w-40 bg-transparent&quot;
+              label={`${name} list`}
+              value=&quot;first&quot;
+            &gt;
+              &lt;CommandList&gt;
+                &lt;CommandItem data-fill value=&quot;first&quot;&gt;
+                  Highlighted
+                &lt;/CommandItem&gt;
+                &lt;CommandItem value=&quot;second&quot;&gt;Row&lt;/CommandItem&gt;
+              &lt;/CommandList&gt;
+            &lt;/Command&gt;
+          &lt;/div&gt;
+        &lt;/section&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+});
+export const Dark = Light.extend({ globals: { theme: &quot;dark&quot; } });
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Could not generate snippet without component name.</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import {
+  Avatar,
+  AvatarFallback,
+  Badge,
+  Button,
+  Checkbox,
+  Command,
+  CommandItem,
+  CommandList,
+  Input,
+  Kbd,
+  Skeleton,
+  Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Light</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Light = () =&gt; (
+  &lt;div className=&quot;review-stack max-w-none!&quot;&gt;
+    &lt;h1 className=&quot;font-semibold text-2xl&quot;&gt;Controls on every surface&lt;/h1&gt;
+    {Object.entries(surfaces).map(([name, classes]) =&gt; (
+      &lt;section
+        key={name}
+        className={`rounded-xl text-foreground ${classes}`}
+        data-surface={name}
+      &gt;
+        &lt;div className=&quot;review-row p-4&quot;&gt;
+          &lt;h2 className=&quot;w-28 font-medium text-sm&quot;&gt;{name}&lt;/h2&gt;
+          &lt;Button data-fill variant=&quot;secondary&quot;&gt;
+            Secondary
+          &lt;/Button&gt;
+          &lt;Button data-edge variant=&quot;outline&quot;&gt;
+            Outline
+          &lt;/Button&gt;
+          &lt;Button data-edge variant=&quot;destructive&quot;&gt;
+            Delete
+          &lt;/Button&gt;
+          &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+          &lt;Button data-fill aria-expanded variant=&quot;ghost&quot;&gt;
+            Ghost, open
+          &lt;/Button&gt;
+          &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+          &lt;Badge data-fill variant=&quot;secondary&quot;&gt;
+            Badge
+          &lt;/Badge&gt;
+          &lt;Badge variant=&quot;outline&quot;&gt;Outline badge&lt;/Badge&gt;
+          &lt;Kbd data-fill&gt;K&lt;/Kbd&gt;
+          &lt;Avatar&gt;
+            &lt;AvatarFallback data-fill&gt;JO&lt;/AvatarFallback&gt;
+          &lt;/Avatar&gt;
+          &lt;Skeleton data-fill className=&quot;h-6 w-16 animate-none&quot; /&gt;
+          &lt;Checkbox data-edge aria-label={`${name} checkbox`} /&gt;
+          &lt;Switch aria-label={`${name} switch`} /&gt;
+          &lt;Input
+            data-edge
+            aria-label={`${name} input`}
+            className=&quot;w-32&quot;
+            placeholder=&quot;Input&quot;
+          /&gt;
+          &lt;Tabs defaultValue=&quot;one&quot;&gt;
+            &lt;TabsList data-fill&gt;
+              &lt;TabsTrigger value=&quot;one&quot;&gt;One&lt;/TabsTrigger&gt;
+              &lt;TabsTrigger value=&quot;two&quot;&gt;Two&lt;/TabsTrigger&gt;
+            &lt;/TabsList&gt;
+          &lt;/Tabs&gt;
+          &lt;Command
+            className=&quot;h-auto w-40 bg-transparent&quot;
+            label={`${name} list`}
+            value=&quot;first&quot;
+          &gt;
+            &lt;CommandList&gt;
+              &lt;CommandItem data-fill value=&quot;first&quot;&gt;
+                Highlighted
+              &lt;/CommandItem&gt;
+              &lt;CommandItem value=&quot;second&quot;&gt;Row&lt;/CommandItem&gt;
+            &lt;/CommandList&gt;
+          &lt;/Command&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="input"
+  class="card 
+  no-error
+  has-info
+  no-story-error
+  no-story-warning
+  missing-api
+  no-doc-error"
+  role="listitem"
+  aria-label="Input">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Input</h2>
+      <div class="badges">
+        <span class="badge">no API description</span>
+        <label for="c-2-input-info" class="badge info as-toggle">1 info</label>
+        <label for="c-2-input-stories" class="badge ok as-toggle">7 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/input.stories.tsx">input · ./src/input.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  <input id="c-2-input-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-2-input-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Input } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Editable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Editable = () =&gt; &lt;Input defaultValue=&quot;Sam Rivera&quot; id=&quot;review-input&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Disabled</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Disabled = () =&gt; (
+  &lt;Input defaultValue=&quot;Sam Rivera&quot; id=&quot;review-input&quot; disabled /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Invalid</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Invalid = () =&gt; &lt;&gt;
+  &lt;Input
+    defaultValue=&quot;sam@&quot;
+    id=&quot;review-input&quot;
+    aria-describedby=&quot;input-error&quot;
+    aria-invalid
+  /&gt;
+  &lt;p id=&quot;input-error&quot; className=&quot;text-destructive&quot;&gt;
+    Enter a complete email address.
+  &lt;/p&gt;
+&lt;/&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Read Only</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReadOnly = () =&gt; (
+  &lt;Input defaultValue=&quot;Sam Rivera&quot; id=&quot;review-input&quot; readOnly /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Long Content</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LongContent = () =&gt; (
+  &lt;Input
+    defaultValue=&quot;A useful idea with a long descriptive title that remains available when the field receives focus&quot;
+    id=&quot;review-input&quot;
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Editable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkEditable = () =&gt; (
+  &lt;Input defaultValue=&quot;Sam Rivera&quot; id=&quot;review-input&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Invalid</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkInvalid = () =&gt; (
+  &lt;Input
+    defaultValue=&quot;sam@&quot;
+    id=&quot;review-input&quot;
+    aria-describedby=&quot;input-error&quot;
+    aria-invalid
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="kbd"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  missing-api
+  no-doc-error"
+  role="listitem"
+  aria-label="Kbd">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Kbd</h2>
+      <div class="badges">
+        <span class="badge">no API description</span>
+        
+        <label for="c-3-kbd-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/kbd.stories.tsx">kbd · ./src/kbd.stories.tsx</div>
+    
+    <div class="hint">A key, as in a keyboard shortcut. From the shadcn registry (base-nova).</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-3-kbd-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+    
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import {
+  Button,
+  Kbd,
+  KbdGroup,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Keys</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Keys = () =&gt; (
+  &lt;KbdGroup&gt;
+    &lt;Kbd&gt;⌘&lt;/Kbd&gt;
+    &lt;Kbd&gt;⇧&lt;/Kbd&gt;
+    &lt;Kbd&gt;Z&lt;/Kbd&gt;
+  &lt;/KbdGroup&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">In Tooltip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const InTooltip = () =&gt; (
+  &lt;TooltipProvider delay={0}&gt;
+    &lt;Tooltip defaultOpen&gt;
+      &lt;TooltipTrigger
+        aria-keyshortcuts=&quot;Shift+W&quot;
+        render={&lt;Button variant=&quot;outline&quot;&gt;Close window&lt;/Button&gt;}
+      /&gt;
+      &lt;TooltipContent&gt;
+        Close window
+        &lt;KbdGroup&gt;
+          &lt;Kbd&gt;Shift&lt;/Kbd&gt;
+          &lt;Kbd&gt;W&lt;/Kbd&gt;
+        &lt;/KbdGroup&gt;
+      &lt;/TooltipContent&gt;
+    &lt;/Tooltip&gt;
+  &lt;/TooltipProvider&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark In Tooltip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkInTooltip = () =&gt; &lt;Kbd /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="toast"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Message">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Message</h2>
+      <div class="badges">
+        <label for="c-4-toast-err" class="badge err as-toggle">API error</label>
+        <label for="c-4-toast-info" class="badge info as-toggle">1 info</label>
+        <label for="c-4-toast-stories" class="badge ok as-toggle">2 stories · 2 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/toast.stories.tsx">toast · ./src/toast.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-4-toast-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-4-toast-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-4-toast-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Message&quot; component.
+src/toast.stories.tsx: (26:0)
+&gt; 26 | const meta = preview.meta({
+     | ^
+
+./src/toast.stories.tsx:
+import { type ComponentProps, useState } from &quot;react&quot;;
+import { expect, fn, screen } from &quot;storybook/test&quot;;
+import preview from &quot;../.storybook/preview&quot;;
+import { Button } from &quot;./button&quot;;
+import { createToastManager, Toaster } from &quot;./toast&quot;;
+
+type Message = Parameters&lt;ReturnType&lt;typeof createToastManager&gt;[&quot;add&quot;]&gt;[0];
+
+function Message({
+  message,
+  ...props
+}: { message: Message } &amp; ComponentProps&lt;typeof Toaster&gt;) {
+  const [toastManager] = useState(createToastManager);
+  return (
+    &lt;Toaster {...props} toastManager={toastManager}&gt;
+      &lt;Button onClick={() =&gt; toastManager.add({ ...message, timeout: 0 })}&gt;
+        Show the message
+      &lt;/Button&gt;
+    &lt;/Toaster&gt;
+  );
+}
+
+const undo = fn();
+const open = fn();
+
+const meta = preview.meta({
+  args: {
+    message: {
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      title: &quot;Moved to Books&quot;,
+      type: &quot;success&quot;,
+    },
+  },
+  component: Message,
+  title: &quot;Toast&quot;,
+});
+
+export const OneAction = meta.story({
+  play: async ({ canvas, userEvent }) =&gt; {
+    await userEvent.click(canvas.getByRole(&quot;button&quot;));
+    await userEvent.click(await screen.findByRole(&quot;button&quot;, { name: &quot;Undo&quot; }));
+    await expect(undo).toHaveBeenCalled();
+  },
+});
+
+/** For a message that also leads somewhere. */
+export const TwoActions = meta.story({
+  args: {
+    message: {
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      data: { secondaryAction: { children: &quot;Open&quot;, onClick: open } },
+      title: &quot;Moved to Work&quot;,
+      type: &quot;success&quot;,
+    },
+  },
+  play: async ({ canvas, userEvent }) =&gt; {
+    await userEvent.click(canvas.getByRole(&quot;button&quot;));
+    await userEvent.click(await screen.findByRole(&quot;button&quot;, { name: &quot;Open&quot; }));
+    await expect(open).toHaveBeenCalled();
+  },
+});
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button, Toaster } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">One Action</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OneAction = () =&gt; (
+  &lt;Message
+    message={{
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      title: &quot;Moved to Books&quot;,
+      type: &quot;success&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `undo` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Two Actions</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">For a message that also leads somewhere.</div>
+              <pre><code>const TwoActions = () =&gt; (
+  &lt;Message
+    message={{
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      data: { secondaryAction: { children: &quot;Open&quot;, onClick: open } },
+      title: &quot;Moved to Work&quot;,
+      type: &quot;success&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `undo`, `open` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="alert-dialog"
+  class="card 
+  no-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Notice">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Notice</h2>
+      <div class="badges">
+        <label for="c-5-alert-dialog-props" class="badge ok as-toggle">9 prop types</label>
+        <label for="c-5-alert-dialog-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-alert-dialog-stories" class="badge ok as-toggle">2 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/alert-dialog.stories.tsx">alert-dialog · ./src/alert-dialog.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  <input id="c-5-alert-dialog-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-alert-dialog-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-5-alert-dialog-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">9 prop types</span>
+            </div>
+            <pre><code>Component: src/alert-dialog.tsx::AlertDialog</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>/**
+ * A ref to imperative actions.
+ * - `unmount`: Ends the closing phase of the alert dialog after an externally controlled closing animation finishes.
+ * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the alert dialog completes closing on its own.
+ * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+ * - `close`: Closes the alert dialog imperatively when called.
+ */
+actionsRef?: RefObject&lt;DialogRootActions | null&gt;
+
+/**
+ * The content of the dialog.
+ * This can be a regular React node or a render function that receives the `payload` of the active trigger.
+ */
+children?: ReactNode | PayloadChildRenderFunction&lt;unknown&gt;
+
+/**
+ * Whether the dialog is initially open.
+ * 
+ * To render a controlled dialog, use the `open` prop instead.
+ */
+defaultOpen?: boolean = false
+
+/**
+ * ID of the trigger that the dialog is associated with.
+ * This is useful in conjunction with the `defaultOpen` prop to create an initially open dialog.
+ */
+defaultTriggerId?: string | null | undefined
+
+/**
+ * A handle to associate the alert dialog with a trigger.
+ * If specified, allows external triggers to control the alert dialog&#39;s open state.
+ * Can be created with the AlertDialog.createHandle() method.
+ */
+handle?: AlertDialogHandle&lt;unknown&gt;
+
+/**
+ * Event handler called when the alert dialog is opened or closed.
+ */
+onOpenChange?: (open: boolean, eventDetails: AlertDialogRootChangeEventDetails) =&gt; void
+
+/**
+ * Event handler called after any animations complete when the dialog is opened or closed.
+ */
+onOpenChangeComplete?: (open: boolean) =&gt; void
+
+/**
+ * Whether the dialog is currently open.
+ */
+open?: boolean
+
+/**
+ * ID of the trigger that the dialog is associated with.
+ * This is useful in conjunction with the `open` prop to create a controlled dialog.
+ * There&#39;s no need to specify this prop when the dialog is uncontrolled (that is, when the `open` prop is not set).
+ */
+triggerId?: string | null | undefined</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from '@acme/ui';
+import { TriangleAlertIcon } from 'lucide-react';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Short Text</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              <div class="hint">The text starts right beside the icon, however short it is.</div>
+              <pre><code>const ShortText = () =&gt; (
+  &lt;AlertDialog description=&quot;This document is no longer available.&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Long Text</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LongText = () =&gt; (
+  &lt;AlertDialog description=&quot;These edits could not be saved. You can copy them from the editor before you discard them.&quot; /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="foundations"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Surface">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Surface</h2>
+      <div class="badges">
+        <label for="c-6-foundations-props" class="badge ok as-toggle">1 prop type</label>
+        
+        <label for="c-6-foundations-stories" class="badge ok as-toggle">4 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/foundations.stories.tsx">foundations · ./src/foundations.stories.tsx</div>
+    
+    <div class="hint">Material only; consumers own layout, roles, scrolling and interaction.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-6-foundations-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-6-foundations-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">1 prop type</span>
+            </div>
+            <pre><code>Component: src/surface.tsx::Surface</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>material?: &quot;paper&quot; | &quot;glass&quot; | &quot;solid&quot; = &quot;paper&quot;</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button, Surface } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Semantic Colors</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SemanticColors = () =&gt; (
+  &lt;div className=&quot;review-stack&quot;&gt;
+    &lt;h1 className=&quot;font-semibold text-3xl&quot;&gt;Semantic color roles&lt;/h1&gt;
+    {[
+      [&quot;Action&quot;, &quot;bg-primary text-primary-foreground&quot;],
+      [&quot;Selected&quot;, &quot;bg-accent text-accent-foreground&quot;],
+      [&quot;Reference&quot;, &quot;bg-reference text-pastel-foreground&quot;],
+      [&quot;Assistant&quot;, &quot;bg-assistant text-pastel-foreground&quot;],
+      [&quot;Feedback&quot;, &quot;bg-feedback text-pastel-foreground&quot;],
+      [&quot;Reading&quot;, &quot;bg-card text-card-foreground&quot;],
+    ].map(([name, classes]) =&gt; (
+      &lt;div key={name} className={`review-chip ${classes}`}&gt;
+        {name}
+      &lt;/div&gt;
+    ))}
+    &lt;Button disabled&gt;Disabled control&lt;/Button&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Typography</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Typography = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot;&gt;
+    &lt;h1 className=&quot;font-semibold text-[44px] leading-[1.12]&quot;&gt;
+      Useful knowledge
+    &lt;/h1&gt;
+    &lt;h2 className=&quot;font-semibold text-[32px] leading-[1.2]&quot;&gt;
+      A place to return to
+    &lt;/h2&gt;
+    &lt;p className=&quot;text-[18px] leading-[1.7]&quot;&gt;
+      Reading text gives an idea room to breathe.
+    &lt;/p&gt;
+    &lt;p className=&quot;font-medium text-[15px] leading-6&quot;&gt;Control label · 500&lt;/p&gt;
+    &lt;p className=&quot;text-[13px] text-muted-foreground leading-[1.6]&quot;&gt;
+      Metadata · 400
+    &lt;/p&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Spacing</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Spacing = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot;&gt;
+    &lt;h1 className=&quot;font-semibold text-2xl&quot;&gt;Spacing scale&lt;/h1&gt;
+    {[4, 8, 12, 16, 24, 32, 48, 64].map((size) =&gt; (
+      &lt;div key={size} className=&quot;review-row&quot;&gt;
+        &lt;span&gt;{size}px&lt;/span&gt;
+        &lt;span className=&quot;bg-accent&quot; style={{ height: 16, width: size }} /&gt;
+      &lt;/div&gt;
+    ))}
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Semantic Colors</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkSemanticColors = () =&gt; &lt;Surface /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="surface"
+  class="card 
+  no-error
+  no-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Surface">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Surface</h2>
+      <div class="badges">
+        <label for="c-7-surface-props" class="badge ok as-toggle">1 prop type</label>
+        
+        <label for="c-7-surface-stories" class="badge ok as-toggle">7 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/surface.stories.tsx">surface · ./src/surface.stories.tsx</div>
+    
+    <div class="hint">Material only; consumers own layout, roles, scrolling and interaction.</div>
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  
+  <input id="c-7-surface-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  <input id="c-7-surface-props" class="tg tg-props" type="checkbox" hidden />
+
+  <div class="panels">
+    
+    
+    
+        <div class="panel panel-props">
+          <div class="note ok">
+            <div class="row">
+              <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
+              <span class="badge ok">1 prop type</span>
+            </div>
+            <pre><code>Component: src/surface.tsx::Surface</code></pre>
+            <pre><code>Props:</code></pre>
+            <pre><code>material?: &quot;paper&quot; | &quot;glass&quot; | &quot;solid&quot; = &quot;paper&quot;</code></pre>
+          </div>
+        </div>
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button, Surface } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Paper</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Paper = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;paper&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Solid</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Solid = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;solid&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Glass</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Glass = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;glass&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Opaque</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Opaque = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;glass&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Reduced Motion</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReducedMotion = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;glass&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Glass</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkGlass = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;glass&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Opaque</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkOpaque = () =&gt; (
+  &lt;Surface className=&quot;review-stack p-6&quot; material=&quot;glass&quot;&gt;
+    &lt;&gt;
+      &lt;h2 className=&quot;font-semibold text-2xl&quot;&gt;Readable material&lt;/h2&gt;
+      &lt;p&gt;
+        Reading content stays opaque. Glass is reserved for functional chrome.
+      &lt;/p&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Search notebook&lt;/Button&gt;
+    &lt;/&gt;
+  &lt;/Surface&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="textarea"
+  class="card 
+  no-error
+  has-info
+  no-story-error
+  no-story-warning
+  missing-api
+  no-doc-error"
+  role="listitem"
+  aria-label="Textarea">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-ok"></span> Textarea</h2>
+      <div class="badges">
+        <span class="badge">no API description</span>
+        <label for="c-8-textarea-info" class="badge info as-toggle">1 info</label>
+        <label for="c-8-textarea-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/textarea.stories.tsx">textarea · ./src/textarea.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  
+  <input id="c-8-textarea-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-8-textarea-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Textarea } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Editable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Editable = () =&gt; (
+  &lt;Textarea defaultValue=&quot;Keep useful ideas together.&quot; id=&quot;review-textarea&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Disabled</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Disabled = () =&gt; (
+  &lt;Textarea
+    defaultValue=&quot;Keep useful ideas together.&quot;
+    id=&quot;review-textarea&quot;
+    disabled
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Invalid</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Invalid = () =&gt; &lt;&gt;
+  &lt;Textarea
+    defaultValue=&quot;Keep useful ideas together.&quot;
+    id=&quot;review-textarea&quot;
+    aria-describedby=&quot;notes-error&quot;
+    aria-invalid
+  /&gt;
+  &lt;p id=&quot;notes-error&quot; className=&quot;text-destructive&quot;&gt;
+    Describe the idea before saving.
+  &lt;/p&gt;
+&lt;/&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Read Only</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReadOnly = () =&gt; (
+  &lt;Textarea
+    defaultValue=&quot;Keep useful ideas together.&quot;
+    id=&quot;review-textarea&quot;
+    readOnly
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Long Content</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LongContent = () =&gt; (
+  &lt;Textarea
+    defaultValue={Array(8)
+      .fill(
+        &quot;A project, a recipe, a reference. Keep the original details close to the idea.&quot;,
+      )
+      .join(&quot;\n&quot;)}
+    id=&quot;review-textarea&quot;
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dark Editable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DarkEditable = () =&gt; (
+  &lt;Textarea defaultValue=&quot;Keep useful ideas together.&quot; id=&quot;review-textarea&quot; /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+    </div>
+    <div class="error-groups" role="region" aria-label="API error groups">
+        <section class="group">
+          <input id="no-component-found-toggle" class="group-tg" type="checkbox" hidden />
+          <label for="no-component-found-toggle" class="group-header">
+            <span class="caret">▸</span>
+            <span class="group-title">No component found</span>
+            <span class="group-count">1</span>
+          </label>
+          <div class="group-cards">
+<article
+  
+  class="card 
+  has-error
+  has-info
+  has-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Contrast">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Contrast</h2>
+      <div class="badges">
+        <label for="c-error-0-contrast-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-0-contrast-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-0-contrast-stories" class="badge err as-toggle">1/2 story errors</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/contrast.stories.tsx">contrast · ./src/contrast.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-0-contrast-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-0-contrast-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-0-contrast-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+src/contrast.stories.tsx: (24:0)
+&gt; 24 | const meta = preview.meta({
+     | ^
+
+./src/contrast.stories.tsx:
+import { expect } from &quot;storybook/test&quot;;
+import preview from &quot;../.storybook/preview&quot;;
+import { Avatar, AvatarFallback } from &quot;./avatar&quot;;
+import { Badge } from &quot;./badge&quot;;
+import { Button } from &quot;./button&quot;;
+import { Checkbox } from &quot;./checkbox&quot;;
+import { Command, CommandItem, CommandList } from &quot;./command&quot;;
+import { Input } from &quot;./input&quot;;
+import { Kbd } from &quot;./kbd&quot;;
+import { Skeleton } from &quot;./skeleton&quot;;
+import { Switch } from &quot;./switch&quot;;
+import { Tabs, TabsList, TabsTrigger } from &quot;./tabs&quot;;
+
+const surfaces = {
+  Background: &quot;bg-background&quot;,
+  Card: &quot;bg-card&quot;,
+  Page: &quot;bg-(--page-background)&quot;,
+  Paper: &quot;bg-(--paper)&quot;,
+  Popup: &quot;border border-popover-edge bg-popover shadow-md&quot;,
+  &quot;Popup footer&quot;: &quot;bg-popover *:bg-muted/50&quot;,
+  Sidebar: &quot;bg-sidebar&quot;,
+};
+
+const meta = preview.meta({
+  parameters: {
+    docs: {
+      description: {
+        component:
+          &quot;Every control on every surface. The test fails when a neutral background disappears into the surface behind it, or when the edge of a field or switch is too faint to find.&quot;,
+      },
+    },
+  },
+  title: &quot;Contrast&quot;,
+});
+
+/** Reads any CSS color as 0–255 channels and an alpha of 0–1. */
+function channels(color: string) {
+  const context = Object.assign(document.createElement(&quot;canvas&quot;), {
+    height: 1,
+    width: 1,
+  }).getContext(&quot;2d&quot;, { willReadFrequently: true });
+  if (!context) throw new Error(&quot;This browser has no 2D canvas.&quot;);
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(
+    0,
+    0,
+    1,
+    1,
+  ).data;
+  return { alpha: alpha / 255, rgb: [red, green, blue] };
+}
+
+function paint(color: string, below: number[]) {
+  const { alpha, rgb } = channels(color);
+  return rgb.map((value, i) =&gt; value * alpha + (below[i] ?? 0) * (1 - alpha));
+}
+
+/** The color you see at an element, with every layer behind it. */
+function visibleBackground(element: Element | null): number[] {
+  if (!element) return [255, 255, 255];
+  return paint(
+    getComputedStyle(element).backgroundColor,
+    visibleBackground(element.parentElement),
+  );
+}
+
+function luminance(rgb: number[]) {
+  const [red = 0, green = 0, blue = 0] = rgb.map((value) =&gt; {
+    const channel = value / 255;
+    return channel &lt;= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(one: number[], other: number[]) {
+  const [dark = 0, light = 0] = [luminance(one), luminance(other)].sort(
+    (a, b) =&gt; a - b,
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export const Light = meta.story({
+  play: async ({ canvasElement }) =&gt; {
+    const faint: string[] = [];
+    for (const surface of canvasElement.querySelectorAll(&quot;[data-surface]&quot;)) {
+      const check = (selector: string, minimum: number, edge = false) =&gt; {
+        const elements = surface.querySelectorAll(selector);
+        if (elements.length === 0) faint.push(`${selector} is missing`);
+        for (const element of elements) {
+          const behind = visibleBackground(element.parentElement);
+          const seen = edge
+            ? paint(getComputedStyle(element).borderTopColor, behind)
+            : visibleBackground(element);
+          const ratio = contrast(seen, behind);
+          if (ratio &lt; minimum)
+            faint.push(
+              `${surface.getAttribute(&quot;data-surface&quot;)}: ${selector} ${ratio.toFixed(2)}`,
+            );
+        }
+      };
+      // Decoration only has to be visible. An edge that shows where a control
+      // is needs 3:1 (WCAG 1.4.11).
+      check(&quot;[data-fill]&quot;, 1.1);
+      check(&quot;[data-edge]&quot;, 3, true);
+      check(&quot;[data-slot=switch]&quot;, 3);
+    }
+    await expect(faint).toEqual([]);
+  },
+  render: () =&gt; (
+    &lt;div className=&quot;review-stack max-w-none!&quot;&gt;
+      &lt;h1 className=&quot;font-semibold text-2xl&quot;&gt;Controls on every surface&lt;/h1&gt;
+      {Object.entries(surfaces).map(([name, classes]) =&gt; (
+        &lt;section
+          key={name}
+          className={`rounded-xl text-foreground ${classes}`}
+          data-surface={name}
+        &gt;
+          &lt;div className=&quot;review-row p-4&quot;&gt;
+            &lt;h2 className=&quot;w-28 font-medium text-sm&quot;&gt;{name}&lt;/h2&gt;
+            &lt;Button data-fill variant=&quot;secondary&quot;&gt;
+              Secondary
+            &lt;/Button&gt;
+            &lt;Button data-edge variant=&quot;outline&quot;&gt;
+              Outline
+            &lt;/Button&gt;
+            &lt;Button data-edge variant=&quot;destructive&quot;&gt;
+              Delete
+            &lt;/Button&gt;
+            &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+            &lt;Button data-fill aria-expanded variant=&quot;ghost&quot;&gt;
+              Ghost, open
+            &lt;/Button&gt;
+            &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+            &lt;Badge data-fill variant=&quot;secondary&quot;&gt;
+              Badge
+            &lt;/Badge&gt;
+            &lt;Badge variant=&quot;outline&quot;&gt;Outline badge&lt;/Badge&gt;
+            &lt;Kbd data-fill&gt;K&lt;/Kbd&gt;
+            &lt;Avatar&gt;
+              &lt;AvatarFallback data-fill&gt;JO&lt;/AvatarFallback&gt;
+            &lt;/Avatar&gt;
+            &lt;Skeleton data-fill className=&quot;h-6 w-16 animate-none&quot; /&gt;
+            &lt;Checkbox data-edge aria-label={`${name} checkbox`} /&gt;
+            &lt;Switch aria-label={`${name} switch`} /&gt;
+            &lt;Input
+              data-edge
+              aria-label={`${name} input`}
+              className=&quot;w-32&quot;
+              placeholder=&quot;Input&quot;
+            /&gt;
+            &lt;Tabs defaultValue=&quot;one&quot;&gt;
+              &lt;TabsList data-fill&gt;
+                &lt;TabsTrigger value=&quot;one&quot;&gt;One&lt;/TabsTrigger&gt;
+                &lt;TabsTrigger value=&quot;two&quot;&gt;Two&lt;/TabsTrigger&gt;
+              &lt;/TabsList&gt;
+            &lt;/Tabs&gt;
+            &lt;Command
+              className=&quot;h-auto w-40 bg-transparent&quot;
+              label={`${name} list`}
+              value=&quot;first&quot;
+            &gt;
+              &lt;CommandList&gt;
+                &lt;CommandItem data-fill value=&quot;first&quot;&gt;
+                  Highlighted
+                &lt;/CommandItem&gt;
+                &lt;CommandItem value=&quot;second&quot;&gt;Row&lt;/CommandItem&gt;
+              &lt;/CommandList&gt;
+            &lt;/Command&gt;
+          &lt;/div&gt;
+        &lt;/section&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+});
+export const Dark = Light.extend({ globals: { theme: &quot;dark&quot; } });
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+            <div class="note err">
+              <div class="row">
+                <span class="ex-name">Dark</span>
+                <span class="badge err">story error</span>
+                
+              </div>
+              
+              
+              
+              
+              <pre><code>Could not generate snippet without component name.</code></pre>
+            </div>
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import {
+  Avatar,
+  AvatarFallback,
+  Badge,
+  Button,
+  Checkbox,
+  Command,
+  CommandItem,
+  CommandList,
+  Input,
+  Kbd,
+  Skeleton,
+  Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Light</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Light = () =&gt; (
+  &lt;div className=&quot;review-stack max-w-none!&quot;&gt;
+    &lt;h1 className=&quot;font-semibold text-2xl&quot;&gt;Controls on every surface&lt;/h1&gt;
+    {Object.entries(surfaces).map(([name, classes]) =&gt; (
+      &lt;section
+        key={name}
+        className={`rounded-xl text-foreground ${classes}`}
+        data-surface={name}
+      &gt;
+        &lt;div className=&quot;review-row p-4&quot;&gt;
+          &lt;h2 className=&quot;w-28 font-medium text-sm&quot;&gt;{name}&lt;/h2&gt;
+          &lt;Button data-fill variant=&quot;secondary&quot;&gt;
+            Secondary
+          &lt;/Button&gt;
+          &lt;Button data-edge variant=&quot;outline&quot;&gt;
+            Outline
+          &lt;/Button&gt;
+          &lt;Button data-edge variant=&quot;destructive&quot;&gt;
+            Delete
+          &lt;/Button&gt;
+          &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+          &lt;Button data-fill aria-expanded variant=&quot;ghost&quot;&gt;
+            Ghost, open
+          &lt;/Button&gt;
+          &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+          &lt;Badge data-fill variant=&quot;secondary&quot;&gt;
+            Badge
+          &lt;/Badge&gt;
+          &lt;Badge variant=&quot;outline&quot;&gt;Outline badge&lt;/Badge&gt;
+          &lt;Kbd data-fill&gt;K&lt;/Kbd&gt;
+          &lt;Avatar&gt;
+            &lt;AvatarFallback data-fill&gt;JO&lt;/AvatarFallback&gt;
+          &lt;/Avatar&gt;
+          &lt;Skeleton data-fill className=&quot;h-6 w-16 animate-none&quot; /&gt;
+          &lt;Checkbox data-edge aria-label={`${name} checkbox`} /&gt;
+          &lt;Switch aria-label={`${name} switch`} /&gt;
+          &lt;Input
+            data-edge
+            aria-label={`${name} input`}
+            className=&quot;w-32&quot;
+            placeholder=&quot;Input&quot;
+          /&gt;
+          &lt;Tabs defaultValue=&quot;one&quot;&gt;
+            &lt;TabsList data-fill&gt;
+              &lt;TabsTrigger value=&quot;one&quot;&gt;One&lt;/TabsTrigger&gt;
+              &lt;TabsTrigger value=&quot;two&quot;&gt;Two&lt;/TabsTrigger&gt;
+            &lt;/TabsList&gt;
+          &lt;/Tabs&gt;
+          &lt;Command
+            className=&quot;h-auto w-40 bg-transparent&quot;
+            label={`${name} list`}
+            value=&quot;first&quot;
+          &gt;
+            &lt;CommandList&gt;
+              &lt;CommandItem data-fill value=&quot;first&quot;&gt;
+                Highlighted
+              &lt;/CommandItem&gt;
+              &lt;CommandItem value=&quot;second&quot;&gt;Row&lt;/CommandItem&gt;
+            &lt;/CommandList&gt;
+          &lt;/Command&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article></div>
+        </section>
+      
+        <section class="group">
+          <input id="no-component-import-found-toggle" class="group-tg" type="checkbox" hidden />
+          <label for="no-component-import-found-toggle" class="group-header">
+            <span class="caret">▸</span>
+            <span class="group-title">No component import found</span>
+            <span class="group-count">1</span>
+          </label>
+          <div class="group-cards">
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  has-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Message">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Message</h2>
+      <div class="badges">
+        <label for="c-error-0-toast-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-0-toast-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-0-toast-stories" class="badge ok as-toggle">2 stories · 2 incomplete</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./src/toast.stories.tsx">toast · ./src/toast.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-0-toast-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-0-toast-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-0-toast-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>No component file found for the &quot;Message&quot; component.
+src/toast.stories.tsx: (26:0)
+&gt; 26 | const meta = preview.meta({
+     | ^
+
+./src/toast.stories.tsx:
+import { type ComponentProps, useState } from &quot;react&quot;;
+import { expect, fn, screen } from &quot;storybook/test&quot;;
+import preview from &quot;../.storybook/preview&quot;;
+import { Button } from &quot;./button&quot;;
+import { createToastManager, Toaster } from &quot;./toast&quot;;
+
+type Message = Parameters&lt;ReturnType&lt;typeof createToastManager&gt;[&quot;add&quot;]&gt;[0];
+
+function Message({
+  message,
+  ...props
+}: { message: Message } &amp; ComponentProps&lt;typeof Toaster&gt;) {
+  const [toastManager] = useState(createToastManager);
+  return (
+    &lt;Toaster {...props} toastManager={toastManager}&gt;
+      &lt;Button onClick={() =&gt; toastManager.add({ ...message, timeout: 0 })}&gt;
+        Show the message
+      &lt;/Button&gt;
+    &lt;/Toaster&gt;
+  );
+}
+
+const undo = fn();
+const open = fn();
+
+const meta = preview.meta({
+  args: {
+    message: {
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      title: &quot;Moved to Books&quot;,
+      type: &quot;success&quot;,
+    },
+  },
+  component: Message,
+  title: &quot;Toast&quot;,
+});
+
+export const OneAction = meta.story({
+  play: async ({ canvas, userEvent }) =&gt; {
+    await userEvent.click(canvas.getByRole(&quot;button&quot;));
+    await userEvent.click(await screen.findByRole(&quot;button&quot;, { name: &quot;Undo&quot; }));
+    await expect(undo).toHaveBeenCalled();
+  },
+});
+
+/** For a message that also leads somewhere. */
+export const TwoActions = meta.story({
+  args: {
+    message: {
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      data: { secondaryAction: { children: &quot;Open&quot;, onClick: open } },
+      title: &quot;Moved to Work&quot;,
+      type: &quot;success&quot;,
+    },
+  },
+  play: async ({ canvas, userEvent }) =&gt; {
+    await userEvent.click(canvas.getByRole(&quot;button&quot;));
+    await userEvent.click(await screen.findByRole(&quot;button&quot;, { name: &quot;Open&quot; }));
+    await expect(open).toHaveBeenCalled();
+  },
+});
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button, Toaster } from '@acme/ui';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">One Action</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const OneAction = () =&gt; (
+  &lt;Message
+    message={{
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      title: &quot;Moved to Books&quot;,
+      type: &quot;success&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `undo` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Two Actions</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              <div class="hint">For a message that also leads somewhere.</div>
+              <pre><code>const TwoActions = () =&gt; (
+  &lt;Message
+    message={{
+      actionProps: { children: &quot;Undo&quot;, onClick: undo },
+      data: { secondaryAction: { children: &quot;Open&quot;, onClick: open } },
+      title: &quot;Moved to Work&quot;,
+      type: &quot;success&quot;,
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `undo`, `open` could not be resolved statically.</div>
+            </div>
+        </div>
+    
+    
+  </div>
+</article></div>
+        </section>
+      </div>
+    
+    
+  </div>
+</main>
+</body>
+</html>  

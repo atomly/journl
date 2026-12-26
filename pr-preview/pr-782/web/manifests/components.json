@@ -1,0 +1,172 @@
+{
+  "v": 1,
+  "components": {
+    "app-app-journal-components-journal-fold": {
+      "id": "app-app-journal-components-journal-fold",
+      "name": "JournalGap",
+      "description": "One line for the days without writing between two days.",
+      "docgen": {
+        "$ref": "../services/core/docgen/app-app-journal-components-journal-fold.json#/components/app-app-journal-components-journal-fold"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/app-app-journal-components-journal-fold.json#/components/app-app-journal-components-journal-fold"
+      }
+    },
+    "app-app-journal-components-journal-month": {
+      "id": "app-app-journal-components-journal-month",
+      "name": "JournalMonth",
+      "description": "One month to pick a day from.",
+      "docgen": {
+        "$ref": "../services/core/docgen/app-app-journal-components-journal-month.json#/components/app-app-journal-components-journal-month"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/app-app-journal-components-journal-month.json#/components/app-app-journal-components-journal-month"
+      }
+    },
+    "app-app-subscription-components-plan-summary": {
+      "id": "app-app-subscription-components-plan-summary",
+      "name": "PlanSummary",
+      "description": "Someone's plan on one card: what they have, what happens next, and what they used.",
+      "docgen": {
+        "$ref": "../services/core/docgen/app-app-subscription-components-plan-summary.json#/components/app-app-subscription-components-plan-summary"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/app-app-subscription-components-plan-summary.json#/components/app-app-subscription-components-plan-summary"
+      }
+    },
+    "components-brand": {
+      "id": "components-brand",
+      "name": "Brand",
+      "description": "Exact approved artwork. Consumers own link semantics and placement.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-brand.json#/components/components-brand"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-brand.json#/components/components-brand"
+      }
+    },
+    "components-editor-document-editor": {
+      "id": "components-editor-document-editor",
+      "name": "Note",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-document-editor.json#/components/components-editor-document-editor"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-document-editor.json#/components/components-editor-document-editor"
+      }
+    },
+    "components-editor-document-problem": {
+      "id": "components-editor-document-problem",
+      "name": "DocumentProblem",
+      "description": "Takes the place of a page or journal entry that cannot be shown.\n\nA problem with text that is on the screen belongs in the header instead, see\n`SaveNotice`. There it does not move or cover the text.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-document-problem.json#/components/components-editor-document-problem"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-document-problem.json#/components/components-editor-document-problem"
+      }
+    },
+    "components-editor-note-link-list": {
+      "id": "components-editor-note-link-list",
+      "name": "NoteLinkList",
+      "description": "The notes that `@` finds. Focus stays in the editor, which sends the keys.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-note-link-list.json#/components/components-editor-note-link-list"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-note-link-list.json#/components/components-editor-note-link-list"
+      }
+    },
+    "components-editor-reference-names": {
+      "id": "components-editor-reference-names",
+      "name": "Note",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-reference-names.json#/components/components-editor-reference-names"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-reference-names.json#/components/components-editor-reference-names"
+      }
+    },
+    "components-editor-save-notice": {
+      "id": "components-editor-save-notice",
+      "name": "SaveNotice",
+      "description": "An icon for a problem with saving. Press it to see what happened and what to\ndo about it.\n\nOpen the dialog automatically when editing has stopped or cannot start.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-save-notice.json#/components/components-editor-save-notice"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-save-notice.json#/components/components-editor-save-notice"
+      }
+    },
+    "components-editor-sign-out-notice": {
+      "id": "components-editor-sign-out-notice",
+      "name": "SignOutNotice",
+      "description": "Asks before signing out deletes edits that only this device has.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-editor-sign-out-notice.json#/components/components-editor-sign-out-notice"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-editor-sign-out-notice.json#/components/components-editor-sign-out-notice"
+      }
+    },
+    "components-move-picker": {
+      "id": "components-move-picker",
+      "name": "MovePicker",
+      "description": "Choose where something goes. A small panel beside it, or a sheet at the\nbottom of a phone.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-move-picker.json#/components/components-move-picker"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-move-picker.json#/components/components-move-picker"
+      }
+    },
+    "components-tree-drag": {
+      "id": "components-tree-drag",
+      "name": "TreeDragProvider",
+      "description": "Drag pages and folders around in the trees inside of it.\n\nNothing in a tree moves or changes size during a drag. One line shows where\nthe item would land, and it is found again on every frame, so it stays right\nwhile the tree scrolls, opens a folder or loads more rows.",
+      "docgen": {
+        "$ref": "../services/core/docgen/components-tree-drag.json#/components/components-tree-drag"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/components-tree-drag.json#/components/components-tree-drag"
+      }
+    },
+    "workspaces-workspace-dialog": {
+      "id": "workspaces-workspace-dialog",
+      "name": "WorkspaceDialog",
+      "description": "Creates, edits and deletes a workspace.",
+      "docgen": {
+        "$ref": "../services/core/docgen/workspaces-workspace-dialog.json#/components/workspaces-workspace-dialog"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/workspaces-workspace-dialog.json#/components/workspaces-workspace-dialog"
+      }
+    },
+    "workspaces-workspace-menus": {
+      "id": "workspaces-workspace-menus",
+      "name": "WorkspaceMenu",
+      "description": "Switches workspace from the header while the sidebar is out of view.",
+      "docgen": {
+        "$ref": "../services/core/docgen/workspaces-workspace-menus.json#/components/workspaces-workspace-menus"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/workspaces-workspace-menus.json#/components/workspaces-workspace-menus"
+      }
+    },
+    "workspaces-workspace-tabs": {
+      "id": "workspaces-workspace-tabs",
+      "name": "WorkspaceTabs",
+      "description": "The account's workspaces as a row of icons, four at a time.\n\nDrag an icon to reorder, or focus it and press Alt with an arrow key. Hold a\ndragged icon at either edge to carry it to the next group.",
+      "docgen": {
+        "$ref": "../services/core/docgen/workspaces-workspace-tabs.json#/components/workspaces-workspace-tabs"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/workspaces-workspace-tabs.json#/components/workspaces-workspace-tabs"
+      }
+    }
+  },
+  "meta": {
+    "docgen": "react-component-meta",
+    "durationMs": 0
+  }
+}

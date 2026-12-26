@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/database-keepalive",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/explore-refresh",
+      "schedule": "10 6 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-sync",
+      "schedule": "20 6 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "gh-pages": false
+    }
+  }
+}

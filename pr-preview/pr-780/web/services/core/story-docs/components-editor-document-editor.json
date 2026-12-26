@@ -1,0 +1,291 @@
+{
+  "components": {
+    "components-editor-document-editor": {
+      "id": "components-editor-document-editor",
+      "name": "Note",
+      "path": "./src/components/editor/document-editor.stories.tsx",
+      "import": "import { BlockMarquee } from '@acme/better-editor/ui/block-marquee';\nimport { EditorContent } from '@acme/better-editor/ui/editor-content';\nimport { EditorRoot } from '@acme/better-editor/ui/editor-root';\nimport { ReferenceViews } from './reference-views';\nimport { SlashMenu } from '@acme/better-editor/ui/slash-menu';\nimport { createEditorId } from '@acme/better-editor/engine/id';",
+      "stories": {
+        "components-editor-document-editor--select-blocks": {
+          "id": "components-editor-document-editor--select-blocks",
+          "name": "Select Blocks",
+          "snippet": "const SelectBlocks = () => (\n  <Note\n    blocks={[\n      text(\"Book the ferry\"),\n      text(\"Ask Ana about the keys\"),\n      text(\"Water the plants\"),\n    ]}\n  />\n);",
+          "template": [
+            "const SelectBlocks = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": "\n    blocks={[\n      text(\"Book the ferry\"),\n      text(\"Ask Ana about the keys\"),\n      text(\"Water the plants\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Drag from the blank space around the text to select whole blocks.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--read-only": {
+          "id": "components-editor-document-editor--read-only",
+          "name": "Read Only",
+          "snippet": "const ReadOnly = () => (\n  <Note\n    blocks={[\n      text(\"Book the ferry\"),\n      text(\"Ask Ana about the keys\"),\n      text(\"Water the plants\"),\n    ]}\n    readOnly\n  />\n);",
+          "template": [
+            "const ReadOnly = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": "\n    blocks={[\n      text(\"Book the ferry\"),\n      text(\"Ask Ana about the keys\"),\n      text(\"Water the plants\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "readOnly",
+              "text": "\n    readOnly",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks",
+                "readOnly"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Nobody can change these blocks, so a drag selects no blocks either.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--empty-note": {
+          "id": "components-editor-document-editor--empty-note",
+          "name": "Empty Note",
+          "snippet": "const EmptyNote = () => <Note blocks={[text(\"\")]} />;",
+          "template": [
+            "const EmptyNote = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": " blocks={[text(\"\")]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "An empty note says what to do with it.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--empty-journal-day": {
+          "id": "components-editor-document-editor--empty-journal-day",
+          "name": "Empty Journal Day",
+          "snippet": "const EmptyJournalDay = () => (\n  <Note blocks={[text(\"\")]} placeholder=\"Start writing\" />\n);",
+          "template": [
+            "const EmptyJournalDay = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": " blocks={[text(\"\")]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "placeholder",
+              "text": " placeholder=\"Start writing\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks",
+                "placeholder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "An app can say something else in a note that has nothing in it yet.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--slash-commands": {
+          "id": "components-editor-document-editor--slash-commands",
+          "name": "Slash Commands",
+          "snippet": "const SlashCommands = () => <Note blocks={[text(\"\")]} />;",
+          "template": [
+            "const SlashCommands = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": " blocks={[text(\"\")]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The menu that opens after typing `/`.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--callout": {
+          "id": "components-editor-document-editor--callout",
+          "name": "Callout",
+          "snippet": "const Callout = () => (\n  <Note\n    blocks={[\n      text(\"The ferry leaves from pier 4.\"),\n      {\n        children: [\n          text(\"The gate closes on time.\"),\n          {\n            content: \"Tickets are in the blue folder\",\n            id: createEditorId(),\n            type: \"bulletListItem\",\n          },\n        ],\n        content: \"Be there 30 minutes early.\",\n        id: createEditorId(),\n        type: \"callout\",\n      },\n      text(\"The way back is on Sunday.\"),\n    ]}\n  />\n);",
+          "template": [
+            "const Callout = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": "\n    blocks={[\n      text(\"The ferry leaves from pier 4.\"),\n      {\n        children: [\n          text(\"The gate closes on time.\"),\n          {\n            content: \"Tickets are in the blue folder\",\n            id: createEditorId(),\n            type: \"bulletListItem\",\n          },\n        ],\n        content: \"Be there 30 minutes early.\",\n        id: createEditorId(),\n        type: \"callout\",\n      },\n      text(\"The way back is on Sunday.\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "A remark that stands out from the text around it, with more blocks inside.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--colored-callout": {
+          "id": "components-editor-document-editor--colored-callout",
+          "name": "Colored Callout",
+          "snippet": "const ColoredCallout = () => (\n  <Note\n    blocks={[\n      {\n        children: [text(\"The gate closes on time.\")],\n        content: \"Be there 30 minutes early.\",\n        id: createEditorId(),\n        props: { backgroundColor: \"blue\" },\n        type: \"callout\",\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const ColoredCallout = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": "\n    blocks={[\n      {\n        children: [text(\"The gate closes on time.\")],\n        content: \"Be there 30 minutes early.\",\n        id: createEditorId(),\n        props: { backgroundColor: \"blue\" },\n        type: \"callout\",\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "The color of a callout fills its whole box.",
+          "warning": "Incomplete snippet: `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--table-of-contents": {
+          "id": "components-editor-document-editor--table-of-contents",
+          "name": "Table Of Contents",
+          "snippet": "const TableOfContents = () => (\n  <Note\n    blocks={[\n      { id: createEditorId(), type: \"tableOfContents\" },\n      heading(1, \"Moving house\"),\n      text(\"Everything for the move in March.\"),\n      heading(2, \"Rooms\"),\n      heading(3, \"Kitchen\"),\n      text(\"Two boxes of plates.\"),\n      heading(3, \"Bedroom\"),\n      heading(2, \"Costs\"),\n      text(\"The van is the largest one.\"),\n    ]}\n  />\n);",
+          "template": [
+            "const TableOfContents = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "blocks",
+              "text": "\n    blocks={[\n      { id: createEditorId(), type: \"tableOfContents\" },\n      heading(1, \"Moving house\"),\n      text(\"Everything for the move in March.\"),\n      heading(2, \"Rooms\"),\n      heading(3, \"Kitchen\"),\n      text(\"Two boxes of plates.\"),\n      heading(3, \"Bedroom\"),\n      heading(2, \"Costs\"),\n      text(\"The van is the largest one.\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "blocks"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Lists the headings of the note. A click leads to one.",
+          "warning": "Incomplete snippet: `heading`, `text` could not be resolved statically."
+        },
+        "components-editor-document-editor--dark-empty-note": {
+          "id": "components-editor-document-editor--dark-empty-note",
+          "name": "Dark Empty Note",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (260:46)\n> 260 | export const DarkEmptyNote = EmptyNote.extend(dark);\n      |                                               ^"
+          }
+        },
+        "components-editor-document-editor--dark-slash-commands": {
+          "id": "components-editor-document-editor--dark-slash-commands",
+          "name": "Dark Slash Commands",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (261:54)\n> 261 | export const DarkSlashCommands = SlashCommands.extend(dark);\n      |                                                       ^"
+          }
+        },
+        "components-editor-document-editor--dark-callout": {
+          "id": "components-editor-document-editor--dark-callout",
+          "name": "Dark Callout",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (262:42)\n> 262 | export const DarkCallout = Callout.extend(dark);\n      |                                           ^"
+          }
+        },
+        "components-editor-document-editor--phone-callout": {
+          "id": "components-editor-document-editor--phone-callout",
+          "name": "Phone Callout",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (263:43)\n> 263 | export const PhoneCallout = Callout.extend(phone);\n      |                                            ^"
+          }
+        },
+        "components-editor-document-editor--dark-table-of-contents": {
+          "id": "components-editor-document-editor--dark-table-of-contents",
+          "name": "Dark Table Of Contents",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (264:58)\n> 264 | export const DarkTableOfContents = TableOfContents.extend(dark);\n      |                                                           ^"
+          }
+        },
+        "components-editor-document-editor--phone-table-of-contents": {
+          "id": "components-editor-document-editor--phone-table-of-contents",
+          "name": "Phone Table Of Contents",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-editor.stories.tsx: (265:59)\n> 265 | export const PhoneTableOfContents = TableOfContents.extend(phone);\n      |                                                            ^"
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

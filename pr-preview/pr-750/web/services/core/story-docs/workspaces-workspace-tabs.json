@@ -1,0 +1,264 @@
+{
+  "components": {
+    "workspaces-workspace-tabs": {
+      "id": "workspaces-workspace-tabs",
+      "name": "WorkspaceStrip",
+      "path": "./src/workspaces/workspace-tabs.stories.tsx",
+      "import": "import { NewWorkspaceButton, WorkspaceStrip, WorkspaceTabs } from './workspace-tabs';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "workspaces-workspace-tabs--switch": {
+          "id": "workspaces-workspace-tabs--switch",
+          "name": "Switch",
+          "snippet": "const Switch = () => (\n  <WorkspaceStrip\n    currentId=\"Personal\"\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}\n    onReorder={fn()}\n    onSelect={fn()}\n  />\n);",
+          "template": [
+            "const Switch = () => (\n  <WorkspaceStrip",
+            {
+              "kind": "attr",
+              "arg": "currentId",
+              "text": "\n    currentId=\"Personal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": "\n    onReorder={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "currentId",
+                "items",
+                "onReorder",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `tab` could not be resolved statically."
+        },
+        "workspaces-workspace-tabs--only-one": {
+          "id": "workspaces-workspace-tabs--only-one",
+          "name": "Only One",
+          "snippet": "const OnlyOne = () => (\n  <WorkspaceStrip\n    currentId=\"Personal\"\n    items={items.slice(0, 1)}\n    onReorder={fn()}\n    onSelect={fn()}\n  />\n);",
+          "template": [
+            "const OnlyOne = () => (\n  <WorkspaceStrip",
+            {
+              "kind": "attr",
+              "arg": "currentId",
+              "text": "\n    currentId=\"Personal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={items.slice(0, 1)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": "\n    onReorder={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "currentId",
+                "items",
+                "onReorder",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `items` could not be resolved statically."
+        },
+        "workspaces-workspace-tabs--groups": {
+          "id": "workspaces-workspace-tabs--groups",
+          "name": "Groups",
+          "snippet": "const Groups = () => (\n  <WorkspaceStrip\n    currentId=\"Personal\"\n    items={[\n      ...items,\n      tab(\"Books\", \"BookOpen\"),\n      tab(\"Music\", \"Music\"),\n      tab(\"Family\", \"Heart\"),\n      tab(\"Photography\", \"Camera\"),\n      tab(\"Cooking\", \"Coffee\"),\n      tab(\"Languages\", \"Globe\"),\n    ]}\n    onReorder={fn()}\n    onSelect={fn()}\n  />\n);",
+          "template": [
+            "const Groups = () => (\n  <WorkspaceStrip",
+            {
+              "kind": "attr",
+              "arg": "currentId",
+              "text": "\n    currentId=\"Personal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[\n      ...items,\n      tab(\"Books\", \"BookOpen\"),\n      tab(\"Music\", \"Music\"),\n      tab(\"Family\", \"Heart\"),\n      tab(\"Photography\", \"Camera\"),\n      tab(\"Cooking\", \"Coffee\"),\n      tab(\"Languages\", \"Globe\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": "\n    onReorder={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "currentId",
+                "items",
+                "onReorder",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Dots appear from the fifth workspace. They look around without switching.",
+          "warning": "Incomplete snippet: `items`, `tab` could not be resolved statically."
+        },
+        "workspaces-workspace-tabs--keyboard-reorder": {
+          "id": "workspaces-workspace-tabs--keyboard-reorder",
+          "name": "Keyboard Reorder",
+          "snippet": "const KeyboardReorder = () => (\n  <WorkspaceStrip\n    currentId=\"Personal\"\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}\n    onReorder={fn()}\n    onSelect={fn()}\n  />\n);",
+          "template": [
+            "const KeyboardReorder = () => (\n  <WorkspaceStrip",
+            {
+              "kind": "attr",
+              "arg": "currentId",
+              "text": "\n    currentId=\"Personal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": "\n    onReorder={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "currentId",
+                "items",
+                "onReorder",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `tab` could not be resolved statically."
+        },
+        "workspaces-workspace-tabs--page-held-over-a-workspace": {
+          "id": "workspaces-workspace-tabs--page-held-over-a-workspace",
+          "name": "Page Held Over A Workspace",
+          "snippet": "const PageHeldOverAWorkspace = () => (\n  <WorkspaceStrip\n    currentId=\"Personal\"\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}\n    onReorder={fn()}\n    onSelect={fn()}\n    openingId=\"Work\"\n    receiving\n  />\n);",
+          "template": [
+            "const PageHeldOverAWorkspace = () => (\n  <WorkspaceStrip",
+            {
+              "kind": "attr",
+              "arg": "currentId",
+              "text": "\n    currentId=\"Personal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[\n      tab(\"Personal\", \"House\"),\n      tab(\"Work\", \"BriefcaseBusiness\"),\n      tab(\"Garden club\", \"🌿\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": "\n    onReorder={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "openingId",
+              "text": "\n    openingId=\"Work\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "receiving",
+              "text": "\n    receiving",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "currentId",
+                "items",
+                "onReorder",
+                "onSelect",
+                "openingId",
+                "receiving"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "A page is held over Work. The ring fills, and then the sidebar shows Work.",
+          "warning": "Incomplete snippet: `tab` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

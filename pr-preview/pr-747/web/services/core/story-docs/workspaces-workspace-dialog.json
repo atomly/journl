@@ -1,0 +1,310 @@
+{
+  "components": {
+    "workspaces-workspace-dialog": {
+      "id": "workspaces-workspace-dialog",
+      "name": "WorkspaceDialog",
+      "path": "./src/workspaces/workspace-dialog.stories.tsx",
+      "import": "import { WorkspaceDialog } from './workspace-dialog';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "workspaces-workspace-dialog--create": {
+          "id": "workspaces-workspace-dialog--create",
+          "name": "Create",
+          "snippet": "const Create = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }} items={[personal, work]} onRemove={fn(async () => {})} onSave={fn(async () => {})}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const Create = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal, work]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-dialog--invalid-emoji": {
+          "id": "workspaces-workspace-dialog--invalid-emoji",
+          "name": "Invalid Emoji",
+          "snippet": "const InvalidEmoji = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }} items={[personal, work]} onRemove={fn(async () => {})} onSave={fn(async () => {})}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const InvalidEmoji = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal, work]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "description": "A mistake in the emoji field can't block saving from the other tab.",
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-dialog--save-error": {
+          "id": "workspaces-workspace-dialog--save-error",
+          "name": "Save Error",
+          "snippet": "const SaveError = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }} items={[personal, work]} onRemove={fn(async () => {})} onSave={fn(async () => {\n        throw new Error(\"Offline\");\n      })}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const SaveError = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal, work]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {\n        throw new Error(\"Offline\");\n      })}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "description": "The dialog stays open with what was typed.",
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-dialog--only-workspace": {
+          "id": "workspaces-workspace-dialog--only-workspace",
+          "name": "Only Workspace",
+          "snippet": "const OnlyWorkspace = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }} items={[personal]} onRemove={fn(async () => {})} onSave={fn(async () => {})}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const OnlyWorkspace = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "warning": "Incomplete snippet: `personal` could not be resolved statically."
+        },
+        "workspaces-workspace-dialog--delete": {
+          "id": "workspaces-workspace-dialog--delete",
+          "name": "Delete",
+          "snippet": "const Delete = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }} items={[personal, work]} onRemove={fn(async () => {})} onSave={fn(async () => {})}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const Delete = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{\n        data: { entries: 14, folders: 2, pages: 1 },\n        isError: false,\n        refetch: fn(),\n      }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal, work]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-dialog--delete-without-counts": {
+          "id": "workspaces-workspace-dialog--delete-without-counts",
+          "name": "Delete Without Counts",
+          "snippet": "const DeleteWithoutCounts = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog\n      contents={{ isError: true, refetch: fn() }} items={[personal, work]} onRemove={fn(async () => {})} onSave={fn(async () => {})}\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const DeleteWithoutCounts = (args) => {\n  const [view, setView] = useState(args.view);\n  return (\n    <WorkspaceDialog",
+            {
+              "kind": "attr",
+              "arg": "contents",
+              "text": "\n      contents={{ isError: true, refetch: fn() }}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": " items={[personal, work]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRemove",
+              "text": " onRemove={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSave",
+              "text": " onSave={fn(async () => {})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "view",
+                "onViewChange",
+                "contents",
+                "items",
+                "onRemove",
+                "onSave"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      view={view}\n      onViewChange={(next) => {\n        args.onViewChange(next);\n        setView(next);\n      }}\n    />\n  );\n};"
+          ],
+          "description": "Nothing can be deleted before its contents are known.",
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

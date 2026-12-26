@@ -1,0 +1,456 @@
+{
+  "components": {
+    "components-move-picker": {
+      "id": "components-move-picker",
+      "name": "MovePicker",
+      "path": "./src/components/move-picker.stories.tsx",
+      "import": "import { MovePicker } from './move-picker';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-move-picker--pages-and-folders": {
+          "id": "components-move-picker--pages-and-folders",
+          "name": "Pages And Folders",
+          "snippet": "const PagesAndFolders = () => <Beside\n  anchor={null}\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n/>;",
+          "template": [
+            "const PagesAndFolders = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-move-picker--searching": {
+          "id": "components-move-picker--searching",
+          "name": "Searching",
+          "snippet": "const Searching = () => <Beside\n  anchor={null}\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n/>;",
+          "template": [
+            "const Searching = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-move-picker--nothing-found": {
+          "id": "components-move-picker--nothing-found",
+          "name": "Nothing Found",
+          "snippet": "const NothingFound = () => <Beside\n  anchor={null}\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n/>;",
+          "template": [
+            "const NothingFound = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-move-picker--journal-entry": {
+          "id": "components-move-picker--journal-entry",
+          "name": "Journal Entry",
+          "snippet": "const JournalEntry = () => <Beside\n  anchor={null}\n  groups={[\n    { here: null, workspace: personal },\n    { unavailable: \"Already has an entry\", workspace: work },\n    { workspace: garden },\n  ]}\n  label=\"December 24, 2026\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n/>;",
+          "template": [
+            "const JournalEntry = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    { here: null, workspace: personal },\n    { unavailable: \"Already has an entry\", workspace: work },\n    { workspace: garden },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"December 24, 2026\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-move-picker--loading-folders": {
+          "id": "components-move-picker--loading-folders",
+          "name": "Loading Folders",
+          "snippet": "const LoadingFolders = () => <Beside\n  anchor={null}\n  groups={[\n    { folders: [], here: null, workspace: personal },\n    { folders: [], workspace: work },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n  status=\"Loading folders…\"\n/>;",
+          "template": [
+            "const LoadingFolders = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    { folders: [], here: null, workspace: personal },\n    { folders: [], workspace: work },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "status",
+              "text": "\n  status=\"Loading folders…\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open",
+                "status"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "components-move-picker--some-folders-failed": {
+          "id": "components-move-picker--some-folders-failed",
+          "name": "Some Folders Failed",
+          "snippet": "const SomeFoldersFailed = () => <Beside\n  anchor={null}\n  groups={[\n    { folders: [folder(\"Books\")], here: null, workspace: personal },\n    { folders: [], workspace: work },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n  status=\"Couldn’t load every folder. Check your connection.\"\n/>;",
+          "template": [
+            "const SomeFoldersFailed = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    { folders: [folder(\"Books\")], here: null, workspace: personal },\n    { folders: [], workspace: work },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "status",
+              "text": "\n  status=\"Couldn’t load every folder. Check your connection.\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open",
+                "status"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "description": "What did load can still be chosen. Opening the panel again tries again.",
+          "warning": "Incomplete snippet: `folder`, `personal`, `work` could not be resolved statically."
+        },
+        "components-move-picker--on-a-phone": {
+          "id": "components-move-picker--on-a-phone",
+          "name": "On A Phone",
+          "snippet": "const OnAPhone = () => <Beside\n  anchor={null}\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}\n  label=\"Reading list\"\n  onChoose={fn()}\n  onOpenChange={fn()}\n  open\n/>;",
+          "template": [
+            "const OnAPhone = () => <Beside",
+            {
+              "kind": "attr",
+              "arg": "anchor",
+              "text": "\n  anchor={null}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "groups",
+              "text": "\n  groups={[\n    {\n      folders: [\n        folder(\"Books\"),\n        folder(\"Recipes\"),\n        folder(\"Desserts\", \"Recipes\"),\n      ],\n      here: \"Books\",\n      workspace: personal,\n    },\n    {\n      folders: [folder(\"Clients\"), folder(\"Launch\", \"Clients\")],\n      workspace: work,\n    },\n    { folders: [], workspace: garden },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n  label=\"Reading list\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": "\n  onOpenChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n  open",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "anchor",
+                "groups",
+                "label",
+                "onChoose",
+                "onOpenChange",
+                "open"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "description": "A sheet at the bottom. The keyboard waits for a tap on the search.",
+          "warning": "Incomplete snippet: `folder`, `personal`, `work`, `garden` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

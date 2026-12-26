@@ -1,0 +1,118 @@
+{
+  "components": {
+    "components-editor-sign-out-notice": {
+      "id": "components-editor-sign-out-notice",
+      "path": "./src/components/editor/sign-out-notice.stories.tsx",
+      "name": "SignOutNotice",
+      "description": "Asks before signing out deletes edits that only this device has.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SignOutNotice",
+        "exportName": "SignOutNotice",
+        "filePath": "src/components/editor/sign-out-notice.tsx",
+        "props": {
+          "open": {
+            "name": "open",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "SignOutNoticeProps",
+              "fileName": "src/components/editor/sign-out-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/sign-out-notice.tsx"
+              }
+            ]
+          },
+          "onStay": {
+            "name": "onStay",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "SignOutNoticeProps",
+              "fileName": "src/components/editor/sign-out-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/sign-out-notice.tsx"
+              }
+            ]
+          },
+          "onSignOut": {
+            "name": "onSignOut",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "SignOutNoticeProps",
+              "fileName": "src/components/editor/sign-out-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/sign-out-notice.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "open": {
+          "name": "open",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "onStay": {
+          "name": "onStay",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onSignOut": {
+          "name": "onSignOut",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

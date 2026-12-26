@@ -1,0 +1,198 @@
+{
+  "components": {
+    "components-tree-drag": {
+      "id": "components-tree-drag",
+      "path": "./src/components/tree-drag.stories.tsx",
+      "name": "TreeDragProvider",
+      "description": "Drag pages and folders around in the trees inside of it.\n\nNothing in a tree moves or changes size during a drag. One line shows where\nthe item would land, and it is found again on every frame, so it stays right\nwhile the tree scrolls, opens a folder or loads more rows.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "TreeDragProvider",
+        "exportName": "TreeDragProvider",
+        "filePath": "src/components/tree-drag.tsx",
+        "props": {
+          "children": {
+            "name": "children",
+            "required": true,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          },
+          "disabled": {
+            "name": "disabled",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "An earlier move is still being saved.",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          },
+          "onCancel": {
+            "name": "onCancel",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "The drag ended without a drop.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          },
+          "onDrop": {
+            "name": "onDrop",
+            "required": true,
+            "type": {
+              "name": "(item: TreeDragData, drop: TreeDrop) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          },
+          "onStart": {
+            "name": "onStart",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          },
+          "spots": {
+            "name": "spots",
+            "required": false,
+            "type": {
+              "name": "DropSpots"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/tree-drag.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "disabled": {
+          "name": "disabled",
+          "description": "An earlier move is still being saved.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onCancel": {
+          "name": "onCancel",
+          "description": "The drag ended without a drop.",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onDrop": {
+          "name": "onDrop",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(item: TreeDragData, drop: TreeDrop) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(item: TreeDragData, drop: TreeDrop) => void"
+            }
+          }
+        },
+        "onStart": {
+          "name": "onStart",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "spots": {
+          "name": "spots",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "DropSpots"
+          },
+          "table": {
+            "type": {
+              "summary": "DropSpots"
+            }
+          }
+        }
+      }
+    }
+  }
+}

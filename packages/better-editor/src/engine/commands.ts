@@ -178,7 +178,7 @@ export function editBlocks(
   });
   for (const pos of emptyGroups.reverse()) transaction.delete(pos, pos + 2);
   transaction.doc.check();
-  if (focusId && focusId === selectedBlock(input)?.id)
+  if (focusId && selectedBlocks(input).some(({ id }) => id === focusId))
     restoreSelection(input, transaction);
   else if (focusId)
     transaction.setSelection(
@@ -197,7 +197,7 @@ export function editBlocks(
 
 /** Select the sibling range at the nearest shared level. Descendants move with
  * their parent, so a range never moves the same subtree twice. */
-export function selectedBlocks(state: EditorState) {
+export function selectedBlocks(state: Pick<EditorState, "doc" | "selection">) {
   const { selection } = state;
   if (selection.empty || selection instanceof NodeSelection) {
     const block = selectedBlock(state);

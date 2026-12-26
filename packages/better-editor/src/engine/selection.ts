@@ -1,6 +1,7 @@
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node, ResolvedPos, Slice } from "@tiptap/pm/model";
 import {
+  AllSelection,
   type EditorState,
   NodeSelection,
   Selection,
@@ -206,6 +207,14 @@ export function restoreSelection(
           table.pos + head.offset,
         ),
       );
+      return;
+    }
+  }
+  // Any other selection, such as a cursor beside a divider, is only a position.
+  if (selection instanceof GapCursor || selection instanceof AllSelection) {
+    const mapped = selection.map(tr.doc, tr.mapping);
+    if (mapped.constructor === selection.constructor) {
+      tr.setSelection(mapped);
       return;
     }
   }

@@ -62,15 +62,10 @@ test("a callout is one box around the blocks inside it", async ({ page }) => {
   // Enter after the first text goes below the box, and leaves the rest in it.
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("End");
-  // The browser moves the cursor, and the editor hears about it a moment later.
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const { anchorNode, anchorOffset } = window.getSelection() ?? {};
-        return [anchorNode?.textContent, anchorOffset];
-      }),
-    )
-    .toEqual(["Outer", 5]);
+  // The editor reads the new cursor at this event, which can come after Enter.
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("selectionchange")),
+  );
   await page.keyboard.press("Enter");
   await page.keyboard.type("Below");
   await expect(callout).toHaveText("OuterInner");

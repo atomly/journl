@@ -114,6 +114,12 @@ export const blockChoices: BlockChoice[] = [
     title: "Code",
     type: "codeBlock",
   },
+  {
+    aliases: "outline toc index",
+    group: "Structure",
+    title: "Table of contents",
+    type: "tableOfContents",
+  },
 ];
 export type SlashQuery = {
   explicit?: boolean;
@@ -156,7 +162,8 @@ export function applySlashChoice(
   if (!query || !target) return null;
   const tr = state.tr.delete(query.from, query.to);
   if (!turnInto(tr, target.id, choice.type, choice.props)) return null;
-  if (choice.type === "divider") {
+  // There is no text to write in, so go on below it.
+  if (state.schema.nodes[choice.type]?.isAtom) {
     const paragraph = defaultBody(state.schema);
     const wrapper = state.schema.nodes.betterEditorBlock;
     if (!paragraph || !wrapper) return null;

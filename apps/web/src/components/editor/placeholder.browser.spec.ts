@@ -54,9 +54,16 @@ const visibleHints = (entry: Locator) =>
       ),
     );
 
-test("an empty day says one thing, and keeps saying it", async ({ page }) => {
-  await page.goto("/journal/2098-03-14");
-  const entry = page.locator('[data-journal-day="2098-03-14"]');
+test("an empty day says one thing, and keeps saying it", async ({
+  page,
+}, info) => {
+  // It writes in the day, so a repeat and a retry each need an empty one.
+  const offset = info.repeatEachIndex * 5 + info.retry;
+  const date = new Date(Date.UTC(2097, 0, 1 + offset))
+    .toISOString()
+    .slice(0, 10);
+  await page.goto(`/journal/${date}`);
+  const entry = page.locator(`[data-journal-day="${date}"]`);
   const editor = entry.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeVisible();
   const day = ['"Write something for this day"'];

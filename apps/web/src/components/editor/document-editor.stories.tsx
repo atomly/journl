@@ -25,6 +25,13 @@ const text = (content: string): DocumentBlock => ({
   type: "paragraph",
 });
 
+const heading = (level: 1 | 2 | 3, content: string): DocumentBlock => ({
+  content,
+  id: createEditorId(),
+  props: { level },
+  type: "heading",
+});
+
 function Note({
   blocks,
   placeholder,
@@ -231,7 +238,36 @@ export const ColoredCallout = meta.story({
   },
 });
 
+/** Lists the headings of the note. A click leads to one. */
+export const TableOfContents = meta.story({
+  args: {
+    blocks: [
+      { id: createEditorId(), type: "tableOfContents" },
+      heading(1, "Moving house"),
+      text("Everything for the move in March."),
+      heading(2, "Rooms"),
+      heading(3, "Kitchen"),
+      text("Two boxes of plates."),
+      heading(3, "Bedroom"),
+      heading(2, "Costs"),
+      text("The van is the largest one."),
+    ],
+  },
+  play: async ({ canvas }) => {
+    const contents = await canvas.findByRole("navigation", {
+      name: "Table of contents",
+    });
+    await expect(
+      within(contents)
+        .getAllByRole("button")
+        .map((row) => row.textContent),
+    ).toEqual(["Moving house", "Rooms", "Kitchen", "Bedroom", "Costs"]);
+  },
+});
+
 export const DarkEmptyNote = EmptyNote.extend(dark);
 export const DarkSlashCommands = SlashCommands.extend(dark);
 export const DarkCallout = Callout.extend(dark);
 export const PhoneCallout = Callout.extend(phone);
+export const DarkTableOfContents = TableOfContents.extend(dark);
+export const PhoneTableOfContents = TableOfContents.extend(phone);

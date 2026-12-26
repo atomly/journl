@@ -9,6 +9,7 @@
 | Compare the journal and its calendar | [December 2026 · One journal with a calendar](design/2026-12-one-journal/README.md) |
 | Compare dragging and the "Move to…" panel | [December 2026 · Move to a workspace or folder](design/2026-12-move-to-a-workspace/README.md) |
 | Compare the list that links to a note | [December 2026 · Link to a note with `@`](design/2026-12-link-to-a-note/README.md) |
+| Compare the editor's blocks and menus | [December 2026 · Editor blocks](design/2026-12-editor-blocks/README.md) |
 | Check compatibility with historical notes | [Document round-trip tests](../packages/document/src/historical-content.spec.ts) |
 | Read or transform stored blocks | [Document contract](../packages/document/README.md) |
 | Build an editor or connect a session | [BetterEditor](../packages/better-editor/README.md) |

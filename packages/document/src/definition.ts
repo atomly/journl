@@ -22,6 +22,7 @@ import { audio, file, image, video } from "@acme/better-editor/nodes/media";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { quote } from "@acme/better-editor/nodes/quote";
 import { table } from "@acme/better-editor/nodes/table";
+import { tableOfContents } from "@acme/better-editor/nodes/table-of-contents";
 import { defineBlock } from "@acme/better-editor/spec/block";
 import { compose } from "@acme/better-editor/spec/compose";
 import { defineInline } from "@acme/better-editor/spec/inline";
@@ -69,6 +70,7 @@ export const journlDocument = compose(
   ...lists,
   codeBlock,
   divider,
+  tableOfContents,
   ...media,
   ...formatting,
   table,

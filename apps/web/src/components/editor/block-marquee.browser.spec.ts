@@ -106,7 +106,10 @@ test("one arrow opens every selected toggle, with its content selected", async (
   await writeSections(page);
   const collapse = editor.getByRole("button", { name: "Collapse content" });
   const expand = editor.getByRole("button", { name: "Expand content" });
-  for (let left = 3; left > 0; left--) await collapse.first().click();
+  for (let left = 2; left >= 0; left--) {
+    await collapse.first().click();
+    await expect(collapse).toHaveCount(left);
+  }
   await expect(expand).toHaveCount(3);
   await drag(
     page,
@@ -149,7 +152,9 @@ test("a click on blank space clears the selection, and text still selects", asyn
   await page.mouse.move(start.x + 60, start.y + start.height / 2, { steps: 5 });
   await page.mouse.up();
   await expect(selected(editor)).toHaveCount(0);
-  expect(await page.evaluate(() => getSelection()?.toString())).toBeTruthy();
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString()))
+    .toBeTruthy();
 });
 
 test("a drag from an empty block or beside a short line selects blocks", async ({
@@ -181,6 +186,7 @@ test("a drag from an empty block or beside a short line selects blocks", async (
     await page.mouse.up();
     await expect(selected(editor)).toHaveCount(start === short ? 3 : 2);
     await page.keyboard.press("Escape");
+    await expect(selected(editor)).toHaveCount(0);
   }
 
   // Close to the text, a drag still selects text.
@@ -210,6 +216,7 @@ test("a click beside a line or in an empty block puts the caret there", async ({
   await page.keyboard.press("Enter");
   await page.keyboard.type("Last");
   const bodies = editor.locator('[data-better-editor-body="paragraph"]');
+  await expect(bodies).toHaveText(["Short", "", "Last"]);
   const [short, empty] = [await box(bodies.nth(0)), await box(bodies.nth(1))];
   const middle = short.x + short.width / 2;
   await page.mouse.click(middle, empty.y + empty.height / 2);

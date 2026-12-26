@@ -1,12 +1,13 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { writeToDocument } from "~/testing/browser/document-writer";
 import {
   expect,
   refuseSaves,
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { pageText, saveStatus } from "~/testing/browser/writing";
+import { pageText, saveStatus, selectedText } from "~/testing/browser/writing";
 
 const COMMITS = requests.saves;
 const body = (page: Page) => pageText(page);
@@ -250,6 +251,97 @@ test("restored edits that can never be saved can be copied or discarded", async 
     .click();
   await expect(body(page)).toHaveText("Saved first.");
   await expect.poll(() => keptRecords(page)).toBe(0);
+});
+
+test("a closed tab's edits that cannot be merged can be read, copied and discarded", async ({
+  context,
+  page,
+}) => {
+  const created = await page.request.post("/api/trpc/pages.create", {
+    data: { json: { title: "Guest list" } },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { document_id, id } = (await created.json()).result.data.json;
+  const changeTable = (...rows: string[][]) =>
+    writeToDocument(page.request, document_id, ([block]) => {
+      if (!block) throw new Error("Missing block");
+      const content = {
+        rows: rows.map((row) => ({
+          cells: row.map((text) => ({
+            content: text,
+            type: "tableCell" as const,
+          })),
+        })),
+        type: "tableContent" as const,
+      };
+      return [
+        { data: { content, type: "table" }, id: block.id, type: "update" },
+      ];
+    });
+  await changeTable(["Name", "City"], ["Ann", "Rome"], ["Bob", "Oslo"]);
+  await writeToDocument(page.request, document_id, ([block]) => [
+    {
+      afterId: block?.id ?? null,
+      block: { content: "", id: crypto.randomUUID(), type: "paragraph" },
+      parentId: null,
+      type: "insert",
+    },
+  ]);
+
+  await page.goto(`/pages/${id}`);
+  await expect(body(page)).toBeEditable();
+  await page.route(COMMITS, (route) => route.abort());
+  await body(page).locator("td, th").nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" Lee from work");
+  await body(page).locator("p").last().click();
+  await page.keyboard.insertText("Ask everyone about allergies.");
+  await expect(body(page)).toContainText("Ask everyone about allergies.");
+  await expect.poll(() => keptRecords(page)).toBe(1);
+  // The device keeps each step. Wait for the last one.
+  await expect(status(page)).toContainText("Offline");
+  await page.close();
+
+  const reopened = await context.newPage();
+  await changeTable(["Name", "City"], ["Bob", "Oslo"]);
+  await reopened.goto(`/pages/${id}`);
+  const dialog = reopened.getByRole("alertdialog");
+  await expect(dialog).toContainText("Editing paused");
+  await dialog.getByRole("button", { name: "Review my edits first" }).click();
+  const cells = body(reopened).locator("td, th");
+  await expect(cells).toHaveText([
+    "Name",
+    "City",
+    "Ann Lee from work",
+    "Rome",
+    "Bob",
+    "Oslo",
+  ]);
+  await expect(body(reopened)).toContainText("Ask everyone about allergies.");
+  await expect(body(reopened)).toHaveAttribute("contenteditable", "false");
+  // What the browser copies in a note that can't be edited.
+  await body(reopened).evaluate((element) =>
+    getSelection()?.selectAllChildren(element),
+  );
+  expect(await selectedText(reopened)).toContain("Ann Lee from work");
+  expect(await selectedText(reopened)).toContain(
+    "Ask everyone about allergies.",
+  );
+
+  await reopened
+    .locator("header")
+    .getByRole("button", { exact: true, name: "Editing paused" })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Discard unsaved edits and reopen" })
+    .click();
+  await expect(cells).toHaveText(["Name", "City", "Bob", "Oslo"]);
+  await expect.poll(() => keptRecords(reopened)).toBe(0);
+  await cells.nth(3).click();
+  await reopened.keyboard.press("End");
+  await reopened.keyboard.insertText(", Norway");
+  await expect(cells.nth(3)).toHaveText("Oslo, Norway");
+  await expect(status(reopened)).toContainText("Saved");
 });
 
 test("edits of a note are saved after a restart, even if nobody opens it", async ({

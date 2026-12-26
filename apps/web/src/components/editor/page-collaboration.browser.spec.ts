@@ -3,7 +3,12 @@ import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import { savedIds, writeToDocument } from "~/testing/browser/document-writer";
 import { documentApi, requests } from "~/testing/browser/fixtures";
-import { blockHandle, saveStatus } from "~/testing/browser/writing";
+import {
+  blockHandle,
+  pageText,
+  saveStatus,
+  selectedText,
+} from "~/testing/browser/writing";
 
 // tRPC can batch reads of several documents.
 const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
@@ -445,6 +450,179 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
   } finally {
     await guestContext.close();
   }
+});
+
+/** Write this table over the first block of a page, from another device. */
+const changeTable = (page: Page, documentId: string, rows: string[][]) =>
+  writeToDocument(page.request, documentId, ([block]) => {
+    if (!block) throw new Error("Missing block");
+    const content = {
+      rows: rows.map((row) => ({
+        cells: row.map((text) => ({
+          content: text,
+          type: "tableCell" as const,
+        })),
+      })),
+      type: "tableContent" as const,
+    };
+    return [{ data: { content, type: "table" }, id: block.id, type: "update" }];
+  });
+
+test("two devices each add a row to one table, and both rows stay", async ({
+  browser,
+  context,
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  const { defaultBrowserType: _, ...device } = info.project.use;
+  const otherContext = await browser.newContext(device);
+  try {
+    const other = await otherContext.newPage();
+    await signIn(page, origin);
+    await signIn(other, origin);
+    const { id, documentId } = await createPage(page, "Guest list");
+    await changeTable(page, documentId, [
+      ["Name", "City"],
+      ["Ann", "Rome"],
+    ]);
+    const cellsOf = (tab: Page) => pageText(tab).locator("td, th");
+    const tabs = [
+      { context, row: ["Bob", "Oslo"], tab: page },
+      { context: otherContext, row: ["Cas", "Lima"], tab: other },
+    ];
+    for (const { context, row, tab } of tabs) {
+      await tab.goto(`/pages/${id}`);
+      await expect(cellsOf(tab)).toHaveText(["Name", "City", "Ann", "Rome"]);
+      await expect(pageText(tab)).toBeEditable();
+      await context.setOffline(true);
+      await cellsOf(tab).nth(3).click();
+      for (const text of row) {
+        await tab.keyboard.press("Tab");
+        await tab.keyboard.type(text);
+      }
+      await expect(cellsOf(tab)).toHaveText([
+        "Name",
+        "City",
+        "Ann",
+        "Rome",
+        ...row,
+      ]);
+    }
+    for (const { context } of tabs) await context.setOffline(false);
+
+    // Either row can come first, and its text can arrive after it.
+    const addedRows = async () => {
+      const cells = await cellsOf(page).allTextContents();
+      return [cells.slice(4, 6), cells.slice(6)].sort();
+    };
+    await expect.poll(addedRows).toEqual(tabs.map(({ row }) => row));
+    const cells = await cellsOf(page).allTextContents();
+    await expect(cellsOf(other)).toHaveText(cells);
+    for (const { tab } of tabs) {
+      await expect(tab.getByRole("alertdialog")).toHaveCount(0);
+      await expectSaved(tab);
+    }
+    await page.reload();
+    await expect(cellsOf(page)).toHaveText(cells);
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("typing stays in its cell when somebody else adds a column meanwhile", async ({
+  context,
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  await signIn(page, origin);
+  const { id, documentId } = await createPage(page, "Guest list");
+  await changeTable(page, documentId, [
+    ["Name", "City"],
+    ["Ann", "Rome"],
+  ]);
+  await page.goto(`/pages/${id}`);
+  const body = pageText(page);
+  const cells = body.locator("td, th");
+  await expect(body).toHaveAttribute("contenteditable", "true");
+  await context.setOffline(true);
+  await cells.nth(3).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(", Italy");
+  await expect(cells.nth(3)).toHaveText("Rome, Italy");
+  await changeTable(page, documentId, [
+    ["Name", "Diet", "City"],
+    ["Ann", "Vegan", "Rome"],
+  ]);
+  await context.setOffline(false);
+
+  const merged = ["Name", "Diet", "City", "Ann", "Vegan", "Rome, Italy"];
+  await expect(cells).toHaveText(merged);
+  await page.keyboard.type(" (near the station)");
+  merged.splice(-1, 1, "Rome, Italy (near the station)");
+  await expect(cells).toHaveText(merged);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expectSaved(page);
+  await page.reload();
+  await expect(cells).toHaveText(merged);
+});
+
+test("typing in a row that somebody else removes pauses, and the text can be copied", async ({
+  context,
+  page,
+}, info) => {
+  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+    .origin;
+  await signIn(page, origin);
+  const { id, documentId } = await createPage(page, "Guest list");
+  await changeTable(page, documentId, [
+    ["Name", "City"],
+    ["Ann", "Rome"],
+    ["Bob", "Oslo"],
+  ]);
+  await page.goto(`/pages/${id}`);
+
+  // Not by role: the editor is only a textbox while it can be edited.
+  const body = pageText(page);
+  const cells = body.locator("td, th");
+  await expect(body).toHaveAttribute("contenteditable", "true");
+  await context.setOffline(true);
+  await cells.nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Lee from work");
+  await expect(cells.nth(2)).toHaveText("Ann Lee from work");
+  await changeTable(page, documentId, [
+    ["Name", "City"],
+    ["Bob", "Oslo"],
+  ]);
+  await context.setOffline(false);
+
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Editing paused");
+  await dialog.getByRole("button", { name: "Review my edits first" }).click();
+  await expect(body).toHaveAttribute("contenteditable", "false");
+  await expect(cells).toHaveText([
+    "Name",
+    "City",
+    "Ann Lee from work",
+    "Rome",
+    "Bob",
+    "Oslo",
+  ]);
+  // What the browser copies in a note that can't be edited.
+  await body.evaluate((element) => getSelection()?.selectAllChildren(element));
+  expect(await selectedText(page)).toContain("Ann Lee from work");
+
+  await page
+    .locator("header")
+    .getByRole("button", { exact: true, name: "Editing paused" })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Discard unsaved edits and reopen" })
+    .click();
+  await expect(cells).toHaveText(["Name", "City", "Bob", "Oslo"]);
+  await expect(body).toHaveAttribute("contenteditable", "true");
 });
 
 test("SSE applies committed updates and reconnect catches up without polling", async ({

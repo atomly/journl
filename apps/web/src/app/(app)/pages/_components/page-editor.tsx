@@ -6,7 +6,7 @@ import type { Page } from "@acme/db/schema";
 import type { KnownReferences } from "@acme/references";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
 import type { PageTitleWrite } from "~/components/editor/page-title-write";
 import { useDocument } from "~/components/editor/use-document";
 import { usePageTitle } from "~/components/editor/use-page-title";
@@ -53,7 +53,7 @@ export function PageEditor({
           focusEmptyEditor(event, editor.current, "[data-page-backlinks]")
         }
       >
-        <ConnectedDocumentEditor
+        <CollaborativeDocumentEditor
           agentEditorId={`page:${id}`}
           writer={writer}
           showToolbar
@@ -65,7 +65,7 @@ export function PageEditor({
           }}
         >
           {heading}
-        </ConnectedDocumentEditor>
+        </CollaborativeDocumentEditor>
         <div data-page-backlinks>
           <ReferenceBacklinks documentId={documentId} />
         </div>

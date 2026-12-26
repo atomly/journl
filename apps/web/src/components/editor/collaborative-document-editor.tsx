@@ -26,7 +26,7 @@ import {
 } from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
-export function ConnectedDocumentEditor({
+export function CollaborativeDocumentEditor({
   knownReferences,
   revealLinkedBlock = true,
   ...props

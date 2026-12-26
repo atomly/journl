@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
 import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
@@ -202,7 +202,7 @@ export function JournalEntryHeader({
 }
 
 type JournalEntryEditorProps = Pick<
-  ComponentProps<typeof ConnectedDocumentEditor>,
+  ComponentProps<typeof CollaborativeDocumentEditor>,
   "children" | "className"
 > & {
   /** The reader came for this day: `picked` starts typing on an empty one. */
@@ -295,7 +295,7 @@ function OpenJournalEntry({
           empty ? (date > today ? "upcoming" : "past") : undefined
         }
       >
-        <ConnectedDocumentEditor
+        <CollaborativeDocumentEditor
           className={className}
           onReady={(instance) => {
             entry.editor.current = instance;
@@ -312,7 +312,7 @@ function OpenJournalEntry({
           writer={writer}
         >
           {children}
-        </ConnectedDocumentEditor>
+        </CollaborativeDocumentEditor>
         {empty && !documentId && date !== today && (
           <p className="journal-day-hint">Nothing is saved until you write.</p>
         )}

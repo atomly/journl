@@ -144,7 +144,11 @@ test("signing out in another tab signs this one out", async ({
   const other = await context.newPage();
   await other.goto("/auth/sign-out");
   await expect(other).toHaveURL("/");
-  await focusTab(page);
+  // The tab can also leave by itself, just before or while it gets the focus.
+  // Then its page is gone. The address says if it really signed out.
+  await focusTab(page).catch((error: Error) => {
+    if (!error.message.includes("Execution context was destroyed")) throw error;
+  });
   await expect(page).toHaveURL(signInURL(path));
 });
 

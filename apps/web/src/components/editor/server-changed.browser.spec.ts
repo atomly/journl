@@ -161,7 +161,7 @@ async function forget(page: Page, api: string, requested: RegExp) {
   return () => asked;
 }
 
-test("a tab says that its note is gone when the server no longer knows how it saves, and a reload saves the edits", async ({
+test("a tab asks for a reload when the server no longer knows how it saves, and the reload saves the edits", async ({
   page,
 }) => {
   const { url } = await createNote(page, "Open during an update");
@@ -173,24 +173,25 @@ test("a tab says that its note is gone when the server no longer knows how it sa
 
   const asked = await forget(page, documentApi.save, requests.saves);
   await page.keyboard.insertText(" Typed after the update.");
-  const dialog = page.getByRole("alertdialog");
-  // The note is there. Only the way to save it is gone.
-  await expect(dialog).toContainText("This document is no longer available.");
-  await expect(
-    dialog.getByRole("button", { name: "Discard unsaved edits and reopen" }),
-  ).toBeVisible();
-  // It stops, and does not try again.
+  await expect(saveStatus(page)).toContainText("Reload to update the editor.");
+  // It stops, keeps the edits, and never offers to discard them.
   expect(asked()).toBe(1);
-
-  await dialog.getByRole("button", { name: "Review my edits first" }).click();
+  await expect(pageText(page)).toHaveAttribute("contenteditable", "false");
   await expect(pageText(page)).toHaveText(
     "Saved first. Typed after the update.",
   );
-  await expect(pageText(page)).toHaveAttribute("contenteditable", "false");
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: /discard/i })).toBeHidden();
   expect(await keptEdits(page)).toBe(1);
 
   await page.unroute(requests.saves);
-  await page.reload();
+  const reload = page.getByRole("button", { exact: true, name: "Reload" });
+  await reload.click();
+  await expect(
+    page.getByText("This tab is running an older version of Journl."),
+  ).toBeVisible();
+  await reload.last().click();
+  await expect(pageEditor(page)).toBeEditable();
   await expect(pageEditor(page)).toHaveText(
     "Saved first. Typed after the update.",
   );

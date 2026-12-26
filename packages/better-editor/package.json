@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./engine/actions": "./src/engine/actions.ts",
+    "./engine/block-entries": "./src/engine/block-entries.ts",
     "./engine/block-selection": "./src/engine/block-selection.ts",
     "./engine/changes": "./src/engine/changes.ts",
     "./engine/clipboard-paste": "./src/engine/clipboard-paste.ts",
@@ -33,6 +34,7 @@
     "./serialization/html-paste": "./src/serialization/html-paste.ts",
     "./serialization/markdown-paste": "./src/serialization/markdown-paste.ts",
     "./serialization/tiptap": "./src/serialization/tiptap.ts",
+    "./ui/block-icon": "./src/ui/block-icon.tsx",
     "./ui/block-marquee": "./src/ui/block-marquee.tsx",
     "./ui/block-handle": "./src/ui/block-handle.tsx",
     "./ui/code-block": "./src/ui/code-block.tsx",
@@ -114,6 +116,7 @@
     "@base-ui/react": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@floating-ui/react": "catalog:",
+    "@lucide/icons": "catalog:",
     "@standard-schema/spec": "1.1.0",
     "cn": "catalog:",
     "highlight.js": "^11.12.0",

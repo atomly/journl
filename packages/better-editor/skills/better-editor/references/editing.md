@@ -67,8 +67,10 @@ that each control needs.
 
 ## Add a slash command
 
-Import `SlashMenu` from `ui/slash-menu`. Render `<SlashMenu items={items} />`
-inside `EditorRoot`. Include only commands that the document supports.
+Import `SlashMenu` from `ui/slash-menu`. `<SlashMenu />` inside `EditorRoot`
+offers every block whose [definition](definitions.md#say-what-menus-and-hints-show)
+has a `menu`. Pass `items` to offer other commands. Include only commands that
+the document supports.
 
 ```ts
 import type { SlashMenuItem } from "@acme/better-editor/engine/slash-items";
@@ -88,9 +90,9 @@ to cancel. A separate transaction can leave the query in the document.
 
 Items next to each other with the same `group` share a heading. `shortcut`
 shows what a person can type instead. Set `onlyWhenTyped` on an item to leave
-it out until something follows the `/`. `renderItem` draws the name of a row,
-for example with an icon. `defaultSlashItems()` returns an item for each type
-of block.
+it out until something follows the `/`. `icon` shows before the title.
+`defaultSlashItems(definition)` returns the items of the blocks, to put your own
+commands between them.
 
 For remote results, supply a source function that accepts the query and
 `{ editor, signal }`. Use the signal to cancel obsolete requests.

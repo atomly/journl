@@ -6,7 +6,7 @@ import {
   Mark,
   Node,
 } from "@tiptap/core";
-import type { Schema } from "@tiptap/pm/model";
+import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { compose, defaultBlock } from "../spec/compose";
 import type {
   DocumentDefinition,
@@ -28,6 +28,11 @@ export function definitionOf(schema: Schema): DocumentDefinition {
   if (!schema.topNodeType.spec.betterEditorDefinition)
     throw new Error("Missing document definition");
   return schema.topNodeType.spec.betterEditorDefinition;
+}
+
+/** The definition of the block that has this body. Its type carries it. */
+export function blockDefinition(body: PMNode): NodeDefinition | undefined {
+  return body.type.spec.betterEditorNode;
 }
 
 function customNode(node: NodeDefinition) {
@@ -115,6 +120,7 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
   compose(...definition);
   defaultBlock(definition);
   const selected = new Map(definition.map((item) => [item.name, item]));
+  const nodes = new Map(selected);
   const extensions = documentExtensions().filter((item) => {
     if (
       ["doc", "text", "betterEditorBlock", "betterEditorChildren"].includes(
@@ -164,7 +170,7 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
       extendNodeSchema(extension) {
         return extension.name === "doc"
           ? { betterEditorDefinition: definition }
-          : {};
+          : { betterEditorNode: nodes.get(extension.name) };
       },
       name: "betterEditorDefinition",
     }),

@@ -8,6 +8,8 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { selectedBlocks } from "./commands";
+import { blockDefinition } from "./compile";
+import { outlineLevel } from "./headings";
 import { blockAt } from "./identity";
 
 /** The IDs of collapsed blocks. View state: never stored, shared or undone. */
@@ -17,10 +19,8 @@ const collapsedKey = new PluginKey<ReadonlySet<string>>(
 
 /** Whether a block body has an arrow that hides the blocks inside it. */
 export function isToggle(body: Node | null | undefined): boolean {
-  return (
-    body?.type.name === "toggleListItem" ||
-    Boolean(body?.type.name === "heading" && body.attrs.props?.isToggleable)
-  );
+  if (!body) return false;
+  return blockDefinition(body)?.collapsible?.(body.attrs.props ?? {}) ?? false;
 }
 
 export function isCollapsed(state: EditorState, id: string): boolean {
@@ -90,18 +90,14 @@ export function toggleCollapsed(
  */
 export function nestSection(transaction: Transaction, id: string): Transaction {
   const { node, pos } = blockAt(transaction.doc, id);
-  const level = node.firstChild?.attrs.props?.level ?? 1;
+  const level = (node.firstChild && outlineLevel(node.firstChild)) ?? 1;
   const $pos = transaction.doc.resolve(pos);
   const siblings = $pos.parent;
   const section: Node[] = [];
   for (let index = $pos.index() + 1; index < siblings.childCount; index++) {
     const sibling = siblings.child(index);
-    const body = sibling.firstChild;
-    if (
-      body?.type.name === "heading" &&
-      (body.attrs.props?.level ?? 1) <= level
-    )
-      break;
+    const next = sibling.firstChild && outlineLevel(sibling.firstChild);
+    if (next && next <= level) break;
     section.push(sibling);
   }
   if (!section.length) return transaction;

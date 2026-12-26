@@ -6,7 +6,7 @@ import { type DocumentBlock, testDocument } from "../testing/contract";
 import { blockPresentationExtensions } from "../ui/block-presentation";
 import { createEditor } from "./editor";
 import { blockAt } from "./identity";
-import { blockPlaceholder, placeholderExtension } from "./placeholder";
+import { placeholderExtension } from "./placeholder";
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -21,8 +21,6 @@ function setup(initialBlocks: DocumentBlock[], emptyDocument?: string) {
       ...blockPresentationExtensions(),
       placeholderExtension.configure({
         emptyDocument: () => emptyDocument,
-        text: (body) =>
-          body.type.name === "paragraph" ? "Write" : blockPlaceholder(body),
       }),
     ],
     initialBlocks,
@@ -64,22 +62,22 @@ test("an empty block shows its hint with the cursor in it or the mouse over it",
   f.enter("text");
   expect(f.shown()).toEqual([]);
   f.enter("empty");
-  expect(f.shown()).toEqual([["Write", "focus"]]);
+  expect(f.shown()).toEqual([["Type text", "focus"]]);
   f.hover("toggle");
   expect(f.shown()).toEqual([
-    ["Write", "focus"],
+    ["Type text", "focus"],
     ["Toggle heading 2", "always"],
   ]);
   f.hover("text");
-  expect(f.shown()).toEqual([["Write", "focus"]]);
+  expect(f.shown()).toEqual([["Type text", "focus"]]);
   f.editor.commands.insertContent("a");
   expect(f.shown()).toEqual([]);
 });
 
 test("a note with one empty paragraph always shows the hint", () => {
   const f = setup([{ content: "", id: "only", type: "paragraph" }]);
-  expect(f.shown()).toEqual([["Write", "always"]]);
-  expect(f.editor.view.dom.getAttribute("aria-placeholder")).toBe("Write");
+  expect(f.shown()).toEqual([["Type text", "always"]]);
+  expect(f.editor.view.dom.getAttribute("aria-placeholder")).toBe("Type text");
   f.editor.setEditable(false);
   expect(f.shown()).toEqual([]);
 });
@@ -92,5 +90,5 @@ test("an empty document can have a hint of its own", () => {
   expect(empty.shown()).toEqual([["Start writing", "always"]]);
   const written = setup(blocks, "Start writing");
   written.enter("empty");
-  expect(written.shown()).toEqual([["Write", "focus"]]);
+  expect(written.shown()).toEqual([["Type text", "focus"]]);
 });

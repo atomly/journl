@@ -8,33 +8,11 @@ import {
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { selectedBlock } from "./commands";
+import { blockDefinition } from "./compile";
 
-/** What to write in an empty block. Return nothing to leave it blank. */
-export type PlaceholderText = (body: Node) => string | undefined;
-
-/** The default hint, which names the type of the block. */
-export function blockPlaceholder(body: Node): string | undefined {
-  switch (body.type.name) {
-    case "paragraph":
-      return "Type text";
-    case "heading": {
-      const { isToggleable, level = 1 } = body.attrs.props ?? {};
-      return `${isToggleable ? "Toggle heading" : "Heading"} ${level}`;
-    }
-    case "bulletListItem":
-    case "numberedListItem":
-    case "checkListItem":
-    case "toggleListItem":
-      return "List item";
-    case "quote":
-      return "Quote";
-    case "callout":
-      return "Callout";
-    case "codeBlock":
-      return "Code";
-    default:
-      return undefined;
-  }
+/** The hint that the definition of a block has for an empty one. */
+function hintOf(body: Node): string | undefined {
+  return blockDefinition(body)?.placeholder?.(body.attrs.props ?? {});
 }
 
 /** The position of the block under the mouse, or null. */
@@ -58,14 +36,16 @@ function onlyParagraph(doc: Node): Node | undefined {
 }
 
 type PlaceholderOptions = {
-  text: PlaceholderText;
-  /** The hint of a document with nothing in it. Without one, it is `text`. */
+  /**
+   * The hint of a document with nothing in it. Without one, it is the hint of
+   * its first block.
+   */
   emptyDocument?: () => string | undefined;
 };
 
 function placeholders(
   state: EditorState,
-  { emptyDocument, text }: PlaceholderOptions,
+  { emptyDocument }: PlaceholderOptions,
 ) {
   const { doc, selection } = state;
   const shown = new Map<number, "always" | "focus">();
@@ -82,7 +62,7 @@ function placeholders(
   for (const [pos, when] of shown) {
     const body = emptyBody(doc, pos);
     const placeholder =
-      (body === only && emptyDocument?.()) || (body && text(body));
+      (body === only && emptyDocument?.()) || (body && hintOf(body));
     if (body && placeholder)
       decorations.push(
         Decoration.node(pos + 1, pos + 1 + body.nodeSize, {
@@ -114,18 +94,15 @@ function hover(view: EditorView, target: EventTarget | null) {
  *
  * The hint is not part of the document. It is left out of read-only documents.
  *
+ * What a block says is in its definition. An app passes only the words for an
+ * empty document.
+ *
  * @example
  * ```ts
- * placeholderExtension.configure({
- *   text: (body) =>
- *     body.type.name === "paragraph"
- *       ? "Type text or / for commands"
- *       : blockPlaceholder(body),
- * });
+ * placeholderExtension.configure({ emptyDocument: () => "Start writing" });
  * ```
  */
 export const placeholderExtension = Extension.create<PlaceholderOptions>({
-  addOptions: () => ({ text: blockPlaceholder }),
   addProseMirrorPlugins() {
     const { editor, options } = this;
     return [
@@ -134,8 +111,7 @@ export const placeholderExtension = Extension.create<PlaceholderOptions>({
         props: {
           attributes(state): Record<string, string> {
             const body = editor.isEditable && onlyParagraph(state.doc);
-            const text =
-              body && (options.emptyDocument?.() || options.text(body));
+            const text = body && (options.emptyDocument?.() || hintOf(body));
             return text ? { "aria-placeholder": text } : {};
           },
           decorations: (state) =>

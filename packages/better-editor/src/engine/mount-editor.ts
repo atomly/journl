@@ -17,6 +17,7 @@ import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
 import { nativeBlockDragExtension } from "./native-block-drag";
+import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
 import { suggestionExtension } from "./suggestions";
@@ -176,8 +177,12 @@ export function mountEditor({
           openLink(href);
           return true;
         },
-        keydown: (view, event) =>
-          view.composing || event.isComposing || event.keyCode === 229,
+        keydown: (view, event) => {
+          if (view.composing || event.isComposing || event.keyCode === 229)
+            return true;
+          readCursor(view);
+          return false;
+        },
       },
       handleDrop: (_view, event) => {
         // A stale table-axis gesture must not become a clipboard copy.

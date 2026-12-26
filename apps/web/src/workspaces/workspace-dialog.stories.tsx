@@ -23,6 +23,11 @@ function Example(props: ComponentProps<typeof WorkspaceForm>) {
   );
 }
 
+const pickerIsClosed = () =>
+  waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Choose an icon" })).toBeNull(),
+  );
+
 const meta = preview.meta({
   args: {
     defaultValue: { icon: "BriefcaseBusiness", name: "Work" },
@@ -51,11 +56,11 @@ export const Create = meta.story({
       screen.getByRole("textbox", { name: "Name" }),
       "Travel",
     );
-    const mountain = screen.getByRole("button", { name: "Mountain" });
-    await userEvent.click(mountain);
-    // Pressing it again keeps it: a workspace always has an icon.
-    await userEvent.click(mountain);
-    await expect(mountain).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Change icon" }));
+    await userEvent.click(
+      await screen.findByRole("gridcell", { name: "Mountain" }),
+    );
+    await pickerIsClosed();
     await userEvent.click(create);
     await expect(args.onSubmit).toHaveBeenCalledWith({
       icon: "Mountain",
@@ -75,20 +80,77 @@ export const Edit = meta.story({
   },
 });
 
-/** A mistake in the emoji field can't block saving from the other tab. */
-export const InvalidEmoji = meta.story({
-  play: async ({ userEvent }) => {
+/** Every emoji, found by its name or by a related word. */
+export const ChooseEmoji = meta.story({
+  play: async ({ userEvent, args }) => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change icon" }),
+    );
     await userEvent.click(await screen.findByRole("tab", { name: "Emoji" }));
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Another emoji" }),
-      "abc",
+    const search = await screen.findByRole("combobox", {
+      name: "Search emoji",
+    });
+    await userEvent.type(search, "no such thing");
+    await expect(screen.queryAllByRole("gridcell")).toHaveLength(0);
+    await expect(
+      screen.getByText("Nothing for “no such thing”."),
+    ).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, "travel");
+    await userEvent.click(
+      await screen.findByRole("gridcell", { name: "luggage" }),
     );
-    await expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter one emoji.",
+    await pickerIsClosed();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await expect(args.onSubmit).toHaveBeenCalledWith({
+      icon: "🧳",
+      name: "Work",
+    });
+  },
+});
+
+/** The keyboard alone can search, move in both directions and choose. */
+export const ChooseIconByKeyboard = meta.story({
+  play: async ({ userEvent, args }) => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change icon" }),
     );
-    await expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("tab", { name: "Icons" }));
-    await expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    const search = await screen.findByRole("combobox", {
+      name: "Search icons",
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await expect(
+      screen.getByRole("gridcell", { name: "Briefcase business" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await userEvent.type(search, "travel");
+    const found = screen.getAllByRole("gridcell");
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}");
+    await expect(search).toHaveAttribute("aria-activedescendant", found[8]?.id);
+    await userEvent.keyboard("{Enter}");
+    await pickerIsClosed();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await expect(args.onSubmit).toHaveBeenCalledWith({
+      icon: expect.not.stringMatching("BriefcaseBusiness"),
+      name: "Work",
+    });
+  },
+});
+
+/** A workspace always has an icon, so removing it brings back the house. */
+export const RemoveIcon = meta.story({
+  play: async ({ userEvent, args }) => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change icon" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove icon" }),
+    );
+    await pickerIsClosed();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await expect(args.onSubmit).toHaveBeenCalledWith({
+      icon: "House",
+      name: "Work",
+    });
   },
 });
 

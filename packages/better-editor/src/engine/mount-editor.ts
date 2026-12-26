@@ -5,7 +5,6 @@ import {
   getSchema,
 } from "@tiptap/core";
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
-import { Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import { encodeBlocks } from "../serialization/tiptap";
@@ -23,7 +22,7 @@ import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
 import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
-import { gapCursorAtEnd } from "./selection";
+import { firstCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
 import { writingExtension } from "./writing-extension";
@@ -230,13 +229,10 @@ export function mountEditor({
     },
     ...(content.onUpdate && { onUpdate: content.onUpdate }),
   });
-  // The first block can be one without text, such as a divider. Start in the
-  // first text, or below everything, so that the first letter has a place.
-  const { doc, selection } = editor.state;
+  const { doc, selection, tr } = editor.state;
   if (!selection.$from.parent.isTextblock) {
-    const start =
-      Selection.findFrom(doc.resolve(0), 1, true) ?? gapCursorAtEnd(doc);
-    if (start) editor.view.dispatch(editor.state.tr.setSelection(start));
+    const start = firstCursor(doc);
+    if (start) editor.view.dispatch(tr.setSelection(start));
   }
   return editor;
 }

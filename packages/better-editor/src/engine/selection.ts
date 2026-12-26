@@ -134,6 +134,11 @@ export function gapCursorAtEnd(doc: Node): GapCursor | undefined {
   return selection instanceof GapCursor ? selection : undefined;
 }
 
+/** Where writing starts: in the first text, or below everything without one. */
+export function firstCursor(doc: Node): Selection | undefined {
+  return Selection.findFrom(doc.resolve(0), 1, true) ?? gapCursorAtEnd(doc);
+}
+
 /** Replacing a body or the document cannot map text offsets through deleted
  * positions. Anchor each endpoint to the stable block that owns its text. */
 export function restoreBlockSelection(before: EditorState, tr: Transaction) {

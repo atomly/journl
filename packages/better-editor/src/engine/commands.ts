@@ -19,6 +19,7 @@ import { blockAt, type IdFactory } from "./identity";
 import { closeEditorHistory } from "./metadata";
 import {
   BlockRangeSelection,
+  firstCursor,
   gapCursorAtEnd,
   restoreBlockSelection,
 } from "./selection";
@@ -393,13 +394,24 @@ export function toggleTextMark(
   return setTextMark(state, name, textMarkActive(state, name) ? null : {});
 }
 
-/**
- * A click beside a block without text, where the cursor already is. Nothing
- * changes, so ProseMirror would leave the browser's own selection, which is in
- * that block. The next letter would then be for the block.
- */
-const keepGapCursor = new Plugin({
+/** Keeps the cursor where a letter can go, also beside blocks without text. */
+const cursorPlugin = new Plugin({
+  // Yjs draws the document again whenever a plugin is added. It then puts a
+  // text cursor where the selection was, even if there is no text.
+  appendTransaction(_transactions, before, { doc, selection, tr }) {
+    if (!(selection instanceof TextSelection)) return null;
+    if (selection.$from.parent.isTextblock) return null;
+    const old = before.selection;
+    const cursor =
+      !(old instanceof TextSelection) && before.doc.eq(doc)
+        ? old.getBookmark().resolve(doc)
+        : firstCursor(doc);
+    return cursor ? tr.setSelection(cursor) : null;
+  },
   props: {
+    // A click on the place where the cursor already is changes nothing, so
+    // ProseMirror would leave the browser's own selection. That one is in the
+    // block next to it, and the next letter would be for that block.
     handleClick(view, pos, { clientX: left, clientY: top }) {
       const { selection } = view.state;
       const onBlock = (view.posAtCoords({ left, top })?.inside ?? -1) >= 0;
@@ -442,8 +454,8 @@ export function editingExtension(
     },
     addProseMirrorPlugins: () =>
       options.history
-        ? [history(), keepGapCursor, gapCursor()]
-        : [keepGapCursor, gapCursor()],
+        ? [history(), cursorPlugin, gapCursor()]
+        : [cursorPlugin, gapCursor()],
     extendNodeSchema: (extension) =>
       ["doc", "betterEditorChildren"].includes(extension.name)
         ? { allowGapCursor: true }

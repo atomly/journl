@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   block,
+  createNote,
   mention,
   openNote,
   pointsTo,
@@ -170,8 +171,7 @@ test("code that becomes text keeps its lines, and undo brings back its language"
 }) => {
   const editor = await openNote(page, [text("Above"), code()]);
   const language = editor.getByRole("combobox", { name: "Code language" });
-  const name = await language.innerText();
-  expect(name).toMatch(/typescript/i);
+  await expect(language).toContainText("typescript");
   await placeCaret(editor.locator("pre code"), 0);
   await press(page, "Backspace");
   await expect(editor.locator("pre")).toHaveCount(0);
@@ -180,7 +180,7 @@ test("code that becomes text keeps its lines, and undo brings back its language"
     .toBe("let a\nlet b");
   await undoTo(page, () => editor.locator("pre").count(), 1);
   await expect(editor.locator("pre")).toContainText("let a\nlet b");
-  await expect(language).toHaveText(name);
+  await expect(language).toContainText("typescript");
 });
 
 test.describe("a selected block", () => {
@@ -224,7 +224,10 @@ test.describe("a selected block", () => {
         name === "divider" ? "separator" : "article",
       );
       await expect(target).toBeVisible();
-      await target.click({ position: { x: 12, y: name === "card" ? 12 : 0 } });
+      // A divider is one pixel tall, and its block takes the click.
+      const box = await target.boundingBox();
+      if (!box) throw new Error("The block is not on screen");
+      await page.mouse.click(box.x + 12, box.y + Math.min(12, box.height / 2));
       await settle(page);
       await page.keyboard.press("a");
       await settle(page);
@@ -239,15 +242,16 @@ test.describe("a selected block", () => {
   test("is not the same as a selected mention, which a letter replaces", async ({
     page,
   }) => {
+    const { documentId } = await createNote(page, "Balcony");
     const editor = await openNote(page, [
       block("paragraph", [
         words("See "),
-        mention({ url: "https://example.com/" }),
+        mention({ documentId }),
         words(" first"),
       ]),
     ]);
     const only = lines(editor);
-    await expect(only).toContainText("example");
+    await expect(only).toContainText("Balcony");
     await placeCaret(only, 4);
     await press(page, "Shift+ArrowRight");
     await page.keyboard.type("it");

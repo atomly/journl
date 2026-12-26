@@ -142,6 +142,15 @@ function bindings(
   const undo = () => editor.commands.undo();
   const redo = () => editor.commands.redo();
   return {
+    // First, because a shortcut below can use the same keys, such as Ctrl+D.
+    ...((isMacOS() || isiOS()) && {
+      "Alt-Backspace": erase,
+      "Alt-Delete": eraseForward,
+      "Alt-d": eraseForward,
+      "Ctrl-Alt-Backspace": eraseForward,
+      "Ctrl-d": eraseForward,
+      "Ctrl-h": erase,
+    }),
     ArrowDown: leave("end"),
     ArrowLeft: leave("start"),
     ArrowRight: leave("end"),
@@ -193,13 +202,5 @@ function bindings(
     Tab: say((state) => indent(state, false)),
     // Without local history, the shared document supplies undo and redo.
     ...(history && { "Mod-Shift-z": redo, "Mod-y": redo, "Mod-z": undo }),
-    ...((isMacOS() || isiOS()) && {
-      "Alt-Backspace": erase,
-      "Alt-Delete": eraseForward,
-      "Alt-d": eraseForward,
-      "Ctrl-Alt-Backspace": eraseForward,
-      "Ctrl-d": eraseForward,
-      "Ctrl-h": erase,
-    }),
   };
 }

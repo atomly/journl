@@ -16,7 +16,9 @@ const REFRESH_MS = 1000;
  * rest of the app shows in step with saved documents. Render it once.
  */
 export function DocumentSaves() {
-  const documents = useEditorWrites()?.documents;
+  const writes = useEditorWrites();
+  const documents = writes?.documents;
+  const titles = writes?.titles;
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
@@ -47,6 +49,18 @@ export function DocumentSaves() {
       refresh();
     };
   }, [documents, queryClient, trpc]);
+
+  useEffect(
+    () =>
+      titles?.onSaved(() => {
+        invalidateDocumentReferences(queryClient, trpc);
+        // It is searched by name, and the last changed page comes first.
+        void queryClient.invalidateQueries({
+          queryKey: trpc.pages.getAll.pathKey(),
+        });
+      }),
+    [queryClient, titles, trpc],
+  );
 
   return null;
 }

@@ -17,7 +17,7 @@ import {
 } from "react";
 import { useOnline } from "~/hooks/use-online";
 import { type DocumentSync, documentSync } from "./document-sync";
-import type { PageTitleWrite, Title } from "./page-title-write";
+import { type PageTitle, type PageTitles, pageTitles } from "./page-titles";
 import { SignOutNotice } from "./sign-out-notice";
 
 /** Status of one title, open document or mounted editor. */
@@ -125,34 +125,28 @@ export class EditorWrites {
   constructor(
     owner: string,
     readonly documents: DocumentSync = documentSync(owner),
+    readonly titles: PageTitles = pageTitles(owner),
   ) {}
-  /** Unsaved titles by workspace and page URL. A move changes the destination. */
-  readonly titles = new Map<string, PageTitleWrite>();
-  private acknowledged = new Map<string, Title>();
-  /** Pick the newer of a loaded title and one this tab saved. */
-  titleFor(id: string, loaded: Title) {
-    // Browser Back can reuse route data from before the last rename.
-    const latest = this.acknowledged.get(id);
-    return latest && latest.updated_at > loaded.updated_at ? latest : loaded;
-  }
   /** Where this tab showed each document, also after it closed. */
   private hrefs = new Map<string, string>();
   private entries = new Map<string, WriteStatus>();
   private listeners = new Set<() => void>();
   private snapshot: WriteStatus[] = [];
-  /** The save state that `snapshot` includes. Undefined if it is out of date. */
-  private included?: SaveState;
+  /** What `snapshot` includes. Undefined if it is out of date. */
+  private included?: { state: SaveState; titles: readonly PageTitle[] };
   /** The problem whose dialog the user closed without resolving it. */
   private minimized?: string;
   getSnapshot = () => {
     const state = saveStateOf(this.documents.storage);
-    if (state !== this.included) {
+    const titles = this.titles.getUnsaved();
+    if (state !== this.included?.state || titles !== this.included.titles) {
       const documents = documentStatus(state, this.hrefs);
       this.snapshot = [
         ...(documents ? [documents] : []),
+        ...titles.map(titleStatus),
         ...this.entries.values(),
       ];
-      this.included = state;
+      this.included = { state, titles };
       if (!this.snapshot.some((write) => this.isMinimized(write)))
         this.minimized = undefined;
     }
@@ -166,8 +160,10 @@ export class EditorWrites {
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     const stop = onSaveState(this.documents.storage, listener);
+    const stopTitles = this.titles.subscribe(listener);
     return () => {
       stop();
+      stopTitles();
       this.listeners.delete(listener);
     };
   };
@@ -211,25 +207,23 @@ export class EditorWrites {
     this.track({ busy: false, href, id, status: "ready" });
     return () => this.release(id);
   }
-  /** Follow a title until it is saved. */
-  trackTitle(href: string, write: PageTitleWrite) {
-    const id = `title:${href}`;
-    const { state } = write.getSnapshot();
-    if (state === "saved") {
-      this.acknowledged.set(href, write.acknowledged);
-      this.titles.delete(href);
-      if (this.entries.delete(id)) this.publish();
-      return;
-    }
-    this.titles.set(href, write);
-    this.track({
-      busy: true,
-      href,
-      id,
-      retry: () => void write.retry(),
-      status: state === "saving" ? "ready" : "failed",
-    });
-  }
+}
+
+const TITLE_STATUS = {
+  failed: "failed",
+  outdated: "reload",
+  saved: "ready",
+  saving: "ready",
+} as const;
+
+function titleStatus(title: PageTitle): WriteStatus {
+  return {
+    busy: true,
+    href: title.address,
+    id: `title:${title.documentId}`,
+    retry: () => void title.retry(),
+    status: TITLE_STATUS[title.getSnapshot().state],
+  };
 }
 
 const problemKey = ({ id, issue }: WriteStatus) => `${id} ${issue}`;
@@ -252,20 +246,13 @@ export function EditorWritesProvider({
   useEffect(() => {
     // Documents ask for themselves, only while an edit is not on the device.
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedTitle(owners)) return;
+      if (![...owners.values()].some(({ titles }) => titles.hasOnlyHere()))
+        return;
       event.preventDefault();
       event.returnValue = "";
     };
-    const online = () => {
-      for (const writes of owners.values())
-        for (const title of writes.titles.values()) void title.retry();
-    };
     window.addEventListener("beforeunload", beforeUnload);
-    window.addEventListener("online", online);
-    return () => {
-      window.removeEventListener("beforeunload", beforeUnload);
-      window.removeEventListener("online", online);
-    };
+    return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [owners]);
   return (
     <Root.Provider value={owners}>
@@ -278,8 +265,10 @@ export function EditorWritesProvider({
         onSignOut={() => {
           // The user gave these up, so the browser must not ask again. The
           // sign-out page deletes what is on the device.
-          for (const { documents } of owners.values())
+          for (const { documents, titles } of owners.values()) {
             void documents.storage.clear().catch(() => {});
+            titles.storage.clear();
+          }
           owners.clear();
           // A full load, so that no open document keeps sending its edits.
           if (leavingFor) window.location.assign(leavingFor);
@@ -287,10 +276,6 @@ export function EditorWritesProvider({
       />
     </Root.Provider>
   );
-}
-
-function hasUnsavedTitle(owners: Map<string, EditorWrites>) {
-  return [...owners.values()].some((writes) => writes.titles.size > 0);
 }
 
 /** Selects the writes of the signed-in user and drops those of anyone before. */
@@ -310,6 +295,7 @@ export function EditorOwnerProvider({
     owners?.clear();
     owners?.set(owner, writes);
   }, [owner, owners, writes]);
+  useEffect(() => writes.titles.start(), [writes]);
   return <Owner.Provider value={writes}>{children}</Owner.Provider>;
 }
 
@@ -335,8 +321,8 @@ export function useSignOut() {
 }
 
 async function hasUnsavedWrites(owners: Map<string, EditorWrites>) {
-  if (hasUnsavedTitle(owners)) return true;
-  for (const { documents } of owners.values()) {
+  for (const { documents, titles } of owners.values()) {
+    if (titles.getUnsaved().length || titles.storage.count()) return true;
     if (saveStateOf(documents.storage).unsaved) return true;
     const kept = await Promise.race([
       documents.storage.count().catch(() => 0),
@@ -397,12 +383,12 @@ export function useHasSaveProblem() {
   return blocked || !online;
 }
 
-/** Whether a title is waiting to be saved. It is only kept in this tab. */
+/** Whether a title waits that only this tab has. */
 export function useHasUnsavedTitle() {
   const writes = useEditorWrites();
   return useSyncExternalStore(
     writes?.subscribe ?? subscribeEmpty,
-    () => (writes?.titles.size ?? 0) > 0,
+    writes?.titles.hasOnlyHere ?? noProblem,
     noProblem,
   );
 }

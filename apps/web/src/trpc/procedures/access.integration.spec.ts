@@ -218,11 +218,6 @@ async function seed() {
   const [state] = await db
     .select({ snapshot: schema.ExploreState.active_snapshot_id })
     .from(schema.ExploreState);
-  const { updated_at } = page.page;
-  const [saved] = await db
-    .select({ updated_at: schema.Page.updated_at })
-    .from(schema.Page)
-    .where(eq(schema.Page.id, page.page.id));
   const opened = await documentServer({
     db,
     session: { user: { id: "sam" } },
@@ -255,7 +250,7 @@ async function seed() {
     node: page.node_id,
     page: page.page.id,
     snapshot: state.snapshot,
-    updatedAt: saved?.updated_at ?? updated_at,
+    title: page.page.title,
     write: {
       base: opened.revision,
       id: randomUUID(),
@@ -334,10 +329,12 @@ const calls: Record<string, (s: Seed, account: string) => unknown> = {
     readFrom: readFrom(),
     threshold: 0,
   }),
-  "pages.getTitle": (s) => ({ id: s.page }),
-  "pages.updateTitle": (s) => ({
-    expected_updated_at: s.updatedAt,
-    id: s.page,
+  "pages.updateTitle": (s, account) => ({
+    account,
+    documentId: s.documentId,
+    id: randomUUID(),
+    protocol: documentProtocol,
+    replaces: s.title,
     title: "Taken",
   }),
   "references.getEmbedContent": (s) => ({

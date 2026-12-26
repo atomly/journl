@@ -3,12 +3,16 @@ import type { DbTransaction } from "@acme/db/client";
 import {
   BlockEdge,
   BlockNode,
+  Document,
+  DocumentCollaboration,
+  DocumentCommit,
   Folder,
   Page,
   TreeEdge,
   TreeNode,
 } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
+import { canEditDocument } from "~/documents/access";
 import { publishNewName } from "~/documents/mentions";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -130,46 +134,95 @@ export async function duplicatePage(
   };
 }
 
+/** A new title for a page, and the title that the person saw and replaced. */
+export type Rename = {
+  /** The document of the page, as for edits. */
+  documentId: string;
+  /** Made by the browser. It sends the same one again after a lost answer. */
+  id: string;
+  replaces: string;
+  title: string;
+};
+
 /**
- * Change a page's title.
+ * Change a page's title, if it is still the one that the person replaced.
  *
- * @param expectedUpdatedAt - The version that the person renamed. A page that
- * has changed since keeps its title, so two renames can't overwrite each other.
+ * A rename is saved once, however often it arrives. Its ID is kept with the
+ * IDs of edits, which only a page has that was opened before.
+ *
+ * It asks for the account, not the workspace. The page can move while a rename
+ * waits on a device.
+ *
+ * @returns The title that the page has now. If `saved` is false, somebody else
+ *   renamed the page, and nothing changed.
  */
 export async function renamePage(
   tx: DbTransaction,
-  { userId, workspaceId }: Author,
-  {
-    expectedUpdatedAt,
-    id,
-    title,
-  }: { expectedUpdatedAt: string; id: string; title: string },
+  userId: string,
+  { documentId, id, replaces, title }: Rename,
 ) {
-  const target = and(eq(Page.id, id), eq(Page.workspace_id, workspaceId));
-  await lockExploreOwner(tx, workspaceId);
-  const [current] = await tx.select().from(Page).where(target).for("update");
+  const target = and(eq(Page.document_id, documentId), canEditDocument(userId));
+  const [found] = await tx
+    .select({ home: Page.workspace_id })
+    .from(Page)
+    .innerJoin(Document, eq(Document.id, Page.document_id))
+    .where(target);
+  if (!found) throw notFound();
+  await lockExploreOwner(tx, found.home);
+  const [current] = await tx
+    .select({ opened: DocumentCollaboration.document_id, page: Page })
+    .from(Page)
+    .innerJoin(Document, eq(Document.id, Page.document_id))
+    .leftJoin(
+      DocumentCollaboration,
+      eq(DocumentCollaboration.document_id, Page.document_id),
+    )
+    .where(target)
+    .for("update", { of: Page });
   if (!current) throw notFound();
-  if (current.updated_at !== expectedUpdatedAt)
+  if (current.page.workspace_id !== found.home)
     throw new TRPCError({
-      code: "CONFLICT",
-      message: "This page changed elsewhere. Your title has been kept.",
+      code: "TIMEOUT",
+      message: "The page moved to another workspace. Try again.",
     });
+  const keepsIds = current.opened !== null;
+  const answer = (page: typeof Page.$inferSelect, saved: boolean) => ({
+    keepsIds,
+    saved,
+    title: page.title,
+    updated_at: page.updated_at,
+    workspace_id: page.workspace_id,
+  });
+  const isRepeated =
+    keepsIds &&
+    (await tx.$count(
+      DocumentCommit,
+      and(
+        eq(DocumentCommit.document_id, documentId),
+        eq(DocumentCommit.id, id),
+      ),
+    )) > 0;
+  if (isRepeated) return answer(current.page, true);
+  const isNamed = current.page.title === title;
+  if (!isNamed && current.page.title !== replaces)
+    return answer(current.page, false);
+  if (keepsIds)
+    await tx.insert(DocumentCommit).values({ document_id: documentId, id });
+  if (isNamed) return answer(current.page, true);
   const [page] = await tx
     .update(Page)
     .set({
       title,
+      // Always later than before, so that a tab never shows an older name.
       updated_at: sql`greatest(clock_timestamp(), ${Page.updated_at} + interval '1 microsecond')`,
     })
-    .where(target)
+    .where(eq(Page.id, current.page.id))
     .returning();
   if (!page) throw notFound();
-  await markExploreDirty(tx, workspaceId);
-  await publishDocumentEvent(tx, {
-    documentId: page.document_id,
-    type: "title",
-  });
-  await publishNewName(tx, { documentId: page.document_id, userId });
-  return page;
+  await markExploreDirty(tx, page.workspace_id);
+  await publishDocumentEvent(tx, { documentId, type: "title" });
+  await publishNewName(tx, { documentId, userId });
+  return answer(page, true);
 }
 
 /** Copy the blocks of one document to another. The copies get their own IDs. */

@@ -33,9 +33,7 @@ test.describe("document editor", () => {
     const path = `${home}/pages/${fixtureId(25)}`;
     await page.goto(path);
     await page.route(requests.saves, (route) => route.abort());
-    await page.route("**/api/trpc/*pages.updateTitle**", (route) =>
-      route.abort(),
-    );
+    await page.route(requests.renames, (route) => route.abort());
     const editor = pageText(page);
     await editor.fill(
       `Page edit kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`,
@@ -77,7 +75,7 @@ test.describe("document editor", () => {
     const retry = page.getByRole("button", { exact: true, name: "Try again" });
     await expect(retry).toBeVisible();
     await page.unroute(requests.saves);
-    await page.unroute("**/api/trpc/*pages.updateTitle**");
+    await page.unroute(requests.renames);
     await retry.click();
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(saveStatus(page)).toContainText("Saved");

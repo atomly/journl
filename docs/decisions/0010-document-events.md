@@ -26,7 +26,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     Tab->>Web: Subscribe to visible document IDs
     Web->>DB: Listen and read authorized current revisions
-    Web-->>Tab: Current revisions and titles
+    Web-->>Tab: Current revisions, titles and mentioned notes
     DB-->>Web: Committed document ID, event kind and small edits
     Web->>DB: Recheck access
     alt Every edit since the last revision sent
@@ -49,7 +49,8 @@ states of the document for each edit and each open tab, which meant keeping the
 earlier one. Two quick edits also counted as a gap, so the tab had to sync. A
 tab can follow several journal dates in one stream. The process
 shares a database listener across those streams. Renames and moves use the
-same channel with different event kinds.
+same channel with different event kinds. A rename also signals the notes that
+show the name, see [0004](0004-reference-projections.md#names-come-with-the-note).
 
 ### Two independent connections can fail
 

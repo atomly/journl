@@ -268,8 +268,9 @@ function OpenJournalEntry({
     onEvent(event) {
       // Only pages have titles. The entry became one, so the day has another
       // document now. What was typed here stays with the page.
-      if (event.type !== "revision") lookUp();
-      else if (event.revision > 0 && !documentId) markWritten();
+      if (event.type === "title" || event.type === "moved") lookUp();
+      else if (event.type === "revision" && event.revision > 0 && !documentId)
+        markWritten();
     },
   });
 

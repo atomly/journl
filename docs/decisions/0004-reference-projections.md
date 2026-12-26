@@ -67,13 +67,24 @@ the names for a page, a set of journal days or an embedded note in one query.
 | --- | --- |
 | A saved reference | Its name, icon and kind, from the first frame. No request. |
 | The excerpt | It loads when a card shows or a chip is opened. A card keeps room for two lines. |
-| A title that changes later | The preview is asked for again after the same events as before |
+| A title that changes later | The open notes that show it ask for the new name, see below |
 | A note that the reader cannot open | The query does not read its name. The chip says "Referenced note". |
 | A link that was just pasted, or a website | The name is not known yet. The chip keeps one width before and after it arrives. |
 
 The browser keeps names in the same cache as previews. A cached name can be newer
 than the note around it, for example after going back. The one whose title
 changed last wins.
+
+A rename signals every note that shows the name, in one statement in its own
+transaction. Each stream then says which notes an open note mentions and when
+each changed last, without their titles. The browser asks for a name again only
+if its copy is older, through the query that checks access. That is one request,
+however many chips and cards show the name. A new stream starts with the same
+event, so a tab that was offline or hidden catches up. See
+[`mentions.ts`](../../apps/web/src/documents/mentions.ts).
+
+A note that is shown inside another one is not followed by the stream. The names
+in it are up to date when it loads, and change later only when it loads again.
 
 We considered saving the title inside the reference. It would need no query, but
 every rename would then have to rewrite the notes that mention the page.

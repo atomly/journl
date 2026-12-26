@@ -15,6 +15,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
 import { loadReadableDocument } from "~/documents/document-adapter";
+import { publishNewName } from "~/documents/mentions";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
@@ -542,6 +543,10 @@ export const pagesRouter = {
         await publishDocumentEvent(tx, {
           documentId: page.document_id,
           type: "title",
+        });
+        await publishNewName(tx, {
+          documentId: page.document_id,
+          userId: ctx.session.user.id,
         });
         return page;
       });

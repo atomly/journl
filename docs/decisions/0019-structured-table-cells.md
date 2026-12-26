@@ -44,7 +44,7 @@ This requires a write pause. An older server could otherwise restore the
 retired encoding after a document was converted. Back up the database first. Verify
 that a second pass finds no rows, references or snapshots to change before
 the new release accepts writes. Keep the conversion tool out of the release.
-The [editing protocol](../../apps/web/src/documents/protocol.ts) requires
+The [document version](../../packages/better-editor/src/collaboration/wire.ts) requires
 older tabs to reload before writing.
 
 If a snapshot cannot be decoded, roll back that document. Earlier documents

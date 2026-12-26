@@ -23,9 +23,9 @@ sources:
   - 'atomly/journl:packages/better-editor/src/ui/slash-menu.tsx'
   - 'atomly/journl:packages/better-editor/src/serialization/*.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-editor.ts'
-  - 'atomly/journl:packages/better-editor/src/ui/use-collaborative-document.ts'
+  - 'atomly/journl:packages/better-editor/src/ui/document-hooks.tsx'
   - 'atomly/journl:packages/better-editor/src/ui/use-collaborative-editor.ts'
-  - 'atomly/journl:packages/better-editor/src/ui/use-save-state.ts'
+  - 'atomly/journl:packages/better-editor/src/server/*.ts'
   - 'atomly/journl:packages/better-editor/src/ui/use-editor-engine.ts'
   - 'atomly/journl:packages/better-editor/src/ui/views.tsx'
   - 'atomly/journl:packages/better-editor/src/collaboration/*.ts'
@@ -48,8 +48,8 @@ lists the content that the editor accepts.
 - **Use an existing editor.** Find its definition and save path first.
   Follow [Mount an editor](references/editing.md) for DOM mounts, custom views and lifecycle changes.
 - **Work without a browser.** Use [operations](references/operations.md) to change a tree or export it.
-- **Allow multiple writers.** Start with [two local clients](references/transport.md).
-  Use [collaboration](references/collaboration.md) to connect the same clients to persistent storage.
+- **Allow multiple writers.** Follow [collaboration](references/collaboration.md). It has a
+  complete server and browser, and says what a database must do.
 
 The guides use two examples. The note uses built-in content.
 The handbook adds a custom mention and a callout. Replace the example
@@ -133,7 +133,7 @@ export function open(element: HTMLElement, input: unknown) {
 5. Pass the saved array to `open` to resume editing.
 
 For a local React draft, use [`useEditor`](references/getting-started.md#mount-the-editor-and-save-one-version-at-a-time).
-For a shared document, use [`useCollaborativeEditor`](references/transport.md#attach-a-react-view).
+For a shared document, use [`useCollaborativeEditor`](references/collaboration.md#the-browser).
 Call each hook in its own component. If a preview becomes a shared editor,
 switch components so React can release the preview.
 Mount a single editor for each view.
@@ -151,11 +151,11 @@ All paths below start with `@acme/better-editor/`.
 | React layout and custom nodes | [React views](references/editing.md#render-a-custom-atom-in-react) uses `ui/use-editor` and `ui/views`. |
 | App services | [Directory lookup](references/editing.md#connect-a-host-service-to-a-custom-node) connects a search API to a custom inline node. |
 | Buttons, menus and keyboard actions | [Controls](references/controls.md) uses `engine/commands` and `ui/*`. |
-| Shared editing and server writes | [Collaboration](references/collaboration.md) uses `collaboration/*` and `ui/use-collaborative-document`. |
+| Shared editing and server writes | [Collaboration](references/collaboration.md) uses `server`, `collaboration` and `react`. |
 
 Choose one save path per document. A standalone editor gives the app
-blocks and operations through `onCommit`. A shared editor saves through its
-document's transport. Saving both independently can overwrite edits.
+blocks and operations through `onCommit`. A shared editor saves through the
+`DocumentClient`. Saving both independently can overwrite edits.
 
 ## Handle missing views and unknown content
 

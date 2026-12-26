@@ -111,7 +111,7 @@ overwrite content that a newer version of the app understands.
 
 Use `useEditor` for a local draft or read-only preview. Its options type is
 `UseEditorOptions<typeof note>`. If several people can edit it, use
-[the shared view](transport.md#attach-a-react-view) instead.
+[the shared view](collaboration.md#the-browser) instead.
 
 Save this component as `note-editor.tsx`. The host supplies a save function
 that resolves after storage succeeds. Each commit replaces the pending

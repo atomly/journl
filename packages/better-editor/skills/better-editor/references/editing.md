@@ -117,8 +117,8 @@ to them and warns during development. Finish pending writes before changing
 the key. A new key resets selection and local undo history.
 Change `editable` to update permissions without remounting.
 
-For [shared editing](transport.md#attach-a-react-view), pass the document from
-`useCollaborativeDocument` to `useCollaborativeEditor`. Replacing the document
+For [shared editing](collaboration.md#the-browser), pass the document from
+`useDocument` to `useCollaborativeEditor`. Replacing the document
 replaces the view automatically. The document retries and recovers by itself.
 
 If a hook returns an `error`, the content cannot be read and editing stopped.

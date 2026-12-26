@@ -57,7 +57,7 @@ test("selected text can be quoted to the assistant, with a comment", async ({
   await dialog.getByRole("button", { exact: true, name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(editor).toBeFocused();
-  expect(await selectedText(page)).toBe("First thought");
+  await expect.poll(() => selectedText(page)).toBe("First thought");
   await quote.click();
   await expect(comment).toHaveValue("");
   await page.keyboard.press("Escape");

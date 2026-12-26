@@ -70,10 +70,10 @@ test("each table action is undone on its own, however fast they follow", async (
     else await last.hover();
   };
   await reach();
+  // Nothing is checked in between: undo joins what follows within half a second.
   await page.getByRole("button", { exact: true, name: "Add row" }).click();
-  await expect(rows).toHaveCount(3);
-  await reach();
   await page.getByRole("button", { exact: true, name: "Add column" }).click();
+  await expect(rows).toHaveCount(3);
   await expect(columns).toHaveCount(3);
   const undo = async () => {
     if (isMobile)

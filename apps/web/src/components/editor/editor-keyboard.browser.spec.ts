@@ -122,6 +122,7 @@ test("keyboard users can reach controls, return to their selection, and leave ed
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
   await expect.poll(() => selectedText(page)).toBe("Alpha");
+  await settle(page);
   await page.keyboard.press("Alt+F10");
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
@@ -137,7 +138,7 @@ test("keyboard users can reach controls, return to their selection, and leave ed
     .toBe(true);
   await escapeToEditor(page);
   // The words are still selected, so a mark applies to them.
-  expect(await selectedText(page)).toBe("Alpha");
+  await expect.poll(() => selectedText(page)).toBe("Alpha");
   await page.keyboard.press("ControlOrMeta+b");
   await expect(editor.locator("strong")).toHaveText("Alpha");
   await page.keyboard.press("ControlOrMeta+b");

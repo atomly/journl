@@ -350,7 +350,7 @@ test("a list turns into another list, with what is nested in it", async ({
     .getByRole("menuitemradio", { exact: true, name: "Numbered list" })
     .click();
   await expectOutline(editor, ["1. One", "  Nested", "2. Two"]);
-  expect(await selectedText(page)).toBe("One Nested Two");
+  await expect.poll(() => selectedText(page)).toBe("One Nested Two");
   expect(await copied(editor)).toMatch(/1\. One[\s\S]*2\. Two/);
   await expect
     .poll(async () => (await savedBlocks(page)).map(({ type }) => type))

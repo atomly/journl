@@ -71,6 +71,7 @@ for (const input of ["typing", "Enter", "paste", "composing"] as const)
     await expect
       .poll(async () => (await savedIds(page)).filter((id) => ids.includes(id)))
       .toEqual(ids);
+    if (below) expect((await savedIds(page)).slice(0, ids.length)).toEqual(ids);
     expect(new Set(await savedIds(page)).size).toBe(
       ids.length + written.length,
     );

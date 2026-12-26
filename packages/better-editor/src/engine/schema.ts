@@ -7,7 +7,7 @@ import {
   textStyle,
 } from "./schema-attributes";
 
-export const inlineBlockTypes = [
+const inlineBlockTypes = [
   "paragraph",
   "heading",
   "bulletListItem",
@@ -16,13 +16,7 @@ export const inlineBlockTypes = [
   "toggleListItem",
   "quote",
 ] as const;
-export const atomBlockTypes = [
-  "divider",
-  "image",
-  "video",
-  "audio",
-  "file",
-] as const;
+const atomBlockTypes = ["divider", "image", "video", "audio", "file"] as const;
 
 export function safeEditorUrl(value: string): string {
   return /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(value) &&

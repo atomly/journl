@@ -25,3 +25,18 @@ test("the table serializer cannot receive a custom text block named table", () =
     ),
   ).toThrow(/table schema/);
 });
+
+test("a built-in block must hold what its definition says", () => {
+  const block = { ...comments[0], default: false };
+  expect(() =>
+    compileSchema(
+      compose(...comments, { ...block, content: "none", name: "heading" }),
+    ),
+  ).toThrow(/Incompatible/);
+  expect(() =>
+    compileSchema(compose(...comments, { ...block, name: "codeBlock" })),
+  ).toThrow(/Incompatible/);
+  expect(() =>
+    compileSchema(compose(...comments, { ...block, name: "divider" })),
+  ).toThrow(/Incompatible/);
+});

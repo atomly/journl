@@ -550,9 +550,10 @@ test("a saved date transfers its shared content once and verifies the revision b
     revision: 0,
     state: expect.any(String),
   });
-  // Later reads get everything in one query, so scrolling back stays fast.
+  // Later reads need one query for the writing and one for the names of the
+  // notes that it refers to, however many days load. Scrolling stays fast.
   queries.length = 0;
   const later = await caller.journal.getFeed(before);
   expect(later.entries).toEqual([entry]);
-  expect(queries).toHaveLength(1);
+  expect(queries).toHaveLength(2);
 });

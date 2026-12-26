@@ -18,6 +18,7 @@ import { loadReadableDocument } from "~/documents/document-adapter";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import { readKnownReferences } from "~/references/known-references";
 import {
   dispatchDocumentEmbedding,
   queueDocumentEmbedding,
@@ -400,8 +401,13 @@ export const pagesRouter = {
         return null;
       }
 
-      const [document, node] = await Promise.all([
+      const [document, references, node] = await Promise.all([
         loadReadableDocument(ctx, page.document_id),
+        readKnownReferences(ctx.db, {
+          documentIds: [page.document_id],
+          userId: ctx.session.user.id,
+          workspaceId: ctx.workspaceId,
+        }),
         ctx.db.query.TreeNode.findFirst({
           where: {
             node_type: "page",
@@ -423,6 +429,8 @@ export const pagesRouter = {
         edge_id: edge?.id ?? null,
         node_id: node?.id ?? null,
         parent_node_id: edge?.parent_node_id ?? null,
+        /** What the notes that it refers to are called. */
+        references: references.get(page.document_id),
       };
     }),
   getRelevantPages: protectedProcedure

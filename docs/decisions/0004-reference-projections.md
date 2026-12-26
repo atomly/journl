@@ -52,6 +52,32 @@ token and source revision.
   the matching request together. A changed algorithm version can also require
   a refresh even when the user made no new edit.
 
+### Names come with the note
+
+Someone opens a page that mentions "Small balcony garden". When each chip asked
+for its own preview, every chip first said "Referenced note", then grew or
+shrank, and the lines around it wrapped again.
+
+The saved reference rows already say which notes a note refers to. So a query
+that returns a note also returns what those notes are called.
+[`readKnownReferences`](../../apps/web/src/references/known-references.ts) reads
+the names for a page, a set of journal days or an embedded note in one query.
+
+| Case | What shows |
+| --- | --- |
+| A saved reference | Its name, icon and kind, from the first frame. No request. |
+| The excerpt | It loads when a card shows or a chip is opened. A card keeps room for two lines. |
+| A title that changes later | The preview is asked for again after the same events as before |
+| A note that the reader cannot open | The query does not read its name. The chip says "Referenced note". |
+| A link that was just pasted, or a website | The name is not known yet. The chip keeps one width before and after it arrives. |
+
+The browser keeps names in the same cache as previews. A cached name can be newer
+than the note around it, for example after going back. The one whose title
+changed last wins.
+
+We considered saving the title inside the reference. It would need no query, but
+every rename would then have to rewrite the notes that mention the page.
+
 ## Consequences
 
 Backlinks can use committed rows without fetching external sites. Explore can

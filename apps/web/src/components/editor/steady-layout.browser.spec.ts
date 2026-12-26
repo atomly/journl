@@ -87,11 +87,7 @@ test("no block moves while a saved day opens", async ({ page }) => {
   });
   await page.goto(`/journal/${date}`);
   await drawn(page);
-  // The card at the end grows when its preview arrives.
-  const blocks = await watch(
-    day(page),
-    "[data-better-editor-body]:not([data-better-editor-body='referenceCard']), td",
-  );
+  const blocks = await watch(day(page), "[data-better-editor-body], td");
   answer();
   await expect(journalEditor(page, date)).toBeEditable();
   expect(await blocks.evaluate((watched) => watched.moved())).toEqual([]);

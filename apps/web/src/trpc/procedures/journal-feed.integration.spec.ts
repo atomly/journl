@@ -8,23 +8,14 @@ import type { TRPCContext } from "../trpc";
 import { journalFeedProcedures } from "./journal-feed";
 
 vi.mock("@acme/db/client", () => ({ db: {} }));
+vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
   return { protectedProcedure: t.procedure };
 });
 
-const { db, client } = createPostgresFixture({
-  BlockEdge: schema.BlockEdge,
-  BlockNode: schema.BlockNode,
-  Document: schema.Document,
-  DocumentCollaboration: schema.DocumentCollaboration,
-  ExploreSnapshot: schema.ExploreSnapshot,
-  ExploreState: schema.ExploreState,
-  JournalEntry: schema.JournalEntry,
-  JournalReservation: schema.JournalReservation,
-  user: schema.user,
-});
+const { db, client } = createPostgresFixture(schema);
 const callerFor = (id: string) =>
   initTRPC
     .context<TRPCContext>()

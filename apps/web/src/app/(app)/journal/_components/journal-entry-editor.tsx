@@ -2,6 +2,7 @@
 
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
+import type { KnownReferences } from "@acme/references";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
@@ -16,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ConnectedDocumentEditor } from "~/components/editor/document-editor";
+import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
 import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
@@ -44,6 +45,7 @@ type JournalEntryContextValue = {
   today: string;
   /** The saved copy. Absent until it is loaded. */
   document?: DocumentSnapshot;
+  references?: KnownReferences;
   isUnreadable: boolean;
   /** Ask the server for the day again, because its document is another one. */
   lookUp: () => void;
@@ -81,6 +83,7 @@ export function JournalEntryProvider({
       lookUp,
       markWritten: () =>
         onEntryChange({ ...entry, document_id: entry.document?.documentId }),
+      references: entry.references,
       today,
     }),
     [entry, lookUp, onEntryChange, today],
@@ -199,7 +202,7 @@ export function JournalEntryHeader({
 }
 
 type JournalEntryEditorProps = Pick<
-  ComponentProps<typeof ConnectedDocumentEditor>,
+  ComponentProps<typeof CollaborativeDocumentEditor>,
   "children" | "className"
 > & {
   /** The reader came for this day: `picked` starts typing on an empty one. */
@@ -259,7 +262,7 @@ function OpenJournalEntry({
   snapshot,
 }: JournalEntryEditorProps & { snapshot: DocumentSnapshot }) {
   const entry = useJournalEntry();
-  const { date, documentId, lookUp, markWritten, today } = entry;
+  const { date, documentId, lookUp, markWritten, references, today } = entry;
   const { document, editable, flush, missing, writer } = useDocument(snapshot, {
     href: `/journal/${date}`,
     onEvent(event) {
@@ -292,7 +295,7 @@ function OpenJournalEntry({
           empty ? (date > today ? "upcoming" : "past") : undefined
         }
       >
-        <ConnectedDocumentEditor
+        <CollaborativeDocumentEditor
           className={className}
           onReady={(instance) => {
             entry.editor.current = instance;
@@ -304,11 +307,12 @@ function OpenJournalEntry({
           showToolbar="writing"
           agentEditorId={`journal-entry:${date}`}
           document={document}
+          knownReferences={references}
           editable={editable}
           writer={writer}
         >
           {children}
-        </ConnectedDocumentEditor>
+        </CollaborativeDocumentEditor>
         {empty && !documentId && date !== today && (
           <p className="journal-day-hint">Nothing is saved until you write.</p>
         )}

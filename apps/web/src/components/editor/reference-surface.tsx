@@ -18,12 +18,17 @@ import {
   useReferencePreview,
 } from "@acme/references/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
+import { Skeleton } from "@acme/ui/skeleton";
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState } from "react";
 import { journalTitle } from "~/lib/journal-date";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
-import { ReferenceClientContext } from "./reference-client";
+import {
+  KnownReferencesContext,
+  ReferenceClientContext,
+  useKnownPreview,
+} from "./reference-client";
 import type { ReferenceViewsOptions } from "./reference-views";
 
 const EmbedPath = createContext<string[]>([]);
@@ -87,20 +92,33 @@ function ResolvedReference({
   const references = useContext(ReferenceClientContext);
   const path = useContext(EmbedPath);
   const target = useMemo(() => targetOf(props), [props]);
-  const { preview, loading: isPending } = useReferencePreview(
-    references,
-    target,
-    Boolean(target),
-  );
   const inline = view.node.type.name === "contentReference";
-  const title =
-    (inline ? props.label : undefined) ||
-    (inline ? preview?.compactLabel : undefined) ||
+  const embed = view.node.type.name === "contentEmbed";
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const {
+    excerptFailed,
+    loading: isPending,
+    preview,
+  } = useReferencePreview(references, target, {
+    known: useKnownPreview(target),
+    withExcerpt: inline ? previewOpen : !embed,
+  });
+  const external =
+    target?.kind === "external" ? describeExternal(target.url) : null;
+  const name =
+    (inline
+      ? props.label || preview?.compactLabel || external?.compactLabel
+      : undefined) ||
     (preview?.status === "ready" ? noteTitle(preview) : undefined) ||
-    props.label ||
+    props.label;
+  const title =
+    name ||
     (target?.kind === "external"
-      ? describeExternal(target.url)?.sourceLabel || "External link"
+      ? external?.sourceLabel || "External link"
       : "Referenced note");
+  // The name can still arrive. Keep the width until then and after, so that the
+  // words around it stay where they are.
+  const [keepsWidth] = useState(inline && !name && !preview);
   const targetUnavailable = preview?.unavailableReason === "target-unavailable";
   const href = targetUnavailable
     ? null
@@ -110,13 +128,12 @@ function ResolvedReference({
   const icon =
     preview?.icon ??
     (target?.kind === "external"
-      ? describeExternal(target.url)?.icon
+      ? external?.icon
       : preview?.kind === "journal"
         ? "journal"
         : "document");
   const home = preview?.workspace;
   const [expanded, setExpanded] = useState(false);
-  const embed = view.node.type.name === "contentEmbed";
   const key = `${props.documentId}#${props.blockId}`;
   const limited = path.length >= maxEmbedDepth || path.includes(key);
   const { content, loading: loadingEmbed } = useReferenceEmbed(
@@ -167,12 +184,13 @@ function ResolvedReference({
     : null;
   if (inline)
     return (
-      <Popover>
+      <Popover onOpenChange={setPreviewOpen}>
         <PopoverTrigger
           nativeButton={false}
           render={
             <a
               className="content-reference"
+              data-keeps-width={keepsWidth || undefined}
               href={href || undefined}
               draggable={false}
               onClick={(event) => {
@@ -182,7 +200,13 @@ function ResolvedReference({
           }
         >
           <PreviewIcon icon={icon} className="content-reference-icon" />
-          <span>{title}</span>
+          {name || !isPending ? (
+            <span>{title}</span>
+          ) : (
+            <Skeleton className="flex-1 truncate text-transparent">
+              {title}
+            </Skeleton>
+          )}
         </PopoverTrigger>
         <PopoverContent
           className="content-reference-preview"
@@ -200,8 +224,10 @@ function ResolvedReference({
           </div>
           <PreviewStatus
             className="content-reference-card-excerpt"
-            loading={isPending}
-            unavailable={preview?.status === "unavailable" || !preview}
+            loading={isPending && !excerptFailed}
+            unavailable={
+              excerptFailed || preview?.status === "unavailable" || !preview
+            }
             targetUnavailable={targetUnavailable}
           >
             {preview?.excerpt}
@@ -261,7 +287,9 @@ function ResolvedReference({
               </p>
             ) : blocks && renderEmbeddedContent ? (
               <EmbedPath.Provider value={[...path, key]}>
-                {renderEmbeddedContent(blocks)}
+                <KnownReferencesContext.Provider value={content?.references}>
+                  {renderEmbeddedContent(blocks)}
+                </KnownReferencesContext.Provider>
               </EmbedPath.Provider>
             ) : (
               <p className="content-reference-status">
@@ -292,8 +320,10 @@ function ResolvedReference({
         </div>
         <PreviewStatus
           className="content-reference-card-excerpt"
-          loading={isPending}
-          unavailable={preview?.status === "unavailable" || !preview}
+          loading={isPending && !excerptFailed}
+          unavailable={
+            excerptFailed || preview?.status === "unavailable" || !preview
+          }
           targetUnavailable={targetUnavailable}
         >
           {preview?.excerpt}

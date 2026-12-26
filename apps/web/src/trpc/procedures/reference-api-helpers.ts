@@ -10,9 +10,9 @@ import {
 import { documentBlocks } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import { z } from "zod/v4";
-import { env } from "~/env";
 import { isRecord } from "~/lib/is-record";
 import { externalPreviews } from "~/references/external-preview";
+import { noteUrl } from "~/references/known-references";
 
 import type { TRPCContext } from "../trpc";
 
@@ -256,15 +256,13 @@ export async function resolveInternal(
   const home = accessible?.find((space) => space.id === workspaceId);
   const kind = page ? ("page" as const) : ("journal" as const);
   const entityId = page?.id ?? entry?.id;
-  const href = page
-    ? `${env.PUBLIC_WEB_URL}/w/${workspaceId}/pages/${page.id}`
-    : `${env.PUBLIC_WEB_URL}/w/${workspaceId}/journal/${entry?.date}`;
+  const path = page ? `pages/${page.id}` : `journal/${entry?.date}`;
   return {
     contentUpdatedAt: document.updated_at,
     documentId: document.id,
     entityId,
     excerpt: excerpt.text || "No description yet.",
-    href: target.blockId ? `${href}#block=${target.blockId}` : href,
+    href: noteUrl(workspaceId, path, target.blockId),
     kind,
     metadataUpdatedAt: page?.updated_at ?? entry?.updated_at,
     status: "ready" as const,

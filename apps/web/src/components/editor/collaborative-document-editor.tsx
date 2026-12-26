@@ -1,4 +1,5 @@
 "use client";
+import type { KnownReferences } from "@acme/references";
 import { toast } from "@acme/ui/toast";
 import { cn } from "cn";
 import { useEffect, useMemo, useState } from "react";
@@ -19,14 +20,20 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { DocumentWritingStatus } from "./document-writing-status";
 import { NoteLinkMenu } from "./note-link-menu";
 import { createNoteLinks } from "./note-links";
-import { ReferenceClientContext } from "./reference-client";
+import {
+  KnownReferencesContext,
+  ReferenceClientContext,
+} from "./reference-client";
 import { SelectionQuoteAction } from "./selection-quote";
 
-export function ConnectedDocumentEditor({
+export function CollaborativeDocumentEditor({
+  knownReferences,
   revealLinkedBlock = true,
   ...props
 }: DocumentEditorProps & {
   agentEditorId?: JournlAgentContext["activeEditors"][number];
+  /** What the notes in it are called, so that they show with their names. */
+  knownReferences?: KnownReferences;
   /** Go to the block in the address, if this document has it. On by default. */
   revealLinkedBlock?: boolean;
   /** Lets the assistant save whole-document edits on the server. */
@@ -58,22 +65,24 @@ export function ConnectedDocumentEditor({
   ]);
   return (
     <ReferenceClientContext.Provider value={references ?? null}>
-      <DocumentEditor
-        {...props}
-        className={cn("journl-document-editor", props.className)}
-        afterContent={
-          instance && session ? (
-            <DocumentWritingStatus session={session} />
-          ) : undefined
-        }
-        extensions={extensions}
-        services={services}
-        onReady={(editor) => {
-          setMounted({ document: props.document, editor });
-          if (revealLinkedBlock) goToLinkedBlock(editor);
-          props.onReady?.(editor);
-        }}
-      />
+      <KnownReferencesContext.Provider value={knownReferences}>
+        <DocumentEditor
+          {...props}
+          className={cn("journl-document-editor", props.className)}
+          afterContent={
+            instance && session ? (
+              <DocumentWritingStatus session={session} />
+            ) : undefined
+          }
+          extensions={extensions}
+          services={services}
+          onReady={(editor) => {
+            setMounted({ document: props.document, editor });
+            if (revealLinkedBlock) goToLinkedBlock(editor);
+            props.onReady?.(editor);
+          }}
+        />
+      </KnownReferencesContext.Provider>
       {/* App-owned affordance driven by the editor's exposed selection state. */}
       {instance ? <SelectionQuoteAction editor={instance} /> : null}
       {instance ? (

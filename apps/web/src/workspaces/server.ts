@@ -14,7 +14,8 @@ export async function lockAccount(db: Db, userId: string) {
   if (!account) throw new TRPCError({ code: "UNAUTHORIZED" });
 }
 
-function memberships(db: Db, userId: string, workspaceId?: string) {
+/** The workspaces that a person can open, in their order. */
+export function memberships(db: Db, userId: string, workspaceId?: string) {
   return db
     .select({
       icon: Workspace.icon,

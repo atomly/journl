@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import type { CollaborativeDocument } from "../collaboration/collaborative-document";
 import { createCollaborativeEditor } from "../collaboration/collaborative-editor";
+import { reportStopped } from "../collaboration/live-document";
 import type { DocumentDefinition } from "../spec/types";
 import { type ReactEditorOptions, useEditorEngine } from "./use-editor-engine";
 
@@ -20,15 +22,20 @@ export type UseCollaborativeEditorOptions<D extends DocumentDefinition> =
  * that block. The new view shows and takes focus in one commit, so keys typed
  * right after the switch reach it.
  *
- * `error` is set if the document cannot be read.
+ * `error` is set if the document cannot be read. The save state says so too.
  */
 export function useCollaborativeEditor<const D extends DocumentDefinition>({
   document,
   ...options
 }: UseCollaborativeEditorOptions<D>) {
-  return useEditorEngine(
+  const view = useEditorEngine(
     { ...options, definition: document.definition },
     (view) => createCollaborativeEditor({ ...view, document }),
     document,
   );
+  const failed = view.error !== undefined;
+  useEffect(() => {
+    if (failed) return reportStopped(document);
+  }, [document, failed]);
+  return view;
 }

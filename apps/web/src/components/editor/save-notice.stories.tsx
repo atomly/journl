@@ -1,47 +1,31 @@
-import { createCollaborativeEditor } from "@acme/better-editor/collaboration/collaborative-editor";
+import { EditorContent } from "@acme/better-editor/ui/editor-content";
+import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
+import { emptySnapshot } from "@acme/document/empty-snapshot";
 import { expect, fn, waitFor, within } from "storybook/test";
-import { createTestDocumentSync } from "~/testing/document-sync";
+import { DocumentProvider, useDocument } from "~/documents/client";
 import preview from "../../../.storybook/preview";
-import type { SaveProblem, WriteStatus } from "./editor-writes";
 import { SaveNotice } from "./save-notice";
+import type { SaveProblem } from "./use-save-state";
 
-const unsavedPage: WriteStatus = {
-  busy: true,
-  discard: fn(),
-  href: "/pages/1",
-  id: "page:1",
-  retry: fn(),
-  status: "ready",
-};
-
+const href = "/pages/1";
+const tryAgain = fn();
 const paused: SaveProblem = {
-  kind: "conflict",
+  discard: fn(),
+  href,
+  kind: "refused",
   unsaved: true,
-  write: {
-    ...unsavedPage,
-    issue:
-      "These edits could not be saved. You can copy them from the editor before you discard them.",
-    status: "conflict",
-  },
 };
 
-/** Shows a note that can't be edited. The notice opens for typing in one. */
-function showPausedNote() {
-  const element = document.createElement("div");
-  document.body.append(element);
-  const editor = createCollaborativeEditor({
-    attributes: { "aria-label": "Note" },
-    document: createTestDocumentSync().type(
-      "11111111-1111-4111-8111-111111111111",
-      "Written before the update",
-    ),
+const note = emptySnapshot("11111111-1111-4111-8111-111111111111");
+
+/** A note that can't be edited. The notice opens for typing in one. */
+function PausedNote() {
+  const { document } = useDocument(note);
+  const { editor } = useCollaborativeEditor({
+    document,
     editable: false,
-    element,
   });
-  return () => {
-    editor.destroy();
-    element.remove();
-  };
+  return <EditorContent editor={editor} />;
 }
 
 const meta = preview.meta({
@@ -81,8 +65,8 @@ export const Offline = meta.story({
 
 export const OfflineWithUnsavedEdits = meta.story({
   args: {
-    documentHref: unsavedPage.href,
-    problem: { kind: "offline", unsaved: true, write: unsavedPage },
+    documentHref: href,
+    problem: { href, kind: "offline", unsaved: true },
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Offline" }));
@@ -98,8 +82,15 @@ export const OfflineWithUnsavedEdits = meta.story({
 });
 
 export const OutdatedTab = meta.story({
-  args: { problem: { kind: "reload", unsaved: false } },
-  beforeEach: showPausedNote,
+  args: { problem: { kind: "outdated", unsaved: false } },
+  decorators: [
+    (Story) => (
+      <DocumentProvider account="storybook">
+        <Story />
+        <PausedNote />
+      </DocumentProvider>
+    ),
+  ],
   play: async ({ args, canvasElement, userEvent }) => {
     const typingIn = canvasElement.ownerDocument.activeElement;
     // The notice opens in the middle of a sentence and leaves the focus there.
@@ -118,7 +109,7 @@ export const OutdatedTab = meta.story({
 });
 
 export const OutdatedTabWithKeyboard = meta.story({
-  args: { problem: { kind: "reload", unsaved: false } },
+  args: { problem: { kind: "outdated", unsaved: false } },
   play: async ({ args, canvas, canvasElement, userEvent }) => {
     canvas.getByRole("button", { name: "Reload" }).focus();
     await userEvent.keyboard("{Enter}");
@@ -137,9 +128,10 @@ export const OutdatedTabWithKeyboard = meta.story({
 export const TitleNotSaved = meta.story({
   args: {
     problem: {
-      kind: "failed",
+      href,
+      kind: "title not saved",
+      tryAgain,
       unsaved: true,
-      write: { ...unsavedPage, status: "failed" },
     },
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -150,7 +142,7 @@ export const TitleNotSaved = meta.story({
     await userEvent.click(
       await page.findByRole("button", { name: "Try again" }),
     );
-    await expect(unsavedPage.retry).toHaveBeenCalled();
+    await expect(tryAgain).toHaveBeenCalled();
   },
 });
 
@@ -181,16 +173,7 @@ export const ReviewingPausedEdits = meta.story({
 
 export const NoLongerAvailable = meta.story({
   args: {
-    problem: {
-      kind: "conflict",
-      unsaved: false,
-      write: {
-        ...unsavedPage,
-        busy: false,
-        issue: "This document is no longer available.",
-        status: "conflict",
-      },
-    },
+    problem: { discard: fn(), href, kind: "missing", unsaved: false },
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
@@ -204,17 +187,7 @@ export const NoLongerAvailable = meta.story({
 /** The saved note is damaged, or needs a newer editor. */
 export const CannotBeOpened = meta.story({
   args: {
-    problem: {
-      kind: "unavailable",
-      unsaved: false,
-      write: {
-        ...unsavedPage,
-        busy: false,
-        issue:
-          "Try reopening this document. If it still won’t open, contact support.",
-        status: "unavailable",
-      },
-    },
+    problem: { href, kind: "stopped", unsaved: false },
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
@@ -229,15 +202,9 @@ export const CannotBeOpened = meta.story({
 export const EntryNotOpened = meta.story({
   args: {
     problem: {
+      href: "/w/1/journal/2026-12-23",
       kind: "unreadable",
       unsaved: false,
-      write: {
-        busy: false,
-        id: "view:1",
-        issue:
-          "The writing of Wednesday, December 23 can’t be shown. It has not been changed.",
-        status: "unreadable",
-      },
     },
   },
   play: async ({ canvas, canvasElement, userEvent }) => {

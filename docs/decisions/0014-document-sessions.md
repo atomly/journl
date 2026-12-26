@@ -71,9 +71,8 @@ saved state. A repaired merge can contain changes the sender has never seen.
 ### What each layer owns
 
 A page query or a journal row returns the document's saved copy. BetterEditor
-opens it, batches changes, retries and keeps unsent edits. Journl supplies
-[the server calls and the account](../../apps/web/src/components/editor/document-sync.ts),
-and knows where to send a person who needs to resolve a save problem.
+opens it, batches changes, sends them, retries and keeps unsent edits. Journl
+names [the account](../../apps/web/src/documents/client.ts), and knows where to send a person who needs to resolve a save problem.
 The server owns authorization, locking and durable storage. A server agent
 edits a draft of the saved copy and submits an ordinary update.
 
@@ -113,7 +112,7 @@ routing and concurrency rules every time a new writer was introduced.
 ## Evidence
 
 - [Document integration tests](../../apps/web/src/documents/collaboration.integration.spec.ts) cover lost acknowledgements, first writes, agent concurrency and conversion.
-- [Protocol version](../../apps/web/src/documents/protocol.ts) defines when a deployed editor must reload.
+- [The document version](../../packages/better-editor/src/collaboration/wire.ts) decides when a deployed editor must reload.
 - [#532](https://github.com/atomly/journl/pull/532) bound editor state and history to Yjs.
 - [#535](https://github.com/atomly/journl/pull/535) committed blocks with session state.
 - [#536](https://github.com/atomly/journl/pull/536) reserved empty dates.
@@ -121,4 +120,4 @@ routing and concurrency rules every time a new writer was introduced.
 - [#542](https://github.com/atomly/journl/pull/542) switched both editors.
 - [#554](https://github.com/atomly/journl/pull/554) unified the implementations and removed draft restoration.
 - [#555](https://github.com/atomly/journl/pull/555) covered the common path against PostgreSQL.
-- See the [server writer](../../apps/web/src/documents/document-adapter.ts), [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).
+- See the [server writer](../../packages/better-editor/src/server/document-server.ts), [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts) and [journal reservation](../../packages/db/src/core/journal-reservation.schema.ts).

@@ -13,7 +13,7 @@ import {
 } from "react";
 import { authClient } from "~/auth/client";
 import { AuthProvider } from "~/components/auth/auth-provider";
-import { useSignOut } from "~/components/editor/editor-writes";
+import { useSignOut } from "~/components/editor/sign-out";
 import { themePlugin } from "~/lib/auth/theme-plugin";
 import { createQueryClient } from "~/trpc/query-client";
 

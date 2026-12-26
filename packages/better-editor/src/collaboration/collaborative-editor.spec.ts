@@ -5,7 +5,7 @@ import { testDocument } from "../testing/contract";
 import { createDevice } from "../testing/memory-storage";
 import {
   createCollaborativeDocument,
-  saveStateOf,
+  editsStateOf,
 } from "./collaborative-document";
 import { createCollaborativeEditor } from "./collaborative-editor";
 
@@ -64,10 +64,10 @@ test("edits are still saved after the editor is destroyed", async () => {
   const { open, storage } = setUp();
   const editor = open();
   editor.commands.insertContentAt(2, "My ");
-  expect(saveStateOf(storage).unsaved).toBe(true);
+  expect(editsStateOf(storage).unsaved).toBe(true);
   editor.destroy();
   await settle();
-  expect(saveStateOf(storage)).toEqual({ unsaved: false });
+  expect(editsStateOf(storage)).toEqual({ unsaved: false });
 });
 
 test("an editor takes no more typing once its edits were discarded", async () => {
@@ -77,7 +77,7 @@ test("an editor takes no more typing once its edits were discarded", async () =>
   editor.commands.insertContentAt(2, "Bad ");
   await settle();
   expect(editor.isEditable).toBe(true);
-  await saveStateOf(storage).error?.discard();
+  await editsStateOf(storage).error?.discard();
   expect(editor.isEditable).toBe(false);
 
   network.refuse = undefined;
@@ -86,7 +86,7 @@ test("an editor takes no more typing once its edits were discarded", async () =>
   expect(again.state.doc.textContent).toBe("a");
   again.commands.insertContentAt(2, "Good ");
   await settle();
-  expect(saveStateOf(storage)).toEqual({ unsaved: false });
+  expect(editsStateOf(storage)).toEqual({ unsaved: false });
   editor.destroy();
   again.destroy();
 });

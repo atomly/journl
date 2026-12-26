@@ -2,7 +2,7 @@
 
 import { Input } from "@acme/ui/input";
 import { useRef, useState } from "react";
-import { maxTitleLength } from "~/documents/protocol";
+import { maxTitleLength } from "~/documents/title-protocol";
 
 type PageNameInputProps = {
   /** The saved name, or a new one that did not go through. */

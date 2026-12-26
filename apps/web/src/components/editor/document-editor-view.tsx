@@ -1,7 +1,7 @@
 "use client";
 import "./reference.css";
 
-import type { CollaborativeDocument } from "@acme/better-editor/collaboration/collaborative-document";
+import type { CollaborativeDocument } from "@acme/better-editor/collaboration";
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
@@ -41,7 +41,6 @@ import {
 import { BlockActions } from "./block-actions";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
-import { useDocumentReadError } from "./editor-writes";
 import { ReferenceActions } from "./reference-actions";
 import { ReferenceClientContext } from "./reference-client";
 import { insertTiptapReference } from "./reference-insertion";
@@ -184,15 +183,6 @@ function EditorView({
   const embedded = useContext(EmbeddedContent);
   const unavailable = error !== undefined;
   const canEdit = useEditorEditable(editor);
-  // An embedded note belongs to another document. Its failure must not
-  // pause editing of the note that shows it.
-  useDocumentReadError(
-    !unavailable || embedded
-      ? undefined
-      : editor
-        ? "Copy any unsaved text before reopening this document."
-        : "Try reopening this document. If it still won’t open, contact support.",
-  );
   const handlesVisible = useHandleVisibility(editor);
   const [focused, setFocused] = useState(false);
   const started = showToolbar !== "writing" || focused;

@@ -36,9 +36,10 @@ const requestSchema = z
     saveTo: z
       .strictObject({
         documentId: z.uuid(),
-        protocol: z.number().int(),
         /** ID of the commit, so a repeated request cannot write twice. */
         runId: z.uuid(),
+        /** What the browser can read and send, see `documentClient.version`. */
+        version: z.string(),
       })
       .optional(),
     scope: z.enum(["document", "blocks", "inline"]),

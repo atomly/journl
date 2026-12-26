@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FolderNestedPagesList } from "~/app/(app)/folders/_components/folder-nested-pages-list";
-import { EditorOwnerProvider } from "~/components/editor/editor-writes";
+import { WritingProvider } from "~/components/editor/writing-provider";
 
 vi.mock("~/workspaces/workspace-scope", () => ({
   useWorkspaceId: () => "w",
@@ -146,9 +146,9 @@ test.each([
 ])("%s settings %s works via %s", async (kind, action, activation) => {
   await act(async () =>
     root.render(
-      <EditorOwnerProvider owner="ada">
+      <WritingProvider account="ada">
         <FolderNestedPagesList />
-      </EditorOwnerProvider>,
+      </WritingProvider>,
     ),
   );
   const trigger = container.querySelector<HTMLButtonElement>(

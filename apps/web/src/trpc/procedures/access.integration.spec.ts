@@ -5,10 +5,12 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { journlDocument } from "@acme/document/definition";
 import { beforeAll, expect, test, vi } from "vitest";
-import { documentServer } from "~/documents/document-adapter";
-import { documentProtocol } from "~/documents/protocol";
+import { documents } from "~/documents/server";
+import { titleProtocol } from "~/documents/title-protocol";
 import { refreshExploreSnapshot } from "~/explore/snapshots";
 import { type BlockTransaction, saveBlocks } from "~/model/blocks";
+import { afterResponse } from "~/testing/after-response";
+import { type Refused, send } from "~/testing/document-requests";
 import { createPostgresFixture } from "~/testing/postgres";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 import { documentRouter } from "./document";
@@ -64,6 +66,7 @@ async function undone(work: () => Promise<void>) {
   const attempt = database.transaction(async (tx) => {
     mocks.db = db = tx as unknown as typeof database;
     await work();
+    await afterResponse();
     throw finished;
   });
   try {
@@ -218,10 +221,8 @@ async function seed() {
   const [state] = await db
     .select({ snapshot: schema.ExploreState.active_snapshot_id })
     .from(schema.ExploreState);
-  const opened = await documentServer({
-    db,
-    session: { user: { id: "sam" } },
-  } as TRPCContext).load(page.page.document_id);
+  const opened = await documents.for("sam").load(page.page.document_id);
+  if ("damaged" in opened) throw new Error("The page is damaged");
   const tab = openReplica({
     definition: journlDocument,
     update: Buffer.from(opened.state, "base64"),
@@ -264,19 +265,7 @@ type Seed = Awaited<ReturnType<typeof seed>>;
 const readFrom = () => [homes.sam];
 /** For every procedure, the input that reads or changes what Sam has. */
 const calls: Record<string, (s: Seed, account: string) => unknown> = {
-  "document.commit": (s, account) => ({
-    account,
-    documentId: s.documentId,
-    protocol: documentProtocol,
-    ...s.write,
-  }),
   "document.delete": (s) => ({ id: s.documentId }),
-  "document.read": (s, account) => ({
-    account,
-    documentId: s.documentId,
-    protocol: documentProtocol,
-    stateVector: Buffer.from([0]).toString("base64"),
-  }),
   "explore.getCluster": (s) => ({ clusterId: s.cluster }),
   "explore.getClusterMap": (s) => ({ clusterId: s.cluster }),
   "explore.listClusterMembers": (s) => ({ clusterId: s.cluster }),
@@ -333,7 +322,7 @@ const calls: Record<string, (s: Seed, account: string) => unknown> = {
     account,
     documentId: s.documentId,
     id: randomUUID(),
-    protocol: documentProtocol,
+    protocol: titleProtocol,
     replaces: s.title,
     title: "Taken",
   }),
@@ -386,7 +375,6 @@ const calls: Record<string, (s: Seed, account: string) => unknown> = {
 };
 /** What Sam reads, where that holds no name or text. */
 const answers: Record<string, RegExp> = {
-  "document.read": /"update":"\w/,
   "explore.listClusterSources": /example\.org/,
   "explore.listThreadConnections": /"snapshotId":"\w/,
   "journal.getDates": /2026-10-01/,
@@ -471,6 +459,27 @@ test.each(Object.keys(calls))("another account gets nothing from %s", (path) =>
     if (!changed)
       expect(JSON.stringify(answer)).toMatch(answers[path] ?? SECRET);
   }),
+);
+
+test.each(["commit", "read"] as const)(
+  "another account can't %s a note",
+  (action) =>
+    undone(async () => {
+      const { documentId, write } = seeded;
+      const body = {
+        documentId,
+        stateVector: "AA==",
+        ...(action === "commit" && write),
+      };
+      const before = await rows();
+      await expect(send("pat", action, body)).rejects.toMatchObject({
+        reason: "missing",
+      } satisfies Partial<Refused>);
+      expect(await rows()).toEqual(before);
+      // Sam's own request works, or this proves nothing.
+      const answer = await send("sam", action, body);
+      expect(answer).not.toMatchObject({ saved: false });
+    }),
 );
 
 test("Pat's own things can't go into, or point at, what is Sam's", () =>

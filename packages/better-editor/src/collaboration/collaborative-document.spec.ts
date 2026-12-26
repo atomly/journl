@@ -7,7 +7,7 @@ import { createDevice } from "../testing/memory-storage";
 import { tableCells } from "../testing/table";
 import {
   createCollaborativeDocument,
-  saveStateOf,
+  editsStateOf,
   sendUnsentEdits,
 } from "./collaborative-document";
 import type { DocumentSnapshot, DocumentTransport } from "./document-transport";
@@ -172,14 +172,14 @@ describe("saving", () => {
     drop();
     await settle();
     expect(network.reads).toBe(1);
-    expect(saveStateOf(storage).error).toBeUndefined();
+    expect(editsStateOf(storage).error).toBeUndefined();
 
     await reconnect();
     network.refuse = "missing";
     drop();
     await settle();
     expect(network.reads).toBe(2);
-    expect(saveStateOf(storage).error).toMatchObject({ kind: "missing" });
+    expect(editsStateOf(storage).error).toMatchObject({ kind: "missing" });
   });
 
   test("edits made before a view closes are still sent", async () => {
@@ -280,7 +280,7 @@ describe("merging", () => {
     await reconnect();
     await settle();
 
-    const { error, unsaved } = saveStateOf(storage);
+    const { error, unsaved } = editsStateOf(storage);
     expect([error?.kind, unsaved]).toEqual(["refused", true]);
     expect(JSON.stringify(mine.blocks())).toContain("Ann Lee");
     expect(JSON.stringify(error?.blocks())).toContain("Also typed");
@@ -318,9 +318,9 @@ describe("failures", () => {
     mine.sync();
     network.online = false;
     mine.edit([say("a", "Later")]);
-    expect(saveStateOf(storage)).toEqual({ unsaved: true });
+    expect(editsStateOf(storage)).toEqual({ unsaved: true });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(saveStateOf(storage)).toMatchObject({
+    expect(editsStateOf(storage)).toMatchObject({
       error: { documentId: "note", kind: "unreachable" },
       unsaved: true,
     });
@@ -329,7 +329,7 @@ describe("failures", () => {
     await reconnect();
     // Sooner than the next planned attempt.
     await vi.advanceTimersByTimeAsync(110);
-    expect(saveStateOf(storage)).toEqual({ unsaved: false });
+    expect(editsStateOf(storage)).toEqual({ unsaved: false });
     expect(await saved()).toEqual(["Later", "Still typing", "c"]);
   });
 
@@ -348,7 +348,7 @@ describe("failures", () => {
       await settle();
 
       expect(network.commits).toBe(1);
-      const { error, unsaved } = saveStateOf(storage);
+      const { error, unsaved } = editsStateOf(storage);
       expect(unsaved).toBe(true);
       expect(error?.kind).toBe(kind);
       expect(texts({ blocks: () => error?.blocks() ?? [] })).toEqual([
@@ -359,7 +359,7 @@ describe("failures", () => {
       await expect(mine.saveNow()).rejects.toMatchObject({ kind });
 
       await error?.discard();
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(await storage.count()).toBe(0);
       expect(() => mine.edit([say("c", "Lost")])).toThrow();
 
@@ -399,7 +399,7 @@ describe("failures", () => {
     mine.edit([say("a", "Refused")]);
     await settle();
     await (await someone())(say("b", "Theirs"));
-    await saveStateOf(storage).error?.discard();
+    await editsStateOf(storage).error?.discard();
 
     // The page still has the copy that it loaded with.
     const again = open(snapshot, shared, storage);
@@ -424,7 +424,7 @@ describe("failures", () => {
     mine.edit([say("a", "Only in memory")]);
     await settle();
     expect(await saved()).toEqual(["Only in memory", "b", "c"]);
-    expect(saveStateOf(storage)).toEqual({ unsaved: false });
+    expect(editsStateOf(storage)).toEqual({ unsaved: false });
   });
 });
 
@@ -530,7 +530,7 @@ describe("edits kept on the device", () => {
     mine.sync();
     await vi.advanceTimersByTimeAsync(1);
     expect(texts(mine)).toEqual(["Typed offline", "b", "c"]);
-    expect(saveStateOf(storage).unsaved).toBe(true);
+    expect(editsStateOf(storage).unsaved).toBe(true);
 
     await reconnect();
     await settle();
@@ -622,7 +622,7 @@ describe("edits kept on the device", () => {
     mine.sync();
     await vi.advanceTimersByTimeAsync(1);
     expect(texts(mine)).toEqual(["b", "c", "a"]);
-    expect(saveStateOf(storage).unsaved).toBe(true);
+    expect(editsStateOf(storage).unsaved).toBe(true);
     mine.edit([say("b", "b typed meanwhile")]);
 
     await reconnect();
@@ -705,7 +705,7 @@ describe("edits kept on the device", () => {
     mine.sync();
     await settle();
     expect(texts(mine)).toEqual(["a", "b", "c"]);
-    const { error } = saveStateOf(storage);
+    const { error } = editsStateOf(storage);
     expect(error?.kind).toBe("refused");
     await error?.discard();
     expect(device.kept.size).toBe(0);
@@ -765,7 +765,7 @@ describe("edits kept on the device", () => {
     mine.edit([table("a", ["Name"], ["Ann"], ["Ann Lee"])]);
     mine.sync();
     await settle();
-    expect(saveStateOf(storage).error?.kind).toBe("refused");
+    expect(editsStateOf(storage).error?.kind).toBe("refused");
     expect(JSON.stringify(mine.blocks())).toContain("Ann Lee");
   });
 
@@ -810,7 +810,7 @@ describe("edits kept on the device", () => {
       mine.sync();
       await settle();
 
-      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(editsStateOf(storage).error?.kind).toBe("refused");
       expect(read(mine)).toContain("Ann Lee");
       expect(read(mine)).toContain("Also typed");
       // Not a mix of both versions of the table.
@@ -827,7 +827,7 @@ describe("edits kept on the device", () => {
       const mine = await openNote();
       mine.sync();
       await settle();
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(read(mine)).toContain("Ann Lee");
       expect(read(mine)).toContain("Rome");
       expect(await saved()).toContain("Also typed");
@@ -838,18 +838,18 @@ describe("edits kept on the device", () => {
       const { device, openNote, saved, storage } = await refuse(typed);
       (await openNote()).sync();
       await settle();
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
 
       const again = await openNote();
       again.sync();
       await vi.advanceTimersByTimeAsync(0);
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(read(again)).toContain("Rome");
       expect(read(again)).not.toContain("Ann Lee");
       again.edit([say("c", "Edited")]);
       await settle();
       expect(await saved()).toContain("Edited");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(device.kept.size).toBe(0);
     });
 
@@ -862,14 +862,14 @@ describe("edits kept on the device", () => {
         mine.sync();
         await settle();
         expect(read(mine)).toContain(name);
-        await saveStateOf(storage).error?.discard();
+        await editsStateOf(storage).error?.discard();
       }
       expect(device.kept.size).toBe(0);
       const last = await openNote();
       last.sync();
       await settle();
       expect(read(last)).toContain("Rome");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
     });
 
     test("do not repeat what another closed tab saved before", async () => {
@@ -880,14 +880,14 @@ describe("edits kept on the device", () => {
       (await openNote()).sync();
       await settle();
       const before = await server.load("note");
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
 
       // The write has an ID that the server knows, so nothing is saved again.
       (await openNote()).sync();
       await settle();
       expect(await server.load("note")).toEqual(before);
       expect(await saved()).toContain("Saved");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
     });
 
     test("keep what was typed before the refusal, and send it after the discard", async () => {
@@ -903,14 +903,14 @@ describe("edits kept on the device", () => {
       expect(read(mine)).toContain("Ann Lee");
       expect(read(mine)).not.toContain("Typed after opening");
 
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
       const again = await openNote();
       again.sync();
       await settle();
       expect(read(again)).toContain("Typed after opening");
       expect(await saved()).toContain("Typed after opening");
       expect(await saved()).not.toContain("Also typed");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(device.kept.size).toBe(0);
     });
 
@@ -935,12 +935,12 @@ describe("edits kept on the device", () => {
       const before = read(mine);
       network.online = true;
       await settle();
-      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(editsStateOf(storage).error?.kind).toBe("refused");
       expect(read(mine)).toBe(before);
       expect(before).toContain("Ann Lee");
       expect(before).toContain("First second third");
 
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
       const again = open(await world.server.load("note"), transport, storage);
       again.sync();
       await settle();
@@ -948,7 +948,7 @@ describe("edits kept on the device", () => {
       expect(read(again)).toContain("Rome");
       expect(read(again)).not.toContain("Ann Lee");
       expect(await world.saved()).toContain("First second third");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(device.kept.size).toBe(0);
     });
 
@@ -975,7 +975,7 @@ describe("edits kept on the device", () => {
       const mine = open(latest, world.connect().transport, storage);
       mine.sync();
       await settle();
-      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(editsStateOf(storage).error?.kind).toBe("refused");
       expect(read(mine)).toContain("Ann Lee");
       expect(read(mine)).toContain("Also typed");
     });
@@ -993,17 +993,17 @@ describe("edits kept on the device", () => {
       expect(read(mine)).not.toContain("Ann Lee");
       connection.network.online = true;
       await settle();
-      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(editsStateOf(storage).error?.kind).toBe("refused");
       expect(read(mine)).toContain("Ann Lee");
       expect(read(mine)).toContain("Also typed");
 
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
       const again = await openNote();
       again.sync();
       await settle();
       expect(await saved()).toContain("Shown");
       expect(await saved()).not.toContain("Also typed");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(device.kept.size).toBe(0);
     });
 
@@ -1026,12 +1026,12 @@ describe("edits kept on the device", () => {
       await (await world.someone())(changed);
       network.online = true;
       await settle();
-      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(editsStateOf(storage).error?.kind).toBe("refused");
       expect(texts(mine)).toContain("Also typed, later");
 
-      await saveStateOf(storage).error?.discard();
+      await editsStateOf(storage).error?.discard();
       const again = open(await world.server.load("note"), transport, storage);
-      expect(saveStateOf(storage).unsaved).toBe(false);
+      expect(editsStateOf(storage).unsaved).toBe(false);
       again.sync();
       await settle();
       expect(await world.saved()).toEqual([
@@ -1041,7 +1041,7 @@ describe("edits kept on the device", () => {
       ]);
       expect(read(again)).toContain("Rome");
       expect(read(again)).not.toContain("Ann Lee");
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
       expect(device.kept.size).toBe(0);
     });
   });
@@ -1058,7 +1058,7 @@ describe("edits kept on the device", () => {
     mine.edit([say("a", "Saved anyway")]);
     await settle();
     expect(await saved()).toEqual(["Saved anyway", "b", "c"]);
-    expect(saveStateOf(storage)).toEqual({ unsaved: false });
+    expect(editsStateOf(storage)).toEqual({ unsaved: false });
   });
 
   test("are gone in every tab after they are cleared, and can be kept again", async () => {
@@ -1081,7 +1081,7 @@ describe("edits kept on the device", () => {
     expect(device.kept.size).toBe(0);
     expect(() => other?.edit([say("b", "Too late")])).toThrow();
     for (const storage of [here, there])
-      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(editsStateOf(storage)).toEqual({ unsaved: false });
 
     const next = open(world.snapshot, transport, here);
     expect(texts(next)).toEqual(["a", "b", "c"]);

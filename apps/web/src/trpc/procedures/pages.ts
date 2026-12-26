@@ -4,8 +4,8 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { loadReadableDocument } from "~/documents/document-adapter";
-import { maxTitleLength } from "~/documents/protocol";
+import { documents } from "~/documents/server";
+import { maxTitleLength } from "~/documents/title-protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { duplicatePage, readPages, renamePage } from "~/model/page";
 import { findPlace } from "~/model/tree/read";
@@ -48,7 +48,7 @@ export const pagesRouter = {
       }
 
       const [document, references, place] = await Promise.all([
-        loadReadableDocument(ctx, page.document_id),
+        documents.for(ctx.session.user.id).load(page.document_id),
         readKnownReferences(ctx.db, {
           documentIds: [page.document_id],
           userId: ctx.session.user.id,
@@ -60,7 +60,7 @@ export const pagesRouter = {
       return {
         ...page,
         /** The saved copy that an editor opens. Null if it can’t be read. */
-        document,
+        document: "damaged" in document ? null : document,
         edge_id: place?.edge_id ?? null,
         node_id: place?.node_id ?? null,
         parent_node_id: place?.parent_node_id ?? null,

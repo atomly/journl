@@ -1,34 +1,23 @@
 "use client";
 
-import { sendUnsentEdits } from "@acme/better-editor/collaboration/collaborative-document";
-import { journlDocument } from "@acme/document/definition";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { invalidateDocumentReferences } from "~/components/references/invalidate-document-references";
+import { useDocuments } from "~/documents/client";
 import { useTRPC } from "~/trpc/react";
-import { useEditorWrites } from "./editor-writes";
+import { usePageTitles } from "./writing-provider";
 
 /** Typing saves several times per second. Refresh other views less often. */
 const REFRESH_MS = 1000;
 
-/**
- * Sends the edits that closed tabs left on this device, and keeps what the
- * rest of the app shows in step with saved documents. Render it once.
- */
+/** Keeps what the rest of the app shows in step with saved notes. Render it once. */
 export function DocumentSaves() {
-  const writes = useEditorWrites();
-  const documents = writes?.documents;
-  const titles = writes?.titles;
+  const { onSaved } = useDocuments();
+  const titles = usePageTitles();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   useEffect(() => {
-    if (documents)
-      void sendUnsentEdits({ ...documents, definition: journlDocument });
-  }, [documents]);
-
-  useEffect(() => {
-    if (!documents) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       timer = undefined;
@@ -39,7 +28,7 @@ export function DocumentSaves() {
         refetchType: "none",
       });
     };
-    const stop = documents.onSaved(() => {
+    const stop = onSaved(() => {
       timer ??= setTimeout(refresh, REFRESH_MS);
     });
     return () => {
@@ -48,11 +37,11 @@ export function DocumentSaves() {
       clearTimeout(timer);
       refresh();
     };
-  }, [documents, queryClient, trpc]);
+  }, [onSaved, queryClient, trpc]);
 
   useEffect(
     () =>
-      titles?.onSaved(() => {
+      titles.onSaved(() => {
         invalidateDocumentReferences(queryClient, trpc);
         // It is searched by name, and the last changed page comes first.
         void queryClient.invalidateQueries({

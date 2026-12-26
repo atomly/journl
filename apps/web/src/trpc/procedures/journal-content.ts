@@ -1,10 +1,12 @@
-import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import type {
+  DocumentSnapshot,
+  SavedDocument,
+} from "@acme/better-editor/server";
 import { and, asc, desc, eq, type SQL } from "@acme/db";
 import { Document, DocumentCollaboration, JournalEntry } from "@acme/db/schema";
-import { DocumentReadError } from "@acme/document";
 import type { KnownReferences } from "@acme/references";
 import { canEditDocument } from "~/documents/access";
-import { documentServer } from "~/documents/document-adapter";
+import { documents } from "~/documents/server";
 import { savedCopy } from "~/model/document";
 import { readKnownReferences } from "~/references/known-references";
 import type { TRPCContext } from "../trpc";
@@ -22,7 +24,7 @@ export type JournalListEntry = {
   contentReadError?: true;
 };
 
-export type JournalContext = Pick<TRPCContext, "db" | "afterResponse"> & {
+export type JournalContext = Pick<TRPCContext, "db"> & {
   session: NonNullable<TRPCContext["session"]>;
   workspaceId: string;
 };
@@ -34,16 +36,12 @@ export async function readJournalContent(
     document_id,
     document,
   }: { date: string; document_id: string; document: DocumentSnapshot | null },
-  load: (documentId: string) => Promise<DocumentSnapshot>,
+  load: (documentId: string) => Promise<SavedDocument>,
 ): Promise<JournalListEntry> {
-  try {
-    const { documentId, revision, state } =
-      document ?? (await load(document_id));
-    return { date, document: { documentId, revision, state }, document_id };
-  } catch (error) {
-    if (!(error instanceof DocumentReadError)) throw error;
-    return { contentReadError: true, date, document_id };
-  }
+  const saved = document ?? (await load(document_id));
+  return "damaged" in saved
+    ? { contentReadError: true, date, document_id }
+    : { date, document: saved, document_id };
 }
 
 /**
@@ -87,7 +85,9 @@ export async function readEntries(
   const [entries, references] = await Promise.all([
     Promise.all(
       rows.map((row) =>
-        readJournalContent(row, (id) => documentServer(ctx).load(id)),
+        readJournalContent(row, (id) =>
+          documents.for(ctx.session.user.id).load(id),
+        ),
       ),
     ),
     readKnownReferences(ctx.db, {

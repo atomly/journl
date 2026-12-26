@@ -1,5 +1,6 @@
-import { and, eq } from "@acme/db";
+import { and, eq, inArray } from "@acme/db";
 import { Document } from "@acme/db/schema";
+import { z } from "zod/v4";
 
 /**
  * The single rule for who may open and edit a document.
@@ -15,7 +16,14 @@ export function canEditDocument(userId: string) {
   return eq(Document.user_id, userId);
 }
 
-/** Match one document, only if the user may edit it. */
-export function editableDocument(documentId: string, userId: string) {
-  return and(eq(Document.id, documentId), canEditDocument(userId));
+/** PostgreSQL throws for any other ID, and the browser would ask forever. */
+const zDocumentId = z.guid();
+
+/** Match the documents that the user may edit. An invalid ID matches none. */
+export function editableDocuments(
+  documentIds: readonly string[],
+  userId: string,
+) {
+  const valid = documentIds.filter((id) => zDocumentId.safeParse(id).success);
+  return and(inArray(Document.id, valid), canEditDocument(userId));
 }

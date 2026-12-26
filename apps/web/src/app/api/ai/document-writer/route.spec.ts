@@ -29,13 +29,12 @@ vi.mock("@acme/db/usage", async (original) => ({
 vi.mock("~/ai/server/document-writer", () => ({
   streamDocumentWriter: mocks.stream,
 }));
-vi.mock("~/documents/document-adapter", () => ({
-  documentServer: () => ({ open: mocks.draft }),
+vi.mock("~/documents/server", () => ({
+  documents: { for: () => ({ open: mocks.draft }), version: "this version" },
 }));
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 
-import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
-import { documentProtocol } from "~/documents/protocol";
+import { DocumentError } from "@acme/better-editor/server";
 import { POST } from "./route";
 
 const owner = { id: "owner", name: "Owner" };
@@ -159,8 +158,8 @@ test("writes to the saved document through a server draft", async () => {
     blocks: [],
     saveTo: {
       documentId: "00000000-0000-4000-8000-000000000002",
-      protocol: documentProtocol,
       runId,
+      version: "this version",
     },
   };
   const req = request(body);
@@ -180,7 +179,7 @@ test("writes to the saved document through a server draft", async () => {
 
   mocks.draft.mockRejectedValue(new DocumentError("missing"));
   expect((await POST(request(body))).status).toBe(404);
-  const outdated = { ...body.saveTo, protocol: documentProtocol - 1 };
+  const outdated = { ...body.saveTo, version: "another version" };
   expect((await POST(request({ ...body, saveTo: outdated }))).status).toBe(412);
   expect(mocks.stream).toHaveBeenCalledOnce();
 });

@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./fixtures": "./src/fixtures.ts",
     "./definition": "./src/definition.ts",
-    "./empty-document": "./src/empty-document.ts"
+    "./empty-snapshot": "./src/empty-snapshot.ts"
   },
   "scripts": {
     "check": "biome check",

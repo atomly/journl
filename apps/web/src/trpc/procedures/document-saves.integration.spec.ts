@@ -4,7 +4,7 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import { documentProtocol } from "~/documents/protocol";
+import { titleProtocol } from "~/documents/title-protocol";
 import { type BlockTransaction, saveBlocks } from "~/model/blocks";
 import { createPostgresFixture } from "~/testing/postgres";
 import { storedBlocks } from "~/testing/stored-blocks";
@@ -12,7 +12,12 @@ import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
 import { pagesRouter } from "./pages";
 
-vi.mock("@acme/db/client", () => ({ db: {} }));
+const mocks = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return mocks.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
@@ -53,6 +58,7 @@ const { db, client, queries } = createPostgresFixture(
     ),
   ),
 );
+mocks.db = db;
 const owner = "save-safety-fixture";
 const workspaceId = crypto.randomUUID();
 const otherWorkspaceId = crypto.randomUUID();
@@ -524,7 +530,7 @@ const rename = (
     account: owner,
     documentId,
     id,
-    protocol: documentProtocol,
+    protocol: titleProtocol,
     ...titles,
   });
 
@@ -603,12 +609,12 @@ test("a rename from an older tab, or for another account, is refused", async () 
     account: owner,
     documentId: page.document_id,
     id: randomUUID(),
-    protocol: documentProtocol,
+    protocol: titleProtocol,
     replaces: page.title,
     title: "Renamed",
   };
   await expect(
-    caller.pages.updateTitle({ ...change, protocol: documentProtocol - 1 }),
+    caller.pages.updateTitle({ ...change, protocol: titleProtocol - 1 }),
   ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
   await expect(
     caller.pages.updateTitle({ ...change, account: "somebody" }),

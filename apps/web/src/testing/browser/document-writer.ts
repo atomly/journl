@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
-import {
-  createDocumentServer,
-  type DocumentAdapter,
-} from "@acme/better-editor/collaboration/document-server";
+import { createDocumentClient } from "@acme/better-editor/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import {
   type DocumentBlock,
   type DocumentOperation,
@@ -16,7 +14,6 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
-import { documentProtocol } from "~/documents/protocol";
 import { browserFixture } from "./data";
 import { documentApi } from "./fixtures";
 import { pageEditor } from "./writing";
@@ -24,18 +21,25 @@ import { pageEditor } from "./writing";
 /** What a reader without anything has. */
 const NOTHING = "AA==";
 
+const { version } = createDocumentClient({
+  definition: journlDocument,
+  url: "/api/documents",
+});
+
 async function answerOf(response: APIResponse) {
   expect(response.ok(), await response.text()).toBe(true);
   return (await response.json()).result.data.json;
 }
 
-/** What a browser says about itself when it saves. */
-async function callerOf(request: APIRequestContext) {
+/** Send what a browser sends when it reads or saves. */
+async function send(request: APIRequestContext, address: string, body: object) {
   const session = await request.get("/api/auth/get-session");
-  return {
-    account: (await session.json()).user.id,
-    protocol: documentProtocol,
-  };
+  const account = (await session.json()).user.id;
+  const response = await request.post(address, {
+    data: { account, version, ...body },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
 }
 
 /** Rename a page without a browser, like another device. */
@@ -44,72 +48,25 @@ export async function renameNote(
   note: { documentId: string },
   titles: { replaces: string; title: string },
 ) {
-  const { saved } = await answerOf(
-    await page.request.post(documentApi.rename, {
-      data: {
-        json: {
-          ...(await callerOf(page.request)),
-          documentId: note.documentId,
-          id: randomUUID(),
-          ...titles,
-        },
-      },
-    }),
-  );
+  const { saved } = await send(page.request, documentApi.rename, {
+    documentId: note.documentId,
+    id: randomUUID(),
+    ...titles,
+  });
   expect(saved).toBe(true);
 }
 
-/**
- * A document as another device sees it: read and saved over the network, with
- * the same requests that a browser sends.
- */
+/** A note as another device sees it. */
 async function openDocument(request: APIRequestContext, documentId: string) {
-  const caller = { ...(await callerOf(request)), documentId };
-  const opened = await answerOf(
-    await request.get(documentApi.read, {
-      params: {
-        input: JSON.stringify({ json: { ...caller, stateVector: NOTHING } }),
-      },
-    }),
-  );
-  const stored = {
+  const { revision, update } = await send(request, documentApi.read, {
     documentId,
-    revision: opened.revision,
-    state: opened.update,
-    structureRevision: 0,
-  };
-  const saved = { revision: opened.revision };
-  const adapter: DocumentAdapter<typeof journlDocument> = {
-    load: async () => stored,
-    transaction: (_, run) =>
-      run({
-        hasWrite: async () => false,
-        load: async () => stored,
-        async save({ update }, id) {
-          const receipt = await answerOf(
-            await request.post(documentApi.save, {
-              data: {
-                json: {
-                  ...caller,
-                  base: stored.revision,
-                  baseState: stored.state,
-                  id,
-                  stateVector: NOTHING,
-                  update,
-                },
-              },
-            }),
-          );
-          expect(receipt.saved).toBe(true);
-          saved.revision = receipt.latest.revision;
-        },
-      }),
-  };
-  const documents = createDocumentServer({
-    adapter,
-    definition: journlDocument,
+    stateVector: NOTHING,
   });
-  return { draft: await documents.open(documentId), saved };
+  const note = openReplica({
+    definition: journlDocument,
+    update: Buffer.from(update, "base64"),
+  });
+  return { note, revision, state: update };
 }
 
 /**
@@ -123,10 +80,20 @@ export async function writeToDocument(
   edit: (blocks: readonly DocumentBlock[]) => DocumentOperation[],
   id: string = randomUUID(),
 ): Promise<{ revision: number }> {
-  const { draft, saved } = await openDocument(request, documentId);
-  const { changed } = await draft.save(edit(draft.blocks), { id });
-  if (!changed) throw new Error("The edit changes nothing");
-  return saved;
+  const { note, revision, state } = await openDocument(request, documentId);
+  const change = note.edit(edit(note.blocks()));
+  note.destroy();
+  if (!change) throw new Error("The edit changes nothing");
+  const receipt = await send(request, documentApi.save, {
+    base: revision,
+    baseState: state,
+    documentId,
+    id,
+    stateVector: NOTHING,
+    update: Buffer.from(change).toString("base64"),
+  });
+  expect(receipt.saved).toBe(true);
+  return receipt.latest;
 }
 
 /** The document of the open page, or of one day in the journal. */
@@ -153,7 +120,10 @@ export async function savedBlocks(
   date?: string,
 ): Promise<readonly DocumentBlock[]> {
   const documentId = await documentOf(page, date);
-  return (await openDocument(page.request, documentId)).draft.blocks;
+  const { note } = await openDocument(page.request, documentId);
+  const blocks = note.blocks();
+  note.destroy();
+  return blocks;
 }
 
 /** The IDs of saved blocks in reading order. Links to a block use them. */

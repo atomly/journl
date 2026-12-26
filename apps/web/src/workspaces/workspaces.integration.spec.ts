@@ -1,14 +1,14 @@
-import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
+import type { DocumentSnapshot } from "@acme/better-editor/server";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
-import { documentProtocol } from "~/documents/protocol";
 import { moveToWorkspace } from "~/model/tree/move";
 import { readSiblings } from "~/model/tree/order";
 import { openWorkspaces } from "~/model/workspace";
+import { send } from "~/testing/document-requests";
 import { createPostgresFixture } from "~/testing/postgres";
 import { documentRouter } from "~/trpc/procedures/document";
 import { journalRouter } from "~/trpc/procedures/journal";
@@ -20,7 +20,12 @@ import { treeRouter } from "~/trpc/procedures/tree";
 import { workspaceRouter } from "~/trpc/procedures/workspace";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 
-vi.mock("@acme/db/client", () => ({ db: {} }));
+const mocks = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return mocks.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/usage/guards", () => ({ checkUsageQuota: vi.fn() }));
 vi.mock("~/explore/dispatch", () => ({ dispatchExploreRefresh: vi.fn() }));
@@ -31,6 +36,7 @@ vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
 }));
 const { db, client } = createPostgresFixture(schema);
+mocks.db = db;
 const router = createTRPCRouter({
   document: documentRouter,
   journal: journalRouter,
@@ -310,7 +316,6 @@ async function openDay(from: typeof personal) {
 }
 /** Write a paragraph the way a browser tab that shows `opened` would. */
 async function write(
-  from: typeof personal,
   opened: DocumentSnapshot,
   content: Extract<DocumentBlock, { type: "paragraph" }>["content"],
 ) {
@@ -329,12 +334,10 @@ async function write(
   ]);
   tab.destroy();
   if (!update) throw new Error("Missing local edit");
-  const { saved } = await from.document.commit({
-    account: "sam",
+  const { saved } = await send("sam", "commit", {
     base: opened.revision,
     documentId: opened.documentId,
     id: crypto.randomUUID(),
-    protocol: documentProtocol,
     stateVector,
     update: Buffer.from(update).toString("base64"),
   });
@@ -349,7 +352,7 @@ test("a move does not count as an edit", async () => {
   });
   const opened = (await personal.pages.getById({ id: page.id }))?.document;
   if (!opened) throw new Error("Missing document");
-  await write(personal, opened, "Written long ago");
+  await write(opened, "Written long ago");
   const edited = "2020-01-02 03:04:05+00";
   const tables = [
     "document",
@@ -376,7 +379,7 @@ test("move a journal entry to the same empty day in another workspace", async ()
   const work = await createWork();
   const other = caller(work.id);
   const opened = await openDay(personal);
-  await write(personal, opened, "Quarterly review");
+  await write(opened, "Quarterly review");
   // Looking at the empty day there must not get in the way.
   const blank = await openDay(other);
   await personal.journal.move({
@@ -403,7 +406,7 @@ test("move a journal entry to the same empty day in another workspace", async ()
     new Set([work.id]),
   );
   // A tab that still shows the entry in its old place can finish saving.
-  await write(personal, opened, "Late edit");
+  await write(opened, "Late edit");
   expect(
     JSON.stringify(
       await other.journal.getBetween({ from: day.date, to: day.date }),
@@ -416,8 +419,8 @@ test("moving a journal entry never replaces or merges writing", async () => {
   const other = caller(work.id);
   const mine = await openDay(personal);
   const theirs = await openDay(other);
-  await write(personal, mine, "Personal");
-  await write(other, theirs, "Work");
+  await write(mine, "Personal");
+  await write(theirs, "Work");
   const move = {
     date: day.date,
     documentId: mine.documentId,
@@ -431,13 +434,8 @@ test("moving a journal entry never replaces or merges writing", async () => {
     personal.journal.move({ ...move, workspaceId: homes.pat }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
-    caller(homes.pat, "pat").document.read({
-      account: "pat",
-      documentId: mine.documentId,
-      protocol: documentProtocol,
-      stateVector: "AA==",
-    }),
-  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    send("pat", "read", { documentId: mine.documentId, stateVector: "AA==" }),
+  ).rejects.toMatchObject({ reason: "missing" });
   expect(await personal.journal.getByDate(day)).toMatchObject({
     document_id: mine.documentId,
   });
@@ -545,7 +543,7 @@ test("links around a note stay inside the workspaces that may be read", async ()
   ] as const) {
     const opened = await api.pages.getById({ id: from.page.id });
     if (!opened?.document) throw new Error("Missing document");
-    await write(api, opened.document, [
+    await write(opened.document, [
       {
         content: [{ styles: {}, text: "See also", type: "text" }],
         href: to,

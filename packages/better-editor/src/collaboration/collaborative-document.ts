@@ -43,11 +43,14 @@ export type CollaborativeDocument<D extends DocumentDefinition> = {
   saveNow(): Promise<void>;
 };
 
-export type SaveState = {
+/** What all documents of one storage are waiting for. */
+export type EditsState = {
   /** Whether any edit is not saved yet. */
   unsaved: boolean;
   /** One that stopped a document comes before one that is tried again. */
   error?: SaveError;
+  /** A document whose editor failed, or could not open. */
+  stopped?: string;
 };
 
 export type SaveError = {
@@ -113,16 +116,16 @@ export function createCollaborativeDocument(
     },
     sync: () => live().sync(),
   };
-  setLive(document, live);
+  setLive(document, { live, options });
   return document;
 }
 
 /** Whether everything that uses `storage` is saved. */
-export const saveStateOf = (storage: EditStorage): SaveState =>
+export const editsStateOf = (storage: EditStorage): EditsState =>
   share(storage).state;
 
 /** @returns A function that stops listening. */
-export function onSaveState(storage: EditStorage, listener: () => void) {
+export function onEditsState(storage: EditStorage, listener: () => void) {
   const { listeners } = share(storage);
   listeners.add(listener);
   return () => void listeners.delete(listener);

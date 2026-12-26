@@ -1,8 +1,8 @@
 "use client";
 
-import { indexedDbStorage } from "@acme/better-editor/collaboration/indexed-db-storage";
 import { useEffect } from "react";
-import { keptTitles } from "./kept-titles";
+import { documentClient } from "~/documents/client";
+import { pageTitles } from "./page-titles";
 
 /**
  * Deletes the edits and titles an account kept on this device. Render it where the
@@ -11,11 +11,8 @@ import { keptTitles } from "./kept-titles";
  */
 export function ForgetUnsentEdits({ user }: { user: string }) {
   useEffect(() => {
-    // Nothing is kept when the browser has no IndexedDB.
-    indexedDbStorage(user)
-      .clear()
-      .catch(() => {});
-    keptTitles(user).clear();
+    pageTitles(user).storage.clear();
+    void documentClient.for(user).forget();
   }, [user]);
   return null;
 }

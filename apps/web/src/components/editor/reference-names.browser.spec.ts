@@ -208,7 +208,7 @@ function countRequests(page: Page) {
 function countRenames(page: Page) {
   let saved = 0;
   page.on("request", (request) => {
-    if (request.url().includes("pages.updateTitle")) saved++;
+    if (requests.renames.test(request.url())) saved++;
   });
   return () => saved;
 }
@@ -260,9 +260,7 @@ test("a rename that happened while the connection was closed shows once it is ba
       new PageTransitionEvent("pagehide", { persisted: true }),
     ),
   );
-  const saved = heading
-    .page()
-    .waitForResponse((response) => response.url().includes("updateTitle"));
+  const saved = heading.page().waitForResponse(requests.renames);
   await heading.fill(`Bookcase ${id}`);
   await saved;
   await expect(chip).toHaveText(`Shelf ${id}`);

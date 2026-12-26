@@ -18,6 +18,8 @@ import { authClient } from "~/auth/client";
 import { SaveStatus } from "~/components/editor/save-status";
 
 type UserHeaderProps = {
+  /** Somebody is signed in, so their notes can be saved. */
+  showsSaves: boolean;
   className?: string;
 };
 
@@ -33,7 +35,7 @@ function SessionGate({
   return children;
 }
 
-export function DashboardHeader({ className }: UserHeaderProps) {
+export function DashboardHeader({ className, showsSaves }: UserHeaderProps) {
   return (
     <header
       className={cn(
@@ -64,7 +66,7 @@ export function DashboardHeader({ className }: UserHeaderProps) {
             </NavigationMenuItem>
           </SessionGate>
           <SessionGate authenticated>
-            <SaveStatus />
+            {showsSaves && <SaveStatus />}
             <NavigationMenuItem>
               <NavigationMenuLink
                 className={navigationMenuTriggerStyle()}

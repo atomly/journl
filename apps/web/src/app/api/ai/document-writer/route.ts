@@ -1,6 +1,5 @@
-import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
+import { DocumentError } from "@acme/better-editor/server";
 import { db } from "@acme/db/client";
-import { after } from "next/server";
 import { streamDocumentWriter } from "~/ai/server/document-writer";
 import {
   InvalidDocumentWriterRequest,
@@ -12,8 +11,7 @@ import {
 } from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
-import { documentServer } from "~/documents/document-adapter";
-import { documentProtocol } from "~/documents/protocol";
+import { documents } from "~/documents/server";
 import { listWorkspaces } from "~/model/workspace";
 import { withUsageGuard } from "~/usage/guards";
 import { buildUsageQuotaExceededPayload } from "~/usage/quota-error";
@@ -22,7 +20,7 @@ export const maxDuration = 300;
 
 const handler = withAuthGuard(
   withUsageGuard(
-    async ({ user, session }, req: Request) => {
+    async ({ user }, req: Request) => {
       try {
         req.signal.throwIfAborted();
         let body: unknown;
@@ -44,8 +42,8 @@ const handler = withAuthGuard(
           );
         const workspaceId = workspace.active.id;
         if (request.saveTo) {
-          const { documentId, protocol, runId } = request.saveTo;
-          if (protocol !== documentProtocol)
+          const { documentId, runId, version } = request.saveTo;
+          if (version !== documents.version)
             return Response.json(
               { error: "Reload to update the editor." },
               { status: 412 },
@@ -60,12 +58,7 @@ const handler = withAuthGuard(
               { error: "Document not found" },
               { status: 404 },
             );
-          const documents = documentServer({
-            afterResponse: after,
-            db,
-            session,
-          });
-          const draft = await documents.open(documentId);
+          const draft = await documents.for(user.id).open(documentId);
           return await streamDocumentWriter({
             commit: (operations) =>
               draft.save(operations, { id: runId, signal: req.signal }),

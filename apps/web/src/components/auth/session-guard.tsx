@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { authClient } from "~/auth/client";
 import { recheckSession } from "~/auth/recheck-session";
 import { useComposerDraft } from "~/components/chat/chat-presentation";
-import { useHasUnsavedTitle } from "~/components/editor/editor-writes";
+import { useSaveState } from "~/components/editor/use-save-state";
 
 const SIGN_IN_PATH = "/auth/sign-in";
 
@@ -14,9 +14,9 @@ const SIGN_IN_PATH = "/auth/sign-in";
  * documents stay on this device and are sent after signing in again.
  */
 function useHasUnsavedText() {
-  const hasUnsavedTitle = useHasUnsavedTitle();
+  const { onlyHere } = useSaveState();
   const { draft } = useComposerDraft();
-  return hasUnsavedTitle || draft.trim() !== "";
+  return onlyHere || draft.trim() !== "";
 }
 
 /**

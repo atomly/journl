@@ -1,6 +1,6 @@
 "use client";
 
-import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import type { DocumentSnapshot } from "@acme/better-editor/collaboration";
 import { blockInAddress } from "@acme/better-editor/engine/block-address";
 import { goTo } from "@acme/better-editor/engine/open-note";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
@@ -10,7 +10,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
 import type { PageTitle } from "~/components/editor/page-titles";
-import { useDocument } from "~/components/editor/use-document";
+import { useNote } from "~/components/editor/use-note";
 import { usePageTitle } from "~/components/editor/use-page-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
@@ -26,16 +26,10 @@ export function PageEditor({
   page: Page & { document: DocumentSnapshot; references?: KnownReferences };
 }) {
   const workspaceId = useWorkspaceId();
-  const { id, document_id: documentId } = page;
+  const { document: snapshot, document_id: documentId, id } = page;
   const title = usePageTitle(page);
   const address = `/w/${workspaceId}/pages/${id}`;
-  const { document, editable, writer } = useDocument(page.document, {
-    href: address,
-    onEvent(event) {
-      if (event.type === "title")
-        title.receive({ title: event.title, updated_at: event.updatedAt });
-    },
-  });
+  const { document, editable, writer } = useNote(snapshot);
   const editor = useRef<Editor>(undefined);
   useAgentPageView(id, title);
   const goToLinkedBlock = (link: string) => {

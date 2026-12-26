@@ -9,8 +9,8 @@ import type { DocumentOperation } from "../spec/reader";
 import type { DocumentDefinition } from "../spec/types";
 import type {
   CollaborativeDocumentOptions,
+  EditsState,
   SaveError,
-  SaveState,
 } from "./collaborative-document";
 import {
   DocumentError,
@@ -58,18 +58,39 @@ type LeftEdits = {
   complete: ReadonlySet<UnsentEdits>;
 };
 
-const liveBehind = new WeakMap<object, () => LiveDocument>();
+type Behind = { live(): LiveDocument; options: Options };
+const behind = new WeakMap<object, Behind>();
 
 /** Note which live document a collaborative one stands for. */
-export function setLive(document: object, live: () => LiveDocument) {
-  liveBehind.set(document, live);
+export function setLive(document: object, what: Behind) {
+  behind.set(document, what);
+}
+
+function behindOf(document: object) {
+  const found = behind.get(document);
+  if (!found) throw new TypeError("Not a collaborative document");
+  return found;
 }
 
 /** What a collaborative document stands for. It opens on first use. */
-export function liveOf(document: object) {
-  const live = liveBehind.get(document);
-  if (!live) throw new TypeError("Not a collaborative document");
-  return live();
+export const liveOf = (document: object) => behindOf(document).live();
+
+/**
+ * Say that an editor of this document failed, or could not open it.
+ *
+ * @returns Call it when that editor is gone.
+ */
+export function reportStopped(document: object) {
+  const { snapshot, storage } = behindOf(document).options;
+  if (!storage) return () => {};
+  const shared = share(storage);
+  const view = { documentId: snapshot.documentId };
+  shared.stopped.add(view);
+  publish(shared);
+  return () => {
+    shared.stopped.delete(view);
+    publish(shared);
+  };
 }
 
 /** Everything in this tab that uses one storage. */
@@ -82,7 +103,9 @@ type Shared = {
   /** What closed tabs left, by document, until that document opens. */
   left: Promise<Map<string, UnsentEdits[]>>;
   listeners: Set<() => void>;
-  state: SaveState;
+  state: EditsState;
+  /** The editors that failed. */
+  stopped: Set<{ documentId: string }>;
 };
 const sharedBy = new WeakMap<EditStorage, Shared>();
 
@@ -96,6 +119,7 @@ export function share(storage: EditStorage): Shared {
     listeners: new Set(),
     recent: new Set(),
     state: { unsaved: false },
+    stopped: new Set(),
   };
   sharedBy.set(storage, shared);
   storage.onClear(() => {
@@ -133,8 +157,20 @@ function publish(shared: Shared) {
   const error =
     errors.find(({ kind }) => kind !== "unreachable") ?? errors.at(0);
   const unsaved = [...shared.active].some((live) => live.unsaved);
-  if (error === shared.state.error && unsaved === shared.state.unsaved) return;
-  shared.state = { unsaved, ...(error && { error }) };
+  const [failed] = shared.stopped;
+  const stopped = failed?.documentId;
+  const { state } = shared;
+  if (
+    error === state.error &&
+    stopped === state.stopped &&
+    unsaved === state.unsaved
+  )
+    return;
+  shared.state = {
+    unsaved,
+    ...(error && { error }),
+    ...(stopped && { stopped }),
+  };
   for (const listener of [...shared.listeners]) listener();
 }
 

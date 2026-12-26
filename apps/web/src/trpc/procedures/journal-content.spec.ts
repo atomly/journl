@@ -23,9 +23,13 @@ const saved = {
 
 // Exercise the same stored-row reader that runs when no shared state exists.
 function read(blocks: readonly StoredBlock[], edges: readonly StoredEdge[]) {
-  return readJournalContent(entry, async () => {
-    documentBlocks(blocks, edges);
-    return saved;
+  return readJournalContent(entry, async (documentId) => {
+    try {
+      documentBlocks(blocks, edges);
+      return saved;
+    } catch {
+      return { damaged: true, documentId };
+    }
   });
 }
 

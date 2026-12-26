@@ -1,6 +1,5 @@
 "use client";
 
-import { usePausedTyping } from "@acme/better-editor/ui/use-paused-typing";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -29,7 +28,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import type { SaveProblem } from "./editor-writes";
+import { usePausedTyping } from "~/documents/client";
+import { formatDate } from "~/lib/format-date";
+import type { SaveProblem } from "./use-save-state";
 
 type Description = {
   icon: LucideIcon;
@@ -40,9 +41,9 @@ type Description = {
 };
 
 export function describeProblem({
+  href,
   kind,
   unsaved,
-  write,
 }: SaveProblem): Description {
   switch (kind) {
     case "offline":
@@ -54,30 +55,31 @@ export function describeProblem({
         label: "Offline",
         title: "Offline",
       };
-    case "reload":
+    case "outdated":
       return {
         description: "This tab is running an older version of Journl.",
         icon: RefreshCwIcon,
         label: "Reload",
         title: "Reload to update the editor.",
       };
-    case "failed":
+    case "title not saved":
       return {
         description: "Check your connection and try again.",
         icon: TriangleAlertIcon,
         label: "Title not saved",
         title: "The title was not saved.",
       };
-    case "unavailable":
+    case "stopped":
       return {
-        description: write?.issue,
+        description:
+          "Copy any unsaved text before reopening this document. If it still won’t open, contact support.",
         icon: TriangleAlertIcon,
         label: "Editor unavailable",
         title: "This document can’t be edited safely.",
       };
     case "unreadable":
       return {
-        description: `${write?.issue} ${
+        description: `The writing of ${dayAt(href)} can’t be shown. It has not been changed. ${
           unsaved
             ? "Your other entries are being saved."
             : "Your other entries are saved."
@@ -86,15 +88,35 @@ export function describeProblem({
         label: "Entry not opened",
         title: "A journal entry could not be opened.",
       };
-    case "conflict":
+    case "missing":
       return {
-        description: write?.issue,
+        description: "This document is no longer available.",
+        icon: TriangleAlertIcon,
+        label: "Editing paused",
+        title: "Editing paused",
+      };
+    case "refused":
+      return {
+        description:
+          "These edits could not be saved. You can copy them from the editor before you discard them.",
         icon: TriangleAlertIcon,
         label: "Editing paused",
         title: "Editing paused",
       };
   }
 }
+
+/** The day of a journal entry, from its address. */
+function dayAt(href = "") {
+  const date = new Date(`${href.split("/").at(-1)}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? "this entry" : formatDate(date);
+}
+
+const PAUSES_EDITING: ReadonlySet<SaveProblem["kind"]> = new Set([
+  "missing",
+  "refused",
+  "stopped",
+]);
 
 type SaveNoticeProps = {
   problem: SaveProblem;
@@ -114,8 +136,7 @@ type SaveNoticeProps = {
  * Open the dialog automatically when editing has stopped or cannot start.
  */
 export function SaveNotice(props: SaveNoticeProps) {
-  return props.problem.kind === "conflict" ||
-    props.problem.kind === "unavailable" ? (
+  return PAUSES_EDITING.has(props.problem.kind) ? (
     <EditingPaused {...props} />
   ) : (
     <ProblemDetails key={props.problem.kind} {...props} />
@@ -124,7 +145,7 @@ export function SaveNotice(props: SaveNoticeProps) {
 
 function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
   const { title, description } = describeProblem(problem);
-  const { kind, write } = problem;
+  const { kind, tryAgain } = problem;
   const icon = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const explained = useRef(false);
@@ -133,7 +154,7 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
     setOpen(next);
   };
   usePausedTyping(() => {
-    if (kind !== "reload") return;
+    if (kind !== "outdated") return;
     if (explained.current) flash(icon.current);
     else showDetails(true);
   });
@@ -155,16 +176,13 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
           <PopoverDescription>{description}</PopoverDescription>
         </PopoverHeader>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {kind === "reload" && (
+          {kind === "outdated" && (
             <Button className="pointer-coarse:min-h-11" onClick={onReload}>
               Reload
             </Button>
           )}
-          {kind === "failed" && (
-            <Button
-              className="pointer-coarse:min-h-11"
-              onClick={() => write?.retry?.()}
-            >
+          {tryAgain && (
+            <Button className="pointer-coarse:min-h-11" onClick={tryAgain}>
               Try again
             </Button>
           )}
@@ -189,7 +207,8 @@ function EditingPaused({
   const dialog = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
   usePausedTyping(() => flash(icon.current));
-  const { write } = problem;
+  const { discard, unsaved } = problem;
+  const canDiscard = unsaved && discard !== undefined;
   const { title, description } = describeProblem(problem);
   return (
     <>
@@ -215,7 +234,7 @@ function EditingPaused({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>
-              {write?.busy ? "Review my edits first" : "Close"}
+              {canDiscard ? "Review my edits first" : "Close"}
             </AlertDialogCancel>
             {documentHref && (
               <OpenDocument
@@ -223,8 +242,8 @@ function EditingPaused({
                 onClick={() => onMinimize(true)}
               />
             )}
-            {write?.busy && (
-              <Button variant="destructive" onClick={() => write.discard?.()}>
+            {canDiscard && (
+              <Button variant="destructive" onClick={() => void discard()}>
                 Discard unsaved edits and reopen
               </Button>
             )}
@@ -256,7 +275,7 @@ type ProblemIconProps = React.ComponentProps<typeof Button> & {
 
 function ProblemIcon({ problem, ...props }: ProblemIconProps) {
   const { icon: Icon, label } = describeProblem(problem);
-  const needsUser = problem.kind !== "offline" && problem.kind !== "reload";
+  const needsUser = problem.kind !== "offline" && problem.kind !== "outdated";
   return (
     <Button
       size="icon"

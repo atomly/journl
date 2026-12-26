@@ -1,6 +1,9 @@
 "use client";
 
-import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import {
+  type DocumentSnapshot,
+  documentSaved,
+} from "@acme/better-editor/collaboration";
 import { goTo, read, startWriting } from "@acme/better-editor/engine/open-note";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
@@ -21,10 +24,12 @@ import {
   useState,
 } from "react";
 import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
-import { useDocumentReadError } from "~/components/editor/editor-writes";
-import { useDocument } from "~/components/editor/use-document";
+import { useNote } from "~/components/editor/use-note";
+import { useUnreadableEntry } from "~/components/editor/use-save-state";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
+import { useDocumentEvent } from "~/documents/client";
+import { documentMoved, titleChanged } from "~/documents/events";
 import { useOnline } from "~/hooks/use-online";
 import { formatDate } from "~/lib/format-date";
 import { journalTitle } from "~/lib/journal-date";
@@ -47,7 +52,7 @@ type JournalEntryContextValue = {
   saveNow?: () => Promise<void>;
   today: string;
   /** The saved copy. Absent until it is loaded. */
-  document?: DocumentSnapshot;
+  snapshot?: DocumentSnapshot;
   references?: KnownReferences;
   isUnreadable: boolean;
   /** Ask the server for the day again, because its document is another one. */
@@ -78,7 +83,6 @@ export function JournalEntryProvider({
   const value = useMemo(
     () => ({
       date: entry.date,
-      document: entry.document,
       documentId: entry.document_id ?? null,
       editor,
       formattedDate: formatDate(new Date(`${entry.date}T00:00:00`)),
@@ -87,6 +91,7 @@ export function JournalEntryProvider({
       markWritten: () =>
         onEntryChange({ ...entry, document_id: entry.document?.documentId }),
       references: entry.references,
+      snapshot: entry.document,
       today,
     }),
     [entry, lookUp, onEntryChange, today],
@@ -227,21 +232,19 @@ type JournalEntryEditorProps = Pick<
  * something is written.
  */
 export function JournalEntryEditor(props: JournalEntryEditorProps) {
-  const { document, formattedDate, isUnreadable, lookUp } = useJournalEntry();
+  const { date, isUnreadable, lookUp, snapshot } = useJournalEntry();
+  const workspaceId = useWorkspaceId();
   const isOnline = useOnline();
-  const isUnknown = !document && !isUnreadable;
+  const isUnknown = !snapshot && !isUnreadable;
   useEffect(() => {
     if (isUnknown) lookUp();
   }, [isUnknown, lookUp]);
   // The header says so too, unless something is more urgent.
-  useDocumentReadError(
-    isUnreadable
-      ? `The writing of ${formattedDate} can’t be shown. It has not been changed.`
-      : undefined,
-    "unreadable",
+  useUnreadableEntry(
+    isUnreadable ? `/w/${workspaceId}/journal/${date}` : undefined,
   );
 
-  if (document) return <OpenJournalEntry {...props} snapshot={document} />;
+  if (snapshot) return <OpenJournalEntry {...props} snapshot={snapshot} />;
   if (isUnreadable) return <UnreadableEntry>{props.children}</UnreadableEntry>;
   if (!isOnline)
     return (
@@ -272,19 +275,16 @@ function OpenJournalEntry({
   const entry = useJournalEntry();
   const { date, documentId, lookUp, markWritten, references, today } = entry;
   const address = `/w/${workspaceId}/journal/${date}`;
-  const { document, editable, missing, saveNow, writer } = useDocument(
-    snapshot,
-    {
-      href: address,
-      onEvent(event) {
-        // Only pages have titles. The entry became one, so the day has another
-        // document now. What was typed here stays with the page.
-        if (event.type === "title" || event.type === "moved") lookUp();
-        else if (event.type === "revision" && event.revision > 0 && !documentId)
-          markWritten();
-      },
-    },
-  );
+  const { document, editable, missing, saveNow, writer } = useNote(snapshot, {
+    href: address,
+  });
+  // Only pages have titles. The entry became one, so the day has another
+  // document now. What was typed here stays with the page.
+  useDocumentEvent(titleChanged, document.id, lookUp);
+  useDocumentEvent(documentMoved, document.id, lookUp);
+  useDocumentEvent(documentSaved, document.id, ({ revision }) => {
+    if (revision > 0 && !documentId) markWritten();
+  });
 
   // Once the edits of a deleted document are gone, show what the day has now.
   const wasMissing = useRef(false);

@@ -1,0 +1,834 @@
+{
+  "notes": [
+    {
+      "blocks": [
+        {
+          "content": "First",
+          "id": "00000000-0000-4000-8000-000000000011",
+          "type": "paragraph"
+        },
+        {
+          "content": "Second",
+          "id": "00000000-0000-4000-8000-000000000012",
+          "type": "paragraph"
+        },
+        {
+          "content": "Third",
+          "id": "00000000-0000-4000-8000-000000000013",
+          "type": "paragraph"
+        }
+      ],
+      "documentId": "00000000-0000-4000-8000-000000000001",
+      "name": "a note",
+      "opened": "AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA==",
+      "state": "AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA=="
+    },
+    {
+      "blocks": [
+        {
+          "content": "Written long ago",
+          "id": "00000000-0000-4000-8000-000000000021",
+          "type": "paragraph"
+        },
+        {
+          "content": "With a list",
+          "id": "00000000-0000-4000-8000-000000000022",
+          "type": "bulletListItem"
+        }
+      ],
+      "documentId": "00000000-0000-4000-8000-000000000002",
+      "name": "an old note, never opened since live editing",
+      "opened": "AQrtvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIQV3JpdHRlbiBsb25nIGFnbygA7b0BAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAyMYftvQEAAxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BFAMOYnVsbGV0TGlzdEl0ZW0HAO29ARUGBADtvQEWC1dpdGggYSBsaXN0KADtvQEUAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDIyAA==",
+      "state": null
+    },
+    {
+      "blocks": [
+        {
+          "content": {
+            "rows": [
+              {
+                "cells": [
+                  {
+                    "content": "Name",
+                    "type": "tableCell"
+                  },
+                  {
+                    "content": "City",
+                    "type": "tableCell"
+                  }
+                ]
+              },
+              {
+                "cells": [
+                  {
+                    "content": "Ann",
+                    "type": "tableCell"
+                  },
+                  {
+                    "content": "Rome",
+                    "type": "tableCell"
+                  }
+                ]
+              }
+            ],
+            "type": "tableContent"
+          },
+          "id": "00000000-0000-4000-8000-000000000031",
+          "type": "table"
+        }
+      ],
+      "documentId": "00000000-0000-4000-8000-000000000003",
+      "name": "a note with a table",
+      "opened": "AR7tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADBXRhYmxlBwDtvQEBAwh0YWJsZVJvdwcA7b0BAgMJdGFibGVDZWxsBwDtvQEDAw50YWJsZVBhcmFncmFwaAcA7b0BBAYEAO29AQUETmFtZSgA7b0BAwdjb2xzcGFuAX0BKADtvQEDB3Jvd3NwYW4BfQGH7b0BAwMJdGFibGVDZWxsBwDtvQEMAw50YWJsZVBhcmFncmFwaAcA7b0BDQYEAO29AQ4EQ2l0eSgA7b0BDAdjb2xzcGFuAX0BKADtvQEMB3Jvd3NwYW4BfQGH7b0BAgMIdGFibGVSb3cHAO29ARUDCXRhYmxlQ2VsbAcA7b0BFgMOdGFibGVQYXJhZ3JhcGgHAO29ARcGBADtvQEYA0FubigA7b0BFgdjb2xzcGFuAX0BKADtvQEWB3Jvd3NwYW4BfQGH7b0BFgMJdGFibGVDZWxsBwDtvQEeAw50YWJsZVBhcmFncmFwaAcA7b0BHwYEAO29ASAEUm9tZSgA7b0BHgdjb2xzcGFuAX0BKADtvQEeB3Jvd3NwYW4BfQEoAO29AQEOY29udGVudFByZXNlbnQBeCgA7b0BAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAzMQA=",
+      "state": "AR7tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADBXRhYmxlBwDtvQEBAwh0YWJsZVJvdwcA7b0BAgMJdGFibGVDZWxsBwDtvQEDAw50YWJsZVBhcmFncmFwaAcA7b0BBAYEAO29AQUETmFtZSgA7b0BAwdjb2xzcGFuAX0BKADtvQEDB3Jvd3NwYW4BfQGH7b0BAwMJdGFibGVDZWxsBwDtvQEMAw50YWJsZVBhcmFncmFwaAcA7b0BDQYEAO29AQ4EQ2l0eSgA7b0BDAdjb2xzcGFuAX0BKADtvQEMB3Jvd3NwYW4BfQGH7b0BAgMIdGFibGVSb3cHAO29ARUDCXRhYmxlQ2VsbAcA7b0BFgMOdGFibGVQYXJhZ3JhcGgHAO29ARcGBADtvQEYA0FubigA7b0BFgdjb2xzcGFuAX0BKADtvQEWB3Jvd3NwYW4BfQGH7b0BFgMJdGFibGVDZWxsBwDtvQEeAw50YWJsZVBhcmFncmFwaAcA7b0BHwYEAO29ASAEUm9tZSgA7b0BHgdjb2xzcGFuAX0BKADtvQEeB3Jvd3NwYW4BfQEoAO29AQEOY29udGVudFByZXNlbnQBeCgA7b0BAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAzMQA="
+    }
+  ],
+  "protocol": 6,
+  "writes": [
+    {
+      "answer": {
+        "latest": {
+          "revision": 1,
+          "update": false
+        },
+        "saved": true
+      },
+      "name": "a normal edit, with a mention",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "First, see ",
+                    "type": "text"
+                  },
+                  {
+                    "props": {
+                      "blockId": "",
+                      "documentId": "00000000-0000-4000-8000-000000000002",
+                      "label": "",
+                      "resolutionToken": "",
+                      "targetKind": "document",
+                      "url": "",
+                      "version": 1
+                    },
+                    "type": "contentReference"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000011",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Second",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000012",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Third",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000013",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000011",
+              "to_id": "00000000-0000-4000-8000-000000000012",
+              "type": "sibling"
+            },
+            {
+              "from_id": "00000000-0000-4000-8000-000000000012",
+              "to_id": "00000000-0000-4000-8000-000000000013",
+              "type": "sibling"
+            }
+          ],
+          "references": [
+            {
+              "occurrence_path": "/content/1",
+              "presentation": "badge",
+              "source_block_id": "00000000-0000-4000-8000-000000000011",
+              "target_document_id": "00000000-0000-4000-8000-000000000002",
+              "target_identity": "explicit",
+              "target_key": "document:00000000-0000-4000-8000-000000000002",
+              "target_kind": "document"
+            }
+          ]
+        },
+        "shared": {
+          "revision": 1,
+          "state": "AgPro9xXAITtvQEHBiwgc2VlIIftvQECAxBjb250ZW50UmVmZXJlbmNlKADro9xXBgVwcm9wcwF2BwdibG9ja0lkdwAKZG9jdW1lbnRJZHckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyBWxhYmVsdwAPcmVzb2x1dGlvblRva2VudwAKdGFyZ2V0S2luZHcIZG9jdW1lbnQDdXJsdwAHdmVyc2lvbn0BD+29AQAHAQRib2R5AxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BAAMJcGFyYWdyYXBoBwDtvQEBBgQA7b0BAgVGaXJzdCgA7b0BAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMYftvQEAAxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BCQMJcGFyYWdyYXBoBwDtvQEKBgQA7b0BCwZTZWNvbmQoAO29AQkCaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTKH7b0BCQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29ARMDCXBhcmFncmFwaAcA7b0BFAYEAO29ARUFVGhpcmQoAO29ARMCaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTMA",
+          "structureRevision": 0
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000001",
+        "id": "697f1ae4-dcbc-4094-a08b-5efd39686f00",
+        "stateVector": "Ae29ARw=",
+        "update": "AQPro9xXAITtvQEHBiwgc2VlIIftvQECAxBjb250ZW50UmVmZXJlbmNlKADro9xXBgVwcm9wcwF2BwdibG9ja0lkdwAKZG9jdW1lbnRJZHckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyBWxhYmVsdwAPcmVzb2x1dGlvblRva2VudwAKdGFyZ2V0S2luZHcIZG9jdW1lbnQDdXJsdwAHdmVyc2lvbn0BAA=="
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 2,
+          "update": true
+        },
+        "saved": true
+      },
+      "name": "a late edit of another line",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "First, see ",
+                    "type": "text"
+                  },
+                  {
+                    "props": {
+                      "blockId": "",
+                      "documentId": "00000000-0000-4000-8000-000000000002",
+                      "label": "",
+                      "resolutionToken": "",
+                      "targetKind": "document",
+                      "url": "",
+                      "version": 1
+                    },
+                    "type": "contentReference"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000011",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Second",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000012",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Third, typed late",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000013",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000011",
+              "to_id": "00000000-0000-4000-8000-000000000012",
+              "type": "sibling"
+            },
+            {
+              "from_id": "00000000-0000-4000-8000-000000000012",
+              "to_id": "00000000-0000-4000-8000-000000000013",
+              "type": "sibling"
+            }
+          ],
+          "references": [
+            {
+              "occurrence_path": "/content/1",
+              "presentation": "badge",
+              "source_block_id": "00000000-0000-4000-8000-000000000011",
+              "target_document_id": "00000000-0000-4000-8000-000000000002",
+              "target_identity": "explicit",
+              "target_key": "document:00000000-0000-4000-8000-000000000002",
+              "target_kind": "document"
+            }
+          ]
+        },
+        "shared": {
+          "revision": 2,
+          "state": "AwHOoc7sCACE7b0BGgwsIHR5cGVkIGxhdGUD66PcVwCE7b0BBwYsIHNlZSCH7b0BAgMQY29udGVudFJlZmVyZW5jZSgA66PcVwYFcHJvcHMBdgcHYmxvY2tJZHcACmRvY3VtZW50SWR3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMgVsYWJlbHcAD3Jlc29sdXRpb25Ub2tlbncACnRhcmdldEtpbmR3CGRvY3VtZW50A3VybHcAB3ZlcnNpb259AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA==",
+          "structureRevision": 0
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000001",
+        "id": "a65501a9-eab0-4174-87b3-dcb707a67374",
+        "stateVector": "Ae29ARw=",
+        "update": "AQHOoc7sCACE7b0BGgwsIHR5cGVkIGxhdGUA"
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 2,
+          "update": true
+        },
+        "saved": true
+      },
+      "name": "the first edit again, because its answer was lost",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "First, see ",
+                    "type": "text"
+                  },
+                  {
+                    "props": {
+                      "blockId": "",
+                      "documentId": "00000000-0000-4000-8000-000000000002",
+                      "label": "",
+                      "resolutionToken": "",
+                      "targetKind": "document",
+                      "url": "",
+                      "version": 1
+                    },
+                    "type": "contentReference"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000011",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Second",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000012",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Third, typed late",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000013",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000011",
+              "to_id": "00000000-0000-4000-8000-000000000012",
+              "type": "sibling"
+            },
+            {
+              "from_id": "00000000-0000-4000-8000-000000000012",
+              "to_id": "00000000-0000-4000-8000-000000000013",
+              "type": "sibling"
+            }
+          ],
+          "references": [
+            {
+              "occurrence_path": "/content/1",
+              "presentation": "badge",
+              "source_block_id": "00000000-0000-4000-8000-000000000011",
+              "target_document_id": "00000000-0000-4000-8000-000000000002",
+              "target_identity": "explicit",
+              "target_key": "document:00000000-0000-4000-8000-000000000002",
+              "target_kind": "document"
+            }
+          ]
+        },
+        "shared": {
+          "revision": 2,
+          "state": "AwHOoc7sCACE7b0BGgwsIHR5cGVkIGxhdGUD66PcVwCE7b0BBwYsIHNlZSCH7b0BAgMQY29udGVudFJlZmVyZW5jZSgA66PcVwYFcHJvcHMBdgcHYmxvY2tJZHcACmRvY3VtZW50SWR3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMgVsYWJlbHcAD3Jlc29sdXRpb25Ub2tlbncACnRhcmdldEtpbmR3CGRvY3VtZW50A3VybHcAB3ZlcnNpb259AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA==",
+          "structureRevision": 0
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000001",
+        "id": "697f1ae4-dcbc-4094-a08b-5efd39686f00",
+        "stateVector": "Ae29ARw=",
+        "update": "AQPro9xXAITtvQEHBiwgc2VlIIftvQECAxBjb250ZW50UmVmZXJlbmNlKADro9xXBgVwcm9wcwF2BwdibG9ja0lkdwAKZG9jdW1lbnRJZHckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyBWxhYmVsdwAPcmVzb2x1dGlvblRva2VudwAKdGFyZ2V0S2luZHcIZG9jdW1lbnQDdXJsdwAHdmVyc2lvbn0BAA=="
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 2,
+          "update": false
+        },
+        "saved": false
+      },
+      "name": "a late move, which needs the copy that it was made on",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "First, see ",
+                    "type": "text"
+                  },
+                  {
+                    "props": {
+                      "blockId": "",
+                      "documentId": "00000000-0000-4000-8000-000000000002",
+                      "label": "",
+                      "resolutionToken": "",
+                      "targetKind": "document",
+                      "url": "",
+                      "version": 1
+                    },
+                    "type": "contentReference"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000011",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Second",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000012",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Third, typed late",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000013",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000011",
+              "to_id": "00000000-0000-4000-8000-000000000012",
+              "type": "sibling"
+            },
+            {
+              "from_id": "00000000-0000-4000-8000-000000000012",
+              "to_id": "00000000-0000-4000-8000-000000000013",
+              "type": "sibling"
+            }
+          ],
+          "references": [
+            {
+              "occurrence_path": "/content/1",
+              "presentation": "badge",
+              "source_block_id": "00000000-0000-4000-8000-000000000011",
+              "target_document_id": "00000000-0000-4000-8000-000000000002",
+              "target_identity": "explicit",
+              "target_key": "document:00000000-0000-4000-8000-000000000002",
+              "target_kind": "document"
+            }
+          ]
+        },
+        "shared": {
+          "revision": 2,
+          "state": "AwHOoc7sCACE7b0BGgwsIHR5cGVkIGxhdGUD66PcVwCE7b0BBwYsIHNlZSCH7b0BAgMQY29udGVudFJlZmVyZW5jZSgA66PcVwYFcHJvcHMBdgcHYmxvY2tJZHcACmRvY3VtZW50SWR3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMgVsYWJlbHcAD3Jlc29sdXRpb25Ub2tlbncACnRhcmdldEtpbmR3CGRvY3VtZW50A3VybHcAB3ZlcnNpb259AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA==",
+          "structureRevision": 0
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000001",
+        "id": "3fe18317-9db5-49c3-9547-dd97959f01a9",
+        "stateVector": "Ae29ARw=",
+        "update": "AQWyzKzODwCH7b0BEwMRYmV0dGVyRWRpdG9yQmxvY2sHALLMrM4PAAMJcGFyYWdyYXBoBwCyzKzODwEGBACyzKzODwIFRmlyc3QoALLMrM4PAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMQHtvQEBAAk="
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 3,
+          "update": true
+        },
+        "saved": true
+      },
+      "name": "the same move, with that copy",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "First, see ",
+                    "type": "text"
+                  },
+                  {
+                    "props": {
+                      "blockId": "",
+                      "documentId": "00000000-0000-4000-8000-000000000002",
+                      "label": "",
+                      "resolutionToken": "",
+                      "targetKind": "document",
+                      "url": "",
+                      "version": 1
+                    },
+                    "type": "contentReference"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000011",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "Second",
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000012",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Third, typed late",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000013",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000012",
+              "to_id": "00000000-0000-4000-8000-000000000013",
+              "type": "sibling"
+            },
+            {
+              "from_id": "00000000-0000-4000-8000-000000000013",
+              "to_id": "00000000-0000-4000-8000-000000000011",
+              "type": "sibling"
+            }
+          ],
+          "references": [
+            {
+              "occurrence_path": "/content/1",
+              "presentation": "badge",
+              "source_block_id": "00000000-0000-4000-8000-000000000011",
+              "target_document_id": "00000000-0000-4000-8000-000000000002",
+              "target_identity": "explicit",
+              "target_key": "document:00000000-0000-4000-8000-000000000002",
+              "target_kind": "document"
+            }
+          ]
+        },
+        "shared": {
+          "revision": 3,
+          "state": "BQWyzKzODwCH7b0BEwMRYmV0dGVyRWRpdG9yQmxvY2sHALLMrM4PAAMJcGFyYWdyYXBoBwCyzKzODwEGBACyzKzODwIFRmlyc3QoALLMrM4PAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMQOOhp3CDwCEssyszg8HBiwgc2VlIIeyzKzODwIDEGNvbnRlbnRSZWZlcmVuY2UoAI6GncIPBgVwcm9wcwF2BwdibG9ja0lkdwAKZG9jdW1lbnRJZHckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyBWxhYmVsdwAPcmVzb2x1dGlvblRva2VudwAKdGFyZ2V0S2luZHcIZG9jdW1lbnQDdXJsdwAHdmVyc2lvbn0BAc6hzuwIAITtvQEaDCwgdHlwZWQgbGF0ZQHro9xXAAAIDO29AQABAQRib2R5AQAIh+29AQADEWJldHRlckVkaXRvckJsb2NrBwDtvQEJAwlwYXJhZ3JhcGgHAO29AQoGBADtvQELBlNlY29uZCgA7b0BCQJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMoftvQEJAxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BEwMJcGFyYWdyYXBoBwDtvQEUBgQA7b0BFQVUaGlyZCgA7b0BEwJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMwLro9xXAQAI7b0BAQAJ",
+          "structureRevision": 3
+        }
+      },
+      "write": {
+        "base": 0,
+        "baseState": "AQ/tvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIFRmlyc3QoAO29AQACaWQBdyQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMTGH7b0BAAMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQkDCXBhcmFncmFwaAcA7b0BCgYEAO29AQsGU2Vjb25kKADtvQEJAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEyh+29AQkDEWJldHRlckVkaXRvckJsb2NrBwDtvQETAwlwYXJhZ3JhcGgHAO29ARQGBADtvQEVBVRoaXJkKADtvQETAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEzAA==",
+        "documentId": "00000000-0000-4000-8000-000000000001",
+        "id": "3fe18317-9db5-49c3-9547-dd97959f01a9",
+        "stateVector": "Ae29ARw=",
+        "update": "AQWyzKzODwCH7b0BEwMRYmV0dGVyRWRpdG9yQmxvY2sHALLMrM4PAAMJcGFyYWdyYXBoBwCyzKzODwEGBACyzKzODwIFRmlyc3QoALLMrM4PAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAxMQHtvQEBAAk="
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 1,
+          "update": false
+        },
+        "saved": true
+      },
+      "name": "the first edit of an old note",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Written long ago, and today",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              "id": "00000000-0000-4000-8000-000000000021",
+              "parent_id": null
+            },
+            {
+              "data": {
+                "content": "With a list",
+                "type": "bulletListItem"
+              },
+              "id": "00000000-0000-4000-8000-000000000022",
+              "parent_id": null
+            }
+          ],
+          "edges": [
+            {
+              "from_id": "00000000-0000-4000-8000-000000000021",
+              "to_id": "00000000-0000-4000-8000-000000000022",
+              "type": "sibling"
+            }
+          ],
+          "references": []
+        },
+        "shared": {
+          "revision": 1,
+          "state": "AgGnlfqRCgCE7b0BEgssIGFuZCB0b2RheQrtvQEABwEEYm9keQMRYmV0dGVyRWRpdG9yQmxvY2sHAO29AQADCXBhcmFncmFwaAcA7b0BAQYEAO29AQIQV3JpdHRlbiBsb25nIGFnbygA7b0BAAJpZAF3JDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAyMYftvQEAAxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BFAMOYnVsbGV0TGlzdEl0ZW0HAO29ARUGBADtvQEWC1dpdGggYSBsaXN0KADtvQEUAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDIyAA==",
+          "structureRevision": 0
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000002",
+        "id": "dc28f761-c332-4b0b-8fd5-e994eb8df4ff",
+        "stateVector": "Ae29ASM=",
+        "update": "AQGnlfqRCgCE7b0BEgssIGFuZCB0b2RheQA="
+      }
+    },
+    {
+      "answer": {
+        "latest": {
+          "revision": 1,
+          "update": false
+        },
+        "saved": true
+      },
+      "name": "an edit in a table",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": {
+                  "rows": [
+                    {
+                      "cells": [
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Name",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        },
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "City",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        }
+                      ]
+                    },
+                    {
+                      "cells": [
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Ann",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        },
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Rome, Italy",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "tableContent"
+                },
+                "type": "table"
+              },
+              "id": "00000000-0000-4000-8000-000000000031",
+              "parent_id": null
+            }
+          ],
+          "edges": [],
+          "references": []
+        },
+        "shared": {
+          "revision": 1,
+          "state": "AgGY7YbYCwCE7b0BJAcsIEl0YWx5Hu29AQAHAQRib2R5AxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BAAMFdGFibGUHAO29AQEDCHRhYmxlUm93BwDtvQECAwl0YWJsZUNlbGwHAO29AQMDDnRhYmxlUGFyYWdyYXBoBwDtvQEEBgQA7b0BBQROYW1lKADtvQEDB2NvbHNwYW4BfQEoAO29AQMHcm93c3BhbgF9AYftvQEDAwl0YWJsZUNlbGwHAO29AQwDDnRhYmxlUGFyYWdyYXBoBwDtvQENBgQA7b0BDgRDaXR5KADtvQEMB2NvbHNwYW4BfQEoAO29AQwHcm93c3BhbgF9AYftvQECAwh0YWJsZVJvdwcA7b0BFQMJdGFibGVDZWxsBwDtvQEWAw50YWJsZVBhcmFncmFwaAcA7b0BFwYEAO29ARgDQW5uKADtvQEWB2NvbHNwYW4BfQEoAO29ARYHcm93c3BhbgF9AYftvQEWAwl0YWJsZUNlbGwHAO29AR4DDnRhYmxlUGFyYWdyYXBoBwDtvQEfBgQA7b0BIARSb21lKADtvQEeB2NvbHNwYW4BfQEoAO29AR4Hcm93c3BhbgF9ASgA7b0BAQ5jb250ZW50UHJlc2VudAF4KADtvQEAAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDMxAA==",
+          "structureRevision": 1
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000003",
+        "id": "e71688f6-10c9-41bc-9910-340c7fe559dc",
+        "stateVector": "Ae29ASk=",
+        "update": "AQGY7YbYCwCE7b0BJAcsIEl0YWx5AA=="
+      }
+    },
+    {
+      "answer": {
+        "refused": "BAD_REQUEST"
+      },
+      "name": "a damaged edit",
+      "stored": {
+        "rows": {
+          "blocks": [
+            {
+              "data": {
+                "content": {
+                  "rows": [
+                    {
+                      "cells": [
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Name",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        },
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "City",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        }
+                      ]
+                    },
+                    {
+                      "cells": [
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Ann",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        },
+                        {
+                          "content": [
+                            {
+                              "styles": {},
+                              "text": "Rome, Italy",
+                              "type": "text"
+                            }
+                          ],
+                          "type": "tableCell"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "tableContent"
+                },
+                "type": "table"
+              },
+              "id": "00000000-0000-4000-8000-000000000031",
+              "parent_id": null
+            }
+          ],
+          "edges": [],
+          "references": []
+        },
+        "shared": {
+          "revision": 1,
+          "state": "AgGY7YbYCwCE7b0BJAcsIEl0YWx5Hu29AQAHAQRib2R5AxFiZXR0ZXJFZGl0b3JCbG9jawcA7b0BAAMFdGFibGUHAO29AQEDCHRhYmxlUm93BwDtvQECAwl0YWJsZUNlbGwHAO29AQMDDnRhYmxlUGFyYWdyYXBoBwDtvQEEBgQA7b0BBQROYW1lKADtvQEDB2NvbHNwYW4BfQEoAO29AQMHcm93c3BhbgF9AYftvQEDAwl0YWJsZUNlbGwHAO29AQwDDnRhYmxlUGFyYWdyYXBoBwDtvQENBgQA7b0BDgRDaXR5KADtvQEMB2NvbHNwYW4BfQEoAO29AQwHcm93c3BhbgF9AYftvQECAwh0YWJsZVJvdwcA7b0BFQMJdGFibGVDZWxsBwDtvQEWAw50YWJsZVBhcmFncmFwaAcA7b0BFwYEAO29ARgDQW5uKADtvQEWB2NvbHNwYW4BfQEoAO29ARYHcm93c3BhbgF9AYftvQEWAwl0YWJsZUNlbGwHAO29AR4DDnRhYmxlUGFyYWdyYXBoBwDtvQEfBgQA7b0BIARSb21lKADtvQEeB2NvbHNwYW4BfQEoAO29AR4Hcm93c3BhbgF9ASgA7b0BAQ5jb250ZW50UHJlc2VudAF4KADtvQEAAmlkAXckMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDMxAA==",
+          "structureRevision": 1
+        }
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000003",
+        "id": "afaef137-a425-4228-b230-a06d9d01d64a",
+        "stateVector": "Ae29ASk=",
+        "update": "AQID"
+      }
+    },
+    {
+      "answer": {
+        "refused": "NOT_FOUND"
+      },
+      "name": "an edit of a note that is gone",
+      "stored": {
+        "rows": {
+          "blocks": [],
+          "edges": [],
+          "references": []
+        },
+        "shared": null
+      },
+      "write": {
+        "base": 0,
+        "documentId": "00000000-0000-4000-8000-000000000009",
+        "id": "dbe90851-101f-4530-892e-a6ef7018ad7d",
+        "stateVector": "Ae29ARw=",
+        "update": "AQGn58GkAwCE7b0BEQ1Ob3doZXJlIHRvIGdvAe29AQEMBg=="
+      }
+    }
+  ]
+}

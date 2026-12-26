@@ -2,14 +2,10 @@
 
 import type { Page } from "@acme/db/schema";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { useEditorWrites } from "./editor-writes";
+import { useDocumentEvent } from "~/documents/client";
+import { titleChanged } from "~/documents/events";
 import type { PageTitle } from "./page-titles";
-
-function usePageTitles() {
-  const writes = useEditorWrites();
-  if (!writes) throw new Error("Page titles need a signed-in editor owner");
-  return writes.titles;
-}
+import { usePageTitles } from "./writing-provider";
 
 /** Edit the title of the open page. It is still saved after the page closed. */
 export function usePageTitle(page: Page): PageTitle {
@@ -19,6 +15,9 @@ export function usePageTitle(page: Page): PageTitle {
     title.opened();
     return () => void title.flush();
   }, [title]);
+  useDocumentEvent(titleChanged, page.document_id, (saved) =>
+    title.receive(saved),
+  );
   return title;
 }
 

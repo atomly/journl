@@ -1,52 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  type CollaborativeDocumentOptions,
-  createCollaborativeDocument,
-} from "../collaboration/collaborative-document";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { OpenDocuments } from "../collaboration/account-documents";
+import type { DocumentSnapshot } from "../collaboration/document-transport";
 import { liveOf } from "../collaboration/live-document";
 import { AdapterReadError } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
 
-/**
- * Edit one saved document, and follow it while the component is mounted.
- *
- * Pass the snapshot that came with the rest of the page. The document can be
- * edited at once. A newer snapshot is taken over, and an older one is ignored.
- * After unmounting, edits that were already made are still sent.
- *
- * Show it with `useCollaborativeEditor`. That also reports a damaged snapshot.
- */
+/** One object for one document, until its edits are discarded. */
 export function useCollaborativeDocument<const D extends DocumentDefinition>(
-  options: CollaborativeDocumentOptions<D>,
+  documents: Pick<OpenDocuments<D>, "open">,
+  snapshot: DocumentSnapshot,
 ) {
-  const { snapshot, storage } = options;
-  const { documentId } = snapshot;
-  const latest = useRef(options);
-  const open = (from: CollaborativeDocumentOptions<D>) => ({
-    document: createCollaborativeDocument(from),
-    storage: from.storage,
-  });
-  const [opened, setOpened] = useState(() => open(options));
+  const open = () => ({ document: documents.open(snapshot), documents });
+  const [opened, setOpened] = useState(open);
   let { document } = opened;
-  if (document.id !== documentId || opened.storage !== storage) {
-    const next = open(options);
+  if (document.id !== snapshot.documentId || opened.documents !== documents) {
+    const next = open();
     ({ document } = next);
     setOpened(next);
   }
 
-  useEffect(() => {
-    latest.current = options;
-  });
+  const reopen = useEffectEvent(() => setOpened(open()));
 
   useEffect(
     () =>
       whenReadable(() => {
         const stop = document.sync();
-        const stopListening = liveOf(document).onDiscard(() =>
-          setOpened(open(latest.current)),
-        );
+        const stopListening = liveOf(document).onDiscard(() => reopen());
         return () => {
           stop();
           stopListening();

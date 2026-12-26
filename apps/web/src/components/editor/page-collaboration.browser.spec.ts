@@ -13,8 +13,7 @@ import {
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
 
-// tRPC can batch reads of several documents.
-const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
+const readRoute = requests.reads;
 const eventsRoute = requests.changes;
 
 async function expectSaved(page: Page) {
@@ -368,8 +367,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
         await route.abort();
         return;
       }
-      const request = route.request().postDataJSON();
-      commitIds.push(request["0"].json.id);
+      commitIds.push(route.request().postDataJSON().id);
       if (commitIds.length === 1) {
         const accepted = await route.fetch();
         expect(accepted.ok(), await accepted.text()).toBe(true);

@@ -1,7 +1,8 @@
 "use client";
 
 import { ThemeProvider } from "next-themes";
-import { EditorOwnerProvider } from "~/components/editor/editor-writes";
+import { SignOutProvider } from "~/components/editor/sign-out";
+import { WritingProvider } from "~/components/editor/writing-provider";
 import { TRPCReactProvider } from "~/trpc/react";
 import { BetterAuthProvider } from "../../../components/auth/better-auth-provider";
 
@@ -12,16 +13,18 @@ export function DashboardProviders({
   children: React.ReactNode;
   owner?: string;
 }) {
+  const content = <BetterAuthProvider>{children}</BetterAuthProvider>;
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TRPCReactProvider owner={owner}>
-        <BetterAuthProvider>
-          {owner ? (
-            <EditorOwnerProvider owner={owner}>{children}</EditorOwnerProvider>
-          ) : (
-            children
-          )}
-        </BetterAuthProvider>
+        {owner ? (
+          <WritingProvider account={owner}>
+            {/* Outside, because the account settings sign out too. */}
+            <SignOutProvider>{content}</SignOutProvider>
+          </WritingProvider>
+        ) : (
+          content
+        )}
       </TRPCReactProvider>
     </ThemeProvider>
   );

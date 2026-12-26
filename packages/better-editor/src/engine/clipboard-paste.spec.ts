@@ -4,6 +4,7 @@ import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { createEditor } from "@acme/better-editor/engine/editor";
 import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
+import { parseBlock, testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
 import { mountEditor } from "./mount-editor";
 
@@ -85,3 +86,52 @@ test("a drop cannot introduce an invalid inline atom into the draft", () => {
     editor.destroy();
   }
 });
+
+const source = "if (ready) {\n  start();\n}";
+test.each([
+  { expected: source, from: 0, name: "all of its text", to: source.length },
+  { expected: "  start();\n", from: 13, name: "a part of it", to: 24 },
+  { expected: "start", from: 15, name: "a word", to: 20 },
+])(
+  "code in code is exactly what was copied: $name",
+  ({ expected, from, to }) => {
+    const editor = createEditor({
+      definition: testDocument,
+      element: document.createElement("div"),
+      extensions: [],
+      initialBlocks: [
+        parseBlock({ content: source, id: "from", type: "codeBlock" }),
+        parseBlock({ content: "<>", id: "to", type: "codeBlock" }),
+      ],
+    });
+    const { view } = editor;
+    const data = new Map<string, string>();
+    const fire = (type: "copy" | "paste", start: number, end = start) => {
+      editor.commands.setTextSelection({ from: start, to: end });
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const clipboardData = {
+        clearData: () => data.clear(),
+        files: [],
+        getData: (key: string) => data.get(key) ?? "",
+        setData: (key: string, value: string) => data.set(key, value),
+      };
+      view.dom.dispatchEvent(Object.assign(event, { clipboardData }));
+      expect(event.defaultPrevented).toBe(true);
+    };
+    try {
+      fire("copy", 2 + from, 2 + to);
+      const target = view.state.doc.child(0).nodeSize + 3;
+      fire("paste", target);
+      expect(view.state.doc.lastChild?.textContent).toBe(`<${expected}>`);
+      editor.commands.undo();
+
+      // Plain text from another app stays as it is, also with a fence.
+      data.delete("text/html");
+      data.set("text/plain", "```\ncode\n```");
+      fire("paste", target);
+      expect(view.state.doc.lastChild?.textContent).toBe("<```\ncode\n```>");
+    } finally {
+      editor.destroy();
+    }
+  },
+);

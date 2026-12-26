@@ -26,6 +26,9 @@ async function openSlowly(page: Page, delay = 800) {
  *
  * @param options.fling - Scroll like the momentum of a finger on iOS 27. It
  *   keeps its own position, so it drops any position that the page sets.
+ * @returns The moves, and the height of the page in the last frame of the
+ *   scroll. Afterwards the days that loaded meanwhile can take their place at
+ *   any moment.
  */
 async function jumps(
   page: Page,
@@ -107,11 +110,12 @@ async function jumps(
           found.push({ at: Math.round(at), moved });
         before = now;
       }
+      const height = scroller.scrollHeight;
       if (fling) {
         window.removeEventListener("scrollend", hideEnd, true);
         scroller.dispatchEvent(new Event("scrollend"));
       }
-      return found;
+      return { found, height };
     },
     { fling, ms, pause, step },
   );
@@ -125,7 +129,7 @@ test("an old day stays in place while the days around it load", async ({
   await page
     .locator("[data-app-container]")
     .evaluate((scroller) => scroller.scrollBy(0, -700));
-  expect(await jumps(page, { ms: 3000, step: 0 })).toEqual([]);
+  expect((await jumps(page, { ms: 3000, step: 0 })).found).toEqual([]);
   expect(feed.newer()).toBeGreaterThan(0);
 });
 
@@ -133,7 +137,9 @@ test("the text follows the scroll while newer days load above", async ({
   page,
 }) => {
   const feed = await openSlowly(page);
-  expect(await jumps(page, { ms: 4000, pause: 500, step: -50 })).toEqual([]);
+  expect(
+    (await jumps(page, { ms: 4000, pause: 500, step: -50 })).found,
+  ).toEqual([]);
   expect(feed.newer()).toBeGreaterThan(0);
 });
 
@@ -143,22 +149,21 @@ test("a fling keeps the text in place while newer days load above", async ({
 }) => {
   test.skip(!isMobile, "Only iOS drops the position that a page sets.");
   const feed = await openSlowly(page, 500);
-  const scroller = page.locator("[data-app-container]");
-  expect(await jumps(page, { fling: true, ms: 4000, step: -30 })).toEqual([]);
+  const fling = await jumps(page, { fling: true, ms: 4000, step: -30 });
+  expect(fling.found).toEqual([]);
   expect(feed.newer()).toBeGreaterThan(0);
   // The days that loaded meanwhile take their place once the page stops, and
   // the text still does not move.
-  const height = () => scroller.evaluate((element) => element.scrollHeight);
-  const before = await height();
-  expect(await jumps(page, { ms: 1500, step: 0 })).toEqual([]);
-  expect(await height()).toBeGreaterThan(before);
+  const rest = await jumps(page, { ms: 1500, step: 0 });
+  expect(rest.found).toEqual([]);
+  expect(rest.height).toBeGreaterThan(fling.height);
 });
 
 test("the text follows the scroll while older days load below", async ({
   page,
 }) => {
   await openSlowly(page);
-  expect(await jumps(page, { ms: 3000, step: 50 })).toEqual([]);
+  expect((await jumps(page, { ms: 3000, step: 50 })).found).toEqual([]);
 });
 
 test("newer days that load at the very top do not push the page down", async ({

@@ -4,6 +4,7 @@ import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { indentBlock, selectedBlock, toggleTextMark } from "./commands";
 import { defaultBody, defaultName } from "./compile";
 import { blockAt, type IdFactory, splitBlock } from "./identity";
+import { takeBackFormatting } from "./take-back-formatting";
 import {
   insertChildren,
   isCollapsed,
@@ -176,7 +177,7 @@ export function writingExtension(createId: IdFactory) {
             state.selection.$from.parent === body
           )
             return run(() => changeBlockType(state, defaultName(state.schema)));
-          if (this.editor.commands.undoInputRule()) return true;
+          if (takeBackFormatting(this.editor)) return true;
           if (
             !target ||
             !body ||

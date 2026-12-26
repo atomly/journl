@@ -60,7 +60,6 @@
     "@tanstack/react-virtual": "~3.15.4",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-collaboration": "catalog:",
-    "@tiptap/extension-node-range": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "@tiptap/suggestion": "catalog:",

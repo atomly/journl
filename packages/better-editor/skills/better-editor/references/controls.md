@@ -74,6 +74,34 @@ For a menu that can stay open during another user's edit, keep the block ID.
 Find the current block again when the user selects an action. Cancel the
 action if the block disappeared or the user lost write access.
 
+## Select whole blocks with the mouse
+
+Put `BlockMarquee` around the page. It renders a `div`, and a drag can start
+in all of its blank space, including the margins beside the editor.
+
+```tsx
+import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
+
+<BlockMarquee className="page">
+  <h1>{title}</h1>
+  <EditorRoot editor={editor}>
+    <EditorContent />
+  </EditorRoot>
+</BlockMarquee>;
+```
+
+A drag that starts in blank space selects each block it touches and everything
+inside those blocks. An empty block and the space beside a short line are
+blank too. A drag from text, or from close to it, still selects text. Nothing
+happens on touch screens, where a drag scrolls.
+
+One `BlockMarquee` can hold several editors, such as the days of a journal. A
+drag selects in the editor at the height of the press.
+
+Commands that work on the selection, such as Indent, then change all the
+selected blocks. Backspace removes them and Escape returns to a text cursor.
+Set `--better-editor-block-selection` to change the highlight.
+
 ## Add lists, tables and code
 
 This optional module extends `note.ts`. The host imports a JavaScript grammar

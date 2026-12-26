@@ -29,6 +29,9 @@ For the storage and recovery requirements, see [ADR 0019](../../docs/decisions/0
   the resulting update against the saved revision.
 - `zDocument` validates the versioned interchange envelope. The database
   stores block rows without a version column.
+- Each block says in its definition how it is written as Markdown and HTML, and
+  which Markdown it reads. Search reads this Markdown, so a change to it means
+  new embeddings for every note.
 - Markdown/HTML exports are explicitly lossy interchange: references become
   readable links, not live embeds. JSON remains the lossless representation.
   Clipboard handling belongs to the editor adapter.

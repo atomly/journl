@@ -5,6 +5,11 @@ import { blockProps } from "./properties";
 export const divider = defineBlock("divider", {
   content: "none",
   fallback: () => ({ text: "---" }),
+  html: { write: () => "<hr>" },
+  markdown: {
+    read: ({ type }) =>
+      type === "thematicBreak" ? { type: "divider" } : undefined,
+  },
   menu: [
     {
       group: "Structure",

@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { BlockList, HtmlFormat, MarkdownFormat } from "./formats";
 
 export type ContentKind = "inline" | "text" | "none" | "table";
 export type Fallback = { text: string; href?: string };
@@ -35,6 +36,12 @@ export type NodeDefinition = {
   readonly fallback?: (input: unknown) => Fallback;
   /** What the menus of the editor offer for it. */
   readonly menu?: readonly BlockMenuEntry[];
+  /** Set it if neighbours of this kind are the items of one list. */
+  readonly list?: BlockList;
+  /** How it is written as Markdown, and which Markdown makes it. */
+  readonly markdown?: MarkdownFormat;
+  /** How it is written as HTML for other programs. */
+  readonly html?: HtmlFormat;
   // These run for every block while someone types. They get the properties of
   // an open document, which were checked when it was read.
   /** What to write in it while it is empty. */

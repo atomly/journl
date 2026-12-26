@@ -189,7 +189,10 @@ export const mention = (target: Parameters<typeof pointsTo>[0]) => ({
 });
 
 /** Words between the mentions of a line. */
-export const words = (text: string, styles: { bold?: boolean } = {}) => ({
+export const words = (
+  text: string,
+  styles: { bold?: boolean; strike?: boolean } = {},
+) => ({
   styles,
   text,
   type: "text" as const,

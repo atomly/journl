@@ -1,9 +1,20 @@
+import type { ListItem } from "mdast";
 import { defineBlock } from "../spec/block";
 import { chevronRight, list, listOrdered, listTodo } from "./icons";
 import { blockProps } from "./properties";
 
+/** Whether it has a checkbox, such as `- [x] Done`. */
+const isTask = ({ checked }: ListItem) => typeof checked === "boolean";
+
 export const bulletListItem = defineBlock("bulletListItem", {
   content: "inline",
+  list: {},
+  markdown: {
+    read: (node, { body }) =>
+      node.type === "listItem" && !node.ordered && !isTask(node)
+        ? { ...body(node.children), type: "bulletListItem" }
+        : undefined,
+  },
   menu: [
     {
       group: "Lists",
@@ -19,6 +30,23 @@ export const bulletListItem = defineBlock("bulletListItem", {
 });
 export const numberedListItem = defineBlock("numberedListItem", {
   content: "inline",
+  list: {
+    ordered: true,
+    restarts: ({ restart = false }) => restart,
+    start: ({ start }) => start,
+  },
+  markdown: {
+    read: (node, { body }) =>
+      node.type === "listItem" && node.ordered && !isTask(node)
+        ? {
+            ...body(node.children),
+            ...(node.start === undefined
+              ? {}
+              : { props: { start: node.start } }),
+            type: "numberedListItem",
+          }
+        : undefined,
+  },
   menu: [
     {
       group: "Lists",
@@ -34,6 +62,22 @@ export const numberedListItem = defineBlock("numberedListItem", {
 });
 export const checkListItem = defineBlock("checkListItem", {
   content: "inline",
+  html: {
+    write: ({ props, text }) =>
+      `<input type="checkbox" disabled${props.checked ? " checked" : ""}> ${text}`,
+  },
+  list: {},
+  markdown: {
+    read: (node, { body }) =>
+      node.type === "listItem" && isTask(node)
+        ? {
+            ...body(node.children),
+            props: { checked: node.checked === true },
+            type: "checkListItem",
+          }
+        : undefined,
+    write: ({ props, text }) => `[${props.checked ? "x" : " "}] ${text}`,
+  },
   menu: [
     {
       group: "Lists",
@@ -51,6 +95,7 @@ export const checkListItem = defineBlock("checkListItem", {
 export const toggleListItem = defineBlock("toggleListItem", {
   collapsible: () => true,
   content: "inline",
+  list: {},
   menu: [
     {
       group: "Toggles",

@@ -162,6 +162,28 @@ describe("saving", () => {
     expect(texts(mine)).toEqual(["a", "Newer", "c"]);
   });
 
+  test("a save by someone else shows, even if it is heard before the answer to an earlier read", async () => {
+    const { connect, snapshot, someone } = setUp();
+    const edit = await someone();
+    const { drop, transport } = connect();
+    let reads = 0;
+    const mine = open(snapshot, {
+      ...transport,
+      async read(...asked) {
+        const answer = await transport.read(...asked);
+        // The answer is on its way back when someone else saves.
+        if (!reads++) await edit(say("b", "Newer"));
+        return answer;
+      },
+    });
+    mine.sync();
+    await settle();
+    drop();
+    await settle();
+    expect(texts(mine)).toEqual(["a", "Newer", "c"]);
+    expect(reads).toBe(2);
+  });
+
   test("a dropped connection asks once if the note is still there", async () => {
     const { connect, snapshot } = setUp();
     const { drop, network, reconnect, transport } = connect();

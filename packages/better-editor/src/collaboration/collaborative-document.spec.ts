@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { connectDocument } from "../testing/connected-documents";
 import { type DocumentOperation, testDocument } from "../testing/contract";
 import { createDevice } from "../testing/memory-storage";
+import { tableCells } from "../testing/table";
 import {
   createCollaborativeDocument,
   saveStateOf,
@@ -35,6 +36,18 @@ const insertAfter = (
   block: { content, id, type: "paragraph" },
   parentId: null,
   type: "insert",
+});
+
+const table = (id: string, ...rows: string[][]): DocumentOperation => ({
+  data: {
+    content: {
+      rows: rows.map((cells) => ({ cells: tableCells(...cells) })),
+      type: "tableContent",
+    },
+    type: "table",
+  },
+  id,
+  type: "update",
 });
 
 const open = (
@@ -244,6 +257,34 @@ describe("merging", () => {
     expect(texts(mine).filter((text) => text === written)).toHaveLength(1);
     expect(texts(mine)).toHaveLength(3);
     expect(texts(mine)).toEqual(await saved());
+  });
+
+  test("an edit that cannot be merged is kept on screen, and saving pauses", async () => {
+    const { connect, server, someone } = setUp();
+    await (await someone())(table("a", ["Name"], ["Ann"]));
+    const { network, reconnect, transport } = connect();
+    const storage = createDevice().openTab();
+    const mine = open(await server.load("note"), transport, storage);
+    mine.sync();
+    await settle();
+
+    network.online = false;
+    mine.edit([
+      table("a", ["Name"], ["Ann"], ["Ann Lee"]),
+      say("b", "Also typed"),
+    ]);
+    await (await someone())(table("a", ["Name", "City"], ["Ann", "Rome"]));
+    await reconnect();
+    await settle();
+
+    const { error, unsaved } = saveStateOf(storage);
+    expect([error?.kind, unsaved]).toEqual(["refused", true]);
+    expect(JSON.stringify(mine.blocks())).toContain("Ann Lee");
+    expect(JSON.stringify(error?.blocks())).toContain("Also typed");
+    const { state } = await server.load("note");
+    const saved = open({ documentId: "note", revision: 0, state }, transport);
+    expect(JSON.stringify(saved.blocks())).toContain("Rome");
+    expect(JSON.stringify(saved.blocks())).not.toContain("Ann Lee");
   });
 
   test("a lost answer saves nothing twice, even after typing on and other saves", async () => {
@@ -705,6 +746,301 @@ describe("edits kept on the device", () => {
       "b",
       "c",
     ]);
+  });
+
+  test("that fit neither the note nor what is typed now pause saving", async () => {
+    const world = setUp();
+    await (await world.someone())(table("a", ["Name"], ["Ann"]));
+    const snapshot = await world.server.load("note");
+    const device = createDevice();
+    await leave({ ...world, snapshot }, device, [
+      table("a", ["Name", "City"], ["Ann", "Rome"]),
+    ]);
+
+    const storage = device.openTab();
+    const mine = open(snapshot, world.connect().transport, storage);
+    mine.edit([table("a", ["Name"], ["Ann"], ["Ann Lee"])]);
+    mine.sync();
+    await settle();
+    expect(saveStateOf(storage).error?.kind).toBe("refused");
+    expect(JSON.stringify(mine.blocks())).toContain("Ann Lee");
+  });
+
+  describe("that the server refuses", () => {
+    // A new row has no cell for a column that somebody else added.
+    const typed = [
+      table("a", ["Name"], ["Ann"], ["Ann Lee"]),
+      say("b", "Also typed"),
+    ];
+    const changed = table("a", ["Name", "City"], ["Ann", "Rome"]);
+
+    /** A note with a table that somebody changes after the tabs closed. */
+    async function refuse(...tabs: DocumentOperation[][]) {
+      const world = setUp();
+      await (await world.someone())(table("a", ["Name"], ["Ann"]));
+      const snapshot = await world.server.load("note");
+      const device = createDevice();
+      for (const operations of tabs) {
+        const { transport } = world.connect();
+        const tab = open(snapshot, transport, device.openTab());
+        // Without `sync` nothing is sent.
+        tab.edit(operations);
+        await vi.advanceTimersByTimeAsync(1);
+      }
+      device.closeTabs();
+      await (await world.someone())(changed);
+      const storage = device.openTab();
+      const openNote = async () => {
+        const latest = await world.server.load("note");
+        return open(latest, connection.transport, storage);
+      };
+      const connection = world.connect();
+      return { ...world, connection, device, openNote, storage };
+    }
+    const read = (document: { blocks(): readonly unknown[] }) =>
+      JSON.stringify(document.blocks());
+
+    test("show the note as the closed tab had it, without changing it", async () => {
+      const { openNote, saved, server, storage } = await refuse(typed);
+      const before = await server.load("note");
+      const mine = await openNote();
+      mine.sync();
+      await settle();
+
+      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(read(mine)).toContain("Ann Lee");
+      expect(read(mine)).toContain("Also typed");
+      // Not a mix of both versions of the table.
+      expect(read(mine)).not.toContain("Rome");
+      expect(await server.load("note")).toEqual(before);
+      expect(await saved()).toContain("b");
+    });
+
+    test("are merged if they are only typing in a table that got a column", async () => {
+      const { device, openNote, saved, storage } = await refuse([
+        table("a", ["Name"], ["Ann Lee"]),
+        say("b", "Also typed"),
+      ]);
+      const mine = await openNote();
+      mine.sync();
+      await settle();
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(read(mine)).toContain("Ann Lee");
+      expect(read(mine)).toContain("Rome");
+      expect(await saved()).toContain("Also typed");
+      expect(device.kept.size).toBe(0);
+    });
+
+    test("leave the saved note after a discard, ready to edit", async () => {
+      const { device, openNote, saved, storage } = await refuse(typed);
+      (await openNote()).sync();
+      await settle();
+      await saveStateOf(storage).error?.discard();
+
+      const again = await openNote();
+      again.sync();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(read(again)).toContain("Rome");
+      expect(read(again)).not.toContain("Ann Lee");
+      again.edit([say("c", "Edited")]);
+      await settle();
+      expect(await saved()).toContain("Edited");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(device.kept.size).toBe(0);
+    });
+
+    test("are shown one closed tab after the other", async () => {
+      const { device, openNote, storage } = await refuse(typed, [
+        table("a", ["Name"], ["Ann"], ["Ann Smith"]),
+      ]);
+      for (const name of ["Ann Lee", "Ann Smith"]) {
+        const mine = await openNote();
+        mine.sync();
+        await settle();
+        expect(read(mine)).toContain(name);
+        await saveStateOf(storage).error?.discard();
+      }
+      expect(device.kept.size).toBe(0);
+      const last = await openNote();
+      last.sync();
+      await settle();
+      expect(read(last)).toContain("Rome");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+    });
+
+    test("do not repeat what another closed tab saved before", async () => {
+      const { openNote, saved, server, storage } = await refuse(
+        [say("c", "Saved")],
+        typed,
+      );
+      (await openNote()).sync();
+      await settle();
+      const before = await server.load("note");
+      await saveStateOf(storage).error?.discard();
+
+      // The write has an ID that the server knows, so nothing is saved again.
+      (await openNote()).sync();
+      await settle();
+      expect(await server.load("note")).toEqual(before);
+      expect(await saved()).toContain("Saved");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+    });
+
+    test("keep what was typed before the refusal, and send it after the discard", async () => {
+      const { connection, device, openNote, saved, storage } =
+        await refuse(typed);
+      const mine = await openNote();
+      connection.network.online = false;
+      mine.sync();
+      mine.edit([say("c", "Typed after opening")]);
+      await vi.advanceTimersByTimeAsync(1);
+      connection.network.online = true;
+      await settle();
+      expect(read(mine)).toContain("Ann Lee");
+      expect(read(mine)).not.toContain("Typed after opening");
+
+      await saveStateOf(storage).error?.discard();
+      const again = await openNote();
+      again.sync();
+      await settle();
+      expect(read(again)).toContain("Typed after opening");
+      expect(await saved()).toContain("Typed after opening");
+      expect(await saved()).not.toContain("Also typed");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(device.kept.size).toBe(0);
+    });
+
+    test("stay on screen with everything typed since, if the note opened without a connection", async () => {
+      const world = setUp();
+      await (await world.someone())(table("a", ["Name"], ["Ann"]));
+      const snapshot = await world.server.load("note");
+      const device = createDevice();
+      await leave({ ...world, snapshot }, device, [typed[0] ?? changed]);
+
+      const storage = device.openTab();
+      const { network, transport } = world.connect();
+      network.online = false;
+      const mine = open(snapshot, transport, storage);
+      mine.sync();
+      await vi.advanceTimersByTimeAsync(1);
+      for (const text of ["First", "First second", "First second third"]) {
+        mine.edit([say("c", text)]);
+        await settle();
+      }
+      await (await world.someone())(changed);
+      const before = read(mine);
+      network.online = true;
+      await settle();
+      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(read(mine)).toBe(before);
+      expect(before).toContain("Ann Lee");
+      expect(before).toContain("First second third");
+
+      await saveStateOf(storage).error?.discard();
+      const again = open(await world.server.load("note"), transport, storage);
+      again.sync();
+      await settle();
+      expect(texts(again).slice(1)).toEqual(["b", "First second third"]);
+      expect(read(again)).toContain("Rome");
+      expect(read(again)).not.toContain("Ann Lee");
+      expect(await world.saved()).toContain("First second third");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(device.kept.size).toBe(0);
+    });
+
+    test("show typing in a row that was removed, whatever was typed after it", async () => {
+      const world = setUp();
+      await (await world.someone())(table("a", ["Name"], ["Ann"], ["Bob"]));
+      const snapshot = await world.server.load("note");
+      const device = createDevice();
+      const { network, transport } = world.connect();
+      network.online = false;
+      const closed = open(snapshot, transport, device.openTab());
+      closed.sync();
+      closed.edit([table("a", ["Name"], ["Ann Lee"], ["Bob"])]);
+      // The first edit was sent in vain, so the next one is kept beside it.
+      await vi.advanceTimersByTimeAsync(2000);
+      closed.edit([say("b", "Also typed")]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect([...device.kept.values()][0]?.edits.edits).toHaveLength(2);
+      device.closeTabs();
+      await (await world.someone())(table("a", ["Name"], ["Bob"]));
+
+      const storage = device.openTab();
+      const latest = await world.server.load("note");
+      const mine = open(latest, world.connect().transport, storage);
+      mine.sync();
+      await settle();
+      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(read(mine)).toContain("Ann Lee");
+      expect(read(mine)).toContain("Also typed");
+    });
+
+    test("replace the screen only if they were not on it", async () => {
+      const { connection, device, openNote, saved, storage } = await refuse(
+        [say("c", "Shown")],
+        typed,
+      );
+      connection.network.online = false;
+      const mine = await openNote();
+      mine.sync();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(read(mine)).toContain("Shown");
+      expect(read(mine)).not.toContain("Ann Lee");
+      connection.network.online = true;
+      await settle();
+      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(read(mine)).toContain("Ann Lee");
+      expect(read(mine)).toContain("Also typed");
+
+      await saveStateOf(storage).error?.discard();
+      const again = await openNote();
+      again.sync();
+      await settle();
+      expect(await saved()).toContain("Shown");
+      expect(await saved()).not.toContain("Also typed");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(device.kept.size).toBe(0);
+    });
+
+    test("keep what was typed on top of them, with the paragraph it was typed in", async () => {
+      const world = setUp();
+      await (await world.someone())(table("a", ["Name"], ["Ann"]));
+      const snapshot = await world.server.load("note");
+      const device = createDevice();
+      await leave({ ...world, snapshot }, device, typed);
+
+      const storage = device.openTab();
+      const { network, transport } = world.connect();
+      network.online = false;
+      const mine = open(snapshot, transport, storage);
+      mine.sync();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(texts(mine)).toContain("Also typed");
+      mine.edit([say("b", "Also typed, later"), say("c", "Typed on top")]);
+      await vi.advanceTimersByTimeAsync(1);
+      await (await world.someone())(changed);
+      network.online = true;
+      await settle();
+      expect(saveStateOf(storage).error?.kind).toBe("refused");
+      expect(texts(mine)).toContain("Also typed, later");
+
+      await saveStateOf(storage).error?.discard();
+      const again = open(await world.server.load("note"), transport, storage);
+      expect(saveStateOf(storage).unsaved).toBe(false);
+      again.sync();
+      await settle();
+      expect(await world.saved()).toEqual([
+        expect.objectContaining({ type: "tableContent" }),
+        "Also typed, later",
+        "Typed on top",
+      ]);
+      expect(read(again)).toContain("Rome");
+      expect(read(again)).not.toContain("Ann Lee");
+      expect(saveStateOf(storage)).toEqual({ unsaved: false });
+      expect(device.kept.size).toBe(0);
+    });
   });
 
   test("never hold up saving if the device does not answer", async () => {

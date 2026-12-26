@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-import type { InlineContent, TableContent } from "../spec/reader";
-import { tableCells } from "../testing/table";
-import { addedInline, mergeInline, mergeTable, mergeText } from "./merge-text";
+import type { InlineContent } from "../spec/reader";
+import { addedInline, mergeInline, mergeText } from "./merge-text";
 
 const text = (value: string, styles = {}) => ({
   styles,
@@ -85,51 +84,6 @@ test("only the added letters are left of a removed block", () => {
   expect(addedInline("old text", "old")).toBeUndefined();
 });
 
-test("tables merge cell by cell, and follow rows that the other side added", () => {
-  const table = (rows: string[][]): TableContent => ({
-    rows: rows.map((cells) => ({ cells: tableCells(...cells) })),
-    type: "tableContent",
-  });
-  const base = table([
-    ["a", "b"],
-    ["c", "d"],
-  ]);
-  expect(
-    mergeTable(
-      base,
-      table([
-        ["a!", "b"],
-        ["c", "d"],
-      ]),
-      table([
-        ["a?", "b"],
-        ["c", "d."],
-      ]),
-    )?.rows.map((row) => row.cells.map((cell) => cell.content)),
-  ).toEqual([
-    [[text("a!?")], "b"],
-    ["c", "d."],
-  ]);
-  expect(
-    mergeTable(
-      base,
-      table([
-        ["x", "y"],
-        ["a", "b"],
-        ["c", "d"],
-      ]),
-      table([
-        ["a", "b"],
-        ["c", "d!"],
-      ]),
-    )?.rows.map((row) => row.cells.map((cell) => cell.content)),
-  ).toEqual([
-    ["x", "y"],
-    ["a", "b"],
-    ["c", "d!"],
-  ]);
-});
-
 test("different atom types never compare equal and equal occurrences stay separate", () => {
   const mention = { props: { ids: [1, 2], label: "Ada" }, type: "mention" };
   const citation = { ...mention, type: "citation" };
@@ -143,51 +97,4 @@ test("different atom types never compare equal and equal occurrences stay separa
   const reversed = { props: { ids: [2, 1], label: "Ada" }, type: "mention" };
   expect(addedInline([mention], [reversed])).toEqual([reversed]);
   expect(mergeInline([], [mention], [mention])).toEqual([mention, mention]);
-});
-
-test("typing and restyling an unstyled table row preserve both edits in either order", () => {
-  const table = (
-    cells: TableContent["rows"][number]["cells"],
-  ): TableContent => ({
-    rows: [{ cells }, { cells: tableCells("unchanged", "row") }],
-    type: "tableContent",
-  });
-  const base = table(tableCells("one", "two"));
-  const typed = table(tableCells("one!", "two"));
-  const props = { backgroundColor: "blue" };
-  const styled = table([
-    { content: "one", props, type: "tableCell" },
-    { content: "two", props, type: "tableCell" },
-  ]);
-  const expected = table([
-    { content: [text("one!")], props, type: "tableCell" },
-    { content: "two", props, type: "tableCell" },
-  ]);
-  expect(mergeTable(base, styled, typed)).toEqual(expected);
-  expect(mergeTable(base, typed, styled)).toEqual(expected);
-
-  const neighbor = { content: "two", props, type: "tableCell" } as const;
-  const partial = table([{ content: "one", type: "tableCell" }, neighbor]);
-  expect(mergeTable(base, typed, partial)).toEqual(
-    table([{ content: "one!", type: "tableCell" }, neighbor]),
-  );
-});
-
-test("typing keeps a concurrent style change in an already formatted cell", () => {
-  const table = (content: string, backgroundColor: string): TableContent => ({
-    rows: [
-      { cells: [{ content, props: { backgroundColor }, type: "tableCell" }] },
-    ],
-    type: "tableContent",
-  });
-  const base = table("one", "blue");
-  const styled = table("one", "green");
-  const typed = table("one!", "blue");
-  expect(mergeTable(base, styled, typed)?.rows[0]?.cells).toEqual([
-    {
-      content: [text("one!")],
-      props: { backgroundColor: "green" },
-      type: "tableCell",
-    },
-  ]);
 });

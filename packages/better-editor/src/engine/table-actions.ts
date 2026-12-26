@@ -262,12 +262,7 @@ export function resizeTableAxis(
 
 /** One table menu/drag action is one undo event, separate from later typing. */
 export function applyTableEdit(editor: Editor, tr: Transaction) {
-  if (
-    editor.isDestroyed ||
-    !editor.isEditable ||
-    tr.before !== editor.state.doc
-  )
-    return;
+  if (editor.isDestroyed || tr.before !== editor.state.doc) return;
   editor.view.dispatch(closeEditorHistory(tr));
   editor.view.dispatch(closeEditorHistory(editor.state.tr));
 }

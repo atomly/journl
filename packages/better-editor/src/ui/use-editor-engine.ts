@@ -179,7 +179,7 @@ export function useEditorEngine<
       current?.error
     )
       return;
-    if (editor.isEditable !== editable) editor.setEditable(editable);
+    if (editor.options.editable !== editable) editor.setEditable(editable);
     const dom = editor.view.dom;
     dom.setAttribute("role", editable ? "textbox" : "document");
     const label = dom.getAttribute("aria-label");

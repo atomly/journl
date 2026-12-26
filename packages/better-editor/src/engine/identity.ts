@@ -90,7 +90,6 @@ export function dropCopy(
   slice: Slice,
   createId: IdFactory,
 ) {
-  if (!view.editable) return false;
   const target = view.posAtCoords({
     left: event.clientX,
     top: event.clientY,

@@ -1,10 +1,18 @@
+import { assistantWrites, modelAnswers } from "~/testing/browser/assistant";
+import { block, openNote } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
-import { blockHandle, lines, pageEditor } from "~/testing/browser/writing";
+import {
+  blockHandle,
+  lines,
+  pageEditor,
+  placeCaret,
+  selectLines,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test("handles follow focus and navigation, hide only for desktop typing, and persist on mobile", async ({
@@ -150,4 +158,48 @@ test("the handle is beside a new code block", async ({ page, isMobile }) => {
       return center > header.y && center < block.y + block.height;
     })
     .toBe(true);
+});
+
+test("handles still come and go after the window was resized while the assistant wrote", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Handles stay on a phone, also during typing");
+  await assistantWrites(page);
+  const model = await modelAnswers(page);
+  const editor = await openNote(page, [
+    block("paragraph", "Alpha"),
+    block("paragraph", "Beta"),
+  ]);
+  const alpha = lines(editor).first();
+  const composer = page
+    .getByPlaceholder("Ask anything...")
+    .filter({ visible: true });
+  if (!(await composer.isVisible()))
+    await page
+      .getByRole("button", { exact: true, name: "Toggle Chat Sidebar" })
+      .click();
+  await selectLines(alpha);
+  await composer.fill("Improve this");
+  await composer.press("Enter");
+  await model.next();
+  await expect(editor).toHaveAttribute("aria-readonly", "true");
+
+  // Narrow enough for the layout of a phone, and back.
+  const size = page.viewportSize();
+  if (!size) throw new Error("The window has no size");
+  await page.setViewportSize({ ...size, width: 600 });
+  await expect(page.locator("header")).toBeVisible();
+  await page.setViewportSize(size);
+  await page
+    .getByRole("button", { exact: true, name: "Stop AI writing" })
+    .click();
+  await expect(editor).toBeEditable();
+
+  await alpha.hover();
+  await expect(blockHandle(page)).toBeVisible();
+  await placeCaret(alpha);
+  await page.keyboard.type("!");
+  await expect(alpha).toHaveText("Alpha!");
+  await expect(blockHandle(page)).toHaveCount(0);
 });

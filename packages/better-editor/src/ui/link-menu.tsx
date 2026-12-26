@@ -118,8 +118,7 @@ export function LinkMenu({
               !href ||
               editor.isDestroyed ||
               !valid.current ||
-              !bookmark.current ||
-              !editor.isEditable
+              !bookmark.current
             )
               return;
             try {
@@ -166,12 +165,7 @@ export function LinkMenu({
             close: () => change(false),
             editor,
             restoreSelection: () => {
-              if (
-                editor.isDestroyed ||
-                !editor.isEditable ||
-                !valid.current ||
-                !bookmark.current
-              )
+              if (editor.isDestroyed || !valid.current || !bookmark.current)
                 return false;
               try {
                 editor.view.dispatch(

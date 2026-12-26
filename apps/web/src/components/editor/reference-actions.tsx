@@ -6,6 +6,7 @@ import {
   EditorMenuItem,
   restoreEditorFocus,
 } from "@acme/better-editor/ui/controls";
+import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,9 +28,10 @@ export function ReferenceActions({
   withinTable,
   props,
 }: ReferenceActionTarget) {
+  const editable = useEditorEditable(editor);
   const change = (display: Parameters<typeof convertReference>[1]) => {
     const pos = getPos();
-    if (pos === undefined || !editor.isEditable) return;
+    if (pos === undefined) return;
     const state = editor.state;
     editor.view.dispatch(
       state.tr.setSelection(NodeSelection.create(state.doc, pos)),
@@ -39,7 +41,7 @@ export function ReferenceActions({
     editor.view.focus();
   };
   return (
-    editor.isEditable && (
+    editable && (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={

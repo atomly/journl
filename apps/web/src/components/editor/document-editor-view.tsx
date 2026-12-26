@@ -194,7 +194,7 @@ function EditorView({
   const mobile = useIsMobile();
   const embedded = useContext(EmbeddedContent);
   const unavailable = error !== undefined;
-  const canEdit = useEditorEditable(editor) && !unavailable;
+  const canEdit = useEditorEditable(editor);
   // An embedded note belongs to another document. Its failure must not
   // pause editing of the note that shows it.
   useDocumentReadError(

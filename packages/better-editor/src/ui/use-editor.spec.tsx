@@ -213,9 +213,9 @@ test("changing definition without a new key cannot route old edits to a new owne
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("key"));
     await act(async () => root.render(<View />));
     expect(current?.error).toBeUndefined();
-    expect(current?.editor?.state.doc.textContent).toBe("AB");
+    expect(current?.editor?.state.doc.textContent).toBe("A");
     expect(other).not.toHaveBeenCalled();
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledOnce();
   } finally {
     warn.mockRestore();
     await act(async () => root.unmount());

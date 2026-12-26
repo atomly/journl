@@ -2,14 +2,16 @@ import { useIsMobile } from "@acme/ui/use-mobile";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, useState } from "react";
+import { useEditorEditable } from "./use-editor-editable";
 
 /** Desktop controls hide during typing and return on editor interaction.
  * Mobile/touch controls stay visible; layout still clips offscreen targets. */
 export function useHandleVisibility(editor: Editor | undefined) {
   const mobile = useIsMobile();
+  const editable = useEditorEditable(editor);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
-    if (!editor?.isEditable) return;
+    if (!editor || !editable) return;
     const root = editor.view.dom;
     let pointerType = window.matchMedia?.("(pointer: coarse)").matches
       ? "touch"
@@ -66,6 +68,6 @@ export function useHandleVisibility(editor: Editor | undefined) {
       document.removeEventListener("pointermove", pointer);
       document.removeEventListener("focusin", focus);
     };
-  }, [editor, mobile]);
+  }, [editor, editable, mobile]);
   return mobile || visible;
 }

@@ -125,7 +125,7 @@ export function DocumentTableMenu({
         variant="destructive"
         disabled={!editable}
         onClick={() => {
-          if (editor.isDestroyed || !editor.isEditable) return;
+          if (editor.isDestroyed) return;
           const current = selectedBlock(editor.state);
           if (
             current?.id !== selected.id ||

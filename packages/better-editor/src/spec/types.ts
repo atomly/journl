@@ -2,6 +2,29 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 export type ContentKind = "inline" | "text" | "none" | "table";
 export type Fallback = { text: string; href?: string };
+/**
+ * An icon as plain data, in the format of `@lucide/icons`. The server reads
+ * definitions too, so they cannot hold a component.
+ */
+export type BlockIcon = {
+  readonly name: string;
+  readonly node: [tag: string, attributes: Record<string, string | number>][];
+};
+/** One way to add a block, or to turn another block into it. */
+export type BlockMenuEntry<Props = unknown> = {
+  readonly title: string;
+  /** Entries with the same group are listed together, under this heading. */
+  readonly group: string;
+  readonly icon?: BlockIcon;
+  /** Other words that find it. */
+  readonly keywords?: readonly string[];
+  /** Leave it out of the `/` menu until something is typed after the `/`. */
+  readonly onlyWhenTyped?: boolean;
+  /** What the new block starts with. */
+  readonly props?: Props;
+  /** What to type at the start of a line for the same block. Menus show it. */
+  readonly shortcut?: string;
+};
 export type NodeDefinition = {
   readonly kind: "block" | "inline";
   readonly name: string;
@@ -10,6 +33,10 @@ export type NodeDefinition = {
   readonly default?: boolean;
   readonly optionalProps?: boolean;
   readonly fallback?: (input: unknown) => Fallback;
+  /** What the menus of the editor offer for it. */
+  readonly menu?: readonly BlockMenuEntry[];
+  /** What to write in it while it is empty. */
+  readonly placeholder?: (input: unknown) => string;
 };
 export type MarkDefinition = {
   readonly kind: "mark";

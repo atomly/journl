@@ -15,7 +15,10 @@ function types(...blocks: DocumentBlock[]) {
   editor.commands.selectAll();
   const { choices, current } = blockTypes(editor.state);
   editor.destroy();
-  return { choices: choices.map(({ title }) => title), current };
+  return {
+    choices: choices.map(({ title }) => title),
+    current: current?.title,
+  };
 }
 
 const text: DocumentBlock = { content: "One", id: "a", type: "paragraph" };

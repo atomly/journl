@@ -18,26 +18,32 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { definitionOf } from "../engine/compile";
 import {
+  defaultSlashItems,
   executeSlashItem,
   type SlashItemSource,
   type SlashMenuItem,
   setSlashItems,
 } from "../engine/slash-items";
 import { slashKey } from "../engine/suggestions";
+import { BlockIcon } from "./block-icon";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 import { SuggestionList } from "./suggestion-list";
 
 export function useSlashMenu({
   editor: explicit,
-  items,
+  items: source,
   onError,
 }: {
   editor?: Editor;
-  items: SlashItemSource;
+  /** Without it, every block that the definition of the editor offers. */
+  items?: SlashItemSource;
   onError?: (error: unknown) => void;
 }) {
   const editor = useEditorInstance(explicit);
+  const items =
+    source ?? (editor && defaultSlashItems(definitionOf(editor.schema)));
   const query = useEditorSelector(
     (instance) => slashKey.getState(instance.state),
     editor,
@@ -47,7 +53,7 @@ export function useSlashMenu({
   const text = query?.query;
   const from = query?.from;
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !items) return;
     const controller = new AbortController();
     setError(undefined);
     if (typeof items !== "function") {
@@ -140,7 +146,8 @@ export type SlashMenuProps = Omit<
   | "status"
 > & {
   editor?: Editor;
-  items: SlashItemSource;
+  /** Without it, every block that the definition of the editor offers. */
+  items?: SlashItemSource;
   /** Draws one row. Its shortcut is added after it. */
   renderItem?: (item: SlashMenuItem, state: { active: boolean }) => ReactNode;
   empty?: ReactNode;
@@ -238,7 +245,17 @@ export function SlashMenu({
               >
                 {renderItem?.(item, {
                   active: item === query.items[query.index],
-                }) ?? item.title}
+                }) ?? (
+                  <>
+                    {item.icon && (
+                      <BlockIcon
+                        className="text-muted-foreground"
+                        icon={item.icon}
+                      />
+                    )}
+                    <span className="min-w-0 truncate">{item.title}</span>
+                  </>
+                )}
                 {item.shortcut && (
                   // Screen readers would spell this out after every name.
                   <CommandShortcut aria-hidden className="tracking-normal">

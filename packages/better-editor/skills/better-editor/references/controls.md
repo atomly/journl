@@ -106,24 +106,18 @@ Set `--better-editor-block-selection` to change the highlight.
 
 `placeholderExtension` shows a hint in an empty block that has the cursor or
 the mouse over it. A document with a single empty paragraph always shows it.
-Each hint names the block's type unless you supply `text`:
+The words come from the `placeholder` of the block's
+[definition](definitions.md#say-what-menus-and-hints-show).
+
+Pass `emptyDocument` to say something else in a document with nothing in it:
 
 ```ts
-import {
-  blockPlaceholder,
-  placeholderExtension,
-} from "@acme/better-editor/engine/placeholder";
+import { placeholderExtension } from "@acme/better-editor/engine/placeholder";
 
 const placeholder = placeholderExtension.configure({
-  text: (body) =>
-    body.type.name === "paragraph"
-      ? "Type text or / for commands"
-      : blockPlaceholder(body),
+  emptyDocument: () => "Start writing",
 });
 ```
-
-Pass `emptyDocument`, a function, to say something else in a document with
-nothing in it.
 
 ## Add lists, tables and code
 

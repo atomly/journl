@@ -1,10 +1,7 @@
 import "./document-editor.css";
 import "./reference.css";
 import { createEditorId } from "@acme/better-editor/engine/id";
-import {
-  blockPlaceholder,
-  placeholderExtension,
-} from "@acme/better-editor/engine/placeholder";
+import { placeholderExtension } from "@acme/better-editor/engine/placeholder";
 import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
@@ -16,7 +13,7 @@ import { journlDocument } from "@acme/document/definition";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
-import { BlockCommand, noteCommands } from "./block-commands";
+import { noteCommands } from "./block-commands";
 import { ReferenceViews, useReferenceViews } from "./reference-views";
 
 const text = (content: string): DocumentBlock => ({
@@ -47,10 +44,6 @@ function Note({
     ...blockPresentationExtensions(),
     placeholderExtension.configure({
       emptyDocument: () => placeholder,
-      text: (body) =>
-        body.type.name === "paragraph"
-          ? "Type text or / for commands"
-          : blockPlaceholder(body),
     }),
   ]);
   const { editor } = useEditor({
@@ -70,7 +63,6 @@ function Note({
         <SlashMenu
           className="w-72 max-w-[calc(100vw-1rem)]"
           items={noteCommands}
-          renderItem={BlockCommand}
         />
       </EditorRoot>
     </BlockMarquee>

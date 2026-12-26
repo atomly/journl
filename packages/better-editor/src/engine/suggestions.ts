@@ -5,6 +5,7 @@ import {
   PluginKey,
   TextSelection,
 } from "@tiptap/pm/state";
+import type { BlockEntry } from "./block-entries";
 import { selectedBlock } from "./commands";
 import { defaultBody } from "./compile";
 import type { IdFactory } from "./identity";
@@ -16,111 +17,6 @@ import {
 } from "./slash-items";
 import { turnInto } from "./writing";
 
-export type BlockChoice = {
-  title: string;
-  aliases: string;
-  /** The heading that this choice is listed under. */
-  group: string;
-  type: string;
-  props?: Record<string, unknown>;
-  /** What to type at the start of a line for the same block. */
-  shortcut?: string;
-};
-const HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
-
-/** The types of block to choose from, in the order of their groups. */
-export const blockChoices: BlockChoice[] = [
-  {
-    aliases: "paragraph plain",
-    group: "Text",
-    title: "Text",
-    type: "paragraph",
-  },
-  ...HEADING_LEVELS.map((level) => ({
-    aliases: `h${level} title`,
-    group: "Text",
-    props: { isToggleable: false, level },
-    shortcut: "#".repeat(level),
-    title: `Heading ${level}`,
-    type: "heading",
-  })),
-  {
-    aliases: "blockquote",
-    group: "Text",
-    shortcut: ">",
-    title: "Quote",
-    type: "quote",
-  },
-  {
-    aliases: "note tip info box",
-    group: "Text",
-    title: "Callout",
-    type: "callout",
-  },
-  {
-    aliases: "todo task",
-    group: "Lists",
-    props: { checked: false },
-    shortcut: "[]",
-    title: "Checklist",
-    type: "checkListItem",
-  },
-  {
-    aliases: "unordered",
-    group: "Lists",
-    shortcut: "-",
-    title: "Bullet list",
-    type: "bulletListItem",
-  },
-  {
-    aliases: "ordered",
-    group: "Lists",
-    shortcut: "1.",
-    title: "Numbered list",
-    type: "numberedListItem",
-  },
-  {
-    aliases: "collapse",
-    group: "Toggles",
-    title: "Toggle list",
-    type: "toggleListItem",
-  },
-  ...HEADING_LEVELS.map((level) => ({
-    aliases: `h${level} collapse title`,
-    group: "Toggles",
-    props: { isToggleable: true, level },
-    shortcut: `${"#".repeat(level)}>`,
-    title: `Toggle heading ${level}`,
-    type: "heading",
-  })),
-  {
-    aliases: "grid rows columns",
-    group: "Structure",
-    title: "Table",
-    type: "table",
-  },
-  {
-    aliases: "horizontal rule",
-    group: "Structure",
-    shortcut: "---",
-    title: "Divider",
-    type: "divider",
-  },
-  {
-    aliases: "source codeblock",
-    group: "Structure",
-    props: { language: "auto" },
-    shortcut: "```",
-    title: "Code",
-    type: "codeBlock",
-  },
-  {
-    aliases: "outline toc index",
-    group: "Structure",
-    title: "Table of contents",
-    type: "tableOfContents",
-  },
-];
 export type SlashQuery = {
   explicit?: boolean;
   items: readonly SlashMenuItem[];
@@ -154,7 +50,7 @@ export function slashQuery(
 }
 export function applySlashChoice(
   state: EditorState,
-  choice: BlockChoice,
+  choice: BlockEntry,
   createId: IdFactory,
 ) {
   const query = slashKey.getState(state) ?? slashQuery(state);

@@ -5,10 +5,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { relations } from "@acme/db/relations";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { documentRows } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { parityBlocks, tableRow } from "@acme/document/fixtures";
 import { ALGORITHM_VERSION } from "@acme/graph/config";
 import { Memory } from "@mastra/memory";
@@ -23,6 +25,7 @@ import { createTestTables } from "../postgres-schema";
 import { startAIGatewayStub } from "./ai-gateway";
 import { blockTypeExamples } from "./block-type-examples";
 import { browserFixture as data, fixtureId } from "./data";
+import unsentEdits from "./unsent-edits.json" with { type: "json" };
 
 /**
  * How the app runs during browser tests, chosen with `BROWSER_TEST_SERVER`.
@@ -534,6 +537,39 @@ try {
   await db
     .insert(schema.BlockEdge)
     .values(blockTypes.edges.map((row) => ({ ...row, ...blockTypesOwned })));
+  // The server's copy of the notes that a device has unsent edits of.
+  for (const note of unsentEdits.notes) {
+    const owned = {
+      document_id: note.documentId,
+      user_id: data.otherOwner,
+      workspace_id: data.workspaces.otherOwner,
+    };
+    const reader = openReplica({
+      definition: journlDocument,
+      update: Buffer.from(note.state, "base64"),
+    });
+    const rows = documentRows(reader.blocks());
+    reader.destroy();
+    await db.insert(schema.Document).values({
+      id: note.documentId,
+      user_id: data.otherOwner,
+      workspace_id: data.workspaces.otherOwner,
+    });
+    await db.insert(schema.JournalEntry).values({ date: note.date, ...owned });
+    await db
+      .insert(schema.BlockNode)
+      .values(rows.blocks.map((row) => ({ ...row, ...owned })));
+    if (rows.edges.length)
+      await db
+        .insert(schema.BlockEdge)
+        .values(rows.edges.map((row) => ({ ...row, ...owned })));
+    await db.insert(schema.DocumentCollaboration).values({
+      document_id: note.documentId,
+      revision: note.revision,
+      state: note.state,
+      structure_revision: note.structureRevision,
+    });
+  }
   for (const number of [2700, 2701]) {
     const id = fixtureId(number);
     await db

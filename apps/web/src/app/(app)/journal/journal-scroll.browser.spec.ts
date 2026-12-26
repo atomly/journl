@@ -165,6 +165,25 @@ test("an opened day is in its place from the first frame", async ({ page }) => {
   expect(await day.moves()).toEqual([]);
 });
 
+test("a reload shows the line being read from the first frame", async ({
+  page,
+}) => {
+  const saved = () =>
+    page.evaluate(() => JSON.stringify(window.history.state.journalPosition));
+  await page.goto(`/journal/${DAY}`);
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  const arrived = await saved();
+  await page.locator("[data-app-container]").evaluate((scroller) => {
+    scroller.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    scroller.scrollTop += 260;
+  });
+  await expect.poll(saved).not.toBe(arrived);
+  const day = await followDay(page, DAY);
+  await page.reload();
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  expect(await day.moves()).toEqual([]);
+});
+
 test("an old day stays in place while the days around it load", async ({
   page,
 }) => {

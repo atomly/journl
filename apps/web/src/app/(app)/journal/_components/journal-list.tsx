@@ -45,7 +45,7 @@ import {
   journalRows,
   recordEntry,
 } from "./journal-rows";
-import { LongList } from "./long-list";
+import { type ListStart, LongList } from "./long-list";
 
 /** The calendar needs this much width to leave the writing its own. */
 const CALENDAR_MIN_WIDTH = 800;
@@ -55,10 +55,6 @@ const DAY_OFFSET = 14;
 const PHONE_DAY_OFFSET = 54;
 /** A day counts as being read from here, just before it reaches the top. */
 const READING_LINE = 110;
-/** A day has arrived after half a second in its place. */
-const ARRIVED_FRAMES = 30;
-/** Stop trying after ten seconds, for a place that no longer exists. */
-const MAX_ARRIVING_FRAMES = 600;
 /** Load more this far before the reader gets there. */
 const LOAD_AHEAD = 1600;
 /** Wait for scrolling to stop before remembering the place. */
@@ -199,7 +195,7 @@ function JournalList({
   scroller: HTMLElement;
   visit: JournalVisit;
 }) {
-  const { openDay, showMonth, showUpcoming, today } = useJournal();
+  const { arriving, openDay, showMonth, showUpcoming, today } = useJournal();
   const mobile = useIsMobile();
   const arrived = useRef(false);
   const [openGaps, setOpenGaps] = useState<ReadonlySet<string>>(new Set());
@@ -214,23 +210,16 @@ function JournalList({
     [data, drafts, later, today, visit],
   );
 
-  // Today opens at the very top of the list, below the later days.
-  const top = visit.start.date === today && visit.start.offset === undefined;
-  const [first] = useState(() => {
-    const row = rows.findIndex((row) => row.key === visit.start.date);
-    return top || row < 0
-      ? { offset: undefined, row: 0 }
-      : {
-          offset:
-            visit.start.offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET),
-          row,
-        };
-  });
-  const placeDay = useArrival({
-    date: visit.start.date,
-    loading,
-    offset: first.offset,
-    scroller,
+  const [start] = useState((): ListStart | undefined => {
+    const { date, offset } = visit.start;
+    // Today opens at the very top of the list, below the later days.
+    if (date === today && offset === undefined) return undefined;
+    // A day without writing leaves the list, also when it was the last place.
+    if (!rows.some((row) => row.key === date)) return undefined;
+    return {
+      key: date,
+      offset: offset ?? -(mobile ? PHONE_DAY_OFFSET : DAY_OFFSET),
+    };
   });
   useReadingPosition(scroller);
 
@@ -281,6 +270,7 @@ function JournalList({
   return (
     <div data-journal-list>
       <LongList
+        arriving={arriving}
         estimateHeight={(row) =>
           row.type === "gap" ? 50 : estimateHeight(row.entry)
         }
@@ -289,10 +279,10 @@ function JournalList({
             <JournalListStart {...context} />
           </div>
         }
-        onLayout={placeDay}
+        loading={loading}
         rows={rows}
         scroller={scroller}
-        start={first.row}
+        start={start}
       >
         {(row) =>
           row.type === "gap" ? (
@@ -434,71 +424,6 @@ function useRecordEntry(around: string | null) {
     },
     [queryClient, trpc],
   );
-}
-
-/**
- * Hold the day that someone opens in its place until it stays there by itself,
- * or until the reader takes over. A place inside a long day only exists once
- * the text of that day is there.
- *
- * @param options.offset - How far the day is scrolled past the top. Undefined
- *   leaves the list at its very top.
- * @returns Puts the day in its place. The list calls it each time it has laid
- *   out its rows, so that no frame shows the day anywhere else.
- */
-function useArrival({
-  date,
-  loading,
-  offset,
-  scroller,
-}: {
-  date: string;
-  loading: boolean;
-  offset: number | undefined;
-  scroller: HTMLElement;
-}) {
-  const { arriving } = useJournal();
-  const latest = useRef(loading);
-  useLayoutEffect(() => {
-    latest.current = loading;
-  });
-  const place = useCallback(() => {
-    if (offset === undefined || !arriving.current) return null;
-    const day = scroller.querySelector(`[data-row="${date}"]`);
-    if (!day) return null;
-    const left =
-      Math.min(offset, day.clientHeight) - scrolledPast(scroller, day);
-    if (left) scroller.scrollTop += left;
-    return left;
-  }, [arriving, date, offset, scroller]);
-  useLayoutEffect(() => {
-    if (offset === undefined) return;
-    arriving.current = true;
-    let frameId: number;
-    let frames = 0;
-    let inPlace = 0;
-    const hold = () => {
-      const left = place();
-      // Until the text below has loaded, the page may be too short to reach it.
-      inPlace = left !== null && Math.abs(left) < 1 ? inPlace + 1 : 0;
-      frames++;
-      const arrived = inPlace >= ARRIVED_FRAMES && !latest.current;
-      if (!arrived && frames < MAX_ARRIVING_FRAMES)
-        frameId = requestAnimationFrame(hold);
-      else arriving.current = false;
-    };
-    hold();
-    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
-    const stop = () => {
-      cancelAnimationFrame(frameId);
-      arriving.current = false;
-      for (const input of inputs) window.removeEventListener(input, stop);
-    };
-    for (const input of inputs)
-      window.addEventListener(input, stop, { passive: true });
-    return stop;
-  }, [arriving, offset, place]);
-  return place;
 }
 
 /** How far a day is scrolled past the top. Negative while it is below. */

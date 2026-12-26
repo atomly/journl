@@ -7,6 +7,7 @@ import {
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   copied,
+  cut,
   expectOutline,
   expectSelected,
   lines,
@@ -463,4 +464,40 @@ test("a nested list in the form of Google Docs keeps every line, and adds none",
   await expectOutline(editor, pasted);
   await page.reload();
   await expectOutline(editor, pasted);
+});
+
+test("text from a nested block to one after its parent can be cut, pasted and undone", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    block("bulletListItem", "Pack", {
+      children: [
+        block("bulletListItem", "Tent"),
+        block("bulletListItem", "Stove"),
+      ],
+    }),
+    text("Leave at eight"),
+    text(""),
+  ]);
+  const before = ["• Pack", "  • Tent", "  • Stove", "Leave at eight", ""];
+  await expectOutline(editor, before);
+  const line = (words: string) => lines(editor).filter({ hasText: words });
+  await selectLines(line("Tent"), line("Leave at eight"));
+  // The same as for blocks on one level.
+  const plain = "- Tent\n- Stove\n\nLeave at eight";
+  expect(await copied(editor)).toBe(plain);
+
+  const content = await cut(editor);
+  expect(content["text/plain"]).toBe(plain);
+  await expectOutline(editor, ["• Pack", "  • ", ""]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, before);
+
+  await placeCaret(lines(editor).last(), 0);
+  await paste(editor, content);
+  const pasted = ["• Tent", "• Stove", "Leave at eight"];
+  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
 });

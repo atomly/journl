@@ -199,6 +199,26 @@ export function copied(
   }, type);
 }
 
+/** Cut the selection, and return what another app would get. */
+export function cut(
+  editor: Locator,
+): Promise<{ "text/html": string; "text/plain": string }> {
+  return editor.evaluate((element) => {
+    const clipboardData = new DataTransfer();
+    element.dispatchEvent(
+      new ClipboardEvent("cut", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      }),
+    );
+    return {
+      "text/html": clipboardData.getData("text/html"),
+      "text/plain": clipboardData.getData("text/plain"),
+    };
+  });
+}
+
 /** Paste this content, as copied from another app. */
 export async function paste(
   editor: Locator,

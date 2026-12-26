@@ -25,7 +25,10 @@ const blockIndexes = new WeakMap<
 >();
 
 /** ProseMirror documents are immutable: reuse lookups until the document changes. */
-export function blockAt(doc: Node, id: string): { node: Node; pos: number } {
+export function findBlock(
+  doc: Node,
+  id: string,
+): { node: Node; pos: number } | undefined {
   let index = blockIndexes.get(doc);
   if (!index) {
     const entries = new Map<string, { node: Node; pos: number }>();
@@ -36,7 +39,12 @@ export function blockAt(doc: Node, id: string): { node: Node; pos: number } {
     index = entries;
     blockIndexes.set(doc, index);
   }
-  const result = index.get(id);
+  return index.get(id);
+}
+
+/** @throws If the document does not have the block. */
+export function blockAt(doc: Node, id: string): { node: Node; pos: number } {
+  const result = findBlock(doc, id);
   if (!result) throw new Error(`Block not found: ${id}`);
   return result;
 }

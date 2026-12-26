@@ -38,7 +38,7 @@ function setUp() {
     other.edit([
       { data: { content, type: "paragraph" }, id: "a", type: "update" },
     ]);
-    await other.flush();
+    await other.saveNow();
     await settle();
   };
   return { network, open, save, storage };

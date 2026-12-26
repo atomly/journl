@@ -1,3 +1,4 @@
+import { read } from "@acme/better-editor/engine/open-note";
 import type { Editor } from "@tiptap/core";
 import { usePathname } from "next/navigation";
 import {
@@ -146,8 +147,8 @@ export function JournlAgentProvider({
       getReasoning: () => state.current.reasoning,
       getRevision: () => state.current.revision,
       getSelections: () =>
-        Array.from(getEditors().values(), ({ session }) => ({
-          text: session.highlightedText(),
+        Array.from(getEditors().values(), ({ editor }) => ({
+          text: read(editor).selectedText,
         })).filter(({ text }) => text),
       getView,
       prepareEdits: (expected) => {

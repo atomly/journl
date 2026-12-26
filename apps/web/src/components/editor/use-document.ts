@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  NotSavedError,
+  type SaveError,
+} from "@acme/better-editor/collaboration/collaborative-document";
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { useCollaborativeDocument } from "@acme/better-editor/ui/use-collaborative-document";
 import { useSaveState } from "@acme/better-editor/ui/use-save-state";
@@ -8,6 +12,15 @@ import { useEffect, useEffectEvent, useMemo } from "react";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
 import type { DocumentEvent } from "~/documents/events";
 import { useEditorWrites } from "./editor-writes";
+
+/** For a dialog that needs all writing on the server first. */
+const NOT_SAVED: Record<SaveError["kind"], string> = {
+  missing: "This document is no longer available.",
+  outdated: "This tab is running an older version of Journl. Reload it first.",
+  refused: "Your last edits could not be saved. Close this to review them.",
+  unreachable:
+    "Your last edits are not saved yet. Check your connection and try again.",
+};
 
 /**
  * Edit a saved document of Journl, live with other tabs, people and agents.
@@ -46,17 +59,18 @@ export function useDocument(
   const { error } = useSaveState(storage);
   const problem = error?.documentId === documentId ? error.kind : undefined;
 
-  const { flush, writer } = useMemo(() => {
-    const flush = async () => {
+  const { saveNow, writer } = useMemo(() => {
+    const saveNow = async () => {
       try {
-        await document.flush();
+        await document.saveNow();
       } catch (cause) {
-        throw new Error("Wait for your edits to finish saving.", { cause });
+        if (!(cause instanceof NotSavedError)) throw cause;
+        throw new Error(NOT_SAVED[cause.kind], { cause });
       }
     };
     return {
-      flush,
-      writer: { documentId, prepare: flush } satisfies DocumentWriter,
+      saveNow,
+      writer: { documentId, prepare: saveNow } satisfies DocumentWriter,
     };
   }, [document, documentId]);
 
@@ -65,14 +79,14 @@ export function useDocument(
     /** False after a problem that trying again cannot solve. */
     editable:
       error?.kind !== "outdated" && (!problem || problem === "unreachable"),
+    /** The document was deleted, or belongs to someone else now. */
+    missing: problem === "missing",
     /**
      * Save everything typed so far.
      *
-     * @throws If that is not possible right now.
+     * @throws With a message for the reader, if that is not possible right now.
      */
-    flush,
-    /** The document was deleted, or belongs to someone else now. */
-    missing: problem === "missing",
+    saveNow,
     /** Lets an agent save to this document. */
     writer,
   };

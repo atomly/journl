@@ -1,5 +1,6 @@
 "use client";
 
+import { startWriting } from "@acme/better-editor/engine/open-note";
 import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
@@ -60,19 +61,10 @@ export function PageTitleTextarea({
       e.metaKey
     )
       return;
-    if (e.key === "Enter" && editor?.isEditable && !editor.isDestroyed) {
-      e.preventDefault();
-      editor.commands.focus("start");
-      return;
-    }
-    if (e.key !== "Tab") return;
-    const content = e.currentTarget
-      .closest("[data-better-editor-root]")
-      ?.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
-    if (content) {
-      e.preventDefault();
-      content.focus();
-    }
+    if (e.key !== "Enter" && e.key !== "Tab") return;
+    if (!editor?.isEditable) return;
+    e.preventDefault();
+    startWriting(editor, e.key === "Enter" ? "start" : "last cursor");
   }
 
   useAppEventHandler(

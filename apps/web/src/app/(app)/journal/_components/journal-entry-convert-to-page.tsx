@@ -22,13 +22,13 @@ export function JournalEntryConvertToPage({
   date,
   title,
   documentId,
-  flush,
+  saveNow,
 }: {
   date: string;
   title: string;
   documentId: string;
   /** Saves pending edits first, so the new page has all of the writing. */
-  flush?: () => Promise<void>;
+  saveNow?: () => Promise<void>;
 }) {
   const workspaceId = useWorkspaceId();
   const [open, setOpen] = useState(false);
@@ -88,7 +88,7 @@ export function JournalEntryConvertToPage({
               setBusy(true);
               setError("");
               try {
-                await flush?.();
+                await saveNow?.();
                 const result = await convert.mutateAsync({
                   date,
                   documentId,

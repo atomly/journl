@@ -1,4 +1,6 @@
+import { createCollaborativeEditor } from "@acme/better-editor/collaboration/collaborative-editor";
 import { expect, fn, waitFor, within } from "storybook/test";
+import { createTestDocumentSync } from "~/testing/document-sync";
 import preview from "../../../.storybook/preview";
 import type { SaveProblem, WriteStatus } from "./editor-writes";
 import { SaveNotice } from "./save-notice";
@@ -22,6 +24,25 @@ const paused: SaveProblem = {
     status: "conflict",
   },
 };
+
+/** Shows a note that can't be edited. The notice opens for typing in one. */
+function showPausedNote() {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const editor = createCollaborativeEditor({
+    attributes: { "aria-label": "Note" },
+    document: createTestDocumentSync().type(
+      "11111111-1111-4111-8111-111111111111",
+      "Written before the update",
+    ),
+    editable: false,
+    element,
+  });
+  return () => {
+    editor.destroy();
+    element.remove();
+  };
+}
 
 const meta = preview.meta({
   args: {
@@ -78,6 +99,7 @@ export const OfflineWithUnsavedEdits = meta.story({
 
 export const OutdatedTab = meta.story({
   args: { problem: { kind: "reload", unsaved: false } },
+  beforeEach: showPausedNote,
   play: async ({ args, canvasElement, userEvent }) => {
     const typingIn = canvasElement.ownerDocument.activeElement;
     // The notice opens in the middle of a sentence and leaves the focus there.

@@ -3,11 +3,8 @@
 import type { Editor } from "@tiptap/core";
 import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
-import {
-  type DocumentHeading,
-  documentHeadings,
-  goToBlock,
-} from "../engine/headings";
+import { type DocumentHeading, documentHeadings } from "../engine/headings";
+import { bringIntoView } from "../engine/open-note";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 
 /**
@@ -49,7 +46,7 @@ export function TableOfContents({
             key={id}
             type="button"
             style={{ paddingInlineStart: `${(level - top) * 14}px` }}
-            onClick={() => editor && goToBlock(editor, id)}
+            onClick={() => editor && bringIntoView(editor, id, "smooth")}
           >
             {text.trim() || untitled}
           </button>

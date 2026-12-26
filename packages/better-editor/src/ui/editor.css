@@ -352,7 +352,7 @@
   color: var(--foreground);
 }
 /* Room for a header that covers the top of the page. */
-.better-editor-tiptap [data-block-type="heading"] {
+.better-editor-tiptap [data-block-id] {
   scroll-margin-top: var(--better-editor-scroll-margin, 8rem);
 }
 .better-editor-tiptap [data-better-editor-body="divider"] {

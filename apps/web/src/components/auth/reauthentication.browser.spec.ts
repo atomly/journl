@@ -16,6 +16,10 @@ test("signing in again from account security returns there", async ({
   await page.goto("/account/security");
   await page.getByRole("button", { name: "Sign in again" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in\?.*redirectTo=/);
+  // Shown once the page can handle clicks.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Sign in again" }),
+  ).toBeVisible();
 
   // Google and GitHub are not reachable from tests, so stop at the request.
   const returnAddresses: string[] = [];

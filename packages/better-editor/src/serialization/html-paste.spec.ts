@@ -72,3 +72,11 @@ test("a list keeps its text when its HTML is not valid", () => {
     pasted("<ul><!-- Note --><div><li>One</li></div><li>Two</li></ul>"),
   ).toEqual(["- One", "- Two"]);
 });
+
+test("a picture or a video beside text is kept", () => {
+  const html =
+    '<p>Above</p><figure><img src="https://example.com/a.png"></figure><video src="https://example.com/b.mp4"></video>';
+  const markdown = pasted(html).join("\n");
+  expect(markdown).toContain("https://example.com/a.png");
+  expect(markdown).toContain("https://example.com/b.mp4");
+});

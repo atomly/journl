@@ -4,6 +4,7 @@ import { blockProps } from "./properties";
 
 export const table = defineBlock("table", {
   content: "table",
+  html: { read: { matches: "table" } },
   markdown: {
     read(node, { inline }) {
       if (node.type !== "table") return;

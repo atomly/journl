@@ -28,10 +28,29 @@ const link = (kind: string) => ({
   },
 });
 
+/** A player on a page. */
+const player = (kind: "video" | "audio") => {
+  const { html, markdown } = link(kind);
+  const props = (element: Element) => ({
+    url: element.getAttribute("src") ?? "",
+  });
+  return {
+    html: { ...html, read: { matches: `${kind}[src]`, props } },
+    markdown,
+  };
+};
+
 export const image = defineBlock("image", {
   content: "none",
   fallback: fallback("image"),
   html: {
+    read: {
+      matches: "img[src]",
+      props: (element) => ({
+        caption: element.getAttribute("alt") ?? "",
+        url: element.getAttribute("src") ?? "",
+      }),
+    },
     write({ props }) {
       const url = safeUrl(props.url ?? "");
       const alt = escapeHtml(label(props, "image"));
@@ -48,14 +67,14 @@ export const image = defineBlock("image", {
   props: blockProps.image,
 });
 export const video = defineBlock("video", {
-  ...link("video"),
+  ...player("video"),
   content: "none",
   fallback: fallback("video"),
   optionalProps: true,
   props: blockProps.video,
 });
 export const audio = defineBlock("audio", {
-  ...link("audio"),
+  ...player("audio"),
   content: "none",
   fallback: fallback("audio"),
   optionalProps: true,

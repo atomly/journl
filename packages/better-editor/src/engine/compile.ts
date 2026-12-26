@@ -7,6 +7,7 @@ import {
   Node,
 } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
+import { htmlRule } from "../serialization/html-read";
 import { compose, defaultBlock } from "../spec/compose";
 import type {
   Definition,
@@ -56,13 +57,15 @@ function customNode(node: NodeDefinition) {
     inline,
     marks: content === "text" ? "" : undefined,
     name,
-    parseHTML: () => [
-      {
-        getAttrs: parseAttrs,
-        preserveWhitespace: "full",
-        tag: `[${marker}="${name}"]`,
-      },
-    ],
+    parseHTML: inline
+      ? () => [
+          {
+            getAttrs: parseAttrs,
+            preserveWhitespace: "full",
+            tag: `[${marker}="${name}"]`,
+          },
+        ]
+      : undefined,
     renderHTML: ({ node: instance }) => {
       const attrs = { [marker]: name, ...htmlAttrs(instance.attrs) };
       if (content === "text") return ["pre", attrs, 0];
@@ -163,9 +166,16 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
   extensions.push(
     Extension.create({
       extendNodeSchema(extension) {
-        return extension.name === "doc"
-          ? { betterEditorDefinition: definition }
-          : { betterEditorNode: nodes.get(extension.name) };
+        if (extension.name === "doc")
+          return { betterEditorDefinition: definition };
+        const node = nodes.get(extension.name);
+        return {
+          betterEditorNode: node,
+          // Here, so that a view that replaces the node reads the same HTML.
+          ...(node?.kind === "block"
+            ? { parseDOM: [htmlRule(definition, node)] }
+            : {}),
+        };
       },
       name: "betterEditorDefinition",
     }),

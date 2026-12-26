@@ -27,7 +27,10 @@ export function safeEditorUrl(value: string): string {
     ? value
     : "";
 }
-/** Each BetterEditor block has one identity, one body, and an optional child group. */
+/**
+ * Each BetterEditor block has one identity, one body, and an optional child group.
+ * The definition says which HTML is one of its blocks. See `html-read.ts`.
+ */
 export function documentExtensions(): Extensions {
   return [
     Node.create({ name: "doc", topNode: true, content: "betterEditorBlock*" }),
@@ -70,28 +73,6 @@ export function documentExtensions(): Extensions {
         group: "betterEditorBody",
         content: "inline*",
         addAttributes: propsAttribute,
-        parseHTML: () => [
-          {
-            tag: `[data-better-editor-body="${name}"]`,
-            getAttrs: parseAttrs,
-            preserveWhitespace: "full",
-          },
-          ...(name === "paragraph"
-            ? [
-                {
-                  tag: "p:not([data-better-editor-body])",
-                  preserveWhitespace: "full" as const,
-                },
-              ]
-            : []),
-          ...(name === "heading"
-            ? [1, 2, 3, 4, 5, 6].map((level) => ({
-                tag: `h${level}`,
-                preserveWhitespace: "full" as const,
-                getAttrs: () => ({ props: { level } }),
-              }))
-            : []),
-        ],
         renderHTML: ({ node }) => [
           name === "quote"
             ? "blockquote"
@@ -118,9 +99,6 @@ export function documentExtensions(): Extensions {
       marks: "",
       code: true,
       addAttributes: propsAttribute,
-      parseHTML: () => [
-        { tag: "pre", preserveWhitespace: "full", getAttrs: parseAttrs },
-      ],
       renderHTML: ({ node }) => [
         "pre",
         { "data-better-editor-body": "codeBlock", ...htmlAttrs(node.attrs) },
@@ -133,24 +111,6 @@ export function documentExtensions(): Extensions {
         group: "betterEditorBody",
         atom: true,
         addAttributes: propsAttribute,
-        parseHTML: () => [
-          { tag: `[data-better-editor-body="${name}"]`, getAttrs: parseAttrs },
-          ...(["image", "video", "audio"].includes(name)
-            ? [
-                {
-                  tag: `${name === "image" ? "img" : name}[src]`,
-                  getAttrs: (element: HTMLElement) => ({
-                    props: {
-                      url: element.getAttribute("src") ?? "",
-                      ...(name === "image"
-                        ? { caption: element.getAttribute("alt") ?? "" }
-                        : {}),
-                    },
-                  }),
-                },
-              ]
-            : []),
-        ],
         renderHTML: ({ node }) => {
           const props = node.attrs.props ?? {};
           const attrs = {

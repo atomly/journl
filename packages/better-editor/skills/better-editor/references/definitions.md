@@ -122,7 +122,10 @@ Copying as plain text, pasting and exporting ask the block for its format.
 ```ts
 export const tip = defineBlock("tip", {
   content: "inline",
-  html: { write: ({ text }) => `<aside>${text}</aside>` },
+  html: {
+    read: { matches: "aside" },
+    write: ({ text }) => `<aside>${text}</aside>`,
+  },
   markdown: {
     read: (node, { body }) =>
       node.type === "alert"
@@ -139,9 +142,16 @@ export const tip = defineBlock("tip", {
   has its marks and links. Only the text of a block with `content: "text"` is as
   written. Without `write`, the block is a plain paragraph, a code block or a
   table, or its `fallback` if it has no text.
-- **`read`** gets one node of the Markdown and returns the block for it, or
+- **`markdown.read`** gets one node of the Markdown and returns the block for it, or
   nothing. The first block of the definition that returns one gets it. What no
   block reads stays as it was written.
+- **`html.read`** says which elements are one of it, for pasting from a page or
+  another program. `matches` is a CSS selector, and `props` takes the properties
+  from the element, such as the level of a heading. The item of a list is
+  `ul > li` or `ol > li`. If more blocks take an element, the first one of the
+  definition gets it. Each paragraph inside, say, a `blockquote` is a block of
+  that kind, and other blocks in it stay what they are. What no block reads
+  becomes text.
 - **`wrapsChildren`** gives `write` the blocks inside as a part of the text.
   Otherwise they follow it, indented.
 - **`list`** says that neighbours of this kind are one list. Set `ordered` for
@@ -150,9 +160,6 @@ export const tip = defineBlock("tip", {
 
 `prefixLines`, `markdownLink`, `htmlLink` and the functions that escape text are
 in `spec/formats`. The links leave out addresses that aren't safe to open.
-
-Pasted HTML doesn't use this yet. The editor reads the HTML of the built-in
-blocks itself, and of other blocks only what it wrote.
 
 ## Check stored content on a server
 

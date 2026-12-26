@@ -25,6 +25,12 @@ export const heading = defineBlock("heading", {
   collapsible: ({ isToggleable = false }) => isToggleable,
   content: "inline",
   html: {
+    read: {
+      matches: "h1, h2, h3, h4, h5, h6",
+      props: ({ tagName }) => ({
+        level: levels.find(({ level }) => tagName === `H${level}`)?.level,
+      }),
+    },
     write: ({ props: { level = 1 }, text }) => `<h${level}>${text}</h${level}>`,
   },
   markdown: {

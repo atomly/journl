@@ -166,7 +166,7 @@ export function interchange(definition: DocumentDefinition) {
       "block",
     );
     const text = blockText(block, true);
-    if (html) return html.write({ props: block.props ?? {}, text });
+    if (html?.write) return html.write({ props: block.props ?? {}, text });
     if (list || content === "table") return text;
     return content === "text"
       ? `<pre><code>${text}</code></pre>`

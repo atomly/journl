@@ -4,6 +4,7 @@ import { Plugin } from "@tiptap/pm/state";
 import { normalizePastedHTML } from "../serialization/html-paste";
 import { markdownClipboard } from "../serialization/markdown-paste";
 import { acceptsPastedContent } from "../serialization/tiptap";
+import { definitionOf } from "./compile";
 import type { IdFactory } from "./identity";
 
 /** One paste boundary: rich HTML uses ProseMirror, plain structured text uses
@@ -11,31 +12,36 @@ import type { IdFactory } from "./identity";
  * when ProseMirror fits the paste into an existing paragraph. */
 export function clipboardPasteExtension(createId: IdFactory) {
   return Extension.create({
-    addProseMirrorPlugins: () => [
-      new Plugin({
-        filterTransaction(transaction) {
-          if (!transaction.docChanged) return true;
-          const event = transaction.getMeta("uiEvent");
-          if (
-            !transaction.getMeta("paste") &&
-            event !== "paste" &&
-            event !== "drop"
-          )
-            return true;
-          // Reject incompatible content before it can enter shared state.
-          return acceptsPastedContent(transaction.before, transaction.doc);
-        },
-        props: {
-          clipboardTextParser: (text, context) =>
-            markdownClipboard(text, context, createId),
-          transformPasted: (slice, _view, plain) =>
-            plain && slice.content.firstChild?.type.name === "betterEditorBlock"
-              ? new Slice(slice.content, 0, 0)
-              : slice,
-          transformPastedHTML: (html) => normalizePastedHTML(html, createId),
-        },
-      }),
-    ],
+    addProseMirrorPlugins() {
+      const definition = definitionOf(this.editor.schema);
+      return [
+        new Plugin({
+          filterTransaction(transaction) {
+            if (!transaction.docChanged) return true;
+            const event = transaction.getMeta("uiEvent");
+            if (
+              !transaction.getMeta("paste") &&
+              event !== "paste" &&
+              event !== "drop"
+            )
+              return true;
+            // Reject incompatible content before it can enter shared state.
+            return acceptsPastedContent(transaction.before, transaction.doc);
+          },
+          props: {
+            clipboardTextParser: (text, context) =>
+              markdownClipboard(text, context, createId),
+            transformPasted: (slice, _view, plain) =>
+              plain &&
+              slice.content.firstChild?.type.name === "betterEditorBlock"
+                ? new Slice(slice.content, 0, 0)
+                : slice,
+            transformPastedHTML: (html) =>
+              normalizePastedHTML(html, definition, createId),
+          },
+        }),
+      ];
+    },
     name: "better-editor-clipboard-paste",
   });
 }

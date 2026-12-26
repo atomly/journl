@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from "~/testing/browser/fixtures";
+import { pageEditor } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -15,7 +16,7 @@ test("undo and redo appear when there is history and never close the phone keybo
   );
   await page.goto("/explore");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   const undo = page.getByRole("button", { exact: true, name: "Undo" });
   const redo = page.getByRole("button", { exact: true, name: "Redo" });
   await editor.tap();

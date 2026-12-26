@@ -4,17 +4,20 @@ import {
   expect,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  caretLine,
+  expectDropLine,
+  expectNoDropLine,
+  lines,
+  pageEditor,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
-const lines = (page: Page) =>
-  page.locator(
-    ".better-editor-block-drop-indicator, .prosemirror-dropcursor-block, .prosemirror-dropcursor-inline",
-  );
-
 /** The rows from top to bottom, with their edges on screen. */
 const layout = (editor: Locator) =>
-  editor.locator("[data-better-editor-body]").evaluateAll((bodies) =>
+  lines(editor).evaluateAll((bodies) =>
     bodies.map((body) => {
       const { bottom, left, top } = body.getBoundingClientRect();
       return { bottom, left, text: body.textContent ?? "", top };
@@ -84,7 +87,7 @@ for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
     await page.setViewportSize({ height: 720, width: touch ? 390 : 1280 });
     await page.goto("/journal");
     await createPageFromSidebar(page);
-    const editor = page.locator(".better-editor-tiptap");
+    const editor = pageEditor(page);
     await editor.fill("Parent");
     for (const [text, key] of [
       ["First child", "Tab"],
@@ -121,10 +124,7 @@ for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
         document.body.style.transform = "translateY(8px)";
       });
 
-    const handle = page.getByRole("button", {
-      exact: true,
-      name: "Block actions",
-    });
+    const handle = blockHandle(page);
     const moving = editor.getByText("Moving", { exact: true });
     for (const target of ["Parent", "First child", "Second child", "After"])
       for (const half of [0.25, 0.75]) {
@@ -148,12 +148,10 @@ for (const input of ["mouse", "touch", "touch with a shifted window"] as const)
             row.left + 60,
             row.top + (row.bottom - row.top) * half,
           );
-          await expect(lines(page)).toHaveCount(1);
-          const line = await lines(page).boundingBox();
-          if (!line) throw new Error("Missing drop line");
+          const line = await expectDropLine(page);
           await drag.drop();
 
-          await expect(lines(page)).toHaveCount(0);
+          await expectNoDropLine(page);
           const after = await layout(editor);
           const at = after.findIndex(({ text }) => text === "Moving");
           // The same neighbors, where they were while the line was showing.
@@ -197,7 +195,7 @@ test("after a touch drag the caret stays with the block, and the handle follows 
   await page.setViewportSize({ height: 720, width: 390 });
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   // The first block is off the screen, like in any longer note.
   await editor.fill("Row 0");
   for (let index = 1; index < 30; index++) {
@@ -212,10 +210,7 @@ test("after a touch drag the caret stays with the block, and the handle follows 
     maxTouchPoints: 1,
   });
   const drag = touchDrag(session);
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   const beside = (text: string) =>
     expect
       .poll(async () => {
@@ -233,21 +228,14 @@ test("after a touch drag the caret stays with the block, and the handle follows 
     if (!grip || !target) throw new Error("Missing drag geometry");
     await drag.start(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await drag.move(target.x + 60, target.y + target.height * 0.75);
-    await expect(lines(page)).toHaveCount(1);
+    await expectDropLine(page);
     await drag.drop();
-    await expect(lines(page)).toHaveCount(0);
+    await expectNoDropLine(page);
     const texts = (await layout(editor)).map((block) => block.text);
     expect(texts[texts.indexOf(after) + 1]).toBe(text);
     return texts;
   };
-  const caret = () =>
-    editor.evaluate(() => {
-      const selection = getSelection();
-      const block = selection?.anchorNode?.parentElement?.closest(
-        "[data-better-editor-body]",
-      );
-      return selection?.isCollapsed ? block?.textContent : null;
-    });
+  const caret = () => caretLine(editor);
 
   // Near the top or bottom edge the page scrolls during a drag, so these rows are
   // in the middle of the screen.

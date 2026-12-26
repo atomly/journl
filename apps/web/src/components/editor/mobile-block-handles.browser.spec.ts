@@ -1,10 +1,19 @@
 import type { Locator } from "@playwright/test";
+import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  expectDropLine,
+  expectOutline,
+  lines,
+  pageEditor,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 async function touch(
@@ -44,52 +53,34 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   await page.goto("/journal");
   await expect(page.locator("a a")).toHaveCount(0);
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
-  const beta = editor
-    .locator('[data-better-editor-body="paragraph"]')
-    .filter({ hasText: /^Beta$/ });
+  const beta = editor.getByText("Beta", { exact: true });
   await beta.tap();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   const size = await handle.boundingBox();
   if (!size) throw new Error("Missing touch handle");
   expect(size.width).toBeGreaterThanOrEqual(44);
   expect(size.height).toBeGreaterThanOrEqual(44);
-  const allIds = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-block-id")).sort(),
-    );
-  const id = await beta.evaluate(
-    (el) => el.closest<HTMLElement>("[data-block-id]")?.dataset.blockId,
-  );
+  await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+  const [alphaId, betaId, gammaId] = await savedIds(page);
+  const indented = ["Alpha", "  Beta", "Gamma"];
   await handle.tap();
   await page.getByRole("menuitem", { exact: true, name: "Indent" }).click();
-  await expect(editor.locator("[data-better-editor-children]")).toContainText(
-    "Beta",
-  );
+  await expectOutline(editor, indented);
   await beta.tap();
   await expect
     .poll(async () => {
-      const menu = await page.locator("[data-tiptap-side-menu]").boundingBox();
-      const first = await editor
-        .locator('[data-better-editor-body="paragraph"]')
-        .first()
-        .boundingBox();
+      const menu = await handle.boundingBox();
+      const first = await lines(editor).first().boundingBox();
       return menu && first
         ? menu.x + menu.width - first.x
         : Number.POSITIVE_INFINITY;
     })
     .toBeLessThanOrEqual(0);
   const start = await handle.boundingBox();
-  const end = await editor
-    .locator('[data-better-editor-body="paragraph"]')
-    .filter({ hasText: /^Gamma$/ })
-    .boundingBox();
+  const end = await editor.getByText("Gamma", { exact: true }).boundingBox();
   if (!start || !end) throw new Error("Missing drag geometry");
   await touch(
     handle,
@@ -104,42 +95,18 @@ test("mobile block handles follow taps and move nested blocks with stable identi
     start.y + start.height / 2 + 8,
   );
   await touch(handle, "touchmove", end.x + 16, end.y + end.height - 2);
-  await expect(
-    page.locator(".better-editor-block-drop-indicator"),
-  ).toBeVisible();
+  await expectDropLine(page);
   await touch(handle, "touchend", end.x + 16, end.y + end.height - 2);
-  await expect(editor.locator(":scope > [data-block-id]")).toHaveCount(3);
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")).sort(),
-      ),
-  ).toEqual(allIds);
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText(["Alpha", "Gamma", "Beta"]);
-  await expect(editor.locator(":scope > [data-block-id]").last()).toContainText(
-    "Beta",
-  );
-  expect(
-    await editor
-      .locator(":scope > [data-block-id]")
-      .last()
-      .getAttribute("data-block-id"),
-  ).toBe(id);
+  await expectOutline(editor, ["Alpha", "Gamma", "Beta"]);
+  await expect.poll(() => savedIds(page)).toEqual([alphaId, gammaId, betaId]);
   await beta.tap();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(editor.locator("[data-better-editor-children]")).toContainText(
-    "Beta",
-  );
-  await expect(page.locator("[data-save-status]")).toContainText("Saved", {
+  await expectOutline(editor, indented);
+  await expect(saveStatus(page)).toContainText("Saved", {
     timeout: 60000,
   });
   await page.reload();
-  await expect(editor.locator("[data-better-editor-children]")).toContainText(
-    "Beta",
-  );
+  await expectOutline(editor, indented);
 });
 
 test("deleting a block from the keyboard while its menu is open keeps the other handles", async ({
@@ -151,13 +118,10 @@ test("deleting a block from the keyboard while its menu is open keeps the other 
   );
   await page.goto("/explore");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
-  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const paragraphs = lines(editor);
+  const handle = blockHandle(page);
   await paragraphs.filter({ hasText: "Beta" }).tap();
   await handle.tap();
   await expect(page.getByRole("menu")).toBeVisible();

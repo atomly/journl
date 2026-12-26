@@ -1,9 +1,15 @@
-import type { Editor } from "@tiptap/core";
+import { randomUUID } from "node:crypto";
+import {
+  documentOf,
+  pointsTo,
+  saveBlocks,
+} from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
+import { lines, pageEditor, saveStatus } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test("saved external previews keep source presentation and navigation after saving and reloading", async ({
@@ -11,54 +17,35 @@ test("saved external previews keep source presentation and navigation after savi
 }) => {
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
-  await editor.fill("Preview acceptance");
-  await page.keyboard.press("Enter");
+  const editor = pageEditor(page);
   const urls = [
     "https://example.com/#section",
     "https://github.com/atomly/journl/pull/399",
     "https://missing-preview.example.invalid/no-preview",
   ];
-  // Seed only this owned page through its real mounted editor and save session.
-  await editor.evaluate((root, urls) => {
-    const editor = (root as HTMLElement & { editor: Editor }).editor;
-    editor.commands.insertContent(
-      urls.map((url) => ({
-        attrs: { id: crypto.randomUUID() },
-        content: [
-          {
-            attrs: {
-              props: {
-                blockId: "",
-                documentId: "",
-                label: "",
-                resolutionToken: "",
-                targetKind: "external",
-                url,
-                version: 1,
-              },
-            },
-            type: "referenceCard",
-          },
-        ],
-        type: "betterEditorBlock",
-      })),
-    );
-  }, urls);
-  const cards = page.locator(".better-editor-tiptap .content-reference-card");
+  await saveBlocks(page, await documentOf(page), [
+    { content: "Preview acceptance", id: randomUUID(), type: "paragraph" },
+    ...urls.map((url) => ({
+      id: randomUUID(),
+      props: pointsTo({ url }),
+      type: "referenceCard" as const,
+    })),
+  ]);
+  const cards = editor.getByRole("article", { name: /reference card$/ });
   for (const reload of [false, true]) {
-    if (reload) await page.reload();
+    if (reload) {
+      // Save from this tab too, next to the cards.
+      await lines(editor).first().click();
+      await page.keyboard.insertText("!");
+      await expect(saveStatus(page)).toContainText("Saved");
+      await page.reload();
+    }
     await expect(cards).toHaveCount(3);
-    await expect(
-      cards.nth(1).locator(".content-reference-source"),
-    ).toContainText("GitHub");
+    await expect(cards.nth(1)).toContainText("GitHub");
     await expect(cards.nth(2).getByRole("status")).toContainText(
       "Preview unavailable",
     );
     for (const [i, url] of urls.entries())
-      await expect(
-        cards.nth(i).locator(".content-reference-card-heading a"),
-      ).toHaveAttribute("href", url);
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+      await expect(cards.nth(i).getByRole("link")).toHaveAttribute("href", url);
   }
 });

@@ -3,6 +3,7 @@ import {
   expect,
   test,
 } from "~/testing/browser/fixtures";
+import { lines, saveStatus } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -45,7 +46,7 @@ test("page keyboard order follows header, title and document without changing to
   await expect(title).toHaveValue("Keyboard order\nSecond title line");
   await page.keyboard.press("Tab");
   await expect(editor).toBeFocused();
-  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
+  const paragraphs = lines(editor);
   await page.keyboard.insertText("Body from the title");
   await expect(paragraphs).toHaveText(["Body from the title"]);
   await title.press("Enter");
@@ -71,7 +72,7 @@ test("page keyboard order follows header, title and document without changing to
   ).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(editor).toBeFocused();
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(paragraphs).toHaveText(["Start: Body from the title"]);
   await enterTitle();
@@ -111,9 +112,7 @@ test("clicking the empty page canvas starts the first line without stealing titl
   await canvas.click({ position: { x: 15, y: 280 } });
   await expect(editor).toBeFocused();
   await page.keyboard.insertText("First line from the canvas");
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText("First line from the canvas");
+  await expect(lines(editor)).toHaveText("First line from the canvas");
   await expect(title).toHaveValue("Canvas focus");
   const search = page.getByRole("button", {
     exact: true,

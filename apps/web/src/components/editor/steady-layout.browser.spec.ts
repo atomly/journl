@@ -1,12 +1,21 @@
 import type { Locator, Page } from "@playwright/test";
-import type { Editor } from "@tiptap/core";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  journalEditor,
+  refuseSavesLater,
+  reviewRefusedEdits,
+  test,
+} from "~/testing/browser/fixtures";
+import { lines, placeCaret } from "~/testing/browser/writing";
 
 // Whether a note can be edited must not change where its writing is.
 test.use({ otherOwner: true });
 
 const date = browserFixture.blockTypesDate;
+/** Every block that is drawn, and the cells of tables. */
+const BLOCKS =
+  ":is([role=textbox], [role=document]) :is(p, h1, h2, h3, h4, h5, h6, blockquote, pre, hr, img, table, td, th, section)";
 const day = (page: Page) => page.locator(`[data-journal-day="${date}"]`);
 
 /** Pictures and fonts take their place when they load. */
@@ -34,13 +43,11 @@ function watch(writing: Locator, parts: string) {
   return writing.evaluateHandle((day, parts) => {
     const boxes = () => {
       const { left, top } = day.getBoundingClientRect();
-      return [...day.querySelectorAll<HTMLElement>(parts)].map(
-        (part, index) => {
-          const { height, width, x, y } = part.getBoundingClientRect();
-          const box = [x - left, y - top, width, height].map(Math.round);
-          return `${index} ${part.dataset.betterEditorBody ?? part.localName}: ${box}`;
-        },
-      );
+      return [...day.querySelectorAll(parts)].map((part, index) => {
+        const { height, width, x, y } = part.getBoundingClientRect();
+        const box = [x - left, y - top, width, height].map(Math.round);
+        return `${index} ${part.localName}: ${box}`;
+      });
     };
     const first = boxes();
     const moved = new Set<string>();
@@ -64,6 +71,8 @@ function watch(writing: Locator, parts: string) {
       while (watching) await nextFrame();
     })();
     return {
+      /** What is not in its first place right now. */
+      away: () => boxes().filter((box, index) => box !== first[index]),
       async moved() {
         await nextFrame();
         await nextFrame();
@@ -100,17 +109,25 @@ test("no block moves when a day stops or starts being editable", async ({
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await drawn(page);
-  await expect(day(page).locator(".content-reference-source")).toContainText(
-    "Journal entry",
-  );
-  const blocks = await watch(day(page), "[data-better-editor-body], td");
-  const body = day(page).locator(".better-editor-tiptap");
-  for (const editable of [false, true]) {
-    await body.evaluate((root, editable) => {
-      (root as HTMLElement & { editor: Editor }).editor.setEditable(editable);
-    }, editable);
-    await expect(body).toHaveAttribute("contenteditable", String(editable));
-    await blocks.evaluate((watched) => watched.nextFrame());
-  }
+  await expect(day(page).getByRole("article")).toContainText("Journal entry");
+  const refuse = await refuseSavesLater(page);
+  await placeCaret(lines(editor).filter({ hasText: /^A heading$/ }));
+  await page.keyboard.type("!");
+  await expect(editor.getByText("A heading!")).toBeVisible();
+  const blocks = await watch(day(page), `${BLOCKS}, article`);
+  // The server refuses the edit, so the note can only be read until the writer
+  // gives the edit up.
+  refuse();
+  const editAgain = await reviewRefusedEdits(page);
+  await expect(editor).toHaveCount(0);
+  await expect(day(page).getByRole("document").first()).toBeVisible();
   expect(await blocks.evaluate((watched) => watched.moved())).toEqual([]);
+  // Giving the edit up opens the note again, and its picture loads again.
+  await editAgain();
+  await expect(editor).toBeEditable();
+  await expect(editor.getByText("A heading!")).toHaveCount(0);
+  await expect(day(page).getByRole("article")).toContainText("Journal entry");
+  await expect
+    .poll(() => blocks.evaluate((watched) => watched.away()))
+    .toEqual([]);
 });

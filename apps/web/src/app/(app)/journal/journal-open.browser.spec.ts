@@ -1,7 +1,13 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  journalEditor,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
+import { saveStatus } from "~/testing/browser/writing";
 
-const commitRoute = "**/api/trpc/*document.commit**";
+const commitRoute = requests.saves;
 
 const lookUpRoute = "**/api/trpc/*journal.getByDate*";
 
@@ -12,7 +18,7 @@ function dateFor(info: TestInfo, month: string) {
 }
 
 /** Hold back requests of one tab until `release` is called. */
-async function hold(page: Page, pattern: string) {
+async function hold(page: Page, pattern: RegExp | string) {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -64,10 +70,10 @@ async function watchFocusWhenShown(page: Page, text: string) {
       focused: new Promise<boolean>((resolve) => {
         const observer = new MutationObserver(() => {
           const editor = [
-            ...document.querySelectorAll<HTMLElement>(".ProseMirror"),
+            ...document.querySelectorAll<HTMLElement>("[role=textbox]"),
           ].find(
             (each) =>
-              !each.parentElement?.closest(".ProseMirror") &&
+              !each.parentElement?.closest("[role=textbox]") &&
               each.textContent?.includes(text),
           );
           if (!editor) return;
@@ -87,10 +93,10 @@ async function watchFocusWhenShown(page: Page, text: string) {
 }
 
 async function expectSaved(page: Page) {
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
 }
 
-const eventsRoute = "**/api/collaboration/events?*";
+const eventsRoute = requests.changes;
 
 test("an empty date takes typing at once and becomes an entry", async ({
   page,
@@ -133,7 +139,7 @@ test("going back to an entry shows its latest text and takes typing", async ({
   await expect(page).toHaveURL(/\/journal$/);
   await expect(editor).toHaveCount(0);
 
-  const reads = await hold(page, "**/api/trpc/*document.read*");
+  const reads = await hold(page, requests.reads);
   try {
     await page.goBack();
     await expect(editor).toHaveText("Saved entry");
@@ -217,7 +223,7 @@ test("edits kept for an entry that another device moves to a page come back on t
   await expectSaved(page);
   await page.route(commitRoute, (route) => route.abort());
   await typeAtEnd(journalEditor(page, date), " and offline");
-  await expect(page.locator("[data-save-status]")).toContainText("Offline");
+  await expect(saveStatus(page)).toContainText("Offline");
   // Closing the tab leaves the kept writes on this device.
   await page.close();
 

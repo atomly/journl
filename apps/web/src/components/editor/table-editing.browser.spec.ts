@@ -1,10 +1,26 @@
-import type { Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import type { Locator, Page } from "@playwright/test";
+import {
+  documentOf,
+  savedBlocks,
+  savedIds,
+  writeToDocument,
+} from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  expectNoDropLine,
+  expectOutline,
+  expectSelectedCells,
+  pageEditor,
+  saveStatus,
+  settle,
+  tableScroller,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 async function createTable(page: Page, projectName: string) {
@@ -17,15 +33,29 @@ async function createTable(page: Page, projectName: string) {
       .click();
   }
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
+}
+
+/** Wait until a handle is centered on its row or column. */
+async function expectAcross(handle: Locator, part: Locator, axis: "x" | "y") {
+  const size = axis === "x" ? "width" : "height";
+  await expect
+    .poll(async () => {
+      const grip = await handle.boundingBox();
+      const box = await part.boundingBox();
+      return grip && box
+        ? Math.abs(grip[axis] + grip[size] / 2 - box[axis] - box[size] / 2)
+        : Number.POSITIVE_INFINITY;
+    })
+    .toBeLessThan(2);
 }
 
 test("table controls first appear at their table edge without a geometry transition", async ({
   page,
 }, info) => {
   await createTable(page, info.project.name);
-  const table = page.locator(".better-editor-tiptap table");
+  const table = pageEditor(page).locator("table");
   await table.locator("tr").last().locator("td").last().hover();
   const controls = [
     page.getByRole("button", { exact: true, name: "Row actions" }),
@@ -54,11 +84,12 @@ test("table edge rails and border menus add, select, delete and undo the intende
   page,
 }, info) => {
   await createTable(page, info.project.name);
-  const table = page.locator(".better-editor-tiptap table");
+  const table = pageEditor(page).locator("table");
   const rows = table.locator("tr");
-  const id = await table
-    .locator("xpath=ancestor::*[@data-block-id]")
-    .getAttribute("data-block-id");
+  await expect
+    .poll(async () => (await savedBlocks(page)).map(({ type }) => type))
+    .toContain("table");
+  const id = (await savedBlocks(page)).find(({ type }) => type === "table")?.id;
   await rows.nth(2).locator("td").nth(2).hover();
   await page.getByRole("button", { exact: true, name: "Add row" }).click();
   await expect(rows).toHaveCount(4);
@@ -70,9 +101,9 @@ test("table edge rails and border menus add, select, delete and undo the intende
     exact: true,
     name: "Row actions",
   });
-  await expect(rowHandle).toHaveAttribute("data-table-index", "1");
+  await expectAcross(rowHandle, rows.nth(1), "y");
   await rowHandle.click();
-  await expect(table.locator(".selectedCell")).toHaveCount(4);
+  await expectSelectedCells(table, 4);
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Delete column" }),
   ).toBeHidden();
@@ -85,23 +116,22 @@ test("table edge rails and border menus add, select, delete and undo the intende
     exact: true,
     name: "Column actions",
   });
-  await expect(columnHandle).toHaveAttribute("data-table-index", "1");
+  await expectAcross(columnHandle, rows.first().locator("td").nth(1), "x");
   await columnHandle.click();
-  await expect(table.locator(".selectedCell")).toHaveCount(5);
+  await expectSelectedCells(table, 5);
   await page
     .getByRole("menuitem", { exact: true, name: "Delete column" })
     .click();
   await expect(rows.first().locator("td")).toHaveCount(3);
-  await expect(page.locator(".better-editor-tiptap")).toBeFocused();
+  await expect(pageEditor(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rows.first().locator("td")).toHaveCount(4);
   await expect(rows).toHaveCount(5);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(rows).toHaveCount(5);
-  await expect(
-    table.locator("xpath=ancestor::*[@data-block-id]"),
-  ).toHaveAttribute("data-block-id", id ?? "");
+  // It is still the same block, so links to the table work.
+  expect(await savedIds(page)).toContain(id);
 });
 
 test("row dragging preserves cell contents and an extension drag undoes as one action", async ({
@@ -112,7 +142,7 @@ test("row dragging preserves cell contents and an extension drag undoes as one a
     "Native mouse dragging is a desktop interaction",
   );
   await createTable(page, info.project.name);
-  const table = page.locator(".better-editor-tiptap table");
+  const table = pageEditor(page).locator("table");
   const rows = table.locator("tr");
   for (let i = 0; i < 3; i++) {
     await rows.nth(i).locator("td").first().click();
@@ -120,7 +150,7 @@ test("row dragging preserves cell contents and an extension drag undoes as one a
   }
   await rows.first().locator("td").first().hover();
   const handle = page.getByRole("button", { exact: true, name: "Row actions" });
-  await expect(handle).toHaveAttribute("data-table-index", "0");
+  await expectAcross(handle, rows.nth(0), "y");
   await expect
     .poll(async () => {
       const grip = await handle.boundingBox();
@@ -156,7 +186,7 @@ test("row dragging preserves cell contents and an extension drag undoes as one a
     exact: true,
     name: "Column actions",
   });
-  await expect(column).toHaveAttribute("data-table-index", "0");
+  await expectAcross(column, rows.first().locator("td").nth(0), "x");
   await expect
     .poll(async () => {
       const grip = await column.boundingBox();
@@ -200,10 +230,10 @@ test("scrolled table gutters resolve drops and extension gestures cancel cleanly
     "Native mouse dragging is a desktop interaction",
   );
   await createTable(page, info.project.name);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   const table = editor.locator("table");
   const rows = table.locator("tr");
-  const wrapper = editor.locator(".better-editor-table-wrapper");
+  const wrapper = await tableScroller(table);
   const hoverRightEdge = async () => {
     await wrapper.evaluate(async (el) => {
       el.scrollLeft = el.scrollWidth;
@@ -238,7 +268,7 @@ test("scrolled table gutters resolve drops and extension gestures cancel cleanly
   await expect(columnRail).toBeVisible();
   await rows.first().locator("td").last().hover();
   const handle = page.getByRole("button", { exact: true, name: "Row actions" });
-  await expect(handle).toHaveAttribute("data-table-index", "0");
+  await expectAcross(handle, rows.nth(0), "y");
   await expect
     .poll(async () => {
       const grip = await handle.boundingBox();
@@ -311,7 +341,7 @@ test("merged cells and outer gutters keep the table extension rails reachable", 
     "Cell range selection uses Shift-click",
   );
   await createTable(page, info.project.name);
-  const table = page.locator(".better-editor-tiptap table");
+  const table = pageEditor(page).locator("table");
   const rows = table.locator("tr");
   await rows.first().locator("td").first().click();
   await rows
@@ -319,7 +349,7 @@ test("merged cells and outer gutters keep the table extension rails reachable", 
     .locator("td")
     .last()
     .click({ modifiers: ["Shift"] });
-  await expect(table.locator(".selectedCell")).toHaveCount(9);
+  await expectSelectedCells(table, 9);
   await page.getByRole("button", { exact: true, name: "More actions" }).click();
   await page.getByRole("menuitem", { exact: true, name: "Cells" }).hover();
   await page
@@ -337,7 +367,7 @@ test("merged cells and outer gutters keep the table extension rails reachable", 
   await page.getByRole("button", { exact: true, name: "Add row" }).click();
   await expect(rows).toHaveCount(4);
   await merged.click();
-  await expect(page.locator(".better-editor-tiptap")).toBeFocused();
+  await expect(pageEditor(page)).toBeFocused();
   const box = await table.boundingBox();
   if (!box) throw new Error("Missing table geometry");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 8);
@@ -359,7 +389,7 @@ test("table extension belongs to one pointer and trailing touch clicks never add
     "CDP trusted multi-touch input",
   );
   await createTable(page, info.project.name);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   const cells = editor.locator("tr").first().locator("td");
   const add = page.getByRole("button", { exact: true, name: "Add column" });
   for (let count = 3; count < 5; count++) {
@@ -463,4 +493,52 @@ test("table extension belongs to one pointer and trailing touch clicks never add
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(cells).toHaveCount(5);
+});
+
+test("dropping a row after its table was removed elsewhere copies nothing", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "Native mouse dragging is a desktop interaction",
+  );
+  await createTable(page, info.project.name);
+  const editor = pageEditor(page);
+  const table = editor.locator("table");
+  const rows = table.locator("tr");
+  await rows.first().locator("td").first().click();
+  await page.keyboard.insertText("Dragged row");
+  await expect
+    .poll(async () => JSON.stringify(await savedBlocks(page)))
+    .toContain("Dragged row");
+  await rows.first().locator("td").first().hover();
+  const handle = page.getByRole("button", { exact: true, name: "Row actions" });
+  await expectAcross(handle, rows.first(), "y");
+  const grip = await handle.boundingBox();
+  if (!grip) throw new Error("Missing row handle");
+  const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 30, { steps: 6 });
+  await writeToDocument(page.request, await documentOf(page), (blocks) => {
+    const id = randomUUID();
+    return [
+      {
+        afterId: null,
+        block: { content: "Written elsewhere", id, type: "paragraph" },
+        parentId: null,
+        type: "insert",
+      },
+      ...blocks.map((block) => ({ id: block.id, type: "remove" as const })),
+    ];
+  });
+  await expect(table).toHaveCount(0);
+  await page.mouse.move(x + 80, y, { steps: 6 });
+  await page.mouse.up();
+  await settle(page);
+  await expectOutline(editor, ["Written elsewhere"]);
+  await expectNoDropLine(page);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectOutline(editor, ["Written elsewhere"]);
 });

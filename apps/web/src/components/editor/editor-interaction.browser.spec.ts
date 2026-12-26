@@ -1,4 +1,15 @@
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  colorOf,
+  expectOutline,
+  frameOf,
+  lines,
+  pageEditor,
+  placeCaretAtEnd,
+  saveStatus,
+  selectLines,
+} from "~/testing/browser/writing";
 
 test("handle menu opens once, add picker leaves no slash, and divider needs no space", async ({
   page,
@@ -11,12 +22,10 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
-  const editor = page.locator(".better-editor-tiptap");
-  const body = editor.locator("[data-better-editor-body]").first();
+  const editor = pageEditor(page);
+  const body = lines(editor).first();
   await body.hover();
-  await page
-    .getByRole("button", { exact: true, name: "Block actions" })
-    .click();
+  await blockHandle(page).click();
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
   ).toBeVisible();
@@ -26,7 +35,7 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
   await expect(
     page.getByRole("listbox", { name: "Block commands" }),
   ).toBeVisible();
-  await expect(editor.locator("[data-block-id]")).toHaveCount(1);
+  await expect(lines(editor)).toHaveCount(1);
   await expect(body).toHaveText("");
   await page.keyboard.press("Escape");
   await expect(body).toHaveText("");
@@ -34,9 +43,7 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
   await editor.pressSequentially("---");
   await expect(editor.locator("hr")).toHaveCount(1);
   await editor.pressSequentially("After divider");
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText("After divider");
+  await expect(lines(editor)).toHaveText("After divider");
 });
 
 test("code language picker produces visible colors and survives save/reload", async ({
@@ -50,27 +57,22 @@ test("code language picker produces visible colors and survives save/reload", as
   await editor.press("Enter");
   await editor.pressSequentially("const foo = 'bar';");
   const language = editor.getByRole("combobox", { name: "Code language" });
-  await expect(language.locator('[data-slot="select-value"]')).toHaveText(
-    "javascript",
-  );
-  const keyword = editor.locator(".hljs-keyword");
+  await expect(language).toContainText("javascript");
+  // Colored words are apart from the rest of the code.
+  const keyword = editor.locator("pre").getByText("const", { exact: true });
   await expect(keyword).toHaveText("const");
-  const colors = await keyword.evaluate((element) => ({
-    code: getComputedStyle(element.closest("code") as HTMLElement).color,
-    keyword: getComputedStyle(element).color,
-  }));
-  expect(colors.keyword).not.toBe(colors.code);
+  expect(await colorOf(keyword)).not.toBe(
+    await colorOf(editor.locator("pre code")),
+  );
   await language.click();
   await page.getByRole("option", { exact: true, name: "Plain text" }).click();
   await expect(keyword).toHaveCount(0);
   await language.click();
   await page.getByRole("option", { exact: true, name: "javascript" }).click();
   await expect(keyword).toHaveText("const");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(language.locator('[data-slot="select-value"]')).toHaveText(
-    "javascript",
-  );
+  await expect(language).toContainText("javascript");
   await expect(keyword).toHaveText("const");
 });
 
@@ -87,20 +89,12 @@ test("pasting a plain multiline list creates nested list blocks", async ({
     navigator.clipboard.writeText("- First **bold**\n  - Child\n- Second"),
   );
   await editor.press("ControlOrMeta+v");
-  await expect(
-    editor.locator('[data-better-editor-body="bulletListItem"]'),
-  ).toHaveCount(3);
-  await expect(
-    editor.locator(
-      '[data-better-editor-children] [data-better-editor-body="bulletListItem"]',
-    ),
-  ).toHaveText("Child");
+  const list = ["• First bold", "  • Child", "• Second"];
+  await expectOutline(editor, list);
   await expect(editor.locator("strong")).toHaveText("bold");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(
-    editor.locator('[data-better-editor-body="bulletListItem"]'),
-  ).toHaveCount(3);
+  await expectOutline(editor, list);
 });
 
 test("reference selection highlights its own frame and native handles still move blocks", async ({
@@ -116,22 +110,19 @@ test("reference selection highlights its own frame and native handles still move
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.click();
   await editor.pressSequentially("First");
   await editor.press("Enter");
   await editor.pressSequentially("Second");
   await editor.press("Enter");
   await editor.pressSequentially("Third");
-  const rows = editor.locator("[data-better-editor-body]");
+  const rows = lines(editor);
   await rows.first().hover();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await handle.dragTo(rows.last(), { targetPosition: { x: 40, y: 22 } });
   await expect(rows.first()).not.toHaveText("First");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   const targetUrl = page.url();
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).not.toHaveURL(targetUrl);
@@ -139,27 +130,27 @@ test("reference selection highlights its own frame and native handles still move
   await editor.click();
   await page.evaluate((url) => navigator.clipboard.writeText(url), targetUrl);
   await editor.press("ControlOrMeta+v");
-  const card = editor.locator(".content-reference-card");
+  const card = editor.getByRole("article");
   await expect(card).toBeVisible();
+  await placeCaretAtEnd(lines(editor).last());
   await card.hover();
+  const unselected = await frameOf(card);
   await handle.click();
-  await expect(editor.locator("[data-atom-selected]")).toHaveCount(1);
-  expect(
-    await card.evaluate((element) => getComputedStyle(element).boxShadow),
-  ).not.toBe("none");
+  await expect.poll(() => frameOf(card)).not.toBe(unselected);
   await page.keyboard.press("Escape");
   await card.getByRole("button", { name: "Reference actions" }).click();
   await page
     .getByRole("menu", { exact: true, name: "Reference actions" })
     .getByRole("menuitem", { exact: true, name: "Embedded content" })
     .click();
-  const embed = editor.locator(".content-embed");
+  const embed = editor.locator("section");
   await expect(embed).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await placeCaretAtEnd(lines(editor).last());
   await embed.hover();
+  const plainEmbed = await frameOf(embed);
   await handle.click();
-  expect(
-    await embed.evaluate((element) => getComputedStyle(element).boxShadow),
-  ).not.toBe("none");
+  await expect.poll(() => frameOf(embed)).not.toBe(plainEmbed);
 });
 
 test("a menu opened while another menu closes stays open", async ({
@@ -178,15 +169,13 @@ test("a menu opened while another menu closes stays open", async ({
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).not.toHaveURL(targetUrl);
   await page.keyboard.press("Escape");
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.click();
   await page.evaluate((url) => navigator.clipboard.writeText(url), targetUrl);
   await editor.press("ControlOrMeta+v");
-  const card = editor.locator(".content-reference-card");
+  const card = editor.getByRole("article");
   await card.hover();
-  await page
-    .getByRole("button", { exact: true, name: "Block actions" })
-    .click();
+  await blockHandle(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
   // A closing menu returns focus when its exit animation ends. Make that
   // animation long, so the next menu is already opening when it does.
@@ -243,12 +232,9 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
   await editor.fill(
     Array.from({ length: 40 }, (_, i) => `Line ${i}`).join("\n"),
   );
-  const body = editor.locator("[data-better-editor-body]").first();
+  const body = lines(editor).first();
   await body.tap({ position: { x: 20, y: 12 } });
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   const add = page.getByRole("button", { exact: true, name: "Add block" });
   const anchored = async () => {
     await expect(handle).toBeVisible();
@@ -313,7 +299,7 @@ test("crossing the toolbar gap keeps the handle on its block and leaving release
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.click();
   await editor.pressSequentially("Previous block");
   await editor.press("Enter");
@@ -324,19 +310,12 @@ test("crossing the toolbar gap keeps the handle on its block and leaving release
   await editor.pressSequentially("Intermediate block two");
   await editor.press("Enter");
   await editor.pressSequentially("Selected block");
-  const rows = editor.locator('[data-better-editor-body="paragraph"]');
-  await rows.last().evaluate(async (element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    getSelection()?.removeAllRanges();
-    getSelection()?.addRange(range);
-    document.dispatchEvent(new Event("selectionchange"));
-    await new Promise(requestAnimationFrame);
-  });
+  const rows = lines(editor);
+  await selectLines(rows.last());
   const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
   await expect(toolbar).toBeVisible();
   await rows.last().hover();
-  const handle = page.locator("[data-tiptap-side-menu]");
+  const handle = blockHandle(page);
   const before = await handle.boundingBox();
   const target = await rows.last().boundingBox();
   const menu = await toolbar.boundingBox();

@@ -7,6 +7,7 @@ import {
   observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
+import { saveStatus } from "~/testing/browser/writing";
 
 const day = (page: Page, date: string) =>
   page.locator(`[data-journal-day="${date}"]`);
@@ -236,7 +237,7 @@ test("an empty day is ready for writing, and is saved only once written on", asy
   await expect(editor).toBeFocused();
   await page.keyboard.type("Written later");
   await expect(day(page, date).getByText(/^Nothing is saved/)).toHaveCount(0);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await openCalendar(page, isMobile);
   await expect(
     page.getByRole("grid").getByRole("button", {

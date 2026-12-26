@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { writeToDocument } from "~/testing/browser/document-writer";
+import { savedIds, writeToDocument } from "~/testing/browser/document-writer";
+import { documentApi, requests } from "~/testing/browser/fixtures";
+import { blockHandle, saveStatus } from "~/testing/browser/writing";
 
 // tRPC can batch reads of several documents.
 const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
-const eventsRoute = "**/api/collaboration/events?*";
+const eventsRoute = requests.changes;
 
 async function expectSaved(page: Page) {
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
 }
 
 async function signIn(
@@ -97,7 +99,7 @@ test("a second tab catches up in place and follows later edits and renames", asy
   );
   await expectSaved(page);
   await focusEnd();
-  const commitRoute = "**/api/trpc/document.commit*";
+  const commitRoute = requests.saves;
   // Keep the receipt in transit while the user types into the new block.
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
@@ -172,7 +174,7 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
     });
     expect((await hidden.json()).result.data.json).toBeNull();
     const events = await guest.request.get(
-      `/api/collaboration/events?document=${documentId}`,
+      `${documentApi.changes}?document=${documentId}`,
     );
     expect(events.status()).toBe(404);
     await signIn(guest, origin);
@@ -184,7 +186,7 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
       guest.getByRole("textbox", { name: "Document editor" }),
     ] as const;
     await expect(editors[1]).toBeEditable();
-    const commitRoute = "**/api/trpc/document.commit*";
+    const commitRoute = requests.saves;
     // Both browsers must see the other writer before either keyboard goes idle.
     await Promise.all(editors.map((editor) => editor.focus()));
     let typing = true;
@@ -266,10 +268,10 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
       }
     }
     await Promise.all(tabs.map(expectSaved));
-    const ownerBlocks = editors[0].locator("[data-block-id]");
-    const movedId = await ownerBlocks.last().getAttribute("data-block-id");
-    const previousId = await ownerBlocks.nth(-2).getAttribute("data-block-id");
-    if (!movedId || !previousId) throw new Error("Missing block identities");
+    const last = editors[0].locator("p");
+    const [previousText, movedText] = (await last.allInnerTexts()).slice(-2);
+    const [previousId, movedId] = (await savedIds(page)).slice(-2);
+    if (!movedText || !previousText) throw new Error("Missing last lines");
     let moveStarted = false;
     let releaseMove!: () => void;
     const moveReleased = new Promise<void>((resolve) => {
@@ -281,24 +283,19 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
       await route.continue();
     });
     try {
-      const movingBlock = ownerBlocks
-        .last()
-        .locator("[data-better-editor-body]");
-      await movingBlock.hover();
-      await page
-        .getByRole("button", { exact: true, name: "Block actions" })
-        .click();
+      await last.last().hover();
+      await blockHandle(page).click();
       await page
         .getByRole("menuitem", { exact: true, name: "Move block up" })
         .click();
       await expect.poll(() => moveStarted).toBe(true);
-      const target = editors[1].locator(`[data-block-id="${movedId}"] p`);
+      const target = editors[1].getByText(movedText, { exact: true });
       await target.click();
       await target.evaluate((paragraph) => {
         getSelection()?.collapse(paragraph, paragraph.childNodes.length);
       });
       const savedText = guest.waitForResponse((response) =>
-        response.url().includes("/api/trpc/document.commit"),
+        requests.saves.test(response.url()),
       );
       await guest.keyboard.insertText(" [typed while moving]");
       expect((await savedText).ok()).toBe(true);
@@ -307,13 +304,16 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
       await page.unrouteAll({ behavior: "wait" });
     }
     for (const editor of editors) {
-      const blocks = editor.locator("[data-block-id]");
-      await expect(blocks.nth(-2)).toHaveAttribute("data-block-id", movedId);
-      await expect(blocks.nth(-2)).toContainText("[typed while moving]");
-      await expect(blocks.last()).toHaveAttribute("data-block-id", previousId);
-      await expect(blocks.last()).not.toContainText("[typed while moving]");
+      await expect(editor.locator("p").nth(-2)).toHaveText(
+        `${movedText} [typed while moving]`,
+      );
+      await expect(editor.locator("p").last()).toHaveText(previousText);
     }
     await Promise.all(tabs.map(expectSaved));
+    // The block that moved is still the one that links to it point at.
+    await expect
+      .poll(async () => (await savedIds(page)).slice(-2))
+      .toEqual([movedId, previousId]);
     const body = await editors[0].innerText();
     await Promise.all(tabs.map((tab) => tab.reload()));
     await expect(editors[0]).toHaveText(body);
@@ -353,7 +353,7 @@ test("lost acknowledgments, offline edits, and overlapping rewrites preserve wri
     await expect(guestBody).toBeEditable();
     const commitIds: string[] = [];
     let disconnected = false;
-    await page.route("**/api/trpc/document.commit?*", async (route) => {
+    await page.route(requests.saves, async (route) => {
       if (disconnected) {
         await route.abort();
         return;
@@ -455,7 +455,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     .origin;
   await signIn(page, origin);
   const unavailable = await page.request.get(
-    "/api/collaboration/events?document=00000000-0000-4000-8000-000000000000",
+    `${documentApi.changes}?document=00000000-0000-4000-8000-000000000000`,
   );
   expect(unavailable.status()).toBe(404);
   expect(unavailable.headers()["cache-control"]).toContain("no-store");
@@ -484,7 +484,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     await peer.exposeFunction("recordCollaborationRevision", (data: string) => {
       revisions.push(JSON.parse(data));
     });
-    await peer.addInitScript(() => {
+    await peer.addInitScript((changes) => {
       const BrowserEventSource = window.EventSource;
       const record = (
         window as Window & {
@@ -494,7 +494,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       window.EventSource = class extends BrowserEventSource {
         constructor(...args: ConstructorParameters<typeof EventSource>) {
           super(...args);
-          if (String(args[0]).startsWith("/api/collaboration/events?")) {
+          if (String(args[0]).startsWith(changes)) {
             Object.assign(window, { collaborationTestStream: this });
             this.addEventListener("message", (event) => {
               void record?.(event.data);
@@ -502,7 +502,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
           }
         }
       };
-    });
+    }, `${documentApi.changes}?`);
     await peer.goto(path);
     const replica = peer.getByRole("textbox", { name: "Document editor" });
     await expect(replica).toBeEditable();
@@ -543,8 +543,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     });
     expect(pageHideStates).toEqual({ after: 2, before: 1 });
     const reopened = peer.waitForResponse(
-      (response) =>
-        response.url().includes("/api/collaboration/events?") && response.ok(),
+      (response) => requests.changes.test(response.url()) && response.ok(),
     );
     await peer.evaluate(() => {
       window.dispatchEvent(
@@ -589,7 +588,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       window.getSelection()?.collapse(element, element.childNodes.length);
     });
     const committed = page.waitForResponse((response) =>
-      response.url().includes("/api/trpc/document.commit"),
+      requests.saves.test(response.url()),
     );
     await page.keyboard.insertText(" and then after reconnect");
     expect((await committed).ok()).toBe(true);
@@ -618,7 +617,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
     });
     expect(signedOut.ok(), await signedOut.text()).toBe(true);
     const afterSignOut = page.waitForResponse((response) =>
-      response.url().includes("/api/trpc/document.commit"),
+      requests.saves.test(response.url()),
     );
     await page.keyboard.insertText(" private edit");
     expect((await afterSignOut).ok()).toBe(true);
@@ -651,16 +650,16 @@ test("typing in a removed block survives silently, and the block can still be re
   ]);
   await page.goto(`/pages/${id}`);
   const body = page.getByRole("textbox", { name: "Document editor" });
-  const line = body.locator(`[data-block-id="${kept}"]`);
+  const line = body.locator("p").first();
   await expect(body).toHaveAttribute("contenteditable", "true");
-  await line.locator("p").click();
-  await line.locator("p").evaluate((element) => {
+  await line.click();
+  await line.evaluate((element) => {
     window.getSelection()?.collapse(element, element.childNodes.length);
   });
 
   // Someone removes the line while its next words are on their way.
   let removed = false;
-  await page.route("**/api/trpc/document.commit?*", async (route) => {
+  await page.route(requests.saves, async (route) => {
     if (!removed) {
       removed = true;
       await writeToDocument(page.request, documentId, () => [
@@ -677,13 +676,13 @@ test("typing in a removed block survives silently, and the block can still be re
   // The cursor is still where the writer left it.
   await page.keyboard.type("!");
   await expect(line).toHaveText(`${words.trim()}!`);
-  await expect(body.locator("[data-block-id]")).toHaveCount(2);
+  await expect(body.locator("p")).toHaveCount(2);
   await expectSaved(page);
 
   // Now this tab removes a line that someone else is editing.
-  await page.unroute("**/api/trpc/document.commit?*");
+  await page.unroute(requests.saves);
   let edited = false;
-  await page.route("**/api/trpc/document.commit?*", async (route) => {
+  await page.route(requests.saves, async (route) => {
     if (!edited) {
       edited = true;
       await writeToDocument(page.request, documentId, () => [
@@ -696,9 +695,9 @@ test("typing in a removed block survives silently, and the block can still be re
     }
     await route.continue();
   });
-  const otherLine = body.locator(`[data-block-id="${other}"]`);
-  await otherLine.locator("p").click();
-  await otherLine.locator("p").evaluate((element) => {
+  const otherLine = body.locator("p").last();
+  await otherLine.click();
+  await otherLine.evaluate((element) => {
     window.getSelection()?.selectAllChildren(element);
   });
   await page.keyboard.press("Backspace");
@@ -709,17 +708,17 @@ test("typing in a removed block survives silently, and the block can still be re
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expectSaved(page);
   // Removing it again on purpose works.
-  await page.unroute("**/api/trpc/document.commit?*");
-  await otherLine.locator("p").click();
-  await otherLine.locator("p").evaluate((element) => {
+  await page.unroute(requests.saves);
+  await otherLine.click();
+  await otherLine.evaluate((element) => {
     window.getSelection()?.selectAllChildren(element);
   });
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
-  await expect(otherLine).toHaveCount(0);
+  await expect(body.locator("p")).toHaveText([`${words.trim()}!`]);
   await expectSaved(page);
   await page.reload();
-  await expect(body.locator("[data-block-id]")).toHaveCount(1);
+  await expect(body.locator("p")).toHaveCount(1);
   await expect(line).toHaveText(`${words.trim()}!`);
 });
 

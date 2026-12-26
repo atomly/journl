@@ -4,6 +4,7 @@ import {
   expect,
   test,
 } from "~/testing/browser/fixtures";
+import { settle } from "~/testing/browser/writing";
 
 async function openPage(page: Page) {
   await page.goto("/journal");
@@ -123,6 +124,7 @@ test("aligning selected text leaves out a divider between it", async ({
   await expect(editor.locator("hr")).toBeVisible();
   await page.keyboard.type("Below");
   await page.keyboard.press("ControlOrMeta+a");
+  await settle(page);
   await page
     .getByRole("button", { exact: true, name: "Text alignment" })
     .click();

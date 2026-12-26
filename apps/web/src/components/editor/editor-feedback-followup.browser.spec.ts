@@ -1,3 +1,4 @@
+import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
@@ -7,6 +8,14 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import {
+  expectOutline,
+  expectSelectedCells,
+  lines,
+  pageEditor,
+  paste,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -35,50 +44,41 @@ test.beforeEach(async ({ page }) => {
 test("rich conversation HTML keeps sibling blocks and only authored list nesting", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.fill("");
-  await editor.evaluate((element) => {
-    const data = new DataTransfer();
-    data.setData(
-      "text/html",
+  await paste(editor, {
+    "text/html":
       "<div><h2>Recipe</h2><p>Duration</p><p>Servings</p><h3>Ingredients</h3><ul><li>First<ul><li>Nested</li></ul></li><li>Second</li></ul><p>Instructions</p></div>",
-    );
-    data.setData(
-      "text/plain",
+    "text/plain":
       "Recipe\nDuration\nServings\nIngredients\n- First\n  - Nested\n- Second\nInstructions",
-    );
-    element.dispatchEvent(
-      new ClipboardEvent("paste", {
-        bubbles: true,
-        cancelable: true,
-        clipboardData: data,
-      }),
-    );
   });
-  await expect(editor.locator(":scope > [data-block-id]")).toHaveCount(7);
-  await expect(editor.locator("[data-better-editor-children]")).toHaveCount(1);
-  await expect(
-    editor.locator("[data-better-editor-children] [data-better-editor-body]"),
-  ).toHaveText("Nested");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  const recipe = [
+    "Recipe",
+    "Duration",
+    "Servings",
+    "Ingredients",
+    "• First",
+    "  • Nested",
+    "• Second",
+    "Instructions",
+  ];
+  await expectOutline(editor, recipe);
+  await expect(editor.getByRole("heading")).toHaveText([
+    "Recipe",
+    "Ingredients",
+  ]);
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(editor.locator(":scope > [data-block-id]")).toHaveCount(7);
-  await expect(editor.locator("[data-better-editor-children]")).toHaveCount(1);
+  await expectOutline(editor, recipe);
 });
 
 test("HTTP editing and copy work, More actions has no formatting duplicates, and block choices scroll", async ({
   page,
 }, info) => {
   const errors = await observePageErrors(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
-  await expect(
-    editor.locator('[data-better-editor-body="paragraph"]'),
-  ).toHaveText(["Alpha", "Beta"]);
-  const firstId = await editor
-    .locator("[data-block-id]")
-    .first()
-    .getAttribute("data-block-id");
+  await expect(lines(editor)).toHaveText(["Alpha", "Beta"]);
   await selectEditorText(editor);
   await page.keyboard.press("Alt+F10");
   await expect(
@@ -88,6 +88,8 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
   await page
     .getByRole("menuitem", { exact: true, name: "Copy block link" })
     .click();
+  await expect.poll(async () => (await savedIds(page)).length).toBe(2);
+  const [firstId] = await savedIds(page);
   await expect
     .poll(() =>
       page.evaluate(
@@ -123,14 +125,15 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
   await page.getByRole("button", { name: "Block type" }).click();
   // By name, because the menu from before can still be closing.
   const popup = page.getByRole("menu", { name: "Block type" });
-  const size = await popup.evaluate((element) => ({
-    content: element.scrollHeight,
-    height: element.clientHeight,
-    overflow: getComputedStyle(element).overflowY,
-  }));
-  expect(size.height).toBeLessThanOrEqual(418);
-  expect(size.content).toBeGreaterThan(size.height);
-  expect(size.overflow).toBe("auto");
+  // The list is longer than the box it scrolls in.
+  await expect
+    .poll(async () => (await popup.boundingBox())?.height)
+    .toBeLessThanOrEqual(420);
+  const last = popup.getByRole("menuitemradio").last();
+  await expect(last).not.toBeInViewport();
+  await popup.hover();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });
@@ -138,7 +141,7 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
 test("table actions are grouped, hide empty conversion menus, and delete selected rows or the table", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
   const table = editor.locator("table");
   await table.locator("td").first().click();
@@ -154,7 +157,7 @@ test("table actions are grouped, hide empty conversion menus, and delete selecte
   await page.getByRole("menuitem", { exact: true, name: "Rows" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.getByRole("menuitem", { exact: true, name: "Select row" }).click();
-  await expect(table.locator(".selectedCell")).toHaveCount(3);
+  await expectSelectedCells(table, 3);
   await page.keyboard.press("Alt+F10");
   await page.getByRole("button", { exact: true, name: "More actions" }).click();
   await page
@@ -167,5 +170,5 @@ test("table actions are grouped, hide empty conversion menus, and delete selecte
     .getByRole("menuitem", { exact: true, name: "Delete table" })
     .click();
   await expect(table).toHaveCount(0);
-  await expect(editor.locator("[data-block-id]")).toHaveCount(1);
+  await expect(lines(editor)).toHaveText([""]);
 });

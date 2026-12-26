@@ -1,11 +1,21 @@
-import type { Editor } from "@tiptap/core";
+import type { Locator } from "@playwright/test";
 import { fixtureId } from "~/testing/browser/data";
+import { savedBlocks, savedIds } from "~/testing/browser/document-writer";
 import {
   expect,
   expectSaved,
   journalEditor,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  expectHandleBeside,
+  expectOutline,
+  lines,
+  outline,
+  selectLines,
+  settle,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -19,10 +29,6 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   const editor = journalEditor(page, date);
   const commands = page.getByRole("listbox", { name: "Block commands" });
   await expect(editor).toBeEditable();
-  const firstId = await editor
-    .locator("[data-block-id]")
-    .first()
-    .getAttribute("data-block-id");
   await editor.focus();
   await page.keyboard.type("/hea");
   await expect(commands).toBeVisible();
@@ -42,18 +48,9 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   await page.keyboard.insertText(`Journal heading ${info.project.name}`);
   await expect(editor.locator("h4")).toContainText("Journal heading");
   await page.keyboard.press("Enter");
-  await expect
-    .poll(() =>
-      editor.evaluate(() => {
-        const anchor = window.getSelection()?.anchorNode;
-        const element =
-          anchor instanceof Element ? anchor : anchor?.parentElement;
-        return element
-          ?.closest("[data-better-editor-body]")
-          ?.getAttribute("data-better-editor-body");
-      }),
-    )
-    .toBe("paragraph");
+  // Below a heading comes ordinary text.
+  await expect(editor.getByRole("heading")).toHaveCount(1);
+  await expect(lines(editor)).toHaveCount(2);
   await page.keyboard.type("/checklist");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("A saved task");
@@ -62,7 +59,7 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   });
   await checkbox.check();
   await expect(checkbox).toBeChecked();
-  await editor.locator('[data-better-editor-body="checkListItem"]').click();
+  await editor.getByText("A saved task").click();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(editor.getByRole("checkbox")).toHaveCount(2);
@@ -70,21 +67,17 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   await page.keyboard.type("/toggle list");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Details");
-  const details = editor
-    .locator('[data-better-editor-body="toggleListItem"]')
-    .filter({ hasText: /^Details$/ });
-  await expect(details).toHaveCount(1);
+  const toggles = editor.getByRole("button", { name: "Collapse content" });
+  await expect(toggles).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(
-    editor.locator('[data-better-editor-body="toggleListItem"]'),
-  ).toHaveCount(2);
+  await expect(toggles).toHaveCount(2);
   await page.keyboard.press("Tab");
   await page.keyboard.type("Nested writing survives collapse");
-  const child = editor
-    .locator("[data-better-editor-children] [data-block-id]")
-    .filter({ hasText: "Nested writing survives collapse" });
+  const child = editor.getByText("Nested writing survives collapse");
   await expect(child).toHaveCount(1);
-  const childId = await child.getAttribute("data-block-id");
+  await expect
+    .poll(async () => (await outline(editor)).at(-1))
+    .toBe("  Nested writing survives collapse");
   await editor
     .getByRole("button", { exact: true, name: "Collapse content" })
     .first()
@@ -96,27 +89,18 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
     .click();
   await expect(child).toBeVisible();
   await expectSaved(page);
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute("data-block-id")),
-    );
-  expect(ids[0]).toBe(firstId);
+  const shown = await outline(editor);
+  await expect
+    .poll(async () => (await savedIds(page, date)).length)
+    .toBe(shown.length);
+  const ids = await savedIds(page, date);
   expect(new Set(ids).size).toBe(ids.length);
   await page.reload();
   await expect(
     editor.getByRole("checkbox", { name: "Checklist item complete" }),
   ).toBeChecked();
-  await expect(editor.locator(`[data-block-id="${childId}"]`)).toContainText(
-    "Nested writing survives collapse",
-  );
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((items) =>
-        items.map((item) => item.getAttribute("data-block-id")),
-      ),
-  ).toEqual(ids);
+  await expectOutline(editor, shown);
+  expect(await savedIds(page, date)).toEqual(ids);
 });
 
 test("page code indentation and table navigation edit bodies without moving blocks or references", async ({
@@ -128,27 +112,11 @@ test("page code indentation and table navigation edit bodies without moving bloc
     exact: true,
     name: "Document editor",
   });
-  const source = editor
-    .locator(
-      `[data-block-id="${fixtureId(pageNumber + 1)}"] [data-better-editor-body]`,
-    )
-    .first();
-  await source.click();
-  await source.evaluate((element) => {
-    // Select this body on both macOS and Linux; Home/End have different
-    // native meanings and can include the following reference on macOS.
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    document.dispatchEvent(new Event("selectionchange"));
-  });
+  const source = lines(editor).first();
+  await selectLines(source);
   await page.getByRole("button", { name: "Block type" }).click();
   await page.getByRole("menuitemradio", { exact: true, name: "Code" }).click();
-  const code = editor.locator(
-    `[data-block-id="${fixtureId(pageNumber + 1)}"] pre`,
-  );
+  const code = editor.locator("pre");
   await expect(code).toBeVisible();
   const language = editor.getByRole("combobox", {
     exact: true,
@@ -156,9 +124,7 @@ test("page code indentation and table navigation edit bodies without moving bloc
   });
   await language.click();
   await page.getByRole("option", { exact: true, name: "typescript" }).click();
-  await expect(language.locator('[data-slot="select-value"]')).toHaveText(
-    "typescript",
-  );
+  await expect(language).toContainText("typescript");
   await code.click();
   await page.keyboard.press("Tab");
   const codeText = ` // code ${info.project.name}`;
@@ -166,22 +132,10 @@ test("page code indentation and table navigation edit bodies without moving bloc
   await page.keyboard.press("Enter");
   await expect(code).toContainText(codeText);
   expect(await code.textContent()).toContain("\t");
-  const table = editor.locator(
-    `[data-block-id="${fixtureId(pageNumber + 4)}"]`,
-  );
+  const table = editor.locator("table");
   const cells = table.locator("td");
   await cells.first().click();
-  // The browser can expose its new DOM range before ProseMirror has processed
-  // selectionchange. Wait for the installed editor's selection before typing.
-  await expect
-    .poll(() =>
-      editor.evaluate(
-        (element) =>
-          (element as HTMLElement & { editor: Editor }).editor.state.selection
-            .$from.parent.type.name,
-      ),
-    )
-    .toBe("tableParagraph");
+  await settle(page);
   await page.keyboard.press("Enter");
   // Enter keeps the caret in the original cell. Tab advances to its neighbor.
   await expect
@@ -199,25 +153,18 @@ test("page code indentation and table navigation edit bodies without moving bloc
   await expect(cells.nth(1)).toContainText(cellText);
   await expect(table.locator("tr")).toHaveCount(2);
   await expect(editor).toContainText("Stored reference");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute("data-block-id")),
-    );
+  await expectSaved(page);
+  await expect
+    .poll(async () => JSON.stringify(await savedBlocks(page)))
+    .toContain(cellText);
+  // The heading became code and keeps its identity, like every other block.
+  const ids = [1, 2, 3, 4].map((index) => fixtureId(pageNumber + index));
+  expect(await savedIds(page)).toEqual(ids);
   await page.reload();
   await expect(editor.locator("pre")).toContainText(codeText);
-  await expect(language.locator('[data-slot="select-value"]')).toHaveText(
-    "typescript",
-  );
+  await expect(language).toContainText("typescript");
   await expect(editor.locator("td").nth(1)).toContainText(cellText);
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((items) =>
-        items.map((item) => item.getAttribute("data-block-id")),
-      ),
-  ).toEqual(ids);
+  expect(await savedIds(page)).toEqual(ids);
   await expect(editor).toContainText("Stored reference");
 });
 
@@ -235,6 +182,7 @@ test("block menus move, copy, delete and undo the selected block while text form
   await expect(editor.locator("strong")).toContainText("bold writing");
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
+  await settle(page);
   await page
     .getByRole("button", { exact: true, name: "Text alignment" })
     .click();
@@ -249,84 +197,51 @@ test("block menus move, copy, delete and undo the selected block while text form
     exact: true,
     name: "Context block actions",
   });
-  const original = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute("data-block-id")),
-    );
-  await editor
-    .locator(`[data-block-id="${original[1]}"] [data-better-editor-body]`)
-    .first()
-    .hover();
-  await page
-    .getByRole("button", {
-      disabled: false,
-      exact: true,
-      name: "Block actions",
-    })
-    .click();
+  const [first, second] = ["Move me", "Keep me bold writing"];
+  await expect.poll(async () => (await savedIds(page, date)).length).toBe(2);
+  const [firstId, secondId] = await savedIds(page, date);
+  const openMenuOf = async (line: Locator) => {
+    await line.hover();
+    await expectHandleBeside(line);
+    await blockHandle(page).click();
+  };
+  await openMenuOf(lines(editor).last());
   await page
     .getByRole("menuitem", { exact: true, name: "Move block up" })
     .click();
   await expect(blockMenu).toBeHidden();
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((items) =>
-        items.map((item) => item.getAttribute("data-block-id")),
-      ),
-  ).toEqual([...original].reverse());
-  await editor
-    .locator(`[data-block-id="${original[1]}"] [data-better-editor-body]`)
-    .first()
-    .hover();
-  await page
-    .getByRole("button", {
-      disabled: false,
-      exact: true,
-      name: "Block actions",
-    })
-    .click();
+  await expect(lines(editor)).toHaveText([second, first]);
+  await expect.poll(() => savedIds(page, date)).toEqual([secondId, firstId]);
+  await openMenuOf(lines(editor).first());
   await page
     .getByRole("menuitem", { exact: true, name: "Duplicate block" })
     .click();
   await expect(blockMenu).toBeHidden();
-  await expect(editor.locator("[data-block-id]")).toHaveCount(3);
-  const copied = await editor
-    .locator("[data-block-id]")
-    .nth(1)
-    .getAttribute("data-block-id");
-  expect(original).not.toContain(copied);
+  await expect(lines(editor)).toHaveText([second, second, first]);
+  await expect.poll(async () => (await savedIds(page, date)).length).toBe(3);
+  const [originalId, copyId, lastId] = await savedIds(page, date);
+  expect([originalId, lastId]).toEqual([secondId, firstId]);
+  expect(new Set([originalId, copyId, lastId]).size).toBe(3);
   await page.keyboard.press("Shift+F10");
   await expect(
     contextMenu.getByRole("menuitem", { exact: true, name: "Delete block" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(contextMenu).toBeHidden();
-  await editor
-    .locator(`[data-block-id="${copied}"] [data-better-editor-body]`)
-    .first()
-    .hover();
-  await page
-    .getByRole("button", {
-      disabled: false,
-      exact: true,
-      name: "Block actions",
-    })
-    .click();
+  await openMenuOf(lines(editor).nth(1));
   await page
     .getByRole("menuitem", { exact: true, name: "Delete block" })
     .click();
   await expect(blockMenu).toBeHidden();
-  await expect(editor.locator("[data-block-id]")).toHaveCount(2);
+  await expect(lines(editor)).toHaveText([second, first]);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(editor.locator(`[data-block-id="${copied}"]`)).toHaveCount(1);
+  await expect(lines(editor)).toHaveText([second, second, first]);
+  await expect
+    .poll(() => savedIds(page, date))
+    .toEqual([secondId, copyId, firstId]);
   await expectSaved(page);
   await page.reload();
-  await expect(
-    editor.locator(`[data-block-id="${copied}"] strong`),
-  ).toContainText("bold writing");
-  await expect(
-    editor.locator(`[data-block-id="${copied}"] [data-better-editor-body]`),
-  ).toHaveCSS("text-align", "right");
+  const copy = lines(editor).nth(1);
+  await expect(copy.locator("strong")).toContainText("bold writing");
+  await expect(copy).toHaveCSS("text-align", "right");
 });

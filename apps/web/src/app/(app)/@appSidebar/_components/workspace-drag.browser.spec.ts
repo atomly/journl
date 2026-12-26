@@ -5,6 +5,7 @@ import {
   addWorkspace,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
+import { pageText } from "~/testing/browser/writing";
 
 test.skip(({ isMobile }) => isMobile, "Dragging here uses a mouse");
 test.afterEach(({ page }) => removeAddedWorkspaces(page));
@@ -146,7 +147,7 @@ test("letting go on an icon puts the open page at the top of that workspace", as
   await expect
     .poll(() => names(page))
     .toEqual(["Watering", "Brief", "Plans", "Notes"]);
-  await expect(page.locator(".better-editor-tiptap").first()).toBeVisible();
+  await expect(pageText(page)).toBeVisible();
 });
 
 test("letting go on the icon it came from closes the other workspace again", async ({

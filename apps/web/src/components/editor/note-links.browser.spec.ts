@@ -7,6 +7,7 @@ import {
   observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
+import { lines, pageEditor, saveStatus } from "~/testing/browser/writing";
 
 type Workspace = { id: string; isOriginal: boolean; name: string };
 
@@ -42,7 +43,7 @@ const unique = () => `q${crypto.randomUUID().slice(0, 8)}`;
 test.beforeEach(async ({ page }) => {
   await page.goto(`/w/${browserFixture.owner}/journal`);
   await createPageFromSidebar(page);
-  await focusNewPageEditor(page.locator(".better-editor-tiptap"));
+  await focusNewPageEditor(pageEditor(page));
 });
 
 test.afterEach(async ({ page }) => {
@@ -58,7 +59,7 @@ test("typing @ finds a page by its name and leaves a link that survives a reload
   const word = unique();
   await addPage(page, `${word} balcony`);
   await addPage(page, `${word} basil`);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.pressSequentially("See @");
   await expect(menu(page).getByText("Recent")).toBeVisible();
   await editor.pressSequentially(word);
@@ -73,17 +74,17 @@ test("typing @ finds a page by its name and leaves a link that survives a reload
   );
   await page.keyboard.press("Enter");
   await expect(menu(page)).toBeHidden();
-  const link = editor.locator(".content-reference");
+  const link = editor.locator("a");
   await expect(link).toHaveText(`${word} balcony`);
   await editor.pressSequentially("today");
   await expect(editor).toHaveText(`See ${word} balcony today`);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
 
   await page.reload();
   await expect(editor).toHaveText(`See ${word} balcony today`);
   await link.click();
-  const preview = page.locator(".content-reference-preview");
-  await expect(preview.locator(".content-reference-home")).toHaveCount(0);
+  const preview = page.getByRole("dialog");
+  await expect(preview).not.toContainText("Personal");
   await preview.getByRole("link", { name: "Open source" }).click();
   await expect(
     page.getByRole("textbox", { exact: true, name: "New page" }),
@@ -96,18 +97,18 @@ test("Enter right after typing picks the note that was typed", async ({
 }) => {
   const word = unique();
   await addPage(page, word);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.pressSequentially(`@${word}`);
   await page.keyboard.press("Enter");
-  await expect(editor.locator(".content-reference")).toHaveText(word);
-  await expect(editor.locator("[data-block-id]")).toHaveCount(1);
+  await expect(editor.locator("a")).toHaveText(word);
+  await expect(lines(editor)).toHaveCount(1);
 });
 
 test("a list that is still refreshing gives the note that is selected", async ({
   page,
 }) => {
   for (let index = 0; index < 2; index++) await addPage(page, unique());
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.pressSequentially("@");
   await expect(menu(page).getByText("Recent")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -125,7 +126,7 @@ test("a list that is still refreshing gives the note that is selected", async ({
   await expect(second).toHaveAttribute("aria-selected", "true");
   const title = await second.locator("span").first().innerText();
   await page.keyboard.press("Enter");
-  await expect(editor.locator(".content-reference")).toHaveText(title);
+  await expect(editor.locator("a")).toHaveText(title);
   answer();
 });
 
@@ -139,7 +140,7 @@ test("the search widens to every workspace, and the preview names another one", 
   });
   await addPage(page, `${word} backlog`, work.id);
   await page.reload();
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.click();
   await editor.pressSequentially(`@${word}`);
   await expect(
@@ -154,7 +155,7 @@ test("the search widens to every workspace, and the preview names another one", 
     menu(page).getByRole("option", { name: "Only search Personal" }),
   ).toBeVisible();
   await page.keyboard.press("Enter");
-  const link = editor.locator(".content-reference");
+  const link = editor.locator("a");
   await expect(link).toHaveText(`${word} backlog`);
 
   await editor.pressSequentially("@");
@@ -165,14 +166,14 @@ test("the search widens to every workspace, and the preview names another one", 
   await expect(menu(page)).toBeHidden();
 
   await link.click();
-  const preview = page.locator(".content-reference-preview");
-  await expect(preview.locator(".content-reference-home")).toHaveText("Work");
+  const preview = page.getByRole("dialog");
+  await expect(preview.getByText("Work", { exact: true })).toBeVisible();
   await preview.getByRole("link", { name: "Open source" }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${work.id}/pages/`));
 });
 
 test("an @ in ordinary text stays text", async ({ page }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.pressSequentially("me@example.com");
   await expect(menu(page)).toBeHidden();
   await editor.pressSequentially(" @");
@@ -188,7 +189,7 @@ test("an @ in ordinary text stays text", async ({ page }) => {
   await editor.pressSequentially(" ");
   await expect(page.getByText(`matches “${word}”`)).toBeHidden();
   await page.keyboard.press("Enter");
-  await expect(editor.locator("[data-block-id]")).toHaveCount(2);
+  await expect(lines(editor)).toHaveCount(2);
   await expect(editor).toContainText(`me@example.com @sam @${word}`);
 });
 
@@ -198,14 +199,12 @@ test("a tap or a click picks a note, and undo brings back the text", async ({
 }) => {
   const word = unique();
   await addPage(page, `${word} balcony`);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.pressSequentially(`See @${word}`);
   await menu(page)
     .getByRole("option", { name: `${word} balcony` })
     .click();
-  await expect(editor.locator(".content-reference")).toHaveText(
-    `${word} balcony`,
-  );
+  await expect(editor.locator("a")).toHaveText(`${word} balcony`);
   await expect(editor).toBeFocused();
   await expect(editor).toHaveText(`See ${word} balcony `);
   if (isMobile)
@@ -218,14 +217,14 @@ test("a tap or a click picks a note, and undo brings back the text", async ({
 test("the list stays on the screen", async ({ page, isMobile }) => {
   for (let index = 0; index < 5; index++)
     await addPage(page, `${unique()} with a very long name that has to be cut`);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   for (let index = 0; index < 18; index++) await editor.press("Enter");
   await editor.pressSequentially("@");
   await expect(menu(page).getByText("Recent")).toBeVisible();
   const caret = () =>
-    editor
-      .locator(".suggestion")
-      .evaluate((element) => element.getBoundingClientRect().toJSON());
+    editor.evaluate(() =>
+      getSelection()?.getRangeAt(0).getBoundingClientRect().toJSON(),
+    );
   const size = page.viewportSize() ?? { height: 0, width: 0 };
   await expect(async () => {
     const list = await menu(page).evaluate((element) =>

@@ -1,4 +1,9 @@
-import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  observePageErrors,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -40,7 +45,7 @@ test("the journal shows saved writing that can be edited, and going live does no
   page,
 }) => {
   const errors = await observePageErrors(page);
-  const pattern = "**/api/collaboration/events?*";
+  const pattern = requests.changes;
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -52,7 +57,7 @@ test("the journal shows saved writing that can be edited, and going live does no
   const opening = page.waitForRequest(pattern);
   const live = page.waitForResponse(pattern);
   const row = page.locator('[data-journal-day="2020-01-31"]');
-  const body = row.locator(".better-editor-tiptap");
+  const body = row.locator("[role=textbox], [role=document]");
   const offset = () =>
     row
       .locator("[data-editor-heading]")
@@ -106,7 +111,7 @@ test("clicking the blank space of an empty day starts writing", async ({
 }) => {
   await page.goto("/journal/2019-06-15");
   const entry = page.locator('[data-journal-day="2019-06-15"]');
-  const editor = entry.locator(".better-editor-tiptap");
+  const editor = entry.getByRole("textbox");
   await expect(editor).toHaveAttribute("contenteditable", "true");
   const box = await entry.boundingBox();
   if (!box) throw new Error("The entry is not visible");

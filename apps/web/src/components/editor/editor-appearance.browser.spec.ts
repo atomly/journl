@@ -1,5 +1,11 @@
 import { fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  lines,
+  pageEditor,
+  pageText,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -20,9 +26,8 @@ test("page titles match Heading 1 at every editor breakpoint", async ({
 }) => {
   const widths = [320, 390, 700, 701, 767, 768, 1023, 1024, 1100, 1101, 1440];
   await page.goto(`/pages/${fixtureId(980)}`);
-  const heading = page
-    .locator('.better-editor-tiptap [data-heading-level="1"]')
-    .first();
+  // At some widths the assistant opens over the note. Roles can't find it then.
+  const heading = page.locator("h1").filter({ hasText: /^Heading 1$/ });
   await expect(heading).toBeVisible();
   const title = page.getByPlaceholder("New page");
   for (const width of widths) {
@@ -41,10 +46,7 @@ test("page titles match Heading 1 at every editor breakpoint", async ({
     document.documentElement.style.fontSize = "200%";
   });
   await expect(heading).toHaveCSS("font-size", "64px");
-  await expect(page.locator(".better-editor-tiptap").first()).toHaveCSS(
-    "font-size",
-    "32px",
-  );
+  await expect(pageText(page)).toHaveCSS("font-size", "32px");
   expect(await title.evaluate(typography)).toEqual(
     await heading.evaluate(typography),
   );
@@ -63,7 +65,7 @@ for (const theme of ["light", "dark"]) {
       theme,
     );
     await page.goto(`/pages/${fixtureId(980)}`);
-    const editor = page.locator(".better-editor-tiptap");
+    const editor = pageEditor(page);
     await expect(editor).toContainText("Heading 6");
     await page.evaluate(() => document.fonts.ready);
     const font = await editor.evaluate((root) => {
@@ -82,7 +84,7 @@ for (const theme of ["light", "dark"]) {
     });
     expect(font.family.toLowerCase()).toContain("inter");
     expect(font.loaded).toBe(true);
-    const card = editor.locator(".content-reference-card").first();
+    const card = editor.getByRole("article").first();
     await expect(card).toHaveCSS("display", "flex");
     await expect(card).toHaveCSS("border-top-width", "1px");
     await expect(editor).toHaveCSS("font-size", "16px");
@@ -96,11 +98,7 @@ for (const theme of ["light", "dark"]) {
         ? [32, 24, 20, 18, 16, 15]
         : [48, 32, 20, 18, 16, 15];
     for (const [index, size] of sizes.entries()) {
-      const heading = editor
-        .locator(
-          `[data-better-editor-body="heading"][data-heading-level="${index + 1}"]`,
-        )
-        .first();
+      const heading = editor.getByRole("heading", { level: index + 1 }).first();
       expect(
         await heading.evaluate((node) =>
           Number.parseFloat(getComputedStyle(node).fontSize),
@@ -133,13 +131,11 @@ for (const theme of ["light", "dark"]) {
     await editor.focus();
     await page.keyboard.press("Alt+F10");
     await expect(toolbar).toBeVisible();
-    const toolbarSkin = await toolbar.evaluate((node) => {
+    const toolbarSkin = await toolbar.evaluate((node, floating) => {
       const probe = document.createElement("span");
       // A phone's toolbar sits in the page. A floating one is a popup.
       probe.style.borderTop = `1px solid var(${
-        node.dataset.betterEditorToolbarMode === "floating"
-          ? "--popover-edge"
-          : "--border"
+        floating ? "--popover-edge" : "--border"
       })`;
       document.body.append(probe);
       const skin = getComputedStyle(probe).borderTopColor;
@@ -150,30 +146,26 @@ for (const theme of ["light", "dark"]) {
         radius: Number.parseFloat(style.borderTopLeftRadius),
         skin,
       };
-    });
+    }, info.project.name === "desktop-chromium");
     expect(toolbarSkin.radius).toBeGreaterThan(10);
     expect(toolbarSkin.border).toBe(toolbarSkin.skin);
     await page.keyboard.press("Escape");
-    const paragraph = editor
-      .locator('[data-better-editor-body="paragraph"]')
-      .first();
+    const paragraph = lines(editor).first();
     if (info.project.name === "mobile-webkit") {
       // Tap the first line of text. The center can land on a wrapped reference
       // and open its preview over the block handle.
       await paragraph.tap({ position: { x: 12, y: 12 } });
     } else await paragraph.hover();
-    await expect(
-      page.getByRole("button", { exact: true, name: "Block actions" }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { exact: true, name: "Block actions" })
-      .click();
+    await expect(blockHandle(page)).toBeVisible();
+    await blockHandle(page).click();
     await expect(
       page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
     ).toBeVisible();
   });
 }
 
+// The one test here that names classes. It checks the package's style sheet in an
+// app that is not Journl, and no such app exists to open.
 test("editor styles do not adopt the host application's toolbar layout", async ({
   page,
 }) => {
@@ -228,7 +220,7 @@ test.describe("desktop editor gutter", () => {
   }) => {
     await page.goto(`/pages/${fixtureId(980)}`);
     const editor = page.getByRole("textbox", { name: "Document editor" });
-    const block = editor.locator("[data-better-editor-body]").first();
+    const block = lines(editor).first();
     const title = page.getByPlaceholder("New page");
     await expect(block).toBeVisible();
     const titleStart = await title.evaluate((node) => {
@@ -241,18 +233,14 @@ test.describe("desktop editor gutter", () => {
     });
     expect((await block.boundingBox())?.x).toBeCloseTo(titleStart, 0);
     await block.hover();
-    const controls = page.locator("[data-tiptap-side-menu]");
+    const add = page.getByRole("button", { exact: true, name: "Add block" });
     const workspace = page.locator("[data-app-container]");
-    await expect(
-      controls.getByRole("button", { name: "Add block" }),
-    ).toBeVisible();
-    await expect(
-      controls.getByRole("button", { name: "Block actions" }),
-    ).toBeVisible();
+    await expect(add).toBeVisible();
+    await expect(blockHandle(page)).toBeVisible();
     await expect
       .poll(async () => {
         const bounds = await workspace.boundingBox();
-        const menu = await controls.boundingBox();
+        const menu = await add.boundingBox();
         return bounds && menu ? menu.x - bounds.x : -1;
       })
       .toBeGreaterThan(0);

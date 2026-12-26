@@ -1,7 +1,13 @@
-import type { DocumentOperation } from "@acme/document";
-import type { Editor } from "@tiptap/core";
-import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import type { DocumentBlock, DocumentOperation } from "@acme/document";
+import { assistantWrites } from "~/testing/browser/assistant";
+import { savedBlocks } from "~/testing/browser/document-writer";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expectSelected,
+  lines,
+  outline,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 declare global {
   interface Window {
@@ -11,6 +17,17 @@ declare global {
     };
   }
 }
+
+const textOf = ({ content }: DocumentBlock) =>
+  typeof content === "string"
+    ? content
+    : Array.isArray(content)
+      ? content
+          .map((part) =>
+            typeof part === "object" && part.type === "text" ? part.text : "",
+          )
+          .join("")
+      : "";
 
 // Only model responses are replaced. Authentication, editor, and saves stay real.
 for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
@@ -68,7 +85,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
     await page.goto(`/journal/${date}`);
     const editor = journalEditor(page, date);
     await editor.fill("Keep original ending");
-    await expect(page.locator("[data-save-status]")).toContainText("Saved", {
+    await expect(saveStatus(page)).toContainText("Saved", {
       timeout: 60_000,
     });
     const toggle = page.getByRole("button", {
@@ -76,57 +93,20 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       name: "Toggle Chat Sidebar",
     });
     if (await toggle.isVisible()) await toggle.click();
-    if (mode === "blocks")
-      await editor.evaluate((root) => {
-        const instance = (root as HTMLElement & { editor: Editor }).editor;
-        const paragraph = instance.state.doc.firstChild?.firstChild;
-        if (!paragraph) throw new Error("Missing input paragraph");
-        instance.commands.setTextSelection({
-          from: 2,
-          to: 2 + paragraph.content.size,
-        });
-      });
-    else
-      await editor.evaluate((root) => {
-        (
-          root as HTMLElement & { editor: Editor }
-        ).editor.commands.setTextSelection({ from: 7, to: 15 });
-      });
-    await page.route("**/api/ai/journl-agent", async (route) => {
-      const body = route.request().postDataJSON();
-      const hasResult = body.messages.some(
-        (message: { parts: { type: string; state?: string }[] }) =>
-          message.parts.some(
-            (part) =>
-              part.type === "tool-write" && part.state === "output-available",
-          ),
-      );
-      const response = createUIMessageStreamResponse({
-        stream: createUIMessageStream({
-          execute: ({ writer }) => {
-            writer.write({
-              messageId: hasResult ? "done" : "edit",
-              type: "start",
-            });
-            if (!hasResult)
-              writer.write({
-                input: {},
-                toolCallId: "write-one",
-                toolName: "write",
-                type: "tool-input-available",
-              });
-            writer.write({
-              finishReason: hasResult ? "stop" : "tool-calls",
-              type: "finish",
-            });
-          },
-        }),
-      });
-      await route.fulfill({
-        body: await response.text(),
-        headers: Object.fromEntries(response.headers),
-      });
-    });
+    // The writer asks for the whole line, or for the word in the middle of it.
+    await editor.press("Home");
+    if (mode === "blocks") await page.keyboard.press("Shift+End");
+    else {
+      for (let index = 0; index < "Keep ".length; index++)
+        await page.keyboard.press("ArrowRight");
+      for (let index = 0; index < "original".length; index++)
+        await page.keyboard.press("Shift+ArrowRight");
+    }
+    await expectSelected(
+      page,
+      mode === "blocks" ? "Keep original ending" : "original",
+    );
+    await assistantWrites(page);
     const composer = page
       .getByPlaceholder("Ask anything...")
       .filter({ visible: true });
@@ -201,24 +181,22 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       transient: true,
       type: "data-document-edit",
     });
-    const draft = page.locator("[data-ai-inline-draft]");
-    await expect(draft).toBeVisible();
-    await expect(
-      draft.getByRole("textbox", { name: "Document editor" }),
-    ).toHaveAttribute("aria-readonly", "true");
-    await expect(
-      page.locator('[data-ai-edit-status="generating"]'),
-    ).toBeVisible();
+    // The draft takes the place of the entry, which can't be edited meanwhile.
+    const writing = page.getByRole("region", { name: "AI writing" });
+    await expect(writing.getByRole("status")).toContainText("Writing…");
+    const draft = editor;
+    await expect(draft).toHaveCount(1);
+    await expect(draft).toHaveAttribute("aria-readonly", "true");
     if (mode === "blocks") {
       await expect(
         draft.getByRole("heading", { name: "Ingredients" }),
       ).toBeVisible();
-      await expect(
-        draft.locator('[data-better-editor-body="bulletListItem"]'),
-      ).toHaveCount(2);
-      await expect(
-        draft.locator('[data-better-editor-body="codeBlock"]'),
-      ).toContainText("cook()");
+      await expect(lines(draft).filter({ hasText: /^Chi/ })).toHaveCount(2);
+      expect((await outline(draft)).slice(1, 3)).toEqual([
+        "• Chicken",
+        "• Chipotle",
+      ]);
+      await expect(draft.locator("pre")).toContainText("cook()");
       // Follow a long generated tail, yield to a real wheel gesture, then resume.
       let previousId = "8cce33a2-d8d9-4b09-a2bc-000000000003";
       for (let index = 0; index < 35; index++) {
@@ -241,7 +219,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         type: "data-document-edit",
       });
       await expect(
-        draft.locator(`[data-block-id="${previousId}"]`),
+        draft.getByText("Generated paragraph 34", { exact: true }),
       ).toBeInViewport();
       await draft.evaluate((root) => {
         let viewport = root.parentElement;
@@ -265,6 +243,7 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         .poll(() => viewport.evaluate((node) => node.scrollTop))
         .toBeLessThan(followed - 500);
       const top = await viewport.evaluate((node) => node.scrollTop);
+      const last = draft.getByText("Final generated paragraph");
       const lastId = "8cce33a2-d8d9-4b09-a2bc-000000000999";
       operations.push({
         afterId: previousId,
@@ -281,33 +260,37 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         transient: true,
         type: "data-document-edit",
       });
-      await expect(draft.locator(`[data-block-id="${lastId}"]`)).toContainText(
-        "Final generated paragraph",
-      );
+      await expect(last).toHaveCount(1);
       expect(await viewport.evaluate((node) => node.scrollTop)).toBeCloseTo(
         top,
         0,
       );
       await follow.click();
-      await expect(
-        draft.locator(`[data-block-id="${lastId}"]`),
-      ).toBeInViewport();
-    } else await expect(draft).toContainText("Keep improved ending");
-    // The hidden accepted document is immutable, including retained command calls.
-    const accepted = page
-      .locator(
-        '.journl-document-editor .better-editor-tiptap[aria-hidden="true"]',
-      )
-      .first();
-    await accepted.evaluate((root) => {
-      const instance = (root as HTMLElement & { editor: Editor }).editor;
-      instance.view.dispatch(
-        instance.state.tr.insertText("MUST NOT APPEAR", 3),
-      );
-    });
-    await expect(accepted).toContainText("Keep original ending");
-    await expect(accepted).not.toContainText("MUST NOT APPEAR");
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+      await expect(last).toBeInViewport();
+    } else {
+      await expect(draft).toContainText("Keep improved ending");
+      // The draft stays while the assistant corrects or checks it.
+      for (const [status, label] of [
+        ["correcting", "Revising…"],
+        ["checking", "Checking…"],
+      ]) {
+        await send({
+          data: { status },
+          transient: true,
+          type: "data-document-edit",
+        });
+        await expect(writing.getByRole("status")).toContainText(label ?? "");
+        await expect(draft).toContainText("Keep improved ending");
+      }
+    }
+    // Nobody can type into the entry while the assistant writes.
+    await draft.click();
+    await page.keyboard.type("MUST NOT APPEAR");
+    await expect(draft).not.toContainText("MUST NOT APPEAR");
+    await expect(saveStatus(page)).toContainText("Saved");
+    await expect
+      .poll(async () => (await savedBlocks(page, date)).map(textOf))
+      .toEqual(["Keep original ending"]);
     if (mode === "overlap") {
       const peer = await page.context().newPage();
       try {
@@ -315,7 +298,14 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
         const other = journalEditor(peer, date);
         await expect(other).toHaveText("Keep original ending");
         await other.fill("New writing from the other tab");
-        await expect(draft).toHaveCount(0);
+        // The badge stays, to say why the assistant stopped.
+        await expect(
+          page.getByRole("button", { exact: true, name: "Stop AI writing" }),
+        ).toHaveCount(0);
+        await expect(writing.getByRole("status")).toContainText(
+          "The target changed. Retry using your latest text.",
+        );
+        await expect(editor).toBeEditable();
         await expect(editor).toHaveText("New writing from the other tab");
         await expect(
           page
@@ -331,10 +321,9 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       await page
         .getByRole("button", { exact: true, name: "Stop AI writing" })
         .click();
-      await expect(draft).toHaveCount(0);
-      await expect(editor.locator("[data-better-editor-body]")).toHaveText(
-        "Keep original ending",
-      );
+      await expect(writing).toHaveCount(0);
+      await expect(editor).toBeEditable();
+      await expect(lines(editor)).toHaveText("Keep original ending");
     } else {
       await send({
         data: { operations, status: "generated" },
@@ -342,33 +331,27 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       });
       // A terminal finish must apply even if the server keeps the stream open for usage accounting.
       await send({ finishReason: "stop", type: "finish" });
-      await expect(draft).toHaveCount(0);
+      await expect(writing).toHaveCount(0);
+      await expect(editor).toBeEditable();
       if (mode === "blocks")
-        await expect(
-          editor.locator('[data-better-editor-body="bulletListItem"]'),
-        ).toHaveCount(2);
-      else
-        await expect(editor.locator("[data-better-editor-body]")).toHaveText(
-          "Keep improved ending",
-        );
+        await expect(lines(editor).filter({ hasText: /^Chi/ })).toHaveCount(2);
+      else await expect(lines(editor)).toHaveText("Keep improved ending");
       await expect(
         page.getByRole("button", { exact: true, name: "Cancel generation" }),
       ).toHaveCount(0);
       await expect(page.getByText("Running", { exact: true })).toHaveCount(0);
-      await expect(page.locator("[data-save-status]")).toContainText("Saved", {
+      await expect(saveStatus(page)).toContainText("Saved", {
         timeout: 60_000,
       });
       await editor.focus();
       await editor.press("ControlOrMeta+z");
-      await expect(editor.locator("[data-better-editor-body]")).toHaveText(
-        "Keep original ending",
-      );
+      await expect(lines(editor)).toHaveText("Keep original ending");
     }
-    await expect(page.locator("[data-save-status]")).toContainText("Saved", {
+    await expect(saveStatus(page)).toContainText("Saved", {
       timeout: 60_000,
     });
     await page.reload();
-    await expect(editor.locator("[data-better-editor-body]")).toHaveText(
+    await expect(lines(editor)).toHaveText(
       mode === "overlap"
         ? "New writing from the other tab"
         : "Keep original ending",

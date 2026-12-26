@@ -1,4 +1,10 @@
-import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  journalEditor,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
+import { pageEditor, pageText, saveStatus } from "~/testing/browser/writing";
 
 test("keyboard resizing stays within bounds for each sidebar", async ({
   page,
@@ -88,9 +94,7 @@ test("Journal date controls open the calendar and navigate to today", async ({
 }) => {
   if (!isMobile) await page.setViewportSize({ height: 1080, width: 1920 });
   await page.goto("/journal/2000-01-01");
-  await expect(
-    page.locator('.better-editor-tiptap[contenteditable="true"]').first(),
-  ).toBeVisible();
+  await expect(pageEditor(page).first()).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Search notes" }),
   ).toBeInViewport();
@@ -153,8 +157,8 @@ test("dirty page session and assistant draft survive panel changes", async ({
   );
   await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto("/pages/00000000-0000-4000-8000-000000000025");
-  await page.route("**/api/trpc/*document.commit**", (route) => route.abort());
-  const editor = page.locator(".better-editor-tiptap").first();
+  await page.route(requests.saves, (route) => route.abort());
+  const editor = pageText(page);
   await editor.fill("Unsaved shell session remains mounted");
   const node = await editor.elementHandle();
   await page.getByPlaceholder("New page").fill("Unsaved shell title");
@@ -178,7 +182,7 @@ test("dirty page session and assistant draft survive panel changes", async ({
   await expect(message).toHaveValue("Retained assistant draft");
   expect(await node?.evaluate((element) => element.isConnected)).toBe(true);
   await expect(editor).toContainText("Unsaved shell session remains mounted");
-  await expect(page.locator("[data-save-status]")).toContainText("Offline");
+  await expect(saveStatus(page)).toContainText("Offline");
 });
 
 test("mobile assistant dismissal restores focus and retains draft and editor scroll", async ({

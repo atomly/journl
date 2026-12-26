@@ -5,6 +5,7 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import { blockHandle, expectOutline, lines } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -20,25 +21,27 @@ test("nested code handles align with the language picker", async ({
   const editor = await newEditor(page);
   await typeParagraphs(editor, ["Parent", ""]);
   await editor.press("Tab");
-  await expect(editor.locator("[data-better-editor-children]")).toHaveCount(1);
+  await expectOutline(editor, ["Parent", "  "]);
   await editor.pressSequentially("```javascript ");
   await editor.pressSequentially("console.log('nested');");
-  const body = editor.locator(
-    '[data-better-editor-children] [data-better-editor-body="codeBlock"]',
-  );
-  await expect(body).toHaveCount(1);
-  const code = body.locator("pre");
+  const code = editor.locator("pre");
+  await expect(code).toHaveText("console.log('nested');");
+  const [parent, nested] = [lines(editor).first(), code];
+  await expect
+    .poll(
+      async () =>
+        ((await nested.boundingBox())?.x ?? 0) -
+        ((await parent.boundingBox())?.x ?? 0),
+    )
+    .toBeGreaterThan(16);
   if (info.project.name === "mobile-webkit") await code.tap();
   else await code.hover();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   await expect
     .poll(async () => {
       const grip = await handle.boundingBox();
-      const center = await body
+      const center = await editor
         .getByRole("combobox", { name: "Code language" })
         .evaluate((element) => {
           const rect = element.getBoundingClientRect();

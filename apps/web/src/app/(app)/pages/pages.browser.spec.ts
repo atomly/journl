@@ -42,7 +42,7 @@ test("Pages filters by name and shows folder counts", async ({
   await expect(header).toContainText("Small balcony garden");
   const folder = header.getByRole("link", { exact: true, name: "Projects" });
   await expect(folder).toHaveCount(isMobile ? 0 : 1);
-  await expect(header.locator("[data-save-status]")).toContainText("Saved");
+  await expect(header.getByRole("status")).toContainText("Saved");
 });
 
 test("the header leads from a page to its folder", async ({
@@ -138,7 +138,7 @@ test("the Pages list keeps up with the sidebar and the editor", async ({
   await expect(title).toHaveValue("", { timeout: 60_000 });
   await title.fill("Compost schedule");
   await expect(
-    page.locator("header[data-hidden]").locator("[data-save-status]"),
+    page.locator("header[data-hidden]").getByRole("status"),
   ).toContainText("Saved");
 
   await sidebar.getByRole("link", { exact: true, name: "Pages" }).click();

@@ -1,23 +1,33 @@
-import type { Editor } from "@tiptap/core";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import {
+  expectOutline,
+  lines,
+  saveStatus,
+  settle,
+} from "~/testing/browser/writing";
 
-const writingState = (element: HTMLElement) => {
-  const { editor } = element as HTMLElement & { editor: Editor };
-  const { $from } = editor.state.selection;
-  return {
-    caret: $from.parentOffset,
-    text: editor.state.doc.textContent,
-    type: $from.parent.type.name,
-  };
-};
-
-/** The browser can expose its DOM range before ProseMirror applies it; wait
- * for the engine's own selection before driving block-boundary keys. */
-const headingCaretStart = (element: HTMLElement) => {
-  const { editor } = element as HTMLElement & { editor: Editor };
-  const { $from } = editor.state.selection;
-  return { caret: $from.parentOffset, type: $from.parent.type.name };
-};
+/**
+ * Go to the start of the heading, and give the page time to follow. Home does
+ * nothing on some platforms, so check it.
+ */
+async function goToHeadingStart(editor: ReturnType<typeof journalEditor>) {
+  const page = editor.page();
+  await page.keyboard.press("Home");
+  await expect
+    .poll(() =>
+      editor.locator("h2").evaluate((heading) => {
+        const selection = getSelection();
+        if (!selection?.isCollapsed || !heading.contains(selection.anchorNode))
+          return;
+        const before = document.createRange();
+        before.setStart(heading, 0);
+        before.setEnd(selection.anchorNode ?? heading, selection.anchorOffset);
+        return before.toString();
+      }),
+    )
+    .toBe("");
+  await settle(page);
+}
 
 test("Backspace at a heading start merges it into the paragraph above", async ({
   page,
@@ -32,33 +42,15 @@ test("Backspace at a heading start merges it into the paragraph above", async ({
   await page.keyboard.type("## ");
   await page.keyboard.insertText("hello");
   await expect(editor.locator("h2")).toContainText("hello");
-  await page.keyboard.press("Home");
-  await expect
-    .poll(() => editor.evaluate(headingCaretStart))
-    .toEqual({
-      caret: 0,
-      type: "heading",
-    });
+  await goToHeadingStart(editor);
   await page.keyboard.press("Backspace");
-  await expect(editor.locator("h2")).toHaveCount(0);
-  await expect
-    .poll(() => editor.evaluate(writingState))
-    .toEqual({
-      caret: "Above text".length,
-      text: "Above texthello",
-      type: "paragraph",
-    });
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(editor.getByRole("heading")).toHaveCount(0);
+  await expectOutline(editor, ["Above texthello"]);
+  // The next letter lands where the two texts meet.
+  await page.keyboard.type("|");
+  await expectOutline(editor, ["Above text|hello"]);
+  await expect(saveStatus(page)).toContainText("Saved");
 });
-
-const blockSummary = (element: HTMLElement) => {
-  const { editor } = element as HTMLElement & { editor: Editor };
-  const blocks: string[] = [];
-  editor.state.doc.forEach((node) => {
-    blocks.push(`${node.firstChild?.type.name ?? ""}:${node.textContent}`);
-  });
-  return { blocks };
-};
 
 test("Backspace at a heading start consumes the empty block above it", async ({
   page,
@@ -74,27 +66,16 @@ test("Backspace at a heading start consumes the empty block above it", async ({
   await page.keyboard.type("## ");
   await page.keyboard.insertText("Hello");
   await expect(editor.locator("h2")).toContainText("Hello");
-  await page.keyboard.press("Home");
-  await expect
-    .poll(() => editor.evaluate(headingCaretStart))
-    .toEqual({
-      caret: 0,
-      type: "heading",
-    });
+  await expect(lines(editor)).toHaveText(["", "", "", "Hello"]);
+  await goToHeadingStart(editor);
   await page.keyboard.press("Backspace");
-  await expect(editor.locator("h2")).toContainText("Hello");
-  await expect
-    .poll(() => editor.evaluate(blockSummary))
-    .toEqual({
-      blocks: ["paragraph:", "paragraph:", "heading:Hello"],
-    });
-  await expect
-    .poll(() => editor.evaluate(headingCaretStart))
-    .toEqual({
-      caret: 0,
-      type: "heading",
-    });
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(lines(editor)).toHaveText(["", "", "Hello"]);
+  await expect(editor.locator("h2")).toHaveText("Hello");
+  // The caret stays at the start of the heading.
+  await page.keyboard.type("|");
+  await expect(editor.locator("h2")).toHaveText("|Hello");
+  await expect(lines(editor)).toHaveText(["", "", "|Hello"]);
+  await expect(saveStatus(page)).toContainText("Saved");
 });
 
 test("Backspace at a leading heading start keeps its text as a paragraph", async ({
@@ -108,20 +89,10 @@ test("Backspace at a leading heading start keeps its text as a paragraph", async
   await page.keyboard.type("## ");
   await page.keyboard.insertText("hello");
   await expect(editor.locator("h2")).toContainText("hello");
-  await page.keyboard.press("Home");
-  await expect
-    .poll(() => editor.evaluate(headingCaretStart))
-    .toEqual({
-      caret: 0,
-      type: "heading",
-    });
+  await goToHeadingStart(editor);
   await page.keyboard.press("Backspace");
-  await expect(editor.locator("h2")).toHaveCount(0);
-  await expect
-    .poll(() => editor.evaluate(writingState))
-    .toEqual({
-      caret: 0,
-      text: "hello",
-      type: "paragraph",
-    });
+  await expect(editor.getByRole("heading")).toHaveCount(0);
+  await expectOutline(editor, ["hello"]);
+  await page.keyboard.type("|");
+  await expectOutline(editor, ["|hello"]);
 });

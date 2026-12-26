@@ -248,7 +248,10 @@ function EditorView({
       )}
       <ReferenceViews
         maxEmbedDepth={2}
-        renderActions={(target) => <ReferenceActions {...target} />}
+        // Nobody can ever change what is inside an embedded note.
+        renderActions={
+          embedded ? undefined : (target) => <ReferenceActions {...target} />
+        }
         store={views}
         renderEmbeddedContent={(blocks) => (
           <EmbeddedContent.Provider value>

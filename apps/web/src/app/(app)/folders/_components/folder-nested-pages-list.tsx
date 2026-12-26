@@ -109,7 +109,6 @@ function RootFolderEmptyState({
         </div>
 
         <AppSidebarTreeActions
-          kind="folder"
           parentNodeId={parentNodeId}
           triggerVariant="empty-state"
         />
@@ -661,7 +660,6 @@ function DraggableFolderRow({
 
                 <AppSidebarTreeActions
                   disabled={isPending}
-                  kind="folder"
                   folder={folder}
                   parentNodeId={folder.node_id}
                   triggerVariant="inline"
@@ -810,7 +808,6 @@ export function FolderNestedPagesList({
           </p>
         </div>
         <AppSidebarTreeActions
-          kind="folder"
           parentNodeId={rootParentNodeId}
           triggerVariant="inline"
         />

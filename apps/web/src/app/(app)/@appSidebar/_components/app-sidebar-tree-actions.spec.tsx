@@ -74,12 +74,13 @@ test.each([
   ["New folder", "Enter"],
 ])("%s runs its creation action via %s", async (label, activation) => {
   const onCreateStart = vi.fn();
+  const onCreateSuccess = vi.fn();
   await act(async () => {
     root.render(
       <AppSidebarTreeActions
-        kind="root"
         parentNodeId={null}
         onCreateStart={onCreateStart}
+        onCreateSuccess={onCreateSuccess}
       />,
     );
   });
@@ -115,7 +116,7 @@ test.each([
       destination: { parent_node_id: null },
       ...(label === "New page" ? { title: "" } : { name: "New folder" }),
     },
-    expect.objectContaining({ onSuccess: expect.any(Function) }),
+    { onSuccess: onCreateSuccess },
   );
   expect(otherMutation).not.toHaveBeenCalled();
   expect(onCreateStart).toHaveBeenCalledOnce();

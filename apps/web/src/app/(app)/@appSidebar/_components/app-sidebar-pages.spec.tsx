@@ -22,6 +22,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("~/app/(app)/@appSidebar/_components/app-sidebar-tree-actions", () => ({
   AppSidebarTreeActions: () => null,
 }));
+vi.mock("~/app/(app)/@appSidebar/_components/new-tree-item", () => ({
+  NewTreeItemRow: () => null,
+}));
 vi.mock("~/app/(app)/@appSidebar/_components/delete-page-button", async () => {
   const { cloneElement, createContext, isValidElement, useContext } =
     await import("react");

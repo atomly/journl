@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import { Input } from "@acme/ui/input";
+import { TableCell } from "@acme/ui/table";
 import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ import { useTRPC } from "~/trpc/react";
 import type { MovingItem } from "~/workspaces/tree-move-picker";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
+import { PagesTableRow } from "./pages-table";
 
 export type FolderTone = "mint" | "peach" | "neutral";
 
@@ -257,15 +259,9 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
       open={isDeleteDialogOpen}
       onOpenChange={setIsDeleteDialogOpen}
     >
-      <div
-        role="row"
-        data-active={isActive || undefined}
-        className="journl-pages-grid journl-pages-row group/pages-row"
-      >
-        <div role="cell" className="journl-pages-name">
-          {nameCell}
-        </div>
-        <div role="cell">
+      <PagesTableRow data-active={isActive || undefined}>
+        <TableCell className="journl-pages-name">{nameCell}</TableCell>
+        <TableCell>
           {page.folder_name ? (
             <span
               className={cn("journl-pages-badge", tone !== "neutral" && tone)}
@@ -273,9 +269,9 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
               {page.folder_name}
             </span>
           ) : null}
-        </div>
-        <div role="cell">{actionsMenu}</div>
-      </div>
+        </TableCell>
+        <TableCell className="p-0">{actionsMenu}</TableCell>
+      </PagesTableRow>
     </DeletePageDialog>
   );
 }

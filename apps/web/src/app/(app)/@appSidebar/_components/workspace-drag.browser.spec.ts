@@ -23,8 +23,8 @@ const names = (page: Page) =>
     );
 const heading = (page: Page, name: string) =>
   page
-    .locator(".journl-workspace-heading")
-    .filter({ hasText: name, visible: true });
+    .getByRole("heading", { name: `${name} workspace` })
+    .filter({ visible: true });
 const icon = (page: Page, name: string) =>
   page
     .getByRole("group", { name: "Workspaces" })

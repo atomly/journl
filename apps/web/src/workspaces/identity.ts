@@ -16,6 +16,24 @@ export const workspaceIcons = [
 ] as const;
 
 export const workspaceIcon = z.enum(workspaceIcons);
+/** What to call each icon, for people who can't see it. */
+export const workspaceIconLabels: Record<
+  z.infer<typeof workspaceIcon>,
+  string
+> = {
+  BookOpen: "Open book",
+  BriefcaseBusiness: "Briefcase",
+  Camera: "Camera",
+  Coffee: "Coffee cup",
+  Globe: "Globe",
+  Heart: "Heart",
+  House: "House",
+  Mountain: "Mountain",
+  Music: "Music note",
+  Sparkles: "Sparkles",
+  Sprout: "Sprout",
+  Star: "Star",
+};
 const graphemes = new Intl.Segmenter();
 export const workspaceEmoji = z
   .emoji()

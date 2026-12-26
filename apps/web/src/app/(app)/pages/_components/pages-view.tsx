@@ -1,6 +1,11 @@
 "use client";
 
-import { Skeleton } from "@acme/ui/skeleton";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@acme/ui/input-group";
+import { TableCell } from "@acme/ui/table";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FolderClosed, Search } from "lucide-react";
 import Link from "next/link";
@@ -11,12 +16,12 @@ import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options"
 import { useTRPC } from "~/trpc/react";
 import { type MovingItem, TreeMovePicker } from "~/workspaces/tree-move-picker";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
-import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
+import { NewPageButton } from "../../@appSidebar/_components/new-tree-item";
+import { PagesTable, PagesTableRow } from "./pages-table";
 import { type FolderTone, PagesViewRow } from "./pages-view-row";
 
 /** The approved plates keep the first two folders scannable with pastels. */
 const FOLDER_TONES: readonly FolderTone[] = ["mint", "peach"];
-const SKELETON_ROW_KEYS = ["one", "two", "three", "four"] as const;
 
 export function PagesView({ tab }: { tab: "pages" | "folders" }) {
   const workspaceId = useWorkspaceId();
@@ -72,9 +77,19 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
     return counts;
   }, [allPagesQuery.data]);
 
-  const showSkeletons =
-    (tab === "pages" && pagesQuery.isPending && !pagesQuery.data) ||
-    (tab === "folders" && foldersQuery.isPending && !foldersQuery.data);
+  const pagesMessage = () => {
+    if (items.length || pagesQuery.isPending) return;
+    if (pagesQuery.isError) return "Couldn’t load pages. Please try again.";
+    return committedSearch
+      ? `No pages match “${committedSearch}”.`
+      : "No pages yet. Create your first page.";
+  };
+  const foldersMessage = () => {
+    if (foldersQuery.data?.length || foldersQuery.isPending) return;
+    return foldersQuery.isError
+      ? "Couldn’t load folders. Please try again."
+      : "No folders yet.";
+  };
 
   return (
     <section
@@ -87,28 +102,27 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
       <h1 className="sr-only">{tab === "folders" ? "Folders" : "Pages"}</h1>
       <div className="journl-pages-tools">
         {tab === "pages" ? (
-          <label className="journl-pages-search">
-            <Search aria-hidden="true" />
-            <input
+          <InputGroup className="w-45 max-[701px]:h-11">
+            <InputGroupAddon>
+              <Search aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
               aria-label="Search by name"
               placeholder="Search by name"
               type="search"
+              className="text-xs max-[701px]:text-base"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 commitSearch(event.target.value);
               }}
             />
-          </label>
+          </InputGroup>
         ) : null}
         <span className="min-w-0 flex-1" />
         {/* Larger screens have it in the sidebar. */}
         <div className="journl-pages-new-page min-[701px]:hidden">
-          <AppSidebarTreeActions
-            kind="root"
-            parentNodeId={null}
-            triggerMode="direct-page"
-          />
+          <NewPageButton />
         </div>
       </div>
       <nav className="journl-pages-tabs" aria-label="Show">
@@ -128,30 +142,12 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
         </Link>
       </nav>
       {tab === "pages" ? (
-        <div className="journl-pages-table" role="table" aria-label="Pages">
-          <div className="journl-pages-grid journl-pages-grid-head" role="row">
-            <span role="columnheader">Name</span>
-            <span role="columnheader">Folder</span>
-            <span role="columnheader" aria-label="Actions" />
-          </div>
-          {showSkeletons
-            ? SKELETON_ROW_KEYS.map((key) => (
-                <div
-                  key={`skeleton-${key}`}
-                  className="journl-pages-grid"
-                  role="row"
-                  aria-hidden="true"
-                >
-                  <span role="cell">
-                    <Skeleton className="h-5 w-48" />
-                  </span>
-                  <span role="cell">
-                    <Skeleton className="h-5 w-20" />
-                  </span>
-                  <span role="cell" />
-                </div>
-              ))
-            : null}
+        <PagesTable
+          label="Pages"
+          columns={["Name", "Folder"]}
+          pending={pagesQuery.isPending}
+          message={pagesMessage()}
+        >
           {items.map((page) => (
             <PagesViewRow
               key={page.id}
@@ -163,89 +159,35 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
               }}
             />
           ))}
-          {pagesQuery.isError && !items.length ? (
-            <div className="journl-pages-grid" role="row">
-              <span role="cell" className="journl-pages-meta">
-                <span role="status">
-                  Couldn’t load pages. Please try again.
-                </span>
-              </span>
-            </div>
-          ) : null}
-          {!showSkeletons && !pagesQuery.isError && !items.length ? (
-            <div className="journl-pages-grid" role="row">
-              <span role="cell" className="journl-pages-meta">
-                <span role="status">
-                  {committedSearch
-                    ? `No pages match “${committedSearch}”.`
-                    : "No pages yet. Create your first page."}
-                </span>
-              </span>
-            </div>
-          ) : null}
-        </div>
+        </PagesTable>
       ) : (
-        <div className="journl-pages-table" role="table" aria-label="Folders">
-          <div className="journl-pages-grid journl-pages-grid-head" role="row">
-            <span role="columnheader">Folder</span>
-            <span role="columnheader">Pages</span>
-            <span role="columnheader" aria-label="Actions" />
-          </div>
-          {showSkeletons
-            ? SKELETON_ROW_KEYS.map((key) => (
-                <div
-                  key={`skeleton-${key}`}
-                  className="journl-pages-grid"
-                  role="row"
-                  aria-hidden="true"
-                >
-                  <span role="cell">
-                    <Skeleton className="h-5 w-48" />
-                  </span>
-                  <span role="cell">
-                    <Skeleton className="h-5 w-16" />
-                  </span>
-                  <span role="cell" />
-                </div>
-              ))
-            : null}
-          {(foldersQuery.data ?? []).map((folder) => {
+        <PagesTable
+          label="Folders"
+          columns={["Folder", "Pages"]}
+          pending={foldersQuery.isPending}
+          message={foldersMessage()}
+        >
+          {foldersQuery.data?.map((folder) => {
             const count = directPageCounts.get(folder.id) ?? 0;
             return (
-              <div
-                key={folder.id}
-                className="journl-pages-grid journl-pages-row"
-                role="row"
-              >
-                <div role="cell" className="journl-pages-name">
+              <PagesTableRow key={folder.id}>
+                <TableCell className="journl-pages-name">
                   <Link href={`/w/${workspaceId}/folders/${folder.id}`}>
                     <FolderClosed aria-hidden="true" />
                     <strong className="truncate">
                       {folder.name || "New folder"}
                     </strong>
                   </Link>
-                </div>
-                <div role="cell">
-                  <span className="journl-pages-meta">
-                    {count === 0
-                      ? "No pages"
-                      : `${count} ${count === 1 ? "page" : "pages"}`}
-                  </span>
-                </div>
-                <span role="cell" />
-              </div>
+                </TableCell>
+                <TableCell colSpan={2} className="journl-pages-meta">
+                  {count === 0
+                    ? "No pages"
+                    : `${count} ${count === 1 ? "page" : "pages"}`}
+                </TableCell>
+              </PagesTableRow>
             );
           })}
-          {!showSkeletons &&
-          !foldersQuery.isError &&
-          !foldersQuery.data?.length ? (
-            <div className="journl-pages-grid" role="row">
-              <span role="cell" className="journl-pages-meta">
-                <span role="status">No folders yet.</span>
-              </span>
-            </div>
-          ) : null}
-        </div>
+        </PagesTable>
       )}
       {moving && (
         <TreeMovePicker

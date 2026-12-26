@@ -147,6 +147,12 @@
   text-decoration: none;
 }
 
+/* As tall as the actions button, which is only there while a note can be
+   edited, so that a card never changes its height. */
+.content-reference-card-heading {
+  min-height: 2.25rem;
+}
+
 .content-reference-card-body {
   min-width: 0;
   flex: 1;

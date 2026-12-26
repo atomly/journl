@@ -411,15 +411,13 @@
   background: var(--muted);
 }
 
+/* Leave room outside the scroll area for the add-column rail and row menu, also
+   while a note can't be edited, so that a table never changes its width. */
 .better-editor-table-wrapper {
   overflow-x: auto;
-  max-width: 100%;
-  position: relative;
-}
-/* Leave room outside the scroll area for the add-column rail and row menu. */
-.better-editor-tiptap[contenteditable="true"] .better-editor-table-wrapper {
-  margin-inline: 12px 56px;
   max-width: calc(100% - 68px);
+  margin-inline: 12px 56px;
+  position: relative;
 }
 .better-editor-tiptap .selectedCell {
   position: relative;

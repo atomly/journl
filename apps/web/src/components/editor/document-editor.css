@@ -129,12 +129,6 @@
   pointer-events: none;
 }
 
-/* The read-only AI preview keeps the editable surface's table gutters. */
-.journl-document-editor[data-ai-writing] .better-editor-table-wrapper {
-  margin-inline: 12px 56px;
-  max-width: calc(100% - 68px);
-}
-
 /* The rotating primary-color highlight stays inside the badge border. */
 .journl-ai-writing-badge[data-ai-edit-status="generating"] {
   isolation: isolate;

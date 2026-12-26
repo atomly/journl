@@ -9,12 +9,14 @@ import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
+import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { useEditor } from "@acme/better-editor/ui/use-editor";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
+import { BlockCommand, noteCommands } from "./block-commands";
 import { ReferenceViews, useReferenceViews } from "./reference-views";
 
 const text = (content: string): DocumentBlock => ({
@@ -58,6 +60,11 @@ function Note({
       >
         <EditorContent />
         <ReferenceViews store={views} />
+        <SlashMenu
+          className="w-72 max-w-[calc(100vw-1rem)]"
+          items={noteCommands}
+          renderItem={BlockCommand}
+        />
       </EditorRoot>
     </BlockMarquee>
   );
@@ -152,4 +159,30 @@ export const EmptyJournalDay = meta.story({
   },
 });
 
+/** The menu that opens after typing `/`. */
+export const SlashCommands = meta.story({
+  args: { blocks: [text("")] },
+  parameters: {
+    a11y: {
+      // The keys go to the editor, which moves and scrolls this list. The rule
+      // only knows that pattern from comboboxes.
+      config: {
+        rules: [{ enabled: false, id: "scrollable-region-focusable" }],
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole("textbox"));
+    await userEvent.keyboard("/");
+    const menu = await within(canvasElement.ownerDocument.body).findByRole(
+      "listbox",
+      { name: "Block commands" },
+    );
+    const toggles = within(menu).getByRole("group", { name: "Toggles" });
+    // The toggle list, and toggle headings 1 to 3.
+    await expect(within(toggles).getAllByRole("option")).toHaveLength(4);
+  },
+});
+
 export const DarkEmptyNote = EmptyNote.extend(dark);
+export const DarkSlashCommands = SlashCommands.extend(dark);

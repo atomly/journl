@@ -1,6 +1,6 @@
 "use client";
 
-import { CommandGroup, CommandItem } from "@acme/ui/command";
+import { CommandGroup, CommandItem, CommandShortcut } from "@acme/ui/command";
 import {
   autoUpdate,
   flip,
@@ -10,6 +10,7 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
+import { cn } from "cn";
 import {
   type ComponentProps,
   type ReactNode,
@@ -140,6 +141,7 @@ export type SlashMenuProps = Omit<
 > & {
   editor?: Editor;
   items: SlashItemSource;
+  /** Draws one row. Its shortcut is added after it. */
   renderItem?: (item: SlashMenuItem, state: { active: boolean }) => ReactNode;
   empty?: ReactNode;
   loadingContent?: ReactNode;
@@ -170,7 +172,7 @@ export function SlashMenu({
       shift({ padding: 8 }),
       size({
         apply: ({ availableHeight, elements }) => {
-          elements.floating.style.maxHeight = `${Math.max(0, Math.min(280, availableHeight))}px`;
+          elements.floating.style.maxHeight = `${Math.max(0, Math.min(340, availableHeight))}px`;
         },
         padding: 8,
       }),
@@ -209,6 +211,7 @@ export function SlashMenu({
     <SuggestionList
       {...props}
       ref={floating.refs.setFloating}
+      className={cn("[&_[cmdk-list]]:max-h-none", props.className)}
       active={query.items[query.index]?.id}
       busy={loading}
       data-tiptap-controls=""
@@ -220,11 +223,15 @@ export function SlashMenu({
     >
       {status === undefined &&
         groupItems(query.items).map(({ group, items }) => (
-          <CommandGroup key={items[0]?.id} className="p-0" heading={group}>
+          <CommandGroup
+            key={items[0]?.id}
+            className="not-first:mt-1 rounded-none not-first:border-t p-0 not-first:pt-1"
+            heading={group}
+          >
             {items.map((item) => (
               <CommandItem
                 key={item.id}
-                className="px-3 py-2"
+                className="px-3 max-md:min-h-11"
                 disabled={item.disabled}
                 onSelect={() => select(item.id)}
                 value={item.id}
@@ -232,6 +239,12 @@ export function SlashMenu({
                 {renderItem?.(item, {
                   active: item === query.items[query.index],
                 }) ?? item.title}
+                {item.shortcut && (
+                  // Screen readers would spell this out after every name.
+                  <CommandShortcut aria-hidden className="tracking-normal">
+                    {item.shortcut}
+                  </CommandShortcut>
+                )}
               </CommandItem>
             ))}
           </CommandGroup>

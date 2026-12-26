@@ -6,10 +6,7 @@ import {
 } from "@acme/better-editor/engine/commands";
 import { captureLink } from "@acme/better-editor/engine/links";
 import { safeEditorUrl } from "@acme/better-editor/engine/schema";
-import { blockChoices } from "@acme/better-editor/engine/suggestions";
 import {
-  canChangeBlockType,
-  changeBlockType,
   setBlockProperties,
   setTextColor,
 } from "@acme/better-editor/engine/writing";
@@ -33,16 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@acme/ui/select";
 import { TooltipProvider } from "@acme/ui/tooltip";
-import { useIsMobile } from "@acme/ui/use-mobile";
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import type { Editor } from "@tiptap/core";
 import {
@@ -68,7 +56,9 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { BlockActions } from "./block-actions";
+import { BlockTypeMenu } from "./block-type-menu";
 import type { DocumentEditorServices } from "./document-editor-services";
+import { colorKinds, colorSample, editorColors } from "./editor-colors";
 import {
   type InsertReference,
   ReferenceDisplayControl,
@@ -105,93 +95,6 @@ function EditorTool({
         {children}
       </Button>
     </EditorToolbarControl>
-  );
-}
-
-function BlockTypeSelector({ editor }: { editor: Editor }) {
-  const editable = useEditorEditable(editor);
-  const selection = useEditorSelector((instance) => {
-    if (instance.isDestroyed) return undefined;
-    const body = selectedBlock(instance.state)?.node.firstChild;
-    return {
-      enabled: Boolean(body?.isTextblock),
-      options: blockChoices.filter((choice) =>
-        canChangeBlockType(instance.state, choice.type, choice.props),
-      ),
-      value:
-        body?.type.name === "heading"
-          ? `${body.attrs.props?.isToggleable ? "Toggle heading" : "Heading"} ${body.attrs.props?.level ?? 1}`
-          : (blockChoices.find((choice) => choice.type === body?.type.name)
-              ?.title ?? ""),
-    };
-  }, editor);
-  const mobile = useIsMobile();
-  const value = selection?.value ?? "";
-  const options = selection?.options ?? [];
-  return (
-    <Select
-      value={value}
-      items={Object.fromEntries(
-        options.map((choice) => [
-          choice.title,
-          choice.title === "Text" ? "Paragraph" : choice.title,
-        ]),
-      )}
-      onValueChange={(value) => {
-        if (editor.isDestroyed || !editor.isEditable) return;
-        const choice = blockChoices.find((choice) => choice.title === value);
-        if (choice) {
-          const tr = changeBlockType(editor.state, choice.type, choice.props);
-          if (tr) editor.view.dispatch(tr);
-          editor.view.focus();
-        }
-      }}
-      disabled={!editable || !selection?.enabled}
-    >
-      <EditorToolbarControl
-        label="Turn into a different block type"
-        disabled={!editable || !selection?.enabled}
-      >
-        <SelectTrigger
-          aria-label="Block type"
-          className="border-none bg-transparent! shadow-none"
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <SelectValue placeholder="Block" />
-        </SelectTrigger>
-      </EditorToolbarControl>
-      <SelectContent
-        data-tiptap-controls=""
-        data-tiptap-owner={editor.instanceId}
-        className="max-h-[min(20rem,var(--available-height))]"
-        alignItemWithTrigger={false}
-        onFocusCapture={(event) => {
-          const from = event.relatedTarget;
-          if (mobile && from instanceof HTMLElement && from.isContentEditable)
-            from.focus({ preventScroll: true });
-        }}
-        finalFocus={() => {
-          return restoreEditorFocus(editor);
-        }}
-      >
-        <SelectGroup>
-          {options.map((choice) => (
-            <EditorHint
-              key={choice.title}
-              label={`Turn this block into ${choice.title === "Text" ? "a paragraph" : choice.title.toLowerCase()}`}
-            >
-              <SelectItem
-                key={choice.title}
-                value={choice.title}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                {choice.title === "Text" ? "Paragraph" : choice.title}
-              </SelectItem>
-            </EditorHint>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
   );
 }
 
@@ -367,41 +270,20 @@ export function EditorToolbarItems({
             return restoreEditorFocus(editor);
           }}
         >
-          {(["textColor", "backgroundColor"] as const).map((name) => (
+          {colorKinds.map(({ label, name, shortLabel }) => (
             <div key={name}>
               <p className="mb-2 font-medium text-muted-foreground text-xs">
-                {name === "textColor" ? "Text color" : "Highlight"}
+                {label}
               </p>
               <div className="flex flex-wrap gap-1">
-                {[
-                  "default",
-                  "gray",
-                  "brown",
-                  "red",
-                  "orange",
-                  "yellow",
-                  "green",
-                  "blue",
-                  "purple",
-                  "pink",
-                ].map((value) => (
-                  <EditorHint
-                    key={value}
-                    label={`${name === "textColor" ? "Text color" : "Highlight"}: ${value}`}
-                  >
+                {editorColors.map((value) => (
+                  <EditorHint key={value} label={`${label}: ${value}`}>
                     <SurfaceButton
-                      key={value}
                       type="button"
-                      aria-label={`${name === "textColor" ? "Text" : "Highlight"} ${value}`}
+                      aria-label={`${shortLabel} ${value}`}
                       disabled={!editable}
                       className="flex size-7 items-center justify-center rounded border hover:bg-muted"
-                      style={{
-                        backgroundColor:
-                          name === "backgroundColor"
-                            ? `var(--better-editor-background-${value},transparent)`
-                            : undefined,
-                        color: `var(--better-editor-text-${value},var(--foreground))`,
-                      }}
+                      style={colorSample(name, value)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
                         dispatch((state) => setTextColor(state, name, value));
@@ -480,7 +362,7 @@ export function EditorToolbarItems({
       >
         <IndentDecrease />
       </EditorTool>
-      <BlockTypeSelector editor={editor} />
+      <BlockTypeMenu editor={editor} />
       <EditorToolbarSeparator />
       <ReferenceDisplayControl
         editor={editor}

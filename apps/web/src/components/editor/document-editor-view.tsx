@@ -45,6 +45,7 @@ import {
   useState,
 } from "react";
 import { BlockActions } from "./block-actions";
+import { BlockCommand } from "./block-commands";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
 import { useDocumentReadError } from "./editor-writes";
@@ -293,7 +294,12 @@ function EditorView({
           {slashMenu !== undefined ? (
             slashMenu
           ) : (
-            <SlashMenu editor={editor} items={slashItems} />
+            <SlashMenu
+              editor={editor}
+              items={slashItems}
+              className="w-72 max-w-[calc(100vw-1rem)]"
+              renderItem={BlockCommand}
+            />
           )}
           <EditorContextMenu
             editor={editor}

@@ -18,6 +18,7 @@ import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context
 import { useMentionedNames } from "~/components/references/use-mentioned-names";
 import { useReferenceClient } from "~/components/references/use-reference-client";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { noteCommands } from "./block-commands";
 import { DocumentWritingStatus } from "./document-writing-status";
 import { NoteLinkMenu } from "./note-link-menu";
 import { createNoteLinks } from "./note-links";
@@ -69,6 +70,7 @@ export function CollaborativeDocumentEditor({
     <ReferenceClientContext.Provider value={references ?? null}>
       <KnownReferencesContext.Provider value={knownReferences}>
         <DocumentEditor
+          slashItems={noteCommands}
           {...props}
           className={cn("journl-document-editor", props.className)}
           afterContent={

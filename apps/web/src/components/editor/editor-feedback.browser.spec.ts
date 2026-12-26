@@ -47,10 +47,7 @@ test("selected lists convert together, typing dismisses handles and plain copy k
     document.dispatchEvent(new Event("selectionchange"));
     await new Promise(requestAnimationFrame);
   });
-  const blockType = page.getByRole("combobox", {
-    exact: true,
-    name: "Block type",
-  });
+  const blockType = page.getByRole("button", { name: "Block type" });
   const triggerId = await blockType.getAttribute("id");
   // A slow runner can rerender the parent while the opening press is held.
   // The toolbar and its picker must survive those live callback updates.
@@ -58,10 +55,10 @@ test("selected lists convert together, typing dismisses handles and plain copy k
   await expect(blockType).toHaveAttribute("id", triggerId ?? "");
   await expect(blockType).toHaveAttribute("aria-expanded", "true");
   await expect(
-    page.getByRole("option", { exact: true, name: "Table" }),
+    page.getByRole("menuitemradio", { exact: true, name: "Table" }),
   ).toHaveCount(0);
   await page
-    .getByRole("option", { exact: true, name: "Numbered list" })
+    .getByRole("menuitemradio", { exact: true, name: "Numbered list" })
     .click();
   await expect(
     editor.locator('[data-better-editor-body="numberedListItem"]'),

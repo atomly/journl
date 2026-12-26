@@ -33,7 +33,16 @@ vi.mock("@acme/better-editor/ui/controls", () => ({
   },
 }));
 vi.mock("@acme/ui/dropdown-menu", () => ({
+  DropdownMenuGroup: () => null,
+  DropdownMenuItem: () => null,
+  DropdownMenuLabel: () => null,
+  DropdownMenuRadioGroup: () => null,
+  DropdownMenuRadioItem: () => null,
   DropdownMenuSeparator: () => <hr />,
+  DropdownMenuShortcut: () => null,
+  DropdownMenuSub: () => null,
+  DropdownMenuSubContent: () => null,
+  DropdownMenuSubTrigger: () => null,
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

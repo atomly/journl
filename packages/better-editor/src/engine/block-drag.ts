@@ -27,10 +27,10 @@ type Landing = {
   after: boolean;
 };
 type BlockDrag = {
-  /** Another drag of the same blocks has another key. */
-  key: string;
   /** The dragged blocks, from top to bottom. Their nested blocks come along. */
   ids: readonly string[];
+  /** Whether a drop leaves them, and adds copies with new IDs. */
+  copy: boolean;
   /** Where a drop puts them. Without it, a drop changes nothing. */
   landing?: Landing;
 };
@@ -50,38 +50,34 @@ function change(editor: Editor, drag: BlockDrag | null) {
 /**
  * Start to drag a block. If it is one of several selected blocks, all of them
  * come along. Nothing in the document changes until the drop.
+ *
+ * @returns Whether it started. It doesn't in a note that can't be edited.
  */
-export function startBlockDrag(
-  editor: Editor,
-  id: string,
-): BlockDrag | undefined {
-  if (!editor.isEditable) return;
+export function startBlockDrag(editor: Editor, id: string): boolean {
+  if (!editor.isEditable) return false;
   const selected = selectedBlocks(editor.state).map((block) => block.id);
   change(editor, {
+    copy: false,
     ids: selected.includes(id) ? selected : [id],
-    key: createEditorId(),
   });
-  return blockDrag(editor);
+  return true;
 }
 
-/**
- * Tell where the pointer is. The line follows it.
- *
- * @param point - Leave it out when the pointer left the editor.
- */
+/** Tell where the pointer is. The line follows it. */
 export function moveBlockDrag(
   editor: Editor,
-  point: Point | undefined,
+  point: Point,
   { copy = false } = {},
 ): void {
   const drag = blockDrag(editor);
   if (!drag) return;
-  const landing = point && landingAt(editor, drag.ids, point, copy);
+  const landing = landingAt(editor, drag.ids, point, copy);
   if (
+    copy !== drag.copy ||
     landing?.id !== drag.landing?.id ||
     landing?.after !== drag.landing?.after
   )
-    change(editor, { ...drag, landing });
+    change(editor, { ...drag, copy, landing });
 }
 
 /** End the drag without a drop. Does nothing if there is none. */
@@ -89,21 +85,18 @@ export function cancelBlockDrag(editor: Editor): void {
   if (blockDrag(editor)) change(editor, null);
 }
 
-/**
- * End the drag, and put the blocks where the line is. It is one step for undo.
- *
- * @param options.copy - Leave the dragged blocks, and add copies with new IDs.
- */
-export function dropBlockDrag(editor: Editor, { copy = false } = {}): void {
+/** End the drag, and put the blocks where the line is, as one step for undo. */
+export function dropBlockDrag(editor: Editor): void {
   const drag = blockDrag(editor);
   if (!drag) return;
   cancelBlockDrag(editor);
   if (!drag.landing || !editor.isEditable) return;
   // Somebody else can have moved the line's block into a dragged one.
-  if (!copy && isInside(editor.state.doc, drag.landing.id, drag.ids)) return;
+  if (!drag.copy && isInside(editor.state.doc, drag.landing.id, drag.ids))
+    return;
   const { state, view } = editor;
   const tr = closeEditorHistory(state.tr);
-  if (copy) {
+  if (drag.copy) {
     const { node, pos } = blockAt(state.doc, drag.landing.id);
     const at = pos + (drag.landing.after ? node.nodeSize : 0);
     const nodes = drag.ids.map((id) => blockAt(state.doc, id).node);

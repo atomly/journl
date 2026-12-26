@@ -20,14 +20,32 @@ import {
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
+
+/** What a finger sends: a pointer event, and then a touch event. */
+const pointerEvents = {
+  touchend: "pointerup",
+  touchmove: "pointermove",
+  touchstart: "pointerdown",
+};
 async function touch(
   handle: Locator,
-  type: "touchstart" | "touchmove" | "touchend",
+  type: keyof typeof pointerEvents,
   x: number,
   y: number,
 ) {
   await handle.evaluate(
-    (element, { type, x, y }) => {
+    (element, { pointer, type, x, y }) => {
+      element.dispatchEvent(
+        new PointerEvent(pointer, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "touch",
+        }),
+      );
       const point = {
         clientX: x,
         clientY: y,
@@ -44,7 +62,7 @@ async function touch(
       });
       element.dispatchEvent(event);
     },
-    { type, x, y },
+    { pointer: pointerEvents[type], type, x, y },
   );
 }
 test("mobile block handles follow taps and move nested blocks with stable identity", async ({

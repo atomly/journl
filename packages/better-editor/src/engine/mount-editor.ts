@@ -20,7 +20,6 @@ import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
-import { nativeBlockDragExtension } from "./native-block-drag";
 import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
 import { gapCursorAtEnd } from "./selection";
@@ -214,7 +213,6 @@ export function mountEditor({
       identityExtension(() => createEditorId()),
       toggleExtension,
       blockSelectionExtension,
-      nativeBlockDragExtension,
       listNumberingExtension,
     ],
     onBeforeCreate: ({ editor }) => {

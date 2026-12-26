@@ -4,12 +4,9 @@ import { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { blockDrag } from "../engine/block-drag";
 import { selectedBlock } from "../engine/commands";
 import { blockAt } from "../engine/identity";
-import {
-  beginNativeBlockDrag,
-  nativeBlockDragExtension,
-} from "../engine/native-block-drag";
 import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
@@ -17,6 +14,8 @@ import {
 import { TiptapSideMenu } from "./side-menu";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+// jsdom has no pointer capture.
+Element.prototype.setPointerCapture = () => {};
 
 test.each(["pointerup", "pointercancel"] as const)(
   "another pointer's %s does not finish a block-handle press",
@@ -76,10 +75,11 @@ test.each(["pointerup", "pointercancel"] as const)(
   },
 );
 
-const pointer = (target: EventTarget, type: string) =>
+const pointer = (target: EventTarget, type: string, clientX = 0) =>
   target.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
+      clientX,
       isPrimary: true,
       pointerId: 1,
       pointerType: "touch",
@@ -88,15 +88,15 @@ const pointer = (target: EventTarget, type: string) =>
 
 /** What someone can be doing with the handle of a block when it goes away. */
 const interactions = {
-  "a finger on its handle": (handle: Element) => {
-    pointer(handle, "pointerdown");
+  "a drag of it": async (handle: Element) => {
+    await act(async () => pointer(handle, "pointerdown"));
+    await act(async () => pointer(handle, "pointermove", 30));
   },
-  "a native drag": (_handle: Element, editor: Editor) => {
-    beginNativeBlockDrag(editor, { setData() {} } as unknown as DataTransfer);
-  },
-  "its menu open": (handle: Element) => {
-    pointer(handle, "pointerdown");
-    pointer(handle, "pointerup");
+  "a finger on its handle": (handle: Element) =>
+    act(async () => pointer(handle, "pointerdown")),
+  "its menu open": async (handle: Element) => {
+    await act(async () => pointer(handle, "pointerdown"));
+    await act(async () => pointer(handle, "pointerup"));
   },
 };
 
@@ -118,7 +118,7 @@ test.each(Object.entries(interactions))(
         { content: "Gamma", id: "gamma", type: "paragraph" },
       ]).toJSON(),
       element: surface,
-      extensions: [...testDocumentExtensions(), nativeBlockDragExtension],
+      extensions: testDocumentExtensions(),
     });
     const root = createRoot(host);
     const findHandle = () =>
@@ -136,7 +136,7 @@ test.each(Object.entries(interactions))(
       await act(async () => editor.commands.setTextSelection(3));
       const handle = findHandle();
       if (!handle) throw new Error("Missing block handle");
-      await act(async () => interact(handle, editor));
+      await interact(handle);
       // The software keyboard, another tab or another person deletes it.
       await act(async () => {
         const size = editor.state.doc.firstChild?.nodeSize ?? 0;
@@ -175,7 +175,7 @@ async function touchMenu() {
     ]).toJSON(),
     editorProps: { attributes: { class: "better-editor-tiptap" } },
     element: surface,
-    extensions: [...testDocumentExtensions(), nativeBlockDragExtension],
+    extensions: testDocumentExtensions(),
   });
   const root = createRoot(host);
   await act(async () =>
@@ -206,6 +206,7 @@ async function touchMenu() {
         for (let frame = 0; frame < 3; frame++)
           await new Promise(requestAnimationFrame);
       }),
+    editor,
     focus: () =>
       act(async () => {
         editor.view.dom.dispatchEvent(new FocusEvent("focus"));
@@ -351,5 +352,59 @@ test("a handle that comes back stays hidden until it has its new position", asyn
     surface.remove();
     host.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+test.each(["pointerup", "pointercancel"])(
+  "a drag that ends with its first move is over (%s)",
+  async (ending) => {
+    const menu = await touchMenu();
+    try {
+      await menu.caret("alpha");
+      const handle = document.querySelector('[aria-label="Block actions"]');
+      if (!handle) throw new Error("Missing block handle");
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await act(async () => pointer(handle, "pointerdown"));
+        await act(async () => {
+          pointer(handle, "pointermove", 30);
+          // Only a mouse gets a copy of the block.
+          expect(document.body.textContent?.match(/Alpha/g)).toHaveLength(1);
+          pointer(handle, ending, 30);
+        });
+        expect(blockDrag(menu.editor)).toBeUndefined();
+        expect(handle.getAttribute("aria-pressed")).toBeNull();
+        expect(document.body.textContent).not.toContain("Block menu contents");
+      }
+      // The next tap is a tap again.
+      await menu.press();
+      expect(document.body.textContent).toContain("Block menu contents");
+    } finally {
+      await menu.destroy();
+    }
+  },
+);
+
+test("a letter during a drag doesn't replace the dragged block", async () => {
+  const menu = await touchMenu();
+  try {
+    await menu.caret("alpha");
+    const handle = document.querySelector('[aria-label="Block actions"]');
+    if (!handle) throw new Error("Missing block handle");
+    const type = () => {
+      const event = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "x",
+      });
+      menu.editor.view.dom.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await act(async () => pointer(handle, "pointerdown"));
+    await act(async () => pointer(handle, "pointermove", 30));
+    expect(type()).toBe(true);
+    await act(async () => pointer(handle, "pointerup", 30));
+    expect(type()).toBe(false);
+  } finally {
+    await menu.destroy();
   }
 });

@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 
-import { isMacOS } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
 import { testDocument } from "../testing/contract";
-import { blockDrag, dropBlockDrag, moveBlockDrag } from "./block-drag";
+import {
+  blockDrag,
+  cancelBlockDrag,
+  dropBlockDrag,
+  moveBlockDrag,
+  startBlockDrag,
+} from "./block-drag";
 import { createEditor } from "./editor";
 import { blockAt } from "./identity";
-import { BLOCK_DRAG_MIME, beginNativeBlockDrag } from "./native-block-drag";
 import { BlockRangeSelection } from "./selection";
 
 function fixture() {
@@ -31,11 +35,6 @@ function fixture() {
     ],
   });
   editor.view.dom.classList.add("better-editor-tiptap");
-  const values = new Map<string, string>();
-  const transfer = {
-    getData: (type: string) => values.get(type) ?? "",
-    setData: (type: string, value: string) => values.set(type, value),
-  } as unknown as DataTransfer;
   const select = (id: string) =>
     editor.view.dispatch(
       editor.state.tr.setSelection(
@@ -46,7 +45,7 @@ function fixture() {
       ),
     );
   select("code");
-  beginNativeBlockDrag(editor, transfer);
+  startBlockDrag(editor, "code");
   // jsdom has no layout. Each row is 30 pixels high, in the order of the page.
   const rows = () => [
     ...editor.view.dom.querySelectorAll("[data-better-editor-body]"),
@@ -69,20 +68,8 @@ function fixture() {
       (body) =>
         body.closest<HTMLElement>("[data-block-id]")?.dataset.blockId === id,
     );
-    const fire = (type: string) => {
-      const event = new MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clientX: 10,
-        clientY: (row + half) * 30,
-        ...(isMacOS() ? { altKey: copy } : { ctrlKey: copy }),
-      });
-      Object.defineProperty(event, "dataTransfer", { value: transfer });
-      editor.view.dom.dispatchEvent(event);
-      return event;
-    };
-    fire("dragover");
-    return fire("drop");
+    moveBlockDrag(editor, { x: 10, y: (row + half) * 30 }, { copy });
+    dropBlockDrag(editor);
   };
   return {
     blocks: () => decodeBlocks(editor.state.doc),
@@ -94,15 +81,14 @@ function fixture() {
     drop,
     editor,
     select,
-    transfer,
   };
 }
 
-test("native code moves once with its children after the live selection is lost; undo is atomic", () => {
+test("code moves once with its children after the live selection is lost; undo is atomic", () => {
   const f = fixture();
   try {
     f.select("last");
-    expect(f.drop("last").defaultPrevented).toBe(true);
+    f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual(["target", "last", "code"]);
     expect(f.blocks()[2]?.children?.map((b) => b.id)).toEqual(["child"]);
     expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
@@ -148,7 +134,7 @@ test("source bookmarks follow preceding document edits without deleting another 
   }
 });
 
-test("explicit native copies alone create fresh parent and descendant identities", () => {
+test("copies alone get fresh parent and descendant identities", () => {
   const f = fixture();
   try {
     f.drop("last", true);
@@ -163,14 +149,8 @@ test("explicit native copies alone create fresh parent and descendant identities
   }
 });
 
-for (const reason of [
-  "self",
-  "removed",
-  "ended",
-  "stale-token",
-  "read-only",
-] as const) {
-  test(`owned ${reason} drop cannot fall through into clipboard duplication`, () => {
+for (const reason of ["self", "removed", "ended", "read-only"] as const) {
+  test(`a drop changes nothing (${reason})`, () => {
     const f = fixture();
     try {
       if (reason === "read-only") f.editor.setEditable(false);
@@ -179,15 +159,7 @@ for (const reason of [
         f.editor.view.dispatch(
           f.editor.state.tr.delete(code.pos, code.pos + code.node.nodeSize),
         );
-      } else if (reason === "ended")
-        document.dispatchEvent(new Event("dragend"));
-      else if (reason === "stale-token") {
-        const payload = JSON.parse(f.transfer.getData(BLOCK_DRAG_MIME));
-        f.transfer.setData(
-          BLOCK_DRAG_MIME,
-          JSON.stringify({ ...payload, drag: "stale" }),
-        );
-      }
+      } else if (reason === "ended") cancelBlockDrag(f.editor);
       const before = f.editor.state.doc.toJSON();
       f.drop(reason === "self" ? "code" : "last");
       expect(f.editor.state.doc.toJSON()).toEqual(before);
@@ -224,7 +196,7 @@ test("selected sibling ranges move together and keep their descendants", () => {
         BlockRangeSelection.create(f.editor.state.doc, 0, last.pos),
       ),
     );
-    beginNativeBlockDrag(f.editor, f.transfer);
+    startBlockDrag(f.editor, "code");
     f.select("last");
     f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual(["last", "code", "target"]);
@@ -239,7 +211,7 @@ test("a block dropped on the upper half of a row lands above it", () => {
   try {
     f.drop("last");
     f.select("code");
-    beginNativeBlockDrag(f.editor, f.transfer);
+    startBlockDrag(f.editor, "code");
     f.drop("target", false, 0.25);
     expect(f.blocks().map((b) => b.id)).toEqual(["code", "target", "last"]);
   } finally {
@@ -247,20 +219,17 @@ test("a block dropped on the upper half of a row lands above it", () => {
   }
 });
 
-for (const unavailable of ["read-only", "missing-controller"] as const) {
-  test(`native start is rejected when ${unavailable}`, () => {
-    const f = fixture();
-    try {
-      if (unavailable === "read-only") f.editor.setEditable(false);
-      else f.editor.unregisterPlugin("better-editor-native-block-drag");
-      f.transfer.setData(BLOCK_DRAG_MIME, "");
-      expect(beginNativeBlockDrag(f.editor, f.transfer)).toBe(false);
-      expect(f.transfer.getData(BLOCK_DRAG_MIME)).toBe("");
-    } finally {
-      f.cleanup();
-    }
-  });
-}
+test("no drag starts in a note that can't be edited", () => {
+  const f = fixture();
+  try {
+    cancelBlockDrag(f.editor);
+    f.editor.setEditable(false);
+    expect(startBlockDrag(f.editor, "code")).toBe(false);
+    expect(blockDrag(f.editor)).toBeUndefined();
+  } finally {
+    f.cleanup();
+  }
+});
 
 test("the drop uses the line, and a block that lost its line stays", () => {
   const f = fixture();

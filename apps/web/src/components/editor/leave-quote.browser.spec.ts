@@ -50,20 +50,23 @@ for (const [name, type] of Object.entries(empty)) {
       page,
     }) => {
       const editor = await openNote(page, [
+        text("Above"),
         block(outer, "Outer", { children: [text("Inside"), block(type, "")] }),
         text("Below"),
       ]);
-      await expect(lines(editor)).toHaveCount(4);
+      await expect(lines(editor).last()).toHaveText("Below");
       const before = await outline(editor);
-      const withThird = (line: string) => [
-        ...before.slice(0, 2),
+      const withInner = (line: string) => [
+        ...before.slice(0, -2),
         line,
-        ...before.slice(3),
+        ...before.slice(-1),
       ];
-      await placeCaret(lines(editor).nth(2));
+      const inner = before.at(-2) ?? "";
+      expect(inner).toMatch(/^ /);
+      await placeCaret(lines(editor).nth(before.length - 2));
       await page.keyboard.press("Enter");
       // It goes as far left as the line below, and is still what it was.
-      const outside = withThird((before[2] ?? "").trimStart());
+      const outside = withInner(inner.trimStart());
       await expectOutline(editor, outside);
       await page.keyboard.press("ControlOrMeta+z");
       await expectOutline(editor, before);
@@ -72,9 +75,9 @@ for (const [name, type] of Object.entries(empty)) {
       await expectOutline(editor, outside);
       await page.keyboard.press("Enter");
       await expect(editor.locator("blockquote")).toHaveCount(0);
-      await expectOutline(editor, withThird(""));
+      await expectOutline(editor, withInner(""));
       await page.keyboard.type("Text");
-      await expectOutline(editor, withThird("Text"));
+      await expectOutline(editor, withInner("Text"));
       await expect(saveStatus(page)).toContainText("Saved");
     });
 }

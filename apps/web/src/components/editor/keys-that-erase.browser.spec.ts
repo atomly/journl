@@ -295,12 +295,16 @@ test.describe("a note with only a divider and a card", () => {
   test("gets a new line at its end from a letter or Enter", async ({
     page,
   }) => {
-    for (const keys of [["a"], ["Enter", "a"]]) {
+    for (const enter of [false, true]) {
       const editor = await openNote(page, start());
       const article = editor.getByRole("article");
       await expect(article).toBeVisible();
       await editor.focus();
-      await press(page, ...keys);
+      if (enter) {
+        await press(page, "Enter");
+        await expectOutline(editor, [""]);
+      }
+      await page.keyboard.type("a");
       await expectOutline(editor, ["a"]);
       await expect(editor.getByRole("separator")).toHaveCount(1);
       const [above, below] = [

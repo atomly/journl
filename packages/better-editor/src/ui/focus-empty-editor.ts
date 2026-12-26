@@ -36,5 +36,9 @@ export function focusEmptyEditor(
   const below = gapCursorAtEnd(doc);
   if (!below) return;
   editor.view.dispatch(tr.setSelection(below));
-  editor.commands.focus();
+  // After the press, because the browser takes the focus away with it. Tiptap
+  // waits as well, but does nothing if the editor still has the focus.
+  requestAnimationFrame(() => {
+    if (!editor.isDestroyed) editor.view.focus();
+  });
 }

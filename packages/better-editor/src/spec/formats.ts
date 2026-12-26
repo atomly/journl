@@ -48,8 +48,18 @@ export type MarkdownFormat<Props = unknown> = {
   ): MarkdownBlock | MarkdownBlock[] | undefined;
 };
 export type HtmlFormat<Props = unknown> = {
+  /**
+   * Which elements are one of it, when someone pastes from a page or another
+   * program. If more blocks take an element, it is the first in the definition.
+   */
+  readonly read?: {
+    /** A CSS selector, such as `h1, h2`. The item of a list is `ul > li`. */
+    readonly matches: string;
+    /** The properties that the element stands for. */
+    props?(element: Element): Props;
+  };
   /** Without it, a paragraph, or the inside of an item in a list. */
-  write(block: WrittenBlock<Props>): string;
+  write?(block: WrittenBlock<Props>): string;
 };
 
 export const escapeHtml = (text: string) =>

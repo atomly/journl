@@ -23,7 +23,6 @@ export function tableExtensions(): Extensions {
         headerCols: { default: null, rendered: false },
         contentPresent: { default: true, rendered: false },
       }),
-      parseHTML: () => [{ tag: "table", getAttrs: parseAttrs }],
       renderHTML: ({ node }) => [
         "table",
         {

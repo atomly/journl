@@ -6,8 +6,19 @@ import { blockProps } from "./properties";
 /** Whether it has a checkbox, such as `- [x] Done`. */
 const isTask = ({ checked }: ListItem) => typeof checked === "boolean";
 
+/** An item can say its own number. Without one, only the first says it. */
+function numbering(item: Element) {
+  const own = Number.parseInt(item.getAttribute("value") ?? "", 10);
+  if (!Number.isNaN(own)) return { restart: true, start: own };
+  if (item.previousElementSibling) return {};
+  const list = item.parentElement?.getAttribute("start");
+  const start = Number.parseInt(list ?? "1", 10);
+  return Number.isNaN(start) ? {} : { start };
+}
+
 export const bulletListItem = defineBlock("bulletListItem", {
   content: "inline",
+  html: { read: { matches: "ul > li" } },
   list: {},
   markdown: {
     read: (node, { body }) =>
@@ -30,6 +41,7 @@ export const bulletListItem = defineBlock("bulletListItem", {
 });
 export const numberedListItem = defineBlock("numberedListItem", {
   content: "inline",
+  html: { read: { matches: "ol > li", props: numbering } },
   list: {
     ordered: true,
     restarts: ({ restart = false }) => restart,

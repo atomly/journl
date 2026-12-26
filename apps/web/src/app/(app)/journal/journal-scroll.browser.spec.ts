@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 test.use({ journalScroll: true });
 
@@ -116,6 +116,54 @@ async function jumps(
     { fling, ms, pause, step },
   );
 }
+
+/**
+ * Follow where the day is on the screen, from the first frame that shows it.
+ * Call it before the page opens.
+ */
+async function followDay(page: Page, date: string) {
+  await page.addInitScript((date) => {
+    const tops: number[] = [];
+    Object.assign(window, { dayTops: tops });
+    const frame = () => {
+      requestAnimationFrame(frame);
+      const day = document.querySelector(`[data-journal-day="${date}"]`);
+      if (!day) return;
+      // The first report has the place that this frame shows, after the page
+      // has corrected its own layout.
+      const observer = new IntersectionObserver((entries) => {
+        observer.disconnect();
+        if (day.checkVisibility({ visibilityProperty: true }))
+          for (const entry of entries) tops.push(entry.boundingClientRect.top);
+      });
+      observer.observe(day);
+    };
+    requestAnimationFrame(frame);
+  }, date);
+  const tops = () =>
+    page.evaluate(
+      () => (window as unknown as { dayTops: number[] }).dayTops ?? [],
+    );
+  return {
+    /** Each place that differs from the first one, by more than a rounding. */
+    async moves() {
+      const seen = (await tops()).length;
+      await expect
+        .poll(async () => (await tops()).length)
+        .toBeGreaterThan(seen + 30);
+      const [first = Number.NaN, ...rest] = await tops();
+      const moved = rest.filter((top) => Math.abs(top - first) > 1);
+      return [...new Set(moved)].map((top) => `${first} -> ${top}`);
+    },
+  };
+}
+
+test("an opened day is in its place from the first frame", async ({ page }) => {
+  const day = await followDay(page, DAY);
+  await page.goto(`/journal/${DAY}`);
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  expect(await day.moves()).toEqual([]);
+});
 
 test("an old day stays in place while the days around it load", async ({
   page,

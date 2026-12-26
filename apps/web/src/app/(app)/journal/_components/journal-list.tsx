@@ -226,7 +226,7 @@ function JournalList({
           row,
         };
   });
-  useArrival({
+  const placeDay = useArrival({
     date: visit.start.date,
     loading,
     offset: first.offset,
@@ -289,6 +289,7 @@ function JournalList({
             <JournalListStart {...context} />
           </div>
         }
+        onLayout={placeDay}
         rows={rows}
         scroller={scroller}
         start={first.row}
@@ -442,6 +443,8 @@ function useRecordEntry(around: string | null) {
  *
  * @param options.offset - How far the day is scrolled past the top. Undefined
  *   leaves the list at its very top.
+ * @returns Puts the day in its place. The list calls it each time it has laid
+ *   out its rows, so that no frame shows the day anywhere else.
  */
 function useArrival({
   date,
@@ -459,21 +462,23 @@ function useArrival({
   useLayoutEffect(() => {
     latest.current = loading;
   });
+  const place = useCallback(() => {
+    if (offset === undefined || !arriving.current) return null;
+    const day = scroller.querySelector(`[data-row="${date}"]`);
+    if (!day) return null;
+    const left =
+      Math.min(offset, day.clientHeight) - scrolledPast(scroller, day);
+    if (left) scroller.scrollTop += left;
+    return left;
+  }, [arriving, date, offset, scroller]);
   useLayoutEffect(() => {
     if (offset === undefined) return;
     arriving.current = true;
     let frameId: number;
     let frames = 0;
     let inPlace = 0;
-    const distance = () => {
-      const day = scroller.querySelector(`[data-row="${date}"]`);
-      return (
-        day && Math.min(offset, day.clientHeight) - scrolledPast(scroller, day)
-      );
-    };
     const hold = () => {
-      const left = distance();
-      if (left) scroller.scrollTop += left;
+      const left = place();
       // Until the text below has loaded, the page may be too short to reach it.
       inPlace = left !== null && Math.abs(left) < 1 ? inPlace + 1 : 0;
       frames++;
@@ -492,7 +497,8 @@ function useArrival({
     for (const input of inputs)
       window.addEventListener(input, stop, { passive: true });
     return stop;
-  }, [arriving, date, offset, scroller]);
+  }, [arriving, offset, place]);
+  return place;
 }
 
 /** How far a day is scrolled past the top. Negative while it is below. */

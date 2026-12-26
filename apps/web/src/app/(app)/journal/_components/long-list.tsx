@@ -19,12 +19,15 @@ const MOUNT_AHEAD = 800;
  *
  * @param options.estimateHeight - The height of a row until it was measured.
  * @param options.header - Content above the first row. It can change height too.
+ * @param options.onLayout - Runs each time the rows got their places, before
+ *   the browser shows them.
  * @param options.start - The row to open the list at.
  */
 export function LongList<Row extends { key: string }>({
   children,
   estimateHeight,
   header,
+  onLayout,
   rows: loaded,
   scroller,
   start,
@@ -32,6 +35,7 @@ export function LongList<Row extends { key: string }>({
   children: (row: Row) => ReactNode;
   estimateHeight: (row: Row) => number;
   header: ReactNode;
+  onLayout: () => void;
   rows: readonly Row[];
   scroller: HTMLElement;
   start: number;
@@ -129,6 +133,10 @@ export function LongList<Row extends { key: string }>({
   useLayoutEffect(() => {
     if (atTop.current) scroller.scrollTop = 0;
   }, [headerHeight, scroller]);
+  // Comes last: the effects above, and those of the list, set the scroll too.
+  useLayoutEffect(() => {
+    onLayout();
+  });
 
   return (
     <div className="relative" style={{ height: list.getTotalSize() }}>

@@ -2,16 +2,27 @@ import type { Locator, Page } from "@playwright/test";
 import {
   block,
   createNote,
+  documentOf,
   mention,
   openNote,
   pointsTo,
+  saveBlocks,
+  savedBlocks,
+  savedIds,
   words,
+  writeToDocument,
 } from "~/testing/browser/document-writer";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  journalEditor,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
 import {
   caretLine,
   copied,
   expectOutline,
+  expectSelectedCells,
   lines,
   outline,
   placeCaret,
@@ -166,6 +177,25 @@ test("Tab moves the selected lines of code, and Shift+Tab moves them back", asyn
   await expect.poll(written).toBe("let a\nlet b");
 });
 
+test("a table that moves keeps the cursor in the picked cell", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Picks cells with a mouse");
+  const editor = await openNote(page, [text("Above"), table(), text("Below")]);
+  const cells = editor.getByRole("cell");
+  await cells.first().click();
+  await cells.last().click({ modifiers: ["Shift"] });
+  await expectSelectedCells(editor.locator("table"), 2);
+  await press(page, "ControlOrMeta+Shift+ArrowUp");
+  await page.keyboard.type("!");
+  // The letter is added, and nothing in the cells is replaced.
+  await expect
+    .poll(async () => (await cells.allTextContents()).join(" "))
+    .toMatch(/^(!one|one!) two$|^one (!two|two!)$/);
+  await expectOutline(editor, ["Above", "Below"]);
+});
+
 test("code that becomes text keeps its lines, and undo brings back its language", async ({
   page,
 }) => {
@@ -281,6 +311,83 @@ test.describe("a note with only a divider and a card", () => {
     }
   });
 
+  /** Click in the blank page under the card. */
+  async function clickBelow(article: Locator) {
+    const box = await article.boundingBox();
+    if (!box) throw new Error("The card is not on screen");
+    await article.page().mouse.click(box.x + 60, box.y + box.height + 40);
+    // The next click there is one of its own, and not a double click.
+    await article.page().waitForTimeout(600);
+  }
+
+  test("isn't changed by a click below it, only by the first letter", async ({
+    isMobile,
+    page,
+  }) => {
+    test.skip(isMobile, "Clicks with a mouse");
+    const editor = await openNote(page, start());
+    const ids = await savedIds(page);
+    const article = editor.getByRole("article");
+    await expect(article).toBeVisible();
+    let saves = 0;
+    page.on("request", (request) => {
+      if (requests.saves.test(request.url())) saves++;
+    });
+    const undo = page.getByRole("button", { exact: true, name: "Undo" });
+    await clickBelow(article);
+    await clickBelow(article);
+    await expect(editor).toBeFocused();
+    await expect(lines(editor)).toHaveCount(0);
+    await expect(undo).toBeDisabled();
+    expect(saves).toBe(0);
+    expect(await savedIds(page)).toEqual(ids);
+    await page.keyboard.type("a");
+    await expectOutline(editor, ["a"]);
+    await expect(undo).toBeEnabled();
+    await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(lines(editor)).toHaveCount(0);
+    await expect(undo).toBeDisabled();
+  });
+
+  test("leaves the focus and the page alone in a journal", async ({
+    page,
+  }, info) => {
+    const year = 2391 + info.repeatEachIndex;
+    const month = info.project.name === "desktop-chromium" ? "03" : "04";
+    const [cards, writing] = [`${year}-${month}-10`, `${year}-${month}-11`];
+    await saveBlocks(page, await documentOf(page, cards), start());
+    await saveBlocks(page, await documentOf(page, writing), [text("Writing")]);
+    await page.goto(`/journal/${writing}`);
+    const editor = journalEditor(page, writing);
+    const other = journalEditor(page, cards);
+    await expect(editor).toBeEditable();
+    await placeCaret(lines(editor).last());
+    await expect(other.getByRole("article")).toBeVisible();
+    const before = await savedBlocks(page, cards);
+    const place = await editor.boundingBox();
+    // Another device writes in the other day.
+    await writeToDocument(
+      page.request,
+      await documentOf(page, cards),
+      (blocks) => [
+        {
+          afterId: blocks.at(-1)?.id ?? null,
+          block: text("Elsewhere"),
+          parentId: null,
+          type: "insert",
+        },
+      ],
+    );
+    await expectOutline(other, ["Elsewhere"]);
+    await expect(editor).toBeFocused();
+    expect((await editor.boundingBox())?.y).toBe(place?.y);
+    await page.keyboard.type(" goes on");
+    await expectOutline(editor, ["Writing goes on"]);
+    await expectOutline(other, ["Elsewhere"]);
+    expect((await savedBlocks(page, cards)).slice(0, 2)).toEqual(before);
+  });
+
   test("can be continued by a click below it, once or twice", async ({
     isMobile,
     page,
@@ -290,13 +397,7 @@ test.describe("a note with only a divider and a card", () => {
       const editor = await openNote(page, start());
       const article = editor.getByRole("article");
       await expect(article).toBeVisible();
-      for (let click = 0; click < clicks; click++) {
-        const box = await article.boundingBox();
-        if (!box) throw new Error("The card is not on screen");
-        await page.mouse.click(box.x + 60, box.y + box.height + 40);
-        // Two clicks in one place, but not a double click.
-        await page.waitForTimeout(600);
-      }
+      for (let click = 0; click < clicks; click++) await clickBelow(article);
       await page.keyboard.type("Next");
       await expectOutline(editor, ["Next"]);
       await expect(article).toHaveCount(1);

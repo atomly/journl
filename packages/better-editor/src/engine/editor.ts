@@ -118,11 +118,8 @@ export function openPrivateDocument(
 ) {
   const replica = createLiveReplica({ blocks, definition });
   return {
-    // The editor shows the content at once. With a mapping, Yjs doesn't draw it
-    // a second time.
-    collaboration: replica.extension.configure({
-      ySyncOptions: { mapping: new Map() },
-    }),
+    collaboration: replica.extension,
+    // What the editor starts with. Yjs draws the same again when it connects.
     content: encodeBlocks(blocks, compileSchema(definition)).toJSON(),
     destroy: replica.destroy,
   };

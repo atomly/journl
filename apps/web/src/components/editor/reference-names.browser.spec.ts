@@ -4,6 +4,7 @@ import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
+  expectSaved,
   journalEditor,
   test,
 } from "~/testing/browser/fixtures";
@@ -180,4 +181,133 @@ test("a link that was just pasted keeps its width while its name loads", async (
   const width = await chip.evaluate((chip) => chip.clientWidth);
   await expect(chip).toHaveText(title);
   expect(await chip.evaluate((chip) => chip.clientWidth)).toBe(width);
+});
+
+/** Add a card for the same note below the text. */
+async function appendCard(editor: Locator, documentId: string) {
+  await editor.evaluate((root, documentId) => {
+    const { editor } = root as HTMLElement & { editor: Editor };
+    editor.commands.insertContentAt(editor.state.doc.content.size, {
+      attrs: {
+        props: {
+          blockId: "",
+          documentId,
+          label: "",
+          resolutionToken: "",
+          targetKind: "document",
+          url: "",
+          version: 1,
+        },
+      },
+      type: "referenceCard",
+    });
+  }, documentId);
+  await expectSaved(editor.page());
+}
+
+/** A page with a chip and a card for one note, and that note in another window. */
+async function openBoth(page: Page, title: string) {
+  await page.goto("/journal");
+  const target = await addPage(page, title);
+  await createPageFromSidebar(page);
+  const editor = page.locator(".better-editor-tiptap");
+  await insertChip(editor, target.documentId);
+  await appendCard(editor, target.documentId);
+  await page.reload();
+  const chip = editor.locator(CHIP);
+  const card = editor.locator(".content-reference-card");
+  await expect(chip).toHaveText(title);
+  await expect(card).toContainText("No description yet.");
+
+  const other = await page.context().newPage();
+  await other.goto(target.url);
+  const heading = other.getByPlaceholder("New page");
+  await expect(heading).toHaveValue(title);
+  return { card, chip, editor, heading };
+}
+
+/** Count what this window asks the server from now on. */
+function countRequests(page: Page) {
+  const seen = { previews: 0, saves: 0 };
+  page.on("request", (request) => {
+    if (request.url().includes("references.getPreviews")) seen.previews++;
+    if (request.url().includes("document.commit")) seen.saves++;
+  });
+  return seen;
+}
+
+/** Count the titles that this window saves from now on. */
+function countRenames(page: Page) {
+  let saved = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("pages.updateTitle")) saved++;
+  });
+  return () => saved;
+}
+
+test("a rename in another window reaches the chip and the card while someone types beside them", async ({
+  page,
+}) => {
+  const id = crypto.randomUUID().slice(0, 4);
+  const { card, chip, editor, heading } = await openBoth(page, `Garden ${id}`);
+  // Stop in the middle of a word, in the middle of the sentence.
+  await editor.focus();
+  await editor.evaluate((root) => {
+    const { editor } = root as HTMLElement & { editor: Editor };
+    editor.state.doc.descendants((node, at) => {
+      if (node.text?.startsWith("Buy "))
+        editor.commands.setTextSelection(at + "Buy ".length);
+    });
+  });
+  // The previews are asked for again a second after a save of this window.
+  const refreshed = page.waitForResponse(/references\.getPreviews/);
+  await page.keyboard.type("pot");
+  await expect(editor).toContainText("Buy potsoil for");
+  await refreshed;
+
+  const seen = countRequests(page);
+  const renames = countRenames(heading.page());
+  await heading.press("End");
+  await heading.pressSequentially(" on the balcony", { delay: 150 });
+  const renamed = `Garden ${id} on the balcony`;
+  await expect(chip).toHaveText(renamed);
+  await expect(card).toContainText(renamed);
+  // One request for both of them each time a title was saved.
+  expect(seen.previews).toBe(renames());
+  expect(seen.saves).toBe(0);
+
+  // The word goes on where it stopped.
+  await page.keyboard.type("ting ");
+  await expect(editor.locator("p").first()).toHaveText(
+    `Buy potting soil for ${renamed} before the weekend.`,
+  );
+});
+
+test("a rename that happened while the connection was closed shows once it is back", async ({
+  page,
+}) => {
+  const id = crypto.randomUUID().slice(0, 4);
+  const { card, chip, heading } = await openBoth(page, `Shelf ${id}`);
+  const seen = countRequests(page);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  const saved = heading
+    .page()
+    .waitForResponse((response) => response.url().includes("updateTitle"));
+  await heading.fill(`Bookcase ${id}`);
+  await saved;
+  await expect(chip).toHaveText(`Shelf ${id}`);
+  expect(seen.previews).toBe(0);
+
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await expect(chip).toHaveText(`Bookcase ${id}`);
+  await expect(card).toContainText(`Bookcase ${id}`);
+  expect(seen.previews).toBe(1);
 });

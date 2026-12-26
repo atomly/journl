@@ -18,6 +18,7 @@ const zDocumentSignal = z.discriminatedUnion("type", [
   }),
   z.object({ documentId: z.uuid(), type: z.literal("title") }),
   z.object({ documentId: z.uuid(), type: z.literal("moved") }),
+  z.object({ documentId: z.uuid(), type: z.literal("mentions") }),
 ]);
 
 /**

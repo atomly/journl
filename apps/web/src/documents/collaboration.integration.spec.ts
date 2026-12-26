@@ -897,6 +897,170 @@ test("one stream carries edits, renames and moves, starting with the current sta
   }
 });
 
+/** A note with one paragraph that mentions `target`. */
+async function mention(
+  target: string,
+  {
+    account = owner,
+    presentation = "badge",
+    workspace = account,
+  }: {
+    account?: string;
+    presentation?: "badge" | "card" | "link";
+    workspace?: string;
+  } = {},
+) {
+  const owned = { user_id: account, workspace_id: workspace };
+  const [document] = await db.insert(schema.Document).values(owned).returning();
+  if (!document) throw new Error("Missing document");
+  const blockId = randomUUID();
+  await db.transaction((tx) =>
+    saveBlocks(tx, document, [paragraph(blockId, "Mentions a note")]),
+  );
+  // As the preset of each kind of reference saves it.
+  await db.insert(schema.DocumentReference).values({
+    ...owned,
+    occurrence_path: "/content/1",
+    presentation,
+    source_block_id: blockId,
+    source_document_id: document.id,
+    target_document_id: target,
+    target_key: `document:${target}`,
+    target_kind: "document",
+  });
+  await documentServer(contextFor(account)).load(document.id);
+  return document.id;
+}
+
+async function rename(id: string, title: string, database: unknown = db) {
+  const current = await caller.pages.getById({ id });
+  if (!current) throw new Error("Missing page");
+  return router
+    .createCaller({
+      ...contextFor(owner),
+      db: database,
+    } as TRPCContext)
+    .pages.updateTitle({
+      expected_updated_at: current.updated_at,
+      id,
+      title,
+    });
+}
+
+const mentionsIn = (tab: { received: DocumentEvent[] }) =>
+  tab.received.filter(({ type }) => type === "mentions");
+
+test("a rename reaches the open notes that show the name, in every workspace of the person", async () => {
+  const { documentId, page } = await openPage();
+  const work = randomUUID();
+  await db.insert(schema.Workspace).values({
+    icon: "Briefcase",
+    id: work,
+    is_original: false,
+    name: "Work",
+    owner_id: owner,
+  });
+  await db
+    .insert(schema.WorkspaceMember)
+    .values({ position: 1, user_id: owner, workspace_id: work });
+  const chip = await mention(documentId);
+  const card = await mention(documentId, {
+    presentation: "card",
+    workspace: work,
+  });
+  // A plain link has its own text.
+  const link = await mention(documentId, { presentation: "link" });
+  const other = await mention((await openPage()).documentId);
+  const foreign = await mention(documentId, { account: stranger });
+
+  const tab = await followed(owner, [chip, card, link, other]);
+  const theirs = await followed(stranger, [foreign]);
+  if (typeof tab === "number" || typeof theirs === "number")
+    throw new Error("Refused");
+  try {
+    // What they mention at first: all but the plain link.
+    await expect.poll(() => mentionsIn(tab)).toHaveLength(3);
+    tab.received.length = 0;
+
+    const renamed = await rename(page.id, "Small balcony garden");
+    await expect.poll(() => mentionsIn(tab)).toHaveLength(2);
+    // Nothing else follows, and no event says what the name is.
+    await rename(page.id, "Balcony garden").then(async ({ updated_at }) => {
+      await expect
+        .poll(() => JSON.stringify(tab.received))
+        .toContain(updated_at);
+    });
+    const [first, second] = mentionsIn(tab);
+    const notes = [{ documentId, kind: "page", updatedAt: renamed.updated_at }];
+    expect([first, second]).toEqual(
+      expect.arrayContaining([
+        { documentId: chip, notes, type: "mentions" },
+        { documentId: card, notes, type: "mentions" },
+      ]),
+    );
+    expect(new Set(tab.received.map((event) => event.documentId))).toEqual(
+      new Set([chip, card]),
+    );
+    expect(JSON.stringify(tab.received)).not.toContain("alcony");
+    expect(mentionsIn(theirs)).toEqual([]);
+  } finally {
+    await Promise.all([tab.close(), theirs.close()]);
+  }
+});
+
+test("a rename that is rolled back tells nobody", async () => {
+  const { documentId, page } = await openPage();
+  const chip = await mention(documentId);
+  const heard: string[] = [];
+  const { ready, unsubscribe } = subscribeToDocuments([chip], ({ type }) =>
+    heard.push(type),
+  );
+  try {
+    await ready;
+    const failing = {
+      transaction: (run: (tx: unknown) => Promise<unknown>) =>
+        db.transaction(async (tx) => {
+          await run(tx);
+          throw new Error("The connection broke");
+        }),
+    };
+    await expect(rename(page.id, "Never saved", failing)).rejects.toThrow(
+      "The connection broke",
+    );
+    // Notifications arrive in order, so the one of the failed rename would be first.
+    await rename(page.id, "Saved");
+    await expect.poll(() => heard).toEqual(["mentions"]);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("a stream that opens again tells what was renamed in the meantime", async () => {
+  const { documentId, page } = await openPage();
+  const chip = await mention(documentId);
+  const before = await followed(owner, [chip]);
+  if (typeof before === "number") throw new Error(`Refused with ${before}`);
+  await expect.poll(() => mentionsIn(before)).toHaveLength(1);
+  await before.close();
+
+  const renamed = await rename(page.id, "Renamed while offline");
+  const after = await followed(owner, [chip]);
+  if (typeof after === "number") throw new Error(`Refused with ${after}`);
+  try {
+    await expect
+      .poll(() => mentionsIn(after))
+      .toEqual([
+        {
+          documentId: chip,
+          notes: [{ documentId, kind: "page", updatedAt: renamed.updated_at }],
+          type: "mentions",
+        },
+      ]);
+  } finally {
+    await after.close();
+  }
+});
+
 /**
  * Save edits one after another while the stream of a tab is held back.
  *
@@ -970,7 +1134,7 @@ test.each([
   ).toEqual([[texts.length, false]]);
 });
 
-test("converting a journal entry tells the tabs that show it", async () => {
+test("converting a journal entry tells the tabs that show it or its name", async () => {
   const { document: opened } = await openDate();
   await commitFrom(opened, [
     {
@@ -980,7 +1144,8 @@ test("converting a journal entry tells the tabs that show it", async () => {
       type: "insert",
     },
   ]);
-  const tab = await followed(owner, [opened.documentId]);
+  const chip = await mention(opened.documentId);
+  const tab = await followed(owner, [opened.documentId, chip]);
   if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
   try {
     await caller.journal.convertToPage({
@@ -991,6 +1156,13 @@ test("converting a journal entry tells the tabs that show it", async () => {
     await expect
       .poll(() => tab.received)
       .toContainEqual({ documentId: opened.documentId, type: "moved" });
+    // Notes that mention the day show the name of the page from now on.
+    await expect
+      .poll(() => mentionsIn(tab).at(-1))
+      .toMatchObject({
+        documentId: chip,
+        notes: [{ documentId: opened.documentId, kind: "page" }],
+      });
   } finally {
     await tab.close();
   }

@@ -12,6 +12,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
+import { publishNewName } from "~/documents/mentions";
 import { publishDocumentEvent } from "~/documents/publish-event";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner } from "~/explore/refresh";
@@ -146,6 +147,10 @@ export const journalRouter = {
         await publishDocumentEvent(tx, {
           documentId: original.id,
           type: "moved",
+        });
+        await publishNewName(tx, {
+          documentId: original.id,
+          userId: ctx.session.user.id,
         });
         return { page };
       });

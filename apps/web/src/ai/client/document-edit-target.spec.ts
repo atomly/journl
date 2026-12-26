@@ -10,7 +10,6 @@ import {
 } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { tableRow } from "@acme/document/fixtures";
-import { undo } from "@tiptap/pm/history";
 import {
   NodeSelection,
   TextSelection,
@@ -114,7 +113,7 @@ test("outside typing maps the fixed selection and survives final application and
   expect(mapped.mock.results.at(-1)?.value).toBe(true);
   expect(target.apply([update("a", "AI")])).toBe(true);
   expect(f.editor.state.doc.textContent).toBe("New Before AI afterOutside");
-  expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+  expect(f.editor.commands.undo()).toBe(true);
   expect(f.editor.state.doc.textContent).toBe("New Before target afterOutside");
 });
 
@@ -329,7 +328,7 @@ test("scoped inserted IDs cannot capture an existing outside block", () => {
   ).toThrow();
   expect(f.editor.state.doc).toBe(before);
   expect(f.onCommit).not.toHaveBeenCalled();
-  expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(false);
+  expect(f.editor.commands.undo()).toBe(false);
 });
 
 test.each(["document", "blocks", "inline"])(
@@ -344,7 +343,7 @@ test.each(["document", "blocks", "inline"])(
     expect(target.apply([update("a", content)])).toBe(true);
     expect(f.editor.state.doc).toBe(before);
     expect(f.onCommit).not.toHaveBeenCalled();
-    expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(false);
+    expect(f.editor.commands.undo()).toBe(false);
   },
 );
 
@@ -461,7 +460,7 @@ test.each([false, true])(
         ? "replacementUntouched neighborSecond rowLast celloutside"
         : "Before replacement afterUntouched neighborSecond rowLast celloutside",
     );
-    expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+    expect(f.editor.commands.undo()).toBe(true);
     expect(f.editor.state.doc.eq(expected)).toBe(true);
   },
 );

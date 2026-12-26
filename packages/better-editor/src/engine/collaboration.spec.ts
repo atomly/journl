@@ -9,7 +9,6 @@ import {
   openReplica,
   seedCollaborationState,
 } from "./collaboration";
-import { closeEditorHistory, TABLE_EXTENSION_META } from "./metadata";
 import { mountEditor } from "./mount-editor";
 import {
   applyTableEdit,
@@ -18,6 +17,7 @@ import {
   tableContext,
 } from "./table-actions";
 import { tableExtensions } from "./table-schema";
+import { asOneStep } from "./undo-step";
 
 test("a snapshot delta carries deletions and can be applied twice", () => {
   const server = openReplica({
@@ -357,16 +357,12 @@ test("one undo reverses a multi-step table drag and keeps the previous edit", ()
     const grow = resizeTableAxis(editor.state, "table", "column", 3);
     if (!grow) throw new Error("Cannot grow table");
     applyTableEdit(editor, grow);
-    editor.view.dispatch(closeEditorHistory(editor.state.tr));
-    const start = Date.now();
+    const drag = {};
     for (const rows of [3, 4]) {
       const tr = resizeTableAxis(editor.state, "table", "row", rows);
       if (!tr) throw new Error("Cannot grow table");
-      editor.view.dispatch(
-        tr.setTime(start).setMeta(TABLE_EXTENSION_META, start),
-      );
+      editor.view.dispatch(asOneStep(tr, drag));
     }
-    editor.view.dispatch(closeEditorHistory(editor.state.tr));
     expect(editor.commands.undo()).toBe(true);
     expect(tableContext(editor.state, "table")?.map).toMatchObject({
       height: 2,

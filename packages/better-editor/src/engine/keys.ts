@@ -55,14 +55,11 @@ export function openMenu(editor: Editor, onKeyDown: MenuKeys) {
  * block itself, the blocks around it, and then the general rule. It always
  * answers for Enter, Backspace, Delete and Tab, so no other plugin does.
  */
-export function keysExtension(
-  createId: IdFactory,
-  { history }: { history: boolean } = { history: true },
-) {
+export function keysExtension(createId: IdFactory) {
   return Extension.create({
     addProseMirrorPlugins() {
       const { editor } = this;
-      const shortcuts = keydownHandler(bindings(editor, createId, history));
+      const shortcuts = keydownHandler(bindings(editor, createId));
       return [
         new Plugin({
           props: {
@@ -110,7 +107,6 @@ function answersWhileComposing(state: EditorState, event: KeyboardEvent) {
 function bindings(
   editor: Editor,
   createId: IdFactory,
-  history: boolean,
 ): Record<string, Command> {
   const say =
     (rule: (state: EditorState) => Answer | null): Command =>
@@ -139,8 +135,6 @@ function bindings(
   const eraseForward = say(deleteForward);
   const leave = (at: "start" | "end") =>
     say((state) => clearBlockSelection(state, at) ?? "browser");
-  const undo = () => editor.commands.undo();
-  const redo = () => editor.commands.redo();
   return {
     // First, because a shortcut below can use the same keys, such as Ctrl+D.
     ...((isMacOS() || isiOS()) && {
@@ -200,7 +194,5 @@ function bindings(
     "Shift-Enter": say(lineBreak),
     "Shift-Tab": say((state) => indent(state, true)),
     Tab: say((state) => indent(state, false)),
-    // Without local history, the shared document supplies undo and redo.
-    ...(history && { "Mod-Shift-z": redo, "Mod-y": redo, "Mod-z": undo }),
   };
 }

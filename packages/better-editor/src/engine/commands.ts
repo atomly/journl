@@ -1,6 +1,5 @@
-import { type Command, type Editor, Extension } from "@tiptap/core";
+import { type Editor, Extension } from "@tiptap/core";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
-import { history, redo, undo } from "@tiptap/pm/history";
 import {
   EditorState,
   NodeSelection,
@@ -16,13 +15,13 @@ import { duplicateBlock, editTree } from "../spec/tree";
 import { blockId } from "./block-id";
 import { definitionOf } from "./compile";
 import { blockAt, type IdFactory } from "./identity";
-import { closeEditorHistory } from "./metadata";
 import {
   BlockRangeSelection,
   gapCursorAtEnd,
   nearestCursor,
   restoreBlockSelection,
 } from "./selection";
+import { asOneStep } from "./undo-step";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -207,7 +206,7 @@ export function editBlocks(
         : TextSelection.near(transaction.doc.resolve(block.pos + 2)),
     );
   }
-  closeEditorHistory(input);
+  asOneStep(input);
   for (const step of transaction.steps) input.step(step);
   input.setSelection(
     Selection.fromJSON(input.doc, transaction.selection.toJSON()),
@@ -427,41 +426,15 @@ const cursorPlugin = new Plugin({
   },
 });
 
-/**
- * Undo and redo, and the cursor beside a block without text.
- *
- * @param options.history - Include the local undo history. Collaborative
- *   editors turn this off because Yjs supplies undo and redo, limited to the
- *   local person's own edits.
- */
-export function editingExtension(
-  options: { history: boolean } = { history: true },
-) {
-  return Extension.create({
-    addCommands() {
-      if (!options.history) return {};
-      const command =
-        (action: typeof undo): Command =>
-        ({ editor, tr, dispatch }) => {
-          tr.setMeta("preventDispatch", true);
-          return action(
-            editor.state,
-            dispatch ? editor.view.dispatch : undefined,
-          );
-        };
-      return { redo: () => command(redo), undo: () => command(undo) };
-    },
-    addProseMirrorPlugins: () =>
-      options.history
-        ? [history(), cursorPlugin, gapCursor()]
-        : [cursorPlugin, gapCursor()],
-    extendNodeSchema: (extension) =>
-      ["doc", "betterEditorChildren"].includes(extension.name)
-        ? { allowGapCursor: true }
-        : {},
-    name: "better-editor-editing",
-  });
-}
+/** The cursor beside a block without text. */
+export const gapCursorExtension = Extension.create({
+  addProseMirrorPlugins: () => [cursorPlugin, gapCursor()],
+  extendNodeSchema: (extension) =>
+    ["doc", "betterEditorChildren"].includes(extension.name)
+      ? { allowGapCursor: true }
+      : {},
+  name: "better-editor-gap-cursor",
+});
 
 /** Accepted proposals use normal document transactions and one isolated undo event. */
 export function applyAcceptedOperations(
@@ -495,8 +468,6 @@ export function applyAcceptedOperations(
   if (transaction.doc.eq(before.doc)) return false;
   preserveAcceptedSelection(before, transaction);
   editor.view.dispatch(transaction);
-  if (editor.isDestroyed) return true;
-  editor.view.dispatch(closeEditorHistory(editor.state.tr));
   return true;
 }
 

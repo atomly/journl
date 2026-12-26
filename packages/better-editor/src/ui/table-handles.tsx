@@ -29,7 +29,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { blockAt } from "../engine/identity";
-import { closeEditorHistory, TABLE_EXTENSION_META } from "../engine/metadata";
 import {
   applyTableEdit,
   canDropTableAxis,
@@ -41,6 +40,7 @@ import {
   tableAxisSelection,
   tableContext,
 } from "../engine/table-actions";
+import { asOneStep, stepOf } from "../engine/undo-step";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
 import { revealTableColumn } from "./table-reveal";
 import { useEditorSnapshot } from "./use-editor-snapshot";
@@ -661,7 +661,6 @@ function TableExtendRail({
     count: number;
     min: number;
     step: number;
-    time: number;
     changed: boolean;
     target: HTMLElement;
     pointerId: number;
@@ -676,7 +675,6 @@ function TableExtendRail({
       onExtending(null);
       if (editor.isDestroyed || !editor.isEditable) return;
       if (cancel && current.changed) editor.commands.undo();
-      editor.view.dispatch(closeEditorHistory(editor.state.tr));
       editor.view.focus();
     },
     [editor, onExtending],
@@ -694,7 +692,7 @@ function TableExtendRail({
     const transaction = ({ transaction }: { transaction: Transaction }) => {
       if (
         (transaction.docChanged || transaction.selectionSet) &&
-        transaction.getMeta(TABLE_EXTENSION_META) !== gesture.current?.time
+        stepOf(transaction) !== gesture.current
       )
         end();
     };
@@ -741,7 +739,6 @@ function TableExtendRail({
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           const count = axis === "row" ? context.map.height : context.map.width;
-          editor.view.dispatch(closeEditorHistory(editor.state.tr));
           gesture.current = {
             changed: false,
             count,
@@ -753,7 +750,6 @@ function TableExtendRail({
                 ? active.element.getBoundingClientRect().height / count
                 : 120,
             target: event.currentTarget,
-            time: Date.now(),
           };
           onExtending(axis);
         }}
@@ -773,11 +769,7 @@ function TableExtendRail({
           const tr = resizeTableAxis(editor.state, active.id, axis, count);
           if (tr) {
             current.changed = true;
-            editor.view.dispatch(
-              tr
-                .setTime(current.time)
-                .setMeta(TABLE_EXTENSION_META, current.time),
-            );
+            editor.view.dispatch(asOneStep(tr, current));
             if (axis === "column" && count > current.count)
               revealTableColumn(editor, active.id, count - 1);
           }
@@ -797,11 +789,7 @@ function TableExtendRail({
               current.count + 1,
             );
             if (tr) {
-              editor.view.dispatch(
-                tr
-                  .setTime(current.time)
-                  .setMeta(TABLE_EXTENSION_META, current.time),
-              );
+              editor.view.dispatch(asOneStep(tr, current));
               if (axis === "column")
                 revealTableColumn(editor, active.id, current.count);
             }

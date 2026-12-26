@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { GapCursor } from "@tiptap/pm/gapcursor";
-import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
@@ -64,7 +63,7 @@ test("replacing the caret with only atoms retains an empty selection and exact U
     ).toBe(true);
     expect(editor.state.selection).toBeInstanceOf(GapCursor);
     expect(editor.state.selection.empty).toBe(true);
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.eq(before.doc)).toBe(true);
     expect(editor.state.selection.eq(before.selection)).toBe(true);
   } finally {

@@ -19,8 +19,8 @@ import {
 import { blockId } from "./block-id";
 import { selectedBlock } from "./commands";
 import { blockAt } from "./identity";
-import { closeEditorHistory } from "./metadata";
 import { TABLE_DEFAULT_COLUMN_WIDTH, TABLE_MIN_COLUMN_WIDTH } from "./tables";
+import { asOneStep } from "./undo-step";
 
 export type TableAxis = "row" | "column";
 
@@ -263,6 +263,5 @@ export function resizeTableAxis(
 /** One table menu/drag action is one undo event, separate from later typing. */
 export function applyTableEdit(editor: Editor, tr: Transaction) {
   if (editor.isDestroyed || tr.before !== editor.state.doc) return;
-  editor.view.dispatch(closeEditorHistory(tr));
-  editor.view.dispatch(closeEditorHistory(editor.state.tr));
+  editor.view.dispatch(asOneStep(tr));
 }

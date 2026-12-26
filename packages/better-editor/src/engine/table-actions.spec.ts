@@ -1,22 +1,17 @@
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
-import { undo } from "@tiptap/pm/history";
 import { CellSelection } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
-import { parseBlock } from "../testing/contract";
+import { parseBlock, testDocument } from "../testing/contract";
 import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
 import { tableCells } from "../testing/table";
-import {
-  editingExtension,
-  setTextMark,
-  textMarkActive,
-  toggleTextMark,
-} from "./commands";
+import { setTextMark, textMarkActive, toggleTextMark } from "./commands";
+import { openPrivateDocument } from "./editor";
 import { identityExtension } from "./identity";
 import { captureLink } from "./links";
 import {
@@ -35,27 +30,28 @@ import { tableHeadersKey } from "./tables";
 import { setTextColor } from "./writing";
 
 function setup() {
+  const shared = openPrivateDocument(testDocument, [
+    parseBlock({
+      content: {
+        columnWidths: [100, 160, 220],
+        headerRows: 1,
+        rows: [
+          { cells: tableCells("A", "B", "C") },
+          { cells: tableCells("D", "E", "F") },
+          { cells: tableCells("", "", "") },
+        ],
+        type: "tableContent",
+      },
+      id: "table",
+      type: "table",
+    }),
+  ]);
   const editor = new Editor({
-    content: toTiptapDocument([
-      parseBlock({
-        content: {
-          columnWidths: [100, 160, 220],
-          headerRows: 1,
-          rows: [
-            { cells: tableCells("A", "B", "C") },
-            { cells: tableCells("D", "E", "F") },
-            { cells: tableCells("", "", "") },
-          ],
-          type: "tableContent",
-        },
-        id: "table",
-        type: "table",
-      }),
-    ]).toJSON(),
+    content: shared.content,
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(),
+      shared.collaboration,
       identityExtension(() => crypto.randomUUID()),
     ],
   });
@@ -110,7 +106,7 @@ test("extension rails batch edits for undo and cannot trim authored content", ()
     expect(grow).not.toBeNull();
     if (grow) editor.view.dispatch(grow);
     expect(tableContext(editor.state)?.map.height).toBe(6);
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(saved()).toEqual(original);
     expect(resizeTableAxis(editor.state, "table", "row", 1)).toBeNull();
     const shrink = resizeTableAxis(editor.state, "table", "row", 2);
@@ -185,10 +181,10 @@ test("separate table actions undo independently even when performed rapidly", ()
     const columns = resizeTableAxis(editor.state, "table", "column", 5);
     if (!columns) throw new Error("Expected column extension");
     applyTableEdit(editor, columns);
-    undo(editor.state, editor.view.dispatch);
+    editor.commands.undo();
     expect(tableContext(editor.state)?.map.width).toBe(3);
     expect(tableContext(editor.state)?.map.height).toBe(5);
-    undo(editor.state, editor.view.dispatch);
+    editor.commands.undo();
     expect(tableContext(editor.state)?.map.height).toBe(3);
   } finally {
     editor.destroy();
@@ -356,7 +352,7 @@ test("non-drag width changes cover the column, preserve other widths and undo", 
     if (!resized) throw new Error("Missing resized table");
     expect(tableColumnWidth(resized.table, 1)).toBe(205);
     expect(setTableColumnWidth(editor.state, "table", 1, 20)).toBeNull();
-    undo(editor.state, editor.view.dispatch);
+    editor.commands.undo();
     expect(saved()).toEqual(original);
   } finally {
     editor.destroy();

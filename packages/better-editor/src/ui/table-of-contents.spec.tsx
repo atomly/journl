@@ -3,10 +3,11 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { blockEntries } from "../engine/block-entries";
 import { selectedBlock } from "../engine/commands";
 import { createEditor } from "../engine/editor";
 import { blockAt } from "../engine/identity";
-import { applySlashChoice, blockChoices } from "../engine/suggestions";
+import { applySlashChoice } from "../engine/suggestions";
 import { toggleCollapsed } from "../engine/toggle";
 import { type DocumentBlock, testDocument } from "../testing/contract";
 import { blockPresentationExtensions } from "./block-presentation";
@@ -85,7 +86,9 @@ test("the list follows the headings and opens the toggles around one", async () 
 
 test("choosing it from the / menu leaves a line to write on below", () => {
   const editor = setup([{ content: "/", id: "a", type: "paragraph" }]);
-  const choice = blockChoices.find(({ type }) => type === "tableOfContents");
+  const choice = blockEntries(testDocument).find(
+    ({ type }) => type === "tableOfContents",
+  );
   editor.commands.setTextSelection(3);
   const tr = choice && applySlashChoice(editor.state, choice, () => "below");
   if (tr) editor.view.dispatch(tr);

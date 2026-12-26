@@ -56,7 +56,10 @@ function setup(
     ],
   });
   editor.on("destroy", () => element.remove());
-  setSlashItems(editor, { enabled: true, items: defaultSlashItems() });
+  setSlashItems(editor, {
+    enabled: true,
+    items: defaultSlashItems(testDocument),
+  });
   editor.view.focus();
   const key = (key: string, options: KeyboardEventInit = {}) =>
     editor.view.dom.dispatchEvent(

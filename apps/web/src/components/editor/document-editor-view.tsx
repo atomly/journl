@@ -5,15 +5,9 @@ import type { CollaborativeDocument } from "@acme/better-editor/collaboration/co
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
-import {
-  blockPlaceholder,
-  placeholderExtension,
-} from "@acme/better-editor/engine/placeholder";
+import { placeholderExtension } from "@acme/better-editor/engine/placeholder";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
-import {
-  defaultSlashItems,
-  type SlashItemSource,
-} from "@acme/better-editor/engine/slash-items";
+import type { SlashItemSource } from "@acme/better-editor/engine/slash-items";
 import { BlockHandle } from "@acme/better-editor/ui/block-handle";
 import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
@@ -45,7 +39,6 @@ import {
   useState,
 } from "react";
 import { BlockActions } from "./block-actions";
-import { BlockCommand } from "./block-commands";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
 import { useDocumentReadError } from "./editor-writes";
@@ -151,10 +144,6 @@ function useDocumentOptions({
       ...blockPresentationExtensions(),
       placeholderExtension.configure({
         emptyDocument: () => lookup.current.placeholder,
-        text: (body) =>
-          body.type.name === "paragraph"
-            ? "Type text or / for commands"
-            : blockPlaceholder(body),
       }),
       dropCursorExtension.configure({ color: "var(--ring)", width: 2 }),
       ...documentExtensions()
@@ -184,7 +173,7 @@ function EditorView({
   afterContent,
   showToolbar = false,
   slashMenu,
-  slashItems = defaultSlashItems(),
+  slashItems,
   services,
 }: ViewProps & {
   views: ReturnType<typeof useReferenceViews>;
@@ -298,7 +287,6 @@ function EditorView({
               editor={editor}
               items={slashItems}
               className="w-72 max-w-[calc(100vw-1rem)]"
-              renderItem={BlockCommand}
             />
           )}
           <EditorContextMenu

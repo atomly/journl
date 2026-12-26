@@ -16,6 +16,7 @@ sources:
   - 'atomly/journl:packages/better-editor/src/engine/compile.ts'
   - 'atomly/journl:packages/better-editor/src/engine/collaboration.ts'
   - 'atomly/journl:packages/better-editor/src/engine/slash-items.ts'
+  - 'atomly/journl:packages/better-editor/src/engine/block-entries.ts'
   - 'atomly/journl:packages/better-editor/src/engine/commands.ts'
   - 'atomly/journl:packages/better-editor/src/ui/editor-root.tsx'
   - 'atomly/journl:packages/better-editor/src/ui/command-button.tsx'

@@ -82,6 +82,39 @@ The function must work without React, a browser or a network request.
 For a mention, store the user ID and label. Keep the current avatar
 and presence status in the host.
 
+## Say what menus and hints show
+
+A block also says how people add it and what an empty one says. The `/` menu,
+"Turn into" and the hint read it from here, so there is no second list to keep.
+
+```ts
+import star from "@lucide/icons/icons/star";
+import { defineBlock } from "@acme/better-editor/spec/block";
+import { z } from "zod/v4";
+
+export const tip = defineBlock("tip", {
+  content: "inline",
+  menu: [{ group: "Text", icon: star, keywords: ["hint"], title: "Tip" }],
+  placeholder: "Share a tip",
+  props: z.strictObject({}),
+});
+```
+
+- **`menu`** has one entry for each way to add the block. A heading has one for
+  each level, with different `props`. Without a `menu`, no menu offers the block.
+- **`icon`** is data in the format of `@lucide/icons`, because the server reads
+  definitions too. Import single icons, because the index loads all of them. They
+  have no types yet, so declare the module `@lucide/icons/icons/*` once.
+  An entry can go without an icon.
+- **`shortcut`** is only shown. It does not make the editor react to it.
+- **`placeholder`** can be a function of the properties.
+- **`outline`** returns the level of a heading. The table of contents lists every
+  block that has one.
+- **`collapsible`** says if the block has an arrow that hides what is inside it.
+
+Menus follow the order of the definition. To change a built-in block, spread it:
+`{ ...paragraph, placeholder: () => "Write a comment" }`.
+
 ## Reuse a validator in a codec
 
 If you only select built-in nodes, use `readBlock` directly.

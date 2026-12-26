@@ -1,18 +1,18 @@
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
+import type { ComponentType } from "react";
+import type { BlockIcon, DocumentDefinition } from "../spec/types";
+import { blockEntries } from "./block-entries";
 import { createEditorId } from "./id";
-import {
-  applySlashChoice,
-  blockChoices,
-  type SlashQuery,
-  slashKey,
-} from "./suggestions";
+import { applySlashChoice, type SlashQuery, slashKey } from "./suggestions";
 
 export type SlashMenuItem = {
   id: string;
   title: string;
   keywords?: string;
   group?: string;
+  /** An icon as data, or a component such as one from `lucide-react`. */
+  icon?: BlockIcon | ComponentType<{ className?: string }>;
   /** What to type instead of choosing this item. The menu shows it. */
   shortcut?: string;
   /** Leave the item out until something is typed after the `/`. */
@@ -40,23 +40,27 @@ type Collection = {
   onError?: (error: unknown) => void;
 };
 const collections = new WeakMap<Editor, Collection>();
-let defaults: readonly SlashMenuItem[] | undefined;
-/**
- * One item for each type of block. Headings below level 3 only show up while
- * typing, to keep the first list short.
- */
-export function defaultSlashItems(): readonly SlashMenuItem[] {
-  defaults ??= blockChoices.map((choice) => ({
-    group: choice.group,
-    id: `${choice.type}:${choice.title}`,
-    keywords: choice.aliases,
-    onlyWhenTyped: Number(choice.props?.level ?? 1) > 3,
-    run: ({ editor, createId }) =>
-      applySlashChoice(editor.state, choice, createId),
-    shortcut: choice.shortcut,
-    title: choice.title,
-  }));
-  return defaults;
+const blockItems = new WeakMap<DocumentDefinition, readonly SlashMenuItem[]>();
+/** One item for each block that a definition offers. */
+export function defaultSlashItems(
+  definition: DocumentDefinition,
+): readonly SlashMenuItem[] {
+  let items = blockItems.get(definition);
+  if (!items) {
+    items = blockEntries(definition).map((entry) => ({
+      group: entry.group,
+      icon: entry.icon,
+      id: `${entry.type}:${entry.title}`,
+      keywords: entry.keywords?.join(" "),
+      onlyWhenTyped: entry.onlyWhenTyped,
+      run: ({ editor, createId }) =>
+        applySlashChoice(editor.state, entry, createId),
+      shortcut: entry.shortcut,
+      title: entry.title,
+    }));
+    blockItems.set(definition, items);
+  }
+  return items;
 }
 export function slashMenuEnabled(editor: Editor) {
   return collections.get(editor)?.enabled ?? false;

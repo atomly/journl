@@ -56,23 +56,24 @@ const formatting = compose(
   link,
 );
 const lists = compose(
-  bulletListItem,
-  toggleListItem,
-  numberedListItem,
   checkListItem,
+  bulletListItem,
+  numberedListItem,
+  toggleListItem,
 );
 const media = compose(image, video, audio, file);
+/** What a note can hold. The menus list the blocks in this order. */
 export const journlDocument = compose(
-  paragraph,
+  { ...paragraph, placeholder: () => "Type text or / for commands" },
   heading,
   quote,
   callout,
   ...lists,
-  codeBlock,
+  table,
   divider,
+  codeBlock,
   tableOfContents,
   ...media,
   ...formatting,
-  table,
   ...references,
 );

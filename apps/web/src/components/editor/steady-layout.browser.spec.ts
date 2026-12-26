@@ -26,17 +26,22 @@ async function drawn(page: Page) {
 }
 
 /**
- * Compare the place and size of every block with the first frame, in each
- * frame from now on. `moved` gives all differences up to the next frame.
+ * Compare the size of every block, and its place in the day, with the first
+ * frame, in each frame from now on. `moved` gives all differences up to the
+ * next frame. The journal scrolls to the day by itself, so that doesn't count.
  */
 function watch(writing: Locator, parts: string) {
   return writing.evaluateHandle((day, parts) => {
-    const boxes = () =>
-      [...day.querySelectorAll<HTMLElement>(parts)].map((part, index) => {
-        const { height, width, x, y } = part.getBoundingClientRect();
-        const name = part.dataset.betterEditorBody ?? part.localName;
-        return `${index} ${name}: ${[x, y, width, height].map(Math.round)}`;
-      });
+    const boxes = () => {
+      const { left, top } = day.getBoundingClientRect();
+      return [...day.querySelectorAll<HTMLElement>(parts)].map(
+        (part, index) => {
+          const { height, width, x, y } = part.getBoundingClientRect();
+          const box = [x - left, y - top, width, height].map(Math.round);
+          return `${index} ${part.dataset.betterEditorBody ?? part.localName}: ${box}`;
+        },
+      );
+    };
     const first = boxes();
     const moved = new Set<string>();
     const compare = () => {

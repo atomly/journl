@@ -4,7 +4,8 @@ import { EditorView } from "@tiptap/pm/view";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, expectTypeOf, test, vi } from "vitest";
-import { openReplica } from "../engine/collaboration";
+import { createCollaborativeDocument } from "../collaboration/collaborative-document";
+import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import { handbook } from "../testing/handbook";
 import { EditorContent } from "./editor-content";
 import {
@@ -14,12 +15,21 @@ import {
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-type Blocks = Parameters<typeof openReplica<typeof handbook>>[0];
+const never = () => new Promise<never>(() => {});
+type Blocks = Parameters<
+  typeof createDocumentSnapshot<typeof handbook>
+>[0]["blocks"];
 /** A document that nobody saves. */
-const open = (
-  _documentId: string,
-  blocks: Extract<Blocks, { blocks: unknown }>["blocks"],
-) => openReplica({ blocks, definition: handbook });
+const open = (documentId: string, blocks: Blocks) =>
+  createCollaborativeDocument({
+    definition: handbook,
+    snapshot: createDocumentSnapshot({
+      blocks,
+      definition: handbook,
+      documentId,
+    }),
+    transport: { commit: never, read: never },
+  });
 
 test("only the document supplies collaborative content and commits", () => {
   type Options = UseCollaborativeEditorOptions<typeof handbook>;

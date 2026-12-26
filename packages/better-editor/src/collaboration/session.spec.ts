@@ -4,13 +4,13 @@ import { expect, test, vi } from "vitest";
 import { openReplica } from "../engine/collaboration";
 import { parseBlock, testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
-import { createCollaborativeEditor } from "./collaborative-editor";
 import { mergeWrite } from "./merge-write";
 import {
   openCollaborationSession,
   type SessionEvents,
   type SessionWrite,
 } from "./session";
+import { createSessionEditor } from "./session-editor";
 
 test("independent consumers converge after concurrent writes and a missed notification", async () => {
   const server = openReplica({
@@ -41,7 +41,7 @@ test("independent consumers converge after concurrent writes and a missed notifi
   const a = open();
   const b = open();
   const mount = (session: typeof a) =>
-    createCollaborativeEditor({
+    createSessionEditor({
       document: session.document,
       element: document.createElement("div"),
       extensions: [],
@@ -131,7 +131,7 @@ test("a follow-up edit uses its committed parent even if SSE beats the receipt",
     },
   });
   await session.flush();
-  const editor = createCollaborativeEditor({
+  const editor = createSessionEditor({
     document: session.document,
     element: document.createElement("div"),
     extensions: [],
@@ -186,7 +186,7 @@ test("a remote edit speeds up a queued write, but local echoes and old edits do 
     },
   });
   await session.flush();
-  const editor = createCollaborativeEditor({
+  const editor = createSessionEditor({
     document: session.document,
     element: document.createElement("div"),
     extensions: [],
@@ -473,7 +473,7 @@ test("steady typing in a block someone removed keeps saving past the server's re
     subscribe: () => () => {},
   });
   await session.flush();
-  const editor = createCollaborativeEditor({
+  const editor = createSessionEditor({
     document: session.document,
     element: document.createElement("div"),
     extensions: [],

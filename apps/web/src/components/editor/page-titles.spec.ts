@@ -232,6 +232,38 @@ test("a rename from another tab is shown unless a title waits here", () => {
   expect(title.getSnapshot()).toEqual({ state: "saving", title: "Mine" });
 });
 
+test("a rename from elsewhere shows, even if it is heard before the answer to an earlier one", async () => {
+  const server = createServer("Lisbon");
+  const { send } = server;
+  server.send = async (rename) => {
+    const answer = await send(rename);
+    // The answer is on its way back when somebody else renames the page.
+    server.rename("Trip to Lisbon in May");
+    title.receive({ title: server.title, updated_at: "v3" });
+    return answer;
+  };
+  const title = openTab(server).open();
+  title.update("Trip to Lisbon", NEVER);
+  await title.flush();
+  expect(title.getSnapshot()).toEqual(saved("Trip to Lisbon in May"));
+  expect(server.sent).toEqual(["Trip to Lisbon"]);
+});
+
+test("giving up a title shows the one that somebody else saved meanwhile", async () => {
+  const server = createServer("Lisbon");
+  const title = openTab(server).open();
+  server.offline = true;
+  title.update("Trip to Lisbon", NEVER);
+  await title.flush();
+  title.receive({ title: "Porto", updated_at: "v2" });
+  expect(title.getSnapshot()).toEqual({
+    state: "failed",
+    title: "Trip to Lisbon",
+  });
+  title.drop();
+  expect(title.getSnapshot()).toEqual(saved("Porto"));
+});
+
 test("a title is only in this tab if the device can't keep it", () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new Error("The quota has been exceeded.");

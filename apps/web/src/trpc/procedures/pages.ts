@@ -5,12 +5,14 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
 import { loadReadableDocument } from "~/documents/document-adapter";
+import { maxTitleLength } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { duplicatePage, readPages, renamePage } from "~/model/page";
 import { findPlace } from "~/model/tree/read";
 import { readableWorkspaces, zReadFrom } from "~/model/workspace";
 import { readKnownReferences } from "~/references/known-references";
 import { dispatchDocumentEmbedding } from "~/workflows/document-embedding-outbox";
+import { editProcedure } from "../shared/edit-procedure";
 import { usageGuard, workspaceProcedure } from "../trpc";
 
 export const pagesRouter = {
@@ -126,37 +128,20 @@ export const pagesRouter = {
         });
       }
     }),
-  /** The title alone, to merge a rename with one made elsewhere. */
-  getTitle: workspaceProcedure
-    .input(z.object({ id: z.uuid() }))
-    .query(async ({ ctx, input }) => {
-      const page = await ctx.db.query.Page.findFirst({
-        columns: { title: true, updated_at: true },
-        where: { id: input.id, workspace_id: ctx.workspaceId },
-      });
-      return page ?? null;
-    }),
-  updateTitle: workspaceProcedure
+  updateTitle: editProcedure
     .input(
       z.object({
-        expected_updated_at: z.string(),
+        documentId: z.uuid(),
         id: z.uuid(),
-        title: z.string().max(255),
+        replaces: z.string().max(maxTitleLength),
+        title: z.string().max(maxTitleLength),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const page = await ctx.db.transaction((tx) =>
-        renamePage(
-          tx,
-          { userId: ctx.session.user.id, workspaceId: ctx.workspaceId },
-          {
-            expectedUpdatedAt: input.expected_updated_at,
-            id: input.id,
-            title: input.title,
-          },
-        ),
+    .mutation(async ({ ctx, input: { account, protocol: _, ...rename } }) => {
+      const { workspace_id, ...answer } = await ctx.db.transaction((tx) =>
+        renamePage(tx, account, rename),
       );
-      await dispatchExploreRefresh(ctx.workspaceId);
-      return page;
+      await dispatchExploreRefresh(workspace_id);
+      return answer;
     }),
 } satisfies TRPCRouterRecord;

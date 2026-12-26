@@ -5,7 +5,7 @@ import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
-import type { PageTitleWrite } from "~/components/editor/page-title-write";
+import type { PageTitle } from "~/components/editor/page-titles";
 import { ExpandingTextarea } from "~/components/ui/expanding-textarea";
 import { PageCreatedEvent } from "~/events/page-created-event";
 import { useAppEventHandler } from "~/hooks/use-app-event-handler";
@@ -15,7 +15,7 @@ const DEFAULT_DEBOUNCE_TIME = 1000;
 const MAX_TITLE_LENGTH = 100;
 
 type PageEditorTitleProps = {
-  write: PageTitleWrite;
+  write: PageTitle;
   page: Pick<Page, "id" | "node_id" | "parent_node_id" | "title">;
   placeholder?: string;
   className?: string;

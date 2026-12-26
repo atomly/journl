@@ -1818,10 +1818,6 @@ body:has([data-slot="dialog-content"][data-open])
   color: var(--muted-foreground);
   font-size: 12px;
 }
-.journl-pages-rename-error {
-  color: var(--destructive);
-  font-size: 12px;
-}
 .journl-pages-actions {
   width: 32px;
   height: 32px;

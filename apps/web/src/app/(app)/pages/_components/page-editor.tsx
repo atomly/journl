@@ -9,7 +9,7 @@ import type { KnownReferences } from "@acme/references";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
-import type { PageTitleWrite } from "~/components/editor/page-title-write";
+import type { PageTitle } from "~/components/editor/page-titles";
 import { useDocument } from "~/components/editor/use-document";
 import { usePageTitle } from "~/components/editor/use-page-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
@@ -94,7 +94,7 @@ export function PageEditor({
 }
 
 /** Tell the assistant which page is open, by its current title. */
-function useAgentPageView(id: string, write: PageTitleWrite) {
+function useAgentPageView(id: string, write: PageTitle) {
   const { setView } = useJournlAgent();
   const readTitle = () => write.getSnapshot().title;
   const title = useSyncExternalStore(write.subscribe, readTitle, readTitle);

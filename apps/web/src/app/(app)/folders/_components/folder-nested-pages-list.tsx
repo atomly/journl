@@ -33,6 +33,7 @@ import {
   useState,
 } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
+import { useNamed, useRename } from "~/components/editor/use-page-title";
 import {
   TreeDragProvider,
   TreeFolderIcon,
@@ -47,20 +48,17 @@ import {
   useTreeItemMoves,
 } from "~/hooks/use-tree-item-moves";
 import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
-import {
-  updateNode,
-  updatePageTitleInNestedPages,
-} from "~/trpc/cache/tree-cache";
+import { updateNode } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { AppSidebarTreeActions } from "../../@appSidebar/_components/app-sidebar-tree-actions";
 import { DeleteFolderDialog } from "../../@appSidebar/_components/delete-folder-button";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
+import { PageNameInput } from "../../pages/_components/page-name-input";
 
 const INDENT_PX = 20;
 const TREE_ROW_CLASSNAME =
   "group/tree-row flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors";
-const MAX_PAGE_TITLE_LENGTH = 500;
 const MAX_FOLDER_TITLE_LENGTH = 500;
 const PAGE_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
@@ -119,23 +117,18 @@ function RootFolderEmptyState({
 
 function DraggablePageRow({
   itemIndentClassName,
-  page,
+  page: listed,
   parentNodeId,
 }: {
   itemIndentClassName: string;
   page: TreePage;
   parentNodeId: string | null;
 }) {
+  const page = useNamed(listed);
+  const { input, start } = useRename(page);
   const workspaceId = useWorkspaceId();
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const pathname = usePathname();
-  const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(page.title);
-  const [titleError, setTitleError] = useState(false);
-  const shouldSkipBlurCommitRef = useRef(false);
-  const titleVersionRef = useRef(page.updated_at);
   const moves = useTreeItemMoves({
     label: page.title || "New page",
     node_id: page.node_id,
@@ -143,88 +136,13 @@ function DraggablePageRow({
   });
   const pageHref = `/w/${workspaceId}/pages/${page.id}`;
   const isActive = pathname === pageHref;
-  const treeQueryFilter = trpc.tree.getChildrenPaginated.infiniteQueryFilter();
-  const nestedFolderPagesQueryFilter =
-    trpc.tree.getNestedPagesPaginated.infiniteQueryFilter();
-  const { mutate: updatePageTitle } = useMutation(
-    trpc.pages.updateTitle.mutationOptions({}),
-  );
   const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
-    disabled: isEditing,
+    disabled: input !== undefined,
     edgeId: page.edge_id,
     item: { kind: "page", nodeId: page.node_id },
     label: page.title || "New page",
     parentNodeId,
   });
-
-  useEffect(() => {
-    if (!isEditing && !titleError) setDraftTitle(page.title);
-  }, [page.title, titleError, isEditing]);
-
-  const commitTitle = useCallback(
-    (nextTitle: string) => {
-      setTitleError(false);
-      if (nextTitle === page.title) {
-        return;
-      }
-
-      const updateCaches = (saved: { updated_at: string }) => {
-        updateNode({
-          nodeId: page.node_id,
-          queryClient,
-          queryFilter: treeQueryFilter,
-          updater: (item) =>
-            item.kind === "page"
-              ? {
-                  ...item,
-                  page: {
-                    ...item.page,
-                    title: nextTitle,
-                    updated_at: saved.updated_at,
-                  },
-                }
-              : item,
-        });
-
-        updatePageTitleInNestedPages({
-          pageId: page.id,
-          queryClient,
-          queryFilter: nestedFolderPagesQueryFilter,
-          title: nextTitle,
-        });
-      };
-      updatePageTitle(
-        {
-          expected_updated_at: titleVersionRef.current,
-          id: page.id,
-          title: nextTitle,
-        },
-        {
-          onError: () => {
-            setDraftTitle(nextTitle);
-            setIsEditing(true);
-            setTitleError(true);
-            void queryClient.invalidateQueries(treeQueryFilter);
-            void queryClient.invalidateQueries(nestedFolderPagesQueryFilter);
-          },
-          onSuccess: (saved) => {
-            titleVersionRef.current = saved.updated_at;
-            updateCaches(saved);
-            void queryClient.invalidateQueries(nestedFolderPagesQueryFilter);
-          },
-        },
-      );
-    },
-    [
-      nestedFolderPagesQueryFilter,
-      page.id,
-      page.node_id,
-      page.title,
-      queryClient,
-      treeQueryFilter,
-      updatePageTitle,
-    ],
-  );
 
   return (
     <DeletePageDialog
@@ -243,56 +161,13 @@ function DraggablePageRow({
             )}
             {...handleProps}
           >
-            {isEditing ? (
+            {input ? (
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
                 <span className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border bg-background">
                     <FileText className="size-3 text-muted-foreground" />
                   </span>
-                  {titleError && (
-                    <span role="alert" className="text-destructive text-xs">
-                      Title not saved. Your draft is kept; copy it before
-                      leaving.
-                    </span>
-                  )}
-                  <Input
-                    autoFocus
-                    maxLength={MAX_PAGE_TITLE_LENGTH}
-                    value={draftTitle}
-                    onBlur={() => {
-                      if (shouldSkipBlurCommitRef.current) {
-                        shouldSkipBlurCommitRef.current = false;
-                        return;
-                      }
-
-                      setIsEditing(false);
-                      commitTitle(draftTitle);
-                    }}
-                    onChange={(event) => {
-                      setDraftTitle(event.target.value);
-                    }}
-                    onFocus={(event) => {
-                      event.currentTarget.select();
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        event.currentTarget.blur();
-                      }
-
-                      if (event.key === "Escape") {
-                        event.preventDefault();
-                        shouldSkipBlurCommitRef.current = true;
-                        setDraftTitle(page.title);
-                        setIsEditing(false);
-                      }
-                    }}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                    }}
-                    placeholder="New page"
-                    className="h-8"
-                  />
+                  <PageNameInput {...input} />
                 </span>
                 <span className="shrink-0 text-muted-foreground text-xs">
                   {PAGE_DATE_FORMATTER.format(new Date(page.updated_at))}
@@ -342,14 +217,7 @@ function DraggablePageRow({
               />
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      titleVersionRef.current = page.updated_at;
-                      setTitleError(false);
-                      setDraftTitle(page.title);
-                      setIsEditing(true);
-                    }}
-                  >
+                  <DropdownMenuItem onClick={start}>
                     <Pencil className="size-3.5" />
                     Rename
                   </DropdownMenuItem>

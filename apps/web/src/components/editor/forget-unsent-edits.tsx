@@ -2,9 +2,10 @@
 
 import { indexedDbStorage } from "@acme/better-editor/collaboration/indexed-db-storage";
 import { useEffect } from "react";
+import { keptTitles } from "./kept-titles";
 
 /**
- * Deletes the edits an account kept on this device. Render it where the
+ * Deletes the edits and titles an account kept on this device. Render it where the
  * account chooses to sign out. An expired session never reaches it, so its
  * edits wait for the same account to sign in again.
  */
@@ -14,6 +15,7 @@ export function ForgetUnsentEdits({ user }: { user: string }) {
     indexedDbStorage(user)
       .clear()
       .catch(() => {});
+    keptTitles(user).clear();
   }, [user]);
   return null;
 }

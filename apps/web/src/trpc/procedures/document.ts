@@ -15,25 +15,9 @@ const bytes = z.base64().max(maxWriteSize);
  * What a browser's `DocumentTransport` calls. The merge rules are in
  * `documentServer`.
  */
-const documentProcedure = editProcedure
-  .input(
-    z.object({
-      /**
-       * The account that typed the edits. Someone else may have signed in
-       * since, in another tab. Their account must not decide what happens.
-       */
-      account: z.string(),
-      documentId: z.uuid(),
-    }),
-  )
-  .use(({ ctx, input, next }) => {
-    if (input.account !== ctx.session?.user.id)
-      throw new TRPCError({
-        code: "UNAUTHORIZED",
-        message: "Another account is signed in.",
-      });
-    return next();
-  });
+const documentProcedure = editProcedure.input(
+  z.object({ documentId: z.uuid() }),
+);
 
 /** Tell the browser whether trying again can help. */
 async function answer<Result>(result: Promise<Result>) {

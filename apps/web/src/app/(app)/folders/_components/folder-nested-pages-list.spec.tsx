@@ -4,6 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FolderNestedPagesList } from "~/app/(app)/folders/_components/folder-nested-pages-list";
+import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 
 vi.mock("~/workspaces/workspace-scope", () => ({
   useWorkspaceId: () => "w",
@@ -47,7 +48,9 @@ vi.mock("~/workspaces/use-workspaces", () => ({
   useTopLevelName: () => "Personal",
   useWorkspaces: () => ({ active: undefined, list: [] }),
 }));
+vi.mock("~/env", () => ({ env: {} }));
 vi.mock("~/trpc/react", () => ({
+  createApiClient: () => ({}),
   useTRPC: () => {
     const mutation = { mutationKey: () => [], mutationOptions: () => ({}) };
     const query = {
@@ -56,7 +59,6 @@ vi.mock("~/trpc/react", () => ({
     };
     return {
       folders: { getByUser: { queryOptions: () => ({}) }, rename: mutation },
-      pages: { updateTitle: mutation },
       tree: {
         getChildrenPaginated: query,
         getNestedPagesPaginated: query,
@@ -142,7 +144,13 @@ test.each([
   ["Folder", "Rename", "Enter"],
   ["Folder", "Delete", "Enter"],
 ])("%s settings %s works via %s", async (kind, action, activation) => {
-  await act(async () => root.render(<FolderNestedPagesList />));
+  await act(async () =>
+    root.render(
+      <EditorOwnerProvider owner="ada">
+        <FolderNestedPagesList />
+      </EditorOwnerProvider>,
+    ),
+  );
   const trigger = container.querySelector<HTMLButtonElement>(
     `button[aria-label='${kind} settings']`,
   );

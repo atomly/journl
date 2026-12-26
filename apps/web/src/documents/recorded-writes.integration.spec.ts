@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
 import { documentRouter } from "~/trpc/procedures/document";
 import type { TRPCContext } from "~/trpc/trpc";
+import { documentProtocol } from "./protocol";
 import recorded from "./recorded-writes.json";
 
 /**
@@ -69,8 +70,8 @@ const owner = "owner";
 const workspaceId = "20000000-0000-4000-8000-000000000001";
 
 /**
- * Send one write the way a browser does. Another server needs to change only
- * this function.
+ * Send one write the way a browser does. A tab that is too old reloads, and
+ * then sends what it kept. Another server needs to change only this function.
  *
  * @returns The answer to the browser. A refusal is the code that it reads.
  */
@@ -85,7 +86,7 @@ async function send(
   try {
     return await router
       .createCaller(context as unknown as TRPCContext)
-      .commit({ ...write, account: owner, protocol: recorded.protocol });
+      .commit({ ...write, account: owner, protocol: documentProtocol });
   } catch (error) {
     if (error instanceof TRPCError) return { refused: error.code };
     throw error;

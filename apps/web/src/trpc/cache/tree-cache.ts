@@ -526,36 +526,3 @@ export function removePageFromNestedPages({
     };
   });
 }
-
-export function updatePageTitleInNestedPages({
-  pageId,
-  queryClient,
-  queryFilter,
-  title,
-}: {
-  pageId: string;
-  queryClient: QueryClient;
-  queryFilter: QueryFilters;
-  title: string;
-}) {
-  queryClient.setQueriesData<NestedPagesInfiniteData>(queryFilter, (old) => {
-    if (!old) {
-      return old;
-    }
-
-    return {
-      ...old,
-      pages: old.pages.map((page) => ({
-        ...page,
-        items: page.items.map((item) =>
-          item.id === pageId
-            ? ({
-                ...item,
-                title,
-              } satisfies NestedPageItem)
-            : item,
-        ),
-      })),
-    };
-  });
-}

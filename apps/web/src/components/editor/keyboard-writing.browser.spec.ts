@@ -459,7 +459,7 @@ test("a nested list in the form of Google Docs keeps every line", async ({
       '<ul><li aria-level="1"><p><span>Pack</span></p></li><ul><li aria-level="2"><p><span>Tent</span></p></li><ul><li aria-level="3"><p><span>Pegs</span></p></li></ul><li aria-level="2"><p><span>Stove</span></p></li></ul><li aria-level="1"><p><span>Leave</span></p></li></ul>',
     "text/plain": "Pack\nTent\nPegs\nStove\nLeave",
   });
-  const pasted = ["Pack", "  Tent", "    Pegs", "  Stove", "Leave"];
+  const pasted = ["• Pack", "  • Tent", "    • Pegs", "  • Stove", "• Leave"];
   await expectOutline(editor, pasted);
   await page.reload();
   await expectOutline(editor, pasted);

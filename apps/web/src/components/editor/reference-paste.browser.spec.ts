@@ -59,7 +59,7 @@ test("an address on an empty line becomes a card, with a line to go on writing",
 }) => {
   const { address, title } = await anotherNote(page);
   const editor = await openNote(page, []);
-  await editor.click();
+  await placeCaret(lines(editor).first(), 0);
   await paste(editor, { "text/plain": address });
   await page.keyboard.type("Written after it");
   const card = editor.getByRole("article", { name: `${title} reference card` });

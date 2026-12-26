@@ -10,6 +10,7 @@ import {
   expectOutline,
   lines,
   paste,
+  placeCaret,
   selectLines,
 } from "~/testing/browser/writing";
 
@@ -40,7 +41,7 @@ test("a note copied as Markdown makes the same blocks when it is pasted", async 
   expect(markdown).toContain("- [x] Buy milk\n- [ ] Bake");
 
   const editor = await openNote(page, []);
-  await editor.click();
+  await placeCaret(lines(editor).first(), 0);
   await paste(editor, { "text/plain": markdown });
   await expectOutline(editor, ["Buy milk", "Bake", "Not today"]);
   const items = editor.getByRole("checkbox", {

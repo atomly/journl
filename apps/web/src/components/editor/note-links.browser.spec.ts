@@ -7,26 +7,14 @@ import {
   observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
+import { callApi, removeAddedWorkspaces } from "~/testing/browser/workspaces";
 
-type Workspace = { id: string; isOriginal: boolean; name: string };
-
-async function call(
+const addPage = (
   page: Page,
-  path: string,
-  input?: unknown,
-  workspaceId: string = browserFixture.owner,
-) {
-  const url = `/api/trpc/${path}`;
-  const headers = { "x-workspace-id": workspaceId };
-  const response = await (input
-    ? page.request.post(url, { data: { json: input }, headers })
-    : page.request.get(url, { headers }));
-  expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()).result.data.json;
-}
-
-const addPage = (page: Page, title: string, workspaceId?: string) =>
-  call(
+  title: string,
+  workspaceId: string = browserFixture.workspaces.owner,
+) =>
+  callApi(
     page,
     "tree.createPage",
     { destination: { parent_node_id: null }, title },
@@ -40,15 +28,13 @@ const menu = (page: Page) =>
 const unique = () => `q${crypto.randomUUID().slice(0, 8)}`;
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(`/w/${browserFixture.owner}/journal`);
+  await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await createPageFromSidebar(page);
   await focusNewPageEditor(page.locator(".better-editor-tiptap"));
 });
 
 test.afterEach(async ({ page }) => {
-  const list: Workspace[] = await call(page, "workspace.list");
-  for (const { id, isOriginal, name } of list)
-    if (!isOriginal) await call(page, "workspace.remove", { id, name });
+  await removeAddedWorkspaces(page);
 });
 
 test("typing @ finds a page by its name and leaves a link that survives a reload", async ({
@@ -133,7 +119,7 @@ test("the search widens to every workspace, and the preview names another one", 
   page,
 }) => {
   const word = unique();
-  const work: Workspace = await call(page, "workspace.create", {
+  const work = await callApi(page, "workspace.create", {
     icon: "BriefcaseBusiness",
     name: "Work",
   });

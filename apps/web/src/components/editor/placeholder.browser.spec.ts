@@ -1,12 +1,16 @@
 import type { Locator } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("an empty block says what to write in it", async ({ page, isMobile }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -62,7 +66,7 @@ test("an empty day says one thing, and keeps saying it", async ({
   const date = new Date(Date.UTC(2097, 0, 1 + offset))
     .toISOString()
     .slice(0, 10);
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const entry = page.locator(`[data-journal-day="${date}"]`);
   const editor = entry.getByRole("textbox", { name: "Document editor" });
   await expect(editor).toBeVisible();
@@ -96,7 +100,7 @@ test("the hint of an empty day is in the first frame of its editor", async ({
     };
     requestAnimationFrame(look);
   });
-  await page.goto("/journal/2098-03-15");
+  await page.goto(`${home}/journal/2098-03-15`);
   await expect(page.locator("html")).toHaveAttribute(
     "data-first-hint",
     '"Write something for this day"',

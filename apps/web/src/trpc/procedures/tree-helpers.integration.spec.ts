@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { beforeEach, expect, test } from "vitest";
 import {
   detachDocumentPageEdges,
@@ -9,7 +10,6 @@ import {
   orderedChildren,
 } from "~/trpc/procedures/tree-helpers";
 import { queueFolderDeletionCleanup } from "~/workflows/folder-deletion-queue";
-import { listWorkspaces } from "~/workspaces/server";
 import { createPostgresFixture } from "../../testing/postgres";
 import { ancestorNodeIds } from "./tree-ancestors";
 
@@ -24,6 +24,7 @@ const { client, db, queries } = createPostgresFixture({
 });
 const integration = test;
 const owner = "tree-order-fixture";
+const workspaceId = crypto.randomUUID();
 const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
 const folderId = randomUUID();
 
@@ -34,20 +35,25 @@ beforeEach(async () => {
   await db
     .insert(schema.user)
     .values({ email: "tree@example.invalid", id: owner, name: "Tree fixture" });
-  await listWorkspaces(db, owner);
-  await client`INSERT INTO folder (id, workspace_id,user_id, name) VALUES (${folderId}, ${owner},${owner}, 'Fixture folder')`;
-  await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, folder_id) VALUES (${folderId}, ${owner},${owner}, 'folder', ${folderId})`;
+  await createWorkspace(db, {
+    icon: "House",
+    id: workspaceId,
+    name: "Personal",
+    owner_id: owner,
+  });
+  await client`INSERT INTO folder (id, workspace_id,user_id, name) VALUES (${folderId}, ${workspaceId}, ${owner}, 'Fixture folder')`;
+  await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, folder_id) VALUES (${folderId}, ${workspaceId}, ${owner}, 'folder', ${folderId})`;
   for (const id of ids) {
-    await client`INSERT INTO document (id, workspace_id,user_id) VALUES (${id}, ${owner},${owner})`;
-    await client`INSERT INTO page (id, document_id, workspace_id,user_id, title) VALUES (${id}, ${id}, ${owner},${owner}, ${id})`;
-    await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, page_id) VALUES (${id}, ${owner},${owner}, 'page', ${id})`;
+    await client`INSERT INTO document (id, workspace_id,user_id) VALUES (${id}, ${workspaceId}, ${owner})`;
+    await client`INSERT INTO page (id, document_id, workspace_id,user_id, title) VALUES (${id}, ${id}, ${workspaceId}, ${owner}, ${id})`;
+    await client`INSERT INTO tree_node (id, workspace_id,user_id, node_type, page_id) VALUES (${id}, ${workspaceId}, ${owner}, 'page', ${id})`;
     await db.transaction((tx) =>
       insertEdgeAtPosition({
         db: tx,
         nodeId: id,
         parentNodeId: null,
         position: "after",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
   }
@@ -58,7 +64,7 @@ async function read(parentNodeId: string | null = null) {
     db,
     limit: 50,
     parentNodeId,
-    workspaceId: owner,
+    workspaceId,
   });
   const edges = result.edges;
   for (const [index, edge] of edges.entries()) {
@@ -78,7 +84,7 @@ integration(
           db: tx,
           destination: { parent_node_id: parentNodeId, position: "after" },
           nodeId: ids[0] ?? "",
-          workspaceId: owner,
+          workspaceId,
         }),
       );
       expect(
@@ -99,7 +105,7 @@ integration(
     const documentId = ids[0] ?? "";
     await expect(
       db.transaction(async (tx) => {
-        await detachDocumentPageEdges(tx, documentId, owner);
+        await detachDocumentPageEdges(tx, documentId, workspaceId);
         await tx
           .delete(schema.TreeEdge)
           .where(eq(schema.TreeEdge.node_id, documentId));
@@ -110,7 +116,7 @@ integration(
             folderIds: [],
             subtreeNodeIds: [documentId],
           },
-          owner,
+          workspaceId,
         );
         throw new Error("Injected transaction failure");
       }),
@@ -118,7 +124,7 @@ integration(
     expect((await read()).map((edge) => edge.node_id)).toEqual(ids);
     expect(await db.select().from(schema.FolderDeletionOutbox)).toEqual([]);
     await db.transaction(async (tx) => {
-      await detachDocumentPageEdges(tx, documentId, owner);
+      await detachDocumentPageEdges(tx, documentId, workspaceId);
       await tx
         .delete(schema.TreeEdge)
         .where(eq(schema.TreeEdge.node_id, documentId));
@@ -129,7 +135,7 @@ integration(
           folderIds: [],
           subtreeNodeIds: [documentId],
         },
-        owner,
+        workspaceId,
       );
     });
     expect((await read()).map((edge) => edge.node_id)).toEqual(ids.slice(1));
@@ -147,14 +153,14 @@ integration(
       db,
       limit: 2,
       parentNodeId: null,
-      workspaceId: owner,
+      workspaceId,
     });
     await db.transaction((tx) =>
       moveNode({
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[1] ?? "",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
     const second = await orderedChildren({
@@ -162,7 +168,7 @@ integration(
       db,
       limit: 2,
       parentNodeId: null,
-      workspaceId: owner,
+      workspaceId,
     });
     expect(second.resetRequired).toBe(true);
     expect(second.edges.map((edge) => edge.node_id)).toEqual([ids[0], ids[2]]);
@@ -177,21 +183,21 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[0] ?? "",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
     const first = await orderedChildren({
       db,
       limit: 2,
       parentNodeId: null,
-      workspaceId: owner,
+      workspaceId,
     });
     const second = await orderedChildren({
       cursorEdgeId: first.nextCursor,
       db,
       limit: 2,
       parentNodeId: null,
-      workspaceId: owner,
+      workspaceId,
     });
     expect(
       [...first.edges, ...second.edges].map((edge) => edge.node_id),
@@ -209,7 +215,7 @@ integration(
           db: tx,
           destination: { parent_node_id: randomUUID(), position: "after" },
           nodeId: ids[0] ?? "",
-          workspaceId: owner,
+          workspaceId,
         }),
       ),
     ).rejects.toThrow("Destination parent node not found");
@@ -228,7 +234,7 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[2] ?? "",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -252,7 +258,7 @@ integration(
           position: "after",
         },
         nodeId: ids[0] ?? "",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -271,7 +277,7 @@ integration(
           db: tx,
           destination: { parent_node_id: null, position: "after" },
           nodeId: ids[0] ?? "",
-          workspaceId: owner,
+          workspaceId,
         }),
       );
     }
@@ -291,7 +297,7 @@ integration(
           db: tx,
           destination: { parent_node_id: folderId, position: "after" },
           nodeId: id,
-          workspaceId: owner,
+          workspaceId,
         }),
       );
     }
@@ -307,7 +313,7 @@ integration(
   async () => {
     const documentId = ids[1] ?? "";
     await db.transaction(async (tx) => {
-      await detachDocumentPageEdges(tx, documentId, owner);
+      await detachDocumentPageEdges(tx, documentId, workspaceId);
       await tx
         .delete(schema.Document)
         .where(eq(schema.Document.id, documentId));
@@ -322,7 +328,7 @@ integration(
         db: tx,
         destination: { parent_node_id: null, position: "after" },
         nodeId: ids[0] ?? "",
-        workspaceId: owner,
+        workspaceId,
       }),
     );
     expect((await read()).map((edge) => edge.node_id)).toEqual([
@@ -343,7 +349,7 @@ integration(
             db: tx,
             destination: { parent_node_id: null, position: "after" },
             nodeId: id,
-            workspaceId: owner,
+            workspaceId,
           }),
         ),
       ),
@@ -363,16 +369,18 @@ integration(
         db: tx,
         destination: { parent_node_id: folderId },
         nodeId: ids[0]!,
-        workspaceId: owner,
+        workspaceId,
       }),
     );
-    expect(await ancestorNodeIds(db, owner, ids[0]!)).toEqual([
+    expect(await ancestorNodeIds(db, workspaceId, ids[0]!)).toEqual([
       ids[0],
       folderId,
     ]);
-    expect(await ancestorNodeIds(db, "other-owner", ids[0]!)).toEqual([]);
+    expect(await ancestorNodeIds(db, crypto.randomUUID(), ids[0]!)).toEqual([]);
     queries.length = 0;
-    expect(await ancestorNodeIds(db, owner, folderId)).toEqual([folderId]);
+    expect(await ancestorNodeIds(db, workspaceId, folderId)).toEqual([
+      folderId,
+    ]);
     expect(queries).toHaveLength(1);
     expect(queries[0]).toContain("WITH RECURSIVE");
     await db.transaction((tx) =>
@@ -380,11 +388,11 @@ integration(
         db: tx,
         destination: { parent_node_id: null },
         nodeId: ids[0]!,
-        workspaceId: owner,
+        workspaceId,
       }),
     );
-    expect(await ancestorNodeIds(db, owner, ids[0]!)).toEqual([ids[0]]);
+    expect(await ancestorNodeIds(db, workspaceId, ids[0]!)).toEqual([ids[0]]);
     await db.delete(schema.TreeNode).where(eq(schema.TreeNode.id, folderId));
-    expect(await ancestorNodeIds(db, owner, folderId)).toEqual([]);
+    expect(await ancestorNodeIds(db, workspaceId, folderId)).toEqual([]);
   },
 );

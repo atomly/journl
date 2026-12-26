@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { useIsHydrated } from "~/components/auth/use-is-hydrated";
 import { useAccountTRPC } from "~/trpc/react";
-import { useWorkspaceId } from "./navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import type { listWorkspaces } from "./server";
 
 type Workspaces = Awaited<ReturnType<typeof listWorkspaces>>;
@@ -23,15 +23,7 @@ export function useWorkspaces() {
   // render still has to match the markup from the server.
   const list = useIsHydrated() ? data : loaded;
   return {
-    active: id
-      ? list.find((item) => item.id === id)
-      : list.reduce(
-          (a, b) =>
-            (a?.lastUsedAt?.getTime() ?? 0) >= (b.lastUsedAt?.getTime() ?? 0)
-              ? a
-              : b,
-          list[0],
-        ),
+    active: list.find((item) => item.id === id),
     list,
   };
 }

@@ -9,10 +9,7 @@ import { requireSignUpInvite } from "~/lib/auth/require-sign-up-invite";
 async function AuthPage({
   params,
   searchParams,
-}: {
-  params: Promise<{ pathname: string }>;
-  searchParams: Promise<{ invite?: string | string[] }>;
-}) {
+}: PageProps<"/auth/[pathname]">) {
   const { pathname } = await params;
   const { invite } = await searchParams;
   const inviteCode = await requireSignUpInvite(
@@ -31,7 +28,7 @@ const SignedOutAuthPage = withoutAuth(AuthPage, {
   redirectTo: "/account/settings",
 });
 
-export default async function AuthRoute(props: Parameters<typeof AuthPage>[0]) {
+export default async function AuthRoute(props: PageProps<"/auth/[pathname]">) {
   // The shipped UserButton reaches this view while the user is still signed in.
   if ((await props.params).pathname === "sign-out") {
     const session = await getSession();

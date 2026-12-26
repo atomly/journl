@@ -3,43 +3,35 @@
 import { Button } from "@acme/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { type ExploreNode, getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspaceRouter } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useExploreState } from "../../explore/_components/explore-state";
 
 import { ExploreView, type Snapshot } from "./explore-view";
 
 type Step = { scope: string; href: string; title: string };
-const OVERVIEW: Step = {
-  href: "/explore",
-  scope: "overview",
-  title: "Explore",
-};
 
 export function GraphExplorer({
-  documentId: suppliedDocumentId,
+  documentId,
   parentClusterId,
 }: {
-  documentId?: string;
+  documentId: string;
   parentClusterId?: string;
-} = {}) {
+}) {
+  const workspaceId = useWorkspaceId();
   const params = useSearchParams();
-  const router = useWorkspaceRouter();
-  const documentId =
-    suppliedDocumentId ?? params.get("documentId") ?? undefined;
-  const blockId = documentId ? (params.get("blockId") ?? undefined) : undefined;
-  const scope = documentId ? `${documentId}:${blockId ?? ""}` : "overview";
+  const router = useRouter();
+  const blockId = params.get("blockId") ?? undefined;
+  const scope = `${documentId}:${blockId ?? ""}`;
   const snapshots = useRef(new Map<string, Snapshot>());
   const titles = useRef(new Map<string, string>());
   const [trail, setTrail] = useExploreState<Step[]>("trail", []);
   useEffect(() => {
-    const href = documentId
-      ? `/explore/notes/${documentId}${blockId ? `?blockId=${blockId}` : ""}`
-      : "/explore";
+    const href = `/w/${workspaceId}/explore/notes/${documentId}${blockId ? `?blockId=${blockId}` : ""}`;
     const targetHref = parentClusterId
       ? `${href}${blockId ? "&" : "?"}thread=${parentClusterId}`
       : href;
@@ -49,11 +41,11 @@ export function GraphExplorer({
       const step = {
         href: targetHref,
         scope,
-        title: titles.current.get(scope) ?? (documentId ? "Note" : "Explore"),
+        title: titles.current.get(scope) ?? "Note",
       };
-      return documentId ? [...previous, step] : [OVERVIEW];
+      return [...previous, step];
     });
-  }, [scope, documentId, blockId, parentClusterId, setTrail]);
+  }, [scope, documentId, blockId, parentClusterId, setTrail, workspaceId]);
   const onTitle = useCallback(
     (title: string) => {
       titles.current.set(scope, title);
@@ -72,7 +64,7 @@ export function GraphExplorer({
     const nextScope = `${node.target.documentId}:`;
     if (nextScope === scope) return;
     titles.current.set(nextScope, getExploreTitle(node));
-    const href = `/explore/notes/${node.target.documentId}${parentClusterId ? `?thread=${parentClusterId}` : ""}`;
+    const href = `/w/${workspaceId}/explore/notes/${node.target.documentId}${parentClusterId ? `?thread=${parentClusterId}` : ""}`;
     setTrail((previous) => [
       ...previous,
       { href, scope: nextScope, title: getExploreTitle(node) },
@@ -103,20 +95,16 @@ export function GraphExplorer({
           aria-label="Exploration trail"
           className="flex min-w-0 flex-wrap items-center gap-1 text-sm"
         >
-          {documentId && !trail.some((step) => step.scope === "overview") && (
-            <>
-              <Link
-                href="/explore"
-                className="inline-flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground"
-              >
-                Explore
-              </Link>
-              <ChevronRight
-                className="size-3 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </>
-          )}
+          <Link
+            href={`/w/${workspaceId}/explore`}
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-muted-foreground hover:text-foreground"
+          >
+            Explore
+          </Link>
+          <ChevronRight
+            className="size-3 text-muted-foreground"
+            aria-hidden="true"
+          />
           {parentClusterId && <OriginThread clusterId={parentClusterId} />}
           {trail.map((step, index) => (
             <span key={step.scope} className="flex min-w-0 items-center gap-1">
@@ -159,12 +147,13 @@ export function GraphExplorer({
 }
 
 function OriginThread({ clusterId }: { clusterId: string }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const query = useQuery(trpc.explore.getCluster.queryOptions({ clusterId }));
   return (
     <>
       <Link
-        href={`/explore/clusters/${clusterId}`}
+        href={`/w/${workspaceId}/explore/clusters/${clusterId}`}
         className="inline-flex min-h-11 max-w-48 items-center truncate rounded-md px-2 text-muted-foreground hover:text-foreground"
       >
         {query.data?.summary?.name ?? "Previous thread"}

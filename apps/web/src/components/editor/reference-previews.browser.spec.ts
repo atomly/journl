@@ -1,15 +1,19 @@
 import type { Editor } from "@tiptap/core";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test("saved external previews keep source presentation and navigation after saving and reloading", async ({
   page,
 }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await editor.fill("Preview acceptance");

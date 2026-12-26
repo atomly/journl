@@ -1,5 +1,9 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 const commitRoute = "**/api/trpc/*document.commit**";
 
@@ -101,7 +105,7 @@ test("an empty date takes typing at once and becomes an entry", async ({
     .locator(`[data-journal-day="${date}"]`)
     .getByRole("button", { name: "Convert entry to page" });
   const saves = await hold(page, commitRoute);
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   try {
     await expect(editor).toBeEditable();
@@ -125,7 +129,7 @@ test("going back to an entry shows its latest text and takes typing", async ({
   page,
 }, info) => {
   const date = dateFor(info, "02");
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await editor.fill("Saved entry");
   await expectSaved(page);
@@ -156,7 +160,7 @@ test("typing in an entry that became a page stays with the page", async ({
   const date = dateFor(info, "04");
   // This tab does not hear what happens elsewhere, as on a bad connection.
   const events = await hold(page, eventsRoute);
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const entry = journalEditor(page, date);
   await entry.fill("Kept with the entry");
   await expectSaved(page);
@@ -164,7 +168,7 @@ test("typing in an entry that became a page stays with the page", async ({
   // Another tab moves the entry to a page.
   const peer = await context.newPage();
   try {
-    await peer.goto(`/journal/${date}`);
+    await peer.goto(`${home}/journal/${date}`);
     await expect(journalEditor(peer, date)).toHaveText("Kept with the entry");
     await convertToPage(peer, date, `Moved ${date}`);
     const moved = pageEditor(peer);
@@ -212,7 +216,7 @@ test("edits kept for an entry that another device moves to a page come back on t
   page,
 }, info) => {
   const date = dateFor(info, "05");
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   await journalEditor(page, date).fill("Written online");
   await expectSaved(page);
   await page.route(commitRoute, (route) => route.abort());
@@ -228,7 +232,7 @@ test("edits kept for an entry that another device moves to a page come back on t
   let pagePath: string;
   try {
     const mover = await other.newPage();
-    await mover.goto(`/journal/${date}`);
+    await mover.goto(`${home}/journal/${date}`);
     await expect(journalEditor(mover, date)).toHaveText("Written online");
     await convertToPage(mover, date, `Moved offline ${date}`);
     pagePath = new URL(mover.url()).pathname;
@@ -238,7 +242,7 @@ test("edits kept for an entry that another device moves to a page come back on t
 
   // Back on this device, the date's new entry does not take the writes.
   const back = await context.newPage();
-  await back.goto(`/journal/${date}`);
+  await back.goto(`${home}/journal/${date}`);
   const entry = journalEditor(back, date);
   await expect(
     entry.getByRole("link", { name: `Moved offline ${date}` }),

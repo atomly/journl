@@ -1,8 +1,9 @@
 "use client";
 
 import { Button, buttonVariants } from "@acme/ui/button";
+import Link from "next/link";
 import { useEffect } from "react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { DocumentProblem } from "./document-problem";
 
 type LoadErrorProps = {
@@ -14,6 +15,7 @@ type LoadErrorProps = {
 
 /** What the `error.tsx` of a route with notes shows. */
 export function LoadError({ error, retry, title }: LoadErrorProps) {
+  const workspaceId = useWorkspaceId();
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -26,7 +28,7 @@ export function LoadError({ error, retry, title }: LoadErrorProps) {
       >
         <Button onClick={retry}>Try again</Button>
         <Link
-          href="/journal"
+          href={`/w/${workspaceId}/journal`}
           className={buttonVariants({ variant: "outline" })}
         >
           Go to the journal

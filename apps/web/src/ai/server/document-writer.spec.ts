@@ -20,6 +20,7 @@ import {
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { testWorkspaceSelection } from "~/testing/workspace";
 
 const mocks = vi.hoisted(() => ({
   agentOptions: {} as Record<string, unknown>,
@@ -79,6 +80,7 @@ const request: DocumentWriterRequest = {
   instruction: "Rewrite this",
   scope: "document",
   targetEditor: "page:test",
+  workspace: testWorkspaceSelection,
 };
 const reportedUsage = { inputTokens: 10, outputTokens: 20, reasoningTokens: 3 };
 

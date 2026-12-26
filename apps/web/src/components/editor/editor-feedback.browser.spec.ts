@@ -9,6 +9,9 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 test("selected lists convert together, typing dismisses handles and plain copy keeps list markers", async ({
@@ -20,7 +23,7 @@ test("selected lists convert together, typing dismisses handles and plain copy k
     "Desktop pointer and clipboard acceptance",
   );
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await focusNewPageEditor(editor);
@@ -87,7 +90,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   // Both projects use the same owner/database. Conversion consumes the entry,
   // so each browser needs its own source date.
   const date = `${1988 + info.repeatEachIndex}-08-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const day = page.locator(`[data-journal-day="${date}"]`);
   const editor = page
     .locator("[data-page-writing-canvas]")
@@ -129,7 +132,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     return (
       url.pathname === "/api/collaboration/events" &&
       new URL(page.url()).pathname.startsWith(
-        `/w/${browserFixture.paginationOwner}/pages/`,
+        `/w/${browserFixture.workspaces.paginationOwner}/pages/`,
       )
     );
   });
@@ -147,7 +150,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   ).toEqual(ids);
   const pagePath = new URL(page.url()).pathname;
   expect((await pageStream).ok()).toBe(true);
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   await expect(
     editor.locator(".content-reference-card-heading a"),
   ).toHaveJSProperty("href", new URL(pagePath, page.url()).href);
@@ -180,7 +183,7 @@ test("new tables accept immediate typing and typing hides controls over another 
     info.project.name !== "desktop-chromium",
     "Desktop parked-pointer acceptance",
   );
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.locator(".better-editor-tiptap");
   await insertTableOnNewPage(editor);

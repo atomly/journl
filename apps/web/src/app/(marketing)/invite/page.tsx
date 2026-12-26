@@ -3,11 +3,7 @@ import { AuthPageShell } from "~/components/auth/auth-page-shell";
 import { parseInviteCodeString } from "~/components/auth/invite-code";
 import { InviteView } from "~/components/auth/invite-view";
 
-async function InvitePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ code?: string | string[] }>;
-}) {
+async function InvitePage({ searchParams }: PageProps<"/invite">) {
   const { code } = await searchParams;
 
   return (

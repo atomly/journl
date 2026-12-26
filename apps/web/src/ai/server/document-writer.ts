@@ -255,9 +255,10 @@ export async function streamDocumentWriter({
                 lastMessages: false,
                 readOnly: true,
                 semanticRecall: false,
-                ...(request.workspace
-                  ? { workingMemory: { enabled: false } }
-                  : {}),
+                // Memory comes from every workspace, like in the chat.
+                ...(request.workspace.readFrom === "all"
+                  ? {}
+                  : { workingMemory: { enabled: false } }),
               },
               resource: user.id,
               thread: getChatRootThreadId(user.id),

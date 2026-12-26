@@ -1,11 +1,15 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("a callout from the / menu holds text and is saved", async ({ page }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -28,7 +32,7 @@ test("a callout from the / menu holds text and is saved", async ({ page }) => {
 });
 
 test("a callout is one box around the blocks inside it", async ({ page }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,

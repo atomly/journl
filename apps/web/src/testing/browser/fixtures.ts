@@ -36,11 +36,12 @@ let warmedSoftRoutes: Promise<void> | undefined;
  * and a warm failure must not fail tests.
  */
 function warmSoftNavigationRoutes(page: Page) {
+  const home = `/w/${browserFixture.workspaces.owner}`;
   warmedSoftRoutes ??= Promise.all([
-    page.request.get(`/pages/${fixtureId(25)}`),
+    page.request.get(`${home}/pages/${fixtureId(25)}`),
     page.request.get("/account/settings"),
-    page.request.get("/journal"),
-    page.request.get("/explore"),
+    page.request.get(`${home}/journal`),
+    page.request.get(`${home}/explore`),
   ]).then(
     () => undefined,
     () => undefined,

@@ -1,12 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 async function openPage(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -262,13 +266,14 @@ test("a drag can start far outside the text, on both sides", async ({
 test.describe("in the journal", () => {
   // This account has writing on days that follow each other.
   test.use({ journalPagination: true });
+  const pagination = `/w/${browserFixture.workspaces.paginationOwner}`;
 
   test("only the entry beside the mouse is selected", async ({
     isMobile,
     page,
   }) => {
     mouseOnly(isMobile);
-    await page.goto("/journal/2020-01-31");
+    await page.goto(`${pagination}/journal/2020-01-31`);
     const entry = page.locator('[data-journal-day="2020-01-30"]');
     const body = entry.getByText("Pagination entry 2", { exact: true });
     await body.scrollIntoViewIfNeeded();
@@ -288,7 +293,7 @@ test.describe("in the journal", () => {
   }) => {
     mouseOnly(isMobile);
     await page.setViewportSize({ height: 1000, width: 2000 });
-    await page.goto("/journal/2020-01-31");
+    await page.goto(`${pagination}/journal/2020-01-31`);
     const day = page.locator('[data-journal-day="2020-01-30"]');
     const root = day.locator("[data-better-editor-root]");
     const text = day.getByText("Pagination entry 2", { exact: true });
@@ -405,7 +410,7 @@ test("a page without an editor selects text as before", async ({
   page,
 }) => {
   mouseOnly(isMobile);
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   const heading = page
     .locator("[data-app-container]")
     .getByRole("heading")

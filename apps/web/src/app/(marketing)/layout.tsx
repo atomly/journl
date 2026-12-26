@@ -3,11 +3,7 @@ import { ErrorToaster } from "~/components/auth/error-toaster";
 import { TRPCReactProvider } from "~/trpc/react";
 import "./styles.css";
 
-type AppLayoutProps = {
-  children: React.ReactNode;
-};
-
-function MarketingLayout({ children }: AppLayoutProps) {
+function MarketingLayout({ children }: LayoutProps<"/">) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TRPCReactProvider>

@@ -13,6 +13,7 @@ import {
 } from "@acme/ui/dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import {
@@ -23,10 +24,7 @@ import {
 } from "~/trpc/cache/tree-cache";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
-import {
-  useWorkspacePathname,
-  useWorkspaceRouter,
-} from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 type DeleteFolderDialogProps = {
   folder: Folder;
@@ -76,8 +74,9 @@ export function DeleteFolderDialog({
   open,
   onOpenChange,
 }: DeleteFolderDialogProps) {
-  const pathname = useWorkspacePathname();
-  const router = useWorkspaceRouter();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
+  const router = useRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
@@ -198,9 +197,9 @@ export function DeleteFolderDialog({
           void queryClient.invalidateQueries({ queryKey });
         }
 
-        if (pathname === `/folders/${folder.id}`) {
+        if (pathname === `/w/${workspaceId}/folders/${folder.id}`) {
           setDialogOpen(false);
-          router.push("/journal");
+          router.push(`/w/${workspaceId}/journal`);
           return;
         }
 

@@ -1,10 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
 async function openJournal(page: Page) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await expect(
     page.getByText("Pagination entry 1", { exact: true }),
   ).toBeVisible();
@@ -79,7 +83,7 @@ test("the header keeps pointing out a damaged day while someone writes beside it
   page,
 }) => {
   const commits = "**/api/trpc/*document.commit**";
-  await page.goto("/journal/2020-01-22");
+  await page.goto(`${home}/journal/2020-01-22`);
   const day = page.locator('[data-journal-day="2020-01-22"]');
   const editor = day.locator('[contenteditable="true"]');
   const icon = page.getByRole("button", { name: "Entry not opened" });

@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
+import { browserFixture } from "~/testing/browser/data";
 import {
   applyEditorLink,
   createPageFromSidebar,
@@ -9,9 +10,12 @@ import {
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
 });
 

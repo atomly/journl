@@ -25,6 +25,8 @@ import {
   Folder,
   XIcon,
 } from "lucide-react";
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
 import { Fragment, useState, useSyncExternalStore } from "react";
 import {
   JournalCrumbs,
@@ -34,8 +36,7 @@ import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspacePathname } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 function RouteDisclosure({
   open,
@@ -122,7 +123,8 @@ export function HeaderRouteActions({
   workspace?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
-  const pathname = useWorkspacePathname();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
   const trpc = useTRPC();
   const agent = useJournlAgent();
   const currentTitle = useSyncExternalStore(
@@ -138,8 +140,10 @@ export function HeaderRouteActions({
   const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const closeMenu = () => setOpen(false);
-  const pageId = /^\/pages\/([^/]+)$/.exec(pathname)?.[1];
-  const folderId = /^\/folders\/([^/]+)$/.exec(pathname)?.[1];
+  const { folderId, pageId } = useParams<{
+    folderId?: string;
+    pageId?: string;
+  }>();
   const { data: path } = useQuery({
     ...trpc.tree.getAncestorPath.queryOptions({
       folder_id: folderId,
@@ -147,8 +151,8 @@ export function HeaderRouteActions({
     }),
     enabled: Boolean(pageId || folderId),
   });
-  const journal = pathname.startsWith("/journal");
-  const explore = pathname.startsWith("/explore");
+  const journal = pathname.startsWith(`/w/${workspaceId}/journal`);
+  const explore = pathname.startsWith(`/w/${workspaceId}/explore`);
   const account = pathname.startsWith("/account/");
   const subscription = pathname === "/subscription";
   const ancestors = path?.slice(0, -1) ?? [];
@@ -169,8 +173,8 @@ export function HeaderRouteActions({
         )}
         href={
           item.node_type === "page"
-            ? `/pages/${item.id}`
-            : `/folders/${item.id}`
+            ? `/w/${workspaceId}/pages/${item.id}`
+            : `/w/${workspaceId}/folders/${item.id}`
         }
       >
         <Icon aria-hidden="true" className="text-muted-foreground" />
@@ -236,7 +240,7 @@ export function HeaderRouteActions({
           {ancestors.slice(-inMenu).map((item) => (
             <Fragment key={item.node_id}>
               <Link
-                href={`/folders/${item.id}`}
+                href={`/w/${workspaceId}/folders/${item.id}`}
                 className="min-w-8 shrink-[3] truncate rounded-sm text-muted-foreground hover:text-foreground"
               >
                 {nameOf(item)}

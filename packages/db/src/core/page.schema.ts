@@ -31,7 +31,7 @@ export const Page = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    index("page_user_id_updated_at_desc_index").on(
+    index("page_workspace_updated_at_index").on(
       t.workspace_id,
       t.updated_at.desc(),
     ),

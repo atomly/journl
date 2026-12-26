@@ -1,6 +1,5 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { workspacePath } from "~/workspaces/paths";
 import { workspaceReader } from "./workspace-reader";
 
 export const semanticJournalSearch = createTool({
@@ -23,7 +22,7 @@ Use when the user asks to:
       content: result.chunk_markdown_text,
       date: result.date,
       document_id: result.document_id,
-      link: workspacePath(`/journal/${result.date}`, result.workspace_id),
+      link: `/w/${result.workspace_id}/journal/${result.date}`,
       similarity: result.similarity,
     }));
   },

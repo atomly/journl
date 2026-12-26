@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import {
   applyEditorLink,
   createPageFromSidebar,
@@ -8,9 +9,12 @@ import {
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   await expect(page.locator(".better-editor-tiptap")).toBeVisible();
 });

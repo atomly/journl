@@ -2,16 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zNavigatePageInput } from "./schema";
 
-export function useNavigatePageTool(workspaceId = "", isCurrent = () => true) {
+export function useNavigatePageTool(
+  workspaceId: string,
+  isCurrent: () => boolean,
+) {
   const router = useRouter();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const tool = createClientTool({
     execute: async (toolCall, chat) => {
-      const page = workspacePath(`/pages/${toolCall.input.id}`, workspaceId);
+      const page = `/w/${workspaceId}/pages/${toolCall.input.id}`;
       router.push(page);
       try {
         await whenEditorReady(`page:${toolCall.input.id}`);

@@ -12,6 +12,8 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { cn } from "@acme/ui/utils";
 import { FileText, MoreHorizontal, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { useRef, useState } from "react";
 import type { useTreeItem } from "~/components/tree-drag";
@@ -26,8 +28,7 @@ import {
   SwipeActionReveal,
 } from "~/components/ui/swipe-action";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
-import Link from "~/workspaces/link";
-import { useWorkspacePathname } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {
   DeletePageButton,
   DeletePageDialog,
@@ -51,7 +52,8 @@ export function AppSidebarPageItem({
   itemProps,
   rowProps,
 }: AppSidebarPageItemProps) {
-  const pathname = useWorkspacePathname();
+  const workspaceId = useWorkspaceId();
+  const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const actionTrigger = useRef<HTMLButtonElement | null>(null);
   const [deleteFromMenu, setDeleteFromMenu] = useState(false);
@@ -106,7 +108,8 @@ export function AppSidebarPageItem({
     </DropdownMenu>
   );
 
-  const isActive = pathname.includes(page?.id ?? "");
+  const pageHref = `/w/${workspaceId}/pages/${page.id}`;
+  const isActive = pathname === pageHref;
   const handlePageNavigationClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -165,7 +168,7 @@ export function AppSidebarPageItem({
                       draggable={false}
                       data-tree-drag-handle
                       aria-current={isActive ? "page" : undefined}
-                      href={`/pages/${page?.id}`}
+                      href={pageHref}
                       onClick={handlePageNavigationClick}
                       className="flex min-w-0 flex-1 items-center gap-2 truncate"
                     >
@@ -195,7 +198,7 @@ export function AppSidebarPageItem({
                       draggable={false}
                       data-tree-drag-handle
                       aria-current={isActive ? "page" : undefined}
-                      href={`/pages/${page?.id}`}
+                      href={pageHref}
                       onClick={handlePageNavigationClick}
                       className="flex w-full min-w-0 items-center gap-2 truncate"
                     >

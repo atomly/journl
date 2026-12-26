@@ -1,9 +1,13 @@
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 /** Open an empty journal entry. Each test and browser needs its own date. */
 async function openEntry(page: Page, date: string) {
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.click();

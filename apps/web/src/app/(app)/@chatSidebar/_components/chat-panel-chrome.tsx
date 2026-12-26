@@ -2,6 +2,7 @@
 
 import { Button } from "@acme/ui/button";
 import { Maximize2, Minimize2, PanelRight, Sparkle } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { useSidebar } from "~/components/ui/sidebar";
@@ -10,11 +11,12 @@ import {
   CHAT_SIDEBAR_WIDTH_REM_DEFAULT,
   CHAT_SIDEBAR_WIDTH_REM_MAX,
 } from "~/preferences/app-preferences";
-import { useWorkspacePathname } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 export function AssistantIdentity() {
   const agent = useJournlAgent();
-  const pathname = useWorkspacePathname();
+  const pathname = usePathname();
+  const workspaceId = useWorkspaceId();
   const context = useSyncExternalStore(
     agent.subscribe,
     () => {
@@ -27,7 +29,9 @@ export function AssistantIdentity() {
           year: "numeric",
         });
       if (view.name === "journal") return "Journal";
-      return pathname.startsWith("/explore") ? "Explore" : "Your notebook";
+      return pathname.startsWith(`/w/${workspaceId}/explore`)
+        ? "Explore"
+        : "Your notebook";
     },
     () => "Your notebook",
   );

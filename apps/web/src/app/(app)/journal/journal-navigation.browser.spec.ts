@@ -8,6 +8,9 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const day = (page: Page, date: string) =>
   page.locator(`[data-journal-day="${date}"]`);
 const header = (page: Page) => page.locator("header[data-hidden]");
@@ -50,8 +53,8 @@ const ownYear = (info: TestInfo) =>
   info.repeatEachIndex * 2 +
   (info.project.name === "desktop-chromium" ? 0 : 1);
 
-async function write(page: Page, date: string, text: string) {
-  await page.goto(`/journal/${date}`);
+async function write(page: Page, date: string, text: string, workspace = home) {
+  await page.goto(`${workspace}/journal/${date}`);
   await expect(journalEditor(page, date)).toBeEditable();
   await journalEditor(page, date).fill(text);
   await expectSaved(page);
@@ -59,13 +62,14 @@ async function write(page: Page, date: string, text: string) {
 
 test.describe("with saved writing", () => {
   test.use({ journalPagination: true });
+  const pagination = `/w/${browserFixture.workspaces.paginationOwner}`;
 
   test("a picked day opens in place, and Back, Forward and reload return to it", async ({
     page,
     isMobile,
   }) => {
     const errors = await observePageErrors(page);
-    await page.goto("/journal/2020-01-31");
+    await page.goto(`${pagination}/journal/2020-01-31`);
     await expect(journalEditor(page, "2020-01-31")).toBeEditable();
     const start = isMobile ? 54 : 14;
     await expectTop(page, "2020-01-31", start);
@@ -109,7 +113,7 @@ test.describe("with saved writing", () => {
   test("days on both sides of an opened date load while scrolling", async ({
     page,
   }) => {
-    await page.goto("/journal/2020-01-24");
+    await page.goto(`${pagination}/journal/2020-01-24`);
     await expect(journalEditor(page, "2020-01-24")).toBeEditable();
     await expect.poll(() => top(page, "2020-01-24")).toBeGreaterThan(0);
     for (const [step, text] of [
@@ -151,7 +155,7 @@ test.describe("with saved writing", () => {
         await newer;
       await route.continue();
     });
-    await page.goto("/journal/2019-06-15");
+    await page.goto(`${pagination}/journal/2019-06-15`);
     await expect(journalEditor(page, "2019-06-15")).toBeEditable();
     const opened = await day(page, "2019-06-15").elementHandle();
     const scrolled = () =>
@@ -169,7 +173,7 @@ test.describe("with saved writing", () => {
   test("a long time without writing opens in the calendar", async ({
     page,
   }) => {
-    await page.goto("/journal/2020-01-31");
+    await page.goto(`${pagination}/journal/2020-01-31`);
     await expect(journalEditor(page, "2020-01-31")).toBeEditable();
     await expect(page.getByRole("grid")).toHaveCount(0);
     await page
@@ -189,9 +193,14 @@ test.describe("with saved writing", () => {
     // The list guesses the height of a row until it has measured it, and then
     // moves the page itself.
     const year = ownYear(info) - 10;
-    await write(page, `${year}-06-10`, "A long entry above. ".repeat(400));
+    await write(
+      page,
+      `${year}-06-10`,
+      "A long entry above. ".repeat(400),
+      pagination,
+    );
     const date = `${year}-06-01`;
-    await page.goto(`/journal/${date}`);
+    await page.goto(`${pagination}/journal/${date}`);
     await expect(journalEditor(page, date)).toBeEditable();
     await expect(day(page, `${year}-06-10`)).toBeAttached();
     await expectTop(page, date, isMobile ? 54 : 14);
@@ -199,7 +208,7 @@ test.describe("with saved writing", () => {
 
     // A reload far down the long entry must not end up past it.
     const long = `${year}-06-10`;
-    await page.goto(`/journal/${long}`);
+    await page.goto(`${pagination}/journal/${long}`);
     await expect(journalEditor(page, long)).toBeEditable();
     await page.locator("[data-app-container]").evaluate((element) => {
       element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
@@ -250,7 +259,7 @@ test("an empty day is ready for writing, and is saved only once written on", asy
   await pick(page, isMobile, new RegExp(`March 20, ${year}$`));
   await expect(journalEditor(page, `${year}-03-20`)).toBeEditable();
   await expect(hint).toBeVisible();
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   await expect(editor).toHaveText("Written later");
   await expect(day(page, `${year}-03-20`)).toHaveCount(0);
 });
@@ -294,7 +303,7 @@ test("later days stay folded above today until asked for", async ({
 }, info) => {
   const year = ownYear(info);
   await write(page, `${year}-09-01`, "Something to look forward to");
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const days = page.locator("[data-journal-day]");
   await expect(days.first()).toContainText("· Today");
   await page.getByRole("button", { name: /^Upcoming/ }).click();
@@ -338,7 +347,7 @@ test("a day below a long entry keeps its place, also while the page reloads", as
 });
 
 test("an address that is not a date has no journal", async ({ page }) => {
-  await page.goto("/journal/2020-02-31");
+  await page.goto(`${home}/journal/2020-02-31`);
   await expect(page.locator("[data-journal-day]")).toHaveCount(0);
   await expect(page.locator(".journal-layout")).toHaveCount(0);
 });

@@ -1,34 +1,21 @@
-import { sql } from "drizzle-orm";
 import {
-  boolean,
   integer,
   primaryKey,
   snakeCase,
   text,
   timestamp,
-  uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "../auth/user.schema.ts";
 
-export const Workspace = snakeCase.table.withRLS(
-  "workspace",
-  {
-    id: text()
-      .primaryKey()
-      .$defaultFn(() => crypto.randomUUID()),
-    owner_id: text()
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    name: text().notNull(),
-    icon: text().notNull(),
-    is_original: boolean().notNull().default(false),
-  },
-  (t) => [
-    uniqueIndex("workspace_original")
-      .on(t.owner_id)
-      .where(sql`${t.is_original}`),
-  ],
-);
+export const Workspace = snakeCase.table.withRLS("workspace", {
+  id: uuid().notNull().primaryKey().defaultRandom(),
+  owner_id: text()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  icon: text().notNull(),
+});
 
 export const WorkspaceMember = snakeCase.table.withRLS(
   "workspace_member",
@@ -36,17 +23,16 @@ export const WorkspaceMember = snakeCase.table.withRLS(
     user_id: text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    workspace_id: text()
-      .notNull()
-      .references(() => Workspace.id, { onDelete: "cascade" }),
+    workspace_id: workspaceKey(),
     position: integer().notNull(),
-    last_used_at: timestamp({ withTimezone: true }),
+    last_used_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.user_id, t.workspace_id] })],
 );
 
+/** The workspace that a row belongs to. */
 export function workspaceKey() {
-  return text()
+  return uuid()
     .notNull()
     .references(() => Workspace.id, { onDelete: "cascade" });
 }

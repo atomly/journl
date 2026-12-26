@@ -11,6 +11,7 @@ async function handler(req: NextRequest) {
         afterResponse: after,
         auth: auth,
         headers: req.headers,
+        workspaceId: req.headers.get("x-workspace-id") ?? undefined,
       }),
     endpoint: "/api/trpc",
     onError({ error, path }) {

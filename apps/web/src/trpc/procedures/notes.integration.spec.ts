@@ -14,11 +14,11 @@ import {
   Workspace,
   WorkspaceMember,
 } from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { embed } from "ai";
 import { expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
-import { listWorkspaces } from "~/workspaces/server";
 import type { TRPCContext } from "../trpc";
 import { notesRouter } from "./notes";
 
@@ -52,6 +52,8 @@ const { db } = createPostgresFixture({
 
 test("search returns text matches without calling embeddings when AI quota is exhausted", async () => {
   const owner = "notes-search-owner";
+  const workspaceId = crypto.randomUUID();
+  const otherWorkspaceId = crypto.randomUUID();
   const documentId = randomUUID();
   const pageId = randomUUID();
   const blockId = randomUUID();
@@ -62,7 +64,12 @@ test("search returns text matches without calling embeddings when AI quota is ex
     id: owner,
     name: "Search owner",
   });
-  await listWorkspaces(db, owner);
+  await createWorkspace(db, {
+    icon: "House",
+    id: workspaceId,
+    name: "Personal",
+    owner_id: owner,
+  });
   await db.insert(Plan).values({
     displayName: "Free",
     id: "free",
@@ -71,27 +78,27 @@ test("search returns text matches without calling embeddings when AI quota is ex
   });
   await db
     .insert(Document)
-    .values({ id: documentId, user_id: owner, workspace_id: owner });
+    .values({ id: documentId, user_id: owner, workspace_id: workspaceId });
   await db.insert(Page).values({
     document_id: documentId,
     id: pageId,
     title: "Weekly plan",
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
   await db.insert(BlockNode).values({
     data: { content, props: {}, type: "paragraph" },
     document_id: documentId,
     id: blockId,
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
   await db.insert(BlockSearchText).values({
     block_id: blockId,
     document_id: documentId,
     search_text: content,
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
 
   const caller = initTRPC
@@ -101,26 +108,26 @@ test("search returns text matches without calling embeddings when AI quota is ex
     .createCaller({
       db,
       session: { user: { id: owner } },
-      workspaceId: owner,
+      workspaceId,
     } as TRPCContext);
 
   // The same words in another workspace only show up when searching them all.
-  await db
-    .insert(Workspace)
-    .values({ icon: "House", id: "other", name: "Other", owner_id: owner });
-  await db
-    .insert(WorkspaceMember)
-    .values({ position: 1, user_id: owner, workspace_id: "other" });
+  await createWorkspace(db, {
+    icon: "House",
+    id: otherWorkspaceId,
+    name: "Other",
+    owner_id: owner,
+  });
   const [elsewhere] = await db
     .insert(Document)
-    .values({ user_id: owner, workspace_id: "other" })
+    .values({ user_id: owner, workspace_id: otherWorkspaceId })
     .returning();
   if (!elsewhere) throw new Error("Missing document");
   await db.insert(JournalEntry).values({
     date: "2026-12-19",
     document_id: elsewhere.id,
     user_id: owner,
-    workspace_id: "other",
+    workspace_id: otherWorkspaceId,
   });
   const [block] = await db
     .insert(BlockNode)
@@ -129,7 +136,7 @@ test("search returns text matches without calling embeddings when AI quota is ex
       document_id: elsewhere.id,
       id: randomUUID(),
       user_id: owner,
-      workspace_id: "other",
+      workspace_id: otherWorkspaceId,
     })
     .returning();
   if (!block) throw new Error("Missing block");
@@ -138,7 +145,7 @@ test("search returns text matches without calling embeddings when AI quota is ex
     document_id: elsewhere.id,
     search_text: "Work",
     user_id: owner,
-    workspace_id: "other",
+    workspace_id: otherWorkspaceId,
   });
 
   const everywhere = await caller.getSimilarNotes({
@@ -146,10 +153,10 @@ test("search returns text matches without calling embeddings when AI quota is ex
     workspaceId: "all",
   });
   expect(everywhere.notes.map((note) => note.workspaceId).sort()).toEqual(
-    [owner, "other"].sort(),
+    [workspaceId, otherWorkspaceId].sort(),
   );
   await expect(
-    caller.getSimilarNotes({ query: "work", workspaceId: "stranger" }),
+    caller.getSimilarNotes({ query: "work", workspaceId: crypto.randomUUID() }),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(
     caller.getSimilarNotes({ query: "work" }),

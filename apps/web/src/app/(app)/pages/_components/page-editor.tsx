@@ -13,6 +13,7 @@ import { usePageTitle } from "~/components/editor/use-page-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { PageTitleTextarea } from "./page-title-textarea";
 
 /** A page: its title, its document and the notes that link to it. */
@@ -21,10 +22,11 @@ export function PageEditor({
 }: {
   page: Page & { document: DocumentSnapshot; references?: KnownReferences };
 }) {
+  const workspaceId = useWorkspaceId();
   const { id, document_id: documentId } = page;
   const title = usePageTitle(page);
   const { document, editable, writer } = useDocument(page.document, {
-    href: `/pages/${id}`,
+    href: `/w/${workspaceId}/pages/${id}`,
     onEvent(event) {
       if (event.type === "title")
         title.receive({ title: event.title, updated_at: event.updatedAt });

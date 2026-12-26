@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+
 import { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, test, vi } from "vitest";
 import { InvalidClientToolCall } from "~/ai/utils/create-client-tool";
+import { testWorkspaceSelection } from "~/testing/workspace";
 import { useWriteTool } from "./client";
 
 const fixture = vi.hoisted(() => {
@@ -41,7 +43,7 @@ test("the real SDK queue completes one writing run and rejects repeated calls", 
   fixture.run.mockResolvedValue({ message: "Applied", status: "applied" });
   let tool: ReturnType<typeof useWriteTool> | undefined;
   function MountTool() {
-    tool = useWriteTool();
+    tool = useWriteTool(testWorkspaceSelection);
     return null;
   }
   const host = document.createElement("div");
@@ -92,6 +94,7 @@ test("the real SDK queue completes one writing run and rejects repeated calls", 
       instruction: "Rewrite this paragraph",
       model: "openai/gpt-6-luna",
       reasoningEffort: "low",
+      workspace: testWorkspaceSelection,
     });
     expect(chat.lastMessage?.parts).toContainEqual(
       expect.objectContaining({
@@ -117,7 +120,7 @@ test("a stale captured target is rejected instead of writing in the newly active
   fixture.run.mockClear();
   let tool: ReturnType<typeof useWriteTool> | undefined;
   function Mount() {
-    tool = useWriteTool();
+    tool = useWriteTool(testWorkspaceSelection);
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -151,7 +154,7 @@ test("obsolete model-controlled targeting is rejected before starting an edit", 
   fixture.run.mockClear();
   let tool: ReturnType<typeof useWriteTool> | undefined;
   function Mount() {
-    tool = useWriteTool();
+    tool = useWriteTool(testWorkspaceSelection);
     return null;
   }
   const root = createRoot(document.createElement("div"));

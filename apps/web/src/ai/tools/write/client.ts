@@ -7,7 +7,7 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zWriteInput } from "./schema";
 
-export function useWriteTool(workspace?: WorkspaceSelection) {
+export function useWriteTool(workspace: WorkspaceSelection) {
   const { getEditors, getEditTarget, getModel, getReasoning, claimWriteRun } =
     useJournlAgent();
   return createClientTool({
@@ -29,11 +29,11 @@ export function useWriteTool(workspace?: WorkspaceSelection) {
         target && getEditors().get(target.id) === target ? target : undefined;
       const output = entry
         ? await entry.session.run({
-            ...(workspace ? { workspace } : {}),
             conversation: getWritingContext(chat.messages),
             instruction: getLastUserMessage(chat.messages),
             model: getModel(),
             reasoningEffort: getOpenAIReasoningEffort(getReasoning()),
+            workspace,
           })
         : {
             message:

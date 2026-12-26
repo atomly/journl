@@ -110,7 +110,6 @@ export async function moveSubtree(
   const order = [source, destination].sort();
   for (const id of order) await lockTreeOwner(tx, id);
   for (const id of order) await lockExploreOwner(tx, id);
-  // UNION also bounds recursion if legacy data contains a cycle.
   const nodes = await tx.execute<{
     id: string;
     edge: string;

@@ -2,14 +2,6 @@
 
 import { Button } from "@acme/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@acme/ui/select";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -18,27 +10,23 @@ import {
 import { Skeleton } from "@acme/ui/skeleton";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Compass, X } from "lucide-react";
+import { ArrowLeft, Compass, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ExploreEdge,
   type ExploreNode,
   getConnectedNotes,
-  getNoteClusters,
   mergeGraphPages,
 } from "~/references/explore-graph";
-import {
-  EXPLORE_NOTES_PAGE_SIZE,
-  exploreUpdatedLabel,
-  sortExploreNotes,
-} from "~/references/explore-note-list";
+import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
-import { useWorkspaceRouter } from "~/workspaces/navigation";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useExploreState } from "../../explore/_components/explore-state";
 import { ExploreCanvas } from "./explore-canvas";
 import type { ExploreCamera } from "./explore-flow";
-import { ExplorePreview, noteRoute } from "./explore-preview";
+import { ExplorePreview } from "./explore-preview";
 
 export type Snapshot = {
   camera: ExploreCamera;
@@ -54,7 +42,7 @@ export function ExploreView({
   onTitle,
   onExplore,
 }: {
-  documentId?: string;
+  documentId: string;
   blockId?: string;
   snapshot?: Snapshot;
   onSnapshot(snapshot: Snapshot): void;
@@ -62,11 +50,11 @@ export function ExploreView({
   onExplore(node: ExploreNode): void;
 }) {
   const trpc = useTRPC();
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   const mobile = useIsMobile();
-  const focusKey = documentId ? `document:${documentId}` : undefined;
+  const focusKey = `document:${documentId}`;
   const [stored, setStored] = useExploreState<Snapshot>(
-    `note:${documentId ?? "legacy-overview"}:${blockId ?? ""}:flow-v1`,
+    `note:${documentId}:${blockId ?? ""}:flow-v1`,
     snapshot ?? { camera: undefined, scrollTop: 0 },
   );
   const selectedKey = stored.selectedKey;
@@ -75,9 +63,6 @@ export function ExploreView({
     setStored((v) => ({ ...v, selectedKey }));
   const setSelectedEdge = (selectedEdge?: string) =>
     setStored((v) => ({ ...v, selectedEdge }));
-  const [noteOrder, setNoteOrder] = useState<"latest" | "oldest">("latest");
-  const [notePage, setNotePage] = useState(0);
-  const unlinkedSection = useRef<HTMLElement>(null);
   const camera = stored.camera;
   const setCamera = useCallback(
     (next: ExploreCamera) =>
@@ -104,20 +89,6 @@ export function ExploreView({
   const graph = useMemo(
     () => mergeGraphPages(graphQuery.data?.pages ?? []),
     [graphQuery.data],
-  );
-  const { clusters, unlinked } = useMemo(() => getNoteClusters(graph), [graph]);
-  const orderedUnlinked = useMemo(
-    () => sortExploreNotes(unlinked, noteOrder),
-    [unlinked, noteOrder],
-  );
-  const notePageCount = Math.max(
-    1,
-    Math.ceil(orderedUnlinked.length / EXPLORE_NOTES_PAGE_SIZE),
-  );
-  const currentNotePage = Math.min(notePage, notePageCount - 1);
-  const visibleUnlinked = orderedUnlinked.slice(
-    currentNotePage * EXPLORE_NOTES_PAGE_SIZE,
-    (currentNotePage + 1) * EXPLORE_NOTES_PAGE_SIZE,
   );
   const root = graph.nodes.find((node) => node.key === focusKey);
   const selected =
@@ -174,25 +145,18 @@ export function ExploreView({
     setSelectedKey(node.key);
     setSelectedEdge(edge ? `${edge.fromKey}|${edge.toKey}` : undefined);
   }
-  const connectionCount = focusKey
-    ? getConnectedNotes(graph, focusKey).length
-    : 0;
+  const connectionCount = getConnectedNotes(graph, focusKey).length;
   return (
     <>
-      {documentId && <NoteMemberships documentId={documentId} />}
+      <NoteMemberships documentId={documentId} />
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h1 className="break-words font-semibold text-2xl">
-            {root
-              ? `Connections for ${root.title}`
-              : documentId
-                ? "Explore this note"
-                : "Pick up a thread"}
+            {root ? `Connections for ${root.title}` : "Explore this note"}
           </h1>
           <p className="mt-1 max-w-xl text-muted-foreground text-sm leading-relaxed">
-            {documentId
-              ? "Follow the notes and sources that connect to this one. Select an item to see why it belongs here."
-              : "Choose a thread below, or explore connections from any note to pick up where you left off."}
+            Follow the notes and sources that connect to this one. Select an
+            item to see why it belongs here.
           </p>
           {root?.href && (
             <Link
@@ -235,9 +199,7 @@ export function ExploreView({
             >
               <div className="flex min-h-14 items-center justify-between gap-3 border-b px-3 py-2">
                 <p className="pl-1 text-muted-foreground text-xs">
-                  {documentId
-                    ? `${connectionCount} ${hasNextPage ? "connections shown" : connectionCount === 1 ? "connection" : "connections"}`
-                    : `${clusters.length} ${clusters.length === 1 ? "thread" : "threads"}`}{" "}
+                  {`${connectionCount} ${hasNextPage ? "connections shown" : connectionCount === 1 ? "connection" : "connections"}`}{" "}
                   · Select a note or source to read its context
                 </p>
               </div>
@@ -246,33 +208,20 @@ export function ExploreView({
                 onScroll={saveSnapshot}
                 className="h-[min(70dvh,42rem)] min-h-80 overflow-auto bg-card/30"
               >
-                {!documentId && !clusters.length ? (
-                  <div className="flex min-h-80 flex-col items-center justify-center gap-3 px-6 text-center">
-                    <Compass
-                      aria-hidden="true"
-                      className="size-7 text-muted-foreground"
-                    />
-                    <p className="font-medium">No threads yet</p>
-                    <p className="max-w-sm text-muted-foreground text-sm">
-                      Link two notes to see how they connect here.
-                    </p>
-                  </div>
-                ) : (
-                  <ExploreCanvas
-                    graph={graph}
-                    width={width}
-                    focusKey={focusKey}
-                    selectedKey={selectedKey}
-                    selectedEdgeKey={selectedEdge}
-                    camera={camera}
-                    onCamera={setCamera}
-                    onSelect={select}
-                    onDeselect={() => {
-                      setSelectedKey(undefined);
-                      setSelectedEdge(undefined);
-                    }}
-                  />
-                )}
+                <ExploreCanvas
+                  graph={graph}
+                  width={width}
+                  focusKey={focusKey}
+                  selectedKey={selectedKey}
+                  selectedEdgeKey={selectedEdge}
+                  camera={camera}
+                  onCamera={setCamera}
+                  onSelect={select}
+                  onDeselect={() => {
+                    setSelectedKey(undefined);
+                    setSelectedEdge(undefined);
+                  }}
+                />
               </div>
             </section>
             {hasNextPage && (
@@ -283,138 +232,6 @@ export function ExploreView({
               >
                 Load more connections
               </Button>
-            )}
-            {!documentId && unlinked.length > 0 && (
-              <section
-                ref={unlinkedSection}
-                aria-label="Unlinked notes"
-                className="space-y-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-medium text-sm">Unlinked notes</h2>
-                    <p className="mt-1 text-muted-foreground text-xs">
-                      Notes with no connections yet. Preview one or continue
-                      exploring.
-                    </p>
-                  </div>
-                  <Select
-                    items={{ latest: "Latest first", oldest: "Oldest first" }}
-                    value={noteOrder}
-                    onValueChange={(value) => {
-                      if (value === "latest" || value === "oldest") {
-                        setNoteOrder(value);
-                        setNotePage(0);
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label="Sort unlinked notes"
-                      className="min-h-11"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="latest">Latest first</SelectItem>
-                        <SelectItem value="oldest">Oldest first</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <ul className="divide-y rounded-xl border">
-                  {visibleUnlinked.map((node) => {
-                    const updatedLabel = exploreUpdatedLabel(node.updatedAt);
-                    return (
-                      <li
-                        key={node.key}
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2"
-                      >
-                        <button
-                          type="button"
-                          aria-label={`Preview ${node.title}`}
-                          className="min-h-11 min-w-0 flex-1 rounded-md py-1 text-left hover:text-link focus-visible:outline-2 focus-visible:outline-ring"
-                          onClick={() => select(node)}
-                        >
-                          <span className="line-clamp-2 font-medium text-sm">
-                            {node.title}
-                          </span>
-                          <span className="mt-1 block text-muted-foreground text-xs">
-                            {node.kind === "journal" ? "Journal entry" : "Note"}
-                            {updatedLabel && (
-                              <>
-                                {" "}
-                                · Updated{" "}
-                                <time dateTime={node.updatedAt}>
-                                  {updatedLabel}
-                                </time>
-                              </>
-                            )}
-                          </span>
-                        </button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-11 text-muted-foreground"
-                          aria-label={`Explore connections for ${node.title}`}
-                          onClick={() => onExplore(node)}
-                        >
-                          Explore connections{" "}
-                          <ChevronRight aria-hidden="true" />
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p role="status" className="text-muted-foreground text-xs">
-                    {currentNotePage * EXPLORE_NOTES_PAGE_SIZE + 1}–
-                    {Math.min(
-                      (currentNotePage + 1) * EXPLORE_NOTES_PAGE_SIZE,
-                      orderedUnlinked.length,
-                    )}{" "}
-                    of {orderedUnlinked.length} notes
-                  </p>
-                  {notePageCount > 1 && (
-                    <nav
-                      aria-label="Unlinked notes pages"
-                      className="flex items-center gap-2"
-                    >
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11"
-                        disabled={currentNotePage === 0}
-                        onClick={() => {
-                          setNotePage(currentNotePage - 1);
-                          unlinkedSection.current?.scrollIntoView?.({
-                            block: "start",
-                          });
-                        }}
-                      >
-                        Previous
-                      </Button>
-                      <span className="text-muted-foreground text-xs">
-                        {currentNotePage + 1} / {notePageCount}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11"
-                        disabled={currentNotePage + 1 >= notePageCount}
-                        onClick={() => {
-                          setNotePage(currentNotePage + 1);
-                          unlinkedSection.current?.scrollIntoView?.({
-                            block: "start",
-                          });
-                        }}
-                      >
-                        Next
-                      </Button>
-                    </nav>
-                  )}
-                </div>
-              </section>
             )}
           </div>
           <aside
@@ -488,6 +305,7 @@ export function ExploreView({
 }
 
 function NoteMemberships({ documentId }: { documentId: string }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const query = useQuery(trpc.explore.memberships.queryOptions({ documentId }));
   if (!query.data?.length) return null;
@@ -497,7 +315,7 @@ function NoteMemberships({ documentId }: { documentId: string }) {
       {query.data.map((c) => (
         <Link
           key={c.id}
-          href={`/explore/clusters/${c.id}`}
+          href={`/w/${workspaceId}/explore/clusters/${c.id}`}
           className="inline-flex min-h-11 items-center rounded-lg border px-3 hover:bg-accent/30"
         >
           {c.name ?? c.generatedName}

@@ -3,25 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { workspaceIdFromPath, workspacePath } from "~/workspaces/paths";
 import { createClientTool } from "../../utils/create-client-tool";
 import { zNavigateJournalEntryInput } from "./schema";
 
 export function useNavigateJournalEntryTool(
-  workspaceId = "",
-  isCurrent = () => true,
+  workspaceId: string,
+  isCurrent: () => boolean,
 ) {
   const router = useRouter();
   const { openDay, visit } = useJournal();
   const { whenEditorReady, prepareEdits } = useJournlAgent();
   const tool = createClientTool({
     execute: async (toolCall, chat) => {
-      const entry = workspacePath(
-        `/journal/${toolCall.input.date}`,
-        workspaceId,
-      );
+      const entry = `/w/${workspaceId}/journal/${toolCall.input.date}`;
       // The open journal can go to any of its days, also the one in the address.
-      if (visit && workspaceIdFromPath(visit.path) === workspaceId)
+      if (visit?.path.startsWith(`/w/${workspaceId}/`))
         openDay(toolCall.input.date);
       else router.push(entry);
       try {

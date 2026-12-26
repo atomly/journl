@@ -69,10 +69,10 @@ permitted workspace. This includes searches, live updates, background jobs and
 assistant tools. A failed lookup does not reveal that something exists.
 [Database access](0012-database-access.md) explains the layers.
 
-The original Personal workspace reuses the account's ID. Old dated links and
-saved Explore maps keep working without a lookup table. If someone deletes that
-workspace, an old dated link fails. It never opens a different entry from the
-same day.
+The first time an account opens Journl, it gets a workspace named Personal. The
+last workspace cannot be deleted. So every open notebook has one, every row
+belongs to one, and every request about writing names one. A request without a workspace is refused. No
+code guesses which workspace was meant.
 
 ## Moving
 
@@ -178,8 +178,6 @@ workspace. A pending save continues after a switch.
   uses. A query without one is a bug, even if it checks the account.
 - A person with one workspace sees few new controls. Journl hides the move
   actions and the assistant's source selection until there is a second one.
-- Explore keeps a column named `user_id` that now holds a workspace ID. A
-  rename needs the [migration process](https://github.com/atomly/journl/issues/636).
 
 To test a change here, use two accounts, two workspaces and two tabs. Try an ID
 from another account, a move during a save, the same day in both workspaces,
@@ -199,7 +197,7 @@ original.
   [search and AI](https://github.com/atomly/journl/issues/570).
 - [Workspace and membership](../../packages/db/src/core/workspace.schema.ts)
   and [moves](../../apps/web/src/workspaces/move.ts).
-- [Workspace from the URL](../../apps/web/src/workspaces/paths.ts),
+- [The workspace on screen](../../apps/web/src/workspaces/workspace-scope.tsx),
   [document access](../../apps/web/src/documents/access.ts) and
   [assistant scope](../../apps/web/src/ai/workspace-scope.ts).
 - [Database tests](../../apps/web/src/workspaces/workspaces.integration.spec.ts)

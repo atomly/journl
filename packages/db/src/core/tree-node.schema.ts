@@ -38,11 +38,11 @@ export const TreeNode = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    index("tree_node_user_id_id_idx").on(t.workspace_id, t.id),
-    uniqueIndex("tree_node_user_folder_unique_idx")
+    index("tree_node_workspace_id_idx").on(t.workspace_id, t.id),
+    uniqueIndex("tree_node_workspace_folder_unique_idx")
       .on(t.workspace_id, t.folder_id)
       .where(sql`${t.folder_id} is not null`),
-    uniqueIndex("tree_node_user_page_unique_idx")
+    uniqueIndex("tree_node_workspace_page_unique_idx")
       .on(t.workspace_id, t.page_id)
       .where(sql`${t.page_id} is not null`),
     check(
@@ -57,7 +57,7 @@ export const TreeNode = snakeCase.table.withRLS(
       "tree_node_page_target_matches_type",
       sql`(${t.node_type} != 'page') or (${t.page_id} is not null and ${t.folder_id} is null)`,
     ),
-    index("tree_node_user_node_type_idx").on(t.workspace_id, t.node_type),
+    index("tree_node_workspace_node_type_idx").on(t.workspace_id, t.node_type),
   ],
 );
 

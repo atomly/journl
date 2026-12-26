@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { testWorkspaceSelection } from "~/testing/workspace";
 import {
   InvalidDocumentWriterRequest,
   parseDocumentWriterRequest,
@@ -9,6 +10,7 @@ const input = {
   instruction: "Improve the phrasing",
   scope: "document",
   targetEditor: "page:00000000-0000-4000-8000-000000000001",
+  workspace: testWorkspaceSelection,
 };
 
 test("writer snapshot keeps stable identities and unsaved content", () => {

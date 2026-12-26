@@ -6,12 +6,13 @@ import {
   type NodeProps,
   Position,
 } from "@xyflow/react";
+import Link from "next/link";
 import { useMemo } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { layoutMap } from "~/references/explore-layout";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import type { RouterOutputs } from "~/trpc";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {
   type ExploreCamera,
   ExploreFlow,
@@ -25,6 +26,7 @@ export function ThreadCard({
   thread: Thread;
   onSelect?: (id: string) => void;
 }) {
+  const workspaceId = useWorkspaceId();
   return (
     <div className="group flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-4 transition-colors hover:border-primary/60 hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-ring">
       <div>
@@ -56,7 +58,7 @@ export function ThreadCard({
       <p className="mt-auto flex items-center justify-between gap-2 text-muted-foreground text-xs">
         <span>{exploreUpdatedLabel(thread.lastActivity)}</span>
         <Link
-          href={`/explore/clusters/${thread.id}`}
+          href={`/w/${workspaceId}/explore/clusters/${thread.id}`}
           className="inline-flex min-h-11 items-center text-link"
         >
           Explore thread →
@@ -74,6 +76,7 @@ function MapThreadCard({
   sourcePosition,
   targetPosition,
 }: NodeProps<ThreadNode>) {
+  const workspaceId = useWorkspaceId();
   return (
     <div
       className={`h-[230px] rounded-[2.5rem] border p-4 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/50" : data.linked ? "border-primary/50 bg-card" : "border-border/70 bg-card/60"}`}
@@ -109,7 +112,7 @@ function MapThreadCard({
         </span>
         <Link
           className="inline-flex min-h-11 items-center text-link"
-          href={`/explore/clusters/${data.thread.id}`}
+          href={`/w/${workspaceId}/explore/clusters/${data.thread.id}`}
         >
           Explore thread →
         </Link>

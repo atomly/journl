@@ -5,9 +5,7 @@ import { HydrateClient, prefetchInfinite, workspaceTRPC } from "~/trpc/server";
 /** Loads the journal around today. The layout shows it. */
 export default withAuth(async function JournalPage({
   params,
-}: {
-  params: Promise<{ workspaceId: string }>;
-}) {
+}: PageProps<"/w/[workspaceId]/journal">) {
   const { workspaceId } = await params;
   const trpc = workspaceTRPC(workspaceId);
   return (

@@ -11,11 +11,12 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@acme/ui/tooltip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileOutput } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { folderDestinationLabels } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
-import { useWorkspaceRouter } from "~/workspaces/navigation";
 import { useTopLevelName } from "~/workspaces/use-workspaces";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 export function JournalEntryConvertToPage({
   date,
@@ -29,6 +30,7 @@ export function JournalEntryConvertToPage({
   /** Saves pending edits first, so the new page has all of the writing. */
   flush?: () => Promise<void>;
 }) {
+  const workspaceId = useWorkspaceId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(title);
   const [error, setError] = useState("");
@@ -43,7 +45,7 @@ export function JournalEntryConvertToPage({
   });
   const labels = folderDestinationLabels(folders.data ?? []);
   const topLevel = useTopLevelName();
-  const router = useWorkspaceRouter();
+  const router = useRouter();
   const convert = useMutation(trpc.journal.convertToPage.mutationOptions());
   return (
     <>
@@ -106,7 +108,7 @@ export function JournalEntryConvertToPage({
                     queryClient.invalidateQueries({ queryKey }),
                   ),
                 );
-                router.push(`/pages/${result.page.id}`);
+                router.push(`/w/${workspaceId}/pages/${result.page.id}`);
                 router.refresh();
               } catch (error) {
                 setError(

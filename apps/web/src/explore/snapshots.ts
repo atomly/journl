@@ -90,7 +90,9 @@ export async function refreshExploreSnapshot(workspaceId: string) {
         const notes: ClusterNote[] = rows
           .filter((r) => r.pageId || r.date)
           .map((r) => ({
-            href: r.pageId ? `/pages/${r.pageId}` : `/journal/${r.date}`,
+            href: r.pageId
+              ? `/w/${workspaceId}/pages/${r.pageId}`
+              : `/w/${workspaceId}/journal/${r.date}`,
             id: r.id,
             kind: r.pageId ? "page" : "journal",
             title: r.pageTitle ?? r.date!,

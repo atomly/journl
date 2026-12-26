@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import messageSquareText from "@lucide/icons/icons/message-square-text";
 import { defineBlock } from "../spec/block";
+import { messageSquareText } from "./icons";
 import { blockProps } from "./properties";
 
 /** Text that stands out from the rest, such as a note or a tip. */

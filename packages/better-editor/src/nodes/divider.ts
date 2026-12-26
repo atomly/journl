@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import minus from "@lucide/icons/icons/minus";
 import { defineBlock } from "../spec/block";
+import { minus } from "./icons";
 import { blockProps } from "./properties";
 
 export const divider = defineBlock("divider", {

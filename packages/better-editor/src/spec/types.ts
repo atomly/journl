@@ -35,12 +35,14 @@ export type NodeDefinition = {
   readonly fallback?: (input: unknown) => Fallback;
   /** What the menus of the editor offer for it. */
   readonly menu?: readonly BlockMenuEntry[];
+  // These run for every block while someone types. They get the properties of
+  // an open document, which were checked when it was read.
   /** What to write in it while it is empty. */
-  readonly placeholder?: (input: unknown) => string;
+  placeholder?(props: unknown): string;
   /** Its level in the outline of a document, or nothing if it is not a heading. */
-  readonly outline?: (input: unknown) => number | undefined;
+  outline?(props: unknown): number | undefined;
   /** Whether it has an arrow that hides the blocks inside it. */
-  readonly collapsible?: (input: unknown) => boolean;
+  collapsible?(props: unknown): boolean;
 };
 export type MarkDefinition = {
   readonly kind: "mark";

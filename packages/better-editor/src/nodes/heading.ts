@@ -1,12 +1,13 @@
-/// <reference path="./icons.d.ts" />
-import chevronRight from "@lucide/icons/icons/chevron-right";
-import heading1 from "@lucide/icons/icons/heading-1";
-import heading2 from "@lucide/icons/icons/heading-2";
-import heading3 from "@lucide/icons/icons/heading-3";
-import heading4 from "@lucide/icons/icons/heading-4";
-import heading5 from "@lucide/icons/icons/heading-5";
-import heading6 from "@lucide/icons/icons/heading-6";
 import { defineBlock } from "../spec/block";
+import {
+  chevronRight,
+  heading1,
+  heading2,
+  heading3,
+  heading4,
+  heading5,
+  heading6,
+} from "./icons";
 import { blockProps } from "./properties";
 
 const levels = [

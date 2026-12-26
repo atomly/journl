@@ -9,6 +9,7 @@ import {
   selectedBlock,
   selectedBlocks,
 } from "@acme/better-editor/engine/commands";
+import { definitionOf } from "@acme/better-editor/engine/compile";
 import {
   canChangeBlockType,
   changeBlockType,
@@ -20,7 +21,6 @@ import {
 } from "@acme/better-editor/ui/controls";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
-import { journlDocument } from "@acme/document/definition";
 import { Button } from "@acme/ui/button";
 import {
   DropdownMenu,
@@ -47,14 +47,15 @@ export type BlockTypes = {
 };
 
 export function blockTypes(state: EditorState): BlockTypes {
+  const definition = definitionOf(state.schema);
   const types = new Set(
     selectedBlocks(state).map(({ node }) => {
       const body = node.firstChild;
-      return body && entryOf(journlDocument, body.type.name, body.attrs.props);
+      return body && entryOf(definition, body.type.name, body.attrs.props);
     }),
   );
   return {
-    choices: blockEntries(journlDocument).filter(({ props, type }) =>
+    choices: blockEntries(definition).filter(({ props, type }) =>
       canChangeBlockType(state, type, props),
     ),
     current: types.size === 1 ? ([...types][0] ?? undefined) : undefined,

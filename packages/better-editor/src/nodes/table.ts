@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import grid from "@lucide/icons/icons/table";
 import { defineBlock } from "../spec/block";
+import { grid } from "./icons";
 import { blockProps } from "./properties";
 
 export const table = defineBlock("table", {

@@ -42,12 +42,9 @@ export function defineBlock<
     ? { fallback: (props: StandardSchemaV1.InferOutput<S>) => Fallback }
     : { fallback?: never }),
 ) {
-  const { collapsible, content, fallback, outline, placeholder, props } =
-    options;
+  const { props, content, fallback, placeholder } = options;
   return Object.freeze({
-    collapsible: collapsible
-      ? (input: unknown) => collapsible(validateProps(props, input, name))
-      : undefined,
+    collapsible: options.collapsible,
     content,
     default: options.default,
     fallback: fallback
@@ -57,15 +54,9 @@ export function defineBlock<
     menu: options.menu,
     name,
     optionalProps: options.optionalProps,
-    outline: outline
-      ? (input: unknown) => outline(validateProps(props, input, name))
-      : undefined,
+    outline: options.outline,
     placeholder:
-      typeof placeholder === "function"
-        ? (input: unknown) => placeholder(validateProps(props, input, name))
-        : placeholder === undefined
-          ? undefined
-          : () => placeholder,
+      typeof placeholder === "string" ? () => placeholder : placeholder,
     props,
   });
 }

@@ -148,8 +148,6 @@ export type SlashMenuProps = Omit<
   editor?: Editor;
   /** Without it, every block that the definition of the editor offers. */
   items?: SlashItemSource;
-  /** Draws one row. Its shortcut is added after it. */
-  renderItem?: (item: SlashMenuItem, state: { active: boolean }) => ReactNode;
   empty?: ReactNode;
   loadingContent?: ReactNode;
   errorContent?: ReactNode;
@@ -159,7 +157,6 @@ export type SlashMenuProps = Omit<
 export function SlashMenu({
   editor: explicit,
   items,
-  renderItem,
   empty = "No commands found",
   loadingContent = "Loading commands…",
   errorContent = "Commands could not be loaded",
@@ -243,19 +240,13 @@ export function SlashMenu({
                 onSelect={() => select(item.id)}
                 value={item.id}
               >
-                {renderItem?.(item, {
-                  active: item === query.items[query.index],
-                }) ?? (
-                  <>
-                    {item.icon && (
-                      <BlockIcon
-                        className="text-muted-foreground"
-                        icon={item.icon}
-                      />
-                    )}
-                    <span className="min-w-0 truncate">{item.title}</span>
-                  </>
+                {item.icon && (
+                  <BlockIcon
+                    className="text-muted-foreground"
+                    icon={item.icon}
+                  />
                 )}
+                <span className="min-w-0 truncate">{item.title}</span>
                 {item.shortcut && (
                   // Screen readers would spell this out after every name.
                   <CommandShortcut aria-hidden className="tracking-normal">

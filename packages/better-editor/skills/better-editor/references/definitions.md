@@ -103,7 +103,9 @@ export const tip = defineBlock("tip", {
 - **`menu`** has one entry for each way to add the block. A heading has one for
   each level, with different `props`. Without a `menu`, no menu offers the block.
 - **`icon`** is data in the format of `@lucide/icons`, because the server reads
-  definitions too. An entry can go without one.
+  definitions too. Import single icons, because the index loads all of them. They
+  have no types yet, so declare the module `@lucide/icons/icons/*` once.
+  An entry can go without an icon.
 - **`shortcut`** is only shown. It does not make the editor react to it.
 - **`placeholder`** can be a function of the properties.
 - **`outline`** returns the level of a heading. The table of contents lists every

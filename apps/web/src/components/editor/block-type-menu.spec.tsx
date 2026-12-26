@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { createEditor } from "@acme/better-editor/engine/editor";
+import { paragraph } from "@acme/better-editor/nodes/paragraph";
+import { quote } from "@acme/better-editor/nodes/quote";
+import { compose } from "@acme/better-editor/spec/compose";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { expect, test } from "vitest";
@@ -40,6 +43,18 @@ test("the current type names the level and kind of a heading", () => {
 test("several blocks share a current type only when they all have it", () => {
   expect(types(text, { ...text, id: "c" }).current).toBe("Text");
   expect(types(text, heading).current).toBeUndefined();
+});
+
+test("a note offers only the types that it knows", () => {
+  const editor = createEditor({
+    definition: compose(paragraph, quote),
+    element: document.createElement("div"),
+    extensions: [],
+    initialBlocks: [{ content: "One", id: "a", type: "paragraph" }],
+  });
+  const { choices } = blockTypes(editor.state);
+  editor.destroy();
+  expect(choices.map(({ title }) => title)).toEqual(["Text", "Quote"]);
 });
 
 test("text cannot turn into a block without text", () => {

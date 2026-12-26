@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import type from "@lucide/icons/icons/type";
 import { defineBlock } from "../spec/block";
+import { text } from "./icons";
 import { blockProps } from "./properties";
 
 export const paragraph = defineBlock("paragraph", {
@@ -9,7 +8,7 @@ export const paragraph = defineBlock("paragraph", {
   menu: [
     {
       group: "Text",
-      icon: type,
+      icon: text,
       keywords: ["paragraph", "plain"],
       title: "Text",
     },

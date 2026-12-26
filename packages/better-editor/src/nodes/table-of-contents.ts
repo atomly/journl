@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import listTree from "@lucide/icons/icons/list-tree";
 import { defineBlock } from "../spec/block";
+import { listTree } from "./icons";
 import { blockProps } from "./properties";
 
 /** Lists the headings of its document. The list itself is never stored. */

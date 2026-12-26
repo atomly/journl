@@ -179,6 +179,9 @@ catalogs:
     '@floating-ui/react':
       specifier: 0.27.20
       version: 0.27.20
+    '@lucide/icons':
+      specifier: ~1.55.0
+      version: 1.55.0
     '@storybook/addon-a11y':
       specifier: 11.0.7
       version: 11.0.7
@@ -292,7 +295,7 @@ catalogs:
       version: 22.6.2
     tailwindcss:
       specifier: ~4.3.3
-      version: 4.3.3
+      version: 4.3.5
     tw-animate-css:
       specifier: ~1.4.0
       version: 1.4.0
@@ -774,7 +777,7 @@ importers:
         specifier: 'catalog:'
         version: 0.27.20(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@lucide/icons':
-        specifier: ~1.55.0
+        specifier: 'catalog:'
         version: 1.55.0
       '@standard-schema/spec':
         specifier: 1.1.0
@@ -12161,7 +12164,7 @@ snapshots:
   better-call@1.3.2(zod@4.6.7):
     dependencies:
       '@better-auth/utils': 0.3.1
-      '@better-fetch/fetch': 1.3.2
+      '@better-fetch/fetch': 1.3.3
       rou3: 0.7.12
       set-cookie-parser: 3.1.2
     optionalDependencies:

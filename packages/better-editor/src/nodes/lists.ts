@@ -1,9 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import chevronRight from "@lucide/icons/icons/chevron-right";
-import list from "@lucide/icons/icons/list";
-import listOrdered from "@lucide/icons/icons/list-ordered";
-import listTodo from "@lucide/icons/icons/list-todo";
 import { defineBlock } from "../spec/block";
+import { chevronRight, list, listOrdered, listTodo } from "./icons";
 import { blockProps } from "./properties";
 
 export const bulletListItem = defineBlock("bulletListItem", {

@@ -1,6 +1,5 @@
-/// <reference path="./icons.d.ts" />
-import quoteIcon from "@lucide/icons/icons/quote";
 import { defineBlock } from "../spec/block";
+import { quoteIcon } from "./icons";
 import { blockProps } from "./properties";
 
 export const quote = defineBlock("quote", {

@@ -30,11 +30,9 @@ export function definitionOf(schema: Schema): DocumentDefinition {
   return schema.topNodeType.spec.betterEditorDefinition;
 }
 
-/** The definition of the block that has this body. */
+/** The definition of the block that has this body. Its type carries it. */
 export function blockDefinition(body: PMNode): NodeDefinition | undefined {
-  const { name, schema } = body.type;
-  const block = definitionOf(schema).find((node) => node.name === name);
-  return block?.kind === "block" ? block : undefined;
+  return body.type.spec.betterEditorNode;
 }
 
 function customNode(node: NodeDefinition) {
@@ -122,6 +120,7 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
   compose(...definition);
   defaultBlock(definition);
   const selected = new Map(definition.map((item) => [item.name, item]));
+  const nodes = new Map(selected);
   const extensions = documentExtensions().filter((item) => {
     if (
       ["doc", "text", "betterEditorBlock", "betterEditorChildren"].includes(
@@ -171,7 +170,7 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
       extendNodeSchema(extension) {
         return extension.name === "doc"
           ? { betterEditorDefinition: definition }
-          : {};
+          : { betterEditorNode: nodes.get(extension.name) };
       },
       name: "betterEditorDefinition",
     }),

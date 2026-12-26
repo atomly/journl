@@ -8,6 +8,54 @@ const containers = new Set(
 );
 const blocksInside = "p,h1,h2,h3,h4,h5,h6,blockquote";
 
+/** Take away what a page doesn't show, so that it can't become an empty line. */
+function removeHidden(root: DocumentFragment) {
+  const hidden: Node[] = [
+    ...root.querySelectorAll(
+      "style,script,title,meta,link,br.Apple-interchange-newline",
+    ),
+  ];
+  const comments = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  while (comments.nextNode()) hidden.push(comments.currentNode);
+  for (const node of hidden) node.parentNode?.removeChild(node);
+}
+
+const inlineElements = "a,b,strong,i,em,u,s,del,ins,font,span,code,small,mark";
+const blockElements =
+  "p,h1,h2,h3,h4,h5,h6,pre,table,hr,blockquote,ul,ol,li,div,article,section,main,header,footer";
+
+/**
+ * Take away inline elements around blocks, such as the `<b>` that Google Docs
+ * puts around everything. What one means, such as a link, goes to the text.
+ */
+function unwrapBlocks(root: DocumentFragment) {
+  const wrappers = [...root.querySelectorAll(inlineElements)].filter(
+    (element) => element.querySelector(blockElements),
+  );
+  for (const wrapper of wrappers.reverse()) {
+    const push = (parent: Element) => {
+      let copy: Node | undefined;
+      for (const node of [...parent.childNodes]) {
+        if (
+          node instanceof HTMLElement &&
+          (node.matches(blockElements) || node.querySelector(blockElements))
+        ) {
+          copy = undefined;
+          push(node);
+        } else if (copy || node.textContent?.trim()) {
+          if (!copy) {
+            copy = wrapper.cloneNode();
+            parent.insertBefore(copy, node);
+          }
+          copy.appendChild(node);
+        }
+      }
+    };
+    push(wrapper);
+    wrapper.replaceWith(...wrapper.childNodes);
+  }
+}
+
 /** Leave only items, and the blocks that nested lists became, in a list. Loose
  * text gets an item and a wrapper around items goes away, so nothing is lost. */
 function tidyList(list: Element) {
@@ -23,10 +71,7 @@ function tidyList(list: Element) {
       const inside = [...element.childNodes];
       element.replaceWith(...inside);
       inside.forEach(tidy);
-    } else if (
-      element?.tagName === "IMG" ||
-      (!(node instanceof Comment) && node.textContent?.trim())
-    ) {
+    } else if (element?.tagName === "IMG" || node.textContent?.trim()) {
       if (!loose) {
         loose = document.createElement("li");
         node.before(loose);
@@ -77,6 +122,10 @@ export function normalizePastedHTML(
   const isOwned = Boolean(
     template.content.querySelector("[data-better-editor-block]"),
   );
+  if (!isOwned) {
+    removeHidden(template.content);
+    unwrapBlocks(template.content);
+  }
   for (const list of [
     ...template.content.querySelectorAll("ul,ol"),
   ].reverse()) {

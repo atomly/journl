@@ -8,8 +8,8 @@ import { decodeBlocks } from "./tiptap";
 
 const { markdown } = interchange(testDocument);
 
-/** What a pasted piece of HTML becomes, as Markdown. */
-function pasted(html: string): string[] {
+/** The blocks that a pasted piece of HTML becomes on an empty note. */
+function pastedBlocks(html: string) {
   const editor = createEditor({
     definition: testDocument,
     element: document.createElement("div"),
@@ -22,13 +22,17 @@ function pasted(html: string): string[] {
       html,
       Object.assign(new Event("paste"), { clipboardData: null }),
     );
-    return markdown(decodeBlocks(editor.state.doc), { compactLists: true })
-      .split("\n")
-      .filter((line) => line.trim());
+    return decodeBlocks(editor.state.doc);
   } finally {
     editor.destroy();
   }
 }
+
+/** The same as Markdown, without the empty lines between blocks. */
+const pasted = (html: string) =>
+  markdown(pastedBlocks(html), { compactLists: true })
+    .split("\n")
+    .filter((line) => line.trim());
 
 test("a list beside the items of another list goes under the item before it", () => {
   expect(
@@ -79,4 +83,35 @@ test("a picture or a video beside text is kept", () => {
   const markdown = pasted(html).join("\n");
   expect(markdown).toContain("https://example.com/a.png");
   expect(markdown).toContain("https://example.com/b.mp4");
+});
+
+test("what Google Docs and Word put around the text leaves no empty lines", () => {
+  const docs = (text: string) =>
+    `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">${text}</b><br class="Apple-interchange-newline">`;
+  expect(pastedBlocks(docs("<p>One</p><ul><li>Two</li></ul>"))).toMatchObject([
+    { content: [{ styles: {}, text: "One" }], type: "paragraph" },
+    { content: [{ styles: {}, text: "Two" }], type: "bulletListItem" },
+  ]);
+  // An empty line in the middle was written by a person.
+  expect(pastedBlocks(docs("<p>One</p><br><p>Two</p>"))).toHaveLength(3);
+  expect(
+    pastedBlocks(
+      "<html><head><title>Note</title><style>p { margin: 0 }</style></head><body>\n<!--StartFragment--><p>One</p><p>Two</p><!--EndFragment-->\n</body></html>",
+    ),
+  ).toHaveLength(2);
+});
+
+test("a link or bold text around blocks stays on their text", () => {
+  expect(
+    pasted(
+      '<a href="https://example.com/"><h2>Title</h2><p>More <em>to read</em></p></a>',
+    ),
+  ).toEqual([
+    "## [Title](https://example.com/)",
+    "[More *to read*](https://example.com/)",
+  ]);
+  expect(pasted("<strong><p>One</p><ul><li>Two</li></ul></strong>")).toEqual([
+    "**One**",
+    "- **Two**",
+  ]);
 });

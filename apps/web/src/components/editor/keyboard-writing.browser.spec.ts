@@ -448,7 +448,7 @@ test("pasting blocks that Journl cannot read changes nothing", async ({
   await expect(saveStatus(page)).toContainText("Saved");
 });
 
-test("a nested list in the form of Google Docs keeps every line", async ({
+test("a nested list in the form of Google Docs keeps every line, and adds none", async ({
   page,
 }) => {
   const editor = await openNote(page, [block("paragraph", "")]);
@@ -456,7 +456,7 @@ test("a nested list in the form of Google Docs keeps every line", async ({
   // Google Docs puts the inner list beside the items, not inside one.
   await paste(editor, {
     "text/html":
-      '<ul><li aria-level="1"><p><span>Pack</span></p></li><ul><li aria-level="2"><p><span>Tent</span></p></li><ul><li aria-level="3"><p><span>Pegs</span></p></li></ul><li aria-level="2"><p><span>Stove</span></p></li></ul><li aria-level="1"><p><span>Leave</span></p></li></ul>',
+      '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><ul><li aria-level="1"><p><span>Pack</span></p></li><ul><li aria-level="2"><p><span>Tent</span></p></li><ul><li aria-level="3"><p><span>Pegs</span></p></li></ul><li aria-level="2"><p><span>Stove</span></p></li></ul><li aria-level="1"><p><span>Leave</span></p></li></ul></b><br class="Apple-interchange-newline">',
     "text/plain": "Pack\nTent\nPegs\nStove\nLeave",
   });
   const pasted = ["• Pack", "  • Tent", "    • Pegs", "  • Stove", "• Leave"];

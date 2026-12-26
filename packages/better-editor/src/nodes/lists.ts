@@ -19,6 +19,7 @@ function numbering(item: Element) {
 export const bulletListItem = defineBlock("bulletListItem", {
   content: "inline",
   html: { read: { matches: "ul > li" } },
+  keys: { backspaceAtStart: "move out", enterWhenEmpty: "leave" },
   list: {},
   markdown: {
     read: (node, { body }) =>
@@ -42,6 +43,11 @@ export const bulletListItem = defineBlock("bulletListItem", {
 export const numberedListItem = defineBlock("numberedListItem", {
   content: "inline",
   html: { read: { matches: "ol > li", props: numbering } },
+  keys: {
+    backspaceAtStart: "become text",
+    enterWhenEmpty: "leave",
+    notCopied: ["start", "restart"],
+  },
   list: {
     ordered: true,
     restarts: ({ restart = false }) => restart,
@@ -78,6 +84,12 @@ export const checkListItem = defineBlock("checkListItem", {
     write: ({ props, text }) =>
       `<input type="checkbox" disabled${props.checked ? " checked" : ""}> ${text}`,
   },
+  keys: ({ checked }) => ({
+    backspaceAtStart: "move out",
+    enterWhenEmpty: "leave",
+    modEnter: { checked: !checked },
+    notCopied: ["checked"],
+  }),
   list: {},
   markdown: {
     read: (node, { body }) =>
@@ -107,6 +119,7 @@ export const checkListItem = defineBlock("checkListItem", {
 export const toggleListItem = defineBlock("toggleListItem", {
   collapsible: () => true,
   content: "inline",
+  keys: { backspaceAtStart: "move out", enterWhenEmpty: "leave" },
   list: {},
   menu: [
     {

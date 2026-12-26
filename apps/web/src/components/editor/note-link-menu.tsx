@@ -1,5 +1,6 @@
 "use client";
 
+import { openMenu } from "@acme/better-editor/engine/keys";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import type { ReferencePreviewData } from "@acme/references";
 import { useIsMobile } from "@acme/ui/use-mobile";
@@ -31,21 +32,15 @@ import { journalToday } from "~/lib/journal-date";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { type LinkableNote, NoteLinkList } from "./note-link-list";
-import {
-  closeNoteLinks,
-  insertNoteLink,
-  type NoteLinkKeys,
-  noteLinkQuery,
-} from "./note-links";
+import { closeNoteLinks, insertNoteLink, noteLinkQuery } from "./note-links";
 
 type Query = NonNullable<ReturnType<typeof noteLinkQuery>>;
 
-/** The list under `@`. Mount it next to the editor that has `createNoteLinks`. */
+/** The list under `@`. Mount it next to the editor that has `noteLinks`. */
 export function NoteLinkMenu(props: {
   /** The note being written, which has no use for a link to itself. */
   documentId?: string;
   editor: Editor;
-  keys: NoteLinkKeys;
 }) {
   const { editor } = props;
   const query = useEditorSelector(
@@ -60,7 +55,6 @@ export function NoteLinkMenu(props: {
 function OpenMenu({
   documentId,
   editor,
-  keys,
   query,
 }: Parameters<typeof NoteLinkMenu>[0] & { query: Query }) {
   const { active: workspace, list: workspaces } = useWorkspaces();
@@ -97,7 +91,11 @@ function OpenMenu({
   });
 
   useLayoutEffect(() => {
-    keys.onKeyDown = (event) => {
+    return openMenu(editor, (event) => {
+      if (event.key === "Escape") {
+        closeNoteLinks(editor);
+        return true;
+      }
       if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey)
         return false;
       if (event.key === "Enter" && !event.shiftKey) {
@@ -110,10 +108,7 @@ function OpenMenu({
       else if (event.key === "ArrowUp") select((active + rows - 1) % rows);
       else return false;
       return true;
-    };
-    return () => {
-      keys.onKeyDown = undefined;
-    };
+    });
   });
 
   // Nothing is called this, so the "@" was just part of the text.

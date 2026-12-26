@@ -1,5 +1,5 @@
 import { type Command, type Editor, Extension } from "@tiptap/core";
-import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
+import { gapCursor } from "@tiptap/pm/gapcursor";
 import { history, redo, undo } from "@tiptap/pm/history";
 import {
   EditorState,
@@ -13,8 +13,8 @@ import type { DocumentOperation } from "../spec/reader";
 import { readBlock } from "../spec/reader";
 import { duplicateBlock, editTree } from "../spec/tree";
 import { blockId } from "./block-id";
-import { defaultBody, definitionOf } from "./compile";
-import { blockAt, type IdFactory, joinBlocks, splitBlock } from "./identity";
+import { definitionOf } from "./compile";
+import { blockAt, type IdFactory } from "./identity";
 import { closeEditorHistory } from "./metadata";
 import {
   BlockRangeSelection,
@@ -393,14 +393,14 @@ export function toggleTextMark(
 }
 
 /**
- * Block editing shortcuts and commands.
+ * Undo and redo, and the cursor beside a block without text.
  *
  * @param options.history - Include the local undo history. Collaborative
  *   editors turn this off because Yjs supplies undo and redo, limited to the
  *   local person's own edits.
  */
 export function editingExtension(
-  createId: IdFactory,
+  _createId: IdFactory,
   options: { history: boolean } = { history: true },
 ) {
   return Extension.create({
@@ -417,166 +417,6 @@ export function editingExtension(
         };
       return { redo: () => command(redo), undo: () => command(undo) };
     },
-    addKeyboardShortcuts() {
-      const enter = () => {
-        const { state, view } = this.editor;
-        if (view.composing || !this.editor.isEditable) return false;
-        if (state.selection instanceof GapCursor) {
-          const wrapper = state.schema.nodes.betterEditorBlock;
-          const paragraph = defaultBody(state.schema);
-          if (!wrapper || !paragraph) return false;
-          const pos = state.selection.from;
-          const tr = state.tr.insert(
-            pos,
-            wrapper.createChecked({ id: createId() }, paragraph),
-          );
-          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)));
-          return true;
-        }
-        const target = selectedBlock(state);
-        if (!target) return false;
-        if (
-          state.selection instanceof NodeSelection &&
-          target.node.firstChild?.isTextblock
-        ) {
-          view.dispatch(
-            state.tr.setSelection(
-              TextSelection.near(state.doc.resolve(target.pos + 2)),
-            ),
-          );
-          return true;
-        }
-        if (!state.selection.$from.parent.isTextblock) {
-          const wrapper = state.schema.nodes.betterEditorBlock;
-          const paragraph = defaultBody(state.schema);
-          if (!wrapper || !paragraph) return false;
-          const pos = target.pos + target.node.nodeSize;
-          const tr = state.tr.insert(
-            pos,
-            wrapper.createChecked({ id: createId() }, paragraph),
-          );
-          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)));
-          return true;
-        }
-        if (state.selection.$from.parent.type.name === "codeBlock") {
-          view.dispatch(state.tr.insertText("\n"));
-          return true;
-        }
-        if (!state.selection.$from.sameParent(state.selection.$to))
-          return false;
-        const offset = state.selection.$from.parentOffset;
-        const transaction = state.tr.deleteSelection();
-        view.dispatch(splitBlock(transaction, target.id, offset, createId));
-        return true;
-      };
-      const join = (backward: boolean) => {
-        const { state, view } = this.editor;
-        if (view.composing) return false;
-        const target = selectedBlock(state);
-        if (!target || !state.selection.empty) return false;
-        const parent = state.selection.$from.parent;
-        const offset = state.selection.$from.parentOffset;
-        if (
-          !parent.isTextblock ||
-          offset !== (backward ? 0 : parent.content.size)
-        )
-          return false;
-        const index = target.index + (backward ? -1 : 1);
-        if (index < 0 || index >= target.siblings.childCount) return false;
-        const adjacent = target.siblings.child(index);
-        const left = backward ? adjacent.firstChild : target.node.firstChild;
-        const right = backward ? target.node.firstChild : adjacent.firstChild;
-        if (!left?.isTextblock || !right?.isTextblock) return false;
-        if (!left.type.validContent(left.content.append(right.content)))
-          return true;
-        view.dispatch(
-          joinBlocks(
-            state.tr,
-            backward ? adjacent.attrs.id : target.id,
-            backward ? target.id : adjacent.attrs.id,
-          ),
-        );
-        return true;
-      };
-      const indent = (outdent: boolean) => {
-        if (this.editor.view.composing) return false;
-        const transaction = indentBlock(this.editor.state, outdent);
-        if (!transaction) return Boolean(selectedBlock(this.editor.state));
-        this.editor.view.dispatch(transaction);
-        return true;
-      };
-      const mark = (name: string) => {
-        if (this.editor.view.composing) return false;
-        const transaction = toggleTextMark(this.editor.state, name);
-        if (!transaction) return false;
-        this.editor.view.dispatch(transaction);
-        return true;
-      };
-      return {
-        Backspace: () => join(true),
-        Delete: () => join(false),
-        Enter: enter,
-        Escape: () => {
-          const { state, view } = this.editor;
-          const target = selectedBlock(state);
-          if (
-            !target ||
-            view.composing ||
-            state.selection instanceof NodeSelection
-          )
-            return false;
-          view.dispatch(
-            state.tr.setSelection(NodeSelection.create(state.doc, target.pos)),
-          );
-          return true;
-        },
-        "Mod-[": () => indent(true),
-        "Mod-]": () => indent(false),
-        "Mod-b": () => mark("bold"),
-        "Mod-d": () => {
-          if (this.editor.view.composing) return false;
-          const tr = duplicateSelectedBlock(this.editor.state, createId);
-          if (!tr) return false;
-          this.editor.view.dispatch(tr.scrollIntoView());
-          return true;
-        },
-        "Mod-Enter": () => {
-          const { state, view } = this.editor;
-          if (view.composing) return false;
-          const target = selectedBlock(state);
-          const body = target?.node.firstChild;
-          if (!target || !body) return false;
-          if (body.type.name === "checkListItem") {
-            view.dispatch(
-              state.tr.setNodeMarkup(target.pos + 1, undefined, {
-                ...body.attrs,
-                props: {
-                  ...body.attrs.props,
-                  checked: !body.attrs.props?.checked,
-                },
-              }),
-            );
-            return true;
-          }
-          return false;
-        },
-        "Mod-i": () => mark("italic"),
-        "Mod-u": () => mark("underline"),
-        ...(options.history
-          ? {
-              "Mod-Shift-z": () => this.editor.commands.redo(),
-              "Mod-y": () => this.editor.commands.redo(),
-              "Mod-z": () => this.editor.commands.undo(),
-            }
-          : {}),
-        "Shift-Enter": () => {
-          this.editor.view.dispatch(this.editor.state.tr.insertText("\n"));
-          return true;
-        },
-        "Shift-Tab": () => indent(true),
-        Tab: () => indent(false),
-      };
-    },
     addProseMirrorPlugins: () =>
       options.history ? [history(), gapCursor()] : [gapCursor()],
     extendNodeSchema: (extension) =>
@@ -584,7 +424,6 @@ export function editingExtension(
         ? { allowGapCursor: true }
         : {},
     name: "better-editor-editing",
-    priority: 1000,
   });
 }
 

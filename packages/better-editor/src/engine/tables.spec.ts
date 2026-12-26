@@ -20,6 +20,7 @@ import {
 import { tableCells } from "../testing/table";
 import { editingExtension } from "./commands";
 import { blockAt, identityExtension } from "./identity";
+import { keysExtension } from "./keys";
 
 test("native table commands preserve BetterEditor identity, content, spans and resized widths", () => {
   let id = 0;
@@ -43,6 +44,7 @@ test("native table commands preserve BetterEditor identity, content, spans and r
     extensions: [
       ...testDocumentExtensions(),
       editingExtension(() => `new-${++id}`),
+      keysExtension(() => `new-${++id}`),
       identityExtension(() => `new-${++id}`),
     ],
   });
@@ -148,7 +150,7 @@ test("Enter adds a line in a table cell and Tab at the end adds a row", () => {
     ]).toJSON(),
     editorProps: { handleScrollToSelection: () => true },
     element: document.createElement("div"),
-    extensions: testDocumentExtensions(),
+    extensions: [...testDocumentExtensions(), keysExtension(() => "new")],
   });
   try {
     let last = 0;

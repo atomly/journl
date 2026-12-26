@@ -18,6 +18,7 @@ import { compileExtensions, firstBlock } from "./compile";
 import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
+import { keysExtension } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
 import { readCursor } from "./read-cursor";
@@ -209,7 +210,8 @@ export function mountEditor({
       clipboardPasteExtension(() => createEditorId()),
       editingExtension(() => createEditorId(), { history: !collaboration }),
       writingExtension(() => createEditorId()),
-      suggestionExtension(() => createEditorId()),
+      keysExtension(() => createEditorId(), { history: !collaboration }),
+      suggestionExtension(),
       identityExtension(() => createEditorId()),
       toggleExtension,
       blockSelectionExtension,

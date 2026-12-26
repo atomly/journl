@@ -18,6 +18,7 @@ import { tableCells } from "../testing/table";
 import { blockPresentationExtensions } from "../ui/block-presentation";
 import { editingExtension, selectedBlock } from "./commands";
 import { blockAt, identityExtension } from "./identity";
+import { keysExtension } from "./keys";
 import { defaultSlashItems, setSlashItems } from "./slash-items";
 import { slashKey, suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
@@ -49,9 +50,10 @@ function setup(
       ),
       ...blockPresentationExtensions(),
       editingExtension(createId),
+      keysExtension(createId),
       identityExtension(createId),
       writingExtension(createId),
-      suggestionExtension(createId),
+      suggestionExtension(),
       toggleExtension,
     ],
   });
@@ -126,9 +128,9 @@ test("input rules and list exit preserve nested writing and checked state", () =
     key("Enter");
     expect(blocks()[1]).toMatchObject({
       id: "fresh-1",
-      props: { checked: false },
       type: "checkListItem",
     });
+    expect(blocks()[1]?.props).not.toMatchObject({ checked: true });
     key("Enter");
     expect(blocks()[1]).toMatchObject({ id: "fresh-1", type: "paragraph" });
     text("### ");

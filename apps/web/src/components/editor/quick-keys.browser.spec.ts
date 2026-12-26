@@ -1,16 +1,13 @@
 import type { Page } from "@playwright/test";
-import { browserFixture } from "~/testing/browser/data";
+import { InputMethod } from "~/testing/browser/document-page";
 import {
   createPageFromSidebar,
   expect,
   test,
 } from "~/testing/browser/fixtures";
 
-/** Where this account's notes are. */
-const home = `/w/${browserFixture.workspaces.owner}`;
-
 async function openPage(page: Page) {
-  await page.goto(`${home}/journal`);
+  await page.goto("/journal");
   await createPageFromSidebar(page);
   const editor = page.getByRole("textbox", {
     exact: true,
@@ -49,26 +46,14 @@ test("an input method writes in the place where the cursor moved to", async ({
   await page.keyboard.type("Inner");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("End");
-  const input = await page.context().newCDPSession(page);
-  const compose = async (text: string) => {
-    await input.send("Input.dispatchKeyEvent", {
-      key: "Process",
-      type: "rawKeyDown",
-      windowsVirtualKeyCode: 229,
-    });
-    await input.send("Input.imeSetComposition", {
-      selectionEnd: text.length,
-      selectionStart: text.length,
-      text,
-    });
-  };
+  const input = await InputMethod.open(page);
   // Japanese, and then a dead key: ´ and e.
-  await compose("に");
-  await compose("にほ");
-  await compose("にほん");
-  await input.send("Input.insertText", { text: "日本" });
-  await compose("´");
-  await input.send("Input.insertText", { text: "é" });
+  await input.compose("に");
+  await input.compose("にほ");
+  await input.compose("にほん");
+  await input.accept("日本");
+  await input.compose("´");
+  await input.accept("é");
   const lines = editor.locator('[data-better-editor-body="paragraph"]');
   await expect(lines).toHaveText(["Outer日本é", "Inner"]);
   await expect(page.locator("[data-save-status]")).toContainText("Saved");

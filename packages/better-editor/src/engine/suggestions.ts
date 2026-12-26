@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core";
+import { type Editor, Extension } from "@tiptap/core";
 import {
   type EditorState,
   Plugin,
@@ -71,7 +71,30 @@ export function applySlashChoice(
   }
   return tr.setMeta(slashKey, { dismiss: true }).scrollIntoView();
 }
-export function suggestionExtension(createId: IdFactory) {
+/** Let the open `/` menu use a key. Answers whether it did. */
+export function pressInSlashMenu(
+  editor: Editor,
+  event: KeyboardEvent,
+  createId: IdFactory,
+) {
+  const { state, view } = editor;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  const current = slashKey.getState(state);
+  if (!current) return false;
+  if (event.key === "Escape") {
+    view.dispatch(state.tr.setMeta(slashKey, { dismiss: true }));
+    return true;
+  }
+  if (!current.items.some((item) => !item.disabled)) return false;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    view.dispatch(state.tr.setMeta(slashKey, { direction }));
+    return true;
+  }
+  const choice = event.key === "Enter" && current.items[current.index];
+  return choice ? executeSlashItem(editor, choice.id, createId) : false;
+}
+export function suggestionExtension() {
   return Extension.create({
     addProseMirrorPlugins() {
       const editor = this.editor;
@@ -86,39 +109,6 @@ export function suggestionExtension(createId: IdFactory) {
                 );
                 return false;
               },
-            },
-            handleKeyDown(view, event) {
-              if (
-                !view.editable ||
-                view.composing ||
-                event.isComposing ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.altKey
-              )
-                return false;
-              const current = slashKey.getState(view.state);
-              if (!current) return false;
-              if (event.key === "Escape") {
-                view.dispatch(
-                  view.state.tr.setMeta(slashKey, { dismiss: true }),
-                );
-                return true;
-              }
-              if (!current.items.some((item) => !item.disabled)) return false;
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                view.dispatch(
-                  view.state.tr.setMeta(slashKey, {
-                    direction: event.key === "ArrowDown" ? 1 : -1,
-                  }),
-                );
-                return true;
-              }
-              if (event.key !== "Enter") return false;
-              const choice = current.items[current.index];
-              return choice
-                ? executeSlashItem(editor, choice.id, createId)
-                : false;
             },
           },
           state: {
@@ -183,6 +173,5 @@ export function suggestionExtension(createId: IdFactory) {
       ];
     },
     name: "better-editor-suggestions",
-    priority: 1100,
   });
 }

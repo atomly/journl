@@ -1,15 +1,7 @@
 import { Extension } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import {
-  addRow,
-  columnResizing,
-  goToNextCell,
-  isInTable,
-  selectedRect,
-  TableMap,
-  tableEditing,
-} from "@tiptap/pm/tables";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { columnResizing, TableMap, tableEditing } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 export const TABLE_MIN_COLUMN_WIDTH = 35;
@@ -56,51 +48,6 @@ function tableHeaders(doc: Node) {
  * Only the frontend schema knows the library's cell attributes/paragraphs. */
 export function tableExtension() {
   return Extension.create({
-    addKeyboardShortcuts() {
-      const tab = (direction: 1 | -1) => {
-        const { state, view } = this.editor;
-        if (view.composing || !isInTable(state)) return false;
-        if (
-          !goToNextCell(direction)(state, view.dispatch) &&
-          direction === 1 &&
-          this.editor.isEditable
-        ) {
-          const bounds = selectedRect(state);
-          const rowStart = bounds.tableStart + bounds.table.content.size;
-          const tr = addRow(state.tr, bounds, bounds.map.height);
-          view.dispatch(
-            tr
-              .setSelection(TextSelection.near(tr.doc.resolve(rowStart + 1)))
-              .scrollIntoView(),
-          );
-        }
-        return true;
-      };
-      return {
-        Backspace: () => {
-          const { state } = this.editor;
-          return (
-            isInTable(state) &&
-            state.selection.empty &&
-            state.selection.$from.parentOffset === 0
-          );
-        },
-        Enter: () => {
-          const { state, view } = this.editor;
-          if (
-            view.composing ||
-            !this.editor.isEditable ||
-            state.selection.$from.parent.type.name !== "tableParagraph" ||
-            !state.selection.$from.sameParent(state.selection.$to)
-          )
-            return false;
-          view.dispatch(state.tr.insertText("\n").scrollIntoView());
-          return true;
-        },
-        "Shift-Tab": () => tab(-1),
-        Tab: () => tab(1),
-      };
-    },
     addProseMirrorPlugins: () => [
       new Plugin<DecorationSet>({
         key: tableHeadersKey,
@@ -124,6 +71,5 @@ export function tableExtension() {
       };
     },
     name: "better-editor-tables",
-    priority: 1100,
   });
 }

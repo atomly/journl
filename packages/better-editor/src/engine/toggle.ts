@@ -10,7 +10,7 @@ import {
 import { selectedBlocks } from "./commands";
 import { blockDefinition } from "./compile";
 import { outlineLevel } from "./headings";
-import { blockAt } from "./identity";
+import { blockAt, insertChildren } from "./identity";
 
 /** The IDs of collapsed blocks. View state: never stored, shared or undone. */
 const collapsedKey = new PluginKey<ReadonlySet<string>>(
@@ -106,26 +106,6 @@ export function nestSection(transaction: Transaction, id: string): Transaction {
   transaction.delete(end, end + content.size);
   insertChildren(transaction, id, content, "end");
   return transaction;
-}
-
-/** Add blocks at the start or end of a block's children. */
-export function insertChildren(
-  transaction: Transaction,
-  id: string,
-  content: Fragment,
-  at: "start" | "end",
-): Transaction {
-  const { node, pos } = blockAt(transaction.doc, id);
-  const body = node.firstChild;
-  const group = transaction.doc.type.schema.nodes.betterEditorChildren;
-  if (!body || !group) throw new Error(`Block cannot have children: ${id}`);
-  const start = pos + 1 + body.nodeSize;
-  if (node.childCount === 1)
-    return transaction.insert(start, group.createChecked(null, content));
-  return transaction.insert(
-    at === "start" ? start + 1 : pos + node.nodeSize - 2,
-    content,
-  );
 }
 
 /** Keeps track of collapsed blocks, and opens one when the cursor lands in it. */

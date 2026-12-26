@@ -26,6 +26,33 @@ export type BlockMenuEntry<Props = unknown> = {
   /** What to type at the start of a line for the same block. Menus show it. */
   readonly shortcut?: string;
 };
+/**
+ * What a block says about keys. All of it is optional: a block that says
+ * nothing splits, joins the line above it, and is copied.
+ */
+export type BlockKeys<Props = Record<string, unknown>> = {
+  /**
+   * Enter at the end. `"text"` goes on with ordinary text, which takes over the
+   * blocks inside. `"text below"` leaves them where they are. `"text inside"`
+   * adds the line in front of them.
+   */
+  enterAtEnd?: "text" | "text below" | "text inside";
+  /** Enter in an empty one moves it out, or makes it ordinary text. */
+  enterWhenEmpty?: "leave";
+  /** Backspace at the start. */
+  backspaceAtStart?: "become text" | "move out";
+  /** Enter on an empty last line inside it moves that line out. */
+  emptyLastLineInside?: "leave";
+  /** Mod+Enter changes these properties. */
+  modEnter?: Partial<Props>;
+  /** Properties that the next one doesn't take over, such as a tick. */
+  notCopied?: readonly (keyof Props & string)[];
+};
+/** What a block knows about itself in an open note. */
+export type BlockNow = {
+  /** Whether the blocks inside it show. */
+  open: boolean;
+};
 export type NodeDefinition = {
   readonly kind: "block" | "inline";
   readonly name: string;
@@ -33,6 +60,7 @@ export type NodeDefinition = {
   readonly content: ContentKind;
   readonly default?: boolean;
   readonly optionalProps?: boolean;
+  readonly keys?: (props: unknown, now: BlockNow) => BlockKeys;
   readonly fallback?: (input: unknown) => Fallback;
   /** What the menus of the editor offer for it. */
   readonly menu?: readonly BlockMenuEntry[];

@@ -18,6 +18,7 @@
     "./engine/editor": "./src/engine/editor.ts",
     "./engine/headings": "./src/engine/headings.ts",
     "./engine/identity": "./src/engine/identity.ts",
+    "./engine/keys": "./src/engine/keys.ts",
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
     "./engine/metadata": "./src/engine/metadata.ts",
     "./engine/placeholder": "./src/engine/placeholder.ts",

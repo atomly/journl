@@ -4,6 +4,7 @@ import { editingExtension } from "@acme/better-editor/engine/commands";
 import { compileExtensions } from "@acme/better-editor/engine/compile";
 import { createEditor } from "@acme/better-editor/engine/editor";
 import { identityExtension } from "@acme/better-editor/engine/identity";
+import { keysExtension } from "@acme/better-editor/engine/keys";
 import {
   fromTiptapDocument,
   toTiptapDocument,
@@ -35,6 +36,7 @@ function setup(text = "") {
     extensions: [
       ...compileExtensions(journlDocument),
       editingExtension(() => crypto.randomUUID()),
+      keysExtension(() => crypto.randomUUID()),
       identityExtension(() => crypto.randomUUID()),
     ],
   });

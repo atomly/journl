@@ -33,7 +33,7 @@ test("undo takes back one thing at a time, also after quick typing", async ({
 test("undo removes a pasted link that could not load, and not what was typed since", async ({
   page,
 }) => {
-  const editor = await openNote(page, [text("See this")]);
+  const editor = await openNote(page, [text("See this"), text("Other")]);
   let fail = () => {};
   const failed = new Promise<void>((resolve) => {
     fail = resolve;
@@ -45,12 +45,14 @@ test("undo removes a pasted link that could not load, and not what was typed sin
   await placeCaret(lines(editor).first(), "See ".length);
   await paste(editor, { "text/plain": "https://example.com/plants" });
   await expect(editor.locator("a")).toHaveCount(1);
-  await page.keyboard.type(" and ");
+  await placeCaret(lines(editor).last());
+  await page.keyboard.type(" words");
   fail();
-  await expectOutline(editor, ["See https://example.com/plants and this"]);
+  const address = "See https://example.com/plantsthis";
+  await expectOutline(editor, [address, "Other words"]);
   await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, ["See https://example.com/plantsthis"]);
+  await expectOutline(editor, [address, "Other"]);
   await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, ["See this"]);
+  await expectOutline(editor, ["See this", "Other"]);
   await expect(saveStatus(page)).toContainText("Saved");
 });

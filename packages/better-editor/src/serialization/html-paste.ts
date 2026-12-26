@@ -110,6 +110,19 @@ function mark(body: Element, kind: NodeDefinition, element: Element) {
     body.setAttribute("data-better-editor-attrs", JSON.stringify({ props }));
 }
 
+/**
+ * Whether this editor copied text from inside one block. ProseMirror writes it
+ * without the block around it, and says that it is open at both ends, so that
+ * it joins the line where it is pasted.
+ */
+function isPartOfText(root: DocumentFragment, definition: DocumentDefinition) {
+  const body = root.querySelector(
+    '[data-better-editor-body][data-pm-slice]:not([data-pm-slice^="0 0"])',
+  );
+  const kind = body && blockForElement(definition, body);
+  return kind?.content === "inline" || kind?.content === "text";
+}
+
 /** Give external HTML blocks explicit siblings while retaining authored lists.
  * ProseMirror still parses marks, links, filtering and insertion. */
 export function normalizePastedHTML(
@@ -119,9 +132,9 @@ export function normalizePastedHTML(
 ): string {
   const template = document.createElement("template");
   template.innerHTML = html;
-  const isOwned = Boolean(
-    template.content.querySelector("[data-better-editor-block]"),
-  );
+  const isOwned =
+    template.content.querySelector("[data-better-editor-block]") !== null ||
+    isPartOfText(template.content, definition);
   if (!isOwned) {
     removeHidden(template.content);
     unwrapBlocks(template.content);

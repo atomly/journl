@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   block,
   openNote,
@@ -7,6 +8,7 @@ import {
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   copied,
+  cut,
   expectOutline,
   expectSelected,
   lines,
@@ -463,4 +465,122 @@ test("a nested list in the form of Google Docs keeps every line, and adds none",
   await expectOutline(editor, pasted);
   await page.reload();
   await expectOutline(editor, pasted);
+});
+
+test("text from a nested block to one after its parent can be cut, pasted and undone", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    block("bulletListItem", "Pack", {
+      children: [
+        block("bulletListItem", "Tent"),
+        block("bulletListItem", "Stove"),
+      ],
+    }),
+    text("Leave at eight"),
+    text(""),
+  ]);
+  const before = ["• Pack", "  • Tent", "  • Stove", "Leave at eight", ""];
+  await expectOutline(editor, before);
+  const line = (words: string) => lines(editor).filter({ hasText: words });
+  await selectLines(line("Tent"), line("Leave at eight"));
+  // The same as for blocks on one level.
+  const plain = "- Tent\n- Stove\n\nLeave at eight";
+  expect(await copied(editor)).toBe(plain);
+
+  const content = await cut(editor);
+  expect(content["text/plain"]).toBe(plain);
+  await expectOutline(editor, ["• Pack", "  • ", ""]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, before);
+
+  await placeCaret(lines(editor).last(), 0);
+  await paste(editor, content);
+  const pasted = ["• Tent", "• Stove", "Leave at eight"];
+  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
+});
+
+test("a copied word joins the line where it is pasted, also from a nested block", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    text("Buy fresh bread"),
+    block("bulletListItem", "Pack", {
+      children: [block("bulletListItem", "Warm socks")],
+    }),
+    block("bulletListItem", "Red apples"),
+    text(""),
+  ]);
+  const line = (words: string) => lines(editor).filter({ hasText: words });
+  /** With the keys of the browser, and what it keeps on the clipboard. */
+  const copy = async (from: Locator, start: number, length: number) => {
+    await placeCaret(from, start);
+    for (let index = 0; index < length; index++)
+      await page.keyboard.press("Shift+ArrowRight");
+    await settle(page);
+    await page.keyboard.press("ControlOrMeta+c");
+  };
+  await copy(line("Buy"), 4, 6);
+  await expectSelected(page, "fresh");
+  await placeCaret(line("Red"), 4);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(line("Red")).toHaveText("Red fresh apples");
+
+  await copy(line("Warm"), 0, 5);
+  await placeCaret(line("Red"), 4);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(line("Red")).toHaveText("Red Warm fresh apples");
+  await placeCaret(lines(editor).last(), 0);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expectOutline(editor, [
+    "Buy fresh bread",
+    "• Pack",
+    "  • Warm socks",
+    "• Red Warm fresh apples",
+    "• Warm ",
+  ]);
+});
+
+test("selected text in a nested block can be dragged to another line", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "Native mouse drag is a desktop interaction",
+  );
+  const editor = await openNote(page, [
+    block("bulletListItem", "Pack", {
+      children: [block("bulletListItem", "Warm socks")],
+    }),
+    text("Buy bread"),
+  ]);
+  const line = (words: string) => lines(editor).filter({ hasText: words });
+  // Not with a double click: the press that starts the drag would be the third.
+  await placeCaret(line("Warm"), 0);
+  for (const _ of "Warm") await page.keyboard.press("Shift+ArrowRight");
+  await settle(page);
+  await expectSelected(page, "Warm");
+  const { from, to } = await editor.evaluate((element) => {
+    const selected = getSelection()?.getRangeAt(0).getBoundingClientRect();
+    const target = [...element.querySelectorAll("p")]
+      .find((node) => node.textContent === "Buy bread")
+      ?.getBoundingClientRect();
+    if (!selected || !target) throw new Error("Nothing to drag");
+    const middle = (rect: DOMRect) => rect.y + rect.height / 2;
+    return {
+      from: { x: selected.x + selected.width / 2, y: middle(selected) },
+      to: { x: target.x + 1, y: middle(target) },
+    };
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y, { steps: 8 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(line("Buy")).toHaveText("WarmBuy bread");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, ["• Pack", "  • Warm socks", "Buy bread"]);
 });

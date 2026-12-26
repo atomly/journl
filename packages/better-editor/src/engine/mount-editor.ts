@@ -7,6 +7,7 @@ import {
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
+import { copiedSlice } from "../serialization/copied-slice";
 import { encodeBlocks } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
 import { blockSelectionExtension } from "./block-selection";
@@ -195,6 +196,7 @@ export function mountEditor({
           return true;
         return false;
       },
+      transformCopied: copiedSlice,
     },
     element,
     enableContentCheck: true,

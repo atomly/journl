@@ -1,27 +1,29 @@
-import type { DocumentBlock } from "@acme/document";
-import type { Page } from "@playwright/test";
-import { openPageWith } from "~/testing/browser/document-page";
-import { expect, expectSaved, test } from "~/testing/browser/fixtures";
+import type { Locator, Page } from "@playwright/test";
+import {
+  block,
+  mention,
+  openNote,
+  pointsTo,
+  words,
+} from "~/testing/browser/document-writer";
+import { expect, test } from "~/testing/browser/fixtures";
+import {
+  caretLine,
+  copied,
+  expectOutline,
+  lines,
+  outline,
+  placeCaret,
+  saveStatus,
+  selectBlocks,
+  selectLines,
+  settle,
+} from "~/testing/browser/writing";
 
-const line = (
-  id: string,
-  content = id,
-  children?: DocumentBlock[],
-): DocumentBlock => ({
-  content,
-  id,
-  type: "paragraph",
-  ...(children ? { children } : {}),
-});
-const divider: DocumentBlock = { id: "divider", type: "divider" };
-const code: DocumentBlock = {
-  content: "let a\nlet b",
-  id: "code",
-  props: { language: "typescript" },
-  type: "codeBlock",
-};
-const table: DocumentBlock = {
-  content: {
+const text = (content: string, children?: ReturnType<typeof block>[]) =>
+  block("paragraph", content, { children });
+const table = () =>
+  block("table", {
     rows: [
       {
         cells: [
@@ -31,189 +33,270 @@ const table: DocumentBlock = {
       },
     ],
     type: "tableContent",
-  },
-  id: "table",
-  type: "table",
-};
-const nested = [
-  line("alpha", "alpha", [line("child"), line("two")]),
-  line("beta"),
+  });
+const card = () =>
+  block("referenceCard", undefined, {
+    props: pointsTo({ url: "https://example.com/" }),
+  });
+const code = () =>
+  block("codeBlock", "let a\nlet b", { props: { language: "typescript" } });
+const nested = () => [
+  text("Things to buy", [text("Soil"), text("Pots")]),
+  text("Call Sam"),
 ];
 
-const undoTo = (
-  page: Page,
-  note: Awaited<ReturnType<typeof openPageWith>>,
-  before: string[],
-) =>
+const line = (editor: Locator, words: string) =>
+  lines(editor).filter({ hasText: words }).first();
+const press = async (page: Page, ...keys: string[]) => {
+  for (const key of keys) await page.keyboard.press(key);
+};
+const undoTo = (page: Page, looks: () => Promise<unknown>, before: unknown) =>
   expect(async () => {
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(() => note.outline(), { timeout: 500 }).toEqual(before);
+    await expect.poll(looks, { timeout: 500 }).toEqual(before);
   }).toPass();
 
-type Place = readonly [block: string, offset: number];
-/** Each case ends with a "!", which shows where the cursor is. */
-const cases: {
-  name: string;
-  blocks: DocumentBlock[];
-  from: Place;
-  to?: Place;
-  keys: string[];
-  after: string[];
-}[] = [
-  {
-    after: ["paragraph: alpha!child", "  paragraph: two", "paragraph: beta"],
-    blocks: nested,
-    from: ["child", 0],
-    keys: ["Backspace"],
-    name: "Backspace in the first line inside a block joins that block",
-  },
-  {
-    after: ["table: onetwo", "paragraph: !below"],
-    blocks: [table, line("below")],
-    from: ["below", 0],
-    keys: ["Backspace", "Backspace", "Backspace"],
-    name: "Backspace below a table leaves the table alone",
-  },
-  {
-    after: ["paragraph: al", "paragraph: !ta"],
-    blocks: [line("alpha"), line("beta")],
-    from: ["alpha", 2],
-    keys: ["Enter"],
-    name: "Enter over text in two blocks removes it and starts a line",
-    to: ["beta", 2],
-  },
-  {
-    after: ["paragraph: above!below"],
-    blocks: [line("above"), divider, line("below")],
-    from: ["below", 0],
-    // It selects the divider, removes it, and joins the lines.
-    keys: ["Backspace", "Backspace", "Backspace"],
-    name: "Backspace below a divider takes one thing at a time",
-  },
-  {
-    after: ["table: onetwo!", "paragraph: next"],
-    blocks: [table, line("empty", ""), line("next")],
-    from: ["empty", 0],
-    keys: ["Backspace"],
-    name: "Backspace in an empty line below a table goes into the table",
-  },
-  {
-    after: ["codeBlock: let a\nlet b!", "paragraph: next"],
-    blocks: [code, line("empty", ""), line("next")],
-    from: ["empty", 0],
-    keys: ["Backspace"],
-    name: "Backspace in an empty line below code goes into the code",
-  },
-  {
-    after: ["paragraph: above!", "table: onetwo"],
-    blocks: [line("above"), table],
-    from: ["above", 5],
-    keys: ["Delete"],
-    name: "Delete above a table leaves the table alone",
-  },
-];
-
-for (const { after, blocks, from, keys, name, to } of cases)
-  test(name, async ({ page }) => {
-    const note = await openPageWith(page, blocks);
-    const before = await note.outline();
-    await note.selectText(from, to);
-    for (const key of keys) await page.keyboard.press(key);
-    await page.keyboard.type("!");
-    await expect.poll(() => note.outline()).toEqual(after);
-    await expectSaved(page);
-    await undoTo(page, note, before);
-  });
-
-test("a letter and a line break leave a selected block as it is", async ({
+test("Backspace in the first line inside a block joins that block", async ({
   page,
 }) => {
-  const note = await openPageWith(page, nested);
-  const before = await note.outline();
-  await note.selectText(["alpha", 2]);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("a");
-  await page.keyboard.press("Shift+Enter");
-  // Enter goes back into its text.
-  await page.keyboard.press("Enter");
+  const editor = await openNote(page, nested());
+  const before = await outline(editor);
+  await placeCaret(line(editor, "Soil"), 0);
+  await press(page, "Backspace");
   await page.keyboard.type("!");
-  await expect
-    .poll(() => note.outline())
-    .toEqual(["paragraph: alpha!", ...before.slice(1)]);
-  await expectSaved(page);
+  await expectOutline(editor, ["Things to buy!Soil", "  Pots", "Call Sam"]);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await undoTo(page, () => outline(editor), before);
 });
 
-test("a letter and a line break leave several selected blocks as they are", async ({
+test("Backspace and Delete next to a table leave the table alone", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [text("Above"), table(), text("Below")]);
+  await placeCaret(line(editor, "Below"), 0);
+  await press(page, "Backspace", "Backspace", "Backspace");
+  await page.keyboard.type("!");
+  await placeCaret(line(editor, "Above"));
+  await press(page, "Delete");
+  await page.keyboard.type("!");
+  await expectOutline(editor, ["Above!", "!Below"]);
+  await expect(editor.getByRole("cell")).toHaveText(["one", "two"]);
+});
+
+test("Backspace in an empty line goes back into the table or code above", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    table(),
+    text(""),
+    text("Between"),
+    code(),
+    text(""),
+    text("Last"),
+  ]);
+  const count = await lines(editor).count();
+  const empty = async (before: string) =>
+    lines(editor).nth(
+      (await lines(editor).allTextContents()).indexOf(before) - 1,
+    );
+  await placeCaret(await empty("Last"));
+  await press(page, "Backspace");
+  await page.keyboard.type("!");
+  await expect(editor.locator("pre")).toContainText("let b!");
+  await placeCaret(await empty("Between"));
+  await press(page, "Backspace");
+  await page.keyboard.type("!");
+  await expect(editor.getByRole("cell")).toHaveText(["one", "two!"]);
+  await expect(lines(editor)).toHaveCount(count - 2);
+});
+
+test("Backspace below a divider takes one thing at a time", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    text("Above"),
+    block("divider"),
+    text("Below"),
+  ]);
+  const divider = editor.getByRole("separator");
+  await placeCaret(line(editor, "Below"), 0);
+  // It selects the divider, removes it, and joins the lines.
+  await press(page, "Backspace");
+  await expect(divider).toHaveCount(1);
+  await press(page, "Backspace");
+  await expect(divider).toHaveCount(0);
+  await expectOutline(editor, ["Above", "Below"]);
+  await press(page, "Backspace");
+  await page.keyboard.type("!");
+  await expectOutline(editor, ["Above!Below"]);
+});
+
+test("Enter over text in two blocks removes it and starts a line", async ({
   isMobile,
   page,
 }) => {
   test.skip(isMobile, "Selects with a mouse");
-  const note = await openPageWith(page, nested);
-  const before = await note.outline();
-  await note.selectBlocks("alpha", "beta");
-  await page.keyboard.press("a");
-  await page.keyboard.press("Shift+Enter");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("!");
-  await expect
-    .poll(() => note.outline())
-    .toEqual([...before.slice(0, -1), "paragraph: beta!"]);
-  await expectSaved(page);
-});
-
-test("Backspace in an empty line below a divider selects the divider", async ({
-  page,
-}) => {
-  const note = await openPageWith(page, [
-    line("above"),
-    divider,
-    line("empty", ""),
-    line("next"),
+  const editor = await openNote(page, [
+    text("Keep"),
+    text("First"),
+    text("Second"),
   ]);
-  const before = await note.outline();
-  await note.selectText(["empty", 0]);
-  await page.keyboard.press("Backspace");
-  await expect
-    .poll(() => note.outline())
-    .toEqual(["paragraph: above", "divider: ", "paragraph: next"]);
-  await undoTo(page, note, before);
+  const before = await outline(editor);
+  await selectLines(line(editor, "First"), line(editor, "Second"));
+  await press(page, "Enter");
+  await page.keyboard.type("!");
+  await expectOutline(editor, ["Keep", "", "!"]);
+  await undoTo(page, () => outline(editor), before);
 });
 
 test("Tab moves the selected lines of code, and Shift+Tab moves them back", async ({
+  isMobile,
   page,
 }) => {
-  const note = await openPageWith(page, [code]);
-  const before = await note.outline();
-  await note.selectText(["code", 1], ["code", 8]);
-  await page.keyboard.press("Tab");
-  await expect
-    .poll(() => note.outline())
-    .toEqual(["codeBlock: \tlet a\n\tlet b"]);
-  await page.keyboard.press("Shift+Tab");
-  await expect.poll(() => note.outline()).toEqual(before);
+  test.skip(isMobile, "Selects with a mouse");
+  const editor = await openNote(page, [code()]);
+  const written = () =>
+    editor.locator("pre code").evaluate((element) => element.textContent);
+  await expect.poll(written).toBe("let a\nlet b");
+  await selectLines(editor.locator("pre code"));
+  await press(page, "Tab");
+  await expect.poll(written).toBe("\tlet a\n\tlet b");
+  await press(page, "Shift+Tab");
+  await expect.poll(written).toBe("let a\nlet b");
 });
 
 test("code that becomes text keeps its lines, and undo brings back its language", async ({
   page,
 }) => {
-  const note = await openPageWith(page, [line("above"), code]);
-  const before = await note.outline();
-  const language = page
-    .getByRole("combobox", { name: "Code language" })
-    .locator('[data-slot="select-value"]');
+  const editor = await openNote(page, [text("Above"), code()]);
+  const language = editor.getByRole("combobox", { name: "Code language" });
   const name = await language.innerText();
   expect(name).toMatch(/typescript/i);
-  await note.selectText(["code", 0]);
-  await page.keyboard.press("Backspace");
+  await placeCaret(editor.locator("pre code"), 0);
+  await press(page, "Backspace");
+  await expect(editor.locator("pre")).toHaveCount(0);
   await expect
-    .poll(() => note.outline())
-    .toEqual(["paragraph: above", "paragraph: let a\nlet b"]);
-  const text = note.body("code");
-  expect((await text.innerText()).trim().split("\n")).toEqual([
-    "let a",
-    "let b",
-  ]);
-  await expectSaved(page);
-  await undoTo(page, note, before);
+    .poll(async () => (await lines(editor).last().innerText()).trim())
+    .toBe("let a\nlet b");
+  await undoTo(page, () => editor.locator("pre").count(), 1);
+  await expect(editor.locator("pre")).toContainText("let a\nlet b");
   await expect(language).toHaveText(name);
+});
+
+test.describe("a selected block", () => {
+  test.skip(({ isMobile }) => isMobile, "Selects with a mouse or with Escape");
+
+  test("isn't replaced by a letter, and Enter goes into its text", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, nested());
+    const [, ...rest] = await outline(editor);
+    await placeCaret(line(editor, "Things"), 3);
+    await press(page, "Escape", "a", "Shift+Enter", "Enter");
+    await expect.poll(() => caretLine(editor)).toBe("Things to buy");
+    await page.keyboard.type("!");
+    await expectOutline(editor, ["Things to buy!", ...rest]);
+  });
+
+  test("isn't replaced by a letter next to other selected blocks", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, nested());
+    const before = await outline(editor);
+    await selectBlocks(line(editor, "Things"), line(editor, "Call"));
+    await expect.poll(() => copied(editor)).toContain("Pots");
+    await press(page, "a", "Shift+Enter", "Enter");
+    await page.keyboard.type("!");
+    await expectOutline(editor, [...before.slice(0, -1), "Call Sam!"]);
+  });
+
+  for (const [name, start] of [
+    ["divider", () => block("divider")],
+    ["card", card],
+  ] as const)
+    test(`stays when somebody clicks a ${name} and types`, async ({ page }) => {
+      const editor = await openNote(page, [
+        text("Above"),
+        start(),
+        text("Below"),
+      ]);
+      const target = editor.getByRole(
+        name === "divider" ? "separator" : "article",
+      );
+      await expect(target).toBeVisible();
+      await target.click({ position: { x: 12, y: name === "card" ? 12 : 0 } });
+      await settle(page);
+      await page.keyboard.press("a");
+      await settle(page);
+      await expect(target).toHaveCount(1);
+      await expectOutline(editor, ["Above", "Below"]);
+      await press(page, "Enter");
+      await page.keyboard.type("Next");
+      await expectOutline(editor, ["Above", "Next", "Below"]);
+      await expect(target).toHaveCount(1);
+    });
+
+  test("is not the same as a selected mention, which a letter replaces", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      block("paragraph", [
+        words("See "),
+        mention({ url: "https://example.com/" }),
+        words(" first"),
+      ]),
+    ]);
+    const only = lines(editor);
+    await expect(only).toContainText("example");
+    await placeCaret(only, 4);
+    await press(page, "Shift+ArrowRight");
+    await page.keyboard.type("it");
+    await expectOutline(editor, ["See it first"]);
+  });
+});
+
+test.describe("a note with only a divider and a card", () => {
+  const start = () => [block("divider"), card()];
+
+  test("gets a new line at its end from a letter or Enter", async ({
+    page,
+  }) => {
+    for (const keys of [["a"], ["Enter", "a"]]) {
+      const editor = await openNote(page, start());
+      const article = editor.getByRole("article");
+      await expect(article).toBeVisible();
+      await editor.focus();
+      await press(page, ...keys);
+      await expectOutline(editor, ["a"]);
+      await expect(editor.getByRole("separator")).toHaveCount(1);
+      const [above, below] = [
+        await article.boundingBox(),
+        await lines(editor).boundingBox(),
+      ];
+      expect(below?.y).toBeGreaterThan(above?.y ?? Number.POSITIVE_INFINITY);
+    }
+  });
+
+  test("can be continued by a click below it, once or twice", async ({
+    isMobile,
+    page,
+  }) => {
+    test.skip(isMobile, "Clicks with a mouse");
+    for (const clicks of [1, 2]) {
+      const editor = await openNote(page, start());
+      const article = editor.getByRole("article");
+      await expect(article).toBeVisible();
+      for (let click = 0; click < clicks; click++) {
+        const box = await article.boundingBox();
+        if (!box) throw new Error("The card is not on screen");
+        await page.mouse.click(box.x + 60, box.y + box.height + 40);
+        // Two clicks in one place, but not a double click.
+        await page.waitForTimeout(600);
+      }
+      await page.keyboard.type("Next");
+      await expectOutline(editor, ["Next"]);
+      await expect(article).toHaveCount(1);
+      await expect(editor.getByRole("separator")).toHaveCount(1);
+    }
+  });
 });

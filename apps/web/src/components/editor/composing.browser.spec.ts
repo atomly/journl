@@ -1,40 +1,23 @@
-import type { DocumentBlock } from "@acme/document";
-import { InputMethod, openPageWith } from "~/testing/browser/document-page";
-import { expect, expectSaved, test } from "~/testing/browser/fixtures";
+import { block, openNote, pointsTo } from "~/testing/browser/document-writer";
+import { expect, test } from "~/testing/browser/fixtures";
+import { InputMethod } from "~/testing/browser/input-method";
+import {
+  copied,
+  expectOutline,
+  lines,
+  outline,
+  placeCaret,
+  saveStatus,
+  selectBlocks,
+} from "~/testing/browser/writing";
 
-const line = (id: string, content = id): DocumentBlock => ({
-  content,
-  id,
-  type: "paragraph",
-});
-const last: Record<string, DocumentBlock> = {
-  "a card": {
-    id: "last",
-    props: {
-      blockId: "",
-      documentId: "",
-      label: "Card",
-      resolutionToken: "",
-      targetKind: "document",
-      url: "/pages/2b6fae0e-5a55-4d3c-9b8f-6f2f3a4b5c6d",
-      version: 1,
-    },
-    type: "referenceCard",
-  },
-  "a divider": { id: "last", type: "divider" },
-  "a line of text": line("last"),
-  "a table": {
-    content: {
-      rows: [{ cells: [{ content: "cell", type: "tableCell" }] }],
-      type: "tableContent",
-    },
-    id: "last",
-    type: "table",
-  },
-};
+const text = (content: string) => block("paragraph", content);
 
-test.beforeEach(({ isMobile }) => {
-  test.skip(isMobile, "Only Chromium can act as an input method in a test");
+test.beforeEach(({ browserName }) => {
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium can act as an input method in a test",
+  );
 });
 
 const android =
@@ -52,79 +35,96 @@ for (const device of ["a computer", "Android"])
       test(`a letter that is taken back leaves the start of ${name} alone`, async ({
         page,
       }) => {
-        const note = await openPageWith(page, [
-          line("above"),
-          line("here", content),
-        ]);
-        await note.selectText(["here", 0]);
+        const editor = await openNote(page, [text("Above"), text(content)]);
+        await placeCaret(lines(editor).last(), 0);
         const input = await InputMethod.open(page);
         await input.compose("k");
         await input.compose("");
         await page.keyboard.type("!");
-        await expect
-          .poll(() => note.outline())
-          .toEqual(["paragraph: above", `paragraph: !${content}`]);
+        await expectOutline(editor, ["Above", `!${content}`]);
       });
 
     test("the cursor in front of an unfinished word doesn't join the lines", async ({
       page,
     }) => {
-      const note = await openPageWith(page, [line("above"), line("here", "")]);
-      await note.selectText(["here", 0]);
+      const editor = await openNote(page, [text("Above"), text("")]);
+      await placeCaret(lines(editor).last(), 0);
       const input = await InputMethod.open(page);
       await input.compose("にほん");
       await input.compose("にほん", 0);
       await input.accept("日本");
-      await expect
-        .poll(() => note.outline())
-        .toEqual(["paragraph: above", "paragraph: 日本"]);
-      await expectSaved(page);
+      await expectOutline(editor, ["Above", "日本"]);
+      await expect(saveStatus(page)).toContainText("Saved");
     });
 
     test("Enter and Backspace work after a word", async ({ page }) => {
-      const note = await openPageWith(page, [line("above")]);
-      await note.selectText(["above", 5]);
+      const editor = await openNote(page, [text("Above")]);
+      await placeCaret(lines(editor).first());
       const input = await InputMethod.open(page);
       await input.compose(" now");
       await input.accept(" now");
       await page.keyboard.press("Enter");
       await input.compose("next");
       await input.accept("next");
-      await expect
-        .poll(() => note.outline())
-        .toEqual(["paragraph: above now", "paragraph: next"]);
-      await note.selectText(["above", 0]);
+      await expectOutline(editor, ["Above now", "next"]);
+      await placeCaret(lines(editor).last(), 0);
       await page.keyboard.press("Backspace");
-      await expect.poll(() => note.outline()).toHaveLength(2);
+      await expectOutline(editor, ["Above nownext"]);
     });
 
-    for (const [name, block] of Object.entries(last))
+    test("a word never replaces selected blocks", async ({ page }) => {
+      const editor = await openNote(page, [text("First"), text("Last")]);
+      await selectBlocks(lines(editor).first(), lines(editor).last());
+      await expect.poll(() => copied(editor)).toContain("Last");
+      const input = await InputMethod.open(page);
+      await input.compose("k");
+      await input.compose("ka");
+      await input.accept("か");
+      await expectOutline(editor, ["First", "Lastか"]);
+    });
+
+    for (const [name, role, last] of [
+      ["a divider", "separator", () => block("divider")],
+      [
+        "a card",
+        "article",
+        () =>
+          block("referenceCard", undefined, {
+            props: pointsTo({ url: "https://example.com/" }),
+          }),
+      ],
+      [
+        "a table",
+        "table",
+        () =>
+          block("table", {
+            rows: [{ cells: [{ content: "cell", type: "tableCell" }] }],
+            type: "tableContent",
+          }),
+      ],
+    ] as const)
       test(`a word never replaces selected blocks that end with ${name}`, async ({
         page,
       }) => {
-        const note = await openPageWith(page, [
-          line("first"),
-          block,
-          line("below"),
+        const editor = await openNote(page, [
+          text("First"),
+          last(),
+          text("Below"),
         ]);
-        const before = await note.outline();
-        await note.selectBlocks("first", "last");
+        const target = editor.getByRole(role);
+        await expect(target).toBeVisible();
+        await selectBlocks(lines(editor).first(), target);
+        await expect.poll(() => copied(editor)).toContain("First");
         const input = await InputMethod.open(page);
         await input.compose("k");
         await input.compose("ka");
         await input.accept("か");
-        const text = name === "a line of text";
+        // The word stands on a line of its own. Chromium can keep the first
+        // letter when the line is new.
         await expect
-          .poll(async () => (await note.outline()).join("\n"))
-          .toContain("か");
-        const after = await note.outline();
-        // The word stands behind the text, or on a line of its own.
-        expect(after).toHaveLength(before.length + (text ? 0 : 1));
-        expect(after[0]).toBe(before[0]);
-        expect(after[1]).toBe(text ? "paragraph: lastか" : before[1]);
-        // Chromium can keep the first letter when the line is new.
-        if (!text) expect(after[2]).toMatch(/^paragraph: k?か$/);
-        expect(after.at(-1)).toBe(before.at(-1));
-        await expectSaved(page);
+          .poll(async () => (await outline(editor)).join("\n"))
+          .toMatch(/^First\nk?か\nBelow$/);
+        await expect(target).toHaveCount(1);
+        await expect(saveStatus(page)).toContainText("Saved");
       });
   });

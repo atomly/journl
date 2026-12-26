@@ -1,46 +1,36 @@
-import type { Page } from "@playwright/test";
-import { InputMethod } from "~/testing/browser/document-page";
-import {
-  createPageFromSidebar,
-  expect,
-  test,
-} from "~/testing/browser/fixtures";
-
-async function openPage(page: Page) {
-  await page.goto("/journal");
-  await createPageFromSidebar(page);
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
-  await editor.click();
-  return editor;
-}
+import { openNote } from "~/testing/browser/document-writer";
+import { expect, test } from "~/testing/browser/fixtures";
+import { InputMethod } from "~/testing/browser/input-method";
+import { lines, saveStatus } from "~/testing/browser/writing";
 
 // Without a pause, the browser handles the next key before it tells the editor
 // that the cursor moved.
 test("keys that follow each other at once work from the new cursor", async ({
   page,
 }) => {
-  const editor = await openPage(page);
+  const editor = await openNote(page, []);
+  await editor.click();
   await page.keyboard.type("Outer");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Inner");
-  const lines = editor.locator('[data-better-editor-body="paragraph"]');
-  await expect(lines).toHaveText(["Outer", "Inner"]);
+  await expect(lines(editor)).toHaveText(["Outer", "Inner"]);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Below");
-  await expect(lines).toHaveText(["Outer", "Below", "Inner"]);
+  await expect(lines(editor)).toHaveText(["Outer", "Below", "Inner"]);
 });
 
 test("an input method writes in the place where the cursor moved to", async ({
-  isMobile,
+  browserName,
   page,
 }) => {
-  test.skip(isMobile, "Only Chromium can act as an input method in a test");
-  const editor = await openPage(page);
+  test.skip(
+    browserName !== "chromium",
+    "Only Chromium can act as an input method in a test",
+  );
+  const editor = await openNote(page, []);
+  await editor.click();
   await page.keyboard.type("Outer");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Inner");
@@ -54,7 +44,6 @@ test("an input method writes in the place where the cursor moved to", async ({
   await input.accept("日本");
   await input.compose("´");
   await input.accept("é");
-  const lines = editor.locator('[data-better-editor-body="paragraph"]');
-  await expect(lines).toHaveText(["Outer日本é", "Inner"]);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(lines(editor)).toHaveText(["Outer日本é", "Inner"]);
+  await expect(saveStatus(page)).toContainText("Saved");
 });

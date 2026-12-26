@@ -22,7 +22,7 @@ const headingCaretStart = (element: HTMLElement) => {
 test("Backspace at a heading start merges it into the paragraph above", async ({
   page,
 }, info) => {
-  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`;
+  const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "1" : "2"}`;
   await page.goto(`/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
@@ -63,7 +63,7 @@ const blockSummary = (element: HTMLElement) => {
 test("Backspace at a heading start consumes the empty block above it", async ({
   page,
 }, info) => {
-  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`;
+  const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "5" : "6"}`;
   await page.goto(`/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();
@@ -100,7 +100,7 @@ test("Backspace at a heading start consumes the empty block above it", async ({
 test("Backspace at a leading heading start keeps its text as a paragraph", async ({
   page,
 }, info) => {
-  const date = `1989-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`;
+  const date = `${1989 + info.repeatEachIndex}-04-0${info.project.name === "desktop-chromium" ? "3" : "4"}`;
   await page.goto(`/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeVisible();

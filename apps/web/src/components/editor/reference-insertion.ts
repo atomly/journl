@@ -111,52 +111,63 @@ export function insertTiptapReference(
       }
     }
   }
-  // A card conversion can split the original block. Capture its post-edit
-  // owner so copying the card and deleting the original cannot retarget a lookup.
+  /**
+   * Every node that still carries this lookup. Copies lose the token when
+   * they are pasted, dropped or duplicated, so a match is the inserted
+   * reference, wherever edits have moved it.
+   */
   function pending() {
-    const matches: {
-      pos: number;
-      node: Node;
-      owner: string;
-    }[] = [];
+    const matches: { pos: number; node: Node }[] = [];
     view.state.doc.descendants((node, pos) => {
       if (
-        node.attrs.props?.resolutionToken !== token ||
-        node.attrs.props?.url !== props.url
+        node.attrs.props?.resolutionToken === token &&
+        node.attrs.props?.url === props.url
       )
-        return;
-      const here = view.state.doc.resolve(pos);
-      for (let depth = here.depth; depth > 0; depth--) {
-        const ancestor = here.node(depth);
-        if (ancestor.type.name === "betterEditorBlock") {
-          matches.push({ node, owner: ancestor.attrs.id, pos });
-          break;
-        }
+        matches.push({ node, pos });
+    });
+    return matches;
+  }
+  const apply = (resolved?: Partial<ReferenceProps>, failed = false) => {
+    const tr = view.state.tr;
+    // Work from the end so earlier positions stay valid.
+    for (const { node, pos } of pending().reverse()) {
+      // A card already holds a usable URL. An interrupted lookup during reload
+      // must not turn it into a paragraph in the next collaboration update.
+      if (failed && node.isInline)
+        tr.replaceWith(
+          pos,
+          pos + node.nodeSize,
+          label && original.size
+            ? original
+            : view.state.schema.text(parsed.href),
+        );
+      else
+        tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          props: { ...node.attrs.props, ...resolved, resolutionToken: "" },
+        });
+    }
+    if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false));
+  };
+  const settle = (resolved?: Partial<ReferenceProps>, failed = false) => {
+    if (view.isDestroyed) return;
+    if (view.editable) {
+      apply(resolved, failed);
+      return;
+    }
+    // A session can lock the editor while it catches up. Finish the lookup
+    // once editing resumes, rather than leaving the reference pending.
+    const observer = new MutationObserver(() => {
+      if (view.isDestroyed) observer.disconnect();
+      else if (view.editable) {
+        observer.disconnect();
+        apply(resolved, failed);
       }
     });
-    return matches.length === 1 ? matches[0] : undefined;
-  }
-  const occurrence = pending()?.owner;
-  const settle = (resolved?: Partial<ReferenceProps>, failed = false) => {
-    if (view.isDestroyed || !view.editable) return;
-    const found = pending();
-    if (!found || found.owner !== occurrence) return;
-    const { node, pos } = found;
-    const tr = view.state.tr;
-    // A card already holds a usable URL. An interrupted lookup during reload
-    // must not turn it into a paragraph in the next collaboration update.
-    if (failed && node.isInline) {
-      tr.replaceWith(
-        pos,
-        pos + node.nodeSize,
-        label && original.size ? original : view.state.schema.text(parsed.href),
-      );
-    } else
-      tr.setNodeMarkup(pos, undefined, {
-        ...node.attrs,
-        props: { ...node.attrs.props, ...resolved, resolutionToken: "" },
-      });
-    view.dispatch(tr.setMeta("addToHistory", false));
+    observer.observe(view.dom, {
+      attributeFilter: ["contenteditable"],
+      attributes: true,
+    });
   };
   void resolve(parsed.href)
     .then(({ items }) => {

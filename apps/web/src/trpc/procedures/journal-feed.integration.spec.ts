@@ -12,7 +12,7 @@ vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
-  return { protectedProcedure: t.procedure };
+  return { workspaceProcedure: t.procedure };
 });
 
 const { db, client } = createPostgresFixture(schema);

@@ -20,7 +20,7 @@ import { moveJournalEntry } from "~/workspaces/move";
 import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { requireWorkspace } from "~/workspaces/server";
 import { saveBlocks } from "../shared/block-transaction";
-import { protectedProcedure, usageGuard } from "../trpc";
+import { usageGuard, workspaceProcedure } from "../trpc";
 import {
   type JournalListEntry,
   readEntries,
@@ -31,7 +31,7 @@ import { insertEdgeAtPosition, lockTreeOwner } from "./tree-helpers";
 
 export const journalRouter = {
   ...journalFeedProcedures,
-  convertToPage: protectedProcedure
+  convertToPage: workspaceProcedure
     .input(
       z.object({
         date: zJournalEntryDate,
@@ -158,7 +158,7 @@ export const journalRouter = {
       await dispatchExploreRefresh(owner);
       return result;
     }),
-  getBetween: protectedProcedure
+  getBetween: workspaceProcedure
     .input(
       z.object({
         from: z
@@ -190,7 +190,7 @@ export const journalRouter = {
       }));
     }),
   /** One date, with or without writing. */
-  getByDate: protectedProcedure
+  getByDate: workspaceProcedure
     .input(z.object({ date: zJournalEntryDate }))
     .query(async ({ ctx, input: { date } }): Promise<JournalListEntry> => {
       const read = () => readEntries(ctx, eq(JournalEntry.date, date));
@@ -202,7 +202,7 @@ export const journalRouter = {
       const [created] = await read();
       return created ?? { date };
     }),
-  getRelevantEntries: protectedProcedure
+  getRelevantEntries: workspaceProcedure
     .use(usageGuard)
     .input(
       z.object({
@@ -266,7 +266,7 @@ export const journalRouter = {
       }
     }),
   /** Which of the account's workspaces have an entry on a date. */
-  getWorkspacesByDate: protectedProcedure
+  getWorkspacesByDate: workspaceProcedure
     .input(z.object({ date: zJournalEntryDate }))
     .query(async ({ ctx, input }) => {
       const rows = await ctx.db
@@ -281,7 +281,7 @@ export const journalRouter = {
       return rows.map((row) => row.id);
     }),
   /** Move an entry to the same date in another workspace. */
-  move: protectedProcedure
+  move: workspaceProcedure
     .input(
       z.object({
         date: zJournalEntryDate,

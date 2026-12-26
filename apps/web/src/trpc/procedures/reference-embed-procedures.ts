@@ -17,7 +17,7 @@ import {
   normalizeExternalUrl,
 } from "~/references/reference-utils";
 import { listWorkspaces } from "~/workspaces/server";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 
 import {
   collectBlock,
@@ -33,7 +33,7 @@ const zOffsets = z.record(
 );
 
 export const referenceEmbedProcedures = {
-  getEmbedContent: protectedProcedure
+  getEmbedContent: workspaceProcedure
     .input(
       z.object({
         cursor: z.string().optional(),
@@ -175,7 +175,7 @@ export const referenceEmbedProcedures = {
         truncated,
       };
     }),
-  getPreviews: protectedProcedure
+  getPreviews: workspaceProcedure
     .input(z.object({ targets: z.array(zTarget).max(50) }))
     .query(async ({ ctx, input }) => {
       const spaces = await listWorkspaces(ctx.db, ctx.session.user.id);
@@ -196,7 +196,7 @@ export const referenceEmbedProcedures = {
         ),
       };
     }),
-  resolveUrls: protectedProcedure
+  resolveUrls: workspaceProcedure
     .input(z.object({ urls: z.array(z.string().max(2048)).max(50) }))
     .query(async ({ ctx, input }) => {
       const spaces = await listWorkspaces(ctx.db, ctx.session.user.id);

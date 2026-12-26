@@ -8,7 +8,7 @@ import { maxWriteSize } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { editProcedure } from "../shared/edit-procedure";
-import { protectedProcedure } from "../trpc";
+import { workspaceProcedure } from "../trpc";
 import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
 const bytes = z.base64().max(maxWriteSize);
@@ -66,7 +66,7 @@ export const documentRouter = {
     .mutation(({ ctx, input: { account: _, protocol: __, ...write } }) =>
       answer(documentServer(ctx).commit(write)),
     ),
-  delete: protectedProcedure
+  delete: workspaceProcedure
     .input(zDocument.pick({ id: true }))
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.db.transaction(async (tx) => {

@@ -19,9 +19,9 @@ vi.mock("~/trpc/trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.context<TRPCContext>().create();
   return {
-    accountProcedure: t.procedure,
-    protectedProcedure: t.procedure,
+    authenticatedProcedure: t.procedure,
     usageGuard: t.middleware(({ next }) => next()),
+    workspaceProcedure: t.procedure,
   };
 });
 

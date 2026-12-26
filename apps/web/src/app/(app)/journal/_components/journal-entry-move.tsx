@@ -16,13 +16,13 @@ export function JournalEntryMove({
   date,
   title,
   documentId,
-  flush,
+  saveNow,
 }: {
   date: string;
   title: string;
   documentId: string;
   /** Saves pending edits first, so all of the writing moves together. */
-  flush?: () => Promise<void>;
+  saveNow?: () => Promise<void>;
 }) {
   const trpc = useTRPC();
   const clientFor = useWorkspaceClient();
@@ -44,7 +44,7 @@ export function JournalEntryMove({
     setBusy(true);
     const entry = { date, documentId };
     try {
-      await flush?.();
+      await saveNow?.();
       await clientFor(from).journal.move.mutate({
         ...entry,
         workspaceId: to.id,

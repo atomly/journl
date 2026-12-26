@@ -173,15 +173,6 @@ export class DocumentEditSession {
     }
     this.publish("prepared", "");
   }
-  highlightedText() {
-    return this.editor.state.selection.empty
-      ? ""
-      : this.editor.state.doc.textBetween(
-          this.editor.state.selection.from,
-          this.editor.state.selection.to,
-          "\n",
-        );
-  }
   cancel = () => {
     const message =
       this.writer && this.target?.kind === "document"

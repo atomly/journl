@@ -98,7 +98,7 @@ export async function demo() {
       id: "intro",
       data: { type: "paragraph", content: "Edited" },
     }]);
-    await writer.flush();
+    await writer.saveNow();
     return reader.blocks();
   } finally {
     for (const it of stop) it();

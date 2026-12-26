@@ -149,6 +149,16 @@ test("typing through an editing pause leaves its dialog open, and the header ope
   await expect(dialog).toBeHidden();
   // The pause stopped the typing at some point.
   await expect(body(page)).toContainText("Line 60 of a page and");
+  // Typing does nothing now, so the icon answers.
+  await page.keyboard.press("a");
+  await expect
+    .poll(() =>
+      icon(page, "Editing paused").evaluate(
+        ({ parentElement }) =>
+          parentElement && getComputedStyle(parentElement).outlineStyle,
+      ),
+    )
+    .toBe("solid");
   await icon(page, "Editing paused").click();
   await page.unroute(COMMITS);
   await dialog

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./engine/actions": "./src/engine/actions.ts",
+    "./engine/block-address": "./src/engine/block-address.ts",
     "./engine/block-entries": "./src/engine/block-entries.ts",
     "./engine/block-selection": "./src/engine/block-selection.ts",
     "./engine/changes": "./src/engine/changes.ts",
@@ -20,6 +21,7 @@
     "./engine/identity": "./src/engine/identity.ts",
     "./engine/keys": "./src/engine/keys.ts",
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
+    "./engine/open-note": "./src/engine/open-note.ts",
     "./engine/undo-step": "./src/engine/undo-step.ts",
     "./engine/placeholder": "./src/engine/placeholder.ts",
     "./engine/schema": "./src/engine/schema.ts",
@@ -58,6 +60,7 @@
     "./ui/table-of-contents": "./src/ui/table-of-contents.tsx",
     "./ui/toolbar-separator": "./src/ui/toolbar-separator.tsx",
     "./ui/use-collaborative-document": "./src/ui/use-collaborative-document.ts",
+    "./ui/use-paused-typing": "./src/ui/use-paused-typing.ts",
     "./ui/use-save-state": "./src/ui/use-save-state.ts",
     "./ui/use-collaborative-editor": "./src/ui/use-collaborative-editor.ts",
     "./ui/use-editor": "./src/ui/use-editor.ts",

@@ -1,6 +1,8 @@
 "use client";
 
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import { goTo, read, startWriting } from "@acme/better-editor/engine/open-note";
+import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { KnownReferences } from "@acme/references";
 import { cn } from "@acme/ui/utils";
@@ -42,7 +44,7 @@ type JournalEntryContextValue = {
   /** The mounted editor, for the blank space around it. */
   editor: RefObject<Editor | undefined>;
   formattedDate: string;
-  flush?: () => Promise<void>;
+  saveNow?: () => Promise<void>;
   today: string;
   /** The saved copy. Absent until it is loaded. */
   document?: DocumentSnapshot;
@@ -154,7 +156,7 @@ export function JournalEntryHeader({
 }: Omit<ComponentProps<"div">, "children">) {
   const workspaceId = useWorkspaceId();
   const { openDay } = useJournal();
-  const { date, formattedDate, today, documentId, flush } = useJournalEntry();
+  const { date, formattedDate, today, documentId, saveNow } = useJournalEntry();
 
   return (
     <div className={cn("journal-day-heading", className)} {...rest}>
@@ -184,7 +186,7 @@ export function JournalEntryHeader({
         {documentId && <ExploreNoteLink documentId={documentId} />}
         {documentId && (
           <JournalEntryMove
-            flush={flush}
+            saveNow={saveNow}
             date={date}
             title={formattedDate}
             documentId={documentId}
@@ -192,7 +194,7 @@ export function JournalEntryHeader({
         )}
         {documentId && (
           <JournalEntryConvertToPage
-            flush={flush}
+            saveNow={saveNow}
             date={date}
             title={formattedDate}
             documentId={documentId}
@@ -207,8 +209,11 @@ type JournalEntryEditorProps = Pick<
   ComponentProps<typeof CollaborativeDocumentEditor>,
   "children" | "className"
 > & {
-  /** The reader came for this day: `picked` starts typing on an empty one. */
-  arriving?: "picked" | "opened";
+  /**
+   * The reader came for this day. They picked it to write in it, or followed a
+   * link to a block.
+   */
+  arriving?: { block?: string; picked: boolean };
   onArrived?: () => void;
   /** Someone started writing on a day without an entry. */
   onDraft?: (date: string) => void;
@@ -266,16 +271,20 @@ function OpenJournalEntry({
   const workspaceId = useWorkspaceId();
   const entry = useJournalEntry();
   const { date, documentId, lookUp, markWritten, references, today } = entry;
-  const { document, editable, flush, missing, writer } = useDocument(snapshot, {
-    href: `/w/${workspaceId}/journal/${date}`,
-    onEvent(event) {
-      // Only pages have titles. The entry became one, so the day has another
-      // document now. What was typed here stays with the page.
-      if (event.type === "title" || event.type === "moved") lookUp();
-      else if (event.type === "revision" && event.revision > 0 && !documentId)
-        markWritten();
+  const address = `/w/${workspaceId}/journal/${date}`;
+  const { document, editable, missing, saveNow, writer } = useDocument(
+    snapshot,
+    {
+      href: address,
+      onEvent(event) {
+        // Only pages have titles. The entry became one, so the day has another
+        // document now. What was typed here stays with the page.
+        if (event.type === "title" || event.type === "moved") lookUp();
+        else if (event.type === "revision" && event.revision > 0 && !documentId)
+          markWritten();
+      },
     },
-  });
+  );
 
   // Once the edits of a deleted document are gone, show what the day has now.
   const wasMissing = useRef(false);
@@ -285,15 +294,26 @@ function OpenJournalEntry({
   }, [lookUp, missing]);
 
   const [editor, setEditor] = useState<Editor>();
-  const empty = useIsEmpty(editor) ?? !documentId;
+  const empty =
+    useEditorSelector((shown) => read(shown).empty, editor) ?? !documentId;
   const drafting = !empty && !documentId;
   useEffect(() => {
     if (drafting) onDraft?.(date);
   }, [date, drafting, onDraft]);
-  useStartWriting(editor, { arriving, onArrived });
+  // A row mounts again when the reader scrolls back. Only go to a linked block
+  // on arrival, or it would pull them away from what they read.
+  const arrival = useRef(arriving);
+  useEffect(() => {
+    if (!arrival.current || !editor) return;
+    const { block, picked } = arrival.current;
+    if (block) goTo(editor, block);
+    else if (picked && read(editor).empty) startWriting(editor);
+    arrival.current = undefined;
+    onArrived?.();
+  }, [editor, onArrived]);
 
   return (
-    <JournalEntryContext.Provider value={{ ...entry, flush }}>
+    <JournalEntryContext.Provider value={{ ...entry, saveNow }}>
       <div>
         <CollaborativeDocumentEditor
           className={className}
@@ -304,10 +324,8 @@ function OpenJournalEntry({
             entry.editor.current = instance;
             setEditor(instance);
           }}
-          // A row mounts again when the reader scrolls back. Only go to a linked
-          // block on arrival, or it would pull them away from what they read.
-          revealLinkedBlock={arriving !== undefined}
           showToolbar="writing"
+          address={address}
           agentEditorId={`journal-entry:${date}`}
           document={document}
           knownReferences={references}
@@ -327,37 +345,4 @@ function OpenJournalEntry({
       )}
     </JournalEntryContext.Provider>
   );
-}
-
-/** Put the caret in an empty day that someone picked. */
-function useStartWriting(
-  editor: Editor | undefined,
-  {
-    arriving,
-    onArrived,
-  }: Pick<JournalEntryEditorProps, "arriving" | "onArrived">,
-) {
-  const arrival = useRef(arriving);
-  useEffect(() => {
-    if (!arrival.current || !editor) return;
-    if (arrival.current === "picked" && editor.isEmpty)
-      editor.commands.focus(undefined, { scrollIntoView: false });
-    arrival.current = undefined;
-    onArrived?.();
-  }, [editor, onArrived]);
-}
-
-/** Undefined until the editor has mounted. */
-function useIsEmpty(editor: Editor | undefined) {
-  const [empty, setEmpty] = useState<boolean>();
-  useEffect(() => {
-    if (!editor) return;
-    const update = () => setEmpty(editor.isEmpty);
-    update();
-    editor.on("update", update);
-    return () => {
-      editor.off("update", update);
-    };
-  }, [editor]);
-  return empty;
 }

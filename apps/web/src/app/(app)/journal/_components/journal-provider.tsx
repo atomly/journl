@@ -1,5 +1,6 @@
 "use client";
 
+import { blockInAddress } from "@acme/better-editor/engine/block-address";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -13,6 +14,7 @@ import {
 } from "react";
 import { z } from "zod/v4";
 import { useToday } from "~/hooks/use-today";
+import { useSamePageLinks } from "~/lib/same-page-links";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 /** One arrival at a place in the journal. Each opens the list afresh. */
@@ -27,6 +29,8 @@ export type JournalVisit = {
   start: { date: string; offset?: number };
   /** Someone picked the day here, so an empty one is ready for typing. */
   picked: boolean;
+  /** The block of that day that a link leads to. */
+  block?: string;
 };
 
 const zPosition = z.object({ date: z.iso.date(), offset: z.number() });
@@ -122,7 +126,11 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
    * another place on the same day.
    */
   const arrive = useCallback(
-    (options: { picked?: boolean; start?: Position | { date: string } }) => {
+    (options: {
+      block?: string;
+      picked?: boolean;
+      start?: Position | { date: string };
+    }) => {
       const { today } = latest.current;
       const path = window.location.pathname;
       const day = today && journalDay(path, today);
@@ -131,6 +139,9 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       const start = options.start ?? savedPosition() ?? { date: day };
       visits.current++;
       setVisit({
+        block:
+          options.block ??
+          (options.start ? undefined : blockInAddress(window.location.href)),
         day,
         id: visits.current,
         path,
@@ -173,6 +184,14 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     },
     [arrive, router],
   );
+
+  useSamePageLinks((address) => {
+    const { visit } = latest.current;
+    const block = blockInAddress(address);
+    if (!visit || !block) return;
+    leaving.current?.();
+    arrive({ block, start: { date: visit.day } });
+  });
 
   const showUpcoming = useCallback(
     (date: string) => arrive({ start: { date } }),

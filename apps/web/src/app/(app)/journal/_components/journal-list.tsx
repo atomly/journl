@@ -210,7 +210,7 @@ function JournalList({
     [data, drafts, later, today, visit],
   );
 
-  const [start] = useState((): ListStart | undefined => {
+  const [start, setStart] = useState((): ListStart | undefined => {
     const { date, offset } = visit.start;
     // Today opens at the very top of the list, below the later days.
     if (date === today && offset === undefined) return undefined;
@@ -298,13 +298,20 @@ function JournalList({
               arriving={
                 row.key !== visit.day || arrived.current
                   ? undefined
-                  : visit.picked && !mobile
-                    ? "picked"
-                    : "opened"
+                  : { block: visit.block, picked: visit.picked && !mobile }
               }
               entry={row.entry}
               onArrived={() => {
                 arrived.current = true;
+                // Hold the linked block in its place, not the top of its day.
+                const day =
+                  visit.block &&
+                  scroller.querySelector(`[data-journal-day="${visit.day}"]`);
+                if (day)
+                  setStart({
+                    key: visit.day,
+                    offset: scrolledPast(scroller, day),
+                  });
               }}
               onDraft={onDraft}
               onEntryChange={onEntryChange}

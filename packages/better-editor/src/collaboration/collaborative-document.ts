@@ -1,9 +1,9 @@
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
-import type {
+import {
   DocumentError,
-  DocumentSnapshot,
-  DocumentTransport,
+  type DocumentSnapshot,
+  type DocumentTransport,
 } from "./document-transport";
 import type { EditStorage } from "./edit-storage";
 import { findLive, setLive, share, takeLeft } from "./live-document";
@@ -38,9 +38,9 @@ export type CollaborativeDocument<D extends DocumentDefinition> = {
   /**
    * Resolves when every edit made so far is saved.
    *
-   * @throws If that fails. The edits stay queued.
+   * @throws NotSavedError - If that fails. The edits stay queued.
    */
-  flush(): Promise<void>;
+  saveNow(): Promise<void>;
 };
 
 export type SaveState = {
@@ -63,6 +63,17 @@ export type SaveError = {
   /** Delete the unsaved edits. Open the document again to go on. */
   discard(): Promise<void>;
 };
+
+/** What was typed is not saved. `cause` has the failure itself. */
+export class NotSavedError extends Error {
+  constructor(
+    readonly kind: SaveError["kind"],
+    options?: ErrorOptions,
+  ) {
+    super(`The edits are not saved: ${kind}.`, options);
+    this.name = "NotSavedError";
+  }
+}
 
 /**
  * Edit one saved document together with others.
@@ -89,8 +100,17 @@ export function createCollaborativeDocument(
     blocks: () => live().doc.blocks(),
     definition: options.definition,
     edit: (operations: readonly DocumentOperation[]) => live().edit(operations),
-    flush: () => live().flush(),
     id: options.snapshot.documentId,
+    async saveNow() {
+      const opened = live();
+      try {
+        await opened.flush();
+      } catch (cause) {
+        const kind =
+          cause instanceof DocumentError ? cause.reason : "unreachable";
+        throw new NotSavedError(kind, { cause });
+      }
+    },
     sync: () => live().sync(),
   };
   setLive(document, live);
@@ -128,7 +148,7 @@ export async function sendUnsentEdits<const D extends DocumentDefinition>({
     });
     const stop = document.sync();
     // One at a time, so a long list does not hold up the page.
-    await document.flush().catch(() => {});
+    await document.saveNow().catch(() => {});
     stop();
   }
 }

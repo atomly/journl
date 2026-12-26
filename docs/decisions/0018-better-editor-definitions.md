@@ -555,7 +555,7 @@ type CollaborativeDocument<D> = {
   blocks(): BlockOf<D>[]
   edit(operations: readonly OperationOf<D>[]): boolean
   sync(): () => void
-  flush(): Promise<void>
+  saveNow(): Promise<void>
 }
 ```
 
@@ -570,8 +570,8 @@ send over a network, so it [opens a draft](#server-agents-open-a-draft) instead.
   if the page still holds an older one.
 - **`sync`** sends edits as they are made and follows other writers. It returns
   a function that stops following. Edits made before that are still sent.
-- **`flush`** resolves when every edit made so far is saved. It rejects if the
-  attempt fails, and the edits stay queued.
+- **`saveNow`** resolves when every edit made so far is saved. It throws a
+  `NotSavedError` with the reason if that fails, and the edits stay queued.
 
 Two views of one note share its edits when they pass the same `storage` and the
 snapshots have the same ID. An older snapshot never replaces a newer one. A

@@ -43,8 +43,8 @@ import {
 } from "../engine/table-actions";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
 import { revealTableColumn } from "./table-reveal";
-import { useEditorEditable } from "./use-editor-editable";
 import { useEditorSnapshot } from "./use-editor-snapshot";
+import { useHoldMeantBlock, useMeantBlock } from "./use-meant-block";
 
 type ActiveTable = {
   id: string;
@@ -133,7 +133,6 @@ export function TiptapTableHandles({
   }) => React.ReactNode;
   renderHandle?: (axis: TableAxis) => React.ReactNode;
 }) {
-  const editable = useEditorEditable(editor);
   const state = useEditorSnapshot(editor);
   const [active, setActive] = useState<ActiveTable | null>(null);
   const [menu, setMenu] = useState<TableAxis | null>(null);
@@ -141,13 +140,8 @@ export function TiptapTableHandles({
   const [extending, setExtending] = useState<TableAxis | null>(null);
   const locked = Boolean(menu || drag || extending);
   const hasActive = active !== null;
-  useEffect(() => {
-    if (editable) return;
-    setActive(null);
-    setMenu(null);
-    setDrag(null);
-    setExtending(null);
-  }, [editable]);
+  const meant = useMeantBlock(editor);
+  useHoldMeantBlock(editor, locked);
   useEffect(() => {
     let frame = 0;
     const activateCell = (target: Element) => {
@@ -343,9 +337,9 @@ export function TiptapTableHandles({
   }, [active, editor, state]);
   const context = active && state ? tableContext(state, active.id) : null;
   if (
-    !editable ||
     (!visible && !locked) ||
     !active ||
+    active.id !== meant ||
     !context ||
     !active.element.isConnected
   )

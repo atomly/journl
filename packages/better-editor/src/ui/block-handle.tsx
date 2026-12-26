@@ -5,18 +5,23 @@ import type { ComponentProps } from "react";
 import { useEditorInstance } from "./editor-root";
 import { useHandleVisibility } from "./handle-visibility";
 import { TiptapSideMenu } from "./side-menu";
+import { useEditorEditable } from "./use-editor-editable";
+
+type SideMenuProps = Omit<
+  ComponentProps<typeof TiptapSideMenu>,
+  "editor" | "visible"
+>;
 
 export function BlockHandle({
   editor: explicit,
-  visible,
   ...props
-}: Omit<ComponentProps<typeof TiptapSideMenu>, "editor" | "visible"> & {
-  editor?: Editor;
-  visible?: boolean;
-}) {
+}: SideMenuProps & { editor?: Editor }) {
   const editor = useEditorInstance(explicit);
-  const automatic = useHandleVisibility(editor);
-  return editor ? (
-    <TiptapSideMenu {...props} editor={editor} visible={visible ?? automatic} />
-  ) : null;
+  const editable = useEditorEditable(editor);
+  return editor && editable ? <Handle {...props} editor={editor} /> : null;
+}
+
+function Handle(props: SideMenuProps & { editor: Editor }) {
+  const visible = useHandleVisibility(props.editor);
+  return <TiptapSideMenu {...props} visible={visible} />;
 }

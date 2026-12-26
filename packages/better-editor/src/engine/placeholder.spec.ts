@@ -11,12 +11,16 @@ import { placeholderExtension } from "./placeholder";
 const editors: Editor[] = [];
 afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
+  document.body.replaceChildren();
 });
 
 function setup(initialBlocks: DocumentBlock[], emptyDocument?: string) {
+  const element = document.createElement("div");
+  document.body.append(element);
   const editor = createEditor({
+    attributes: { class: "better-editor-tiptap" },
     definition: testDocument,
-    element: document.createElement("div"),
+    element,
     extensions: [
       ...blockPresentationExtensions(),
       placeholderExtension.configure({

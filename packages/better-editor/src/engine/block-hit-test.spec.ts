@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { required } from "../engine/required";
 import { blockBodyAtPointer } from "./block-hit-test";
+import { required } from "./required";
 
 afterEach(() => {
   vi.restoreAllMocks();

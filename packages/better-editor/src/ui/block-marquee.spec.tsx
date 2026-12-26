@@ -29,9 +29,9 @@ function Day({ editable, name }: { editable: boolean; name: string }) {
 }
 
 test("a press in a read-only editor selects nothing in the editor beside it", async () => {
-  vi.stubGlobal("matchMedia", () => ({
+  vi.stubGlobal("matchMedia", (query: string) => ({
     addEventListener() {},
-    matches: true,
+    matches: query.includes("pointer: fine"),
     removeEventListener() {},
   }));
   // jsdom has no layout. ProseMirror asks what is under every press.

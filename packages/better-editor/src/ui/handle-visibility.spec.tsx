@@ -13,6 +13,8 @@ import { useHandleVisibility } from "./handle-visibility";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 beforeEach(() => {
+  // jsdom has no layout, so nothing is at any point.
+  document.elementsFromPoint = () => [];
   vi.stubGlobal("matchMedia", () => ({
     addEventListener() {},
     matches: false,

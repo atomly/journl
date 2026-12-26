@@ -18,6 +18,7 @@ import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
 import { listNumberingExtension } from "./list-numbering";
+import { meantBlockExtension } from "./meant-block";
 import { nativeBlockDragExtension } from "./native-block-drag";
 import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
@@ -203,6 +204,7 @@ export function mountEditor({
     extensions: [
       ...schemaExtensions,
       editableExtension,
+      meantBlockExtension,
       clipboardPasteExtension(() => createEditorId()),
       editingExtension(() => createEditorId(), { history: !collaboration }),
       writingExtension(() => createEditorId()),

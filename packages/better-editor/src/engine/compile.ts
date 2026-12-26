@@ -1,4 +1,5 @@
 import {
+  type AnyExtension,
   Extension,
   type Extensions,
   getSchema,
@@ -97,6 +98,19 @@ function customMark(mark: MarkDefinition) {
   });
 }
 
+/**
+ * Keep line breaks while typing. ProseMirror reads a typed line back from the
+ * page, and turns its breaks into spaces unless the node says that they count.
+ */
+function keepLineBreaks(extension: AnyExtension) {
+  const holdsText =
+    extension instanceof Node &&
+    ["inline*", "text*"].some(
+      (content) => content === extension.config.content,
+    );
+  return holdsText ? extension.extend({ whitespace: "pre" }) : extension;
+}
+
 export function compileExtensions(definition: DocumentDefinition): Extensions {
   compose(...definition);
   defaultBlock(definition);
@@ -155,7 +169,7 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
       name: "betterEditorDefinition",
     }),
   );
-  return extensions;
+  return extensions.map(keepLineBreaks);
 }
 
 export function compileSchema(definition: DocumentDefinition) {

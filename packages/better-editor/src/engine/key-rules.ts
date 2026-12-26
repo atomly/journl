@@ -106,7 +106,7 @@ export function enter(state: EditorState, createId: IdFactory): Answer {
   if (selection instanceof NodeSelection)
     return tr.setSelection(TextSelection.near(state.doc.resolve(here.pos + 2)));
   if (isCode($from.parent)) return tr.insertText("\n");
-  if (isInTable(state) || $to.parent.type.name === "tableParagraph")
+  if ([$from, $to].some(({ parent }) => parent.type.name === "tableParagraph"))
     return $from.sameParent($to) ? tr.insertText("\n") : "nothing";
 
   // Selected text goes first. The rest is about what is left.

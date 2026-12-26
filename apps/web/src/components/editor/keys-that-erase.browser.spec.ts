@@ -29,6 +29,7 @@ import {
   placeCaret,
   saveStatus,
   selectBlocks,
+  selectedText,
   selectLines,
   settle,
 } from "~/testing/browser/writing";
@@ -96,6 +97,31 @@ test("Backspace and Delete next to a table leave the table alone", async ({
   await page.keyboard.type("!");
   await expectOutline(editor, ["Above!", "!Below"]);
   await expect(editor.getByRole("cell")).toHaveText(["one", "two"]);
+});
+
+test("Enter over text that starts or ends in a table changes nothing", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Selects with a mouse");
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  const editor = await openNote(page, [text("Above"), table(), text("Below")]);
+  for (const [from, to] of [
+    ["two", "Below"],
+    ["Above", "one"],
+  ] as const) {
+    await placeCaret(editor.getByText(from, { exact: true }), 1);
+    await editor
+      .getByText(to, { exact: true })
+      .click({ modifiers: ["Shift"], position: { x: 12, y: 8 } });
+    await expect.poll(() => selectedText(page)).not.toBe("");
+    await page.keyboard.press("Enter");
+    await settle(page);
+    await expectOutline(editor, ["Above", "Below"]);
+    await expect(editor.getByRole("cell")).toHaveText(["one", "two"]);
+  }
+  expect(errors).toEqual([]);
 });
 
 test("Backspace in an empty line goes back into the table or code above", async ({

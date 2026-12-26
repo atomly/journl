@@ -1,5 +1,6 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { block, openNote } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
@@ -9,6 +10,7 @@ import {
   blockHandle,
   caretLine,
   expectDropLine,
+  expectHandleBeside,
   expectNoDropLine,
   lines,
   pageEditor,
@@ -257,4 +259,40 @@ test("after a touch drag the caret stays with the block, and the handle follows 
   await expect.poll(caret).toBe("Row 20");
   const others = (texts: string[]) => texts.filter((text) => text !== "Row 20");
   expect(others(moved)).toEqual(others(before));
+});
+
+test.describe("with a mouse", () => {
+  test.use({
+    hasTouch: false,
+    isMobile: false,
+    viewport: { height: 900, width: 1440 },
+  });
+
+  test("a block dropped outside of the note stays in the note", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      block("paragraph", "Buy soil"),
+      block("paragraph", "Water the basil"),
+    ]);
+    const basil = lines(editor).nth(1);
+    const message = page.getByPlaceholder("Ask anything...");
+    await basil.hover();
+    await expectHandleBeside(basil);
+    const grip = await blockHandle(page).boundingBox();
+    const field = await message.boundingBox();
+    if (!grip || !field) throw new Error("Missing drag geometry");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(field.x + 40, field.y + field.height / 2, {
+      steps: 8,
+    });
+    await page.mouse.move(field.x + 41, field.y + field.height / 2);
+    await expectNoDropLine(page);
+    await page.mouse.up();
+    await expect(message).toHaveValue("Water the basil");
+    await expect(lines(editor)).toHaveText(["Buy soil", "Water the basil"]);
+    await page.reload();
+    await expect(lines(editor)).toHaveText(["Buy soil", "Water the basil"]);
+  });
 });

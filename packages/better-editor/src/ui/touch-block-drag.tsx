@@ -10,37 +10,40 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 import {
   type ReactNode,
   type TouchEvent as ReactTouchEvent,
   type RefObject,
   useEffect,
-  useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { BlockDropLine } from "../engine/block-drop-line";
-import { blockBodyAtPointer } from "../engine/block-hit-test";
-import { blockId } from "../engine/block-id";
-import { editBlocks, selectedBlock, selectedBlocks } from "../engine/commands";
+import {
+  cancelBlockDrag,
+  dropBlockDrag,
+  moveBlockDrag,
+  startBlockDrag,
+} from "../engine/block-drag";
 import { blockAt } from "../engine/identity";
-import { closeEditorHistory } from "../engine/metadata";
 
 export const BLOCK_DRAG_DISTANCE = 6;
 
 type Point = { x: number; y: number };
+type FingerOptions = {
+  point: RefObject<Point | null>;
+  /** The finger moved to `point`. */
+  follow: () => void;
+};
 
 /**
  * Reports one finger that drags a handle.
  *
  * dnd-kit's `TouchSensor` clears the page's selection, which loses the caret.
  * Its updates can also arrive after a quick release or the next tap, so this
- * one applies them at once.
+ * one applies them at once and calls `follow` for each.
  */
 class FingerSensor implements SensorInstance {
-  static activators: Activators<{ point: RefObject<Point | null> }> = [
+  static activators: Activators<FingerOptions> = [
     {
       eventName: "onTouchStart",
       handler: ({ nativeEvent }: ReactTouchEvent) =>
@@ -58,8 +61,8 @@ class FingerSensor implements SensorInstance {
     onEnd,
     onMove,
     onStart,
-    options: { point },
-  }: SensorProps<{ point: RefObject<Point | null> }>) {
+    options: { follow, point },
+  }: SensorProps<FingerOptions>) {
     const finger = event instanceof TouchEvent && event.touches[0];
     if (!finger) return;
     const start = { x: finger.clientX, y: finger.clientY };
@@ -94,6 +97,7 @@ class FingerSensor implements SensorInstance {
         flushSync(() => onStart(start));
       }
       event.preventDefault();
+      follow();
       onMove(point.current);
     });
     listen(finger.target, "touchend", (event) => {
@@ -114,63 +118,6 @@ class FingerSensor implements SensorInstance {
     listen(window, "contextmenu", (event) => event.preventDefault());
     listen(window, "dragstart", (event) => event.preventDefault());
   }
-}
-
-type Drop = {
-  parentId: string | null;
-  afterId: string | null;
-  /** The block that the line shows above or below. */
-  target: { after: boolean; element: HTMLElement };
-};
-function destination(
-  editor: Editor,
-  ids: string[],
-  x: number,
-  y: number,
-): Drop | null {
-  const root = editor.view.dom;
-  const bounds = root.getBoundingClientRect();
-  if (
-    x < bounds.left - 64 ||
-    x > bounds.right + 16 ||
-    y < bounds.top ||
-    y > bounds.bottom
-  )
-    return null;
-  const row = blockBodyAtPointer(root, undefined, y);
-  const wrapper = row?.closest<HTMLElement>("[data-block-id]");
-  if (!row || !wrapper?.dataset.blockId) return null;
-  // Never drop onto a selected subtree, including a selected parent's children.
-  let ancestor: HTMLElement | null = wrapper;
-  while (ancestor && ancestor !== root) {
-    if (ids.includes(ancestor.dataset.blockId ?? "")) return null;
-    ancestor = ancestor.parentElement;
-  }
-  const target = blockAt(editor.state.doc, wrapper.dataset.blockId);
-  const state = editor.state.apply(
-    editor.state.tr.setSelection(
-      NodeSelection.create(editor.state.doc, target.pos),
-    ),
-  );
-  const block = selectedBlock(state);
-  if (!block) return null;
-  const rect = row.getBoundingClientRect();
-  const after = y >= rect.top + rect.height / 2;
-  let afterId: string | null = after ? block.id : null;
-  if (!after) {
-    for (let i = block.index - 1; i >= 0; i--) {
-      const previous = blockId(block.siblings.child(i));
-      if (!ids.includes(previous)) {
-        afterId = previous;
-        break;
-      }
-    }
-  }
-  return {
-    afterId,
-    parentId: block.parentId,
-    target: { after, element: wrapper },
-  };
 }
 
 type Handle = Pick<
@@ -198,8 +145,10 @@ function DraggableHandle({
   }, [editor, id, handle.setNodeRef]);
   return children(handle);
 }
-/** dnd-kit owns touch activation, cancellation, auto-scroll and gesture listeners.
- * BetterEditor only maps a drop to validated document operations. Text keeps native touch behavior. */
+/**
+ * Reports a finger that drags the handle of a block. dnd-kit owns the gesture
+ * and scrolls the page. `block-drag` decides where the block lands.
+ */
 export function TouchBlockDrag({
   editor,
   id,
@@ -211,75 +160,26 @@ export function TouchBlockDrag({
   onActiveChange: (active: boolean) => void;
   children: (handle: Handle) => ReactNode;
 }) {
-  const ids = useRef<string[]>([]);
   const point = useRef<Point | null>(null);
-  const [drop, setDrop] = useState<Drop | null>(null);
-  const line = useRef<BlockDropLine>(undefined);
-  useLayoutEffect(() => {
-    line.current ??= new BlockDropLine();
-    if (drop)
-      line.current.show(editor.view, drop.target.element, drop.target.after);
-    else line.current.hide();
-  }, [drop, editor]);
-  useLayoutEffect(() => () => line.current?.hide(), []);
-  const sensors = useSensors(useSensor(FingerSensor, { point }));
-  const resolve = () => {
-    const current = point.current;
-    if (!current) return null;
-    try {
-      return destination(editor, ids.current, current.x, current.y);
-    } catch {
-      return null;
-    }
-  };
+  const follow = () => moveBlockDrag(editor, point.current ?? undefined);
+  const sensors = useSensors(useSensor(FingerSensor, { follow, point }));
   return (
     <DndContext
       sensors={sensors}
       onDragStart={() => {
-        editor.view.dragging = null;
         onActiveChange(true);
-        const selected = selectedBlocks(editor.state).map((block) => block.id);
-        ids.current = selected.includes(id) ? selected : [id];
-        setDrop(resolve());
+        startBlockDrag(editor, id);
+        follow();
       }}
-      onDragMove={() => setDrop(resolve())}
+      // The page also scrolls under a finger that rests near its edge.
+      onDragMove={follow}
       onDragCancel={() => {
-        point.current = null;
-        editor.view.dragging = null;
-        ids.current = [];
-        setDrop(null);
+        cancelBlockDrag(editor);
         onActiveChange(false);
       }}
       onDragEnd={() => {
-        const target = resolve();
-        point.current = null;
-        editor.view.dragging = null;
+        dropBlockDrag(editor);
         onActiveChange(false);
-        const moving = ids.current;
-        ids.current = [];
-        setDrop(null);
-        if (!target || !moving.length || editor.isDestroyed) return;
-        try {
-          let afterId = target.afterId;
-          const operations = moving.map((id) => {
-            const operation = {
-              afterId,
-              id,
-              parentId: target.parentId,
-              type: "move" as const,
-            };
-            afterId = id;
-            return operation;
-          });
-          editor.view.dispatch(
-            closeEditorHistory(
-              editBlocks(editor.state.tr, operations, moving[0]),
-            ).scrollIntoView(),
-          );
-          editor.view.dispatch(closeEditorHistory(editor.state.tr));
-        } catch {
-          /* A concurrent removal or invalid destination cancels the gesture. */
-        }
       }}
       accessibility={{
         announcements: {

@@ -6,6 +6,7 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
 import { testDocument } from "../testing/contract";
+import { blockDrag, dropBlockDrag, moveBlockDrag } from "./block-drag";
 import { createEditor } from "./editor";
 import { blockAt } from "./identity";
 import { BLOCK_DRAG_MIME, beginNativeBlockDrag } from "./native-block-drag";
@@ -29,6 +30,7 @@ function fixture() {
       { content: "Last", id: "last", type: "paragraph" },
     ],
   });
+  editor.view.dom.classList.add("better-editor-tiptap");
   const values = new Map<string, string>();
   const transfer = {
     getData: (type: string) => values.get(type) ?? "",
@@ -45,17 +47,42 @@ function fixture() {
     );
   select("code");
   beginNativeBlockDrag(editor, transfer);
-  const drop = (pos: number, copy = false, y = 0) => {
-    vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ inside: -1, pos });
-    const event = new MouseEvent("drop", {
-      bubbles: true,
-      cancelable: true,
-      clientY: y,
-      ...(isMacOS() ? { altKey: copy } : { ctrlKey: copy }),
-    });
-    Object.defineProperty(event, "dataTransfer", { value: transfer });
-    editor.view.dom.dispatchEvent(event);
-    return event;
+  // jsdom has no layout. Each row is 30 pixels high, in the order of the page.
+  const rows = () => [
+    ...editor.view.dom.querySelectorAll("[data-better-editor-body]"),
+  ];
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const row = rows().indexOf(this);
+      return row < 0
+        ? new DOMRect(0, 0, 200, rows().length * 30)
+        : new DOMRect(0, row * 30, 200, 30);
+    },
+  );
+  document.elementsFromPoint = (_, y) => {
+    const row = rows()[Math.floor(y / 30)];
+    return row ? [row] : [];
+  };
+  /** Drag to a block, and let go there. */
+  const drop = (id: string, copy = false, half = 0.75) => {
+    const row = rows().findIndex(
+      (body) =>
+        body.closest<HTMLElement>("[data-block-id]")?.dataset.blockId === id,
+    );
+    const fire = (type: string) => {
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: 10,
+        clientY: (row + half) * 30,
+        ...(isMacOS() ? { altKey: copy } : { ctrlKey: copy }),
+      });
+      Object.defineProperty(event, "dataTransfer", { value: transfer });
+      editor.view.dom.dispatchEvent(event);
+      return event;
+    };
+    fire("dragover");
+    return fire("drop");
   };
   return {
     blocks: () => decodeBlocks(editor.state.doc),
@@ -71,12 +98,11 @@ function fixture() {
   };
 }
 
-test("native code moves once with its children after dragging state and live selection are lost; undo is atomic", () => {
+test("native code moves once with its children after the live selection is lost; undo is atomic", () => {
   const f = fixture();
   try {
-    f.editor.view.dragging = null;
     f.select("last");
-    expect(f.drop(f.editor.state.doc.content.size).defaultPrevented).toBe(true);
+    expect(f.drop("last").defaultPrevented).toBe(true);
     expect(f.blocks().map((b) => b.id)).toEqual(["target", "last", "code"]);
     expect(f.blocks()[2]?.children?.map((b) => b.id)).toEqual(["child"]);
     expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
@@ -107,7 +133,7 @@ test("source bookmarks follow preceding document edits without deleting another 
       f.editor.state.tr.insertText("changed ", target.pos + 2),
     );
     f.select("target");
-    f.drop(f.editor.state.doc.content.size);
+    f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual([
       "before",
       "target",
@@ -125,7 +151,7 @@ test("source bookmarks follow preceding document edits without deleting another 
 test("explicit native copies alone create fresh parent and descendant identities", () => {
   const f = fixture();
   try {
-    f.drop(f.editor.state.doc.content.size, true);
+    f.drop("last", true);
     const blocks = f.blocks();
     expect(blocks).toHaveLength(4);
     expect(blocks[0]?.id).toBe("code");
@@ -159,12 +185,11 @@ for (const reason of [
         const payload = JSON.parse(f.transfer.getData(BLOCK_DRAG_MIME));
         f.transfer.setData(
           BLOCK_DRAG_MIME,
-          JSON.stringify({ ...payload, token: "stale" }),
+          JSON.stringify({ ...payload, drag: "stale" }),
         );
       }
       const before = f.editor.state.doc.toJSON();
-      f.editor.view.dragging = null;
-      f.drop(reason === "self" ? 3 : f.editor.state.doc.content.size);
+      f.drop(reason === "self" ? "code" : "last");
       expect(f.editor.state.doc.toJSON()).toEqual(before);
     } finally {
       f.cleanup();
@@ -183,7 +208,7 @@ test("selection-only changes during a gesture do not change the captured source"
         ),
       ),
     );
-    f.drop(f.editor.state.doc.content.size);
+    f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual(["target", "last", "code"]);
   } finally {
     f.cleanup();
@@ -201,7 +226,7 @@ test("selected sibling ranges move together and keep their descendants", () => {
     );
     beginNativeBlockDrag(f.editor, f.transfer);
     f.select("last");
-    f.drop(f.editor.state.doc.content.size);
+    f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual(["last", "code", "target"]);
     expect(f.blocks()[1]?.children?.map((b) => b.id)).toEqual(["child"]);
   } finally {
@@ -209,23 +234,13 @@ test("selected sibling ranges move together and keep their descendants", () => {
   }
 });
 
-test("block drops use row geometry rather than a caret near the end of its text", () => {
+test("a block dropped on the upper half of a row lands above it", () => {
   const f = fixture();
   try {
-    f.drop(f.editor.state.doc.content.size);
+    f.drop("last");
     f.select("code");
     beginNativeBlockDrag(f.editor, f.transfer);
-    const target = blockAt(f.editor.state.doc, "target");
-    const dom = f.editor.view.nodeDOM(target.pos);
-    if (!(dom instanceof HTMLElement)) throw new Error("Missing target row");
-    const body = dom.querySelector("[data-better-editor-body]");
-    if (!body) throw new Error("Missing target body");
-    vi.spyOn(body, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 100, 200, 30),
-    );
-    // The pointer is above this row, even though horizontal hit testing finds
-    // a caret in the latter half of its text. Move before, not after, the row.
-    f.drop(target.pos + 6);
+    f.drop("target", false, 0.25);
     expect(f.blocks().map((b) => b.id)).toEqual(["code", "target", "last"]);
   } finally {
     f.cleanup();
@@ -246,3 +261,25 @@ for (const unavailable of ["read-only", "missing-controller"] as const) {
     }
   });
 }
+
+test("the drop uses the line, and a block that lost its line stays", () => {
+  const f = fixture();
+  try {
+    moveBlockDrag(f.editor, { x: 10, y: 100 });
+    expect(blockDrag(f.editor)?.landing).toEqual({ after: false, id: "last" });
+    expect(document.querySelectorAll('[class*="drop-indicator"]').length).toBe(
+      1,
+    );
+    const last = blockAt(f.editor.state.doc, "last");
+    f.editor.view.dispatch(
+      f.editor.state.tr.delete(last.pos, last.pos + last.node.nodeSize),
+    );
+    expect(document.querySelectorAll('[class*="drop-indicator"]').length).toBe(
+      0,
+    );
+    dropBlockDrag(f.editor);
+    expect(f.blocks().map((b) => b.id)).toEqual(["code", "target"]);
+  } finally {
+    f.cleanup();
+  }
+});

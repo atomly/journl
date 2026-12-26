@@ -25,8 +25,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { blockDrag } from "../engine/block-drag";
 import { captureLink } from "../engine/links";
-import { nativeBlockDragActive } from "../engine/native-block-drag";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 
 export type EditorToolbarProps = ComponentProps<typeof Toolbar.Root> & {
@@ -68,7 +68,7 @@ export function EditorToolbar({
   const editor = useEditorInstance(explicit);
   const state = useEditorSelector(
     (instance) => ({
-      dragging: nativeBlockDragActive(instance),
+      dragging: Boolean(blockDrag(instance)),
       empty: instance.state.selection.empty,
       from: instance.state.selection.from,
       link: Boolean(captureLink(instance.state)),

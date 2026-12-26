@@ -506,3 +506,25 @@ test("a column that was moved there and back does not mix up what others moved",
   await expect(save()).rejects.toEqual(new DocumentError("refused"));
   expect(await read()).toBe(saved);
 });
+
+test("a change that was undone before the save is compared with the next one", async () => {
+  const rows = "Ann|an / an|a";
+  const { read, save } = await edit(
+    rows,
+    ["an|a / Ann|an", rows].map(change),
+    change("n|an / an|a"),
+  );
+  await expect(save()).rejects.toEqual(new DocumentError("refused"));
+  expect(await read()).toBe(`Intro\n${rows}`);
+});
+
+test("text in a new cell is not lost when the other person replaced a column by an equal one", async () => {
+  const rows = "|an / an| / Ann|";
+  const { read, save } = await edit(
+    rows,
+    ["new||an / an|an| / x|Ann|", rows].map(change),
+    change("|an / an|an / Ann|"),
+  );
+  await expect(save()).rejects.toEqual(new DocumentError("refused"));
+  expect(await read()).toBe(`Intro\n${rows}`);
+});

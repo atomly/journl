@@ -722,6 +722,21 @@ export function createReplica(
     return identities;
   }
 
+  /** Whether a Yjs node is a table or a part of one. */
+  function isInTable(type: Y.AbstractType<unknown>) {
+    for (
+      let node: Y.AbstractType<unknown> | null = type;
+      node;
+      node = node.parent
+    )
+      if (
+        node instanceof Y.XmlElement &&
+        schema.nodes[node.nodeName]?.spec.tableRole === "table"
+      )
+        return true;
+    return false;
+  }
+
   /** Identify the Yjs nodes of the cells of a table, row by row. */
   function tableCells(id: string): string[][] {
     const [table] = fragment.createTreeWalker(
@@ -784,10 +799,24 @@ export function createReplica(
   const replica = {
     /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
-    /** @throws If the update is damaged or depends on edits this copy lacks. */
+    /**
+     * @returns Whether it wrote in a table that was there before, even if that
+     *   table looks the same now.
+     * @throws If the update is damaged or depends on edits this copy lacks.
+     */
     applyUpdate: (update: CollaborationUpdate) => {
-      Y.applyUpdate(doc, update, remote);
+      let writesInTable = false;
+      const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
+        writesInTable ||= events.some(({ target }) => isInTable(target));
+      };
+      fragment.observeDeep(observe);
+      try {
+        Y.applyUpdate(doc, update, remote);
+      } finally {
+        fragment.unobserveDeep(observe);
+      }
       assertComplete();
+      return writesInTable;
     },
     blockIdentities,
     /** @throws If the shared content is not a valid document. */

@@ -67,7 +67,12 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // The auth client stops listening a second after its last reader leaves. Skip
+  // that second, or it ends after the test, when there is no window anymore.
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
   await act(() => root.unmount());
+  vi.runAllTimers();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });

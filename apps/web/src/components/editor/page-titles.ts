@@ -52,6 +52,8 @@ export class PageTitle {
   private keptAs = createEditorId();
   /** Titles that closed tabs left. They are sent after the one here. */
   private left: KeptTitle[] = [];
+  /** The latest title from elsewhere that could not be shown yet. */
+  private heard?: Title;
   /** The server can recognize a repeated rename of this page. */
   private keepsIds = false;
   /** Only this tab has the title that waits. */
@@ -142,11 +144,15 @@ export class PageTitle {
   /**
    * Show a title that was saved elsewhere, such as in another tab.
    *
-   * It is ignored while a title waits here. The server doesn't accept that one
-   * then, and the two are merged.
+   * While a title waits here, that one stays on the screen. The server merges
+   * the two, or it answers with a title from before this one. So this one is
+   * looked at again when nothing waits any more.
    */
   receive(title: Title) {
-    if (this.snapshot.state !== "saved" || this.running) return;
+    if (this.snapshot.state !== "saved" || this.running) {
+      this.heard = title;
+      return;
+    }
     // Opening a page or reconnecting repeats the current title.
     if (title.updated_at <= this.saved.updated_at) return;
     const isNew = title.title !== this.saved.title;
@@ -195,7 +201,14 @@ export class PageTitle {
       this.failed(error);
     } finally {
       this.running = false;
+      this.receiveHeard();
     }
+  }
+
+  private receiveHeard() {
+    const { heard } = this;
+    this.heard = undefined;
+    if (heard) this.receive(heard);
   }
 
   private async sendRename(rename: SentRename) {
@@ -266,6 +279,7 @@ export class PageTitle {
     this.keep();
     this.publish("saved", this.saved.title);
     if (this.takeNext()) void this.flush();
+    this.receiveHeard();
   }
 
   /** The person signed out. Also forget what closed tabs left. */

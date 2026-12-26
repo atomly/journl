@@ -8,7 +8,7 @@ import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { DefaultChatTransport, type UIMessageChunk } from "ai";
 import { z } from "zod";
-import { documentProtocol } from "~/documents/protocol";
+import { documentClient } from "~/documents/client";
 import { zDocumentWriterOperation } from "../document-writer-operation";
 import type { DocumentWriterRequest } from "../server/document-writer-request";
 import {
@@ -445,8 +445,8 @@ export class DocumentEditSession {
             blocks: [],
             saveTo: {
               documentId: writer.documentId,
-              protocol: documentProtocol,
               runId: createEditorId(),
+              version: documentClient.version,
             },
             scope: "document",
             targetEditor: this.id,

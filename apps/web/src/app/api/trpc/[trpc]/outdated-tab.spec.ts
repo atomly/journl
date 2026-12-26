@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 vi.mock("~/auth/server", () => ({
@@ -15,7 +15,12 @@ vi.mock("~/trpc", async () => {
 });
 vi.mock("@acme/db/client", () => ({ db: {} }));
 
-test.each(["document.open", "document.sync", "journal.open"])(
+test.each([
+  "document.commit",
+  "document.open",
+  "document.sync",
+  "journal.open",
+])(
   "a tab from before the last deployment that calls %s is asked to reload",
   async (path) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -33,3 +38,18 @@ test.each(["document.open", "document.sync", "journal.open"])(
     log.mockRestore();
   },
 );
+
+test("a tab that only reads is asked to reload once its events are gone", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  // It reads the note once when the connection drops, see `live-document.ts`.
+  const input = encodeURIComponent(JSON.stringify({ 0: { json: {} } }));
+  const response = await GET(
+    new Request(
+      `https://journl.example/api/trpc/document.read?batch=1&input=${input}`,
+    ) as Parameters<typeof GET>[0],
+  );
+  expect(await response.json()).toMatchObject([
+    { error: { json: { data: { code: "PRECONDITION_FAILED" } } } },
+  ]);
+  log.mockRestore();
+});

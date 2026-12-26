@@ -1,4 +1,3 @@
-import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { table } from "@acme/better-editor/nodes/table";
@@ -7,6 +6,7 @@ import type { TableOf } from "@acme/better-editor/spec/types";
 import { expect, test } from "vitest";
 import { handbook } from "../testing/handbook";
 import { tableCells } from "../testing/table";
+import { mergeWrite } from "./merge-write";
 
 test.each([true, false])(
   "a mention follows a moved callout, move first %s",

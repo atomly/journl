@@ -2,7 +2,7 @@
 
 import { cn } from "@acme/ui/utils";
 import { useEffect, useState } from "react";
-import { useHasSaveProblem } from "~/components/editor/editor-writes";
+import { useSaveState } from "~/components/editor/use-save-state";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useAppLayout } from "../../../_components/app-layout-provider";
 import { useJournal } from "../../journal/_components/journal-provider";
@@ -18,8 +18,10 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
   const { scrollElement } = useAppLayout();
   const { arriving } = useJournal();
   const [scrolledAway, setScrolledAway] = useState(false);
-  const hasSaveProblem = useHasSaveProblem();
-  const isHidden = scrolledAway && !hasSaveProblem;
+  const { problem } = useSaveState();
+  // An entry that can't be shown can wait. Anything else needs attention now.
+  const isUrgent = problem !== undefined && problem.kind !== "unreadable";
+  const isHidden = scrolledAway && !isUrgent;
 
   useEffect(() => {
     if (!isMobile) {

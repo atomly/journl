@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
 import {
+  type DocumentSnapshot,
+  type DocumentWrite,
+  decodeBytes,
+  encodeBytes,
+} from "../collaboration/document-transport";
+import {
   mergeCollaborationUpdates,
   openReplica,
   seedCollaborationState,
@@ -9,14 +15,7 @@ import {
   parseBlock,
   testDocument,
 } from "../testing/contract";
-import { createMemoryAdapter } from "../testing/memory-adapter";
-import { createDocumentServer } from "./document-server";
-import {
-  type DocumentSnapshot,
-  type DocumentWrite,
-  decodeBytes,
-  encodeBytes,
-} from "./document-transport";
+import { createMemoryDocuments } from "../testing/memory-documents";
 
 const say = (id: string, content: string): DocumentOperation => ({
   data: { content, type: "paragraph" },
@@ -40,10 +39,7 @@ function createSnapshot(documentId: string, ids: string[]): DocumentSnapshot {
 
 function setUp() {
   const snapshot = createSnapshot("note", ["a", "b", "c"]);
-  const { adapter, changes } =
-    createMemoryAdapter<typeof testDocument>(snapshot);
-  const documents = createDocumentServer({ adapter, definition: testDocument });
-  return { changes, documents, snapshot };
+  return { ...createMemoryDocuments(testDocument, snapshot), snapshot };
 }
 
 /** Edit a copy of `snapshot`, the way a browser tab does. */
@@ -311,4 +307,26 @@ test("canceling an agent's save leaves the document as it was", async () => {
     draft.save([say("a", "Unwanted")], { signal: canceled.signal }),
   ).rejects.toThrow("Stopped");
   expect(changes).toEqual([]);
+});
+
+test("an address can end with a slash", async () => {
+  const { server } = setUp();
+  const { GET, POST } = server.handlers({ authorize: async () => "ada" });
+  const address = "https://notes.example/api/documents";
+  const read = await POST(
+    new Request(`${address}/read/`, {
+      body: JSON.stringify({
+        account: "ada",
+        documentId: "note",
+        stateVector: "AA==",
+        version: server.version,
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    }),
+  );
+  expect(read.status).toBe(200);
+  const events = await GET(new Request(`${address}/events/?document=note`));
+  expect(events.status).toBe(200);
+  await events.body?.cancel();
 });

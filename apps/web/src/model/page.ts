@@ -13,8 +13,9 @@ import {
 } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
 import { canEditDocument } from "~/documents/access";
-import { publishNewName } from "~/documents/mentions";
-import { publishDocumentEvent } from "~/documents/publish-event";
+import { mentionsChanged, titleChanged } from "~/documents/events";
+import { mentioning } from "~/documents/mentions";
+import { documents } from "~/documents/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { queueDocumentEmbedding } from "~/workflows/document-embedding-outbox";
 import { rebuildReferenceProjection } from "./blocks";
@@ -220,8 +221,12 @@ export async function renamePage(
     .returning();
   if (!page) throw notFound();
   await markExploreDirty(tx, page.workspace_id);
-  await publishDocumentEvent(tx, { documentId, type: "title" });
-  await publishNewName(tx, { documentId, userId });
+  await documents.announce(titleChanged, [documentId], tx);
+  await documents.announce(
+    mentionsChanged,
+    await mentioning(tx, { account: userId, documentId }),
+    tx,
+  );
   return answer(page, true);
 }
 

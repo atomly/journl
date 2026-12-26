@@ -7,7 +7,10 @@ async function UserLayout({ children }: LayoutProps<"/">) {
   return (
     <DashboardProviders owner={session?.user.id}>
       <div className="flex min-h-svh flex-col">
-        <DashboardHeader className="container mx-auto sm:mt-4" />
+        <DashboardHeader
+          className="container mx-auto sm:mt-4"
+          showsSaves={session !== null}
+        />
         <main className="container mx-auto flex flex-1 grow flex-col items-center justify-start gap-4 self-center p-4 md:p-6">
           {children}
         </main>

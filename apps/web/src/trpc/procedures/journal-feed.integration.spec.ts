@@ -7,7 +7,12 @@ import { createPostgresFixture } from "~/testing/postgres";
 import type { TRPCContext } from "../trpc";
 import { journalFeedProcedures } from "./journal-feed";
 
-vi.mock("@acme/db/client", () => ({ db: {} }));
+const mocks = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return mocks.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
@@ -16,6 +21,7 @@ vi.mock("../trpc", async () => {
 });
 
 const { db, client } = createPostgresFixture(schema);
+mocks.db = db;
 /** Each writer has one workspace. */
 const workspaces = { neighbor: randomUUID(), writer: randomUUID() };
 type Writer = keyof typeof workspaces;

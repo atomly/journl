@@ -9,7 +9,6 @@ import {
   writeToDocument,
 } from "~/testing/browser/document-writer";
 import {
-  documentApi,
   expect,
   journalEditor,
   requests,
@@ -18,11 +17,13 @@ import {
 import unsentEdits from "~/testing/browser/unsent-edits.json" with {
   type: "json",
 };
+import unsentTitles from "~/testing/browser/unsent-titles.json" with {
+  type: "json",
+};
 import {
   lines,
   pageEditor,
   pageText,
-  placeCaretAtEnd,
   saveStatus,
 } from "~/testing/browser/writing";
 
@@ -150,18 +151,72 @@ test.describe("on a device with unsent edits", () => {
   });
 });
 
-/** Ask the server for something that it doesn't know. It answers for itself. */
-async function forget(page: Page, api: string, requested: RegExp) {
+// The rows are as a71a381b wrote them, on pages with the names in `page`:
+//
+// 1. Typed without a connection.
+// 2. "Trip to Lisbon" was saved, but its answer got lost. Then "Our" was added.
+// 3. Renamed in a list, where the answer got lost and someone else added "in
+//    May". The person has to decide.
+//
+// Only the page that a row belongs to is another one here.
+test("titles that the version before this one kept on the device are saved", async ({
+  page,
+}) => {
+  const rows: (typeof unsentTitles)[number]["row"][] = [];
+  for (const { page: name, row } of unsentTitles) {
+    const { documentId, url } = await createNote(page, name);
+    rows.push({ ...row, address: url, documentId });
+  }
+  // An answer of the same site without the app, which would send them first.
+  await page.goto("/api/auth/get-session");
+  await page.evaluate((rows) => {
+    for (const row of rows)
+      localStorage.setItem(
+        `better-editor-title:${row.id}`,
+        JSON.stringify(row),
+      );
+  }, rows);
+
+  await page.goto(`/w/${browserFixture.workspaces.owner}/pages`);
+  const names = page.getByRole("table", { name: "Pages" });
+  for (const name of ["Packing for Lisbon", "Our trip to Lisbon"])
+    await expect(names.getByRole("link", { name })).toBeVisible();
+  await expect(
+    names.getByRole("alert").getByText("Title not saved."),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(localStorage).filter((key) =>
+          key.startsWith("better-editor-title:"),
+        ),
+      ),
+    )
+    .toEqual([`better-editor-title:${rows[2]?.id}`]);
+});
+
+/** From now on, the server gets these requests from an older editor. */
+async function becomeOld(page: Page, requested: RegExp) {
   let asked = 0;
   await page.route(requested, (route) => {
     asked++;
-    const url = route.request().url().replace(api, `${api}-of-old`);
-    return route.continue({ url });
+    const body = route.request().postDataJSON();
+    return route.continue({ postData: { ...body, version: "older" } });
   });
   return () => asked;
 }
 
-test("a tab asks for a reload when the server no longer knows how it saves, and the reload saves the edits", async ({
+/** Reload with the button in the header, as the tab asks for. */
+async function reload(page: Page) {
+  const button = page.getByRole("button", { exact: true, name: "Reload" });
+  await button.click();
+  await expect(
+    page.getByText("This tab is running an older version of Journl."),
+  ).toBeVisible();
+  await button.last().click();
+}
+
+test("an old tab asks for a reload when it saves, and the reload saves the edits", async ({
   page,
 }) => {
   const { url } = await createNote(page, "Open during an update");
@@ -171,7 +226,7 @@ test("a tab asks for a reload when the server no longer knows how it saves, and 
   await page.keyboard.insertText("Saved first.");
   await expect(saveStatus(page)).toContainText("Saved");
 
-  const asked = await forget(page, documentApi.save, requests.saves);
+  const asked = await becomeOld(page, requests.saves);
   await page.keyboard.insertText(" Typed after the update.");
   await expect(saveStatus(page)).toContainText("Reload to update the editor.");
   // It stops, keeps the edits, and never offers to discard them.
@@ -185,12 +240,7 @@ test("a tab asks for a reload when the server no longer knows how it saves, and 
   expect(await keptEdits(page)).toBe(1);
 
   await page.unroute(requests.saves);
-  const reload = page.getByRole("button", { exact: true, name: "Reload" });
-  await reload.click();
-  await expect(
-    page.getByText("This tab is running an older version of Journl."),
-  ).toBeVisible();
-  await reload.last().click();
+  await reload(page);
   await expect(pageEditor(page)).toBeEditable();
   await expect(pageEditor(page)).toHaveText(
     "Saved first. Typed after the update.",
@@ -201,7 +251,7 @@ test("a tab asks for a reload when the server no longer knows how it saves, and 
   ]);
 });
 
-test("a tab shows an old note without a warning when the server no longer tells it about changes", async ({
+test("an old tab that only reads asks for a reload when its connection ends", async ({
   page,
 }) => {
   const { documentId, url } = await createNote(page, "Read during an update");
@@ -223,31 +273,15 @@ test("a tab shows an old note without a warning when the server no longer tells 
   await writeBelow("Theirs, live");
   await expect(lines(editor)).toHaveText(["Mine", "Theirs, live"]);
 
-  const asked = await forget(page, documentApi.changes, requests.changes);
-  // The connection ends with the update. The tab reads once what it missed.
-  const read = page.waitForResponse(requests.reads);
+  await becomeOld(page, requests.reads);
+  // The server that held the connection stops, and the next one is newer.
+  await page.route(requests.changes, (route) => route.abort());
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await read;
+  await expect(saveStatus(page)).toContainText("Reload to update the editor.");
   await writeBelow("Theirs, after the update");
-  // It keeps asking, but nothing else happens.
-  const before = asked();
-  await expect.poll(asked, { timeout: 20_000 }).toBeGreaterThan(before + 2);
-  await expect(lines(editor)).toHaveText(["Mine", "Theirs, live"]);
-  await expect(editor).toBeEditable();
-  await expect(saveStatus(page)).toContainText("Saved");
-  await expect(page.getByRole("alertdialog")).toBeHidden();
-  for (const name of ["Offline", "Reload", "Editing paused"])
-    await expect(page.getByRole("button", { exact: true, name })).toBeHidden();
+  await expect(page.getByText("Theirs, live")).toBeVisible();
 
-  // The next save brings it, and nothing is lost.
-  await placeCaretAtEnd(lines(editor).first());
-  await page.keyboard.insertText(", and more");
-  await expect(lines(editor)).toHaveText([
-    "Mine, and more",
-    "Theirs, after the update",
-  ]);
-  expect(textsOf(await savedBlocks(page))).toEqual([
-    "Mine, and more",
-    "Theirs, after the update",
-  ]);
+  await page.unrouteAll();
+  await reload(page);
+  await expect(lines(editor)).toHaveText(["Mine", "Theirs, after the update"]);
 });

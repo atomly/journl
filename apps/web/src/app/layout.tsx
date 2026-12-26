@@ -2,7 +2,6 @@ import { Toaster } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { EditorWritesProvider } from "~/components/editor/editor-writes";
 import { env } from "~/env";
 
 import "~/app/styles.css";
@@ -60,12 +59,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       >
         {/* Before the page, so that messages sent while it loads are not lost. */}
         <Toaster />
-        {/* Outermost, so that signing out can check for unsaved edits. */}
-        <EditorWritesProvider>
-          <BetterAuthProvider passwordSignIn={env.PASSWORDS_ALLOWED}>
-            {children}
-          </BetterAuthProvider>
-        </EditorWritesProvider>
+        <BetterAuthProvider passwordSignIn={env.PASSWORDS_ALLOWED}>
+          {children}
+        </BetterAuthProvider>
       </body>
     </html>
   );

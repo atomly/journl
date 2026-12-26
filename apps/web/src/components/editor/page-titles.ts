@@ -1,7 +1,7 @@
 import { mergeText } from "@acme/better-editor/collaboration/merge-text";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import { recheckSession } from "~/auth/recheck-session";
-import { documentProtocol } from "~/documents/protocol";
+import { titleProtocol } from "~/documents/title-protocol";
 import type { Rename } from "~/model/page";
 import type { RouterOutputs } from "~/trpc";
 import { createApiClient } from "~/trpc/react";
@@ -392,7 +392,12 @@ export class PageTitles {
     const stopListening = this.storage.onClear(() => {
       for (const title of this.unsaved) title.forget();
     });
+    // The text of a note asks for itself, see `createDocumentClient`.
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (this.hasOnlyHere()) event.preventDefault();
+    };
     window.addEventListener("online", online);
+    window.addEventListener("beforeunload", beforeUnload);
     void this.storage.take().then((left) => {
       for (const kept of left) {
         const { address, documentId, rename } = kept;
@@ -408,6 +413,7 @@ export class PageTitles {
     return () => {
       stopListening();
       window.removeEventListener("online", online);
+      window.removeEventListener("beforeunload", beforeUnload);
     };
   }
 }
@@ -437,7 +443,7 @@ function createPageTitles(account: string) {
       api.pages.updateTitle.mutate({
         ...rename,
         account,
-        protocol: documentProtocol,
+        protocol: titleProtocol,
       }),
     keptTitles(account),
   );

@@ -33,7 +33,7 @@ test("a journal entry can be edited at once, without asking for its document", a
     const { pathname } = new URL(request.url());
     if (/document\.|getByDate/.test(pathname)) reads.push(pathname);
   });
-  const live = page.waitForResponse("**/api/collaboration/events?*");
+  const live = page.waitForResponse(requests.changes);
   await page.goto(`${home}/journal/2020-01-31`);
   const row = page.locator('[data-journal-day="2020-01-31"]');
   const editor = row.getByRole("textbox", { name: "Document editor" });

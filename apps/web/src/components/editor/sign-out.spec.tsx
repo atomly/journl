@@ -1,49 +1,80 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode, useEffect } from "react";
+import { emptySnapshot } from "@acme/document/empty-snapshot";
+import { act, type ReactNode, useEffect, useEffectEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { createTestDocumentSync } from "~/testing/document-sync";
 import {
-  EditorOwnerProvider,
-  EditorWritesProvider,
-  useEditorWrites,
-  useSignOut,
-} from "./editor-writes";
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
+import { documentClient, useDocument } from "~/documents/client";
+import { pageTitles } from "./page-titles";
+import { SignOutProvider, useSignOut } from "./sign-out";
+import { WritingProvider } from "./writing-provider";
 
 const NOTE = "3f2b8c1e-9a4d-4e7f-b2c6-1d0e5a7f9b3c";
 const SIGN_OUT = "/auth/sign-out";
-const fixture = vi.hoisted(() => ({
-  documents: undefined as unknown,
-}));
 vi.mock("~/env", () => ({ env: {} }));
-vi.mock("./document-sync", () => ({ documentSync: () => fixture.documents }));
 
-let documents: ReturnType<typeof createTestDocumentSync>;
-function useDocuments(options?: Parameters<typeof createTestDocumentSync>[0]) {
-  documents = createTestDocumentSync(options);
-  fixture.documents = documents.sync;
-}
 beforeEach(() => {
-  useDocuments();
   localStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // Nothing that is written here reaches the server.
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  vi.stubGlobal(
+    "EventSource",
+    class {
+      addEventListener() {}
+      close() {}
+    },
+  );
+});
+afterEach(async () => {
+  // Edits that wait would count in the next test.
+  pageTitles("ada").storage.clear();
+  await documentClient.for("ada").forget();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function render(children: ReactNode) {
   const root = createRoot(document.createElement("div"));
   act(() =>
     root.render(
-      <EditorWritesProvider>
-        <EditorOwnerProvider owner="ada">{children}</EditorOwnerProvider>
-      </EditorWritesProvider>,
+      <WritingProvider account="ada">
+        <SignOutProvider>{children}</SignOutProvider>
+      </WritingProvider>,
     ),
   );
-  onTestFinished(() => {
-    act(() => root.unmount());
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+  onTestFinished(() => act(() => root.unmount()));
+}
+
+/** Type in a note. Nothing answers, so the edit stays unsent. */
+function typeText() {
+  function Note() {
+    const { document } = useDocument(emptySnapshot(NOTE));
+    const typed = useEffectEvent(() => {
+      document.edit([
+        {
+          afterId: null,
+          block: {
+            content: "Not sent",
+            id: crypto.randomUUID(),
+            type: "paragraph",
+          },
+          parentId: null,
+          type: "insert",
+        },
+      ]);
+    });
+    useEffect(() => typed(), []);
+    return null;
+  }
+  render(<Note />);
 }
 
 /** Whether the browser asks before it leaves. */
@@ -53,24 +84,18 @@ function unload() {
   return event.defaultPrevented;
 }
 
-/** Type in the title of a page, and send nothing. */
+/** Type in the title of a page. Nothing answers, so it stays unsent. */
 function typeTitle() {
-  function Title() {
-    const writes = useEditorWrites();
-    useEffect(() => {
-      writes?.titles
-        .of({
-          document_id: NOTE,
-          id: "page",
-          title: "Before",
-          updated_at: "v1",
-          workspace_id: "w",
-        })
-        .update("After", 60_000);
-    }, [writes]);
-    return null;
-  }
-  render(<Title />);
+  render(null);
+  pageTitles("ada")
+    .of({
+      document_id: NOTE,
+      id: "1",
+      title: "Before",
+      updated_at: "v1",
+      workspace_id: "home",
+    })
+    .update("After", 1000);
 }
 
 test("leaving asks about a title only if the device can't keep it", () => {
@@ -122,22 +147,41 @@ test("signing out opens at once when everything is saved", async () => {
 });
 
 test("signing out asks first about edits that this tab did not send yet", async () => {
-  documents.type(NOTE, "Not sent");
+  typeText();
   const { asked, choose, opened } = await signOut();
   expect({ asked, opened }).toEqual({ asked: true, opened: 0 });
-  // The user stays. Nothing happens, and a later reload keeps the edits.
+  // The user stays, and nothing is lost. This environment has no IndexedDB, so
+  // the browser still asks before it leaves.
   expect(await choose("Stay signed in")).toEqual([]);
-  expect(unload()).toBe(false);
+  expect(unload()).toBe(true);
 });
 
 test("signing out anyway loads the page in full, without asking again", async () => {
-  documents.type(NOTE, "Not sent");
+  typeText();
   const { choose } = await signOut();
   expect(await choose("Sign out anyway")).toEqual([SIGN_OUT]);
   expect(unload()).toBe(false);
 });
 
-test("signing out asks first about edits that another tab kept on the device", async () => {
-  useDocuments({ kept: 1 });
+test("signing out asks first about a title that another tab kept on the device", async () => {
+  localStorage.setItem(
+    "better-editor-title:1",
+    JSON.stringify({
+      account: "ada",
+      address: "/pages/1",
+      documentId: NOTE,
+      id: "7d0e5a7f-9b3c-4e7f-b2c6-3f2b8c1e9a4d",
+      refused: false,
+      rename: {
+        id: "7d0e5a7f-9b3c-4e7f-b2c6-3f2b8c1e9a4e",
+        keepsIds: true,
+        replaces: "Before",
+        sent: false,
+        title: "After",
+      },
+      tab: "another tab",
+      typed: "After",
+    }),
+  );
   expect(await signOut()).toMatchObject({ asked: true, opened: 0 });
 });

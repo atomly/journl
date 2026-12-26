@@ -1,4 +1,4 @@
-import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import type { DocumentSnapshot } from "@acme/better-editor/server";
 import { and, eq, inArray } from "@acme/db";
 import type { DbTransaction } from "@acme/db/client";
 import {
@@ -8,10 +8,11 @@ import {
   JournalReservation,
 } from "@acme/db/schema";
 import { parseBlock } from "@acme/document";
-import { emptyDocument } from "@acme/document/empty-document";
+import { emptySnapshot } from "@acme/document/empty-snapshot";
 import { TRPCError } from "@trpc/server";
-import { publishNewName } from "~/documents/mentions";
-import { publishDocumentEvent } from "~/documents/publish-event";
+import { documentMoved, mentionsChanged } from "~/documents/events";
+import { mentioning } from "~/documents/mentions";
+import { documents } from "~/documents/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { saveBlocks } from "./blocks";
 import type { Db } from "./db";
@@ -80,10 +81,7 @@ export async function moveJournalEntry(
     .returning({ documentId: JournalReservation.document_id });
   if (blank) {
     await tx.delete(Document).where(eq(Document.id, blank.documentId));
-    await publishDocumentEvent(tx, {
-      documentId: blank.documentId,
-      type: "moved",
-    });
+    await documents.announce(documentMoved, [blank.documentId], tx);
   }
   await moveDocuments(tx, source, destination, [entry.documentId]);
   for (const id of order) await markExploreDirty(tx, id);
@@ -112,7 +110,7 @@ export async function reserveDates(
     const owned = { user_id: author.userId, workspace_id: workspaceId };
     const rows = latest.missing.map((date) => ({
       date,
-      document: emptyDocument(crypto.randomUUID()),
+      document: emptySnapshot(crypto.randomUUID()),
     }));
     await tx
       .insert(Document)
@@ -176,7 +174,7 @@ async function readReservations(
     missing: wanted.filter((date) => !taken.has(date)),
     rows: reservations.map(({ date, document, documentId }) => ({
       date,
-      document: document ?? emptyDocument(documentId),
+      document: document ?? emptySnapshot(documentId),
     })),
   };
 }
@@ -252,7 +250,11 @@ export async function convertEntryToPage(
       type: "block_upsert",
     },
   ]);
-  await publishDocumentEvent(tx, { documentId, type: "moved" });
-  await publishNewName(tx, { documentId, userId: author.userId });
+  await documents.announce(documentMoved, [documentId], tx);
+  await documents.announce(
+    mentionsChanged,
+    await mentioning(tx, { account: author.userId, documentId }),
+    tx,
+  );
   return { page: item.page };
 }

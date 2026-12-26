@@ -4,7 +4,7 @@ import { act, type MouseEventHandler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppSidebarPages } from "~/app/(app)/@appSidebar/_components/app-sidebar-pages";
-import { EditorOwnerProvider } from "~/components/editor/editor-writes";
+import { WritingProvider } from "~/components/editor/writing-provider";
 import { TreeDragProvider } from "~/components/tree-drag";
 import { SidebarProvider } from "~/components/ui/sidebar";
 
@@ -208,9 +208,9 @@ async function render(mobile = false) {
             fixture.move({ destination, node_id: item.nodeId })
           }
         >
-          <EditorOwnerProvider owner="ada">
+          <WritingProvider account="ada">
             <AppSidebarPages />
-          </EditorOwnerProvider>
+          </WritingProvider>
         </TreeDragProvider>
       </SidebarProvider>,
     ),

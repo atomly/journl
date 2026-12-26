@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("~/auth/client", () => ({
   authClient: { signIn: { social: vi.fn() } },
 }));
-vi.mock("~/components/editor/editor-writes", () => ({
+vi.mock("~/components/editor/sign-out", () => ({
   useSignOut: () => fixture.signOut,
 }));
 vi.mock("~/components/auth/auth-provider", () => ({

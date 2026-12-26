@@ -1,16 +1,12 @@
-import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
-import { journlDocument } from "./definition";
-import { parseBlock } from "./schema";
-
 /**
- * The ID of a new document's first paragraph.
+ * The ID of the empty paragraph that a new document starts with.
  *
  * Block IDs are unique across all documents, so the paragraph cannot reuse a
  * fixed ID. Each hex digit of the document ID is inverted, and the UUID
  * version and variant digits are restored. Different documents get different
  * IDs, and the result never equals the document ID.
  */
-export function emptyParagraphId(documentId: string) {
+export function firstBlockId(documentId: string) {
   const digits = documentId.replace(/[0-9a-f]/gi, (digit) =>
     (15 - Number.parseInt(digit, 16)).toString(16),
   );
@@ -25,20 +21,4 @@ export function emptyParagraphId(documentId: string) {
     16,
   );
   return `${digits.slice(0, 14)}4${digits.slice(15, 19)}${variant}${digits.slice(20)}`;
-}
-
-/**
- * The saved copy of a document that has no blocks yet: one empty paragraph.
- *
- * It is the same every time for the same document ID. The first keystrokes in
- * two tabs land in one paragraph. The paragraph is stored with the first edit.
- */
-export function emptyDocument(documentId: string) {
-  return createDocumentSnapshot({
-    blocks: [
-      parseBlock({ id: emptyParagraphId(documentId), type: "paragraph" }),
-    ],
-    definition: journlDocument,
-    documentId,
-  });
 }

@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppHeader } from "~/app/(app)/@header/_components/app-header";
+import { WritingProvider } from "~/components/editor/writing-provider";
 
 const fixture = vi.hoisted(() => ({
   arriving: { current: false },
@@ -50,9 +51,11 @@ afterEach(async () => {
 async function render() {
   await act(async () => {
     root.render(
-      <AppHeader>
-        <button type="button">Search</button>
-      </AppHeader>,
+      <WritingProvider account="reader">
+        <AppHeader>
+          <button type="button">Search</button>
+        </AppHeader>
+      </WritingProvider>,
     );
   });
 }

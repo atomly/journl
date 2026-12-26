@@ -9,7 +9,12 @@ import { pagesRouter } from "~/trpc/procedures/pages";
 import { referencesRouter } from "~/trpc/procedures/references";
 import type { TRPCContext } from "~/trpc/trpc";
 
-vi.mock("@acme/db/client", () => ({ db: {} }));
+const mocks = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return mocks.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
@@ -26,6 +31,7 @@ vi.mock("~/trpc/trpc", async () => {
 });
 
 const { db, client } = createPostgresFixture(schema);
+mocks.db = db;
 const READER = "known-references-reader";
 const STRANGER = "known-references-stranger";
 /** The workspace that each account starts with. */

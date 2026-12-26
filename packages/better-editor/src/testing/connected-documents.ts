@@ -1,4 +1,3 @@
-import { createDocumentServer } from "../collaboration/document-server";
 import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import {
   DocumentError,
@@ -6,7 +5,7 @@ import {
   type DocumentTransport,
 } from "../collaboration/document-transport";
 import { parseBlock, testDocument } from "./contract";
-import { createMemoryAdapter } from "./memory-adapter";
+import { createMemoryDocuments } from "./memory-documents";
 
 /** One saved document, and browsers with a connection that can fail. */
 export function connectDocument(...ids: string[]) {
@@ -16,9 +15,11 @@ export function connectDocument(...ids: string[]) {
     definition: testDocument,
     documentId,
   });
-  const { adapter, changes } =
-    createMemoryAdapter<typeof testDocument>(snapshot);
-  const server = createDocumentServer({ adapter, definition: testDocument });
+  const {
+    changes,
+    documents: server,
+    load,
+  } = createMemoryDocuments(testDocument, snapshot);
   const listeners = new Set<DocumentListener>();
 
   /** A connection of one browser. */
@@ -73,7 +74,7 @@ export function connectDocument(...ids: string[]) {
         listeners.add(mine);
         own.add(mine);
         listener.connected(network.online);
-        void adapter.load(documentId).then(({ revision }) => {
+        void load(documentId).then(({ revision }) => {
           if (listeners.has(mine)) mine.update({ revision });
         });
         return () => {
@@ -91,7 +92,7 @@ export function connectDocument(...ids: string[]) {
       /** The connection is back, and tells what was missed. */
       async reconnect() {
         network.online = true;
-        const { revision } = await adapter.load(documentId);
+        const { revision } = await load(documentId);
         for (const listener of [...listeners]) {
           listener.connected(true);
           listener.update({ revision });

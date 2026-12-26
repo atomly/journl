@@ -5,9 +5,8 @@ import {
   parseBlock,
   testDocument,
 } from "../testing/contract";
-import { createMemoryAdapter } from "../testing/memory-adapter";
+import { createMemoryDocuments } from "../testing/memory-documents";
 import { tableCells } from "../testing/table";
-import { createDocumentServer } from "./document-server";
 import {
   DocumentError,
   decodeBytes,
@@ -85,8 +84,7 @@ async function edit(rows: string, first: Edits, second: Edits) {
     revision: 0,
     state: encodeBytes(base),
   };
-  const { adapter } = createMemoryAdapter<typeof testDocument>(snapshot);
-  const documents = createDocumentServer({ adapter, definition: testDocument });
+  const { documents } = createMemoryDocuments(testDocument, snapshot);
   const [mine, theirs] = [second, first].map((edits) => {
     const copy = openReplica({ definition: testDocument, update: base });
     const before = copy.stateVector();

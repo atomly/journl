@@ -16,8 +16,8 @@ const getSession = vi.hoisted(() => {
   return fetch;
 });
 const fixture = vi.hoisted(() => ({ draft: "", unsavedTitle: false }));
-vi.mock("~/components/editor/editor-writes", () => ({
-  useHasUnsavedTitle: () => fixture.unsavedTitle,
+vi.mock("~/components/editor/use-save-state", () => ({
+  useSaveState: () => ({ onlyHere: fixture.unsavedTitle }),
 }));
 vi.mock("~/components/chat/chat-presentation", () => ({
   useComposerDraft: () => ({ draft: fixture.draft }),

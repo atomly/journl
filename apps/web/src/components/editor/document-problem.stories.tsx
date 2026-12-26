@@ -134,15 +134,9 @@ function JournalWithDamagedDay({
             onMinimize={fn()}
             onReload={fn()}
             problem={{
+              href: "/w/1/journal/2026-12-23",
               kind: "unreadable",
               unsaved,
-              write: {
-                busy: false,
-                id: "view:1",
-                issue:
-                  "The writing of December 23 can’t be shown. It has not been changed.",
-                status: "unreadable",
-              },
             }}
           />
         </SaveIndicator>

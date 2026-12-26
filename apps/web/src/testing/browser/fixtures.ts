@@ -14,26 +14,26 @@ import { expectSelected, lines, selectLines } from "./writing";
  * refuse or watch requests by the names in `requests`.
  */
 export const documentApi = {
-  changes: "/api/collaboration/events",
-  read: "/api/trpc/document.read",
+  changes: "/api/documents/events",
+  read: "/api/documents/read",
   remove: "/api/trpc/document.delete",
   rename: "/api/trpc/pages.updateTitle",
-  save: "/api/trpc/document.commit",
+  save: "/api/documents/commit",
 };
 
 /** Requests by what they are for. Give these to `page.route`. */
 export const requests = {
   /** The live connection that brings what others write. */
-  changes: /\/api\/collaboration\/events\?/,
+  changes: /\/api\/documents\/events\?/,
   /** What is written in embedded notes. */
   embeds: /\/api\/trpc\/[^?]*references\.getEmbedContent/,
   /** Which note or website a pasted address is. */
   lookups: /\/api\/trpc\/[^?]*references\.resolveUrls/,
   /** Titles and descriptions of notes and websites. */
   previews: /\/api\/trpc\/[^?]*references\.getPreviews/,
-  reads: /\/api\/trpc\/[^?]*document\.read/,
+  reads: /\/api\/documents\/read$/,
   renames: /\/api\/trpc\/[^?]*pages\.updateTitle/,
-  saves: /\/api\/trpc\/[^?]*document\.commit/,
+  saves: /\/api\/documents\/commit$/,
 };
 
 let warmedWorkflowRoute: Promise<void> | undefined;
@@ -183,22 +183,9 @@ export { expect };
 
 /** Answer every save the way the server does for edits it can never store. */
 export async function refuseSaves(page: Page) {
-  await page.route(requests.saves, (route) => {
-    const { pathname } = new URL(route.request().url());
-    const paths = pathname.slice("/api/trpc/".length).split(",");
-    return route.fulfill({
-      json: paths.map((path) => ({
-        error: {
-          json: {
-            code: -32600,
-            data: { code: "BAD_REQUEST", httpStatus: 400, path },
-            message: "The document could not be read or saved: refused.",
-          },
-        },
-      })),
-      status: 400,
-    });
-  });
+  await page.route(requests.saves, (route) =>
+    route.fulfill({ json: { error: "refused" }, status: 400 }),
+  );
 }
 
 /**

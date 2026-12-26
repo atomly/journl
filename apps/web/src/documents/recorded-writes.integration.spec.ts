@@ -1,18 +1,16 @@
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import type {
   DocumentReceipt,
   DocumentWrite,
-} from "@acme/better-editor/collaboration/document-transport";
-import { openReplica } from "@acme/better-editor/engine/collaboration";
+} from "@acme/better-editor/server";
 import { asc, eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { documentRows, zDocument } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { initTRPC, TRPCError } from "@trpc/server";
 import { beforeAll, describe, expect, test, vi } from "vitest";
+import { Refused, send as request } from "~/testing/document-requests";
 import { createPostgresFixture } from "~/testing/postgres";
-import { documentRouter } from "~/trpc/procedures/document";
-import type { TRPCContext } from "~/trpc/trpc";
 import recorded from "./recorded-writes.json";
 
 /**
@@ -26,22 +24,17 @@ import recorded from "./recorded-writes.json";
  * Every write was made on the copy of its note in `notes`, as by a browser that
  * heard of none of the others.
  */
-// It would connect to the database of the application.
-vi.mock("@acme/db/client", () => ({ db: undefined }));
+const mocks = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return mocks.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
 }));
 vi.mock("~/explore/dispatch", () => ({ dispatchExploreRefresh: vi.fn() }));
-vi.mock("~/trpc/trpc", async () => {
-  const { initTRPC } = await import("@trpc/server");
-  const t = initTRPC.context<TRPCContext>().create();
-  return {
-    authenticatedProcedure: t.procedure,
-    workspaceProcedure: t.procedure,
-  };
-});
-
 const { db } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
@@ -65,29 +58,31 @@ const { db } = createPostgresFixture(
   ),
 );
 
+mocks.db = db;
+
 const owner = "owner";
 const workspaceId = "20000000-0000-4000-8000-000000000001";
+
+/** The codes that a refusal had when the writes were recorded. */
+const codes: Record<string, string> = {
+  missing: "NOT_FOUND",
+  refused: "BAD_REQUEST",
+};
 
 /**
  * Send one write the way a browser does. Another server needs to change only
  * this function.
  *
- * @returns The answer to the browser. A refusal is the code that it reads.
+ * @returns The answer to the browser, or why it was refused.
  */
 async function send(
   write: DocumentWrite,
 ): Promise<DocumentReceipt | { refused: string }> {
-  const context = { db, session: { user: { id: owner } }, workspaceId };
-  const router = initTRPC
-    .context<TRPCContext>()
-    .create()
-    .router(documentRouter);
   try {
-    return await router
-      .createCaller(context as unknown as TRPCContext)
-      .commit({ ...write, account: owner, protocol: recorded.protocol });
+    return await request(owner, "commit", write);
   } catch (error) {
-    if (error instanceof TRPCError) return { refused: error.code };
+    if (error instanceof Refused)
+      return { refused: codes[error.reason ?? ""] ?? error.message };
     throw error;
   }
 }

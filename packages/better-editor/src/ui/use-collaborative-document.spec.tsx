@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
-import { act, StrictMode } from "react";
+import { act, StrictMode, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { SaveState } from "../collaboration/collaborative-document";
+import {
+  createCollaborativeDocument,
+  type EditsState,
+  editsStateOf,
+} from "../collaboration/collaborative-document";
 import type {
   DocumentSnapshot,
   DocumentTransport,
@@ -17,7 +21,6 @@ import { createDevice } from "../testing/memory-storage";
 import { EditorContent } from "./editor-content";
 import { useCollaborativeDocument } from "./use-collaborative-document";
 import { useCollaborativeEditor } from "./use-collaborative-editor";
-import { useSaveState } from "./use-save-state";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 beforeEach(() => vi.useFakeTimers());
@@ -33,19 +36,34 @@ type NoteProps = {
 /** What each view showed last. */
 const shown = new Map<
   string,
-  { editor?: Editor; error?: unknown; state: SaveState }
+  { editor?: Editor; error?: unknown; state: EditsState }
 >();
 beforeEach(() => shown.clear());
 const view = (name = "note") => shown.get(name);
 const text = (name?: string) => view(name)?.editor?.state.doc.textContent;
 
-function Note({ name = "note", ...props }: NoteProps) {
-  const document = useCollaborativeDocument({
-    definition: testDocument,
-    ...props,
-  });
+function Note({ name = "note", snapshot, storage, transport }: NoteProps) {
+  const documents = useMemo(
+    () => ({
+      open: (snapshot: DocumentSnapshot) =>
+        createCollaborativeDocument({
+          definition: testDocument,
+          snapshot,
+          storage,
+          transport,
+        }),
+    }),
+    [storage, transport],
+  );
+  const document = useCollaborativeDocument(documents, snapshot);
   const { editor, error } = useCollaborativeEditor({ document });
-  shown.set(name, { editor, error, state: useSaveState(props.storage) });
+  shown.set(name, {
+    editor,
+    error,
+    get state() {
+      return editsStateOf(storage);
+    },
+  });
   return <EditorContent editor={editor} />;
 }
 
@@ -203,6 +221,5 @@ test("rendering on a server reads and sends nothing", () => {
   const transport = { commit: called, read: called, subscribe: called };
   const html = renderToString(<Note {...{ snapshot, storage, transport }} />);
   expect(html).toMatch(/^<div[^>]*><\/div>$/);
-  expect(view()?.state).toEqual({ unsaved: false });
   expect(called).not.toHaveBeenCalled();
 });

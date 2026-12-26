@@ -129,6 +129,43 @@ test.describe("with saved writing", () => {
       }).toPass({ intervals: [50], timeout: 30_000 });
   });
 
+  test("an opened day stays on the page while days load above it", async ({
+    page,
+  }) => {
+    // A busy browser reports late that the page has scrolled. Here it never
+    // does, so the list has to know its own position.
+    await page.addInitScript(() => {
+      for (const type of ["scroll", "scrollend"])
+        window.addEventListener(
+          type,
+          (event) => event.stopImmediatePropagation(),
+          true,
+        );
+    });
+    let loadNewer = () => {};
+    const newer = new Promise<void>((resolve) => {
+      loadNewer = resolve;
+    });
+    await page.route("**/api/trpc/*journal.getFeed*", async (route) => {
+      if (decodeURIComponent(route.request().url()).includes('"after"'))
+        await newer;
+      await route.continue();
+    });
+    await page.goto("/journal/2019-06-15");
+    await expect(journalEditor(page, "2019-06-15")).toBeEditable();
+    const opened = await day(page, "2019-06-15").elementHandle();
+    const scrolled = () =>
+      page
+        .locator("[data-app-container]")
+        .evaluate(({ scrollTop }) => scrollTop);
+    const before = await scrolled();
+    loadNewer();
+    await expect.poll(scrolled).toBeGreaterThan(before + 500);
+    // The same element. A new one would have a new editor, without the caret.
+    expect(await opened?.evaluate((element) => element.isConnected)).toBe(true);
+    await expect(day(page, "2019-06-15")).toBeInViewport();
+  });
+
   test("a long time without writing opens in the calendar", async ({
     page,
   }) => {

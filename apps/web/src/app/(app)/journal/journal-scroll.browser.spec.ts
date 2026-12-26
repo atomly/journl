@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 
 test.use({ journalScroll: true });
 
@@ -120,6 +120,83 @@ async function jumps(
     { fling, ms, pause, step },
   );
 }
+
+/**
+ * Follow where the day is on the screen, from the first frame that shows it.
+ * Call it before the page opens.
+ */
+async function followDay(page: Page, date: string) {
+  await page.addInitScript((date) => {
+    const tops: (number | "gone")[] = [];
+    Object.assign(window, { dayTops: tops });
+    let shown: Element | undefined;
+    const frame = () => {
+      requestAnimationFrame(frame);
+      const day = document.querySelector(`[data-journal-day="${date}"]`);
+      // Also when it came back since: its editor started over.
+      if (shown && day !== shown) tops.push("gone");
+      if (!day) return;
+      shown = day;
+      // The first report has the place that this frame shows, after the page
+      // has corrected its own layout.
+      const observer = new IntersectionObserver((entries) => {
+        observer.disconnect();
+        if (day.checkVisibility({ visibilityProperty: true }))
+          for (const entry of entries) tops.push(entry.boundingClientRect.top);
+      });
+      observer.observe(day);
+    };
+    requestAnimationFrame(frame);
+  }, date);
+  const tops = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { dayTops: (number | "gone")[] }).dayTops ?? [],
+    );
+  return {
+    /**
+     * Each place that differs from the first one, by more than a rounding, and
+     * `gone` when the day left the page.
+     */
+    async moves() {
+      const seen = (await tops()).length;
+      await expect
+        .poll(async () => (await tops()).length)
+        .toBeGreaterThan(seen + 30);
+      const [first, ...rest] = await tops();
+      const moved = rest.filter(
+        (top) => !(Math.abs(Number(top) - Number(first)) <= 1),
+      );
+      return [...new Set(moved)].map((top) => `${first} -> ${top}`);
+    },
+  };
+}
+
+test("an opened day is in its place from the first frame", async ({ page }) => {
+  const day = await followDay(page, DAY);
+  await page.goto(`/journal/${DAY}`);
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  expect(await day.moves()).toEqual([]);
+});
+
+test("a reload shows the line being read from the first frame", async ({
+  page,
+}) => {
+  const saved = () =>
+    page.evaluate(() => JSON.stringify(window.history.state.journalPosition));
+  await page.goto(`/journal/${DAY}`);
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  const arrived = await saved();
+  await page.locator("[data-app-container]").evaluate((scroller) => {
+    scroller.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    scroller.scrollTop += 260;
+  });
+  await expect.poll(saved).not.toBe(arrived);
+  const day = await followDay(page, DAY);
+  await page.reload();
+  await expect(journalEditor(page, DAY)).toBeEditable();
+  expect(await day.moves()).toEqual([]);
+});
 
 test("an old day stays in place while the days around it load", async ({
   page,

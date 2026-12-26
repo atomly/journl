@@ -1,9 +1,15 @@
 "use client";
 
-import { observeElementOffset, useVirtualizer } from "@tanstack/react-virtual";
+import {
+  observeElementOffset,
+  useVirtualizer,
+  type Virtualizer,
+} from "@tanstack/react-virtual";
 import {
   type ReactNode,
+  type RefObject,
   useCallback,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,29 +18,42 @@ import { watchFling } from "./watch-fling";
 
 /** Rows mount this far outside the page, so their content opens before it shows. */
 const MOUNT_AHEAD = 800;
+/** The first row has arrived after half a second in its place. */
+const ARRIVED_FRAMES = 30;
+/** Stop trying after ten seconds, for a place that no longer exists. */
+const MAX_ARRIVING_FRAMES = 600;
+
+/** The row that a list opens at, and how far it is scrolled past the top. */
+export type ListStart = { key: string; offset: number };
 
 /**
  * A long list that only mounts the rows near the page. What someone reads stays
  * in place while rows above it load or change height.
  *
+ * @param options.arriving - True while the list holds the row it opened at.
  * @param options.estimateHeight - The height of a row until it was measured.
  * @param options.header - Content above the first row. It can change height too.
- * @param options.start - The row to open the list at.
+ * @param options.loading - More rows are on their way.
+ * @param options.start - Without it, the list opens at its very top.
  */
 export function LongList<Row extends { key: string }>({
+  arriving,
   children,
   estimateHeight,
   header,
+  loading,
   rows: loaded,
   scroller,
   start,
 }: {
+  arriving: RefObject<boolean>;
   children: (row: Row) => ReactNode;
   estimateHeight: (row: Row) => number;
   header: ReactNode;
+  loading: boolean;
   rows: readonly Row[];
   scroller: HTMLElement;
-  start: number;
+  start: ListStart | undefined;
 }) {
   // Rows that load above a moving page wait until it stops. Making room for them
   // sets the scroll position, which iOS ignores during a fling.
@@ -51,6 +70,7 @@ export function LongList<Row extends { key: string }>({
     const row = rows[index];
     return row ? Math.round(estimateHeight(row)) : 0;
   };
+  const report = useRef<Parameters<typeof observeElementOffset>[1]>(undefined);
   const list = useVirtualizer({
     // Hold the row being read, also when others are added above it.
     anchorTo: "end",
@@ -63,11 +83,12 @@ export function LongList<Row extends { key: string }>({
     getScrollElement: () => scroller,
     initialOffset: () =>
       rows
-        .slice(0, start)
+        .slice(0, Math.max(0, indexOf(rows, start)))
         .reduce((height, _, index) => height + heightOf(index), 0),
     observeElementOffset: useCallback<typeof observeElementOffset>(
-      (instance, report) => {
-        const stopObserving = observeElementOffset(instance, report);
+      (instance, onOffset) => {
+        report.current = onOffset;
+        const stopObserving = observeElementOffset(instance, onOffset);
         // Without a scroll event for 150 ms the list takes a fling to be over,
         // and sets the position too early. Tell it that the page still moves.
         // It ignores a position it already has, so report one a hair away from it
@@ -76,11 +97,11 @@ export function LongList<Row extends { key: string }>({
         const stopWatching = watchFling(scroller, {
           onChange: (isMoving) => {
             setMoving(isMoving);
-            if (!isMoving) report(scroller.scrollTop, false);
+            if (!isMoving) onOffset(scroller.scrollTop, false);
           },
           onMoving: () => {
             hair = 0.03 - hair;
-            report(scroller.scrollTop + hair, true);
+            onOffset(scroller.scrollTop + hair, true);
           },
         });
         return () => {
@@ -129,6 +150,16 @@ export function LongList<Row extends { key: string }>({
   useLayoutEffect(() => {
     if (atTop.current) scroller.scrollTop = 0;
   }, [headerHeight, scroller]);
+  // Comes last: the effects above, and those of the list, set the scroll too.
+  useHoldStart({
+    arriving,
+    list,
+    loading,
+    onScroll: () => report.current?.(scroller.scrollTop, false),
+    rows,
+    scroller,
+    start,
+  });
 
   return (
     <div className="relative" style={{ height: list.getTotalSize() }}>
@@ -156,4 +187,76 @@ export function LongList<Row extends { key: string }>({
       })}
     </div>
   );
+}
+
+function indexOf(rows: readonly { key: string }[], start?: ListStart) {
+  return rows.findIndex((row) => row.key === start?.key);
+}
+
+/**
+ * Hold the row that the list opens at in its place, in every frame, until it
+ * stays there by itself or the reader takes over.
+ *
+ * @param options.onScroll - Tells the list that its position changed.
+ */
+function useHoldStart({
+  arriving,
+  list,
+  loading,
+  onScroll,
+  rows,
+  scroller,
+  start,
+}: {
+  arriving: RefObject<boolean>;
+  list: Virtualizer<HTMLElement, Element>;
+  loading: boolean;
+  onScroll: () => void;
+  rows: readonly { key: string }[];
+  scroller: HTMLElement;
+  start: ListStart | undefined;
+}) {
+  const isLoading = useEffectEvent(() => loading);
+  /** Returns whether the row was in its place already. */
+  const hold = useEffectEvent(() => {
+    const row = list.measurementsCache[indexOf(rows, start)];
+    if (!start || !row) return false;
+    // A place inside a long row only exists once its text is there.
+    const top = row.start + Math.min(start.offset, row.size);
+    if (Math.abs(scroller.scrollTop - top) < 1) return true;
+    scroller.scrollTop = top;
+    // The browser reports this only in the next frame. Until then, the list
+    // would mount the rows around its old position, and go back there when a
+    // row changes height.
+    onScroll();
+    return false;
+  });
+  useLayoutEffect(() => {
+    if (!start) return;
+    arriving.current = true;
+    let frames = 0;
+    let inPlace = 0;
+    const watch = () => {
+      // Until the text below has loaded, the page may be too short to reach it.
+      inPlace = hold() ? inPlace + 1 : 0;
+      frames++;
+      const arrived = inPlace >= ARRIVED_FRAMES && !isLoading();
+      if (!arrived && frames < MAX_ARRIVING_FRAMES)
+        frameId = requestAnimationFrame(watch);
+      else arriving.current = false;
+    };
+    let frameId = requestAnimationFrame(watch);
+    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const stop = () => {
+      cancelAnimationFrame(frameId);
+      arriving.current = false;
+      for (const input of inputs) window.removeEventListener(input, stop);
+    };
+    for (const input of inputs)
+      window.addEventListener(input, stop, { passive: true });
+    return stop;
+  }, [arriving, start]);
+  useLayoutEffect(() => {
+    if (arriving.current) hold();
+  });
 }

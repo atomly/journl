@@ -4,6 +4,7 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import { blockHandle, lines, pageEditor } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test("handles follow focus and navigation, hide only for desktop typing, and persist on mobile", async ({
@@ -11,7 +12,7 @@ test("handles follow focus and navigation, hide only for desktop typing, and per
 }, info) => {
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, [
     "Alpha",
     "Middle 1",
@@ -20,13 +21,10 @@ test("handles follow focus and navigation, hide only for desktop typing, and per
     "Beta",
   ]);
   const mobile = info.project.name === "mobile-webkit";
-  const rows = editor.locator('[data-better-editor-body="paragraph"]');
+  const rows = lines(editor);
   if (mobile) await rows.last().tap();
   else await rows.last().click();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   const follows = async (index: number) => {
     await expect
@@ -77,18 +75,15 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
   await page.setViewportSize({ height: 844, width: 390 });
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, [
     "First row",
     ...Array.from({ length: 7 }, (_, index) => `Row ${index + 1}`),
   ]);
-  const row = editor.locator('[data-better-editor-body="paragraph"]').last();
+  const row = lines(editor).last();
   if (info.project.name === "mobile-webkit") await row.tap();
   else await row.click();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   const add = page.getByRole("button", { exact: true, name: "Add block" });
   await expect(add).toHaveCount(0);
@@ -133,26 +128,26 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
 test("the handle is beside a new code block", async ({ page, isMobile }) => {
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
   await editor.press("Enter");
   await page.keyboard.type("``` ");
-  const code = editor.locator('[data-better-editor-body="codeBlock"]');
+  const code = editor.locator("pre");
   await expect(code).toBeVisible();
   // Desktop hides the handle while typing, until the mouse moves.
   if (!isMobile) await code.hover();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   await expect
     .poll(async () => {
       const grip = await handle.boundingBox();
+      const header = await editor
+        .getByRole("combobox", { name: "Code language" })
+        .boundingBox();
       const block = await code.boundingBox();
-      if (!grip || !block) return false;
+      if (!grip || !header || !block) return false;
       const center = grip.y + grip.height / 2;
-      return center > block.y && center < block.y + block.height;
+      return center > header.y && center < block.y + block.height;
     })
     .toBe(true);
 });

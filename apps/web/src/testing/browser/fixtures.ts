@@ -5,8 +5,34 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import type { Editor } from "@tiptap/core";
+import { journalTitle } from "~/lib/journal-date";
 import { browserFixture, fixtureId } from "./data";
+import { lines, selectedText, selectLines } from "./writing";
+
+/**
+ * The addresses of the document API. Only this file knows them: tests hold,
+ * refuse or watch requests by the names in `requests`.
+ */
+export const documentApi = {
+  changes: "/api/collaboration/events",
+  read: "/api/trpc/document.read",
+  remove: "/api/trpc/document.delete",
+  save: "/api/trpc/document.commit",
+};
+
+/** Requests by what they are for. Give these to `page.route`. */
+export const requests = {
+  /** The live connection that brings what others write. */
+  changes: /\/api\/collaboration\/events\?/,
+  /** What is written in embedded notes. */
+  embeds: /\/api\/trpc\/[^?]*references\.getEmbedContent/,
+  /** Which note or website a pasted address is. */
+  lookups: /\/api\/trpc\/[^?]*references\.resolveUrls/,
+  /** Titles and descriptions of notes and websites. */
+  previews: /\/api\/trpc\/[^?]*references\.getPreviews/,
+  reads: /\/api\/trpc\/[^?]*document\.read/,
+  saves: /\/api\/trpc\/[^?]*document\.commit/,
+};
 
 let warmedWorkflowRoute: Promise<void> | undefined;
 /**
@@ -154,7 +180,7 @@ export { expect };
 
 /** Answer every save the way the server does for edits it can never store. */
 export async function refuseSaves(page: Page) {
-  await page.route("**/api/trpc/*document.commit**", (route) => {
+  await page.route(requests.saves, (route) => {
     const { pathname } = new URL(route.request().url());
     const paths = pathname.slice("/api/trpc/".length).split(",");
     return route.fulfill({
@@ -170,6 +196,23 @@ export async function refuseSaves(page: Page) {
       status: 400,
     });
   });
+}
+
+/**
+ * Refuse saves as {@link refuseSaves} does, but only once the test says so.
+ * Until then they wait, so that the writer can be in the middle of something.
+ */
+export async function refuseSavesLater(page: Page) {
+  let refuse = () => {};
+  const held = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+  await refuseSaves(page);
+  await page.route(requests.saves, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return () => refuse();
 }
 
 /** The seeded "Browser folder" in the page tree, expanded or not. */
@@ -226,7 +269,7 @@ export const expectSaved = (page: Page) =>
 
 export function journalEditor(page: Page, date: string) {
   return page
-    .locator(`[data-journal-day="${date}"]`)
+    .getByRole("region", { exact: true, name: journalTitle(date) })
     .getByRole("textbox", { exact: true, name: "Document editor" });
 }
 
@@ -267,47 +310,53 @@ export async function typeParagraphs(editor: Locator, paragraphs: string[]) {
   await editor.fill("");
   for (const [index, text] of paragraphs.entries()) {
     if (index) await editor.press("Enter");
-    await expect(
-      editor.locator('[data-better-editor-body="paragraph"]'),
-    ).toHaveCount(index + 1);
+    await expect(lines(editor)).toHaveCount(index + 1);
     await editor.pressSequentially(text, { delay: 20 });
   }
 }
 
-/** Linux-hosted iPhone emulation maps Ctrl+A to line-start in Tiptap's iOS keymap. */
+/**
+ * Select everything that is written.
+ *
+ * Playwright's iPhone runs on Linux, where Ctrl+A goes to the start of the
+ * line. There, drag from the first line to the last one instead.
+ */
 export async function selectEditorText(editor: Locator) {
+  const page = editor.page();
   const emulatedIOS = await editor.evaluate(() =>
     /iPhone|iPad|iPod/.test(navigator.userAgent),
   );
-  if (!emulatedIOS) {
-    await editor.focus();
-    await editor.page().keyboard.press("ControlOrMeta+a");
-  } else
-    await editor.evaluate(async (root) => {
-      (root as HTMLElement).focus();
-      const range = document.createRange();
-      range.selectNodeContents(root);
-      const selection = getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      document.dispatchEvent(new Event("selectionchange"));
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-    });
-  await expect
-    .poll(() =>
-      editor.evaluate((root) => {
-        const instance = (root as HTMLElement & { editor: Editor }).editor;
-        const { doc, selection } = instance.state;
-        return {
-          allTextSelected:
-            !selection.empty &&
-            doc.textBetween(selection.from, selection.to) === doc.textContent,
-          dom: getSelection()?.isCollapsed === false,
-        };
-      }),
-    )
-    .toEqual({ allTextSelected: true, dom: true });
+  if (emulatedIOS)
+    return selectLines(lines(editor).first(), lines(editor).last());
+  await editor.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  const all = (await editor.innerText()).replace(/\s+/g, " ").trim();
+  await expect.poll(() => selectedText(page)).toBe(all);
+}
+
+/**
+ * Make a note read-only the way it happens to a writer: the server refuses an
+ * edit, and Journl pauses editing until the writer decides what to do.
+ *
+ * Call `refuseSaves` first, and write something.
+ *
+ * @returns A function that drops the refused edits and edits again.
+ */
+export async function reviewRefusedEdits(page: Page) {
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Review my edits first" }).click();
+  await expect(dialog).toBeHidden();
+  return async () => {
+    await page.unroute(requests.saves);
+    await page
+      .locator("header")
+      .getByRole("button", { exact: true, name: "Editing paused" })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Discard unsaved edits and reopen" })
+      .click();
+    await expect(dialog).toBeHidden();
+  };
 }
 
 /** Observe uncaught page JS across navigation. WebKit also emits native loader

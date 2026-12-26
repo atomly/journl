@@ -1,6 +1,9 @@
+import { journalTitle } from "~/lib/journal-date";
 import { browserFixture } from "~/testing/browser/data";
+import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
+  documentApi,
   expect,
   expectSaved,
   focusNewPageEditor,
@@ -8,6 +11,13 @@ import {
   observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  expectOutline,
+  lines,
+  pageEditor,
+  selectLines,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -22,31 +32,15 @@ test("selected lists convert together, typing dismisses handles and plain copy k
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await focusNewPageEditor(editor);
-  const rows = editor.locator('[data-better-editor-body="bulletListItem"]');
   await editor.pressSequentially("- One");
-  await expect(rows).toHaveText(["One"]);
+  await expectOutline(editor, ["• One"]);
   await editor.press("Enter");
-  await expect(rows).toHaveText(["One", ""]);
+  await expectOutline(editor, ["• One", "• "]);
   await editor.pressSequentially("Two");
-  await expect(rows).toHaveText(["One", "Two"]);
-  await editor.evaluate(async (root) => {
-    const rows = root.querySelectorAll(
-      '[data-better-editor-body="bulletListItem"]',
-    );
-    const first = rows[0]?.firstChild;
-    const last = rows[1]?.firstChild;
-    if (!first || !last) throw new Error("Missing selected list fixture");
-    getSelection()?.setBaseAndExtent(
-      first,
-      0,
-      last,
-      last.textContent?.length ?? 0,
-    );
-    document.dispatchEvent(new Event("selectionchange"));
-    await new Promise(requestAnimationFrame);
-  });
+  await expectOutline(editor, ["• One", "• Two"]);
+  await selectLines(lines(editor).first(), lines(editor).last());
   const blockType = page.getByRole("button", { name: "Block type" });
   const triggerId = await blockType.getAttribute("id");
   // A slow runner can rerender the parent while the opening press is held.
@@ -60,23 +54,18 @@ test("selected lists convert together, typing dismisses handles and plain copy k
   await page
     .getByRole("menuitemradio", { exact: true, name: "Numbered list" })
     .click();
-  await expect(
-    editor.locator('[data-better-editor-body="numberedListItem"]'),
-  ).toHaveCount(2);
+  await expectOutline(editor, ["1. One", "2. Two"]);
   await editor.press("ControlOrMeta+c");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
     /1\. One[\s\S]*2\. Two/,
   );
-  await editor.locator("[data-better-editor-body]").last().hover();
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  await lines(editor).last().hover();
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   await editor.press("ArrowRight");
   await editor.pressSequentially("More");
   await expect(handle).toHaveCount(0);
-  await editor.locator("[data-better-editor-body]").first().hover();
+  await lines(editor).first().hover();
   await expect(handle).toBeVisible();
 });
 
@@ -88,15 +77,14 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   // so each browser needs its own source date.
   const date = `${1988 + info.repeatEachIndex}-08-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
   await page.goto(`/journal/${date}`);
-  const day = page.locator(`[data-journal-day="${date}"]`);
-  const editor = page
-    .locator("[data-page-writing-canvas]")
-    .or(day)
-    .locator(".better-editor-tiptap")
-    .first();
+  const day = page.getByRole("region", { name: journalTitle(date) });
+  // Afterwards the same writing is on a page of its own.
+  const editor = pageEditor(page).and(
+    day.getByRole("textbox").or(page.locator("[data-page-writing-canvas] *")),
+  );
   await expect(editor).toHaveAttribute("contenteditable", "true");
   await editor.fill("Entry to move");
-  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
+  const paragraphs = lines(editor);
   await expect(paragraphs).toHaveCount(1);
   await expect(paragraphs.first()).toHaveText("Entry to move");
   await editor.press("Enter");
@@ -105,17 +93,10 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await expect(paragraphs.last()).toHaveText("Nested writing");
   await editor.press("Tab");
   await expect(paragraphs.first()).toHaveText("Entry to move");
-  await expect(
-    editor.locator(
-      '[data-better-editor-children] [data-better-editor-body="paragraph"]',
-    ),
-  ).toHaveText("Nested writing");
+  await expectOutline(editor, ["Entry to move", "  Nested writing"]);
   await expectSaved(page);
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => (node as HTMLElement).dataset.blockId),
-    );
+  const ids = await savedIds(page, date);
+  expect(ids).toHaveLength(2);
   await day
     .getByRole("button", { exact: true, name: "Convert entry to page" })
     .click();
@@ -127,7 +108,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   const pageStream = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
-      url.pathname === "/api/collaboration/events" &&
+      url.pathname === documentApi.changes &&
       new URL(page.url()).pathname.startsWith(
         `/w/${browserFixture.paginationOwner}/pages/`,
       )
@@ -138,19 +119,15 @@ test("converting a journal entry keeps its block identity and leaves an expandab
     .click();
   await expect(page).toHaveURL(/\/pages\//);
   await expect(editor).toContainText("Nested writing");
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLElement).dataset.blockId),
-      ),
-  ).toEqual(ids);
+  await expectOutline(editor, ["Entry to move", "  Nested writing"]);
+  expect(await savedIds(page)).toEqual(ids);
   const pagePath = new URL(page.url()).pathname;
   expect((await pageStream).ok()).toBe(true);
   await page.goto(`/journal/${date}`);
-  await expect(
-    editor.locator(".content-reference-card-heading a"),
-  ).toHaveJSProperty("href", new URL(pagePath, page.url()).href);
+  await expect(editor.getByRole("article").getByRole("link")).toHaveJSProperty(
+    "href",
+    new URL(pagePath, page.url()).href,
+  );
   await editor
     .getByRole("button", { exact: true, name: "Reference actions" })
     .click();
@@ -162,14 +139,16 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await page
     .getByRole("menuitem", { exact: true, name: "Embedded content" })
     .click();
-  await editor.locator(".content-embed-toggle").click();
-  await expect(editor.locator(".content-embed-content")).toContainText(
-    "Nested writing",
-  );
+  const embed = editor.getByRole("button", { name: "Moved journal entry" });
+  await expect(embed).toHaveAttribute("aria-expanded", "false");
+  await embed.click();
+  await expect(
+    editor.getByRole("document", { name: "Document content" }),
+  ).toContainText("Nested writing");
   await expectSaved(page);
   await refreshed;
   await page.reload();
-  await expect(editor.locator(".content-embed")).toHaveCount(1);
+  await expect(embed).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -182,7 +161,7 @@ test("new tables accept immediate typing and typing hides controls over another 
   );
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
   const cells = editor.locator("td");
   await expect(cells).toHaveCount(9);

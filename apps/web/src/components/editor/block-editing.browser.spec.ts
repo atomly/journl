@@ -1,3 +1,4 @@
+import { savedIds } from "~/testing/browser/document-writer";
 import {
   applyEditorLink,
   createPageFromSidebar,
@@ -7,51 +8,42 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  colorOf,
+  copied,
+  expectOutline,
+  lines,
+  pageEditor,
+  saveStatus,
+  selectLines,
+  tableScroller,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  await expect(page.locator(".better-editor-tiptap")).toBeVisible();
+  await expect(pageEditor(page)).toBeVisible();
 });
 
 test("selected blocks indent together and a child handle remains stable across its gutter", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Parent", "First", "Second"]);
-  const roots = editor.locator(":scope > [data-block-id]");
-  const ids = await roots.evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute("data-block-id")),
-  );
-  await editor.evaluate(async (root) => {
-    const rows = [...root.querySelectorAll("[data-better-editor-body]")];
-    const first = rows[1]?.firstChild;
-    const last = rows[2]?.firstChild;
-    if (!first || !last) throw new Error("Selection rows missing");
-    getSelection()?.setBaseAndExtent(
-      first,
-      0,
-      last,
-      last.textContent?.length ?? 0,
-    );
-    document.dispatchEvent(new Event("selectionchange"));
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-  });
+  await selectLines(lines(editor).nth(1), lines(editor).nth(2));
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(roots).toHaveCount(1);
-  await expect(roots.first().locator("[data-block-id]")).toHaveCount(2);
+  const nested = ["Parent", "  First", "  Second"];
+  await expectOutline(editor, nested);
   await page.keyboard.press("Shift+Tab");
-  await expect(roots).toHaveCount(3);
+  await expectOutline(editor, ["Parent", "First", "Second"]);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(roots).toHaveCount(1);
-  const child = editor.locator(
-    `[data-block-id="${ids[2]}"] [data-better-editor-body]`,
-  );
+  await expectOutline(editor, nested);
+  const child = editor.getByText("Second", { exact: true });
   // Undo restores the multi-block selection. Place a caret before testing a
   // single-block handle; clicking a selected group intentionally retains it.
   await child.click();
@@ -59,16 +51,10 @@ test("selected blocks indent together and a child handle remains stable across i
   const rect = await child.boundingBox();
   if (!rect) throw new Error("Child row missing");
   await page.mouse.move(rect.x - 16, rect.y + 12);
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await expect(handle).toBeVisible();
   expect((await handle.boundingBox())?.width).toBeGreaterThanOrEqual(28);
   await handle.click();
-  await expect(editor.locator(`[data-block-id="${ids[2]}"]`)).toHaveClass(
-    /ProseMirror-selectednode/,
-  );
   const duplicate = page.getByRole("menuitem", {
     exact: true,
     name: "Duplicate block",
@@ -78,71 +64,75 @@ test("selected blocks indent together and a child handle remains stable across i
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Undo" }),
   ).toBeVisible();
+  // The first Escape can close the tooltip only.
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  // The menu selected its block, so a copy has that block only.
+  expect(await copied(editor)).toBe("Second");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(
-    editor.locator(`[data-block-id="${ids[0]}"] [data-block-id]`),
-  ).toHaveCount(2);
+  await expectOutline(editor, nested);
 });
 
 test("select-all text keeps formatting controls available and saves their changes", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["First paragraph", "Second paragraph"]);
+  const plain = await colorOf(lines(editor).first());
   await selectEditorText(editor);
   const colors = page.getByRole("button", { exact: true, name: "Colors" });
   await expect(colors).toBeEnabled();
+  // The innermost element around the words has their color.
+  const expectColored = async () => {
+    for (const text of ["First paragraph", "Second paragraph"])
+      await expect
+        .poll(() => colorOf(editor.getByText(text, { exact: true })))
+        .not.toBe(plain);
+  };
   await colors.click();
   await page.getByRole("button", { exact: true, name: "Text purple" }).click();
-  await expect(
-    editor.locator('[style*="--better-editor-text-purple"]'),
-  ).toHaveCount(2);
+  await expectColored();
   await selectEditorText(editor);
   await page.getByRole("button", { exact: true, name: "Bold" }).click();
   await expect(editor.locator("strong")).toHaveText([
     "First paragraph",
     "Second paragraph",
   ]);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(editor.locator("strong")).toHaveText([
     "First paragraph",
     "Second paragraph",
   ]);
-  await expect(
-    editor.locator('[style*="--better-editor-text-purple"]'),
-  ).toHaveCount(2);
+  await expectColored();
 });
 
 test("tables are discoverable and row/column edits save on the actual route", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
   const table = editor.locator("table");
   await expect(table.locator("tr")).toHaveCount(3);
   await expect(table.locator("tr").first().locator("td")).toHaveCount(3);
   await table.locator("td").first().hover();
-  await page
-    .getByRole("button", { exact: true, name: "Block actions" })
-    .click();
+  await blockHandle(page).click();
   await page.getByRole("menuitem", { exact: true, name: "Rows" }).hover();
   await page
     .getByRole("menuitem", { exact: true, name: "Insert row below" })
     .click();
   await expect(table.locator("tr")).toHaveCount(4);
   await table.locator("td").first().hover();
-  await page
-    .getByRole("button", { exact: true, name: "Block actions" })
-    .click();
+  await blockHandle(page).click();
   await page.getByRole("menuitem", { exact: true, name: "Columns" }).hover();
   await page
     .getByRole("menuitem", { exact: true, name: "Insert column right" })
     .click();
   await expect(table.locator("tr").first().locator("td")).toHaveCount(4);
-  const wrapper = editor.locator(".better-editor-table-wrapper");
+  const wrapper = await tableScroller(table);
   await wrapper.evaluate(async (element) => {
     element.scrollLeft = element.scrollWidth;
     await new Promise(requestAnimationFrame);
@@ -175,7 +165,7 @@ test("tables are discoverable and row/column edits save on the actual route", as
     page.getByRole("menuitem", { exact: true, name: "Insert row below" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(table.locator("tr")).toHaveCount(4);
   await expect(table.locator("tr").first().locator("td")).toHaveCount(4);
@@ -184,11 +174,11 @@ test("tables are discoverable and row/column edits save on the actual route", as
 test("a plain link exposes consistent display choices and converts to a card", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Example link"]);
   await selectEditorText(editor);
   await applyEditorLink(page, "https://example.com");
-  await editor.locator("a[data-better-editor-link]").click();
+  await editor.getByRole("link", { name: "Example link" }).click();
   await page.getByRole("button", { exact: true, name: "Display as" }).click();
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Mention" }),
@@ -197,10 +187,14 @@ test("a plain link exposes consistent display choices and converts to a card", a
     page.getByRole("menuitem", { exact: true, name: "Embedded content" }),
   ).toBeHidden();
   await page.getByRole("menuitem", { exact: true, name: "Card" }).click();
-  await expect(editor.locator(".content-reference-card")).toBeVisible();
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(
+    editor.getByRole("article", { name: /reference card$/ }),
+  ).toBeVisible();
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(editor.locator(".content-reference-card")).toBeVisible();
+  await expect(
+    editor.getByRole("article", { name: /reference card$/ }),
+  ).toBeVisible();
 });
 
 test("native handle drag moves nested blocks and copies receive fresh identities", async ({
@@ -210,7 +204,7 @@ test("native handle drag moves nested blocks and copies receive fresh identities
     info.project.name !== "desktop-chromium",
     "Native mouse drag is a desktop interaction",
   );
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.fill("Parent move");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Child move");
@@ -218,31 +212,19 @@ test("native handle drag moves nested blocks and copies receive fresh identities
   await page.keyboard.press("Enter");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.insertText("Last root");
-  const roots = editor.locator(":scope > [data-block-id]");
-  await expect(roots).toHaveCount(2);
-  const parentId = await roots.first().getAttribute("data-block-id");
-  const childId = await roots
-    .first()
-    .locator("[data-block-id]")
-    .getAttribute("data-block-id");
-  const lastId = await roots.last().getAttribute("data-block-id");
+  await expectOutline(editor, ["Parent move", "  Child move", "Last root"]);
+  await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+  const [parentId, childId, lastId] = await savedIds(page);
   const copyModifier = (await page.evaluate(() =>
     /Mac/.test(navigator.platform),
   ))
     ? "Alt"
     : "Control";
   const drag = async (copy: boolean) => {
-    const source = (copy ? roots.last() : roots.first())
-      .locator("[data-better-editor-body]")
-      .first();
-    const target = (copy ? roots.first() : roots.last())
-      .locator("[data-better-editor-body]")
-      .first();
+    const source = editor.getByText("Parent move", { exact: true });
+    const target = editor.getByText("Last root", { exact: true });
     await source.hover();
-    const handle = page.getByRole("button", {
-      exact: true,
-      name: "Block actions",
-    });
+    const handle = blockHandle(page);
     // A hover changes the live handle's anchor. Wait for the source handle
     // before starting the native drag, rather than grabbing the previous row.
     await expect
@@ -270,23 +252,23 @@ test("native handle drag moves nested blocks and copies receive fresh identities
     }
   };
   await drag(false);
-  await expect(roots.first()).toHaveAttribute("data-block-id", lastId ?? "");
-  await expect(roots.last()).toHaveAttribute("data-block-id", parentId ?? "");
-  await expect(roots.last().locator("[data-block-id]")).toHaveAttribute(
-    "data-block-id",
-    childId ?? "",
-  );
+  await expectOutline(editor, ["Last root", "Parent move", "  Child move"]);
+  await expect.poll(() => savedIds(page)).toEqual([lastId, parentId, childId]);
   await drag(true);
-  await expect(roots).toHaveCount(3);
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-block-id")),
-    );
+  const withCopy = [
+    "Last root",
+    "Parent move",
+    "  Child move",
+    "Parent move",
+    "  Child move",
+  ];
+  await expectOutline(editor, withCopy);
+  await expect.poll(async () => (await savedIds(page)).length).toBe(5);
+  const ids = await savedIds(page);
   expect(new Set(ids).size).toBe(ids.length);
   expect(ids).toContain(parentId);
   expect(ids).toContain(childId);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expect(roots).toHaveCount(3);
+  await expectOutline(editor, withCopy);
 });

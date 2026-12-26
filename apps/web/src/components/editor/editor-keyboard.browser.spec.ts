@@ -1,5 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
-import type { Editor } from "@tiptap/core";
+import {
+  documentOf,
+  savedIds,
+  writeToDocument,
+} from "~/testing/browser/document-writer";
 import {
   applyEditorLink,
   createPageFromSidebar,
@@ -8,6 +12,17 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
+import {
+  caretLine,
+  colorOf,
+  expectOutline,
+  expectSelectedCells,
+  lines,
+  pageEditor,
+  saveStatus,
+  selectedText,
+  settle,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -27,7 +42,7 @@ async function focusMore(page: Page) {
   await expect(more).toBeFocused();
 }
 async function openMore(page: Page) {
-  await expect(page.locator(".better-editor-tiptap")).toBeFocused();
+  await expect(pageEditor(page)).toBeFocused();
   await page.keyboard.press("Alt+F10");
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
@@ -75,10 +90,10 @@ async function menuAction(page: Page, name: string) {
   await expect(item).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(item).toBeHidden();
-  await expect(page.locator(".better-editor-tiptap")).toBeFocused();
+  await expect(pageEditor(page)).toBeFocused();
 }
 async function escapeToEditor(page: Page) {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   // Escape dismisses the current popup layer, including a focused tooltip.
   for (let i = 0; i < 4; i++) {
     if (await editor.evaluate((el) => el === document.activeElement)) return;
@@ -93,39 +108,20 @@ async function escapeToEditor(page: Page) {
   await expect(editor).toBeFocused();
 }
 async function caretIn(editor: Locator, text: string) {
-  await expect
-    .poll(() =>
-      editor.evaluate((el) => {
-        const state = (el as HTMLElement & { editor: Editor }).editor.state;
-        return (
-          state.selection.empty && state.selection.$from.parent.textContent
-        );
-      }),
-    )
-    .toBe(text);
+  await expect.poll(() => caretLine(editor)).toBe(text);
+  await settle(editor.page());
 }
 
 test("keyboard users can reach controls, return to their selection, and leave editing", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
-  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
+  const paragraphs = lines(editor);
   await paragraphs.first().click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await expect
-    .poll(() =>
-      editor.evaluate((element) => {
-        const { doc, selection } = (element as HTMLElement & { editor: Editor })
-          .editor.state;
-        return doc.textBetween(selection.from, selection.to);
-      }),
-    )
-    .toBe("Alpha");
-  const selection = await editor.evaluate((el) =>
-    (el as HTMLElement & { editor: Editor }).editor.state.selection.toJSON(),
-  );
+  await expect.poll(() => selectedText(page)).toBe("Alpha");
   await page.keyboard.press("Alt+F10");
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
@@ -140,11 +136,12 @@ test("keyboard users can reach controls, return to their selection, and leave ed
     )
     .toBe(true);
   await escapeToEditor(page);
-  expect(
-    await editor.evaluate((el) =>
-      (el as HTMLElement & { editor: Editor }).editor.state.selection.toJSON(),
-    ),
-  ).toEqual(selection);
+  // The words are still selected, so a mark applies to them.
+  expect(await selectedText(page)).toBe("Alpha");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(editor.locator("strong")).toHaveText("Alpha");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(editor.locator("strong")).toHaveCount(0);
   await page.keyboard.press("Control+m");
   await page.keyboard.press("Tab");
   await expect(editor).not.toBeFocused();
@@ -152,13 +149,9 @@ test("keyboard users can reach controls, return to their selection, and leave ed
   await caretIn(editor, "Beta");
   await page.keyboard.press("Control+m");
   await page.keyboard.press("Tab");
-  await expect(
-    editor.locator(
-      '[data-better-editor-children] [data-better-editor-body="paragraph"]',
-    ),
-  ).toHaveText("Beta");
+  await expectOutline(editor, ["Alpha", "  Beta"]);
   await page.keyboard.press("Shift+Tab");
-  await expect(editor.locator("[data-better-editor-children]")).toHaveCount(0);
+  await expectOutline(editor, ["Alpha", "Beta"]);
 });
 
 test("context actions target the clicked block and tolerate its concurrent removal", async ({
@@ -168,9 +161,9 @@ test("context actions target the clicked block and tolerate its concurrent remov
     info.project.name !== "desktop-chromium",
     "The custom mouse context menu preserves native touch menus",
   );
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
-  const paragraphs = editor.locator('[data-better-editor-body="paragraph"]');
+  const paragraphs = lines(editor);
   await paragraphs.first().click();
   await caretIn(editor, "Alpha");
   // Dispatching the context gesture alone retains the independently focused caret.
@@ -178,11 +171,7 @@ test("context actions target the clicked block and tolerate its concurrent remov
     .last()
     .dispatchEvent("contextmenu", { button: 2, clientX: 450, clientY: 330 });
   await menuAction(page, "Indent");
-  await expect(
-    editor.locator(
-      '[data-better-editor-children] [data-better-editor-body="paragraph"]',
-    ),
-  ).toHaveText("Beta");
+  await expectOutline(editor, ["Alpha", "  Beta"]);
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("ArrowRight");
   await paragraphs.first().click();
@@ -193,19 +182,12 @@ test("context actions target the clicked block and tolerate its concurrent remov
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Indent" }),
   ).toBeVisible();
-  // Fault injection into the actual mounted editor models a document update
-  // while a popup still refers to the block. It is not an editor stand-in.
-  await editor.evaluate((el) => {
-    const instance = (el as HTMLElement & { editor: Editor }).editor;
-    const first = instance.state.doc.firstChild;
-    const second = instance.state.doc.child(1);
-    if (!first) throw new Error("Missing first block");
-    instance.view.dispatch(
-      instance.state.tr.delete(
-        first.nodeSize,
-        first.nodeSize + second.nodeSize,
-      ),
-    );
+  // Somebody else removes the block that the open menu is for.
+  await expect.poll(async () => (await savedIds(page)).length).toBe(2);
+  await writeToDocument(page.request, await documentOf(page), (blocks) => {
+    const beta = blocks.at(-1);
+    if (!beta) throw new Error("Missing last block");
+    return [{ id: beta.id, type: "remove" }];
   });
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Indent" }),
@@ -216,7 +198,7 @@ test("context actions target the clicked block and tolerate its concurrent remov
 test("table formatting, headers, movement and widths work through accessible controls", async ({
   page,
 }) => {
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
   const table = editor.locator("table");
   const rows = table.locator("tr");
@@ -237,23 +219,29 @@ test("table formatting, headers, movement and widths work through accessible con
     .locator("td")
     .nth(1)
     .click({ modifiers: ["Shift"] });
-  await expect(table.locator(".selectedCell")).toHaveCount(4);
+  await expectSelectedCells(table, 4);
   await page.keyboard.press("ControlOrMeta+b");
   for (const [r = 0, c = 0] of selected)
     await expect(
       rows.nth(r).locator("td").nth(c).locator("strong"),
     ).toHaveCount(1);
+  const other = rows.first().locator("td").nth(2);
+  const plain = await colorOf(other.getByText("C"));
   await page.getByRole("button", { exact: true, name: "Colors" }).click();
   await page.getByRole("button", { exact: true, name: "Text purple" }).click();
   await expect(editor).toBeFocused();
   for (const [r = 0, c = 0] of selected)
-    await expect(
-      rows
-        .nth(r)
-        .locator("td")
-        .nth(c)
-        .locator('[data-better-editor-style="textColor"]'),
-    ).toHaveCount(1);
+    await expect
+      .poll(() =>
+        colorOf(
+          rows
+            .nth(r)
+            .locator("td")
+            .nth(c)
+            .getByText(String.fromCharCode(65 + r * 3 + c)),
+        ),
+      )
+      .not.toBe(plain);
   for (const href of [
     "https://example.com/first",
     "https://example.com/relinked",
@@ -265,13 +253,8 @@ test("table formatting, headers, movement and widths work through accessible con
         rows.nth(r).locator("td").nth(c).locator("a"),
       ).toHaveAttribute("href", href);
   }
-  await expect(
-    rows
-      .first()
-      .locator("td")
-      .nth(2)
-      .locator("a,strong,[data-better-editor-style]"),
-  ).toHaveCount(0);
+  await expect(other.locator("a,strong")).toHaveCount(0);
+  expect(await colorOf(other.getByText("C"))).toBe(plain);
   await rows.first().locator("td").first().click();
   await openMore(page);
   await menuAction(page, "Add header row");
@@ -297,11 +280,11 @@ test("table formatting, headers, movement and widths work through accessible con
   await openMore(page);
   await menuAction(page, "Move column right");
   await expect(rows.nth(1).locator("td").nth(1)).toContainText("A");
-  const wrapper = table.locator("xpath=ancestor::*[@data-block-id]");
-  const id = await wrapper.getAttribute("data-block-id");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
+  const ids = await savedIds(page);
   await page.reload();
   await expect(table.getByRole("columnheader")).toHaveCount(3);
   await expect(table.getByRole("rowheader")).toHaveCount(2);
-  await expect(wrapper).toHaveAttribute("data-block-id", id ?? "");
+  await expect(rows.nth(1).locator("td").nth(1)).toContainText("A");
+  expect(await savedIds(page)).toEqual(ids);
 });

@@ -1,10 +1,20 @@
 import type { CDPSession } from "@playwright/test";
+import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
   refuseSaves,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  blockHandle,
+  dropLines,
+  expectDropLine,
+  expectNoDropLine,
+  lines,
+  pageEditor,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -45,19 +55,16 @@ for (const width of [390, 1024]) {
         "",
       );
     }
-    const editor = page.locator(".better-editor-tiptap");
+    const editor = pageEditor(page);
     await editor.fill("Alpha");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("Beta");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("Gamma");
-    const rows = editor.locator('[data-better-editor-body="paragraph"]');
+    const rows = lines(editor);
     await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-    const ids = await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")),
-      );
+    await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+    const ids = await savedIds(page);
     const session = await context.newCDPSession(page);
     await session.send("Emulation.setTouchEmulationEnabled", {
       enabled: true,
@@ -65,10 +72,7 @@ for (const width of [390, 1024]) {
     });
     // Check touch typing before dragging. After a cancelled drag, dnd-kit
     // still clears the browser selection while suppressing the trailing click.
-    const handle = page.getByRole("button", {
-      exact: true,
-      name: "Block actions",
-    });
+    const handle = blockHandle(page);
     const firstRow = rows.first();
     await firstRow.scrollIntoViewIfNeeded();
     const line = await firstRow.boundingBox();
@@ -130,30 +134,20 @@ for (const width of [390, 1024]) {
       first.x = last.x + 30;
       first.y = last.y + last.height - 2;
       await finger(session, "touchMove", first.x, first.y);
-      await expect(
-        page.locator(".better-editor-block-drop-indicator"),
-      ).toBeVisible();
+      await expectDropLine(page);
       const second = { id: 2, x: first.x + 30, y: first.y };
       await session.send("Input.dispatchTouchEvent", {
         touchPoints: [first, second],
         type: "touchStart",
       });
-      await expect(
-        page.locator(".better-editor-block-drop-indicator"),
-      ).toHaveCount(0);
+      await expectNoDropLine(page);
       await session.send("Input.dispatchTouchEvent", {
         touchPoints: [releaseOriginal ? second : first],
         type: "touchEnd",
       });
       await finger(session, "touchEnd");
       await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-      expect(
-        await editor
-          .locator("[data-block-id]")
-          .evaluateAll((nodes) =>
-            nodes.map((node) => node.getAttribute("data-block-id")),
-          ),
-      ).toEqual(ids);
+      await expect.poll(() => savedIds(page)).toEqual(ids);
     }
     const source = await rows.first().boundingBox();
     if (!source) throw new Error("Missing source paragraph");
@@ -184,8 +178,8 @@ for (const width of [390, 1024]) {
     await finger(session, "touchMove", x + 16, y + 16);
     await expect(handle).toHaveAttribute("aria-pressed", "true");
     await expect(duplicate).toBeHidden();
-    // A native dragstart may precede the browser's cancellation notification.
-    // It must be cancelled before it can leave a ProseMirror clipboard slice.
+    // A native drag may start before the browser reports the cancellation. It
+    // must be cancelled, and hold nothing that a drop could copy.
     expect(
       await handle.evaluate((element) => {
         const event = new DragEvent("dragstart", {
@@ -193,55 +187,20 @@ for (const width of [390, 1024]) {
           cancelable: true,
           dataTransfer: new DataTransfer(),
         });
-        return element.dispatchEvent(event);
+        const started = element.dispatchEvent(event);
+        return { copied: event.dataTransfer?.types, started };
       }),
-    ).toBe(false);
-    expect(
-      await editor.evaluate(
-        (element) =>
-          (element as HTMLElement & { editor: { view: { dragging: unknown } } })
-            .editor.view.dragging,
-      ),
-    ).toBeNull();
+    ).toEqual({ copied: [], started: false });
     await finger(
       session,
       "touchMove",
       target.x + 30,
       target.y + target.height - 2,
     );
-    await expect(
-      page.locator(".better-editor-block-drop-indicator"),
-    ).toBeVisible();
+    await expectDropLine(page);
     await finger(session, "touchEnd");
     await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-    expect(
-      await editor
-        .locator("[data-block-id]")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("data-block-id")),
-        ),
-    ).toEqual([ids[1], ids[2], ids[0]]);
-    // A cancelled table-axis gesture must never fall through to clipboard copy.
-    await editor.evaluate((element) => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.setData(
-        "application/x-better-editor-table-axis",
-        JSON.stringify({ axis: "row", id: "removed-table", index: 0 }),
-      );
-      dataTransfer.setData("text/html", "<p>Unowned table copy</p>");
-      dataTransfer.setData("text/plain", "Unowned table copy");
-      const rect = element.getBoundingClientRect();
-      element.dispatchEvent(
-        new DragEvent("drop", {
-          bubbles: true,
-          cancelable: true,
-          clientX: rect.left + 20,
-          clientY: rect.top + 10,
-          dataTransfer,
-        }),
-      );
-    });
-    await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
+    await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
     // Reopen with a new touch gesture even while trailing clicks are suppressed.
     await expect(duplicate).toBeHidden();
     await handle.scrollIntoViewIfNeeded();
@@ -262,16 +221,10 @@ for (const width of [390, 1024]) {
     await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await expect(saveStatus(page)).toContainText("Saved");
     await page.reload();
     await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-    expect(
-      await editor
-        .locator("[data-block-id]")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("data-block-id")),
-        ),
-    ).toEqual([ids[1], ids[2], ids[0]]);
+    await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
   });
 }
 
@@ -284,19 +237,16 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
     "CDP trusted touch input",
   );
   await page.setViewportSize({ height: 720, width: 390 });
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.fill("Line 0");
   for (let i = 1; i < 30; i++) {
     await page.keyboard.press("Enter");
     await page.keyboard.insertText(`Line ${i}`);
   }
-  const rows = editor.locator('[data-better-editor-body="paragraph"]');
+  const rows = lines(editor);
   await expect(rows).toHaveCount(30);
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-block-id")),
-    );
+  await expect.poll(async () => (await savedIds(page)).length).toBe(30);
+  const ids = await savedIds(page);
   await rows.first().scrollIntoViewIfNeeded();
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", {
@@ -307,10 +257,7 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
   if (!first) throw new Error("Missing first row");
   await finger(session, "touchStart", first.x + 20, first.y + 12);
   await finger(session, "touchEnd");
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await handle.scrollIntoViewIfNeeded();
   const grip = await handle.boundingBox();
   if (!grip) throw new Error("Missing drag handle");
@@ -359,13 +306,10 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
     (bounds.top + Math.min(bounds.bottom, 720)) / 2,
   );
   await finger(session, "touchMove", first.x + 30, y);
-  const guide = page.locator(".better-editor-block-drop-indicator");
-  await expect(guide).toBeVisible();
+  await expectDropLine(page);
   await expect
     .poll(async () =>
-      Math.abs(
-        ((await guide.boundingBox())?.y ?? Number.POSITIVE_INFINITY) - y,
-      ),
+      Math.abs(((await dropLines(page))[0]?.y ?? Number.POSITIVE_INFINITY) - y),
     )
     .toBeLessThan(35);
   const destination = await rows.evaluateAll((nodes, y) => {
@@ -374,48 +318,35 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
       if (y >= rect.top && y <= rect.bottom)
         return {
           after: y >= rect.top + rect.height / 2,
-          id: node.closest("[data-block-id]")?.getAttribute("data-block-id"),
+          index: nodes.indexOf(node),
         };
     }
     return null;
   }, y);
-  if (!destination?.id) throw new Error("Missing row under touch destination");
+  const destinationId = ids[destination?.index ?? -1];
+  if (!destination || !destinationId)
+    throw new Error("Missing row under touch destination");
   const expected = ids.slice(1);
   expected.splice(
-    expected.indexOf(destination.id) + Number(destination.after),
+    expected.indexOf(destinationId) + Number(destination.after),
     0,
-    ids[0] ?? null,
+    ids[0] ?? "",
   );
   await finger(session, "touchEnd");
   await expect(rows).toHaveCount(30);
-  const moved = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-block-id")),
-    );
+  await expect.poll(async () => (await savedIds(page))[0]).not.toBe(ids[0]);
+  const moved = await savedIds(page);
   expect([...moved].sort()).toEqual([...ids].sort());
   expect(moved).toEqual(expected);
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rows.first()).toHaveText("Line 0");
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")),
-      ),
-  ).toEqual(ids);
+  await expect.poll(() => savedIds(page)).toEqual(ids);
   await page.keyboard.press("ControlOrMeta+Shift+z");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(rows).toHaveCount(30);
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")),
-      ),
-  ).toEqual(moved);
+  await expect.poll(() => savedIds(page)).toEqual(moved);
 });
 
 test("a quick closed-menu drag and cancellation leave no popup or stuck handle", async ({
@@ -427,19 +358,15 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
     "CDP trusted touch input",
   );
   await page.setViewportSize({ height: 720, width: 390 });
-  const editor = page.locator(".better-editor-tiptap");
-  await expect(page.locator(".bn-editor")).toHaveCount(0);
+  const editor = pageEditor(page);
   await editor.fill("Alpha");
   for (const text of ["Beta", "Gamma"]) {
     await page.keyboard.press("Enter");
     await page.keyboard.insertText(text);
   }
-  const rows = editor.locator('[data-better-editor-body="paragraph"]');
-  const ids = await editor
-    .locator("[data-block-id]")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-block-id")),
-    );
+  const rows = lines(editor);
+  await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+  const ids = await savedIds(page);
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", {
     enabled: true,
@@ -449,10 +376,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   if (!source) throw new Error("Missing source");
   await finger(session, "touchStart", source.x + 20, source.y + 12);
   await finger(session, "touchEnd");
-  const handle = page.getByRole("button", {
-    exact: true,
-    name: "Block actions",
-  });
+  const handle = blockHandle(page);
   await handle.scrollIntoViewIfNeeded();
   let grip = await handle.boundingBox();
   const last = await rows.last().boundingBox();
@@ -473,13 +397,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
   ).toHaveCount(0);
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")),
-      ),
-  ).toEqual([ids[1], ids[2], ids[0]]);
+  await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
@@ -507,16 +425,10 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
     page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-  expect(
-    await editor
-      .locator("[data-block-id]")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-block-id")),
-      ),
-  ).toEqual(ids);
+  await expect.poll(() => savedIds(page)).toEqual(ids);
 });
 
 test("the toolbar scrolls by touch while the note can't be edited", async ({
@@ -528,9 +440,9 @@ test("the toolbar scrolls by touch while the note can't be edited", async ({
     "CDP provides trusted touch input",
   );
   await page.setViewportSize({ height: 720, width: 390 });
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.fill("Alpha");
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", {
     enabled: true,

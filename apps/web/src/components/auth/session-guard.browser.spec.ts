@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { requests } from "~/testing/browser/fixtures";
+import { saveStatus } from "~/testing/browser/writing";
 
 // These tests end sessions, so each signs in to its own instead of sharing the
 // worker's session from the browser fixtures.
@@ -28,7 +30,7 @@ async function openPage(page: Page, text: string) {
   await expect(editor).toBeEditable();
   await editor.focus();
   await page.keyboard.insertText(text);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   return { editor, path };
 }
 
@@ -119,18 +121,18 @@ test.describe("after the session ends on the server", () => {
     baseURL,
   }) => {
     const { path } = await openPage(page, "Saved.");
-    await page.route("**/api/trpc/document.commit*", (route) => route.abort());
+    await page.route(requests.saves, (route) => route.abort());
     await page.keyboard.insertText(" Not saved yet.");
-    await expect(page.locator("[data-save-status]")).toContainText("Offline");
+    await expect(saveStatus(page)).toContainText("Offline");
     await endSession(page);
     await focusTab(page);
     await expect(page).toHaveURL(signInURL(path));
 
-    await page.unroute("**/api/trpc/document.commit*");
+    await page.unroute(requests.saves);
     await signIn(page, baseURL ?? "", browserFixture.email);
     await page.goto(path);
     await expect(page.getByText("Saved. Not saved yet.")).toBeVisible();
-    await expect(page.locator("[data-save-status]")).toContainText("Saved");
+    await expect(saveStatus(page)).toContainText("Saved");
   });
 });
 

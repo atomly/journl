@@ -1,5 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  documentApi,
+  expect,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
 
 test.use({ journalPagination: true });
 
@@ -43,7 +48,7 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
 }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("document.commit")) writes.push(request.url());
+    if (requests.saves.test(request.url())) writes.push(request.url());
   });
   const scroller = await openJournal(page);
   const unavailable = page.locator("[data-journal-content-unavailable]");
@@ -78,7 +83,6 @@ test("the journal scrolls past an unreadable stored document to healthy older wr
 test("the header keeps pointing out a damaged day while someone writes beside it", async ({
   page,
 }) => {
-  const commits = "**/api/trpc/*document.commit**";
   await page.goto("/journal/2020-01-22");
   const day = page.locator('[data-journal-day="2020-01-22"]');
   const editor = day.locator('[contenteditable="true"]');
@@ -90,7 +94,9 @@ test("the header keeps pointing out a damaged day while someone writes beside it
   const states = await page.evaluateHandle(() => {
     const seen = new Set<string>();
     const look = () =>
-      seen.add(document.querySelector("[data-save-status]")?.textContent ?? "");
+      seen.add(
+        document.querySelector("header [role=status]")?.textContent ?? "",
+      );
     look();
     new MutationObserver(look).observe(document.body, {
       characterData: true,
@@ -101,7 +107,7 @@ test("the header keeps pointing out a damaged day while someone writes beside it
   });
   let saves = 0;
   page.on("response", (response) => {
-    if (response.url().includes("document.commit")) saves += 1;
+    if (requests.saves.test(response.url())) saves += 1;
   });
   await editor.focus();
   await page.keyboard.type("Walked along the harbor and back. ", {
@@ -114,11 +120,11 @@ test("the header keeps pointing out a damaged day while someone writes beside it
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(commits, async (route) => {
+  await page.route(requests.saves, async (route) => {
     await held;
     await route.continue();
   });
-  const saving = page.waitForRequest(commits);
+  const saving = page.waitForRequest(requests.saves);
   await page.keyboard.type("Rain.");
   await saving;
   const scroller = page.locator("[data-app-container]");
@@ -190,14 +196,14 @@ test("a failed next-page request preserves loaded entries and Retry resumes pagi
 test("scrolling entries replaces the documents on one live stream", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((changes) => {
     const streams = new Set<EventSource>();
     let peak = 0;
     const NativeSource = window.EventSource;
     window.EventSource = class extends NativeSource {
       constructor(url: string | URL, options?: EventSourceInit) {
         super(url, options);
-        if (this.url.includes("/api/collaboration/events?")) {
+        if (this.url.includes(changes)) {
           streams.add(this);
           peak = Math.max(peak, streams.size);
         }
@@ -218,7 +224,7 @@ test("scrolling entries replaces the documents on one live stream", async ({
         };
       },
     });
-  });
+  }, `${documentApi.changes}?`);
   const current = () =>
     page.evaluate(() =>
       (

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, requests, test } from "~/testing/browser/fixtures";
+import { pageText, saveStatus } from "~/testing/browser/writing";
 
 const SOCIAL_SIGN_IN = "**/api/auth/sign-in/social";
 
@@ -112,11 +113,11 @@ test("signing out asks before it drops unsaved edits", async ({
   page,
 }, info) => {
   await page.goto(`/pages/${fixtureId(25)}`);
-  await page.route("**/api/trpc/*document.commit**", (route) => route.abort());
+  await page.route(requests.saves, (route) => route.abort());
   const writing = `Not saved yet ${crypto.randomUUID()}`;
-  const editor = page.locator(".better-editor-tiptap").first();
+  const editor = pageText(page);
   await editor.fill(writing);
-  await expect(page.locator("[data-save-status]")).toContainText("Offline");
+  await expect(saveStatus(page)).toContainText("Offline");
 
   await openAccountMenu(page, info.project.name);
   await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
@@ -128,7 +129,8 @@ test("signing out asks before it drops unsaved edits", async ({
   await expect(page).toHaveURL(
     `/w/${browserFixture.owner}/pages/${fixtureId(25)}`,
   );
-  await expect(editor).toContainText(writing);
+  // On a phone the navigation is still open over the note.
+  await expect(page.getByText(writing)).toBeVisible();
   const session = await page.request.get("/api/auth/get-session");
   expect(await session.json()).not.toBeNull();
 });

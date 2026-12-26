@@ -1,12 +1,20 @@
-import type { Page } from "@playwright/test";
-import type { Editor } from "@tiptap/core";
+import type { Locator, Page } from "@playwright/test";
 import { fixtureId } from "~/testing/browser/data";
 import {
   createPageFromSidebar,
   expect,
   insertTableOnNewPage,
+  refuseSavesLater,
+  reviewRefusedEdits,
   test,
 } from "~/testing/browser/fixtures";
+import {
+  expectSelectedCells,
+  pageEditor,
+  pageText,
+  saveStatus,
+  tableScroller,
+} from "~/testing/browser/writing";
 
 /**
  * Wait until an added column has finished revealing itself. The reveal in
@@ -26,10 +34,20 @@ function revealFinished(page: Page) {
   );
 }
 
+/** Whether a cell is inside the part of its table that is in view. */
+async function fullyShown(cell: Locator) {
+  const viewport = await tableScroller(cell);
+  return cell.evaluate((element, viewport) => {
+    const bounds = viewport.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+  }, viewport);
+}
+
 async function menuClosed(page: Page) {
   // A hidden popup can still be completing its final-focus transition.
-  await expect(page.locator('[role="menu"][data-tiptap-owner]')).toHaveCount(0);
-  await expect(page.locator(".better-editor-tiptap")).toBeFocused();
+  await expect(page.getByRole("menu", { includeHidden: true })).toHaveCount(0);
+  await expect(pageEditor(page)).toBeFocused();
 }
 
 test.use({ journalPagination: true });
@@ -38,9 +56,9 @@ test("added columns reveal themselves without moving the document vertically", a
 }, info) => {
   await page.goto("/journal");
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await insertTableOnNewPage(editor);
-  const wrapper = editor.locator(".better-editor-table-wrapper");
+  const wrapper = await tableScroller(editor.locator("table"));
   const cells = editor.locator("tr").first().locator("td");
   const vertical = () =>
     wrapper.evaluate((element) => {
@@ -51,19 +69,7 @@ test("added columns reveal themselves without moving the document vertically", a
     });
   const initial = await vertical();
   const visibleColumn = async (index: number) => {
-    await expect
-      .poll(() =>
-        cells.nth(index).evaluate((cell) => {
-          const viewport = cell
-            .closest(".better-editor-table-wrapper")
-            ?.getBoundingClientRect();
-          const rect = cell.getBoundingClientRect();
-          return viewport
-            ? rect.left >= viewport.left - 1 && rect.right <= viewport.right + 1
-            : false;
-        }),
-      )
-      .toBe(true);
+    await expect.poll(() => fullyShown(cells.nth(index))).toBe(true);
   };
   for (let count = 3; count < 8; count++) {
     const last = editor.locator("td").last();
@@ -116,7 +122,7 @@ test("added columns reveal themselves without moving the document vertically", a
   await cells.first().click();
   await cells.nth(7).scrollIntoViewIfNeeded();
   await cells.nth(7).click({ modifiers: ["Shift"] });
-  await expect(editor.locator(".selectedCell")).toHaveCount(8);
+  await expectSelectedCells(editor.locator("table"), 8);
   await page.getByRole("button", { exact: true, name: "More actions" }).click();
   await page.getByRole("menuitem", { exact: true, name: "Cells" }).hover();
   await page
@@ -153,27 +159,13 @@ test("added columns reveal themselves without moving the document vertically", a
     await menuClosed(page);
     await expect(lower).toHaveCount(11);
     const added = lower.nth(direction === "right" ? index + 1 : index);
-    await expect
-      .poll(() =>
-        added.evaluate((cell) => {
-          const viewport = cell
-            .closest(".better-editor-table-wrapper")
-            ?.getBoundingClientRect();
-          const rect = cell.getBoundingClientRect();
-          return (
-            !!viewport &&
-            rect.left >= viewport.left - 1 &&
-            rect.right <= viewport.right + 1
-          );
-        }),
-      )
-      .toBe(true);
+    await expect.poll(() => fullyShown(added)).toBe(true);
     await expect.poll(vertical).toEqual(initial);
     await editor.focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(lower).toHaveCount(10);
   }
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(cells).toHaveCount(3);
   await expect(editor.locator('td[colspan="8"]')).toHaveCount(1);
@@ -184,66 +176,62 @@ test("table controls stop a pending gesture when the editor becomes read-only", 
   page,
 }, info) => {
   await page.goto(`/pages/${fixtureId(980)}`);
-  const editor = page.locator(".better-editor-tiptap").first();
-  const cell = editor.locator("table").first().locator("td,th").last();
+  const editor = pageText(page);
+  const table = editor.locator("table").first();
+  const cell = table.locator("td,th").last();
   const activateLastColumn = async () => {
     if (info.project.name === "mobile-webkit") {
       await cell.tap();
       // WebKit reveals the caret, which can leave the last column's trailing
       // edge clipped. Reveal that edge after focus before using its add rail.
-      const wrapper = cell.locator(
-        "xpath=ancestor::div[contains(@class,'better-editor-table-wrapper')]",
-      );
+      const wrapper = await tableScroller(table);
       await wrapper.evaluate((element) => {
         element.scrollLeft = element.scrollWidth;
       });
       await expect
         .poll(() =>
-          cell.evaluate((element) => {
-            const table = element.closest("table");
-            const viewport = table?.parentElement;
-            return (
-              !!table &&
-              !!viewport &&
-              table.getBoundingClientRect().right <=
-                viewport.getBoundingClientRect().right + 1
-            );
-          }),
+          table.evaluate(
+            (element, wrapper) =>
+              element.getBoundingClientRect().right <=
+              wrapper.getBoundingClientRect().right + 1,
+            wrapper,
+          ),
         )
         .toBe(true);
     } else await cell.hover();
   };
-  await activateLastColumn();
   const add = page.getByRole("button", { exact: true, name: "Add column" });
+  // The server refuses the next edit, but only once the gesture has started.
+  const refuse = await refuseSavesLater(page);
+  await cell.click();
+  await page.keyboard.insertText("Refused");
+  await activateLastColumn();
   await expect(add).toBeVisible();
-  const before = await editor.evaluate((root) =>
-    (root as HTMLElement & { editor: Editor }).editor.state.doc.toJSON(),
-  );
+  const before = await table.innerHTML();
   if (info.project.name === "desktop-chromium") {
     const rect = await add.boundingBox();
     if (!rect) throw new Error("Missing column control");
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
     await page.mouse.down();
   }
-  await editor.evaluate((root) =>
-    (root as HTMLElement & { editor: Editor }).editor.setEditable(false),
-  );
-  await expect(add).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { exact: true, name: "Add block" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { exact: true, name: "Block actions" }),
-  ).toHaveCount(0);
+  refuse();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const names = ["Add column", "Add block", "Block actions"];
+  for (const name of names)
+    await expect(
+      page.getByRole("button", { exact: true, includeHidden: true, name }),
+    ).toHaveCount(0);
   if (info.project.name === "desktop-chromium") await page.mouse.up();
-  expect(
-    await editor.evaluate((root) =>
-      (root as HTMLElement & { editor: Editor }).editor.state.doc.toJSON(),
-    ),
-  ).toEqual(before);
-  await editor.evaluate((root) =>
-    (root as HTMLElement & { editor: Editor }).editor.setEditable(true),
-  );
+  const editAgain = await reviewRefusedEdits(page);
+  expect(await table.innerHTML()).toBe(before);
+  // Reading the table brings none of its controls back.
+  await cell.hover();
+  for (const name of names)
+    await expect(page.getByRole("button", { exact: true, name })).toHaveCount(
+      0,
+    );
+  await editAgain();
+  await expect(cell).not.toContainText("Refused");
   await activateLastColumn();
   await expect(add).toBeVisible();
 });

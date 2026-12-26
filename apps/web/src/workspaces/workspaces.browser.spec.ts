@@ -12,6 +12,7 @@ import {
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
+import { saveStatus } from "~/testing/browser/writing";
 
 /** Phones keep the sidebar in a sheet. */
 const tabs = (page: Page) => page.getByRole("group", { name: "Workspaces" });
@@ -66,7 +67,7 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   ]);
   await Promise.all([work.press("G"), original.press("P")]);
   for (const open of [other, page])
-    await expect(open.locator("[data-save-status]")).toContainText("Saved");
+    await expect(saveStatus(open)).toContainText("Saved");
   await Promise.all([page.reload(), other.reload()]);
   await expect(work).toHaveText("G");
   await expect(original).toHaveText("P");
@@ -76,9 +77,7 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await expect(page).toHaveURL(personal);
   // On phones the sheet stays, to look around or switch again. It hides the
   // journal behind it from assistive technology, and from roles.
-  const text = page.locator(
-    `[data-journal-day="${date}"] .better-editor-tiptap`,
-  );
+  const text = page.locator(`[data-journal-day="${date}"] [role=textbox]`);
   await expect(text).toHaveText("P");
   if (isMobile) await expect(tab(page, "Personal")).toBeVisible();
   await page.goBack();
@@ -127,12 +126,13 @@ test("a switch opens the workspace before the server answers", async ({
   await expect(page).toHaveURL(`/w/${id}/journal`);
   await expect(page.getByRole("heading", { name: "Garden" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Seed list" })).toBeVisible();
-  await expect(page.locator(".better-editor-tiptap")).toHaveCount(0);
+  // Not by role: on a phone the navigation is still open over the note.
+  const writing = page.locator("[contenteditable]");
+  await expect(writing).toHaveCount(0);
 
   answer();
-  await expect(
-    page.locator('.better-editor-tiptap[contenteditable="true"]').first(),
-  ).toBeVisible();
+  await expect(writing.first()).toBeVisible();
+  await expect(writing.first()).toBeEditable();
 });
 
 test("reorder, rename and permanently delete a workspace", async ({

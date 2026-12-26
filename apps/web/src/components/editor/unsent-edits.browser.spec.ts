@@ -1,10 +1,16 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, refuseSaves, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  refuseSaves,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
+import { pageText, saveStatus } from "~/testing/browser/writing";
 
-const COMMITS = "**/api/trpc/*document.commit**";
-const body = (page: Page) => page.locator(".better-editor-tiptap").first();
-const status = (page: Page) => page.locator("[data-save-status]");
+const COMMITS = requests.saves;
+const body = (page: Page) => pageText(page);
+const status = (page: Page) => saveStatus(page);
 
 async function createPage(page: Page, title: string) {
   const response = await page.request.post("/api/trpc/pages.create", {
@@ -15,7 +21,12 @@ async function createPage(page: Page, title: string) {
   return `/pages/${id}`;
 }
 
-/** Writes kept on this device, without creating the database. */
+/**
+ * Writes kept on this device, without creating the database.
+ *
+ * Nothing on screen tells when a write is on the device. The name is part of the
+ * stored format: another name would lose the edits of people who update.
+ */
 function keptRecords(page: Page) {
   return page.evaluate(async () => {
     const databases = await indexedDB.databases();
@@ -232,7 +243,8 @@ test("restored edits that can never be saved can be copied or discarded", async 
   await page.reload();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("could not be saved");
-  await expect(body(page)).toContainText("Refused.");
+  // Behind the dialog the note has no role, but it can be seen.
+  await expect(page.getByText("Saved first. Refused.")).toBeVisible();
   await dialog
     .getByRole("button", { name: "Discard unsaved edits and reopen" })
     .click();

@@ -1,14 +1,20 @@
 import type { Page } from "@playwright/test";
 import { fixtureId } from "~/testing/browser/data";
-import { expect, refuseSaves, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  refuseSaves,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
+import { pageText, saveStatus } from "~/testing/browser/writing";
 
-const COMMITS = "**/api/trpc/*document.commit**";
+const COMMITS = requests.saves;
 const TITLES = "**/api/trpc/*pages.updateTitle**";
 const PAGE = `/pages/${fixtureId(24)}`;
 const LINES = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a page`);
 
 // Not by role: the editor is only a textbox while it can be edited.
-const body = (page: Page) => page.locator(".better-editor-tiptap").first();
+const body = (page: Page) => pageText(page);
 const icon = (page: Page, name: string) =>
   page.locator("header").getByRole("button", { exact: true, name });
 
@@ -16,7 +22,7 @@ async function openLongPage(page: Page) {
   await page.goto(PAGE);
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
   await body(page).fill(LINES.join("\n"));
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
 }
 
 test("a lost connection shows in the header and never moves the text", async ({
@@ -81,7 +87,7 @@ test("without storage on the device, writing goes on offline, and leaving asks f
   );
   await page.keyboard.press("Escape");
   await context.setOffline(false);
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   expect(await leavingAsks()).toBe(false);
   await page.reload();
   await expect(body(page)).toContainText("Written offline.");
@@ -108,7 +114,7 @@ test("a title that was not saved can be tried again from the header", async ({
   await icon(page, "Title not saved").click();
   await page.unroute(TITLES);
   await page.getByRole("button", { exact: true, name: "Try again" }).click();
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
 });
 

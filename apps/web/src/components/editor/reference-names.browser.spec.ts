@@ -1,16 +1,27 @@
-import type { Locator, Page } from "@playwright/test";
-import type { Editor } from "@tiptap/core";
-import { browserFixture } from "~/testing/browser/data";
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import {
+  block,
+  createNote,
+  documentOf,
+  mention,
+  openNote,
+  pointsTo,
+  saveBlocks,
+  words,
+} from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
-  expectSaved,
   journalEditor,
+  requests,
   test,
 } from "~/testing/browser/fixtures";
+import { pageEditor, paste, settle } from "~/testing/browser/writing";
 
-const PREVIEWS = "**/api/trpc/*references.getPreviews*";
-const CHIP = ".content-reference";
+const PREVIEWS = requests.previews;
+/** A mention in the text. The notes of these tests have no other links. */
+const CHIP = ":is([role=textbox], [role=document]) a";
 
 type Look = { text: string; width: number };
 declare global {
@@ -20,46 +31,19 @@ declare global {
   }
 }
 
-/** Another page to refer to. */
-async function addPage(page: Page, title: string) {
-  const response = await page.request.post("/api/trpc/tree.createPage", {
-    data: { json: { destination: { parent_node_id: null }, title } },
-    headers: { "x-workspace-id": browserFixture.owner },
-  });
-  expect(response.ok(), await response.text()).toBe(true);
-  const { page: created } = (await response.json()).result.data.json;
-  return {
-    documentId: String(created.document_id),
-    url: `/w/${browserFixture.owner}/pages/${created.id}`,
-  };
-}
-
-/** Put a chip in the middle of a sentence. */
-async function insertChip(editor: Locator, documentId: string) {
-  await editor.evaluate((root, documentId) => {
-    const { editor } = root as HTMLElement & { editor: Editor };
-    editor.commands.insertContent([
-      { text: "Buy soil for ", type: "text" },
-      {
-        attrs: {
-          props: {
-            blockId: "",
-            documentId,
-            label: "",
-            resolutionToken: "",
-            targetKind: "document",
-            url: "",
-            version: 1,
-          },
-        },
-        type: "contentReference",
-      },
-      { text: " before the weekend.", type: "text" },
-    ]);
-  }, documentId);
-  await expect(editor.page().locator("[data-save-status]")).toContainText(
-    "Saved",
-  );
+/** Save a sentence that mentions a note, as another device would. */
+async function saveMention(page: Page, target: string, date?: string) {
+  await saveBlocks(page, await documentOf(page, date), [
+    {
+      content: [
+        words("Buy soil for "),
+        mention({ documentId: target }),
+        words(" before the weekend."),
+      ],
+      id: randomUUID(),
+      type: "paragraph",
+    },
+  ]);
 }
 
 /** Note how the first chip looks in every frame, from the first one on. */
@@ -101,15 +85,17 @@ test("a page shows the names of the notes it refers to from its first frame", as
 }) => {
   const title = `Small balcony garden ${crypto.randomUUID().slice(0, 4)}`;
   await page.goto("/journal");
-  const target = await addPage(page, title);
+  const target = await createNote(page, title);
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
-  await insertChip(editor, target.documentId);
+  const editor = pageEditor(page);
+  await saveMention(page, target.documentId);
+  // This tab asks for the name too. Let it finish before counting.
+  await expect(editor.locator("a")).toHaveText(title);
 
   await watchChip(page);
   const previews = await holdPreviews(page);
   await page.reload();
-  const chip = editor.locator(CHIP);
+  const chip = editor.locator("a");
   await expect(chip).toHaveText(title);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1000);
@@ -120,7 +106,7 @@ test("a page shows the names of the notes it refers to from its first frame", as
 
   // What the chip does not show loads once someone asks for it.
   await chip.click();
-  const card = page.locator(".content-reference-preview");
+  const card = page.getByRole("dialog");
   await expect(card.getByRole("status")).toHaveText("Loading preview…");
   previews.release();
   await expect(card.getByRole("status")).toHaveText("No description yet.");
@@ -134,15 +120,17 @@ test("journal days show the names of the notes they refer to from their first fr
   const date = `${1960 + info.repeatEachIndex}-05-${day}`;
   const title = `Seed packet notes ${crypto.randomUUID().slice(0, 4)}`;
   await page.goto(`/journal/${date}`);
-  const target = await addPage(page, title);
+  const target = await createNote(page, title);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
-  await insertChip(editor, target.documentId);
+  await saveMention(page, target.documentId, date);
+  // This tab asks for the name too. Let it finish before counting.
+  await expect(editor.locator("a")).toHaveText(title);
 
   await watchChip(page);
   const previews = await holdPreviews(page);
   await page.reload();
-  await expect(editor.locator(CHIP)).toHaveText(title);
+  await expect(editor.locator("a")).toHaveText(title);
   await page.waitForTimeout(1000);
   expect(previews.asked()).toBe(0);
   const looks = await page.evaluate(() => window.chipLooks);
@@ -155,67 +143,43 @@ test("a link that was just pasted keeps its width while its name loads", async (
 }) => {
   const title = `Kitchen shelf build ${crypto.randomUUID().slice(0, 4)}`;
   await page.goto("/journal");
-  const target = await addPage(page, title);
+  const target = await createNote(page, title);
   await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
+  const editor = pageEditor(page);
   await editor.click();
   await page.keyboard.insertText("See ");
   // The lookup of the link takes a moment.
-  await page.route("**/api/trpc/*references.resolveUrls*", async (route) => {
+  await page.route(requests.lookups, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await route.continue();
   });
-  await editor.evaluate((root, url) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", new URL(url, location.origin).href);
-    root.dispatchEvent(
-      new ClipboardEvent("paste", {
-        bubbles: true,
-        cancelable: true,
-        clipboardData,
-      }),
-    );
-  }, target.url);
-  const chip = editor.locator(CHIP);
+  await paste(editor, {
+    "text/plain": new URL(target.url, page.url()).href,
+  });
+  const chip = editor.locator("a");
   await expect(chip).toBeVisible();
   const width = await chip.evaluate((chip) => chip.clientWidth);
   await expect(chip).toHaveText(title);
   expect(await chip.evaluate((chip) => chip.clientWidth)).toBe(width);
 });
 
-/** Add a card for the same note below the text. */
-async function appendCard(editor: Locator, documentId: string) {
-  await editor.evaluate((root, documentId) => {
-    const { editor } = root as HTMLElement & { editor: Editor };
-    editor.commands.insertContentAt(editor.state.doc.content.size, {
-      attrs: {
-        props: {
-          blockId: "",
-          documentId,
-          label: "",
-          resolutionToken: "",
-          targetKind: "document",
-          url: "",
-          version: 1,
-        },
-      },
-      type: "referenceCard",
-    });
-  }, documentId);
-  await expectSaved(editor.page());
-}
-
-/** A page with a chip and a card for one note, and that note in another window. */
+/** A page with a mention and a card for one note, and that note in another window. */
 async function openBoth(page: Page, title: string) {
   await page.goto("/journal");
-  const target = await addPage(page, title);
-  await createPageFromSidebar(page);
-  const editor = page.locator(".better-editor-tiptap");
-  await insertChip(editor, target.documentId);
-  await appendCard(editor, target.documentId);
-  await page.reload();
-  const chip = editor.locator(CHIP);
-  const card = editor.locator(".content-reference-card");
+  const target = await createNote(page, title);
+  const editor = await openNote(page, [
+    block("paragraph", [
+      words("Buy soil for "),
+      mention({ documentId: target.documentId }),
+      words(" before the weekend."),
+    ]),
+    block("referenceCard", undefined, {
+      props: pointsTo({ documentId: target.documentId }),
+    }),
+  ]);
+  const sentence = editor.getByRole("paragraph").first();
+  const chip = sentence.locator("a");
+  const card = editor.getByRole("article");
   await expect(chip).toHaveText(title);
   await expect(card).toContainText("No description yet.");
 
@@ -223,15 +187,15 @@ async function openBoth(page: Page, title: string) {
   await other.goto(target.url);
   const heading = other.getByPlaceholder("New page");
   await expect(heading).toHaveValue(title);
-  return { card, chip, editor, heading };
+  return { card, chip, heading, sentence };
 }
 
 /** Count what this window asks the server from now on. */
 function countRequests(page: Page) {
   const seen = { previews: 0, saves: 0 };
   page.on("request", (request) => {
-    if (request.url().includes("references.getPreviews")) seen.previews++;
-    if (request.url().includes("document.commit")) seen.saves++;
+    if (requests.previews.test(request.url())) seen.previews++;
+    if (requests.saves.test(request.url())) seen.saves++;
   });
   return seen;
 }
@@ -249,20 +213,18 @@ test("a rename in another window reaches the chip and the card while someone typ
   page,
 }) => {
   const id = crypto.randomUUID().slice(0, 4);
-  const { card, chip, editor, heading } = await openBoth(page, `Garden ${id}`);
+  const { card, chip, heading, sentence } = await openBoth(
+    page,
+    `Garden ${id}`,
+  );
   // Stop in the middle of a word, in the middle of the sentence.
-  await editor.focus();
-  await editor.evaluate((root) => {
-    const { editor } = root as HTMLElement & { editor: Editor };
-    editor.state.doc.descendants((node, at) => {
-      if (node.text?.startsWith("Buy "))
-        editor.commands.setTextSelection(at + "Buy ".length);
-    });
-  });
+  await sentence.click({ position: { x: 1, y: 10 } });
+  await settle(page);
+  for (const _ of "Buy ") await page.keyboard.press("ArrowRight");
   // The previews are asked for again a second after a save of this window.
-  const refreshed = page.waitForResponse(/references\.getPreviews/);
+  const refreshed = page.waitForResponse(requests.previews);
   await page.keyboard.type("pot");
-  await expect(editor).toContainText("Buy potsoil for");
+  await expect(sentence).toContainText("Buy potsoil for");
   await refreshed;
 
   const seen = countRequests(page);
@@ -278,7 +240,7 @@ test("a rename in another window reaches the chip and the card while someone typ
 
   // The word goes on where it stopped.
   await page.keyboard.type("ting ");
-  await expect(editor.locator("p").first()).toHaveText(
+  await expect(sentence).toHaveText(
     `Buy potting soil for ${renamed} before the weekend.`,
   );
 });

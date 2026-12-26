@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
+import { saveStatus } from "~/testing/browser/writing";
 
 /** Open an empty journal entry. Each test and browser needs its own date. */
 async function openEntry(page: Page, date: string) {
@@ -39,7 +40,7 @@ test("a toggle heading holds what is written under it and hides it", async ({
   await editor.getByRole("button", { name: "Expand content" }).click();
   await expect(first).toBeVisible();
 
-  await expect(page.locator("[data-save-status]")).toContainText("Saved");
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(first).toBeVisible();
   await editor

@@ -43,7 +43,7 @@ test("native table commands preserve BetterEditor identity, content, spans and r
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(() => `new-${++id}`),
+      editingExtension(),
       keysExtension(() => `new-${++id}`),
       identityExtension(() => `new-${++id}`),
     ],

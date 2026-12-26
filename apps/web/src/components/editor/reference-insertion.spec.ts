@@ -35,7 +35,7 @@ function setup(text = "") {
     element: document.createElement("div"),
     extensions: [
       ...compileExtensions(journlDocument),
-      editingExtension(() => crypto.randomUUID()),
+      editingExtension(),
       keysExtension(() => crypto.randomUUID()),
       identityExtension(() => crypto.randomUUID()),
     ],

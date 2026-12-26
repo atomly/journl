@@ -435,7 +435,6 @@ const cursorPlugin = new Plugin({
  *   local person's own edits.
  */
 export function editingExtension(
-  _createId: IdFactory,
   options: { history: boolean } = { history: true },
 ) {
   return Extension.create({

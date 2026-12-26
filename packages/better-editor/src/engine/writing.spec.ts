@@ -49,7 +49,7 @@ function setup(
         (item) => item.name !== "betterEditorBlock",
       ),
       ...blockPresentationExtensions(),
-      editingExtension(createId),
+      editingExtension(),
       keysExtension(createId),
       identityExtension(createId),
       writingExtension(createId),

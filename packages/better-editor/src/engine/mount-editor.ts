@@ -207,7 +207,7 @@ export function mountEditor({
       blockDragExtension,
       meantBlockExtension,
       clipboardPasteExtension(() => createEditorId()),
-      editingExtension(() => createEditorId(), { history: !collaboration }),
+      editingExtension({ history: !collaboration }),
       writingExtension(() => createEditorId()),
       keysExtension(() => createEditorId(), { history: !collaboration }),
       suggestionExtension(),

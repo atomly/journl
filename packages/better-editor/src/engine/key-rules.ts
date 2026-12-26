@@ -18,7 +18,7 @@ import {
 import type { BlockKeys } from "../spec/types";
 import { hasBlockSelection } from "./block-selection";
 import { indentBlock, selectedBlock, selectedBlocks } from "./commands";
-import { defaultBody, defaultName, definitionOf } from "./compile";
+import { blockDefinition, defaultBody, defaultName } from "./compile";
 import {
   blockAt,
   type IdFactory,
@@ -51,14 +51,11 @@ export function hasWholeBlocks({ selection }: Pick<EditorState, "selection">) {
 /** What the definition of a block says about keys. */
 function keysOf(state: EditorState, block: Node): BlockKeys {
   const body = block.firstChild;
-  for (const item of definitionOf(state.schema))
-    if (item.kind === "block" && item.name === body?.type.name)
-      return (
-        item.keys?.(body.attrs.props ?? {}, {
-          open: !isCollapsed(state, block.attrs.id),
-        }) ?? {}
-      );
-  return {};
+  if (!body) return {};
+  const definition = blockDefinition(body);
+  if (definition?.kind !== "block") return {};
+  const open = !isCollapsed(state, block.attrs.id);
+  return definition.keys?.(body.attrs.props ?? {}, { open }) ?? {};
 }
 
 const isOrdinary = (body: Node) =>

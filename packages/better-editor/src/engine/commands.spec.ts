@@ -31,7 +31,7 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(createId),
+      editingExtension(),
       keysExtension(createId),
       identityExtension(createId),
     ],

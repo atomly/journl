@@ -11,7 +11,8 @@ import { testDocumentNode as toTiptapDocument } from "../testing/extensions";
 import { tableCells } from "../testing/table";
 import { tablePresentationExtensions } from "../ui/table-presentation";
 import { openReplica } from "./collaboration";
-import { createCollaborativeEditor, createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
+import { mountEditor } from "./mount-editor";
 
 const table = {
   content: {
@@ -30,7 +31,7 @@ const create = (
   extensions: AnyExtension[],
   initialBlocks = [{ id: "a", type: "paragraph" as const }],
 ) =>
-  createDocumentEditor({
+  createEditor({
     definition: compose(paragraph),
     element: document.createElement("div"),
     extensions,
@@ -56,13 +57,13 @@ test("plain editors do not install table or bookmark schemas", () => {
 });
 
 test("table and bookmark features can be installed independently", () => {
-  const tables = createDocumentEditor({
+  const tables = createEditor({
     definition: compose(paragraph, tableNode),
     element: document.createElement("div"),
     extensions: [],
     initialBlocks: [table],
   });
-  const bookmarks = createDocumentEditor({
+  const bookmarks = createEditor({
     definition: compose(paragraph, ...custom),
     element: document.createElement("div"),
     extensions: [],
@@ -85,7 +86,7 @@ test("omitting a feature fails with preserved content instead of silently removi
   for (const block of [table, bookmark]) {
     let failure: unknown;
     try {
-      createDocumentEditor({
+      createEditor({
         definition: compose(paragraph),
         element: document.createElement("div"),
         extensions: [],
@@ -102,7 +103,7 @@ test("omitting a feature fails with preserved content instead of silently removi
 });
 
 test("consumer presentation replaces an optional feature schema exactly once", () => {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: compose(paragraph, tableNode),
     element: document.createElement("div"),
     extensions: tablePresentationExtensions(),
@@ -127,7 +128,7 @@ test("consumer presentation replaces an optional feature schema exactly once", (
 
 test("editability notifications do not normalize unchanged content into a save", () => {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element: document.createElement("div"),
     extensions: [],
@@ -170,8 +171,9 @@ test.each([
   });
   try {
     expect(() =>
-      createCollaborativeEditor({
-        document: shared,
+      mountEditor({
+        collaboration: shared.extension,
+        definition: shared.definition,
         element,
         extensions: [bundle],
       }).destroy(),

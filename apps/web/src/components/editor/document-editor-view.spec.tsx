@@ -60,6 +60,19 @@ test("changing a mounted preview extension leaves the content and header alone",
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("extensions"));
 });
 
+test("a preview shows new blocks, and stays as it is while they are the same", async () => {
+  const { container, render } = workspace();
+  const preview = (content: string) => (
+    <DocumentPreview blocks={[{ content, id: "p", type: "paragraph" }]} />
+  );
+  await render(preview("Before"));
+  const content = container.querySelector(".ProseMirror");
+  await render(preview("Before"));
+  expect(container.querySelector(".ProseMirror")).toBe(content);
+  await render(preview("After"));
+  expect(container.querySelector(".ProseMirror")?.textContent).toBe("After");
+});
+
 test("a document that cannot open uses the header dialog until the view closes", async () => {
   const { container, render } = workspace();
   await render(<DocumentPreview blocks={[...blocks, ...blocks]} />);

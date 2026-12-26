@@ -18,6 +18,7 @@ import { tableCells } from "../testing/table";
 import { blockPresentationExtensions } from "../ui/block-presentation";
 import { editingExtension, selectedBlock } from "./commands";
 import { blockAt, identityExtension } from "./identity";
+import { defaultSlashItems, setSlashItems } from "./slash-items";
 import { slashKey, suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
 import {
@@ -55,6 +56,7 @@ function setup(
     ],
   });
   editor.on("destroy", () => element.remove());
+  setSlashItems(editor, { enabled: true, items: defaultSlashItems() });
   editor.view.focus();
   const key = (key: string, options: KeyboardEventInit = {}) =>
     editor.view.dom.dispatchEvent(

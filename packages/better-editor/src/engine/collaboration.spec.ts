@@ -9,8 +9,8 @@ import {
   openReplica,
   seedCollaborationState,
 } from "./collaboration";
-import { createCollaborativeEditor } from "./editor";
 import { closeEditorHistory, TABLE_EXTENSION_META } from "./metadata";
+import { mountEditor } from "./mount-editor";
 import {
   applyTableEdit,
   resizeTableAxis,
@@ -166,8 +166,9 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
     update: server.snapshot(),
   });
   const mount = (shared: typeof a) =>
-    createCollaborativeEditor({
-      document: shared,
+    mountEditor({
+      collaboration: shared.extension,
+      definition: shared.definition,
       element: document.createElement("div"),
       extensions: [],
     });
@@ -210,8 +211,9 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
     definition: testDocument,
     update: server.snapshot(),
   });
-  const editor = createCollaborativeEditor({
-    document: reader,
+  const editor = mountEditor({
+    collaboration: reader.extension,
+    definition: reader.definition,
     element: document.createElement("div"),
     extensions: [],
   });
@@ -265,8 +267,9 @@ test("concurrent first keystrokes in an empty paragraph share one text node", ()
     update: snapshot,
   });
   const mount = (shared: typeof a) =>
-    createCollaborativeEditor({
-      document: shared,
+    mountEditor({
+      collaboration: shared.extension,
+      definition: shared.definition,
       element: document.createElement("div"),
       extensions: [],
     });
@@ -313,8 +316,9 @@ function tableWriter() {
     ],
     definition: testDocument,
   });
-  const editor = createCollaborativeEditor({
-    document: writer,
+  const editor = mountEditor({
+    collaboration: writer.extension,
+    definition: writer.definition,
     element: document.createElement("div"),
     extensions: [...tableExtensions()],
   });

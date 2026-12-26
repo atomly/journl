@@ -2,9 +2,9 @@
 
 import { expect, test, vi } from "vitest";
 import { openReplica } from "../engine/collaboration";
-import { createCollaborativeEditor } from "../engine/editor";
 import { parseBlock, testDocument } from "../testing/contract";
 import { handbook } from "../testing/handbook";
+import { createCollaborativeEditor } from "./collaborative-editor";
 import { mergeWrite } from "./merge-write";
 import {
   openCollaborationSession,

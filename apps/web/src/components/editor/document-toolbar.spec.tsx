@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { journlDocument } from "@acme/document/definition";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -97,7 +97,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 test.each(["readonly", "destroyed"])(
   "retained app toolbar actions cannot mutate a %s editor",
   async (mode) => {
-    const editor = createDocumentEditor({
+    const editor = createEditor({
       definition: journlDocument,
       element: document.createElement("div"),
       extensions: [],
@@ -190,7 +190,7 @@ test.each(["readonly", "destroyed"])(
 );
 
 test("the toolbar can undo and redo, for touch screens without shortcuts", async () => {
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

@@ -62,6 +62,7 @@
     "./engine/id": "./src/engine/id.ts",
     "./engine/collaboration": "./src/engine/collaboration.ts",
     "./collaboration/session": "./src/collaboration/session.ts",
+    "./collaboration/collaborative-editor": "./src/collaboration/collaborative-editor.ts",
     "./collaboration/sse": "./src/collaboration/sse.ts",
     "./collaboration/merge-write": "./src/collaboration/merge-write.ts",
     "./collaboration/merge-text": "./src/collaboration/merge-text.ts",

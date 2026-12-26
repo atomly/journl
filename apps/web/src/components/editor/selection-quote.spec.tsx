@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import { journlDocument } from "@acme/document/definition";
 import { TextSelection } from "@tiptap/pm/state";
 import { act } from "react";
@@ -23,13 +23,13 @@ vi.mock("~/components/chat/chat-presentation", () => ({
 
 let host: HTMLDivElement;
 let root: Root;
-let editor: ReturnType<typeof createDocumentEditor>;
+let editor: ReturnType<typeof createEditor>;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.draft = "";
   fixture.setDraft.mockClear();
-  editor = createDocumentEditor({
+  editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
     extensions: [],

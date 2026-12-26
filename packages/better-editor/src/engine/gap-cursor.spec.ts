@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock, testDocument } from "../testing/contract";
 import { applyAcceptedOperations } from "./commands";
-import { createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
 
 const divider = parseBlock({ id: "divider", type: "divider" });
 const image = parseBlock({
@@ -18,7 +18,7 @@ const image = parseBlock({
 const atoms = [divider, image];
 function fixture(initialBlocks = atoms) {
   const onCommit = vi.fn();
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element: document.createElement("div"),
     extensions: [],

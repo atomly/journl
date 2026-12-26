@@ -28,7 +28,8 @@ export type SlashItemSource =
       context: { editor: Editor; signal: AbortSignal },
     ) => readonly SlashMenuItem[] | Promise<readonly SlashMenuItem[]>);
 type Collection = {
-  enabled?: boolean;
+  /** Without a menu, a typed command stays text. */
+  enabled: boolean;
   items: readonly SlashMenuItem[];
   query?: string;
   from?: number;
@@ -47,7 +48,7 @@ export function defaultSlashItems(): readonly SlashMenuItem[] {
   return defaults;
 }
 export function slashMenuEnabled(editor: Editor) {
-  return collections.get(editor)?.enabled ?? true;
+  return collections.get(editor)?.enabled ?? false;
 }
 export function matchingSlashItems(
   editor: Editor,
@@ -60,7 +61,7 @@ export function matchingSlashItems(
   )
     return [];
   if (collection?.query !== undefined) return collection.items;
-  const items = collection?.items ?? defaultSlashItems();
+  const items = collection?.items ?? [];
   return items.filter((item) =>
     `${item.title} ${item.keywords ?? ""}`
       .toLowerCase()

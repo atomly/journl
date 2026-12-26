@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createDocumentEditor } from "@acme/better-editor/engine/editor";
+import { createEditor } from "@acme/better-editor/engine/editor";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { Editor } from "@tiptap/core";
@@ -28,7 +28,7 @@ function write(
   const { extension, keys } = createNoteLinks();
   const element = document.createElement("div");
   document.body.append(element);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: journlDocument,
     element,
     extensions: [extension],

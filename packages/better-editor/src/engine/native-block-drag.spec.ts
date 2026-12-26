@@ -7,14 +7,14 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
 import { testDocument } from "../testing/contract";
-import { createDocumentEditor } from "./editor";
+import { createEditor } from "./editor";
 import { blockAt } from "./identity";
 import { BLOCK_DRAG_MIME, beginNativeBlockDrag } from "./native-block-drag";
 
 function fixture() {
   const element = document.createElement("div");
   document.body.append(element);
-  const editor = createDocumentEditor({
+  const editor = createEditor({
     definition: testDocument,
     element,
     extensions: [],

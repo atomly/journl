@@ -64,7 +64,10 @@ test("the block menu changes the type and color of every selected block", async 
   await page.mouse.down();
   await page.mouse.move(second.x + 20, second.y + 10, { steps: 6 });
   await page.mouse.up();
+  await expect(editor.locator("[data-block-selected]")).toHaveCount(2);
 
+  /** A menu is still on screen while it closes, next to the one that opens. */
+  const allClosed = () => expect(page.getByRole("menu")).toHaveCount(0);
   const openMenu = async () => {
     await editor.getByText("Second").hover();
     await page.getByRole("button", { name: "Block actions" }).click();
@@ -74,18 +77,22 @@ test("the block menu changes the type and color of every selected block", async 
     page.getByRole("menuitem", { name: "Delete blocks" }),
   ).toBeVisible();
   await page.getByRole("menuitem", { name: "Turn into" }).click();
-  const type = (name: string) =>
-    page.getByRole("menuitemradio", { exact: true, name });
-  await expect(type("Text")).toBeChecked();
-  await type("Heading 2").click();
+  const type = (menu: string, name: string) =>
+    page
+      .getByRole("menu", { name: menu })
+      .getByRole("menuitemradio", { exact: true, name });
+  await expect(type("Turn into", "Text")).toBeChecked();
+  await type("Turn into", "Heading 2").click();
+  await allClosed();
   await expect(editor.locator("h2")).toHaveText(["First", "Second"]);
 
   // The toolbar has the same list, and shows what is selected.
   const toolbar = page.getByRole("button", { name: "Block type" });
   await expect(toolbar).toHaveText("Heading 2");
   await toolbar.click();
-  await expect(type("Heading 2")).toBeChecked();
-  await type("Quote").click();
+  await expect(type("Block type", "Heading 2")).toBeChecked();
+  await type("Block type", "Quote").click();
+  await allClosed();
   await expect(editor.locator('[data-better-editor-body="quote"]')).toHaveText([
     "First",
     "Second",
@@ -94,7 +101,11 @@ test("the block menu changes the type and color of every selected block", async 
 
   await openMenu();
   await page.getByRole("menuitem", { exact: true, name: "Color" }).click();
-  await page.getByRole("menuitem", { name: "Highlight blue" }).click();
+  await page
+    .getByRole("menu", { name: "Color" })
+    .getByRole("menuitem", { name: "Highlight blue" })
+    .click();
+  await allClosed();
   await expect(
     editor.locator('[data-block-type="quote"] [style*="background-blue"]'),
   ).toHaveCount(2);

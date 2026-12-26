@@ -53,6 +53,14 @@ export function isCollaborationTransaction(transaction: Transaction) {
   return isChangeOrigin(transaction);
 }
 
+/** A change by someone else. Undo and redo also come from Yjs, but are ours. */
+function isRemoteChange(transaction: Transaction) {
+  return (
+    isChangeOrigin(transaction) &&
+    !transaction.getMeta(ySyncPluginKey).isUndoRedoOperation
+  );
+}
+
 /** Keep a discrete editor command separate from adjacent typing in Yjs history. */
 export function separateCollaborationUndo(state: EditorState) {
   yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
@@ -105,10 +113,12 @@ function cursorOffset(text: string, before: string, after: string) {
  * letters. Yjs then moves the cursor to the next block, or to the wrong place
  * in the new one. Put it back after the letters that were before it, which are
  * usually the writer's own typing.
+ *
+ * An undo needs no help. Yjs saved the cursor with the step and restores it.
  */
 const keepCursorInRebuiltBlock = new Plugin({
   appendTransaction(transactions, before, after) {
-    if (!transactions.some((tr) => tr.docChanged && isChangeOrigin(tr))) return;
+    if (!transactions.some((tr) => tr.docChanged && isRemoteChange(tr))) return;
     const was = cursorBlock(before);
     if (!was) return;
     const now = cursorBlock(after);

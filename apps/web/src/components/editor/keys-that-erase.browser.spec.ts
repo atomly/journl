@@ -361,6 +361,8 @@ test.describe("a note with only a divider and a card", () => {
     const year = 2391 + info.repeatEachIndex;
     const month = info.project.name === "desktop-chromium" ? "03" : "04";
     const [cards, writing] = [`${year}-${month}-10`, `${year}-${month}-11`];
+    // The days belong to the workspace that is open.
+    await page.goto(`${home}/journal`);
     await saveBlocks(page, await documentOf(page, cards), start());
     await saveBlocks(page, await documentOf(page, writing), [text("Writing")]);
     await page.goto(`${home}/journal/${writing}`);

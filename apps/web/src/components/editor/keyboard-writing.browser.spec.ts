@@ -447,3 +447,20 @@ test("pasting blocks that Journl cannot read changes nothing", async ({
   await expectOutline(editor, ["First", "Copied", "Keep that"]);
   await expect(saveStatus(page)).toContainText("Saved");
 });
+
+test("a nested list in the form of Google Docs keeps every line", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [block("paragraph", "")]);
+  await placeCaret(lines(editor).first(), 0);
+  // Google Docs puts the inner list beside the items, not inside one.
+  await paste(editor, {
+    "text/html":
+      '<ul><li aria-level="1"><p><span>Pack</span></p></li><ul><li aria-level="2"><p><span>Tent</span></p></li><ul><li aria-level="3"><p><span>Pegs</span></p></li></ul><li aria-level="2"><p><span>Stove</span></p></li></ul><li aria-level="1"><p><span>Leave</span></p></li></ul>',
+    "text/plain": "Pack\nTent\nPegs\nStove\nLeave",
+  });
+  const pasted = ["• Pack", "  • Tent", "    • Pegs", "  • Stove", "• Leave"];
+  await expectOutline(editor, pasted);
+  await page.reload();
+  await expectOutline(editor, pasted);
+});

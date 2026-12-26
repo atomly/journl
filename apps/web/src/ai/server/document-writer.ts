@@ -8,6 +8,7 @@ import {
   applyDocumentOperations,
   type DocumentOperation,
 } from "@acme/document";
+import { journlDocument } from "@acme/document/definition";
 import { Agent } from "@mastra/core/agent";
 import { StreamErrorRetryProcessor } from "@mastra/core/processors";
 import { RequestContext } from "@mastra/core/request-context";
@@ -66,6 +67,12 @@ const definedProps = (
     Object.entries(props).filter(([, value]) => value !== undefined),
   );
 
+const blocksWithWriting = new Intl.ListFormat("en").format(
+  journlDocument.flatMap((node) =>
+    node.kind === "block" && node.content !== "none" ? [node.name] : [],
+  ),
+);
+
 const documentWriter = new Agent({
   id: "document-writer",
   instructions: `Generate a proposed edit to the supplied Journl document blocks.
@@ -97,7 +104,7 @@ Never reuse an existing block ID for an insert. Use update to change an existing
 An insert block has an id, a supported type, its content and props. Create each nested block with a separate insert operation using its parentId. Insert the parent before its children. Never put children inside an inserted block.
 Use the block types and data shapes described by update.data for inserted blocks.
 Write structured editor content, not Markdown source inside a paragraph.
-Create a separate block for each paragraph, heading, list item, quote, callout, code block, and table.
+Create a separate block for each ${blocksWithWriting}.
 Separate paragraph blocks already provide spacing. Do not insert empty paragraphs merely to simulate blank lines between them.
 If the supplied document contains only one empty paragraph, reuse that block for the first paragraph instead of retaining a blank starter before the new writing.
 Use heading blocks with props.level for section titles, bulletListItem for each bullet, and numberedListItem for each numbered step. Use a callout block for a short note, tip, or warning that must stand out. A tableOfContents block lists the headings of the document by itself. Do not write its entries.

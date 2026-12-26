@@ -1,159 +1,33 @@
-import { blockProps } from "@acme/better-editor/nodes/properties";
-import {
-  colors,
-  plainText,
-  tableSchemas,
-} from "@acme/better-editor/spec/content";
+import { documentSchemas } from "@acme/better-editor/spec/schemas";
+import type {
+  BlockOf,
+  DataOf,
+  OperationOf,
+  TableOf,
+} from "@acme/better-editor/spec/types";
 import { z } from "zod/v4";
+import { journlDocument } from "./definition";
+
+type Definition = typeof journlDocument;
+export type BlockData = DataOf<Definition>;
+export type DocumentBlock = BlockOf<Definition>;
+export type DocumentOperation = OperationOf<Definition>;
+export type TableContent = TableOf<Definition>;
 
 /** Version of Journl's wire contract, not an editor or database schema version. */
 export const DOCUMENT_VERSION = 1 as const;
-const object = z.strictObject;
-export const zReferenceProps = object({
-  blockId: z.string(),
-  documentId: z.string(),
-  label: z.string().max(255),
-  resolutionToken: z.string().default(""),
-  targetKind: z.enum(["document", "external"]),
-  url: z.string().max(2048),
-  version: z.literal(1),
-});
-export const zEmbedProps = zReferenceProps.refine(
-  (p) => p.targetKind === "document",
-  "Only documents can be embedded",
-);
-export type ReferenceProps = z.infer<typeof zReferenceProps>;
-export const zTextStyles = object({
-  bold: z.boolean().optional(),
-  italic: z.boolean().optional(),
-  underline: z.boolean().optional(),
-  strike: z.boolean().optional(),
-  code: z.boolean().optional(),
-  ...colors,
-});
-export const zText = object({
-  type: z.literal("text"),
-  text: z.string(),
-  styles: zTextStyles.default({}),
-});
-export const zInline = z.union([
-  z.string(),
-  zText,
-  object({
-    type: z.literal("link"),
-    href: z.string(),
-    content: z.union([z.string(), z.array(zText)]),
-  }),
-  object({
-    type: z.literal("contentReference"),
-    props: zReferenceProps,
-    content: z.undefined().optional(),
-  }),
-]);
-export const zInlineContent = z.union([z.string(), z.array(zInline)]);
-export type InlineContent = z.infer<typeof zInlineContent>;
-export const { zTableCell, zTableContent } = tableSchemas(zInlineContent);
-export type TableContent = z.infer<typeof zTableContent>;
-const inlineBlock = <T extends string, P extends z.ZodType>(
-  type: T,
-  props: P,
-) =>
-  object({
-    type: z.literal(type),
-    props: props.optional(),
-    content: zInlineContent.optional(),
-  });
-export const zBlockData = z.discriminatedUnion("type", [
-  inlineBlock("paragraph", blockProps.paragraph),
-  inlineBlock("bulletListItem", blockProps.bulletListItem),
-  inlineBlock("toggleListItem", blockProps.toggleListItem),
-  inlineBlock("quote", blockProps.quote),
-  inlineBlock("callout", blockProps.callout),
-  inlineBlock("numberedListItem", blockProps.numberedListItem),
-  inlineBlock("checkListItem", blockProps.checkListItem),
-  inlineBlock("heading", blockProps.heading),
-  // Plain code accepts the historical text-array encoding as well as strings.
-  object({
-    type: z.literal("codeBlock"),
-    props: blockProps.codeBlock.optional(),
-    content: plainText.optional(),
-  }),
-  object({
-    type: z.literal("table"),
-    props: blockProps.table.optional(),
-    content: zTableContent.optional(),
-  }),
-  object({
-    type: z.literal("divider"),
-    props: blockProps.divider.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("tableOfContents"),
-    props: blockProps.tableOfContents.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("image"),
-    props: blockProps.image.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("video"),
-    props: blockProps.video.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("audio"),
-    props: blockProps.audio.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("file"),
-    props: blockProps.file.optional(),
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("referenceCard"),
-    props: zReferenceProps,
-    content: z.undefined().optional(),
-  }),
-  object({
-    type: z.literal("contentEmbed"),
-    props: zEmbedProps,
-    content: z.undefined().optional(),
-  }),
-]);
-export type BlockData = z.infer<typeof zBlockData>;
-export type DocumentBlock = BlockData & {
-  id: string;
-  children?: DocumentBlock[];
-};
-// Validate data separately so strict payload schemas never strip IDs/children.
-export function parseBlock(value: unknown): DocumentBlock {
-  const envelope = z
-    .object({
-      id: z.string().min(1),
-      children: z.array(z.unknown()).optional(),
-    })
-    .passthrough()
-    .parse(value);
-  const { id, children, ...data } = envelope;
-  return {
-    ...zBlockData.parse(data),
-    id,
-    ...(children ? { children: children.map(parseBlock) } : {}),
-  };
-}
-export const zDocumentBlock = z.unknown().transform((value, context) => {
-  try {
-    return parseBlock(value);
-  } catch {
-    context.addIssue({ code: "custom", message: "Invalid Journl block" });
-    return z.NEVER;
-  }
-});
-export const zDocument = object({
+
+export const {
+  block: zDocumentBlock,
+  data: zBlockData,
+  inlineContent: zInlineContent,
+  operation: zDocumentOperation,
+  parseBlock,
+  table: zTableContent,
+  tableCell: zTableCell,
+} = documentSchemas(journlDocument);
+
+export const zDocument = z.strictObject({
   version: z.literal(DOCUMENT_VERSION),
   blocks: z.array(zDocumentBlock),
 });

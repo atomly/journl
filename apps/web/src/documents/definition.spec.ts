@@ -16,15 +16,9 @@ import { journlDocument, references } from "@acme/document/definition";
 import { inventoryReference, parityBlocks } from "@acme/document/fixtures";
 import { expect, expectTypeOf, test } from "vitest";
 
-test("the editor and the writer accept the same block variants", () => {
+test("the definition describes every stored example", () => {
   expectTypeOf<BlockOf<typeof journlDocument>>().toExtend<DocumentBlock>();
   expect(defaultBlock(journlDocument).name).toBe("paragraph");
-  expect(
-    journlDocument
-      .filter((d) => d.kind === "block")
-      .map((d) => d.name)
-      .sort(),
-  ).toEqual(zBlockData.options.map((d) => d.shape.type.value).sort());
   for (const block of parityBlocks) {
     const node = journlDocument.find((d) => d.name === block.type);
     if (node?.kind !== "block") throw new Error(block.type);

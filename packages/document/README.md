@@ -4,7 +4,9 @@
 row/edge reconstruction, headless operations, and lossy Markdown/HTML exports.
 The [document definition](src/definition.ts) composes built-in blocks and
 Journl references. Import it from `@acme/document/definition` for browser
-editing, shared documents and server merges. Headless edits and exports use
+editing, shared documents and server merges. The [schemas](src/schema.ts) that
+check stored blocks and the assistant's edits are built from it, so a block is
+only described there. Headless edits and exports use
 the same validators through framework-free BetterEditor modules. Reading
 rows never starts a browser editor or opens a database connection. The app
 reads block rows and sibling edges to initialize a shared document. After

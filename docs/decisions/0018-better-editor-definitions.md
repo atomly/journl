@@ -165,7 +165,7 @@ const contentEmbed = defineBlock("contentEmbed", {
 export const references = compose(contentReference, referenceCard, contentEmbed)
 ```
 
-All three reuse [Journl's reference validator](../../packages/document/src/schema.ts).
+All three reuse [Journl's reference validator](../../packages/document/src/reference.ts).
 They differ in placement and display. Journl also checks target semantics.
 For example, only a document target can be embedded. Registering a type
 does not enable automatic URL conversion or network requests.
@@ -221,29 +221,28 @@ tables. Standard Schema's validation interface alone cannot enumerate those
 variants. Keep that conversion in Journl and validate generated operations
 against the same document before applying them.
 
-### Share validators without importing a node into the specification
+### Build the stored schemas from the definition
 
-A [built-in node](../../packages/better-editor/src/nodes/table.ts) selects
-a content kind and its own properties. A codec that also needs these
-properties can import the same [property validators](../../packages/better-editor/src/nodes/properties.ts).
-The [content rules](../../packages/better-editor/src/spec/content.ts) for
-plain text and tables live below the built-ins. The reader can validate
-a body without loading any preset or constructing a node.
-
-A table adds one dependency. Its cells accept the same inline vocabulary
-as the surrounding document. A fixed cell schema would either reject
-Journl references or accept them in unrelated applications. When a Zod
-codec needs the cell shape, it supplies its own inline validator once.
+A list of blocks in the editor and another one in the server's validators can
+disagree. Then the server refuses what somebody wrote, or stores what the editor
+can't show. So Journl has no list of its own:
+[`documentSchemas`](../../packages/better-editor/src/spec/schemas.ts) makes the
+Zod schemas of blocks, tables and edits from the definition.
 
 ```ts
-import { tableSchemas } from "@acme/better-editor/spec/content"
+import { documentSchemas } from "@acme/better-editor/spec/schemas"
 
-const { zTableCell, zTableContent } = tableSchemas(zInlineContent)
+const { block, data, operation } = documentSchemas(journlDocument)
 ```
+
+The cells of a table accept the same inline content as the surrounding
+document. The [content rules](../../packages/better-editor/src/spec/content.ts)
+for plain text and tables live below the built-ins, so a server can validate a
+body without loading an editor.
 
 The generic reader uses the same layout rules and checks each cell against
 the selected nodes and marks. Applications using other Standard Schema
-validators can select the table node without constructing a Zod codec.
+validators can select the table node too.
 A custom atom with invalid properties fails in a cell just as it would
 in a paragraph. Keep the two row representations and the persisted Yjs
 row attribute until a change to the storage contract explicitly replaces them.

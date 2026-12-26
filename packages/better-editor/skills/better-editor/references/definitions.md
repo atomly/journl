@@ -115,35 +115,32 @@ export const tip = defineBlock("tip", {
 Menus follow the order of the definition. To change a built-in block, spread it:
 `{ ...paragraph, placeholder: () => "Write a comment" }`.
 
-## Reuse a validator in a codec
+## Check stored content on a server
 
-If you only select built-in nodes, use `readBlock` directly.
-For other validators, access each definition's `props` through Standard Schema.
-
-Some apps also have a storage codec that reads and writes a different
-format. For a Zod codec, share the built-in validators with the editor.
-This example checks a plain text import before conversion to blocks.
+`documentSchemas` makes Zod schemas from the definition, so a server accepts
+the same blocks as the editor.
 
 ```ts
-import { blockProps } from "@acme/better-editor/nodes/properties";
-import { plainText, tableSchemas } from "@acme/better-editor/spec/content";
+import { documentSchemas } from "@acme/better-editor/spec/schemas";
 import { z } from "zod/v4";
+import { definition } from "./definition";
 
-const paragraphContent = z.string();
-const { zTableContent } = tableSchemas(paragraphContent);
-
-export const importedSection = z.strictObject({
-  heading: blockProps.heading,
-  paragraph: paragraphContent,
-  code: plainText.optional(),
-  table: zTableContent.optional(),
-});
+export const { block, data, operation, parseBlock } =
+  documentSchemas(definition);
+export const operations = z.array(operation);
 ```
 
-Here a cell accepts the same text as a paragraph. For rich content,
-pass the app's full inline validator to `tableSchemas`. Use the returned
-`zTableCell` for a single formatted cell or `zTableContent` for the whole table.
-Check the resulting blocks against the document definition after conversion.
+| Schema | Accepts |
+| --- | --- |
+| `block` | A block with its ID and the blocks inside it |
+| `data` | What a block holds, without its ID and the blocks inside it |
+| `operation` | One edit: insert, update, move or remove |
+| `inlineContent`, `table`, `tableCell` | A part of a block |
+
+- `parseBlock` does the same as `block.parse`, and its error says what is wrong.
+- For a model, use `z.toJSONSchema(data, { io: "input", unrepresentable: "any" })`.
+- Properties that use another validator than Zod are checked too, but the JSON
+  schema can't describe them.
 
 ## Check the boundary
 

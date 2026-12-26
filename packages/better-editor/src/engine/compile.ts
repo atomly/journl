@@ -9,12 +9,13 @@ import {
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { compose, defaultBlock } from "../spec/compose";
 import type {
+  Definition,
   DocumentDefinition,
   MarkDefinition,
   NodeDefinition,
 } from "../spec/types";
 import { validateProps } from "../spec/validate";
-import { documentExtensions, inlineBlockTypes, safeEditorUrl } from "./schema";
+import { documentExtensions, safeEditorUrl } from "./schema";
 import {
   htmlAttrs,
   parseAttrs,
@@ -103,6 +104,20 @@ function customMark(mark: MarkDefinition) {
   });
 }
 
+/** Whether a built-in block or mark is what the definition says it is. */
+function fits(extension: AnyExtension, chosen: Definition) {
+  if (extension instanceof Mark) {
+    if (chosen.kind !== "mark") return false;
+    if (extension.name === "link") return chosen.value === "link";
+    const value = extension.config.addAttributes ? "string" : "boolean";
+    return chosen.value === value;
+  }
+  if (!(extension instanceof Node) || chosen.kind !== "block") return false;
+  const { content } = extension.config;
+  if (content === "inline*") return chosen.content === "inline";
+  return chosen.content === (content === "text*" ? "text" : "none");
+}
+
 /**
  * Keep line breaks while typing. ProseMirror reads a typed line back from the
  * page, and turns its breaks into spaces unless the node says that they count.
@@ -122,33 +137,13 @@ export function compileExtensions(definition: DocumentDefinition): Extensions {
   const selected = new Map(definition.map((item) => [item.name, item]));
   const nodes = new Map(selected);
   const extensions = documentExtensions().filter((item) => {
-    if (
-      ["doc", "text", "betterEditorBlock", "betterEditorChildren"].includes(
-        item.name,
-      )
-    )
+    // Not a choice: the document, its text, and the wrapper around each block.
+    if (item instanceof Node && item.config.group !== "betterEditorBody")
       return true;
-    const node = selected.get(item.name);
-    if (!node) return false;
-    if (item.type === "mark") {
-      const value =
-        item.name === "link"
-          ? "link"
-          : item.name.endsWith("Color")
-            ? "string"
-            : "boolean";
-      if (node.kind !== "mark" || node.value !== value)
-        throw new TypeError(`Incompatible mark: ${item.name}`);
-    } else {
-      const content =
-        item.name === "codeBlock"
-          ? "text"
-          : inlineBlockTypes.some((name) => name === item.name)
-            ? "inline"
-            : "none";
-      if (node.kind !== "block" || node.content !== content)
-        throw new TypeError(`Incompatible block: ${item.name}`);
-    }
+    const chosen = selected.get(item.name);
+    if (!chosen) return false;
+    if (!fits(item, chosen))
+      throw new TypeError(`Incompatible ${chosen.kind}: ${item.name}`);
     selected.delete(item.name);
     return true;
   });

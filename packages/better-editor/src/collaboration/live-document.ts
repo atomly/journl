@@ -501,6 +501,7 @@ function openLive({
   }
 
   async function read() {
+    const heard = announced;
     const latest = await transport.read(documentId, stateVectorOf(snapshot()));
     if (ended) return;
     const { revision, update } = latest;
@@ -517,7 +518,8 @@ function openLive({
         ),
       );
     unread = false;
-    announced = saved.revision;
+    // Someone can have saved after the server answered. Read that next.
+    if (announced === heard) announced = saved.revision;
   }
 
   /** The same answer would fail again, so do not ask for it again. */

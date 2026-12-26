@@ -14,6 +14,7 @@ import {
   ReplaceStep,
 } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
+import { pastedSlice } from "../serialization/copied-slice";
 import { defaultBody } from "./compile";
 import { required } from "./required";
 
@@ -226,7 +227,9 @@ export function identityPlugin(createId: IdFactory): Plugin {
       handlePaste(view, _event, slice) {
         view.dispatch(
           view.state.tr
-            .replaceSelection(copySlice(slice, createId))
+            .replaceSelection(
+              pastedSlice(copySlice(slice, createId), view.state.selection),
+            )
             .setMeta("paste", true)
             .scrollIntoView(),
         );

@@ -116,10 +116,9 @@ opened. With a connection that is seconds of typing. Without one it can be much
 more, if this device already had the other person's table when the note opened.
 The typing is kept, and comes back after the discard.
 
-Known limit: if one person changes a table and undoes that before the save, no
-block has changed, so nothing is compared with the next write. Letters that
-somebody else deleted in those cells can come back. If the assistant did it, new
-text in them can be lost.
+A change that is undone before the save leaves every block as it was, but it can
+write the letters or cells of a table again. So the next write is compared with
+it as well.
 
 ### Titles use a separate retry
 

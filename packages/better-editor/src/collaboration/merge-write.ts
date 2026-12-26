@@ -75,8 +75,11 @@ export function mergeWrite(
     const before = candidate.blocks();
     const identities = candidate.blockIdentities();
     let after: DocumentBlock[] | undefined;
+    // A change that was undone before the save leaves no block different. What
+    // others wrote in the same table still has to be compared with it.
+    let writesInTable: boolean;
     try {
-      candidate.applyUpdate(options.update);
+      writesInTable = candidate.applyUpdate(options.update);
       try {
         after = candidate.blocks();
       } catch (error) {
@@ -89,7 +92,9 @@ export function mergeWrite(
     }
 
     let structural =
-      !after || changedStructure(before, identities, candidate, after);
+      !after ||
+      writesInTable ||
+      changedStructure(before, identities, candidate, after);
     if (stale && (structural || options.structureChanged)) {
       const current = createReplica({ definition, update: options.state });
       try {
@@ -102,7 +107,9 @@ export function mergeWrite(
         });
         if (!merged) throw new WriteMergeError("too-old");
         after = candidate.blocks();
-        structural = changedStructure(before, identities, candidate, after);
+        structural =
+          writesInTable ||
+          changedStructure(before, identities, candidate, after);
       } finally {
         current.destroy();
       }

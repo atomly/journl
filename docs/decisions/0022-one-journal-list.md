@@ -47,6 +47,13 @@ reached once its text is there, so the list keeps correcting until then.
 
 Days that pass by on the way are not saved as the place being read.
 
+Holding the day is the job of the list, not of the journal around it. TanStack
+Virtual, the library behind the list, keeps its own record of the scroll
+position. The browser reports a scroll only in the next frame. When the journal
+moved the page itself, the library went back to the old position in between,
+and each day showed up to 54 px too high for one frame. So `long-list.tsx` sets
+the position and reports it to the library in the same step.
+
 ### Keeping the text in place
 
 Someone scrolls up from an old entry. Ten newer entries load above it, and each

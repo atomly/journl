@@ -123,12 +123,16 @@ async function jumps(
  */
 async function followDay(page: Page, date: string) {
   await page.addInitScript((date) => {
-    const tops: number[] = [];
+    const tops: (number | "gone")[] = [];
     Object.assign(window, { dayTops: tops });
+    let shown: Element | undefined;
     const frame = () => {
       requestAnimationFrame(frame);
       const day = document.querySelector(`[data-journal-day="${date}"]`);
+      // Also when it came back since: its editor started over.
+      if (shown && day !== shown) tops.push("gone");
       if (!day) return;
+      shown = day;
       // The first report has the place that this frame shows, after the page
       // has corrected its own layout.
       const observer = new IntersectionObserver((entries) => {
@@ -142,17 +146,23 @@ async function followDay(page: Page, date: string) {
   }, date);
   const tops = () =>
     page.evaluate(
-      () => (window as unknown as { dayTops: number[] }).dayTops ?? [],
+      () =>
+        (window as unknown as { dayTops: (number | "gone")[] }).dayTops ?? [],
     );
   return {
-    /** Each place that differs from the first one, by more than a rounding. */
+    /**
+     * Each place that differs from the first one, by more than a rounding, and
+     * `gone` when the day left the page.
+     */
     async moves() {
       const seen = (await tops()).length;
       await expect
         .poll(async () => (await tops()).length)
         .toBeGreaterThan(seen + 30);
-      const [first = Number.NaN, ...rest] = await tops();
-      const moved = rest.filter((top) => Math.abs(top - first) > 1);
+      const [first, ...rest] = await tops();
+      const moved = rest.filter(
+        (top) => !(Math.abs(Number(top) - Number(first)) <= 1),
+      );
       return [...new Set(moved)].map((top) => `${first} -> ${top}`);
     },
   };

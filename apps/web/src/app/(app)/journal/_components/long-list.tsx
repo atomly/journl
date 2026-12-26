@@ -70,6 +70,7 @@ export function LongList<Row extends { key: string }>({
     const row = rows[index];
     return row ? Math.round(estimateHeight(row)) : 0;
   };
+  const report = useRef<Parameters<typeof observeElementOffset>[1]>(undefined);
   const list = useVirtualizer({
     // Hold the row being read, also when others are added above it.
     anchorTo: "end",
@@ -85,8 +86,9 @@ export function LongList<Row extends { key: string }>({
         .slice(0, Math.max(0, indexOf(rows, start)))
         .reduce((height, _, index) => height + heightOf(index), 0),
     observeElementOffset: useCallback<typeof observeElementOffset>(
-      (instance, report) => {
-        const stopObserving = observeElementOffset(instance, report);
+      (instance, onOffset) => {
+        report.current = onOffset;
+        const stopObserving = observeElementOffset(instance, onOffset);
         // Without a scroll event for 150 ms the list takes a fling to be over,
         // and sets the position too early. Tell it that the page still moves.
         // It ignores a position it already has, so report one a hair away from it
@@ -95,11 +97,11 @@ export function LongList<Row extends { key: string }>({
         const stopWatching = watchFling(scroller, {
           onChange: (isMoving) => {
             setMoving(isMoving);
-            if (!isMoving) report(scroller.scrollTop, false);
+            if (!isMoving) onOffset(scroller.scrollTop, false);
           },
           onMoving: () => {
             hair = 0.03 - hair;
-            report(scroller.scrollTop + hair, true);
+            onOffset(scroller.scrollTop + hair, true);
           },
         });
         return () => {
@@ -149,7 +151,15 @@ export function LongList<Row extends { key: string }>({
     if (atTop.current) scroller.scrollTop = 0;
   }, [headerHeight, scroller]);
   // Comes last: the effects above, and those of the list, set the scroll too.
-  useHoldStart({ arriving, list, loading, rows, scroller, start });
+  useHoldStart({
+    arriving,
+    list,
+    loading,
+    onScroll: () => report.current?.(scroller.scrollTop, false),
+    rows,
+    scroller,
+    start,
+  });
 
   return (
     <div className="relative" style={{ height: list.getTotalSize() }}>
@@ -186,11 +196,14 @@ function indexOf(rows: readonly { key: string }[], start?: ListStart) {
 /**
  * Hold the row that the list opens at in its place, in every frame, until it
  * stays there by itself or the reader takes over.
+ *
+ * @param options.onScroll - Tells the list that its position changed.
  */
 function useHoldStart({
   arriving,
   list,
   loading,
+  onScroll,
   rows,
   scroller,
   start,
@@ -198,6 +211,7 @@ function useHoldStart({
   arriving: RefObject<boolean>;
   list: Virtualizer<HTMLElement, Element>;
   loading: boolean;
+  onScroll: () => void;
   rows: readonly { key: string }[];
   scroller: HTMLElement;
   start: ListStart | undefined;
@@ -210,9 +224,11 @@ function useHoldStart({
     // A place inside a long row only exists once its text is there.
     const top = row.start + Math.min(start.offset, row.size);
     if (Math.abs(scroller.scrollTop - top) < 1) return true;
-    // The list remembers its own position and restores it when a row changes
-    // height. So it has to know about this one.
-    list.scrollToOffset(top);
+    scroller.scrollTop = top;
+    // The browser reports this only in the next frame. Until then, the list
+    // would mount the rows around its old position, and go back there when a
+    // row changes height.
+    onScroll();
     return false;
   });
   useLayoutEffect(() => {

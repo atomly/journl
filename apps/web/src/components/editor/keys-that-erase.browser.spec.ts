@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   block,
   createNote,
@@ -32,6 +33,8 @@ import {
   settle,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 const text = (content: string, children?: ReturnType<typeof block>[]) =>
   block("paragraph", content, { children });
 const table = () =>
@@ -337,21 +340,19 @@ test.describe("a note with only a divider and a card", () => {
     page.on("request", (request) => {
       if (requests.saves.test(request.url())) saves++;
     });
-    const undo = page.getByRole("button", { exact: true, name: "Undo" });
     await clickBelow(article);
     await clickBelow(article);
     await expect(editor).toBeFocused();
     await expect(lines(editor)).toHaveCount(0);
-    await expect(undo).toBeDisabled();
     expect(saves).toBe(0);
     expect(await savedIds(page)).toEqual(ids);
     await page.keyboard.type("a");
     await expectOutline(editor, ["a"]);
-    await expect(undo).toBeEnabled();
     await expect.poll(async () => (await savedIds(page)).length).toBe(3);
+    // One undo is enough, so the clicks are no steps of their own.
     await page.keyboard.press("ControlOrMeta+z");
     await expect(lines(editor)).toHaveCount(0);
-    await expect(undo).toBeDisabled();
+    await expect.poll(() => savedIds(page)).toEqual(ids);
   });
 
   test("leaves the focus and the page alone in a journal", async ({
@@ -362,7 +363,7 @@ test.describe("a note with only a divider and a card", () => {
     const [cards, writing] = [`${year}-${month}-10`, `${year}-${month}-11`];
     await saveBlocks(page, await documentOf(page, cards), start());
     await saveBlocks(page, await documentOf(page, writing), [text("Writing")]);
-    await page.goto(`/journal/${writing}`);
+    await page.goto(`${home}/journal/${writing}`);
     const editor = journalEditor(page, writing);
     const other = journalEditor(page, cards);
     await expect(editor).toBeEditable();

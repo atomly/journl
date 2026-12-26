@@ -2,15 +2,17 @@ import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node, ResolvedPos, Slice } from "@tiptap/pm/model";
 import {
   type EditorState,
+  NodeSelection,
   Selection,
   type SelectionBookmark,
   SelectionRange,
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import type { Mappable } from "@tiptap/pm/transform";
 import { blockId } from "./block-id";
-import { blockAt } from "./identity";
+import { findBlock } from "./identity";
 
 /**
  * One or more whole neighbouring blocks, with everything inside them.
@@ -143,47 +145,114 @@ export function nearestCursor($pos: ResolvedPos): Selection | undefined {
   );
 }
 
-/** Replacing a body or the document cannot map text offsets through deleted
- * positions. Anchor each endpoint to the stable block that owns its text. */
-export function restoreBlockSelection(before: EditorState, tr: Transaction) {
-  if (before.selection instanceof BlockRangeSelection) {
-    const first = before.doc.nodeAt(before.selection.from);
-    const last = before.doc.resolve(before.selection.to).nodeBefore;
-    if (
-      first?.type.name !== "betterEditorBlock" ||
-      last?.type.name !== "betterEditorBlock"
-    )
-      return false;
-    const a = blockAt(tr.doc, first.attrs.id).pos;
-    const end = blockAt(tr.doc, last.attrs.id);
-    const h = end.pos + end.node.nodeSize;
-    const backward = before.selection.anchor > before.selection.head;
-    tr.setSelection(
-      BlockRangeSelection.create(tr.doc, backward ? h : a, backward ? a : h),
-    );
-    return true;
+/**
+ * Put the selection back after a change that moved or rebuilt its blocks.
+ *
+ * A position can't follow such a change, so this goes by block and offset. If
+ * the block is gone, the cursor goes to the end of the text above it.
+ */
+export function restoreSelection(
+  before: Pick<EditorState, "doc" | "selection">,
+  tr: Transaction,
+) {
+  const { doc, selection } = before;
+  if (selection instanceof BlockRangeSelection) {
+    const first = doc.nodeAt(selection.from);
+    const last = doc.resolve(selection.to).nodeBefore;
+    const start = first && findBlock(tr.doc, blockId(first));
+    const end = last && findBlock(tr.doc, blockId(last));
+    if (start && end && start.pos <= end.pos) {
+      const to = end.pos + end.node.nodeSize;
+      const backward = selection.anchor > selection.head;
+      tr.setSelection(
+        BlockRangeSelection.create(
+          tr.doc,
+          backward ? to : start.pos,
+          backward ? start.pos : to,
+        ),
+      );
+      return;
+    }
   }
-  if (!(before.selection instanceof TextSelection)) return false;
-  const point = (pos: number) => {
-    const $pos = before.doc.resolve(pos);
-    for (let depth = $pos.depth; depth > 0; depth--)
-      if ($pos.node(depth).type.name === "betterEditorBlock")
-        return {
-          id: blockId($pos.node(depth)),
-          offset: pos - $pos.before(depth),
-        };
-    return null;
-  };
-  const anchor = point(before.selection.anchor);
-  const head = point(before.selection.head);
-  if (!anchor || !head) return false;
-  const a = blockAt(tr.doc, anchor.id).pos + anchor.offset;
-  const h = blockAt(tr.doc, head.id).pos + head.offset;
-  if (
-    !tr.doc.resolve(a).parent.isTextblock ||
-    !tr.doc.resolve(h).parent.isTextblock
-  )
-    return false;
-  tr.setSelection(TextSelection.create(tr.doc, a, h));
-  return true;
+  if (selection instanceof NodeSelection) {
+    const place = placeOf(doc, selection.from);
+    const block = place && findBlock(tr.doc, place.id);
+    if (block) {
+      const pos = block.pos + place.offset;
+      if (tr.doc.nodeAt(pos)?.type === selection.node.type) {
+        tr.setSelection(NodeSelection.create(tr.doc, pos));
+        return;
+      }
+    }
+  }
+  if (selection instanceof TextSelection) {
+    const anchor = textAt(doc, selection.anchor, tr.doc);
+    const head = textAt(doc, selection.head, tr.doc);
+    if (anchor !== null && head !== null) {
+      tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+      return;
+    }
+  }
+  if (selection instanceof CellSelection) {
+    const anchor = placeOf(doc, selection.$anchorCell.pos);
+    const head = placeOf(doc, selection.$headCell.pos);
+    const table = anchor && findBlock(tr.doc, anchor.id);
+    const same = table && anchor.block.firstChild?.eq(table.node.child(0));
+    if (same && head) {
+      tr.setSelection(
+        CellSelection.create(
+          tr.doc,
+          table.pos + anchor.offset,
+          table.pos + head.offset,
+        ),
+      );
+      return;
+    }
+  }
+  const above = endOfTextAbove(doc, selection.from, tr.doc);
+  const cursor =
+    above !== null
+      ? TextSelection.create(tr.doc, above)
+      : nearestCursor(tr.doc.resolve(0));
+  if (cursor) tr.setSelection(cursor);
+}
+
+/** A position as the block it is in, and how far it is from its start. */
+function placeOf(doc: Node, pos: number) {
+  const $pos = doc.resolve(pos);
+  const after = $pos.nodeAfter;
+  if (after?.type.name === "betterEditorBlock")
+    return { block: after, id: blockId(after), offset: 0 };
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const block = $pos.node(depth);
+    if (block.type.name === "betterEditorBlock")
+      return { block, id: blockId(block), offset: pos - $pos.before(depth) };
+  }
+  return null;
+}
+
+/** Where the same text is in `next`, or as close as the block allows. */
+function textAt(doc: Node, pos: number, next: Node) {
+  const place = placeOf(doc, pos);
+  const found = place && findBlock(next, place.id);
+  const body = found?.node.firstChild;
+  if (!found || !body) return null;
+  if (body.isTextblock)
+    return found.pos + 2 + Math.min(place.offset - 2, body.content.size);
+  // A table: only the same one has the same place.
+  return place.block.firstChild?.eq(body) ? found.pos + place.offset : null;
+}
+
+function endOfTextAbove(doc: Node, pos: number, next: Node) {
+  const ids: string[] = [];
+  doc.nodesBetween(0, pos, (node, start) => {
+    if (node.type.name === "betterEditorBlock" && start < pos)
+      ids.push(blockId(node));
+  });
+  for (const id of ids.reverse()) {
+    const found = findBlock(next, id);
+    const body = found?.node.firstChild;
+    if (found && body?.isTextblock) return found.pos + 2 + body.content.size;
+  }
+  return null;
 }

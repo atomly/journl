@@ -206,7 +206,7 @@ test("Tab moves the selected lines of code, and Shift+Tab moves them back", asyn
   await expect.poll(written).toBe("let a\nlet b");
 });
 
-test("a table that moves keeps the cursor in the picked cell", async ({
+test("a table that moves keeps its picked cells", async ({
   isMobile,
   page,
 }) => {
@@ -217,11 +217,13 @@ test("a table that moves keeps the cursor in the picked cell", async ({
   await cells.last().click({ modifiers: ["Shift"] });
   await expectSelectedCells(editor.locator("table"), 2);
   await press(page, "ControlOrMeta+Shift+ArrowUp");
+  await expectSelectedCells(editor.locator("table"), 2);
+  await expect(cells).toHaveText(["one", "two"]);
+  // A letter replaces what is selected, as in a paragraph.
   await page.keyboard.type("!");
-  // The letter is added, and nothing in the cells is replaced.
   await expect
-    .poll(async () => (await cells.allTextContents()).join(" "))
-    .toMatch(/^(!one|one!) two$|^one (!two|two!)$/);
+    .poll(async () => (await cells.allTextContents()).join(""))
+    .toBe("!");
   await expectOutline(editor, ["Above", "Below"]);
 });
 

@@ -32,7 +32,7 @@ import { blockId } from "./block-id";
 import { diffDocumentSnapshots } from "./changes";
 import { editBlocks } from "./commands";
 import { compileSchema } from "./compile";
-import { blockAt } from "./identity";
+import { findBlock } from "./identity";
 import { matchingLetters } from "./matching-letters";
 import { STEP, stepOf } from "./undo-step";
 
@@ -128,12 +128,8 @@ const keepCursorInRebuiltBlock = new Plugin({
           now.after.slice(0, NEIGHBORS) === was.after.slice(0, NEIGHBORS)))
     )
       return;
-    let block: ReturnType<typeof blockAt>;
-    try {
-      block = blockAt(after.doc, was.id);
-    } catch {
-      return; // The block is really gone.
-    }
+    const block = findBlock(after.doc, was.id);
+    if (!block) return; // It is really gone.
     // The block's own text comes first. Nested blocks follow it.
     const text = block.node.firstChild;
     if (!text?.isTextblock) return;

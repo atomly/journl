@@ -10,7 +10,7 @@ import { type DocumentBlock, readBlock } from "../spec/reader";
 import { editBlocks, selectedBlocks, setTextMark } from "./commands";
 import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
-import { restoreBlockSelection } from "./selection";
+import { restoreSelection } from "./selection";
 import { isToggle, nestSection, setCollapsed } from "./toggle";
 
 function updateProps(previous: unknown, changes: Record<string, unknown>) {
@@ -172,7 +172,6 @@ export function changeBlockType(
 ) {
   const targets = selectedBlocks(state);
   if (!targets.length) return null;
-  const bookmark = state.selection.getBookmark();
   const tr = state.tr;
   // Work backwards so each body is replaced at its original position. Do not
   // dispatch a partial conversion when any selected block is incompatible.
@@ -191,8 +190,7 @@ export function changeBlockType(
     )
       return null;
   }
-  if (targets.length > 1 && !restoreBlockSelection(state, tr))
-    tr.setSelection(bookmark.map(tr.mapping).resolve(tr.doc));
+  if (targets.length > 1) restoreSelection(state, tr);
   return tr;
 }
 
@@ -278,10 +276,7 @@ export function moveSelectedBlock(state: EditorState, direction: -1 | 1) {
     afterId = id;
     return operation;
   });
-  if (targets.length === 1) return editBlocks(state.tr, operations, first.id);
-  const tr = editBlocks(state.tr, operations);
-  restoreBlockSelection(state, tr);
-  return tr;
+  return editBlocks(state.tr, operations, first.id);
 }
 
 export function removeSelectedBlock(state: EditorState, createId: IdFactory) {

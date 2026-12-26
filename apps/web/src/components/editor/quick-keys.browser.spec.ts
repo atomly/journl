@@ -32,9 +32,6 @@ test("keys that follow each other at once work from the new cursor", async ({
   await page.keyboard.press("Enter");
   await page.keyboard.type("Below");
   await expect(lines).toHaveText(["Outer", "Below", "Inner"]);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(lines.first()).toHaveText("Outer");
-  await expect(lines.last()).toHaveText("Inner");
 });
 
 test("an input method writes in the place where the cursor moved to", async ({

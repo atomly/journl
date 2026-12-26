@@ -13,7 +13,6 @@ import {
   endsWithInline,
   joinInline,
   mergeInline,
-  mergeTable,
 } from "./merge-text";
 
 type Content = InlineContent | TableContent | undefined;
@@ -159,6 +158,8 @@ function longestIncreasing(values: readonly number[]) {
   return result;
 }
 
+const UNSAFE = "Merging would drop writing.";
+
 /** @throws For a table, so that its merge is rejected instead of losing cells. */
 function textOf(data: Draft | undefined): InlineContent | undefined {
   const content = data?.content;
@@ -169,18 +170,6 @@ function textOf(data: Draft | undefined): InlineContent | undefined {
   )
     return content;
   throw new Error("Expected text, but the block holds a table.");
-}
-
-/** @throws If the block has no table content to merge. */
-function tableOf(data: Draft): TableContent {
-  const { content } = data;
-  if (
-    content === undefined ||
-    typeof content === "string" ||
-    Array.isArray(content)
-  )
-    throw new Error("Expected a table with content.");
-  return content;
 }
 
 export function contentKind(data: BlockData, definition: DocumentDefinition) {
@@ -224,6 +213,8 @@ function mergeShape(base: Draft, saved: Draft, incoming: Draft): Draft {
 /**
  * Combine two changed versions of a block. Text is merged letter by letter,
  * and everything else field by field, so both people's changes apply.
+ *
+ * @throws If that would drop something that one of them wrote.
  */
 function mergeData(
   base: Draft,
@@ -235,7 +226,6 @@ function mergeData(
   // Replayed edits have already been included in the base by reconciliation.
   if (same(saved, base)) return incoming;
   if (same(incoming, base)) return saved;
-  if (contentKind(incoming, definition) === "none") return incoming;
   const shape = mergeShape(base, saved, incoming);
   const versions = [base, saved, incoming];
   let content: Content;
@@ -243,11 +233,8 @@ function mergeData(
   else if (same(incoming.content, base.content)) content = saved.content;
   else if (versions.every(textPredicate(definition)))
     content = mergeInline(textOf(base), textOf(saved), textOf(incoming));
-  else if (versions.every((data) => contentKind(data, definition) === "table"))
-    content =
-      mergeTable(tableOf(base), tableOf(saved), tableOf(incoming)) ??
-      incoming.content;
-  else content = incoming.content;
+  // Only Yjs can merge a table, see `typedContent`.
+  else throw new Error(UNSAFE);
   return {
     ...shape,
     ...(content !== undefined && { content }),
@@ -296,21 +283,25 @@ const hasText = (content: InlineContent | undefined) =>
  *   ends up in the joined paragraph.
  * - If both sides moved a block, the saved place wins.
  *
+ * A table has no letters to keep once its rows, or the whole table, are gone.
+ * The merge fails then, and so does one that leaves no place for the writing.
+ *
  * @param versions.base - What the incoming writer started from.
  * @param versions.saved - The document as it is saved now.
  * @param versions.incoming - The writer's version.
  * @param options.mergedText - Result of merging text inside a block that both
  *   sides typed in, if Yjs could do it.
- * @param options.typedText - Text of a block that one side typed in while the
+ * @param options.typedContent - Text of a block that one side typed in while the
  *   other replaced or removed it, merged with exactly the typed letters. For a
  *   removed block it holds only those letters.
+ * @throws If the result would miss something that one side wrote.
  */
 export function mergeBlocks(
   versions: Record<"base" | "saved" | "incoming", readonly DocumentBlock[]>,
   options: {
     definition: DocumentDefinition;
     mergedText(id: string): BlockData | undefined;
-    typedText?(id: string): InlineContent | undefined;
+    typedContent?(id: string): Content;
   },
 ): { blocks: DocumentBlock[] } {
   const base = new Tree(versions.base, options.definition);
@@ -318,6 +309,8 @@ export function mergeBlocks(
   const incoming = new Tree(versions.incoming, options.definition);
   const result = new Tree(versions.saved, options.definition);
   const isText = textPredicate(options.definition);
+  const isAtom = (data: Draft) =>
+    contentKind(data, options.definition) === "none";
   const movedHere = movedBlocks(base, incoming);
   const movedThere = movedBlocks(base, saved);
 
@@ -333,6 +326,8 @@ export function mergeBlocks(
   /**
    * What is left of a block that `removedIn` deleted and `edited` typed in:
    * only the typed letters, or nothing.
+   *
+   * @throws If it was a table, or became one, and has new writing.
    */
   const remnant = (
     id: string,
@@ -342,8 +337,11 @@ export function mergeBlocks(
     const original = base.data(id);
     const data = edited.data(id);
     if (!original || !data || removedIn.has(id) || joins.has(id)) return;
-    if (!isText(original) || !isText(data)) return;
-    const typed = options.typedText?.(id);
+    if (!isText(original) || !isText(data)) {
+      if (isAtom(data) || same(data.content, original.content)) return;
+      throw new Error(UNSAFE);
+    }
+    const typed = textOf({ ...data, content: options.typedContent?.(id) });
     const added =
       typed === undefined
         ? addedInline(textOf(original), textOf(data))
@@ -435,13 +433,19 @@ export function mergeBlocks(
     const current = versionOf(saved, id);
     const data = versionOf(incoming, id);
     if (!original || !current || !data) continue;
-    if (contentKind(data, options.definition) === "none") {
+    if (isAtom(data)) {
       // Targets are indivisible, even when Yjs merged individual attributes.
       entry.data = pick(original, current, data);
+      if (
+        entry.data === data &&
+        !isAtom(current) &&
+        !same(current.content, original.content)
+      )
+        throw new Error(UNSAFE);
       continue;
     }
     const bothChanged = !same(current, original) && !same(data, original);
-    const typed = joinedInto.has(id) ? undefined : options.typedText?.(id);
+    const typed = joinedInto.has(id) ? undefined : options.typedContent?.(id);
     entry.data =
       (bothChanged && !joinedInto.has(id) && options.mergedText(id)) ||
       (bothChanged && typed !== undefined

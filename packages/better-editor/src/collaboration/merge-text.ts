@@ -1,6 +1,6 @@
 import { matchingLetters } from "../engine/matching-letters";
 import { required } from "../engine/required";
-import type { InlineContent, TableContent } from "../spec/reader";
+import type { InlineContent } from "../spec/reader";
 
 /**
  * Letter-by-letter merging of text that two people changed at the same time,
@@ -209,90 +209,8 @@ export function joinInline(
   return contentOf([...atomsOf(first), ...atomsOf(second)]);
 }
 
-type Row = TableContent["rows"][number];
-const sameJson = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-const shapeOf = (table: TableContent) =>
-  table.rows.map((row) => row.cells.length).join(",");
-
-/**
- * Merge two changed versions of a table cell by cell.
- *
- * @returns Undefined if both sides changed the rows or columns.
- */
-export function mergeTable(
-  base: TableContent,
-  saved: TableContent,
-  incoming: TableContent,
-): TableContent | undefined {
-  const shape = shapeOf(base);
-  const savedShaped = shapeOf(saved) !== shape;
-  const incomingShaped = shapeOf(incoming) !== shape;
-  if (savedShaped && incomingShaped) return;
-  // Text edits from the side that kept the shape apply to the rows that the
-  // other side left where they were.
-  const target = savedShaped ? saved : incoming;
-  const other = savedShaped ? incoming : saved;
-  const rows = target.rows.map((row) => ({ ...row, cells: [...row.cells] }));
-  const located = locateRows(base.rows, target.rows);
-  base.rows.forEach((baseRow, i) => {
-    const at = located.get(i);
-    const otherRow = other.rows[i];
-    const row = at === undefined ? undefined : rows[at];
-    if (!row || !otherRow) return;
-    baseRow.cells.forEach((baseCell, c) => {
-      const mine = otherRow.cells[c];
-      const theirs = row.cells[c];
-      if (mine === undefined || theirs === undefined) return;
-      if (sameJson(mine, baseCell)) return;
-      if (sameJson(theirs, baseCell)) {
-        row.cells[c] = mine;
-        return;
-      }
-      const text = savedShaped
-        ? mergeInline(baseCell.content, theirs.content, mine.content)
-        : mergeInline(baseCell.content, mine.content, theirs.content);
-      // Typing can change the text while the other writer styles the same cell.
-      const format = sameJson(theirs.props, baseCell.props) ? mine : theirs;
-      row.cells[c] = { ...format, content: text };
-    });
-  });
-  const pick = <T>(b: T, s: T, n: T) => (sameJson(n, b) ? s : n);
-  return {
-    ...target,
-    columnWidths: pick(
-      base.columnWidths,
-      saved.columnWidths,
-      incoming.columnWidths,
-    ),
-    headerCols: pick(base.headerCols, saved.headerCols, incoming.headerCols),
-    headerRows: pick(base.headerRows, saved.headerRows, incoming.headerRows),
-    rows,
-  };
-}
-
-/** Where each base row is in `next`, for rows with the same cell count. */
-function locateRows(base: readonly Row[], next: readonly Row[]) {
-  const located = new Map<number, number>();
-  if (base.length === next.length) {
-    base.forEach((row, i) => {
-      if (next[i]?.cells.length === row.cells.length) located.set(i, i);
-    });
-    return located;
-  }
-  // Rows were added or removed: follow the unchanged ones.
-  const keys = (rows: readonly Row[]) =>
-    rows.map((row) => ({ format: { styles: {} }, key: JSON.stringify(row) }));
-  const { kept } = changes(keys(base), keys(next));
-  const nextKeys = next.map((row) => JSON.stringify(row));
-  let from = 0;
-  kept.forEach((atom, i) => {
-    if (!atom) return;
-    const at = nextKeys.indexOf(atom.key, from);
-    if (at < 0) return;
-    located.set(i, at);
-    from = at + 1;
-  });
-  return located;
-}
+/** The letters of a text, without their formatting. References count as letters. */
+export const plainLetters = (content: InlineContent | undefined) =>
+  atomsOf(content)
+    .map(({ key }) => key)
+    .join("");

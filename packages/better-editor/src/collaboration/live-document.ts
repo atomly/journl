@@ -1,5 +1,6 @@
 import {
   createLiveReplica,
+  createReplica,
   diffCollaborationSnapshots,
 } from "../engine/collaboration";
 import { createEditorId } from "../engine/id";
@@ -53,6 +54,8 @@ type LeftEdits = {
   records: readonly UnsentEdits[];
   /** The edits that are on screen already, as one update. */
   shown?: Uint8Array;
+  /** The records whose edits are all in `shown`. */
+  complete: ReadonlySet<UnsentEdits>;
 };
 
 const liveBehind = new WeakMap<object, () => LiveDocument>();
@@ -236,11 +239,7 @@ function openLive({
   let unstored = false;
 
   /** Each write includes the ones it builds on, so it can be merged alone. */
-  function store() {
-    if (!storage) return;
-    unstored = false;
-    if (!queue.length) return stored ? storage.remove(ownId) : undefined;
-    stored = true;
+  function ownRecord(): UnsentEdits {
     let resumes = left?.shown;
     const edits = queue.map((edit) => {
       const update = join(resumes, edit.update);
@@ -248,7 +247,15 @@ function openLive({
       resumes = update;
       return { snapshot: snapshot(), write };
     });
-    return storage.put({ documentId, edits, id: ownId });
+    return { documentId, edits, id: ownId };
+  }
+
+  function store() {
+    if (!storage) return;
+    unstored = false;
+    if (!queue.length) return stored ? storage.remove(ownId) : undefined;
+    stored = true;
+    return storage.put(ownRecord());
   }
 
   /** Typing is stored as fast as the device takes it, always the latest. */
@@ -318,29 +325,41 @@ function openLive({
 
   /** Show what closed tabs left, where that is possible before it is saved. */
   function restore(records: readonly UnsentEdits[]) {
-    const edits = records.flatMap((record) => record.edits);
-    for (const edit of edits) offer(edit.snapshot);
+    for (const { snapshot } of records.flatMap(({ edits }) => edits))
+      offer(snapshot);
     let { state } = saved;
     let shown: Uint8Array | undefined;
-    for (const { snapshot, write } of edits) {
-      const read = readWrite(snapshot, write);
-      const added = read && addIfClean({ ...read, definition, state });
-      if (!added) continue;
-      state = added;
-      shown = join(shown, read.update);
-    }
-    if (shown) {
-      // What was typed here before does not build on the restored edits.
-      const typed = replayEdits({
-        definition,
-        from: saved.state,
-        onto: state,
-        updates: queue.map(({ update }) => update),
+    const complete = new Set<UnsentEdits>();
+    for (const record of records) {
+      // Each edit repeats the ones before it. If one does not fit, the next can
+      // still seem to, without what was typed first.
+      const isComplete = record.edits.every(({ snapshot, write }) => {
+        const read = readWrite(snapshot, write);
+        const added = read && addIfClean({ ...read, definition, state });
+        if (!added) return false;
+        state = added;
+        shown = join(shown, read.update);
+        return true;
       });
-      show(typed.state);
-      queue = withUpdates(queue, typed.updates);
+      if (isComplete) complete.add(record);
     }
-    left = { records, shown };
+    if (shown)
+      try {
+        // What was typed here before does not build on the restored edits.
+        const typed = replayEdits({
+          definition,
+          from: saved.state,
+          onto: state,
+          updates: queue.map(({ update }) => update),
+        });
+        show(typed.state);
+        queue = withUpdates(queue, typed.updates);
+      } catch {
+        // Both can't be shown together. Sending them pauses this editor.
+        shown = undefined;
+        complete.clear();
+      }
+    left = { complete, records, shown };
   }
 
   /** One update, so an editor keeps its cursor in a rebuilt block. */
@@ -422,18 +441,49 @@ function openLive({
   /** Send what closed tabs left. The document changes once, at the end. */
   async function sendLeft({ records, shown }: LeftEdits) {
     let { revision, state } = saved;
-    for (const { snapshot, write } of records.flatMap(({ edits }) => edits)) {
-      const has = { documentId, revision, state: encodeBytes(state) };
-      const stateVector = stateVectorOf(has);
-      const latest = await commit({ ...write, stateVector }, snapshot);
-      revision = latest.revision;
-      state = join(state, decodeBytes(latest.update ?? write.update));
-    }
+    for (const record of records)
+      for (const { snapshot, write } of record.edits) {
+        const has = { documentId, revision, state: encodeBytes(state) };
+        const stateVector = stateVectorOf(has);
+        try {
+          const latest = await commit({ ...write, stateVector }, snapshot);
+          revision = latest.revision;
+          state = join(state, decodeBytes(latest.update ?? write.update));
+        } catch (cause) {
+          if (cause instanceof DocumentError && cause.reason === "refused")
+            refuse(record);
+          throw cause;
+        }
+      }
     if (ended) return;
     settle(() => accept({ revision, state }, queue, shown));
     left = undefined;
     finished.push(...records.map(({ id }) => id));
     keep();
+  }
+
+  /**
+   * Pause, with the edits of the closed tab on screen, so that they can be
+   * copied. If they are not there yet, show the note as that tab had it. Only
+   * the screen changes. `saved` and `queue` stay for when the note opens again.
+   */
+  function refuse(record: UnsentEdits) {
+    if (ended) return;
+    stop("refused", record);
+    // What was typed since is on screen too, and must not disappear.
+    if (left?.complete.has(record)) return;
+    const last = record.edits.at(-1);
+    const read = last && readWrite(last.snapshot, last.write);
+    if (!read) return;
+    stopListening();
+    try {
+      const update = join(read.from, read.update);
+      const theirs = createReplica({ definition, update });
+      doc.rebuild(() => theirs.blocks());
+      theirs.destroy();
+    } catch {
+      // Damaged on the device. There is nothing left to read.
+    }
   }
 
   async function sendEdit(edit: Edit) {
@@ -504,6 +554,7 @@ function openLive({
       })
       .catch((cause: unknown) => {
         if (ended) return;
+        if (isStopped()) throw cause;
         if (cause instanceof DocumentError) stop(cause.reason);
         else if (isUnsaved()) error ??= saveError("unreachable");
         throw cause;
@@ -535,16 +586,17 @@ function openLive({
     if (edit) schedule(Math.max(1, edit.dueAt - Date.now()));
   }
 
-  function stop(kind: DocumentError["reason"]) {
+  /** @param record - The edits of a closed tab that are the problem. */
+  function stop(kind: DocumentError["reason"], record?: UnsentEdits) {
     clearTimeout(timer);
-    error = saveError(kind);
+    error = saveError(kind, record);
   }
 
-  function saveError(kind: SaveError["kind"]): SaveError {
+  function saveError(kind: SaveError["kind"], record?: UnsentEdits): SaveError {
     return {
       blocks: () => doc.blocks(),
       discard: async () => {
-        drop();
+        drop(record);
         await storing;
       },
       documentId,
@@ -552,13 +604,26 @@ function openLive({
     };
   }
 
-  /** Forget the unsent edits and stop for good. */
-  function drop() {
+  /**
+   * Forget the unsent edits and stop for good.
+   *
+   * @param shown - Forget only these, because nobody saw the others. They are
+   *   sent when the note opens again. Sending one twice changes nothing.
+   */
+  function drop(shown?: UnsentEdits) {
     if (ended) return;
     ended = true;
-    finished.push(...(left?.records.map(({ id }) => id) ?? []));
-    left = undefined;
-    queue = [];
+    if (shown && shared) {
+      const others = left?.records.filter((record) => record !== shown) ?? [];
+      if (queue.length) others.push(ownRecord());
+      if (others.length)
+        shared.left = shared.left.then((all) => all.set(documentId, others));
+      finished.push(shown.id);
+    } else {
+      finished.push(...(left?.records.map(({ id }) => id) ?? []));
+      left = undefined;
+      queue = [];
+    }
     error = undefined;
     clearTimeout(timer);
     stopListening();

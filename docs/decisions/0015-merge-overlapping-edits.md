@@ -59,6 +59,56 @@ field identifies that repeated portion. Merging on receipt of a newer saved
 state advances the local base even if typing never pauses. Without that step
 each write would repeat more of the text that is already saved.
 
+### Yjs merges tables, except what it cannot follow
+
+Yjs has a node for each row and cell. The node stays when people type in it and
+when they add or remove other rows and columns, so both changes survive. When
+one side also moved the whole table, which gives it new nodes, that side's
+change is repeated on the original nodes, as for text.
+
+Yjs gets three things wrong, and the result still looks valid:
+
+- A move writes the text of one cell into another. Typing in the old cell then
+  ends up beside the wrong text.
+- A new row has the columns that its writer saw. It is too short or too long if
+  somebody else added or removed one.
+- Writing in a removed row or column is gone.
+
+Such a write is refused, as for a missing base. The editor pauses and keeps the
+text. So is one whose result differs from what one person wrote in a cell that
+the other left alone.
+
+Yjs doesn't say that something was moved, so the text has to tell. A row or
+column counts as moved if its cells now hold more of the text of another row or
+column that changed too than of their own. A wrong "moved" pauses the editor. A
+wrong "not moved" would put text into another row, so in doubt the answer is
+"moved".
+
+| Two people do this in the same table | Result |
+| --- | --- |
+| Type in different cells, or in one cell | Merged |
+| Add or remove different rows, or different columns | Merged |
+| One adds a row or column, the other types | Merged |
+| One replaces the text of a row, the other types in it | Merged like text in a paragraph |
+| One adds a row, the other adds or removes a column | Refused |
+| One removes a row or column, the other types in it | Refused |
+| One moves a row or column, the other changes the table | Refused |
+| Change the table into another block while the other types in it | Refused |
+
+Filling up a short row is not an answer. The empty cell has to go under the new
+column and not at the end, and a row that is too long can hold text.
+
+Refused edits can also come from a tab that was closed. They have to be on
+screen, or nobody can copy them. If they are already, the editor pauses and
+leaves the screen as it is. If they are not, it shows the note as the closed tab
+had it. Discarding deletes only those edits. The rest stays on the device and is
+sent when the note opens again.
+
+Known limit: replacing the screen also hides what was typed since the note
+opened. With a connection that is seconds of typing. Without one it can be much
+more, if this device already had the other person's table when the note opened.
+The typing is kept, and comes back after the discard.
+
 ### Titles use a separate retry
 
 A page version can change because the body changed. After a rejected rename,
@@ -73,6 +123,9 @@ visible rather than spinning indefinitely.
 Merging automatically avoids interrupting a writer for ordinary overlaps.
 Retaining only recent starting states limits snapshot storage per document. If a merge needs a state that is no longer available,
 leave the write unsaved and pause for review.
+
+Moving a row while somebody else types in the same table pauses the second
+person, who has to copy their text and add it again.
 
 ### Limits of silent reconciliation
 
@@ -90,6 +143,7 @@ still changes what the writer edits next.
 ## Evidence
 
 - [Text merge implementation](../../packages/better-editor/src/collaboration/merge-text.ts) documents the limits of inferring insertions.
+- [Table tests](../../packages/better-editor/src/collaboration/merge-tables.spec.ts) run each case in both save orders, on the server and in the browser.
 - [Title tests](../../apps/web/src/components/editor/page-title-write.spec.ts) cover retries independently of the editor.
 - [#556](https://github.com/atomly/journl/pull/556) added text, table and block merges.
 - [#557](https://github.com/atomly/journl/pull/557) applied the rules to complete writes.

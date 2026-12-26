@@ -422,7 +422,7 @@ function createUpdateCheck(replica: ReturnType<typeof createReplica>) {
  *
  * Yjs merges such updates right on its own. This does not read the blocks, so
  * it is much cheaper than comparing them. Text in tables does not count,
- * because a table merges as one unit.
+ * because it can be in a row that somebody else moved or removed.
  *
  * @param state - The document before the updates.
  * @returns False if the updates do not fit the document.
@@ -712,6 +712,25 @@ export function createReplica(
     return identities;
   }
 
+  /** Identify the Yjs nodes of the cells of a table, row by row. */
+  function tableCells(id: string): string[][] {
+    const [table] = fragment.createTreeWalker(
+      (element) =>
+        element instanceof Y.XmlElement &&
+        element.nodeName === BLOCK &&
+        element.getAttribute("id") === id,
+    );
+    const nodes = (element: unknown) =>
+      element instanceof Y.XmlElement
+        ? element.toArray().filter((child) => child instanceof Y.XmlElement)
+        : [];
+    return nodes(nodes(table)[0]).map((row) =>
+      nodes(row).map((cell) =>
+        JSON.stringify(Y.createRelativePositionFromTypeIndex(cell, 0).type),
+      ),
+    );
+  }
+
   /**
    * Change the document without an editor, for example on a server. If an
    * editor is mounted, it shows the change and can undo it.
@@ -805,6 +824,7 @@ export function createReplica(
       doc.on("update", handle);
       return () => doc.off("update", handle);
     },
+    tableCells,
     /** Everything that a copy with this state vector is missing. */
     updateSince: (vector: CollaborationUpdate) =>
       Y.encodeStateAsUpdate(doc, vector),

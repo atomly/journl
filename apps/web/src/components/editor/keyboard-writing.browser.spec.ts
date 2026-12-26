@@ -584,3 +584,28 @@ test("selected text in a nested block can be dragged to another line", async ({
   await page.keyboard.press("ControlOrMeta+z");
   await expectOutline(editor, ["• Pack", "  • Warm socks", "Buy bread"]);
 });
+
+test("formatting in the form of Google Docs is kept, and its links get no line", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [block("paragraph", "")]);
+  await editor.click();
+  const span = (style: string, words: string) =>
+    `<span style="font-size:11pt;font-weight:400;font-style:normal;text-decoration:none;${style}">${words}</span>`;
+  await paste(editor, {
+    "text/html": `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr">${span("", "Bring ")}${span("font-weight:700", "bold")}${span("", " and ")}${span("font-style:italic", "italic")}${span("text-decoration:underline", "under")}${span("text-decoration:line-through", "struck")}</p><p dir="ltr"><a href="https://example.com/" style="text-decoration:none">${span("text-decoration:underline", "link")}</a></p></b><br class="Apple-interchange-newline">`,
+    "text/plain": "Bring bold and italicunderstruck\nlink",
+  });
+  await expectOutline(editor, ["Bring bold and italicunderstruck", "link"]);
+  const expectFormats = async () => {
+    await expect(editor.locator("strong")).toHaveText(["bold"]);
+    await expect(editor.locator("em")).toHaveText(["italic"]);
+    await expect(editor.locator("u")).toHaveText(["under"]);
+    await expect(editor.locator("s")).toHaveText(["struck"]);
+    await expect(editor.locator("a")).toHaveText(["link"]);
+  };
+  await expectFormats();
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectFormats();
+});

@@ -1,9 +1,10 @@
 import { type Command, type Editor, Extension } from "@tiptap/core";
-import { gapCursor } from "@tiptap/pm/gapcursor";
+import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
 import { history, redo, undo } from "@tiptap/pm/history";
 import {
   EditorState,
   NodeSelection,
+  Plugin,
   Selection,
   TextSelection,
   type Transaction,
@@ -393,6 +394,28 @@ export function toggleTextMark(
 }
 
 /**
+ * A click beside a block without text, where the cursor already is. Nothing
+ * changes, so ProseMirror would leave the browser's own selection, which is in
+ * that block. The next letter would then be for the block.
+ */
+const keepGapCursor = new Plugin({
+  props: {
+    handleClick(view, pos, { clientX: left, clientY: top }) {
+      const { selection } = view.state;
+      const onBlock = (view.posAtCoords({ left, top })?.inside ?? -1) >= 0;
+      if (
+        !(selection instanceof GapCursor) ||
+        selection.from !== pos ||
+        onBlock
+      )
+        return false;
+      view.focus();
+      return true;
+    },
+  },
+});
+
+/**
  * Undo and redo, and the cursor beside a block without text.
  *
  * @param options.history - Include the local undo history. Collaborative
@@ -418,7 +441,9 @@ export function editingExtension(
       return { redo: () => command(redo), undo: () => command(undo) };
     },
     addProseMirrorPlugins: () =>
-      options.history ? [history(), gapCursor()] : [gapCursor()],
+      options.history
+        ? [history(), keepGapCursor, gapCursor()]
+        : [keepGapCursor, gapCursor()],
     extendNodeSchema: (extension) =>
       ["doc", "betterEditorChildren"].includes(extension.name)
         ? { allowGapCursor: true }

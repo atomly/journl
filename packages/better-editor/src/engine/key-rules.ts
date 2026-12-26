@@ -37,12 +37,14 @@ import { changeBlockType, turnInto } from "./writing";
  */
 export type Answer = Transaction | "nothing" | "browser";
 
-/** Whether one or several blocks are selected as a whole, and not their text. */
+/**
+ * Whether one or several blocks are selected as a whole, and not their text.
+ * A click on a divider or a card selects what is in the block.
+ */
 export function hasWholeBlocks({ selection }: Pick<EditorState, "selection">) {
   return (
     hasBlockSelection({ selection }) ||
-    (selection instanceof NodeSelection &&
-      selection.node.type.name === "betterEditorBlock")
+    (selection instanceof NodeSelection && !selection.node.isInline)
   );
 }
 

@@ -45,9 +45,11 @@ export function LongList<Row extends { key: string }>({
 
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
+  // Whole pixels, like the heights that the list measures. Safari only scrolls
+  // to whole pixels, so correcting a fraction would move the text.
   const heightOf = (index: number) => {
     const row = rows[index];
-    return row ? estimateHeight(row) : 0;
+    return row ? Math.round(estimateHeight(row)) : 0;
   };
   const list = useVirtualizer({
     // Hold the row being read, also when others are added above it.
@@ -62,7 +64,7 @@ export function LongList<Row extends { key: string }>({
     initialOffset: () =>
       rows
         .slice(0, start)
-        .reduce((height, row) => height + estimateHeight(row), 0),
+        .reduce((height, _, index) => height + heightOf(index), 0),
     observeElementOffset: useCallback<typeof observeElementOffset>(
       (instance, report) => {
         const stopObserving = observeElementOffset(instance, report);

@@ -1,6 +1,7 @@
 import type {
   Blockquote,
   List,
+  ListItem,
   Paragraph,
   Parents,
   PhrasingContent,
@@ -98,6 +99,30 @@ export function readMarkdown(
       ? { children: blocks(rest), content: inline(first.children) }
       : { children: blocks(first ? [first, ...rest] : rest), content: [] };
   }
+  /** GitHub wants text behind a checkbox. We also write one without any. */
+  function withCheckbox(item: ListItem): ListItem {
+    const [first, ...rest] = item.children;
+    const box = first && /^\[([ xX])\][ \t]*$/.exec(source(first))?.[1];
+    if (first?.type !== "paragraph" || !box) return item;
+    return {
+      ...item,
+      checked: box !== " ",
+      children: [{ ...first, children: [] }, ...rest],
+    };
+  }
+  /** Items with a checkbox aren't numbered, so the next one says its number. */
+  function listItems({ children, ordered, start }: List) {
+    const items = children.map(withCheckbox);
+    return items.map((item, index) => {
+      const follows =
+        index > 0 && typeof items[index - 1]?.checked !== "boolean";
+      return {
+        ...item,
+        ordered: ordered === true,
+        ...(ordered && !follows ? { start: (start ?? 1) + index } : {}),
+      };
+    });
+  }
   const reader: MarkdownReader = { blocks, body, inline };
   function read(node: MarkdownNode) {
     for (const format of formats) {
@@ -142,13 +167,6 @@ export function readMarkdown(
   });
   return blocks(children).map(identify);
 }
-
-const listItems = ({ children, ordered, start }: List) =>
-  children.map((item, index) => ({
-    ...item,
-    ordered: ordered === true,
-    ...(ordered && index === 0 ? { start: start ?? 1 } : {}),
-  }));
 
 /** `> [!NOTE]`, the way GitHub writes a callout, without that first line. */
 function alertIn({ children }: Blockquote): MarkdownNode | undefined {

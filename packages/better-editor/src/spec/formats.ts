@@ -18,7 +18,10 @@ export type WrittenBlock<Props = unknown> = { props: Props; text: string };
 
 /** GitHub's `> [!NOTE]`, without that line. Without a taker it is a quote. */
 type Alert = { type: "alert"; children: RootContent[] };
-/** An item of a list. The first one has the number that the list starts with. */
+/**
+ * An item of a list. In a list with numbers, the first one has its number, and
+ * so has each one after an item with a checkbox.
+ */
 type Item = ListItem & { ordered: boolean; start?: number };
 export type MarkdownNode =
   | Exclude<RootContent, { type: "list" | "listItem" }>

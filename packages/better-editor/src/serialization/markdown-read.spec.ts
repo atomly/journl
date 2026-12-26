@@ -99,3 +99,52 @@ test("a short row of a table gets the cells that it lacks", () => {
     { content: { rows: [{}, { cells: [cell("1"), { content: [] }] }] } },
   ]);
 });
+
+test("an empty item of a checklist stays one, and text that looks like it stays text", () => {
+  const blocks: DocumentBlock[] = [
+    { content: [], id: "a", props: { checked: false }, type: "checkListItem" },
+    { content: [], id: "b", props: { checked: true }, type: "checkListItem" },
+    { content: [text("[x]")], id: "c", type: "bulletListItem" },
+  ];
+  const { markdown } = interchange(testDocument);
+  for (const compactLists of [true, false])
+    expect(
+      read(markdown(blocks, { compactLists }), testDocument),
+    ).toMatchObject(blocks.map(({ id: _, ...block }) => block));
+  expect(read("- [X]\n  - Inside", testDocument)).toMatchObject([
+    {
+      children: [{ type: "bulletListItem" }],
+      content: [],
+      props: { checked: true },
+    },
+  ]);
+});
+
+test("numbers go on after an item with a checkbox", () => {
+  const list = "3. Zero\n4. [x] Done\n5. Next\n6. Last";
+  const blocks = read(list, testDocument);
+  expect(blocks.map(({ props, type }) => [type, props])).toEqual([
+    ["numberedListItem", { start: 3 }],
+    ["checkListItem", { checked: true }],
+    ["numberedListItem", { start: 5 }],
+    ["numberedListItem", undefined],
+  ]);
+  expect(
+    interchange(testDocument).markdown(blocks, { compactLists: true }),
+  ).toContain("5. Next\n6. Last");
+});
+
+test("the columns of a table keep their alignment", () => {
+  const [table] = read(
+    "| a | b | c | d |\n| - | :- | :-: | -: |\n| 1 | 2 | 3 | 4 |",
+    testDocument,
+  );
+  const props = [
+    undefined,
+    { textAlignment: "left" },
+    { textAlignment: "center" },
+    { textAlignment: "right" },
+  ];
+  const cells = props.map((props) => (props ? { props } : {}));
+  expect(table).toMatchObject({ content: { rows: [{ cells }, { cells }] } });
+});

@@ -6,7 +6,8 @@ import { validateProps } from "./validate";
 
 /**
  * Describe a block in one place: what it stores, what menus offer for it, how
- * it looks in Markdown and HTML, and what an empty one says. Everything is data, so the server can read it too.
+ * it looks in Markdown and HTML, and what an empty one says. The server reads it
+ * too, so it has no components.
  *
  * A block without a `menu` can be stored and shown, but no menu offers it. A
  * block without text needs a readable `fallback`.

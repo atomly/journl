@@ -14,10 +14,14 @@ export const table = defineBlock("table", {
         content: {
           headerRows: 1,
           rows: node.children.map(({ children }) => ({
-            cells: Array.from({ length: width }, (_, index) => ({
-              content: inline(children[index]?.children ?? []),
-              type: "tableCell",
-            })),
+            cells: Array.from({ length: width }, (_, index) => {
+              const textAlignment = node.align?.[index];
+              return {
+                content: inline(children[index]?.children ?? []),
+                ...(textAlignment ? { props: { textAlignment } } : {}),
+                type: "tableCell" as const,
+              };
+            }),
           })),
           type: "tableContent",
         },

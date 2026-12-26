@@ -3,11 +3,10 @@ import { assistantWrites } from "~/testing/browser/assistant";
 import { savedBlocks } from "~/testing/browser/document-writer";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
+  expectSelected,
   lines,
   outline,
   saveStatus,
-  selectedText,
-  settle,
 } from "~/testing/browser/writing";
 
 declare global {
@@ -103,10 +102,10 @@ for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
       for (let index = 0; index < "original".length; index++)
         await page.keyboard.press("Shift+ArrowRight");
     }
-    await expect
-      .poll(() => selectedText(page))
-      .toBe(mode === "blocks" ? "Keep original ending" : "original");
-    await settle(page);
+    await expectSelected(
+      page,
+      mode === "blocks" ? "Keep original ending" : "original",
+    );
     await assistantWrites(page);
     const composer = page
       .getByPlaceholder("Ask anything...")

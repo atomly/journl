@@ -13,6 +13,7 @@ import {
   pageEditor,
   pageText,
   saveStatus,
+  settle,
   tableScroller,
 } from "~/testing/browser/writing";
 
@@ -140,6 +141,7 @@ test("added columns reveal themselves without moving the document vertically", a
     await expect(lower.nth(index)).toHaveText(direction);
     for (let i = 0; i < direction.length; i++)
       await page.keyboard.press("Shift+ArrowLeft");
+    await settle(page);
     const more = page.getByRole("button", {
       exact: true,
       name: "More actions",

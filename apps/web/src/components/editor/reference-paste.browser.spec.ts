@@ -210,6 +210,7 @@ test("a copied mention still names its note where it is pasted", async ({
   const link = editor.locator("a");
   await expect(link).toHaveText(title);
   await page.keyboard.press("Shift+ArrowLeft");
+  await settle(page);
   await page.keyboard.press("ControlOrMeta+c");
   await placeCaret(lines(editor).last());
   await page.keyboard.press("ControlOrMeta+v");

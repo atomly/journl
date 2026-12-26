@@ -1,9 +1,9 @@
 import { block, openNote } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
+  expectSelected,
   lines,
   placeCaret,
-  selectedText,
   selectLines,
 } from "~/testing/browser/writing";
 
@@ -57,7 +57,7 @@ test("selected text can be quoted to the assistant, with a comment", async ({
   await dialog.getByRole("button", { exact: true, name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(editor).toBeFocused();
-  await expect.poll(() => selectedText(page)).toBe("First thought");
+  await expectSelected(page, "First thought");
   await quote.click();
   await expect(comment).toHaveValue("");
   await page.keyboard.press("Escape");

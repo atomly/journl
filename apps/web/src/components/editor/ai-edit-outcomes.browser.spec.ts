@@ -15,13 +15,14 @@ import {
 import { expect, requests, test } from "~/testing/browser/fixtures";
 import {
   expectOutline,
+  expectSelected,
   leadsTo,
   lines,
   paste,
   placeCaret,
   saveStatus,
-  selectedText,
   selectLines,
+  settle,
 } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
@@ -40,7 +41,7 @@ async function selectWord(page: Page, text: string, word: string) {
   const line = page.getByRole("textbox", { name: "Document editor" });
   await placeCaret(line.getByText(text, { exact: true }), text.indexOf(word));
   for (const _ of word) await page.keyboard.press("Shift+ArrowRight");
-  await expect.poll(() => selectedText(page)).toBe(word);
+  await expectSelected(page, word);
 }
 
 async function ask(page: Page) {
@@ -180,6 +181,7 @@ test("an edit that fails, or changes nothing, leaves the writing as it was", asy
   // Parts of two lines are not something the assistant can replace.
   await selectWord(page, "Keep the old words", "words");
   await page.keyboard.press("Shift+ArrowDown");
+  await settle(page);
   await ask(page);
   await expect(page.getByText(/complete sibling blocks/).first()).toBeVisible();
   expect(model.count()).toBe(0);

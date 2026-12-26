@@ -16,11 +16,11 @@ import {
   caretLine,
   colorOf,
   expectOutline,
+  expectSelected,
   expectSelectedCells,
   lines,
   pageEditor,
   saveStatus,
-  selectedText,
   settle,
 } from "~/testing/browser/writing";
 
@@ -121,8 +121,7 @@ test("keyboard users can reach controls, return to their selection, and leave ed
   await paragraphs.first().click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await expect.poll(() => selectedText(page)).toBe("Alpha");
-  await settle(page);
+  await expectSelected(page, "Alpha");
   await page.keyboard.press("Alt+F10");
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
@@ -138,7 +137,7 @@ test("keyboard users can reach controls, return to their selection, and leave ed
     .toBe(true);
   await escapeToEditor(page);
   // The words are still selected, so a mark applies to them.
-  await expect.poll(() => selectedText(page)).toBe("Alpha");
+  await expectSelected(page, "Alpha");
   await page.keyboard.press("ControlOrMeta+b");
   await expect(editor.locator("strong")).toHaveText("Alpha");
   await page.keyboard.press("ControlOrMeta+b");

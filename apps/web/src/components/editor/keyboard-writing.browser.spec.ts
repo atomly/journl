@@ -8,11 +8,11 @@ import { expect, test } from "~/testing/browser/fixtures";
 import {
   copied,
   expectOutline,
+  expectSelected,
   lines,
   paste,
   placeCaret,
   saveStatus,
-  selectedText,
   selectLines,
   settle,
 } from "~/testing/browser/writing";
@@ -350,7 +350,7 @@ test("a list turns into another list, with what is nested in it", async ({
     .getByRole("menuitemradio", { exact: true, name: "Numbered list" })
     .click();
   await expectOutline(editor, ["1. One", "  Nested", "2. Two"]);
-  await expect.poll(() => selectedText(page)).toBe("One Nested Two");
+  await expectSelected(page, "One Nested Two");
   expect(await copied(editor)).toMatch(/1\. One[\s\S]*2\. Two/);
   await expect
     .poll(async () => (await savedBlocks(page)).map(({ type }) => type))
@@ -439,10 +439,10 @@ test("pasting blocks that Journl cannot read changes nothing", async ({
   await placeCaret(lines(editor).last(), 5);
   for (let index = 0; index < 4; index++)
     await page.keyboard.press("Shift+ArrowRight");
-  await expect.poll(() => selectedText(page)).toBe("this");
+  await expectSelected(page, "this");
   await paste(editor, { "text/html": newer, "text/plain": "" });
   await expectOutline(editor, ["First", "Copied", "Keep this"]);
-  await expect.poll(() => selectedText(page)).toBe("this");
+  await expectSelected(page, "this");
   await paste(editor, { "text/html": "<b>that</b>", "text/plain": "that" });
   await expectOutline(editor, ["First", "Copied", "Keep that"]);
   await expect(saveStatus(page)).toContainText("Saved");

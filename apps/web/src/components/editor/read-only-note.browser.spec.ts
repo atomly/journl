@@ -13,6 +13,7 @@ import {
   outline,
   pageText,
   placeCaret,
+  settle,
 } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
@@ -37,6 +38,7 @@ for (const open of ["block menu", "colors"] as const)
     await page.keyboard.type("!");
     if (open === "colors") {
       await page.keyboard.press("Shift+ArrowLeft");
+      await settle(page);
       await page.getByRole("button", { exact: true, name: "Colors" }).click();
       await expect(
         page.getByRole("button", { exact: true, name: "Text red" }),

@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import { journalTitle } from "~/lib/journal-date";
 import { browserFixture, fixtureId } from "./data";
-import { lines, selectedText, selectLines } from "./writing";
+import { expectSelected, lines, selectLines } from "./writing";
 
 /**
  * The addresses of the document API. Only this file knows them: tests hold,
@@ -331,7 +331,7 @@ export async function selectEditorText(editor: Locator) {
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+a");
   const all = (await editor.innerText()).replace(/\s+/g, " ").trim();
-  await expect.poll(() => selectedText(page)).toBe(all);
+  await expectSelected(page, all);
 }
 
 /**

@@ -81,12 +81,21 @@ export function caretLine(editor: Locator): Promise<string | undefined> {
   });
 }
 
-/** Give the page time to act on a key, a click or a new selection. */
+/**
+ * Give the editor time to follow what the browser did, before the next key or
+ * click. An editor hears a moment later that the selection has changed, and may
+ * put its own one back shortly after it gets the focus. A test is faster than
+ * that, and a person never is.
+ */
 export async function settle(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        setTimeout(
+          () =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          50,
+        ),
       ),
   );
 }
@@ -96,6 +105,12 @@ export function selectedText(page: Page): Promise<string> {
   return page.evaluate(
     () => getSelection()?.toString().replace(/\s+/g, " ").trim() ?? "",
   );
+}
+
+/** Wait until this is selected, and the editor knows it. */
+export async function expectSelected(page: Page, text: string) {
+  await expect.poll(() => selectedText(page)).toBe(text);
+  await settle(page);
 }
 
 /** Where the text of a line starts and ends on screen. */
@@ -142,6 +157,7 @@ export async function selectLines(from: Locator, to: Locator = from) {
  */
 export async function placeCaret(line: Locator, characters?: number) {
   await line.click();
+  await settle(line.page());
   await line.evaluate((element, characters) => {
     if (characters === undefined) {
       getSelection()?.collapse(element, element.childNodes.length);

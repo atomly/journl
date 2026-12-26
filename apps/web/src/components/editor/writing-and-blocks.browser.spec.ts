@@ -182,6 +182,7 @@ test("block menus move, copy, delete and undo the selected block while text form
   await expect(editor.locator("strong")).toContainText("bold writing");
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
+  await settle(page);
   await page
     .getByRole("button", { exact: true, name: "Text alignment" })
     .click();

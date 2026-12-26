@@ -14,12 +14,11 @@ import {
   expectHandleBeside,
   expectNoDropLine,
   expectOutline,
+  expectSelected,
   lines,
   placeCaret,
   saveStatus,
-  selectedText,
   selectLines,
-  settle,
 } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
@@ -59,15 +58,13 @@ test("the selection stays with its line when it is indented", async ({
   await placeCaret(line, 5);
   for (let index = 0; index < 3; index++)
     await page.keyboard.press("Shift+ArrowLeft");
-  await expect.poll(() => selectedText(page)).toBe("cde");
-  await settle(page);
+  await expectSelected(page, "cde");
   await page.keyboard.press("Tab");
   await expectOutline(editor, ["Parent", "  abcdef"]);
-  await expect.poll(() => selectedText(page)).toBe("cde");
+  await expectSelected(page, "cde");
   await page.keyboard.press("Shift+Tab");
   await expectOutline(editor, ["Parent", "abcdef"]);
-  await expect.poll(() => selectedText(page)).toBe("cde");
-  await settle(page);
+  await expectSelected(page, "cde");
   await page.keyboard.press("Tab");
   await page.keyboard.type("!");
   await expectOutline(editor, ["Parent", "  ab!f"]);

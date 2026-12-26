@@ -1,9 +1,21 @@
 import { defineBlock } from "../spec/block";
+import { codeFence } from "../spec/formats";
 import { code } from "./icons";
 import { blockProps } from "./properties";
 
 export const codeBlock = defineBlock("codeBlock", {
   content: "text",
+  markdown: {
+    read: (node) =>
+      node.type === "code"
+        ? {
+            content: node.value,
+            props: { language: node.lang || "auto" },
+            type: "codeBlock",
+          }
+        : undefined,
+    write: ({ props, text }) => codeFence(text, props.language),
+  },
   menu: [
     {
       group: "Structure",

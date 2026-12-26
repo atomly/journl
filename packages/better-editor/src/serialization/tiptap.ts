@@ -1,10 +1,15 @@
 import { Fragment, type Mark, type Node, type Schema } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
-import { compileSchema, definitionOf } from "../engine/compile";
+import {
+  blockDefinition,
+  compileSchema,
+  definitionOf,
+} from "../engine/compile";
 import { required } from "../engine/required";
 import {
   type DocumentBlock,
   type InlineContent,
+  nodeDefinition,
   readBlock,
   type TableContent,
 } from "../spec/reader";
@@ -99,8 +104,8 @@ export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
       let body: Node;
       const attrs = { props: block.props ?? null };
       const content = block.content;
-      const kind = definition?.find((node) => node.name === block.type);
-      if (block.type === "table") {
+      const kind = nodeDefinition(definition, block.type, "block").content;
+      if (kind === "table") {
         if (typeof content === "string" || Array.isArray(content))
           throw new TypeError("Expected table content");
         body = required(schema.nodes.table).createChecked(
@@ -137,10 +142,7 @@ export function encodeBlocks(input: readonly unknown[], schema: Schema): Node {
           rows.push(row.copy(Fragment.fromArray(cells)));
         });
         body = body.copy(Fragment.fromArray(rows));
-      } else if (
-        block.type === "codeBlock" ||
-        (kind?.kind === "block" && kind.content === "text")
-      ) {
+      } else if (kind === "text") {
         if (typeof content === "object" && !Array.isArray(content))
           throw new TypeError("Expected plain text");
         const text =
@@ -248,7 +250,7 @@ function readTiptapDocument(
       };
       if (body.attrs.props !== null)
         data.props = structuredClone(body.attrs.props);
-      if (type === "table") {
+      if (blockDefinition(body)?.content === "table") {
         if (body.attrs.contentPresent || body.childCount) {
           const rows: TableContent["rows"] = [];
           body.forEach((row) => {

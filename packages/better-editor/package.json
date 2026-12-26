@@ -82,6 +82,7 @@
     "./collaboration/merge-write": "./src/collaboration/merge-write.ts",
     "./collaboration/merge-text": "./src/collaboration/merge-text.ts",
     "./spec/block": "./src/spec/block.ts",
+    "./spec/formats": "./src/spec/formats.ts",
     "./spec/inline": "./src/spec/inline.ts",
     "./spec/mark": "./src/spec/mark.ts",
     "./spec/compose": "./src/spec/compose.ts",
@@ -123,6 +124,12 @@
     "lowlight": "catalog:",
     "lucide-react": "catalog:",
     "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm-strikethrough": "^2.0.1",
+    "mdast-util-gfm-table": "^2.0.0",
+    "mdast-util-gfm-task-list-item": "^2.0.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0",
+    "micromark-extension-gfm-table": "^2.1.2",
+    "micromark-extension-gfm-task-list-item": "^2.1.0",
     "prosemirror-highlight": "0.15.3"
   },
   "peerDependencies": {

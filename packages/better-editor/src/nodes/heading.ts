@@ -24,6 +24,20 @@ const onlyWhenTyped = (level: number) => level > 3;
 export const heading = defineBlock("heading", {
   collapsible: ({ isToggleable = false }) => isToggleable,
   content: "inline",
+  html: {
+    write: ({ props: { level = 1 }, text }) => `<h${level}>${text}</h${level}>`,
+  },
+  markdown: {
+    read: (node, { inline }) =>
+      node.type === "heading"
+        ? {
+            content: inline(node.children),
+            props: { level: node.depth },
+            type: "heading",
+          }
+        : undefined,
+    write: ({ props: { level = 1 }, text }) => `${"#".repeat(level)} ${text}`,
+  },
   menu: [
     ...levels.map(({ icon, level }) => ({
       group: "Text",

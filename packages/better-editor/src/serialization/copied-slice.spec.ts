@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { TextSelection } from "@tiptap/pm/state";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { createEditor } from "../engine/editor";
 import {
   type DocumentBlock,
@@ -94,6 +94,14 @@ test.each([
     to: "Six",
   },
   {
+    blocks: [item("One", [item("Two", [item("Three"), item("Four")])])],
+    copied: "- Three\n- Four",
+    from: "Three",
+    left: "- One\n    - Two",
+    name: "two blocks in the same nested block",
+    to: "Four",
+  },
+  {
     blocks: [item("One"), item("Two"), item("Three"), line("Four")],
     copied: "- Two\n- Three\n\nFour",
     from: "Two",
@@ -122,4 +130,76 @@ test.each([
     expect(other.shown()).toBe(copied);
     other.editor.destroy();
   }
+});
+
+const text = "alpha bravo charlie";
+const table = (content: string) =>
+  parseBlock({
+    content: {
+      rows: [{ cells: [{ content, type: "tableCell" }] }],
+      type: "tableContent",
+    },
+    id: "table",
+    type: "table",
+  });
+const sources = {
+  cell: table(text),
+  code: parseBlock({ content: text, id: "code", type: "codeBlock" }),
+  heading: parseBlock({ content: text, id: "heading", type: "heading" }),
+  item: item(text),
+  "nested item": item("Parent", [item(text)]),
+  paragraph: line(text),
+  quote: parseBlock({ content: text, id: "quote", type: "quote" }),
+};
+describe.each(Object.entries(sources))("from a %s", (_name, source) => {
+  test.each([
+    ["a word", 6, 11],
+    ["a whole line", 0, text.length],
+  ])("%s joins the line where it is pasted or dropped", (_, start, end) => {
+    const copied = text.slice(start, end);
+    let data: Record<string, string> = {};
+    for (const target of [line("delta echo"), table("delta echo")]) {
+      const { editor } = open([source, { ...target, id: "target" }]);
+      select(editor, text, text);
+      const { from } = editor.state.selection;
+      editor.commands.setTextSelection({ from: from + start, to: from + end });
+      data = clipboard(editor, "copy");
+      const { slice } = editor.view.serializeForClipboard(
+        editor.state.selection.content(),
+      );
+
+      select(editor, "delta echo", "delta echo");
+      const at = editor.state.selection.from + 6;
+      editor.commands.setTextSelection(at);
+      // What ProseMirror does with a drop.
+      const dropped = editor.state.tr.replaceRange(at, at, slice).doc;
+      dropped.check();
+      clipboard(editor, "paste", data);
+      for (const doc of [dropped, editor.state.doc]) {
+        expect(doc.childCount).toBe(2);
+        expect(doc.lastChild?.textContent).toBe(`delta ${copied}echo`);
+      }
+      editor.destroy();
+    }
+    const { editor } = open([line("")]);
+    editor.commands.setTextSelection(2);
+    clipboard(editor, "paste", data);
+    expect(editor.state.doc.childCount).toBe(1);
+    expect(editor.state.doc.textContent).toBe(copied);
+    editor.destroy();
+  });
+});
+
+test("a whole table that is copied stays a block of its own", () => {
+  const { editor } = open([table("Cell"), line("After")]);
+  editor.commands.setNodeSelection(1);
+  const data = clipboard(editor, "copy");
+  editor.destroy();
+  const other = open([line("")]);
+  other.editor.commands.setTextSelection(2);
+  clipboard(other.editor, "paste", data);
+  expect(decodeBlocks(other.editor.state.doc)).toMatchObject([
+    { type: "table" },
+  ]);
+  other.editor.destroy();
 });

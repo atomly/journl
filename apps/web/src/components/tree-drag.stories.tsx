@@ -120,12 +120,21 @@ function on(name: string, part: number) {
   return { clientX: left + 60, clientY: top + height * part };
 }
 
-/** Holds a row over a place, and keeps holding it. */
-async function hold(name: string, over: string, part: number) {
+/**
+ * Presses a row. The tests set the size of the window before the first story,
+ * and the browser reports it with the next frame. That would end a drag.
+ */
+async function press(name: string) {
+  await new Promise(requestAnimationFrame);
   await fireEvent.mouseDown(screen.getByText(name), {
     button: 0,
     ...on(name, 0.5),
   });
+}
+
+/** Holds a row over a place, and keeps holding it. */
+async function hold(name: string, over: string, part: number) {
+  await press(name);
   await fireEvent.mouseMove(document, on(name, 0.9));
   await waitFor(() => expect(label()).toHaveTextContent(name));
   await fireEvent.mouseMove(document, on(over, part));
@@ -145,6 +154,17 @@ export const BetweenPages = meta.story({
       expect(Math.abs(top(line()) - on("Pancakes", 1).clientY)).toBeLessThan(2),
     );
     await expect(on("Garden", 0).clientY).toBe(before);
+  },
+});
+
+/** A fast pointer can be there with the move that starts the drag. */
+export const InOneMove = meta.story({
+  play: async () => {
+    await press("Garden");
+    await fireEvent.mouseMove(document, on("Pancakes", 0.9));
+    await waitFor(() =>
+      expect(Math.abs(top(line()) - on("Pancakes", 1).clientY)).toBeLessThan(2),
+    );
   },
 });
 

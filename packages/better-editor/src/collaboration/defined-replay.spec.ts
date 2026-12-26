@@ -1,5 +1,5 @@
 import { mergeWrite } from "@acme/better-editor/collaboration/merge-write";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { table } from "@acme/better-editor/nodes/table";
 import { compose } from "@acme/better-editor/spec/compose";
@@ -11,7 +11,7 @@ import { tableCells } from "../testing/table";
 test.each([true, false])(
   "a mention follows a moved callout, move first %s",
   async (moveFirst) => {
-    const base = createCollaborativeDocument({
+    const base = openReplica({
       blocks: [
         { id: "a", props: { tone: "note" }, type: "callout" },
         { id: "b", type: "paragraph" },
@@ -20,11 +20,11 @@ test.each([true, false])(
     });
     const ancestor = base.snapshot();
     base.destroy();
-    const moved = createCollaborativeDocument({
+    const moved = openReplica({
       definition: handbook,
       update: ancestor,
     });
-    const typed = createCollaborativeDocument({
+    const typed = openReplica({
       definition: handbook,
       update: ancestor,
     });
@@ -55,10 +55,10 @@ test.each([true, false])(
         structureChanged: moveFirst,
         update: moveFirst ? paste : move,
       };
-      await expect(
-        mergeWrite({ ...options, ancestor: () => undefined }),
-      ).rejects.toMatchObject({ reason: "too-old" });
-      const result = await mergeWrite({ ...options, ancestor: () => ancestor });
+      expect(() => mergeWrite({ ...options, ancestor: undefined })).toThrow(
+        expect.objectContaining({ reason: "too-old" }),
+      );
+      const result = mergeWrite({ ...options, ancestor });
       expect(result.after).toMatchObject([
         { children: [{ content: [mention], id: "a" }], id: "b" },
       ]);
@@ -72,7 +72,7 @@ test.each([true, false])(
 test.each(["b", "c"])(
   "concurrent moves keep equal mentions from both authors when %s saves first",
   async (first) => {
-    const source = createCollaborativeDocument({
+    const source = openReplica({
       blocks: [
         { id: "a", props: { tone: "note" }, type: "callout" },
         { id: "b", type: "paragraph" },
@@ -87,7 +87,7 @@ test.each(["b", "c"])(
       type: "mention" as const,
     };
     function write(parentId: string) {
-      const peer = createCollaborativeDocument({
+      const peer = openReplica({
         definition: handbook,
         update: ancestor,
       });
@@ -109,8 +109,8 @@ test.each(["b", "c"])(
         peer.destroy();
       }
     }
-    const result = await mergeWrite({
-      ancestor: () => ancestor,
+    const result = mergeWrite({
+      ancestor,
       definition: handbook,
       stale: true,
       state: write(first),
@@ -132,7 +132,7 @@ test.each([true, false])(
       rows: [{ cells }],
       type: "tableContent",
     });
-    const source = createCollaborativeDocument({
+    const source = openReplica({
       blocks: [
         { content: "Intro", id: "p", type: "paragraph" },
         { content: grid(tableCells("one", "two")), id: "grid", type: "table" },
@@ -141,11 +141,11 @@ test.each([true, false])(
     });
     const ancestor = source.snapshot();
     source.destroy();
-    const styled = createCollaborativeDocument({
+    const styled = openReplica({
       definition,
       update: ancestor,
     });
-    const typed = createCollaborativeDocument({ definition, update: ancestor });
+    const typed = openReplica({ definition, update: ancestor });
     try {
       const props = { backgroundColor: "blue" };
       const content = grid([
@@ -165,8 +165,8 @@ test.each([true, false])(
         },
       ]);
       if (!style || !typing) throw new Error("Missing table updates");
-      const result = await mergeWrite({
-        ancestor: () => ancestor,
+      const result = mergeWrite({
+        ancestor,
         definition,
         stale: true,
         state: (styleFirst ? styled : typed).snapshot(),

@@ -1,3 +1,4 @@
+import { matchingLetters } from "../engine/matching-letters";
 import { required } from "../engine/required";
 import type { InlineContent, TableContent } from "../spec/reader";
 
@@ -112,128 +113,19 @@ type Changes = {
   added: Atom[][];
 };
 
-/** Above this many comparisons, a changed middle counts as rewritten. */
-const MAX_COMPARISONS = 1_000_000;
-
 function changes(base: readonly Atom[], next: readonly Atom[]): Changes {
   const kept: (Atom | undefined)[] = new Array(base.length).fill(undefined);
   const added: Atom[][] = Array.from({ length: base.length + 1 }, () => []);
-  let start = 0;
-  while (
-    start < base.length &&
-    start < next.length &&
-    base[start]?.key === next[start]?.key
-  ) {
-    kept[start] = next[start];
-    start++;
-  }
-  let endBase = base.length;
-  let endNext = next.length;
-  while (
-    endBase > start &&
-    endNext > start &&
-    base[endBase - 1]?.key === next[endNext - 1]?.key
-  ) {
-    endBase--;
-    endNext--;
-    kept[endBase] = next[endNext];
-  }
-
-  const pairs = matching(base, next, start, endBase, start, endNext);
-  let atNext = start;
-  for (const [i, j] of [...pairs, [endBase, endNext] as const]) {
+  const keys = (atoms: readonly Atom[]) => atoms.map(({ key }) => key);
+  let from = 0;
+  for (const [i, j] of matchingLetters(keys(base), keys(next))) {
     // Everything between two matches was deleted from base or added in next.
-    required(added[i]).push(...next.slice(atNext, j));
-    if (i < endBase) kept[i] = next[j];
-    atNext = j + 1;
+    if (j > from) required(added[i]).push(...next.slice(from, j));
+    kept[i] = next[j];
+    from = j + 1;
   }
+  required(added[base.length]).push(...next.slice(from));
   return { added, kept };
-}
-
-/** A position in the base and the matching position in the next version. */
-type Pair = [number, number];
-
-/**
- * Pairs of matching positions in the changed middle, in order. Short matches
- * between larger changes are dropped, so that a rewritten word replaces the
- * old one instead of reusing a few of its letters.
- */
-function matching(
-  base: readonly Atom[],
-  next: readonly Atom[],
-  fromBase: number,
-  toBase: number,
-  fromNext: number,
-  toNext: number,
-): Pair[] {
-  const n = toBase - fromBase;
-  const m = toNext - fromNext;
-  if (!n || !m || n * m > MAX_COMPARISONS) return [];
-  // Longest common subsequence, filled from the end. One row after another.
-  const width = m + 1;
-  const table = new Uint32Array((n + 1) * width);
-  const longest = (i: number, j: number) => table[i * width + j] ?? 0;
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      table[i * width + j] =
-        base[fromBase + i]?.key === next[fromNext + j]?.key
-          ? longest(i + 1, j + 1) + 1
-          : Math.max(longest(i + 1, j), longest(i, j + 1));
-  const pairs: Pair[] = [];
-  for (let i = 0, j = 0; i < n && j < m; ) {
-    if (base[fromBase + i]?.key === next[fromNext + j]?.key) {
-      pairs.push([fromBase + i, fromNext + j]);
-      i++;
-      j++;
-    } else if (longest(i + 1, j) >= longest(i, j + 1)) i++;
-    else j++;
-  }
-  return withoutShortMatches(pairs, fromBase, toBase, fromNext, toNext);
-}
-
-/**
- * Drop runs of matches that are no longer than the changes on both sides of
- * them, as diff-match-patch's semantic cleanup does.
- */
-function withoutShortMatches(
-  pairs: Pair[],
-  fromBase: number,
-  toBase: number,
-  fromNext: number,
-  toNext: number,
-) {
-  let current = pairs;
-  for (let changed = true; changed; ) {
-    changed = false;
-    const runs: [Pair, ...Pair[]][] = [];
-    for (const pair of current) {
-      const run = runs.at(-1);
-      const last = run?.at(-1);
-      if (run && last && pair[0] === last[0] + 1 && pair[1] === last[1] + 1)
-        run.push(pair);
-      else runs.push([pair]);
-    }
-    const kept: Pair[][] = [];
-    runs.forEach((run, index) => {
-      const first = run[0];
-      const last = run.at(-1) ?? first;
-      const before = kept.at(-1)?.at(-1) ?? [fromBase - 1, fromNext - 1];
-      const after = runs[index + 1]?.[0] ?? [toBase, toNext];
-      const changeBefore = Math.max(
-        first[0] - before[0] - 1,
-        first[1] - before[1] - 1,
-      );
-      const changeAfter = Math.max(
-        after[0] - last[0] - 1,
-        after[1] - last[1] - 1,
-      );
-      if (run.length <= changeBefore && run.length <= changeAfter)
-        changed = true;
-      else kept.push(run);
-    });
-    current = kept.flat();
-  }
-  return current;
 }
 
 function mergeAtoms(

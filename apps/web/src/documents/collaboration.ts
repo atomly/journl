@@ -3,7 +3,7 @@ import {
   mergeWrite as mergeCollaborativeWrite,
   WriteMergeError,
 } from "@acme/better-editor/collaboration/merge-write";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { and, eq, isNotNull, lte } from "@acme/db";
 import {
   BlockEdge,
@@ -119,7 +119,7 @@ export async function openDocument(ctx: Context, documentId: string) {
       .select()
       .from(BlockEdge)
       .where(eq(BlockEdge.document_id, documentId));
-    const shared = createCollaborativeDocument({
+    const shared = openReplica({
       // Every tab must start from the same empty paragraph, or first
       // keystrokes in two tabs would create two separate paragraphs.
       blocks: documentBlocks(nodes, edges) ?? [emptyParagraph()],
@@ -162,7 +162,7 @@ export async function syncDocument(
     );
   if (since.revision === cursor.revision) return { ...cursor, update: null };
   if (!since.vector) return { ...cursor, update: state };
-  const shared = createCollaborativeDocument({
+  const shared = openReplica({
     definition: journlDocument,
     update: decode(state),
   });
@@ -303,16 +303,17 @@ async function mergeWrite(
   shared: typeof DocumentCollaboration.$inferSelect,
   write: DocumentWrite,
 ) {
-  let merged: Awaited<
-    ReturnType<typeof mergeCollaborativeWrite<typeof journlDocument>>
-  >;
+  const stale = write.base < shared.revision;
+  const ancestor =
+    write.baseState ??
+    (stale ? await stateAt(tx, shared.document_id, write.base) : undefined);
+  let merged: ReturnType<typeof mergeCollaborativeWrite<typeof journlDocument>>;
   try {
-    merged = await mergeCollaborativeWrite({
-      ancestor: () =>
-        write.baseState ?? stateAt(tx, shared.document_id, write.base),
+    merged = mergeCollaborativeWrite({
+      ancestor,
       definition: journlDocument,
       resumes: write.resumes,
-      stale: write.base < shared.revision,
+      stale,
       state: decode(shared.state),
       structureChanged: write.base < shared.structure_revision,
       update: write.update,
@@ -393,13 +394,9 @@ export async function openServerDraft(ctx: Context, documentId: string) {
   const { revision: base, state } = await openDocument(ctx, documentId);
   const baseState = decode(state);
   const edit = <T>(
-    run: (
-      doc: ReturnType<
-        typeof createCollaborativeDocument<typeof journlDocument>
-      >,
-    ) => T,
+    run: (doc: ReturnType<typeof openReplica<typeof journlDocument>>) => T,
   ) => {
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: journlDocument,
       update: baseState,
     });

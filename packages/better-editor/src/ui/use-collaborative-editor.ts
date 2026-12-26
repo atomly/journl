@@ -1,13 +1,13 @@
 "use client";
 
-import type { CollaborativeDocument } from "../engine/collaboration";
+import type { Replica } from "../engine/collaboration";
 import { createCollaborativeEditor } from "../engine/editor";
 import type { DocumentDefinition } from "../spec/types";
 import { type EditorViewOptions, useEditorEngine } from "./use-editor-engine";
 
 export type UseCollaborativeEditorOptions<D extends DocumentDefinition> =
   EditorViewOptions & {
-    document: CollaborativeDocument<D>;
+    document: Replica<D>;
   };
 
 /**

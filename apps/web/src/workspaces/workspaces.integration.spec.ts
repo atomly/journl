@@ -1,4 +1,4 @@
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import * as schema from "@acme/db/schema";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -310,7 +310,7 @@ async function write(
   opened: { documentId: string; revision: number; state: string },
   content: string,
 ) {
-  const tab = createCollaborativeDocument({
+  const tab = openReplica({
     definition: journlDocument,
     update: Buffer.from(opened.state, "base64"),
   });

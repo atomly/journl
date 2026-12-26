@@ -1,4 +1,4 @@
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import {
   applyDocumentOperations,
   type DocumentBlock,
@@ -27,7 +27,7 @@ const original: DocumentBlock[] = [
 ];
 const move = { afterId: null, id: "p", parentId: "h", type: "move" as const };
 test("an existing tab can move a reference after the server reopens its saved history", () => {
-  const replica = createCollaborativeDocument({
+  const replica = openReplica({
     definition: journlDocument,
     update: Buffer.from(history.base, "base64"),
   });
@@ -48,12 +48,12 @@ test("an existing tab can move a reference after the server reopens its saved hi
   }
 });
 test("reopening the full inventory preserves the body and its shared identities", () => {
-  const writer = createCollaborativeDocument({
+  const writer = openReplica({
     blocks: parityBlocks,
     definition: journlDocument,
   });
   try {
-    const reader = createCollaborativeDocument({
+    const reader = openReplica({
       definition: journlDocument,
       update: writer.snapshot(),
     });
@@ -72,11 +72,11 @@ test("reopening the full inventory preserves the body and its shared identities"
 });
 
 test("replicas exchange updates starting from an old saved snapshot", () => {
-  const old = createCollaborativeDocument({
+  const old = openReplica({
     definition: journlDocument,
     update: Buffer.from(history.base, "base64"),
   });
-  const next = createCollaborativeDocument({
+  const next = openReplica({
     definition: journlDocument,
     update: old.snapshot(),
   });

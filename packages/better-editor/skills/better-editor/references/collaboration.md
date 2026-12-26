@@ -177,11 +177,11 @@ replica. Rebuilding a replica from identical JSON gives it different shared
 identities.
 
 ```ts
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { definition, type Operation } from "./definition";
 
 export function edit(snapshot: Uint8Array, operations: Operation[]) {
-  const replica = createCollaborativeDocument({ definition, update: snapshot });
+  const replica = openReplica({ definition, update: snapshot });
   try {
     return replica.edit(operations);
   } finally {

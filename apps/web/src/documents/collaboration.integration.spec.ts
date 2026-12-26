@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
@@ -184,7 +184,7 @@ function commitFrom(
   operations: DocumentOperation[],
   id = randomUUID(),
 ) {
-  const replica = createCollaborativeDocument({
+  const replica = openReplica({
     definition: journlDocument,
     update: bytes(opened.state),
   });
@@ -267,7 +267,7 @@ test.each(["move first", "text first"] as const)(
       { id: third },
     ];
     expect(await savedBlocks(page.id)).toMatchObject(expected);
-    const tab = createCollaborativeDocument({
+    const tab = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
     });
@@ -363,7 +363,7 @@ test.each(["agent", "person"] as const)(
 
 test("typing into a block that was just removed stays, however long it goes on", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
-  const typist = createCollaborativeDocument({
+  const typist = openReplica({
     definition: journlDocument,
     update: bytes(opened.state),
   });
@@ -416,7 +416,7 @@ test("two people changing one heading are merged letter by letter", async () => 
   };
   expect(await savedBlocks(page.id)).toMatchObject([expected, {}, {}]);
   // Every tab ends up with the same document.
-  const reopened = createCollaborativeDocument({
+  const reopened = openReplica({
     definition: journlDocument,
     update: bytes((await reopen(documentId)).state),
   });
@@ -675,7 +675,7 @@ test("one stream carries edits, renames and moves, starting with the current sta
     const edit = tab.received[2];
     if (edit?.type !== "revision" || !edit.update)
       throw new Error("The edit was not streamed");
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
     });
@@ -804,7 +804,7 @@ test.each(["move first", "paste first"])(
     expect(await commitFrom(opened, [late], receiptId)).toEqual(receipt);
     const reopened = await reopen(documentId);
     expect(reopened.revision).toBe(opened.revision + 2);
-    const replica = createCollaborativeDocument({
+    const replica = openReplica({
       definition: journlDocument,
       update: bytes(reopened.state),
     });

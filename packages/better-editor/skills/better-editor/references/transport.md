@@ -20,13 +20,13 @@ import type {
   SessionEvents,
   SessionWrite,
 } from "@acme/better-editor/collaboration/session";
-import { createCollaborativeDocument } from "@acme/better-editor/engine/collaboration";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import type { Transport } from "./connect";
 import { definition } from "./definition";
 import { merge } from "./merge";
 
 export function memory(): Transport {
-  const seed = createCollaborativeDocument({
+  const seed = openReplica({
     definition,
     blocks: [{ id: "intro", type: "paragraph", content: "Start" }],
   });

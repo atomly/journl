@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import { AllSelection } from "@tiptap/pm/state";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { parseBlock, testDocument } from "../testing/contract";
 import { tableCells } from "../testing/table";
 import {
-  createCollaborativeDocument,
   diffCollaborationSnapshots,
+  openReplica,
+  seedCollaborationState,
 } from "./collaboration";
 import { createCollaborativeEditor } from "./editor";
 import { closeEditorHistory, TABLE_EXTENSION_META } from "./metadata";
@@ -19,7 +20,7 @@ import {
 import { tableExtensions } from "./table-schema";
 
 test("a snapshot delta carries deletions and can be applied twice", () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [
       parseBlock({ content: "Remove me", id: "removed", type: "paragraph" }),
       parseBlock({ content: "Keep me", id: "kept", type: "paragraph" }),
@@ -27,7 +28,7 @@ test("a snapshot delta carries deletions and can be applied twice", () => {
     definition: testDocument,
   });
   const before = server.snapshot();
-  const reader = createCollaborativeDocument({
+  const reader = openReplica({
     definition: testDocument,
     update: before,
   });
@@ -48,21 +49,119 @@ test("a snapshot delta carries deletions and can be applied twice", () => {
   }
 });
 
+describe("an edit to a paragraph changes only the letters that differ", () => {
+  const fox = "The quick brown fox jumps over the lazy dog.";
+  const textOf = (document: {
+    blocks(): readonly { content?: unknown }[];
+  }): string[] =>
+    document
+      .blocks()
+      .map(({ content }) =>
+        Array.isArray(content)
+          ? content.map((run) => String(run.text ?? "")).join("")
+          : "",
+      );
+  /** What two copies of one paragraph become after both edits. */
+  function editBoth(
+    content: unknown,
+    first: { content: unknown },
+    second: { content: unknown },
+  ) {
+    const seed = seedCollaborationState({
+      blocks: [parseBlock({ content, id: "p", type: "paragraph" })],
+      definition: testDocument,
+    });
+    const [a, b] = [first, second].map((data) => {
+      const copy = openReplica({
+        definition: testDocument,
+        update: seed,
+      });
+      const {
+        id,
+        children: _,
+        ...rest
+      } = parseBlock({
+        ...data,
+        id: "p",
+        type: "paragraph",
+      });
+      copy.edit([{ data: rest, id, type: "update" }]);
+      return copy;
+    });
+    if (!a || !b) throw new Error("Expected two copies");
+    a.applyUpdate(b.snapshot());
+    b.applyUpdate(a.snapshot());
+    expect(a.blocks()).toEqual(b.blocks());
+    return a;
+  }
+
+  test("so two edits at both ends keep the middle once", () => {
+    const merged = editBoth(
+      fox,
+      { content: `Look! ${fox} Again.` },
+      { content: `Today: ${fox} Really.` },
+    );
+    const [text] = textOf(merged);
+    expect(text?.split(fox)).toHaveLength(2);
+    for (const added of ["Look! ", " Again.", "Today: ", " Really."])
+      expect(text).toContain(added);
+  });
+
+  test("also in a long paragraph", () => {
+    const long = Array.from({ length: 300 }, (_, i) => `word${i}`).join(" ");
+    const [text] = textOf(
+      editBoth(
+        long,
+        { content: `One ${long} two.` },
+        { content: `Three ${long} four.` },
+      ),
+    );
+    expect(text?.split(long)).toHaveLength(2);
+    expect(text).toHaveLength(`One Three ${long} two. four.`.length);
+  });
+
+  test("and styles stay on their letters", () => {
+    const bold = (text: string) => ({
+      styles: { bold: true },
+      text,
+      type: "text",
+    });
+    const plain = (text: string) => ({ styles: {}, text, type: "text" });
+    const merged = editBoth(
+      [plain("One "), bold("two"), plain(" three 🙂 four")],
+      {
+        content: [plain("A One "), bold("two"), plain(" three 🙂 four end")],
+      },
+      { content: [plain("One "), bold("two more"), plain(" three 🙃 four")] },
+    );
+    expect(merged.blocks()).toEqual([
+      expect.objectContaining({
+        content: [
+          plain("A One "),
+          bold("two more"),
+          expect.objectContaining({ styles: {} }),
+        ],
+      }),
+    ]);
+    expect(textOf(merged)[0]).toMatch(/^A One two more three 🙃 four end$/u);
+  });
+});
+
 test("two editors merge concurrent typing in one block and keep local Undo separate", () => {
   const block = parseBlock({
     content: "Hello world",
     id: "paragraph",
     type: "paragraph",
   });
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [block],
     definition: testDocument,
   });
-  const a = createCollaborativeDocument({
+  const a = openReplica({
     definition: testDocument,
     update: server.snapshot(),
   });
-  const b = createCollaborativeDocument({
+  const b = openReplica({
     definition: testDocument,
     update: server.snapshot(),
   });
@@ -96,7 +195,7 @@ test("two editors merge concurrent typing in one block and keep local Undo separ
 });
 
 test("the cursor stays in a block that a remote update rebuilt", () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [
       parseBlock({
         content: "Shared line typed",
@@ -107,7 +206,7 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
     ],
     definition: testDocument,
   });
-  const reader = createCollaborativeDocument({
+  const reader = openReplica({
     definition: testDocument,
     update: server.snapshot(),
   });
@@ -152,16 +251,16 @@ test("the cursor stays in a block that a remote update rebuilt", () => {
 });
 
 test("concurrent first keystrokes in an empty paragraph share one text node", () => {
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     blocks: [parseBlock({ id: "empty", type: "paragraph" })],
     definition: testDocument,
   });
   const snapshot = server.snapshot();
-  const a = createCollaborativeDocument({
+  const a = openReplica({
     definition: testDocument,
     update: snapshot,
   });
-  const b = createCollaborativeDocument({
+  const b = openReplica({
     definition: testDocument,
     update: snapshot,
   });
@@ -198,7 +297,7 @@ test("concurrent first keystrokes in an empty paragraph share one text node", ()
 });
 
 function tableWriter() {
-  const writer = createCollaborativeDocument({
+  const writer = openReplica({
     blocks: [
       parseBlock({
         content: {
@@ -224,7 +323,7 @@ function tableWriter() {
 
 test("acknowledging new empty cells preserves the active table selection", () => {
   const { editor, writer } = tableWriter();
-  const server = createCollaborativeDocument({
+  const server = openReplica({
     definition: testDocument,
     update: writer.snapshot(),
   });

@@ -150,6 +150,12 @@ export const parityBlocks: [DocumentBlock, ...DocumentBlock[]] = [
     id: inventoryId(31),
     type: "quote",
   },
+  {
+    content: "A synthetic callout",
+    id: inventoryId(65),
+    props: { backgroundColor: "yellow" },
+    type: "callout",
+  },
   { id: inventoryId(33), type: "divider" },
   {
     content: {

@@ -28,6 +28,8 @@ export function blockPlaceholder(body: Node): string | undefined {
       return "List item";
     case "quote":
       return "Quote";
+    case "callout":
+      return "Callout";
     case "codeBlock":
       return "Code";
     default:

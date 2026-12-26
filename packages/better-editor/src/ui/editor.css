@@ -287,6 +287,53 @@
   padding-left: 1em;
   color: #7d797a;
 }
+/* One box around the text of a callout and the blocks inside it. */
+.better-editor-tiptap [data-block-type="callout"] {
+  border-radius: 10px;
+}
+.better-editor-tiptap
+  [data-block-type="callout"]
+  > [data-better-editor-content] {
+  position: relative;
+  margin-block: 4px;
+  border-radius: inherit;
+  background-color: var(--secondary);
+}
+/* A color that a person chose is on the block, around all of it. */
+.better-editor-tiptap
+  [data-block-type="callout"]
+  > [data-better-editor-content]:has(
+    > [data-better-editor-body][style*="background-color"]
+  ) {
+  background-color: inherit;
+}
+.better-editor-tiptap [data-better-editor-body="callout"] {
+  position: relative;
+  padding: 12px 14px 12px 42px;
+  border-radius: inherit;
+}
+.better-editor-tiptap [data-better-editor-body="callout"]:not(:last-child) {
+  padding-bottom: 3px;
+}
+.better-editor-tiptap
+  [data-better-editor-body="callout"]
+  + [data-better-editor-children] {
+  margin-left: 0;
+  padding: 0 14px 12px 42px;
+}
+.better-editor-tiptap [data-better-editor-body="callout"]::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  background: var(--muted-foreground);
+  /* The message-square-text icon from Lucide. */
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2zM7 11h10M7 15h6M7 7h8'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
 .better-editor-tiptap [data-better-editor-body="divider"] {
   padding-block: 12px;
 }
@@ -483,6 +530,27 @@
   > [data-better-editor-content]
   > [data-better-editor-body]::after {
   top: 4px;
+}
+/* A selected callout is one shape too, with everything in its box. */
+.better-editor-tiptap
+  [data-block-type="callout"][data-block-selected]
+  > [data-better-editor-content]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--better-editor-block-selection, rgb(80 130 245 / 25%));
+  pointer-events: none;
+}
+.better-editor-tiptap
+  [data-block-type="callout"][data-block-selected]
+  [data-better-editor-content]
+  > [data-better-editor-body]::after,
+.better-editor-tiptap
+  [data-block-type="callout"][data-block-selected]
+  [data-block-type="callout"]
+  > [data-better-editor-content]::after {
+  background: none;
 }
 .better-editor-marquee {
   position: fixed;

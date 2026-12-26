@@ -16,6 +16,7 @@ import {
   ListOrdered,
   ListTodo,
   type LucideIcon,
+  MessageSquareText,
   Minus,
   Quote,
   Square,
@@ -26,6 +27,7 @@ import {
 /** By the title of the command, which "Turn into" shows too. */
 const icons: Record<string, LucideIcon> = {
   "Bullet list": List,
+  Callout: MessageSquareText,
   Checklist: ListTodo,
   Code,
   Divider: Minus,

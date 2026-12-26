@@ -68,6 +68,7 @@ export const zBlockData = z.discriminatedUnion("type", [
   inlineBlock("bulletListItem", blockProps.bulletListItem),
   inlineBlock("toggleListItem", blockProps.toggleListItem),
   inlineBlock("quote", blockProps.quote),
+  inlineBlock("callout", blockProps.callout),
   inlineBlock("numberedListItem", blockProps.numberedListItem),
   inlineBlock("checkListItem", blockProps.checkListItem),
   inlineBlock("heading", blockProps.heading),

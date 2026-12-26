@@ -84,6 +84,7 @@ const meta = preview.meta({
 });
 
 const dark = { globals: { theme: "dark" } };
+const phone = { globals: { viewport: { value: "mobile" } } };
 
 /** Drag from the margin beside "Book the ferry" to the next line. */
 async function dragFromMargin(canvasElement: HTMLElement) {
@@ -184,5 +185,53 @@ export const SlashCommands = meta.story({
   },
 });
 
+/** A remark that stands out from the text around it, with more blocks inside. */
+export const Callout = meta.story({
+  args: {
+    blocks: [
+      text("The ferry leaves from pier 4."),
+      {
+        children: [
+          text("The gate closes on time."),
+          {
+            content: "Tickets are in the blue folder",
+            id: createEditorId(),
+            type: "bulletListItem",
+          },
+        ],
+        content: "Be there 30 minutes early.",
+        id: createEditorId(),
+        type: "callout",
+      },
+      text("The way back is on Sunday."),
+    ],
+  },
+  play: async ({ canvas }) => {
+    const remark = await canvas.findByText("Be there 30 minutes early.");
+    const box = remark.closest('[data-block-type="callout"]');
+    await expect(box).toBeVisible();
+    await expect(box).toContainElement(
+      canvas.getByText("Tickets are in the blue folder"),
+    );
+  },
+});
+
+/** The color of a callout fills its whole box. */
+export const ColoredCallout = meta.story({
+  args: {
+    blocks: [
+      {
+        children: [text("The gate closes on time.")],
+        content: "Be there 30 minutes early.",
+        id: createEditorId(),
+        props: { backgroundColor: "blue" },
+        type: "callout",
+      },
+    ],
+  },
+});
+
 export const DarkEmptyNote = EmptyNote.extend(dark);
 export const DarkSlashCommands = SlashCommands.extend(dark);
+export const DarkCallout = Callout.extend(dark);
+export const PhoneCallout = Callout.extend(phone);

@@ -18,6 +18,7 @@
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
     "./engine/metadata": "./src/engine/metadata.ts",
     "./engine/native-block-drag": "./src/engine/native-block-drag.ts",
+    "./engine/placeholder": "./src/engine/placeholder.ts",
     "./engine/schema": "./src/engine/schema.ts",
     "./engine/selection": "./src/engine/selection.ts",
     "./engine/slash-items": "./src/engine/slash-items.ts",

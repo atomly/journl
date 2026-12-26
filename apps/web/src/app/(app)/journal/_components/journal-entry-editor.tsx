@@ -291,13 +291,12 @@ function OpenJournalEntry({
 
   return (
     <JournalEntryContext.Provider value={{ ...entry, flush }}>
-      <div
-        data-journal-empty={
-          empty ? (date > today ? "upcoming" : "past") : undefined
-        }
-      >
+      <div>
         <CollaborativeDocumentEditor
           className={className}
+          placeholder={
+            date > today ? "Write something for this day" : "Start writing"
+          }
           onReady={(instance) => {
             entry.editor.current = instance;
             setEditor(instance);

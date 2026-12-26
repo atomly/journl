@@ -5,6 +5,10 @@ import type { CollaborativeDocument } from "@acme/better-editor/collaboration/co
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
 import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
+import {
+  blockPlaceholder,
+  placeholderExtension,
+} from "@acme/better-editor/engine/placeholder";
 import { documentExtensions } from "@acme/better-editor/engine/schema";
 import {
   defaultSlashItems,
@@ -59,6 +63,8 @@ const codePresentation = createCodeBlockPresentation({
 type ViewProps = {
   extensions?: readonly AnyExtension[];
   className?: string;
+  /** What to write in a document with nothing in it. */
+  placeholder?: string;
   children?: React.ReactNode;
   afterContent?: React.ReactNode;
   services?: DocumentEditorServices;
@@ -114,17 +120,20 @@ function useDocumentOptions({
   extensions: extraExtensions,
   services,
   onReady,
+  placeholder,
 }: ViewProps) {
   const references = useContext(ReferenceClientContext);
   const resolveUrl: ReferenceClient["resolveUrl"] =
     references?.resolveUrl ?? (async () => ({ items: [] }));
   const lookup = useRef({
     normalizeUrl: services?.normalizeReferenceUrl,
+    placeholder,
     resolveUrl,
   });
   useLayoutEffect(() => {
     lookup.current = {
       normalizeUrl: services?.normalizeReferenceUrl,
+      placeholder,
       resolveUrl,
     };
   });
@@ -139,6 +148,13 @@ function useDocumentOptions({
       ...tablePresentationExtensions(),
       highlighting.extension,
       ...blockPresentationExtensions(),
+      placeholderExtension.configure({
+        emptyDocument: () => lookup.current.placeholder,
+        text: (body) =>
+          body.type.name === "paragraph"
+            ? "Type text or / for commands"
+            : blockPlaceholder(body),
+      }),
       dropCursorExtension.configure({ color: "var(--ring)", width: 2 }),
       ...documentExtensions()
         .filter((extension) => extension.name === "codeBlock")

@@ -53,6 +53,7 @@ export const checkListItem = defineBlock("checkListItem", {
   props: blockProps.checkListItem,
 });
 export const toggleListItem = defineBlock("toggleListItem", {
+  collapsible: () => true,
   content: "inline",
   menu: [
     {

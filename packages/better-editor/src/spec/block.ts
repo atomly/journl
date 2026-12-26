@@ -34,12 +34,20 @@ export function defineBlock<
     optionalProps?: Optional;
     menu?: readonly BlockMenuEntry<StandardSchemaV1.InferOutput<S>>[];
     placeholder?: string | ((props: StandardSchemaV1.InferOutput<S>) => string);
+    /** Its level in the outline of a document, such as 2 for a "Heading 2". */
+    outline?: (props: StandardSchemaV1.InferOutput<S>) => number | undefined;
+    /** Whether it has an arrow that hides the blocks inside it. */
+    collapsible?: (props: StandardSchemaV1.InferOutput<S>) => boolean;
   } & (C extends "none"
     ? { fallback: (props: StandardSchemaV1.InferOutput<S>) => Fallback }
     : { fallback?: never }),
 ) {
-  const { props, content, fallback, placeholder } = options;
+  const { collapsible, content, fallback, outline, placeholder, props } =
+    options;
   return Object.freeze({
+    collapsible: collapsible
+      ? (input: unknown) => collapsible(validateProps(props, input, name))
+      : undefined,
     content,
     default: options.default,
     fallback: fallback
@@ -49,6 +57,9 @@ export function defineBlock<
     menu: options.menu,
     name,
     optionalProps: options.optionalProps,
+    outline: outline
+      ? (input: unknown) => outline(validateProps(props, input, name))
+      : undefined,
     placeholder:
       typeof placeholder === "function"
         ? (input: unknown) => placeholder(validateProps(props, input, name))

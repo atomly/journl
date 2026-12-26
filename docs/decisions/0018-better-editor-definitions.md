@@ -3,7 +3,6 @@
 Accepted · 2026-12-18 · Revised 2026-12-24
 
 [0019](0019-structured-table-cells.md) supersedes the table cell compatibility rule.
-[0024](0024-editor-and-parts.md) replaces the rules about who owns each part.
 
 ## Decision
 

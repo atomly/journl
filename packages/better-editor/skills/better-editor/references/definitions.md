@@ -106,6 +106,9 @@ export const tip = defineBlock("tip", {
   definitions too. An entry can go without one.
 - **`shortcut`** is only shown. It does not make the editor react to it.
 - **`placeholder`** can be a function of the properties.
+- **`outline`** returns the level of a heading. The table of contents lists every
+  block that has one.
+- **`collapsible`** says if the block has an arrow that hides what is inside it.
 
 Menus follow the order of the definition. To change a built-in block, spread it:
 `{ ...paragraph, placeholder: () => "Write a comment" }`.

@@ -37,6 +37,10 @@ export type NodeDefinition = {
   readonly menu?: readonly BlockMenuEntry[];
   /** What to write in it while it is empty. */
   readonly placeholder?: (input: unknown) => string;
+  /** Its level in the outline of a document, or nothing if it is not a heading. */
+  readonly outline?: (input: unknown) => number | undefined;
+  /** Whether it has an arrow that hides the blocks inside it. */
+  readonly collapsible?: (input: unknown) => boolean;
 };
 export type MarkDefinition = {
   readonly kind: "mark";

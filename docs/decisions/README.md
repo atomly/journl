@@ -50,7 +50,6 @@ is superseded.
 | [0020 · Give each document one home workspace and each workspace one ordered page tree](0020-personal-workspaces.md) | 2026-12-24 | Accepted |
 | [0021 · Send model calls through AI Gateway and choose a model per task](0021-ai-gateway.md) | 2026-12-24 | Accepted |
 | [0022 · Load the journal around a date and move between days in the browser](0022-one-journal-list.md) | 2026-12-24 | Accepted |
-| [0024 · Let BetterEditor provide the editor, and let apps choose its parts](0024-editor-and-parts.md) | – | Proposed. It replaces the ownership rules of [0018](0018-better-editor-definitions.md) |
 
 See [how to document a change](../../CONTRIBUTING.md#documentation) before
 adding or replacing a record.

@@ -8,14 +8,11 @@ import {
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { selectedBlock } from "./commands";
-import { definitionOf } from "./compile";
+import { blockDefinition } from "./compile";
 
 /** The hint that the definition of a block has for an empty one. */
 function hintOf(body: Node): string | undefined {
-  const { name, schema } = body.type;
-  const block = definitionOf(schema).find((node) => node.name === name);
-  if (block?.kind !== "block") return undefined;
-  return block.placeholder?.(body.attrs.props ?? {});
+  return blockDefinition(body)?.placeholder?.(body.attrs.props ?? {});
 }
 
 /** The position of the block under the mouse, or null. */

@@ -6,7 +6,7 @@ import {
   Mark,
   Node,
 } from "@tiptap/core";
-import type { Schema } from "@tiptap/pm/model";
+import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { compose, defaultBlock } from "../spec/compose";
 import type {
   DocumentDefinition,
@@ -28,6 +28,13 @@ export function definitionOf(schema: Schema): DocumentDefinition {
   if (!schema.topNodeType.spec.betterEditorDefinition)
     throw new Error("Missing document definition");
   return schema.topNodeType.spec.betterEditorDefinition;
+}
+
+/** The definition of the block that has this body. */
+export function blockDefinition(body: PMNode): NodeDefinition | undefined {
+  const { name, schema } = body.type;
+  const block = definitionOf(schema).find((node) => node.name === name);
+  return block?.kind === "block" ? block : undefined;
 }
 
 function customNode(node: NodeDefinition) {

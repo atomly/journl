@@ -21,6 +21,7 @@ const levels = [
 const onlyWhenTyped = (level: number) => level > 3;
 
 export const heading = defineBlock("heading", {
+  collapsible: ({ isToggleable = false }) => isToggleable,
   content: "inline",
   menu: [
     ...levels.map(({ icon, level }) => ({
@@ -43,6 +44,7 @@ export const heading = defineBlock("heading", {
     })),
   ],
   optionalProps: true,
+  outline: ({ level = 1 }) => level,
   placeholder: ({ isToggleable, level = 1 }) =>
     `${isToggleable ? "Toggle heading" : "Heading"} ${level}`,
   props: blockProps.heading,

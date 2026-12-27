@@ -18,8 +18,7 @@ export type DocumentSync = {
   /** Keeps unsent edits on this device. */
   storage: EditStorage;
   /**
-   * Follow everything that happens to a document, including saves of this tab.
-   * See `documents/events.ts`.
+   * Follow the saves of a document, including those of this tab.
    *
    * @returns A function that stops following.
    */
@@ -127,7 +126,6 @@ function createDocumentSync(account: string): DocumentSync {
         subscribeToEvents(documentId, {
           connection: connected,
           event(event) {
-            if (event.type !== "revision") return;
             // The first one only says what is saved already.
             heard(documentId, event.revision, false);
             update(event);

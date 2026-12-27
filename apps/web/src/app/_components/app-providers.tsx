@@ -13,6 +13,7 @@ import { DocumentSaves } from "~/components/editor/document-saves";
 import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { AppEventProvider } from "~/components/events/app-event-context";
 import { AppPreferencesProvider } from "~/components/preferences/app-preferences-provider";
+import { LiveEvents } from "~/events/live-events";
 import { JournlAgentProvider } from "~/hooks/use-journl-agent";
 import { JournlChatProvider } from "~/hooks/use-journl-chat";
 import type { AppPreferences } from "~/preferences/app-preferences";
@@ -49,28 +50,32 @@ export function AppProviders({
           >
             <WorkspaceScope id={open ?? last}>
               <LoadedWorkspaces value={workspaces}>
-                <ErrorToaster />
-                <DocumentSaves />
-                <AppPreferencesProvider initialPreferences={initialPreferences}>
-                  <JournalProvider>
-                    <DrawerProvider>
-                      <JournlAgentProvider>
-                        <JournlChatProvider
-                          owner={owner}
-                          transport={{
-                            api: "/api/ai/journl-agent",
-                          }}
-                          messages={[]}
-                        >
-                          <ChatPresentationProvider>
-                            <SessionGuard owner={owner} />
-                            {children}
-                          </ChatPresentationProvider>
-                        </JournlChatProvider>
-                      </JournlAgentProvider>
-                    </DrawerProvider>
-                  </JournalProvider>
-                </AppPreferencesProvider>
+                <LiveEvents>
+                  <ErrorToaster />
+                  <DocumentSaves />
+                  <AppPreferencesProvider
+                    initialPreferences={initialPreferences}
+                  >
+                    <JournalProvider>
+                      <DrawerProvider>
+                        <JournlAgentProvider>
+                          <JournlChatProvider
+                            owner={owner}
+                            transport={{
+                              api: "/api/ai/journl-agent",
+                            }}
+                            messages={[]}
+                          >
+                            <ChatPresentationProvider>
+                              <SessionGuard owner={owner} />
+                              {children}
+                            </ChatPresentationProvider>
+                          </JournlChatProvider>
+                        </JournlAgentProvider>
+                      </DrawerProvider>
+                    </JournalProvider>
+                  </AppPreferencesProvider>
+                </LiveEvents>
               </LoadedWorkspaces>
             </WorkspaceScope>
           </TRPCReactProvider>

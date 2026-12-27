@@ -2,7 +2,13 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpSubscriptionLink,
+  loggerLink,
+  splitLink,
+} from "@trpc/client";
 import {
   createTRPCContext,
   createTRPCOptionsProxy,
@@ -124,6 +130,7 @@ export function createApiClient(options: {
   onUnauthorized?: () => void;
   workspaceId?: string;
 }) {
+  const url = `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`;
   return createTRPCClient<ApiRouter>({
     links: [
       loggerLink({
@@ -134,20 +141,24 @@ export function createApiClient(options: {
       ...(options.onUnauthorized
         ? [unauthorizedLink(options.onUnauthorized)]
         : []),
-      // Read batches as plain JSON. The streaming link releases a stream
-      // reader for every result, and WebKit can deadlock the page when a
-      // garbage collection starts inside releaseLock():
-      // https://bugs.webkit.org/show_bug.cgi?id=326046
-      httpBatchLink({
-        headers() {
-          const headers = new Headers();
-          headers.set("x-trpc-source", "nextjs-react");
-          if (options.workspaceId)
-            headers.set("x-workspace-id", options.workspaceId);
-          return headers;
-        },
-        transformer: SuperJSON,
-        url: `${typeof window === "undefined" ? env.SERVER_URL : window.location.origin}/api/trpc`,
+      splitLink({
+        condition: ({ type }) => type === "subscription",
+        // Read batches as plain JSON. The streaming link releases a stream
+        // reader for every result, and WebKit can deadlock the page when a
+        // garbage collection starts inside releaseLock():
+        // https://bugs.webkit.org/show_bug.cgi?id=326046
+        false: httpBatchLink({
+          headers() {
+            const headers = new Headers();
+            headers.set("x-trpc-source", "nextjs-react");
+            if (options.workspaceId)
+              headers.set("x-workspace-id", options.workspaceId);
+            return headers;
+          },
+          transformer: SuperJSON,
+          url,
+        }),
+        true: httpSubscriptionLink({ transformer: SuperJSON, url }),
       }),
     ],
   });

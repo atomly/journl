@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./broker": "./src/broker.ts",
     "./client": "./src/client.ts",
     "./env": "./src/env.ts",
     "./relations": "./src/relations.ts",

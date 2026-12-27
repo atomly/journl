@@ -4,14 +4,27 @@ Accepted · 2026-12-14 · Retrospective
 
 ## Context
 
-Several open documents can change while a tab is idle. Broadcasting an edit
+Several open documents can change while a tab is idle. So can the names of notes
+that they mention, and the workspace that they are in. Broadcasting an edit
 before commit could show a change that later rolls back. A disconnected database
 listener can miss notifications even if the browser stays connected.
 
 ## Decision
 
-Publish the document ID and change kind through PostgreSQL `NOTIFY` inside the
-transaction. An edit also carries its revision and the change itself. Each
+Send messages through PostgreSQL `NOTIFY` inside the transaction, with one
+[broker](../../packages/db/src/broker.ts) for two kinds of messages:
+
+| | Saves of a document | What happened in a workspace |
+| --- | --- | --- |
+| Examples | Revision 12 of this document | `pageRenamed`, `entryBecamePage`, `documentMoved` |
+| Carries | The revision, and a small edit itself | IDs only |
+| Goes to | Tabs that have the document open | Every visible tab of the members |
+| After a gap | The revision says what is missing | The tab reads its data again |
+
+The rest of this page is about saves, up to
+[What happened in a workspace](#what-happened-in-a-workspace).
+
+A message about a save carries its revision and the change itself. Each
 server process shares a dedicated `LISTEN` connection. Check access before
 passing anything to a browser’s server-sent events stream. One stream can follow
 several documents. Send the edits when they follow the client’s revision without
@@ -26,8 +39,8 @@ sequenceDiagram
     participant DB as PostgreSQL
     Tab->>Web: Subscribe to visible document IDs
     Web->>DB: Listen and read authorized current revisions
-    Web-->>Tab: Current revisions, titles and mentioned notes
-    DB-->>Web: Committed document ID, event kind and small edits
+    Web-->>Tab: Current revisions
+    DB-->>Web: Committed document ID, revision and small edits
     Web->>DB: Recheck access
     alt Every edit since the last revision sent
         Web-->>Tab: Each revision with its edit
@@ -48,9 +61,7 @@ Signals used to carry no content. The server then compared the last two complete
 states of the document for each edit and each open tab, which meant keeping the
 earlier one. Two quick edits also counted as a gap, so the tab had to sync. A
 tab can follow several journal dates in one stream. The process
-shares a database listener across those streams. Renames and moves use the
-same channel with different event kinds. A rename also signals the notes that
-show the name, see [0004](0004-reference-projections.md#names-come-with-the-note).
+shares a database listener across those streams.
 
 ### Two independent connections can fail
 
@@ -65,6 +76,42 @@ sync request supplies one, the server can send the missing update if it is
 smaller than the full state. A client claiming a revision ahead of the server
 needs conflict handling, since silently accepting an older snapshot could
 lose work.
+
+### What happened in a workspace
+
+[`@acme/events`](../../packages/events/README.md) carries events that are not
+about the writing. The code that makes a change says what happened, and doesn't
+know who listens:
+
+```ts
+await events.publish(pageRenamed, { documentId }, { to: workspaceId, tx });
+```
+
+Say someone renames "Garden", and another tab shows a note that mentions it. The
+event has no title. The tab looks whether it shows that note anywhere, and only
+then asks for the name, through the query that checks access. Before this, the
+server looked up every note that mentions the page and signalled each of them.
+
+- An event goes to a workspace. The server reads the memberships and the session
+  when a tab connects, and again before it sends anything. A document that
+  changes workspace is announced in both.
+- Nothing is stored. A tab that was hidden or offline reads its names again once
+  it is connected. A rename between loading a page and its first connection is
+  not heard, so an open note asks for its title once when it opens. The names of
+  other notes stay as they were loaded until the next change.
+- A tab hears all workspaces of the account on one tRPC subscription, so it
+  needs no input and no workspace header.
+- The server ends a stream before the 60 seconds of the host. It says so first,
+  and the browser opens the next one before it closes the old one.
+
+That second connection costs 72 requests per hour for each visible tab, measured
+in Chromium and WebKit as one new connection every 50 seconds. They come
+beside 72 for the open note. A hidden tab has neither.
+
+A workflow or an email that must not miss an event needs stored events. `publish`
+already gets the transaction, so storing them later changes the broker and not
+the code that publishes. See
+[#582](https://github.com/atomly/journl/issues/582).
 
 ## Consequences
 

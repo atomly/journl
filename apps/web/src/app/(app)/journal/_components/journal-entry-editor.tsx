@@ -4,6 +4,7 @@ import type { DocumentSnapshot } from "@acme/better-editor/collaboration/documen
 import { goTo, read, startWriting } from "@acme/better-editor/engine/open-note";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
+import { useEvent } from "@acme/events/react";
 import type { KnownReferences } from "@acme/references";
 import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,8 +24,10 @@ import {
 import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-document-editor";
 import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
+import { useSavedTitle } from "~/components/editor/use-saved-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
+import { documentMoved } from "~/events/definitions";
 import { useOnline } from "~/hooks/use-online";
 import { formatDate } from "~/lib/format-date";
 import { journalTitle } from "~/lib/journal-date";
@@ -276,15 +279,17 @@ function OpenJournalEntry({
     snapshot,
     {
       href: address,
-      onEvent(event) {
-        // Only pages have titles. The entry became one, so the day has another
-        // document now. What was typed here stays with the page.
-        if (event.type === "title" || event.type === "moved") lookUp();
-        else if (event.type === "revision" && event.revision > 0 && !documentId)
-          markWritten();
+      onSaved(revision) {
+        if (revision > 0 && !documentId) markWritten();
       },
     },
   );
+  // Only pages have titles. The entry became one, so the day has another
+  // document now. What was typed here stays with the page.
+  useSavedTitle(snapshot.documentId, lookUp);
+  useEvent(documentMoved, (moved) => {
+    if (moved.documentId === snapshot.documentId) lookUp();
+  });
 
   // Once the edits of a deleted document are gone, show what the day has now.
   const wasMissing = useRef(false);

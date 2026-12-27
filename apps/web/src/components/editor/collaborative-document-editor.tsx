@@ -16,7 +16,6 @@ import type {
   DocumentWriter,
 } from "~/ai/client/document-edit-session";
 import type { JournlAgentContext } from "~/ai/mastra/agents/journl-agent-context";
-import { useMentionedNames } from "~/components/references/use-mentioned-names";
 import { useReferenceClient } from "~/components/references/use-reference-client";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { noteCommands } from "./block-commands";
@@ -43,7 +42,6 @@ export function CollaborativeDocumentEditor({
   writer?: DocumentWriter;
 }) {
   const references = useReferenceClient();
-  useMentionedNames(props.document.id);
   const { registerEditor } = useJournlAgent();
   const [mounted, setMounted] = useState<{
     document: DocumentEditorProps["document"];

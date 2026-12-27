@@ -12,6 +12,7 @@ import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-d
 import type { PageTitle } from "~/components/editor/page-titles";
 import { useDocument } from "~/components/editor/use-document";
 import { usePageTitle } from "~/components/editor/use-page-title";
+import { useSavedTitle } from "~/components/editor/use-saved-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
@@ -31,11 +32,8 @@ export function PageEditor({
   const address = `/w/${workspaceId}/pages/${id}`;
   const { document, editable, writer } = useDocument(page.document, {
     href: address,
-    onEvent(event) {
-      if (event.type === "title")
-        title.receive({ title: event.title, updated_at: event.updatedAt });
-    },
   });
+  useSavedTitle(documentId, (saved) => title.receive(saved));
   const editor = useRef<Editor>(undefined);
   useAgentPageView(id, title);
   const goToLinkedBlock = (link: string) => {

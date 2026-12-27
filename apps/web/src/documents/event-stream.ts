@@ -1,12 +1,10 @@
 import { once } from "node:events";
 import { and, eq, inArray } from "@acme/db";
 import { db } from "@acme/db/client";
-import { Document, DocumentCollaboration, Page } from "@acme/db/schema";
+import { Document, DocumentCollaboration } from "@acme/db/schema";
 import { canEditDocument } from "./access";
 import { subscribeToDocuments } from "./event-hub";
-import type { DocumentEvent, DocumentEventType } from "./events";
-import { readMentions } from "./mentions";
-import type { DocumentSignal } from "./publish-event";
+import type { DocumentEvent } from "./events";
 
 /** Close before the hosting platform's 60 second limit and ask the browser to reconnect. */
 const STREAM_LIFETIME_MS = 50_000;
@@ -18,9 +16,6 @@ const MAX_WAITING_CHARACTERS = 48 * 1024;
 /** Thrown when a document was deleted or the user lost access to it. */
 class DocumentUnavailable extends Error {}
 
-const visible = (userId: string, documentIds: string[]) =>
-  and(inArray(Document.id, documentIds), canEditDocument(userId));
-
 function readRevisions(userId: string, documentIds: string[]) {
   return db
     .select({
@@ -29,30 +24,14 @@ function readRevisions(userId: string, documentIds: string[]) {
     })
     .from(DocumentCollaboration)
     .innerJoin(Document, eq(Document.id, DocumentCollaboration.document_id))
-    .where(visible(userId, documentIds));
-}
-
-async function readTitles(
-  userId: string,
-  documentIds: string[],
-): Promise<DocumentEvent[]> {
-  const rows = await db
-    .select({
-      documentId: Document.id,
-      title: Page.title,
-      updatedAt: Page.updated_at,
-    })
-    .from(Page)
-    .innerJoin(Document, eq(Document.id, Page.document_id))
-    .where(visible(userId, documentIds));
-  return rows.map((row) => ({ ...row, type: "title" }));
+    .where(and(inArray(Document.id, documentIds), canEditDocument(userId)));
 }
 
 /** Edits of one document that a browser has not received, oldest first. */
 class WaitingEdits {
-  private edits: Extract<DocumentSignal, { type: "revision" }>[] = [];
+  private edits: DocumentEvent[] = [];
 
-  add(edit: Extract<DocumentSignal, { type: "revision" }>) {
+  add(edit: DocumentEvent) {
     this.edits.push(edit);
     const size = this.edits.reduce(
       (sum, { update = "" }) => sum + update.length,
@@ -79,10 +58,7 @@ class WaitingEdits {
   }
 }
 
-const withoutUpdate = ({
-  update: _,
-  ...signal
-}: Extract<DocumentSignal, { type: "revision" }>) => signal;
+const withoutUpdate = ({ update: _, ...event }: DocumentEvent) => event;
 
 /**
  * Turn waiting edits into events, after checking that this person may still
@@ -109,14 +85,13 @@ const frame = (events: readonly DocumentEvent[]) =>
   events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
 /**
- * Stream what happens to a set of documents as server-sent events.
+ * Stream the saves of a set of documents as server-sent events.
  *
- * The stream starts with the current revision, title and mentions of each
- * document, so a browser that reconnects learns what it missed. After that it
- * sends an event per change, a `heartbeat` while idle, and `rotate` when it is
- * about to close normally. It also closes when the session ends or a document
- * disappears. The browser then syncs, and that request reports the actual
- * reason.
+ * The stream starts with the current revision of each document, so a browser
+ * that reconnects learns what it missed. After that it sends an event per save,
+ * a `heartbeat` while idle, and `rotate` when it is about to close normally. It
+ * also closes when the session ends or a document disappears. The browser then
+ * syncs, and that request reports the actual reason.
  *
  * @param options.isSignedIn - Checked again before every event is read.
  * @param options.signal - Aborts when the browser disconnects.
@@ -131,24 +106,16 @@ export async function streamDocumentEvents(options: {
   const { userId } = options;
   const documentIds = [...new Set(options.documentIds)];
 
-  // Repeated signals collapse into one entry, and edits have a limit, so a slow
-  // browser cannot make this grow.
-  const pending = new Map<
-    Exclude<DocumentEventType, "revision">,
-    Set<string>
-  >();
+  // Edits have a limit, so a slow browser cannot make this grow.
   let waiting = new Map<string, WaitingEdits>();
   const wake = new EventTarget();
   const { ready, lost, unsubscribe } = subscribeToDocuments(
     documentIds,
-    (signal) => {
-      const { documentId, type } = signal;
-      if (type === "revision") {
-        const edits = waiting.get(documentId) ?? new WaitingEdits();
-        edits.add(signal);
-        waiting.set(documentId, edits);
-      } else
-        pending.set(type, (pending.get(type) ?? new Set()).add(documentId));
+    (event) => {
+      const { documentId } = event;
+      const edits = waiting.get(documentId) ?? new WaitingEdits();
+      edits.add(event);
+      waiting.set(documentId, edits);
       wake.dispatchEvent(new Event("signal"));
     },
   );
@@ -167,53 +134,25 @@ export async function streamDocumentEvents(options: {
   const sent = new Map<string, number>();
   try {
     await ready;
-    const [revisions, titles, mentions] = await Promise.all([
-      readRevisions(userId, documentIds),
-      readTitles(userId, documentIds),
-      readMentions(userId, documentIds),
-    ]);
+    const revisions = await readRevisions(userId, documentIds);
     if (signal.aborted) return 503;
     if (!revisions.length) {
       canceled.abort();
       return 404;
     }
     for (const row of revisions) sent.set(row.documentId, row.revision);
-    baseline = [
-      ...revisions.map(({ documentId, revision }) => ({
-        documentId,
-        revision,
-        type: "revision" as const,
-      })),
-      ...titles,
-      ...mentions,
-    ];
+    baseline = revisions.map((row) => ({ ...row, type: "revision" }));
   } catch (error) {
     canceled.abort();
     console.error("Could not start a document event stream", { error });
     return 503;
   }
 
-  /** Read current data for every pending signal. Ignores documents the user cannot see. */
-  async function readPending(): Promise<DocumentEvent[]> {
-    const idsOf = (type: Exclude<DocumentEventType, "revision">) =>
-      [...(pending.get(type) ?? [])].filter((id) => sent.has(id));
+  /** Take the edits that wait. Ignores documents the user cannot see. */
+  async function takeEdits(): Promise<DocumentEvent[]> {
     const edits = new Map([...waiting].filter(([id]) => sent.has(id)));
     waiting = new Map();
-    const titles = idsOf("title");
-    const moved = idsOf("moved");
-    const mentioning = idsOf("mentions");
-    pending.clear();
-    const [changed, renamed, mentions] = await Promise.all([
-      edits.size ? readEdits(userId, edits, sent) : [],
-      titles.length ? readTitles(userId, titles) : [],
-      mentioning.length ? readMentions(userId, mentioning) : [],
-    ]);
-    return [
-      ...changed,
-      ...renamed,
-      ...mentions,
-      ...moved.map((documentId) => ({ documentId, type: "moved" as const })),
-    ];
+    return edits.size ? readEdits(userId, edits, sent) : [];
   }
 
   const encoder = new TextEncoder();
@@ -223,9 +162,9 @@ export async function streamDocumentEvents(options: {
   async function nextChunk(): Promise<string | undefined> {
     while (!signal.aborted) {
       const heartbeat = Date.now() >= nextHeartbeat;
-      if (heartbeat || pending.size || waiting.size) {
+      if (heartbeat || waiting.size) {
         if (!(await options.isSignedIn()) || signal.aborted) return;
-        const events = await readPending();
+        const events = await takeEdits();
         if (signal.aborted) return;
         if (heartbeat) nextHeartbeat = Date.now() + HEARTBEAT_INTERVAL_MS;
         if (events.length) return frame(events);

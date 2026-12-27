@@ -390,6 +390,9 @@ importers:
       '@acme/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@acme/events':
+        specifier: workspace:*
+        version: link:../../packages/events
       '@acme/graph':
         specifier: workspace:*
         version: link:../../packages/graph

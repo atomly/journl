@@ -4,6 +4,9 @@ import { handler as corsHandler, setCorsHeaders } from "~/app/api/_cors/cors";
 import { auth } from "~/auth/server";
 import { apiRouter, createTRPCContext } from "~/trpc";
 
+/** For the stream of `events.follow`. It ends itself before that. */
+export const maxDuration = 60;
+
 async function handler(req: NextRequest) {
   const response = await fetchRequestHandler({
     createContext: () =>

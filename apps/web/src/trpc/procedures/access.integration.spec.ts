@@ -12,6 +12,7 @@ import { type BlockTransaction, saveBlocks } from "~/model/blocks";
 import { createPostgresFixture } from "~/testing/postgres";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 import { documentRouter } from "./document";
+import { eventsRouter } from "./events";
 import { exploreRouter } from "./explore";
 import { foldersRouter } from "./folders";
 import type { ApiRouter } from "./index";
@@ -77,6 +78,7 @@ async function undone(work: () => Promise<void>) {
 type AccountRouters = "chat" | "invite" | "subscription" | "usage";
 const routers = {
   document: documentRouter,
+  events: eventsRouter,
   explore: exploreRouter,
   folders: foldersRouter,
   journal: journalRouter,
@@ -329,6 +331,7 @@ const calls: Record<string, (s: Seed, account: string) => unknown> = {
     readFrom: readFrom(),
     threshold: 0,
   }),
+  "pages.getTitle": (s) => ({ documentId: s.documentId }),
   "pages.updateTitle": (s, account) => ({
     account,
     documentId: s.documentId,
@@ -394,7 +397,12 @@ const answers: Record<string, RegExp> = {
   "workspace.counts": /"pages":2/,
 };
 /** They take nothing that could name someone else's notes. */
-const harmless = ["workspace.create", "workspace.list"];
+const harmless = [
+  // `events.integration.spec.ts` covers who hears what.
+  "events.follow",
+  "workspace.create",
+  "workspace.list",
+];
 
 const run = (
   account: string,

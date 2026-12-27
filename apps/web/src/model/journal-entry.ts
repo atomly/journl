@@ -10,8 +10,8 @@ import {
 import { parseBlock } from "@acme/document";
 import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
-import { publishNewName } from "~/documents/mentions";
-import { publishDocumentEvent } from "~/documents/publish-event";
+import { documentMoved, entryBecamePage } from "~/events/definitions";
+import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { saveBlocks } from "./blocks";
 import type { Db } from "./db";
@@ -80,10 +80,11 @@ export async function moveJournalEntry(
     .returning({ documentId: JournalReservation.document_id });
   if (blank) {
     await tx.delete(Document).where(eq(Document.id, blank.documentId));
-    await publishDocumentEvent(tx, {
-      documentId: blank.documentId,
-      type: "moved",
-    });
+    await events.publish(
+      documentMoved,
+      { documentId: blank.documentId },
+      { to: destination, tx },
+    );
   }
   await moveDocuments(tx, source, destination, [entry.documentId]);
   for (const id of order) await markExploreDirty(tx, id);
@@ -252,7 +253,10 @@ export async function convertEntryToPage(
       type: "block_upsert",
     },
   ]);
-  await publishDocumentEvent(tx, { documentId, type: "moved" });
-  await publishNewName(tx, { documentId, userId: author.userId });
+  await events.publish(
+    entryBecamePage,
+    { documentId },
+    { to: workspaceId, tx },
+  );
   return { page: item.page };
 }

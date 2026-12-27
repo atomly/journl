@@ -23,7 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
 import { nearbyDates } from "~/lib/journal-date";
-import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
+import { readableWorkspaces, zReadFrom } from "~/model/workspace";
 import { workspaceProcedure } from "../trpc";
 
 /** The last result of one kind on a page of results. */

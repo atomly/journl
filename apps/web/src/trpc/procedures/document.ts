@@ -1,15 +1,13 @@
 import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
-import { and, eq } from "@acme/db";
-import { Document, DocumentReference, zDocument } from "@acme/db/schema";
+import { zDocument } from "@acme/db/schema";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { documentServer } from "~/documents/document-adapter";
 import { maxWriteSize } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
-import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import { deleteDocument } from "~/model/document";
 import { editProcedure } from "../shared/edit-procedure";
 import { workspaceProcedure } from "../trpc";
-import { detachDocumentPageEdges, lockTreeOwner } from "./tree-helpers";
 
 const bytes = z.base64().max(maxWriteSize);
 
@@ -69,46 +67,11 @@ export const documentRouter = {
   delete: workspaceProcedure
     .input(zDocument.pick({ id: true }))
     .mutation(async ({ ctx, input }) => {
-      const result = await ctx.db.transaction(async (tx) => {
-        await lockTreeOwner(tx, ctx.workspaceId);
-        await lockExploreOwner(tx, ctx.workspaceId);
-        const [owned] = await tx
-          .select({ id: Document.id })
-          .from(Document)
-          .where(
-            and(
-              eq(Document.id, input.id),
-              eq(Document.workspace_id, ctx.workspaceId),
-            ),
-          )
-          .for("update");
-        if (!owned) return [];
-
-        // Cascading deletion clears foreign keys but cannot reconnect sibling edges.
-        await detachDocumentPageEdges(tx, input.id, ctx.workspaceId);
-
-        await tx
-          .delete(DocumentReference)
-          .where(
-            and(
-              eq(DocumentReference.workspace_id, ctx.workspaceId),
-              eq(DocumentReference.target_document_id, input.id),
-              eq(DocumentReference.target_identity, "route"),
-            ),
-          );
-        await markExploreDirty(tx, ctx.workspaceId);
-        return await tx
-          .delete(Document)
-          .where(
-            and(
-              eq(Document.id, input.id),
-              eq(Document.workspace_id, ctx.workspaceId),
-            ),
-          )
-          .returning();
-      });
+      const deleted = await ctx.db.transaction((tx) =>
+        deleteDocument(tx, ctx.workspaceId, input.id),
+      );
       await dispatchExploreRefresh(ctx.workspaceId);
-      return result;
+      return deleted;
     }),
   /** Read what a browser is missing, for example after a reconnect. */
   read: documentProcedure

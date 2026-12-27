@@ -13,19 +13,16 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
 import {
+  addGraphOccurrence,
+  createGraphSourceExcerpt,
+  type GraphSourceExcerpt,
+} from "~/references/graph-sources";
+import {
   getExternalGraphTitle,
   getGraphDocumentTargetKey,
 } from "~/references/graph-utils";
-
+import { blockText, truncate } from "~/references/note-text";
 import { workspaceProcedure } from "../trpc";
-
-import {
-  addGraphOccurrence,
-  blockText,
-  createGraphSourceExcerpt,
-  type GraphSourceExcerpt,
-  truncate,
-} from "./reference-api-helpers";
 
 export const referenceGraphProcedures = {
   getGraph: workspaceProcedure

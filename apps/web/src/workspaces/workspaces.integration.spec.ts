@@ -6,6 +6,9 @@ import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
+import { moveToWorkspace } from "~/model/tree/move";
+import { readSiblings } from "~/model/tree/order";
+import { openWorkspaces } from "~/model/workspace";
 import { createPostgresFixture } from "~/testing/postgres";
 import { documentRouter } from "~/trpc/procedures/document";
 import { journalRouter } from "~/trpc/procedures/journal";
@@ -14,11 +17,8 @@ import { referenceEmbedProcedures } from "~/trpc/procedures/reference-embed-proc
 import { referenceNeighborsProcedures } from "~/trpc/procedures/reference-neighbors-procedures";
 import { referenceSearchProcedures } from "~/trpc/procedures/reference-search-procedures";
 import { treeRouter } from "~/trpc/procedures/tree";
-import { orderedChildren } from "~/trpc/procedures/tree-helpers";
 import { workspaceRouter } from "~/trpc/procedures/workspace";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
-import { moveSubtree } from "./move";
-import { openWorkspaces } from "./server";
 
 vi.mock("@acme/db/client", () => ({ db: {} }));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -138,14 +138,7 @@ test("move a folder tree, preserving document IDs, child order and links while d
     [`/pages/${first.page.id}`, `/pages/${second.page.id}`].sort(),
   );
   expect(
-    (
-      await orderedChildren({
-        db,
-        limit: 5,
-        parentNodeId: folder.node_id,
-        workspaceId: work.id,
-      })
-    ).edges.map((e) => e.node_id),
+    (await readSiblings(db, work.id, folder.node_id)).map((e) => e.node_id),
   ).toEqual([second.node_id, first.node_id]);
   expect(await personal.pages.getById({ id: first.page.id })).toBeNull();
   expect((await other.pages.getById({ id: first.page.id }))?.document_id).toBe(
@@ -289,38 +282,15 @@ test("a failed move rolls back both lists and the document's home", async () => 
     destination,
     title: "Also keep",
   });
-  const before = await orderedChildren({
-    db,
-    limit: 5,
-    parentNodeId: null,
-    workspaceId: homes.sam,
-  });
+  const before = await readSiblings(db, homes.sam, null);
   await expect(
     db.transaction(async (tx) => {
-      await moveSubtree(tx, homes.sam, work.id, first.node_id);
+      await moveToWorkspace(tx, homes.sam, work.id, first.node_id);
       throw new Error("interrupted");
     }),
   ).rejects.toThrow("interrupted");
-  expect(
-    (
-      await orderedChildren({
-        db,
-        limit: 5,
-        parentNodeId: null,
-        workspaceId: homes.sam,
-      })
-    ).edges,
-  ).toEqual(before.edges);
-  expect(
-    (
-      await orderedChildren({
-        db,
-        limit: 5,
-        parentNodeId: null,
-        workspaceId: work.id,
-      })
-    ).edges,
-  ).toEqual([]);
+  expect(await readSiblings(db, homes.sam, null)).toEqual(before);
+  expect(await readSiblings(db, work.id, null)).toEqual([]);
   expect(await personal.pages.getById({ id: first.page.id })).toMatchObject({
     document_id: first.page.document_id,
   });

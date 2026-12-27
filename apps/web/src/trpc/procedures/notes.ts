@@ -9,7 +9,7 @@ import { getUsageQuota } from "@acme/db/usage";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
-import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
+import { readableWorkspaces, zReadFrom } from "~/model/workspace";
 import { type TRPCContext, workspaceProcedure } from "../trpc";
 
 type Note =

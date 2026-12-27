@@ -196,7 +196,7 @@ original.
   [switching](https://github.com/atomly/journl/issues/569) and
   [search and AI](https://github.com/atomly/journl/issues/570).
 - [Workspace and membership](../../packages/db/src/core/workspace.schema.ts)
-  and [moves](../../apps/web/src/workspaces/move.ts).
+  and [moves](../../apps/web/src/model/tree/move.ts).
 - [The workspace on screen](../../apps/web/src/workspaces/workspace-scope.tsx),
   [document access](../../apps/web/src/documents/access.ts) and
   [assistant scope](../../apps/web/src/ai/workspace-scope.ts).

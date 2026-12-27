@@ -11,16 +11,10 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
-import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
-
+import { readableWorkspaces, zReadFrom } from "~/model/workspace";
+import { blockText, truncate } from "~/references/note-text";
+import { externalPreview, resolveInternal } from "~/references/resolve-target";
 import { workspaceProcedure } from "../trpc";
-
-import {
-  blockText,
-  externalPreview,
-  resolveInternal,
-  truncate,
-} from "./reference-api-helpers";
 
 export const referenceNeighborsProcedures = {
   queryNeighbors: workspaceProcedure

@@ -115,3 +115,61 @@ test("a link or bold text around blocks stays on their text", () => {
     "- **Two**",
   ]);
 });
+
+test("bold, italic, underlined and struck text from Google Docs stays that way", () => {
+  const span = (style: string, text: string) =>
+    `<span style="font-size:11pt;font-weight:400;font-style:normal;text-decoration:none;${style}">${text}</span>`;
+  const docs = (html: string) =>
+    `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">${html}</b>`;
+  const [block] = pastedBlocks(
+    docs(
+      `<p>${span("", "Plain ")}${span("font-weight:700", "bold")}${span("font-style:italic", "italic")}${span("text-decoration:underline", "under")}${span("text-decoration:line-through", "struck")}${span("font-weight:700;font-style:italic", "both")}</p>`,
+    ),
+  );
+  expect(block).toMatchObject({
+    content: [
+      { styles: {}, text: "Plain " },
+      { styles: { bold: true }, text: "bold" },
+      { styles: { italic: true }, text: "italic" },
+      { styles: { underline: true }, text: "under" },
+      { styles: { strike: true }, text: "struck" },
+      { styles: { bold: true, italic: true }, text: "both" },
+    ],
+  });
+  // A copied word has no paragraph around it.
+  expect(pasted(docs(span("font-weight:700", "word")))).toEqual(["**word**"]);
+  expect(pasted(docs(span("", "word")))).toEqual(["word"]);
+  // Google Docs underlines each link.
+  expect(
+    pastedBlocks(
+      docs(
+        `<p><a href="https://example.com/" style="text-decoration:none">${span("text-decoration:underline", "link")}</a></p>`,
+      ),
+    ),
+  ).toMatchObject([
+    {
+      content: [
+        {
+          content: [{ styles: {}, text: "link" }],
+          href: "https://example.com/",
+        },
+      ],
+    },
+  ]);
+});
+
+test("formatting in another program's elements is read, and that of a whole block is not", () => {
+  expect(
+    pasted(
+      "<p><b>bold</b> <i>italic</i> <del>gone</del> <strike>old</strike></p>",
+    ),
+  ).toEqual(["**bold** *italic* ~~gone~~ ~~old~~"]);
+  expect(
+    pasted(
+      '<h2 style="font-weight:700">Title</h2><p><strong>bold<span style="font-weight:400"> not</span></strong></p>',
+    ),
+  ).toEqual(["## Title", "**bold** not"]);
+  expect(pasted("<p><b>As shown<sup>2</sup></b></p>")).toEqual([
+    "**As shown2**",
+  ]);
+});

@@ -56,6 +56,69 @@ function unwrapBlocks(root: DocumentFragment) {
   }
 }
 
+/** The styles of an inline element. Those of a block are left out. */
+const inlineStyles = (element: Element): Partial<CSSStyleDeclaration> =>
+  element instanceof HTMLElement &&
+  element.matches(`${inlineElements},strike`) &&
+  !element.querySelector(blockElements)
+    ? element.style
+    : {};
+
+/**
+ * Write bold, italic, underlined and struck text with the elements that the
+ * editor reads. Google Docs writes them as styles, and Word as `<b>` and `<i>`.
+ *
+ * Styles of a whole block are left out. They say how that page draws a heading,
+ * not what somebody made bold.
+ */
+function readFormats(root: DocumentFragment) {
+  const texts: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode())
+    if (walker.currentNode instanceof Text) texts.push(walker.currentNode);
+
+  const formatted = texts.map((text) => {
+    let bold: boolean | undefined;
+    let italic: boolean | undefined;
+    let underline = false;
+    let strike = false;
+    let element = text.parentElement;
+    for (; element; element = element.parentElement) {
+      const { fontStyle, fontWeight, textDecoration, textDecorationLine } =
+        inlineStyles(element);
+      const lines = `${textDecoration} ${textDecorationLine}`;
+      const isInLink = element.closest("a") !== null;
+      // The closest element decides, and its style counts more than its name.
+      if (fontWeight)
+        bold ??= /^bold/.test(fontWeight) || Number(fontWeight) >= 600;
+      else if (element.matches("b,strong")) bold ??= true;
+      if (fontStyle) italic ??= /^(italic|oblique)/.test(fontStyle);
+      else if (element.matches("i,em")) italic ??= true;
+      underline ||=
+        element.matches("u") ||
+        // Every link in Google Docs has this style.
+        (lines.includes("underline") && !isInLink);
+      strike ||=
+        element.matches("s,del,strike") || lines.includes("line-through");
+    }
+    const names = [
+      ...(bold ? ["strong"] : []),
+      ...(italic ? ["em"] : []),
+      ...(underline ? ["u"] : []),
+      ...(strike ? ["s"] : []),
+    ];
+    return { names, text };
+  });
+  for (const element of root.querySelectorAll("b,strong,i,em,u,s,del,strike"))
+    element.replaceWith(...element.childNodes);
+  for (const { names, text } of formatted)
+    for (const name of names) {
+      const format = document.createElement(name);
+      text.replaceWith(format);
+      format.append(text);
+    }
+}
+
 /** Leave only items, and the blocks that nested lists became, in a list. Loose
  * text gets an item and a wrapper around items goes away, so nothing is lost. */
 function tidyList(list: Element) {
@@ -138,6 +201,7 @@ export function normalizePastedHTML(
   if (!isOwned) {
     removeHidden(template.content);
     unwrapBlocks(template.content);
+    readFormats(template.content);
   }
   for (const list of [
     ...template.content.querySelectorAll("ul,ol"),

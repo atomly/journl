@@ -120,11 +120,13 @@ test("the header keeps pointing out a damaged day while someone writes beside it
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  // Before the saves are held, or the last one of the first sentence can be
+  // held without being seen. The next letters wait for that one.
+  const saving = page.waitForRequest(requests.saves);
   await page.route(requests.saves, async (route) => {
     await held;
     await route.continue();
   });
-  const saving = page.waitForRequest(requests.saves);
   await page.keyboard.type("Rain.");
   await saving;
   const scroller = page.locator("[data-app-container]");

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { embed, embedMany } from "ai";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -9,7 +10,6 @@ import { notesRouter } from "~/trpc/procedures/notes";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 import { runDocumentEmbedding } from "~/workflows/document-embedding";
-import { listWorkspaces } from "~/workspaces/server";
 
 const database = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("@acme/db/client", () => ({
@@ -39,6 +39,7 @@ const { db } = createPostgresFixture(schema);
 database.current = db;
 
 const owner = "sam";
+const workspaceId = crypto.randomUUID();
 const caller = createTRPCRouter({
   journal: journalRouter,
   notes: notesRouter,
@@ -47,7 +48,7 @@ const caller = createTRPCRouter({
   db,
   headers: new Headers(),
   session: { user: { id: owner } },
-  workspaceId: owner,
+  workspaceId,
 } as TRPCContext);
 
 /** A unit vector whose similarity to the query is `similarity`. */
@@ -62,7 +63,7 @@ function vectorLike(similarity: number) {
 async function writeDocument(content: string) {
   const [document] = await db
     .insert(schema.Document)
-    .values({ user_id: owner, workspace_id: owner })
+    .values({ user_id: owner, workspace_id: workspaceId })
     .returning();
   if (!document) throw new Error("Missing document");
   await db.insert(schema.BlockNode).values({
@@ -70,7 +71,7 @@ async function writeDocument(content: string) {
     document_id: document.id,
     id: randomUUID(),
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
   await db.insert(schema.DocumentEmbeddingOutbox).values({
     document_id: document.id,
@@ -94,7 +95,7 @@ async function addOtherModel(documentId: string) {
     model: "example/another-model",
     user_id: owner,
     vector: vectorLike(1),
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
 }
 
@@ -113,7 +114,12 @@ beforeEach(async () => {
   await db
     .insert(schema.user)
     .values({ email: "sam@example.invalid", id: owner, name: "Sam" });
-  await listWorkspaces(db, owner);
+  await createWorkspace(db, {
+    icon: "House",
+    id: workspaceId,
+    name: "Personal",
+    owner_id: owner,
+  });
 });
 
 test("every search only compares vectors from the current model", async () => {
@@ -122,14 +128,14 @@ test("every search only compares vectors from the current model", async () => {
     document_id: page,
     title: "Garden",
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
   const entry = await writeDocument("Planted the garden");
   await db.insert(schema.JournalEntry).values({
     date: "2026-12-24",
     document_id: entry,
     user_id: owner,
-    workspace_id: owner,
+    workspace_id: workspaceId,
   });
 
   const [stored] = await db

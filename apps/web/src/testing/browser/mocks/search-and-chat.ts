@@ -18,7 +18,7 @@ export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes
       similarity: 0.95,
       type: "page",
       updated_at: "2026-01-02T12:00:00Z",
-      workspaceId: browserFixture.owner,
+      workspaceId: browserFixture.workspaces.owner,
     },
     {
       content: "Synthetic journal result about noticing ordinary details.",
@@ -28,7 +28,7 @@ export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes
       similarity: 0.9,
       type: "journal",
       updated_at: "2026-01-02T12:00:00Z",
-      workspaceId: browserFixture.owner,
+      workspaceId: browserFixture.workspaces.owner,
     },
   ];
 export const chatHistory: UIMessage[] = Array.from(

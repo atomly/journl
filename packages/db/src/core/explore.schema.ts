@@ -13,20 +13,15 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { Document } from "./document.schema.ts";
-import { Workspace } from "./workspace.schema.ts";
+import { workspaceKey } from "./workspace.schema.ts";
 
-// The column is still named user_id, but it holds a workspace ID.
-const owner = () =>
-  text("user_id")
-    .notNull()
-    .references(() => Workspace.id, { onDelete: "cascade" });
 const time = () =>
   timestamp({ mode: "string", withTimezone: true }).notNull().defaultNow();
 
 export const ExploreState = snakeCase.table.withRLS(
   "explore_state",
   {
-    workspace_id: owner().primaryKey(),
+    workspace_id: workspaceKey().primaryKey(),
     source_revision: integer().notNull().default(0),
     published_revision: integer().notNull().default(-1),
     active_snapshot_id: uuid(),
@@ -47,7 +42,7 @@ export const ExploreSnapshot = snakeCase.table.withRLS(
   "explore_snapshot",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     source_revision: integer().notNull(),
     algorithm_version: text().notNull(),
     // Only complete calculations are persisted; failures leave the previous ready snapshot.
@@ -70,7 +65,7 @@ export const ExploreCluster = snakeCase.table.withRLS(
   "explore_cluster",
   {
     id: uuid().notNull().primaryKey().defaultRandom(),
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     manual_name: text(),
     retired_at: timestamp({ mode: "string", withTimezone: true }),
   },
@@ -80,7 +75,7 @@ export const ExploreCluster = snakeCase.table.withRLS(
 export const ExploreClusterSnapshot = snakeCase.table.withRLS(
   "explore_cluster_snapshot",
   {
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     generated_name: text().notNull(),
@@ -117,7 +112,7 @@ export const ExploreClusterSnapshot = snakeCase.table.withRLS(
 export const ExploreClusterMember = snakeCase.table.withRLS(
   "explore_cluster_member",
   {
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     document_id: uuid()
@@ -162,7 +157,7 @@ export const ExploreClusterMember = snakeCase.table.withRLS(
 export const ExploreClusterSource = snakeCase.table.withRLS(
   "explore_cluster_source",
   {
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     snapshot_id: uuid().notNull(),
     cluster_id: uuid().notNull(),
     target_key: text().notNull(),
@@ -185,7 +180,7 @@ export const ExploreClusterSource = snakeCase.table.withRLS(
 export const ExploreClusterLineage = snakeCase.table.withRLS(
   "explore_cluster_lineage",
   {
-    workspace_id: owner(),
+    workspace_id: workspaceKey(),
     from_id: uuid().notNull(),
     to_id: uuid().notNull(),
     source_revision: integer().notNull().default(0),
@@ -219,7 +214,7 @@ export const ExploreClusterLineage = snakeCase.table.withRLS(
 export const ExploreRefreshOutbox = snakeCase.table.withRLS(
   "explore_refresh_outbox",
   {
-    workspace_id: owner().primaryKey(),
+    workspace_id: workspaceKey().primaryKey(),
     revision: integer().notNull(),
     requested_at: time(),
     dispatched_at: timestamp({ mode: "string", withTimezone: true }),

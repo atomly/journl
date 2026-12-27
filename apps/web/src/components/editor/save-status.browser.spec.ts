@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   expect,
   refuseSaves,
@@ -8,9 +8,12 @@ import {
 } from "~/testing/browser/fixtures";
 import { pageText, saveStatus } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 const COMMITS = requests.saves;
 const TITLES = "**/api/trpc/*pages.updateTitle**";
-const PAGE = `/pages/${fixtureId(24)}`;
+const PAGE = `${home}/pages/${fixtureId(24)}`;
 const LINES = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a page`);
 
 // Not by role: the editor is only a textbox while it can be edited.
@@ -97,7 +100,7 @@ test("the journal shows a lost connection once, not for every entry", async ({
   page,
   context,
 }) => {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
   await context.setOffline(true);
   await expect(icon(page, "Offline")).toBeVisible();

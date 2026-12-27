@@ -4,11 +4,12 @@ import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Compass, List, Map as MapIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import type { ExploreCamera } from "../../graph/_components/explore-flow";
 import { useExploreState } from "./explore-state";
 import { ThreadCard, ThreadMap } from "./thread-map";
@@ -30,6 +31,7 @@ type RecentNotesState = {
 };
 
 export function ExploreOverview() {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const [view, setView] = useExploreState<OverviewState>("overview:flow-v1", {
     camera: undefined,
@@ -253,7 +255,7 @@ export function ExploreOverview() {
                   {connections.data?.items.map((thread) => (
                     <Link
                       key={thread.id}
-                      href={`/explore/clusters/${thread.id}`}
+                      href={`/w/${workspaceId}/explore/clusters/${thread.id}`}
                       className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent"
                     >
                       {thread.name}
@@ -369,6 +371,7 @@ export function PageButtons({
   );
 }
 function RecentNotes() {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const [view, setView] = useExploreState<RecentNotesState>("recent", {
     cursor: undefined,
@@ -445,7 +448,7 @@ function RecentNotes() {
             {query.data.items.map((n) => (
               <Link
                 key={n.id}
-                href={`/explore/notes/${n.id}`}
+                href={`/w/${workspaceId}/explore/notes/${n.id}`}
                 className="flex min-w-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="truncate text-sm">{getExploreTitle(n)}</span>

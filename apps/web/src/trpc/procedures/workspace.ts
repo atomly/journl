@@ -1,4 +1,4 @@
-import { and, count, eq, sql } from "@acme/db";
+import { and, eq, sql } from "@acme/db";
 import {
   Folder,
   JournalEntry,
@@ -6,6 +6,7 @@ import {
   Workspace,
   WorkspaceMember,
 } from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { TRPCError, type TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
@@ -19,7 +20,7 @@ import {
 import { accountProcedure, protectedProcedure } from "../trpc";
 import { zTreeDestination } from "./tree-helpers";
 
-const id = z.string().min(1);
+const id = z.uuid();
 const target = z.object({ id });
 function conflict(): never {
   throw new TRPCError({
@@ -30,48 +31,22 @@ function conflict(): never {
 
 export const workspaceRouter = {
   counts: accountProcedure.input(target).query(async ({ ctx, input }) => {
-    const selected = await requireWorkspace(
-      ctx.db,
-      ctx.session.user.id,
-      input.id,
-    );
-    async function total(
-      table: typeof Page | typeof Folder | typeof JournalEntry,
-    ) {
-      const [row] = await ctx.db
-        .select({ n: count() })
-        .from(table)
-        .where(eq(table.workspace_id, selected));
-      return row?.n ?? 0;
-    }
-    return {
-      entries: await total(JournalEntry),
-      folders: await total(Folder),
-      pages: await total(Page),
-    };
+    await requireWorkspace(ctx.db, ctx.session.user.id, input.id);
+    const count = (table: typeof JournalEntry | typeof Folder | typeof Page) =>
+      ctx.db.$count(table, eq(table.workspace_id, input.id));
+    const [entries, folders, pages] = await Promise.all([
+      count(JournalEntry),
+      count(Folder),
+      count(Page),
+    ]);
+    return { entries, folders, pages };
   }),
   create: accountProcedure.input(workspaceIdentity).mutation(({ ctx, input }) =>
     ctx.db.transaction(async (tx) => {
       const userId = ctx.session.user.id;
       await lockAccount(tx, userId);
-      const rows = await listWorkspaces(tx, userId);
-      const position = (rows.at(-1)?.position ?? -1) + 1;
-      const [created] = await tx
-        .insert(Workspace)
-        .values({ ...input, owner_id: userId })
-        .returning();
-      if (!created) conflict();
-      await tx
-        .insert(WorkspaceMember)
-        .values({ position, user_id: userId, workspace_id: created.id });
-      return {
-        icon: created.icon,
-        id: created.id,
-        isOriginal: false,
-        lastUsedAt: null,
-        name: created.name,
-        position,
-      };
+      const { id } = await createWorkspace(tx, { ...input, owner_id: userId });
+      return { id };
     }),
   ),
   list: accountProcedure.query(({ ctx }) =>

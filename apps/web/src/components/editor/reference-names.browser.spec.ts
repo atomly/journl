@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   block,
   createNote,
@@ -18,6 +19,9 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import { pageEditor, paste, settle } from "~/testing/browser/writing";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 const PREVIEWS = requests.previews;
 /** A mention in the text. The notes of these tests have no other links. */
@@ -84,7 +88,7 @@ test("a page shows the names of the notes it refers to from its first frame", as
   page,
 }) => {
   const title = `Small balcony garden ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await createNote(page, title);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
@@ -119,7 +123,7 @@ test("journal days show the names of the notes they refer to from their first fr
   const day = info.project.name === "desktop-chromium" ? "10" : "20";
   const date = `${1960 + info.repeatEachIndex}-05-${day}`;
   const title = `Seed packet notes ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const target = await createNote(page, title);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
@@ -142,7 +146,7 @@ test("a link that was just pasted keeps its width while its name loads", async (
   page,
 }) => {
   const title = `Kitchen shelf build ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await createNote(page, title);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
@@ -165,7 +169,7 @@ test("a link that was just pasted keeps its width while its name loads", async (
 
 /** A page with a mention and a card for one note, and that note in another window. */
 async function openBoth(page: Page, title: string) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   const target = await createNote(page, title);
   const editor = await openNote(page, [
     block("paragraph", [

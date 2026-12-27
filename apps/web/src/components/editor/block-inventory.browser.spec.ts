@@ -1,6 +1,6 @@
 import { documentRows } from "@acme/document";
 import { parityBlocks } from "@acme/document/fixtures";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { savedIds } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
@@ -13,12 +13,15 @@ import {
   saveStatus,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 test("the actual page route loads every inventory block without an editor opt-in", async ({
   page,
 }) => {
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   const editor = pageEditor(page);
   await expect(editor).toHaveCount(1);
   await expect(editor).toBeVisible();
@@ -32,7 +35,7 @@ test("the actual page route loads every inventory block without an editor opt-in
   await expect(editor.locator("figure img")).toHaveCount(1);
   await expect(editor.getByRole("article")).toHaveCount(2);
   await expect(editor.locator("section")).toHaveCount(1);
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   await expect(editor).toHaveCount(1);
   await expect(editor).toContainText("Styled writing 世界");
 });
@@ -41,7 +44,7 @@ test("split, duplicate, nest, undo and reload preserve committed block identitie
   page,
 }, info) => {
   const marker = `Split writing persisted ${info.project.name}`;
-  await page.goto(`/pages/${fixtureId(982)}`);
+  await page.goto(`${home}/pages/${fixtureId(982)}`);
   const editor = pageEditor(page);
   const heading = lines(editor).first();
   await expect(heading).toBeVisible();

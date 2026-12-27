@@ -2,11 +2,7 @@ import { getSession } from "~/auth/server";
 import { DashboardHeader } from "./_components/dashboard-header";
 import { DashboardProviders } from "./_components/dashboard-providers";
 
-type AppLayoutProps = {
-  children: React.ReactNode;
-};
-
-async function UserLayout({ children }: AppLayoutProps) {
+async function UserLayout({ children }: LayoutProps<"/">) {
   const session = await getSession();
   return (
     <DashboardProviders owner={session?.user.id}>

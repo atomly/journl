@@ -3,7 +3,6 @@
 import { Progress } from "@acme/ui/progress";
 import { usePathname } from "next/navigation";
 import React from "react";
-import { withinWorkspace, workspaceIdFromPath } from "~/workspaces/paths";
 
 const START_PROGRESS_INTERVAL_MS = 120;
 const END_PROGRESS_TIMEOUT_MS = START_PROGRESS_INTERVAL_MS * 3;
@@ -105,20 +104,18 @@ export function AppProgressBar({ ...props }: ApplicationProgressProps) {
   return <Progress value={progress} {...props} />;
 }
 
-const content = /^\/(?:pages|folders|journal)\/[^/]+$/;
-const journal = /^\/journal(?:\/|$)/;
-const account = /^\/(?:account|subscription)(?:\/|$)/;
-
 /**
  * Only opening a page, a folder, a journal entry or an account screen shows
  * progress. Another workspace, the main views and the days of an open journal
  * show at once.
  */
 function showsProgress(from: string, to: string) {
-  if (account.test(to)) return true;
-  const fromWorkspace = workspaceIdFromPath(from);
-  if (fromWorkspace && fromWorkspace !== workspaceIdFromPath(to)) return false;
-  const path = withinWorkspace(to);
-  if (journal.test(path) && journal.test(withinWorkspace(from))) return false;
-  return content.test(path);
+  const [, root = "", workspaceId, view = "", item, ...rest] = to.split("/");
+  if (["account", "subscription"].includes(root)) return true;
+  const [, fromRoot, fromWorkspaceId, fromView] = from.split("/");
+  if (fromRoot === "w" && fromWorkspaceId !== workspaceId) return false;
+  if (view === "journal" && fromView === "journal") return false;
+  return (
+    ["pages", "folders", "journal"].includes(view) && !!item && !rest.length
+  );
 }

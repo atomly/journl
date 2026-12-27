@@ -9,6 +9,7 @@ import {
 
 const appUrl = "https://journl.example";
 const pageId = "36b06f18-6e7f-4b9e-9139-773f1f47baac";
+const workspaceId = "5f3dbb1c-2a5e-4d5e-9d0c-7f8e3f1b2a10";
 
 describe("reference URL handling", () => {
   test("automatically converts only an unselected plain URL", () => {
@@ -35,63 +36,62 @@ describe("reference URL handling", () => {
     ).toBeNull();
   });
   test("recognizes only exact trusted canonical routes and real dates", () => {
-    expect(classifyInternalUrl(`/pages/${pageId}`, [], appUrl)).toEqual({
+    expect(
+      classifyInternalUrl(`/w/${workspaceId}/pages/${pageId}`, [], appUrl),
+    ).toEqual({
       entityId: pageId,
       kind: "page",
-    });
-    expect(
-      classifyInternalUrl(`/pages/${pageId}#block=${pageId}`, [], appUrl),
-    ).toEqual({ blockId: pageId, entityId: pageId, kind: "page" });
-    expect(
-      classifyInternalUrl(`/pages/${pageId}#heading`, [], appUrl),
-    ).toBeNull();
-    expect(
-      classifyInternalUrl("https://evil-journl.example/pages/x", [], appUrl),
-    ).toBeNull();
-    expect(classifyInternalUrl("/journal/2025-02-30", [], appUrl)).toBeNull();
-    expect(classifyInternalUrl("/journal/2024-02-29", [], appUrl)).toEqual({
-      date: "2024-02-29",
-      kind: "journal",
+      workspaceId,
     });
     expect(
       classifyInternalUrl(
-        `https://preview.example/pages/${pageId}`,
+        `/w/${workspaceId}/pages/${pageId}#block=${pageId}`,
+        [],
+        appUrl,
+      ),
+    ).toEqual({ blockId: pageId, entityId: pageId, kind: "page", workspaceId });
+    expect(
+      classifyInternalUrl(
+        `/w/${workspaceId}/pages/${pageId}#heading`,
+        [],
+        appUrl,
+      ),
+    ).toBeNull();
+    expect(
+      classifyInternalUrl(
+        `https://evil-journl.example/w/${workspaceId}/pages/${pageId}`,
+        [],
+        appUrl,
+      ),
+    ).toBeNull();
+    expect(
+      classifyInternalUrl(`/w/${workspaceId}/journal/2025-02-30`, [], appUrl),
+    ).toBeNull();
+    expect(
+      classifyInternalUrl(`/w/${workspaceId}/journal/2024-02-29`, [], appUrl),
+    ).toEqual({
+      date: "2024-02-29",
+      kind: "journal",
+      workspaceId,
+    });
+    expect(
+      classifyInternalUrl(
+        `https://preview.example/w/${workspaceId}/pages/${pageId}`,
         ["https://preview.example"],
         appUrl,
       ),
-    ).toEqual({ entityId: pageId, kind: "page" });
+    ).toEqual({ entityId: pageId, kind: "page", workspaceId });
   });
 
-  test("identifies a workspace explicitly on qualified page and journal links", () => {
-    expect(
-      classifyInternalUrl(
-        `/w/work/pages/${pageId}#block=${pageId}`,
-        [],
-        appUrl,
-      ),
-    ).toEqual({
-      blockId: pageId,
-      entityId: pageId,
-      kind: "page",
-      workspaceId: "work",
-    });
-    expect(
-      classifyInternalUrl("/w/personal/journal/2026-01-15", [], appUrl),
-    ).toEqual({
-      date: "2026-01-15",
-      kind: "journal",
-      workspaceId: "personal",
-    });
-    expect(
-      classifyInternalUrl("/w/work%2Fother/journal/2026-01-15", [], appUrl),
-    ).toBeNull();
-    expect(
-      classifyInternalUrl(
-        "https://external.example/w/work/journal/2026-01-15",
-        [],
-        appUrl,
-      ),
-    ).toBeNull();
+  test("a note link needs the ID of its workspace", () => {
+    for (const path of [
+      `/pages/${pageId}`,
+      "/journal/2026-01-15",
+      `/w/work/pages/${pageId}`,
+      `/w/${workspaceId}/folders/${pageId}`,
+      `https://external.example/w/${workspaceId}/journal/2026-01-15`,
+    ])
+      expect(classifyInternalUrl(path, [], appUrl)).toBeNull();
   });
 
   test("normalizes external identity without equating query or fragment variants", () => {
@@ -134,7 +134,7 @@ test("extracts explicit references and nested links but skips code and target co
         },
         {
           content: [{ text: "Entry", type: "text" }],
-          href: "/journal/2024-02-29",
+          href: `/w/${workspaceId}/journal/2024-02-29`,
           type: "link",
         },
       ],
@@ -175,6 +175,7 @@ test("extracts explicit references and nested links but skips code and target co
   expect(occurrences[1]?.route).toEqual({
     date: "2024-02-29",
     kind: "journal",
+    workspaceId,
   });
   expect(occurrences[2]?.target).toEqual({
     kind: "external",

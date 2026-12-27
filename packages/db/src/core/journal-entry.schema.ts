@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, snakeCase, text, unique } from "drizzle-orm/pg-core";
+import { snakeCase, text, unique } from "drizzle-orm/pg-core";
 import { createSelectSchema } from "drizzle-orm/zod";
 import z from "zod/v4";
 import { user } from "../auth/user.schema.ts";
@@ -30,17 +30,8 @@ export const JournalEntry = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    // Enforce uniqueness: one journal entry per user, workspace and day
-    unique("journal_entry_unique_user_date").on(
-      t.user_id,
-      t.workspace_id,
-      t.date,
-    ),
-    index("journal_entry_user_id_date_desc_index").on(
-      t.user_id,
-      t.workspace_id,
-      t.date.desc(),
-    ),
+    // One entry per workspace and day. It also orders the journal.
+    unique("journal_entry_workspace_date").on(t.workspace_id, t.date),
   ],
 );
 

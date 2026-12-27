@@ -3,10 +3,11 @@ import { Button } from "@acme/ui/button";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
-import Link from "~/workspaces/link";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { type ListPage, useExploreState } from "./explore-state";
 
@@ -17,6 +18,7 @@ export function ThreadItems({
   clusterId: string;
   snapshotId: string | null;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const [why, setWhy] = useState<string>();
   const [view, setView] = useExploreState<
@@ -117,7 +119,7 @@ export function ThreadItems({
                       </p>
                     </div>
                     <Link
-                      href={`/explore/clusters/${clusterId}/sources?key=${encodeURIComponent(s.key)}`}
+                      href={`/w/${workspaceId}/explore/clusters/${clusterId}/sources?key=${encodeURIComponent(s.key)}`}
                       className="inline-flex min-h-11 shrink-0 items-center text-link text-xs"
                     >
                       Read context →
@@ -128,7 +130,7 @@ export function ThreadItems({
                   <article key={n.id} className="px-4 py-3">
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <Link
-                        href={`/explore/notes/${n.id}?thread=${clusterId}`}
+                        href={`/w/${workspaceId}/explore/notes/${n.id}?thread=${clusterId}`}
                         className="min-w-0 flex-1 truncate py-2 text-sm hover:underline"
                       >
                         {getExploreTitle(n)}
@@ -232,6 +234,7 @@ export function RelatedThreads({
   clusterId: string;
   snapshotId: string | null;
 }) {
+  const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
   const cache = useQueryClient();
   const [page, setPage] = useExploreState<ListPage>(
@@ -280,7 +283,7 @@ export function RelatedThreads({
         {query.data.items.map((thread) => (
           <Link
             key={thread.id}
-            href={`/explore/clusters/${thread.id}`}
+            href={`/w/${workspaceId}/explore/clusters/${thread.id}`}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm hover:bg-accent/30"
           >
             {thread.name}

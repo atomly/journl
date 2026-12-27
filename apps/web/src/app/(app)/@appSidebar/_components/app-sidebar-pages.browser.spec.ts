@@ -1,4 +1,4 @@
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   browserFolder,
   expect,
@@ -6,10 +6,13 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("a folder reveals its pages and keyboard actions remain available", async ({
   page,
 }, info) => {
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   if (info.project.name === "mobile-webkit") {
     const trigger = page.getByRole("button", { name: "Toggle Sidebar" });
     await expect(trigger).toBeEnabled();
@@ -93,7 +96,7 @@ test("explicit expansion survives navigation and reload", async ({
         .first()
         .click();
   };
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   await showSidebar();
   await scrollPagesTo(browserFolder(page));
   await page
@@ -155,7 +158,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
         .first()
         .click();
   };
-  await page.goto(`/pages/${fixtureId(1)}`);
+  await page.goto(`${home}/pages/${fixtureId(1)}`);
   await showSidebar();
   await scrollPagesTo(browserFolder(page));
   await expect(
@@ -167,7 +170,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
   await expect(
     page.getByRole("button", { exact: true, name: "Expand Browser folder" }),
   ).toBeVisible();
-  await page.goto(`/pages/${fixtureId(2)}`);
+  await page.goto(`${home}/pages/${fixtureId(2)}`);
   await showSidebar();
   await scrollPagesTo(browserFolder(page));
   await expect(
@@ -178,7 +181,7 @@ test("active ancestors reopen on a new target while manual collapse wins on the 
 test("page actions appear on hover or focus and delete stays inside the menu", async ({
   page,
 }, info) => {
-  await page.goto("/explore");
+  await page.goto(`${home}/explore`);
   if (info.project.name === "mobile-webkit")
     await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
   await scrollPagesTo(browserFolder(page));
@@ -228,7 +231,7 @@ test("page actions appear on hover or focus and delete stays inside the menu", a
 test.describe("wide touchscreens", () => {
   test.use({ hasTouch: true, viewport: { height: 900, width: 1024 } });
   test("page actions remain available without hover", async ({ page }) => {
-    await page.goto("/explore");
+    await page.goto(`${home}/explore`);
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .tap();
@@ -265,7 +268,7 @@ test.describe("native touch swipe", () => {
     );
     await page.setViewportSize({ height: 844, width: 390 });
     const input = await context.newCDPSession(page);
-    await page.goto("/explore");
+    await page.goto(`${home}/explore`);
     await page
       .getByRole("button", { exact: true, name: "Toggle Sidebar" })
       .click();

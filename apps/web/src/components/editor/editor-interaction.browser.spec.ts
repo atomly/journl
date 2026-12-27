@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
   blockHandle,
@@ -11,6 +12,9 @@ import {
   selectLines,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
+
 test("handle menu opens once, add picker leaves no slash, and divider needs no space", async ({
   page,
 }, info) => {
@@ -18,7 +22,7 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
     info.project.name !== "desktop-chromium",
     "Desktop pointer controls",
   );
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
@@ -50,7 +54,7 @@ test("code language picker produces visible colors and survives save/reload", as
   page,
 }, info) => {
   const date = `1988-08-${info.project.name === "desktop-chromium" ? "26" : "29"}`;
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await editor.pressSequentially("```javascript ");
   await editor.pressSequentially("console.log('hello world');");
@@ -82,7 +86,7 @@ test("pasting a plain multiline list creates nested list blocks", async ({
 }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "Desktop clipboard API");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/journal/1988-08-27");
+  await page.goto(`${home}/journal/1988-08-27`);
   const editor = journalEditor(page, "1988-08-27");
   await editor.click();
   await page.evaluate(() =>
@@ -106,7 +110,7 @@ test("reference selection highlights its own frame and native handles still move
     "Desktop drag and clipboard acceptance",
   );
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");
@@ -162,7 +166,7 @@ test("a menu opened while another menu closes stays open", async ({
     "Desktop clipboard acceptance",
   );
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   const targetUrl = page.url();
@@ -227,7 +231,7 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile-webkit", "Touch handle acceptance");
-  await page.goto("/journal/1988-08-28");
+  await page.goto(`${home}/journal/1988-08-28`);
   const editor = journalEditor(page, "1988-08-28");
   await editor.fill(
     Array.from({ length: 40 }, (_, i) => `Line ${i}`).join("\n"),
@@ -295,7 +299,7 @@ test("crossing the toolbar gap keeps the handle on its block and leaving release
     info.project.name !== "desktop-chromium",
     "Pointer corridor acceptance",
   );
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await page.getByRole("button", { exact: true, name: "New page" }).click();
   await expect(page).toHaveURL(/\/pages\//);
   await page.keyboard.press("Escape");

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DocumentBlock } from "@acme/document";
 import type { Page } from "@playwright/test";
-import { fixtureId } from "~/testing/browser/data";
+import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   documentOf,
   saveBlocks,
@@ -19,11 +19,14 @@ import {
   saveStatus,
 } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+
 test.use({ journalPagination: true });
 
 /** Open a new page that already has these blocks. */
 async function openPageWith(page: Page, blocks: DocumentBlock[]) {
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
   await saveBlocks(page, await documentOf(page), blocks);
   await page.reload();
@@ -178,7 +181,7 @@ test("mobile toolbar does not move the editor heading during initialization", as
         ).headingSamples,
     );
   // The page arrives with a loading skeleton. The editor's code replaces it.
-  await page.goto(`/pages/${fixtureId(980)}`);
+  await page.goto(`${home}/pages/${fixtureId(980)}`);
   await expect(
     page.getByRole("toolbar", { name: "Editor controls" }),
   ).toBeVisible();

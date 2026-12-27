@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import * as schema from "@acme/db/schema";
+import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
@@ -7,7 +8,6 @@ import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { referencesRouter } from "~/trpc/procedures/references";
 import type { TRPCContext } from "~/trpc/trpc";
-import { listWorkspaces } from "~/workspaces/server";
 
 vi.mock("@acme/db/client", () => ({ db: {} }));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
@@ -28,6 +28,8 @@ vi.mock("~/trpc/trpc", async () => {
 const { db, client } = createPostgresFixture(schema);
 const READER = "known-references-reader";
 const STRANGER = "known-references-stranger";
+/** The workspace that each account starts with. */
+const HOMES = { [READER]: randomUUID(), [STRANGER]: randomUUID() };
 const WORK = randomUUID();
 const t = initTRPC.context<TRPCContext>().create();
 const caller = t
@@ -39,35 +41,36 @@ const caller = t
   .createCaller({
     db,
     session: { user: { id: READER } },
-    workspaceId: READER,
+    workspaceId: HOMES[READER],
   } as TRPCContext);
 
 beforeEach(async () => {
   await client.unsafe('TRUNCATE "user" CASCADE');
-  for (const id of [READER, STRANGER]) {
+  for (const id of [READER, STRANGER] as const) {
     await db
       .insert(schema.user)
       .values({ email: `${id}@example.invalid`, id, name: id });
-    await listWorkspaces(db, id);
+    await createWorkspace(db, {
+      icon: "House",
+      id: HOMES[id],
+      name: "Personal",
+      owner_id: id,
+    });
   }
-  await db.insert(schema.Workspace).values({
+  await createWorkspace(db, {
     icon: "Briefcase",
     id: WORK,
-    is_original: false,
     name: "Work",
     owner_id: READER,
   });
-  await db
-    .insert(schema.WorkspaceMember)
-    .values({ position: 1, user_id: READER, workspace_id: WORK });
 });
 
 async function addNote(
   note: { title: string } | { date: string },
   {
     owner = READER,
-    workspace = owner,
-  }: { owner?: string; workspace?: string } = {},
+    workspace = HOMES[owner],
+  }: { owner?: keyof typeof HOMES; workspace?: string } = {},
 ) {
   const documentId = randomUUID();
   const blockId = randomUUID();
@@ -114,7 +117,7 @@ async function refer(
     target_key: `document:${target.documentId}`,
     target_kind: "document",
     user_id: READER,
-    workspace_id: READER,
+    workspace_id: HOMES[READER],
   });
 }
 
@@ -145,7 +148,7 @@ test("a page comes with the names of the notes it refers to", async () => {
       ({ target }) =>
         target.documentId === documentId && target.blockId === blockId,
     )?.preview;
-  const url = `https://journl.example/w/${READER}`;
+  const url = `https://journl.example/w/${HOMES[READER]}`;
   expect(named(page.documentId)).toMatchObject({
     href: `${url}/pages/${page.id}`,
     kind: "page",

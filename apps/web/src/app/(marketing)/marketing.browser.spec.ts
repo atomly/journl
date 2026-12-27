@@ -1,5 +1,9 @@
 import { test as publicTest } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.owner}`;
 
 /** The app runs from a production build, which hides password sign-in. */
 // biome-ignore lint/style/noProcessEnv: Playwright reads the server mode chosen for this run.
@@ -107,8 +111,11 @@ publicTest("public navigation opens sign-in", async ({ page }) => {
     page.getByRole("main").getByRole("link", { name: "Back to home" }),
   ).toBeVisible();
 
-  await page.goto("/journal");
-  await expect(page).toHaveURL(/\/auth\/sign-in$/);
+  await page.goto(`${home}/journal`);
+  // Signing in opens the page that was asked for.
+  await expect(page).toHaveURL(
+    `/auth/sign-in?redirectTo=${encodeURIComponent(`${home}/journal`)}`,
+  );
   await expect(
     page.getByRole("main").getByRole("link", { name: "Back to home" }),
   ).toBeVisible();

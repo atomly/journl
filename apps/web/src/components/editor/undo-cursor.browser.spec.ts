@@ -1,15 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
-import { writeToDocument } from "~/testing/browser/document-writer";
+import { createNote, writeToDocument } from "~/testing/browser/document-writer";
 import { expect, expectSaved, test } from "~/testing/browser/fixtures";
 
 /** Open a new page that already says "I like tea", with the cursor after it. */
 async function openTea(page: Page) {
-  const response = await page.request.post("/api/trpc/pages.create", {
-    data: { json: { title: "Undo" } },
-  });
-  expect(response.ok(), await response.text()).toBe(true);
-  const { id, document_id: documentId } = (await response.json()).result.data
-    .json;
+  const { documentId, url } = await createNote(page, "Undo");
   let lineId = "";
   await writeToDocument(page.request, documentId, ([empty]) => {
     if (!empty) throw new Error("A new page has one empty line");
@@ -22,7 +17,7 @@ async function openTea(page: Page) {
       },
     ];
   });
-  await page.goto(`/pages/${id}`);
+  await page.goto(url);
   const line = page.locator(`[data-block-id="${lineId}"] p`);
   await expect(line).toHaveText("I like tea");
   await line.click();

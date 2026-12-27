@@ -77,7 +77,7 @@ export function useWorkspaceTRPC() {
   );
 }
 
-/** Makes `useTRPC` inside of it work in another workspace. */
+/** Makes `useTRPC` inside of it work in a workspace. */
 export function WorkspaceTRPCProvider({
   children,
   workspaceId,
@@ -97,7 +97,10 @@ export function WorkspaceTRPCProvider({
   );
 }
 
-/** Keeps one client for each workspace, so its requests share batches. */
+/**
+ * A request names one workspace, so each workspace has its own client, and its
+ * requests share batches.
+ */
 function createClients(onUnauthorized?: () => void) {
   const clients = new Map<
     string | undefined,
@@ -114,8 +117,8 @@ function createClients(onUnauthorized?: () => void) {
 
 /**
  * @param options.onUnauthorized - A call failed because nobody is signed in.
- * @param options.workspaceId - Where calls work. Without it, they work in the
- *   workspace used last.
+ * @param options.workspaceId - Where calls work. Without it, only calls about the
+ *   account and public pages work.
  */
 export function createApiClient(options: {
   onUnauthorized?: () => void;
@@ -158,11 +161,10 @@ export function TRPCReactProvider(props: {
   children: React.ReactNode;
   onUnauthorized?: () => void;
   owner?: string;
-  workspaceId?: string;
 }) {
   const queryClient = getQueryClient(props.owner);
 
-  const { onUnauthorized, workspaceId } = props;
+  const { onUnauthorized } = props;
   const clientFor = useMemo(
     () => createClients(onUnauthorized),
     [onUnauthorized],
@@ -171,8 +173,8 @@ export function TRPCReactProvider(props: {
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider
-        keyPrefix={workspaceId ?? ""}
-        trpcClient={clientFor(workspaceId)}
+        keyPrefix=""
+        trpcClient={clientFor()}
         queryClient={queryClient}
       >
         <WorkspaceClient value={clientFor}>{props.children}</WorkspaceClient>

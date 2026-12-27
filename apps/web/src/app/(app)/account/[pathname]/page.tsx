@@ -7,11 +7,7 @@ export function generateStaticParams() {
   return ACCOUNT_VIEW_PATHS.map((pathname) => ({ pathname }));
 }
 
-async function AccountPage({
-  params,
-}: {
-  params: Promise<{ pathname: string }>;
-}) {
+async function AccountPage({ params }: PageProps<"/account/[pathname]">) {
   const { pathname } = await params;
   return (
     <section data-workspace-section className="flex flex-col gap-6 pt-8 pb-24">
@@ -20,6 +16,4 @@ async function AccountPage({
   );
 }
 
-export default withAuth(AccountPage, {
-  redirectTo: "/auth/sign-in",
-});
+export default withAuth(AccountPage);

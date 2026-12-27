@@ -9,6 +9,9 @@ import {
 } from "~/testing/browser/fixtures";
 import { lines, placeCaret } from "~/testing/browser/writing";
 
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.otherOwner}`;
+
 // Whether a note can be edited must not change where its writing is.
 test.use({ otherOwner: true });
 
@@ -94,7 +97,7 @@ test("no block moves while a saved day opens", async ({ page }) => {
     await reading;
     await route.continue();
   });
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   await drawn(page);
   const blocks = await watch(day(page), "[data-better-editor-body], td");
   answer();
@@ -105,7 +108,7 @@ test("no block moves while a saved day opens", async ({ page }) => {
 test("no block moves when a day stops or starts being editable", async ({
   page,
 }) => {
-  await page.goto(`/journal/${date}`);
+  await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await drawn(page);

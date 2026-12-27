@@ -1,3 +1,4 @@
+import { browserFixture } from "~/testing/browser/data";
 import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
@@ -16,6 +17,9 @@ import {
   paste,
   saveStatus,
 } from "~/testing/browser/writing";
+
+/** Where this account's notes are. */
+const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 test.beforeEach(async ({ page }) => {
@@ -37,7 +41,7 @@ test.beforeEach(async ({ page }) => {
       return true;
     };
   });
-  await page.goto("/journal");
+  await page.goto(`${home}/journal`);
   await createPageFromSidebar(page);
 });
 

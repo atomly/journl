@@ -69,7 +69,7 @@ export function DashboardHeader({ className }: UserHeaderProps) {
               <NavigationMenuLink
                 className={navigationMenuTriggerStyle()}
                 render={
-                  <Link href="/journal">
+                  <Link href="/w">
                     <div className="flex flex-row items-center gap-x-2">
                       <ArrowLeft />
                       Go back

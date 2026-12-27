@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     short_name: "Journl",
     // Keep journal, pages, folders, and auth on the installation's origin.
-    start_url: "/journal",
+    start_url: "/w",
     theme_color: "#ffffff",
   };
 }

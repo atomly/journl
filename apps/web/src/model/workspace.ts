@@ -11,8 +11,10 @@ import {
 import { createWorkspace as insertWorkspace } from "@acme/db/workspaces";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
+import { lockExploreOwner } from "~/explore/refresh";
 import type { WorkspaceIdentity } from "~/workspaces/identity";
 import type { Db } from "./db";
+import { lockTree } from "./tree/order";
 
 /** Who makes a change, and in which workspace. */
 export type Author = { userId: string; workspaceId: string };
@@ -26,13 +28,16 @@ const listChanged = () =>
     message: "The list of workspaces changed. Refresh and try again.",
   });
 
-/** Hold back other changes to the person's list of workspaces. */
+/**
+ * Hold back other changes to the person's list of workspaces. Not a full lock:
+ * everything that they write refers to their account, and must not wait here.
+ */
 async function lockAccount(db: DbTransaction, userId: string) {
   const [account] = await db
     .select({ id: user.id })
     .from(user)
     .where(eq(user.id, userId))
-    .for("update");
+    .for("no key update");
   if (!account) throw new TRPCError({ code: "UNAUTHORIZED" });
 }
 
@@ -169,8 +174,12 @@ export async function deleteWorkspace(
   { id, name }: { id: string; name: string },
 ) {
   await lockAccount(tx, userId);
-  const next = (await listWorkspaces(tx, userId)).find((row) => row.id !== id);
-  if (!next) throw listChanged();
+  const workspaces = await listWorkspaces(tx, userId);
+  const next = workspaces.find((row) => row.id !== id);
+  if (!next || !workspaces.some((row) => row.id === id)) throw listChanged();
+  // In the order of every writer, so that the two can't wait for each other.
+  await lockTree(tx, id);
+  await lockExploreOwner(tx, id);
   const [deleted] = await tx
     .delete(Workspace)
     .where(

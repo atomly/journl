@@ -49,7 +49,9 @@ export async function refreshExploreSnapshot(workspaceId: string) {
           .select()
           .from(ExploreState)
           .where(eq(ExploreState.workspace_id, workspaceId));
-        if (state!.published_revision >= state!.source_revision) {
+        // The workspace was deleted.
+        if (!state) return null;
+        if (state.published_revision >= state.source_revision) {
           // A read can recreate a request after publication removed it. Consume
           // satisfied requests without removing a later edit's revision.
           await tx
@@ -57,7 +59,7 @@ export async function refreshExploreSnapshot(workspaceId: string) {
             .where(
               and(
                 eq(ExploreRefreshOutbox.workspace_id, workspaceId),
-                lte(ExploreRefreshOutbox.revision, state!.published_revision),
+                lte(ExploreRefreshOutbox.revision, state.published_revision),
               ),
             );
           return null;
@@ -111,7 +113,7 @@ export async function refreshExploreSnapshot(workspaceId: string) {
           })
           .from(DocumentReference)
           .where(eq(DocumentReference.workspace_id, workspaceId));
-        const summaries = state!.active_snapshot_id
+        const summaries = state.active_snapshot_id
           ? await tx
               .select()
               .from(ExploreClusterSnapshot)
@@ -120,12 +122,12 @@ export async function refreshExploreSnapshot(workspaceId: string) {
                   eq(ExploreClusterSnapshot.workspace_id, workspaceId),
                   eq(
                     ExploreClusterSnapshot.snapshot_id,
-                    state!.active_snapshot_id,
+                    state.active_snapshot_id,
                   ),
                 ),
               )
           : [];
-        const members = state!.active_snapshot_id
+        const members = state.active_snapshot_id
           ? await tx
               .select()
               .from(ExploreClusterMember)
@@ -134,7 +136,7 @@ export async function refreshExploreSnapshot(workspaceId: string) {
                   eq(ExploreClusterMember.workspace_id, workspaceId),
                   eq(
                     ExploreClusterMember.snapshot_id,
-                    state!.active_snapshot_id,
+                    state.active_snapshot_id,
                   ),
                   eq(ExploreClusterMember.role, "primary"),
                 ),
@@ -154,7 +156,7 @@ export async function refreshExploreSnapshot(workspaceId: string) {
             name: c.generated_name,
           })),
           references,
-          revision: state!.source_revision,
+          revision: state.source_revision,
         };
       },
       { isolationLevel: "repeatable read" },
@@ -174,12 +176,13 @@ export async function refreshExploreSnapshot(workspaceId: string) {
         .where(eq(ExploreState.workspace_id, workspaceId))
         .for("update");
       // Fencing token prevents an expired worker from publishing over its successor.
+      // There is no state if the workspace was deleted in the meantime.
       if (
-        state!.lease_token !== token ||
-        state!.published_revision >= input.revision
+        state?.lease_token !== token ||
+        state.published_revision >= input.revision
       )
         return "superseded" as const;
-      if (state!.source_revision !== input.revision) return "dirty" as const;
+      if (state.source_revision !== input.revision) return "dirty" as const;
       await tx.insert(ExploreSnapshot).values({
         algorithm_version: ALGORITHM_VERSION,
         id: snapshotId,

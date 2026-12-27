@@ -93,7 +93,12 @@
   height: 1rem;
 }
 
-.content-reference-action:hover,
+.content-reference-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.content-reference-action:hover:enabled,
 .content-reference-open:hover,
 .content-embed-toggle:hover {
   background: var(--muted);
@@ -152,8 +157,8 @@
   text-decoration: none;
 }
 
-/* As tall as the actions button, which is only there while a note can be
-   edited, so that a card never changes its height. */
+/* As tall as the actions button. A card inside an embedded note has none, and
+   is as high as the others. */
 .content-reference-card-heading {
   min-height: 2.25rem;
 }

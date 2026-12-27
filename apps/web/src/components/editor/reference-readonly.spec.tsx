@@ -5,10 +5,11 @@ import { journlDocument } from "@acme/document/definition";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
+import { ReferenceActions } from "./reference-actions";
 import { ReferenceSurface } from "./reference-surface";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-test("reference actions and surfaces follow readonly changes and destruction", async () => {
+test("the button of a reference stays but is disabled, and its surface follows when the note locks or closes", async () => {
   const editor = createEditor({
     definition: journlDocument,
     element: document.createElement("div"),
@@ -34,6 +35,10 @@ test("reference actions and surfaces follow readonly changes and destruction", a
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
+  const isDisabled = () =>
+    host.querySelector<HTMLButtonElement>(
+      "button[aria-label='Reference actions']",
+    )?.disabled;
   try {
     await act(async () =>
       root.render(
@@ -45,18 +50,18 @@ test("reference actions and surfaces follow readonly changes and destruction", a
             key: 0,
             node,
           }}
-          renderActions={() => <button type="button">Actions</button>}
+          renderActions={(target) => <ReferenceActions {...target} />}
         />,
       ),
     );
-    expect(host.textContent).toContain("Actions");
+    expect(isDisabled()).toBe(false);
     await act(async () => editor.setEditable(false));
-    expect(host.textContent).not.toContain("Actions");
+    expect(isDisabled()).toBe(true);
     expect(host.querySelector('[data-block-surface="true"]')).toBeNull();
     await act(async () => editor.setEditable(true));
-    expect(host.textContent).toContain("Actions");
+    expect(isDisabled()).toBe(false);
     await act(async () => editor.destroy());
-    expect(host.textContent).not.toContain("Actions");
+    expect(isDisabled()).toBe(true);
   } finally {
     await act(async () => root.unmount());
     editor.destroy();

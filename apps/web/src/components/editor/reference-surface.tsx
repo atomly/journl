@@ -173,15 +173,13 @@ function ResolvedReference({
     </a>
   );
   const editable = useEditorEditable(view.editor);
-  const menu = editable
-    ? renderActions?.({
-        editor: view.editor,
-        getPos: view.getPos,
-        node: view.node,
-        props,
-        withinTable: Boolean(view.dom.closest("table")),
-      })
-    : null;
+  const menu = renderActions?.({
+    editor: view.editor,
+    getPos: view.getPos,
+    node: view.node,
+    props,
+    withinTable: Boolean(view.dom.closest("table")),
+  });
   if (inline)
     return (
       <Popover onOpenChange={setPreviewOpen}>

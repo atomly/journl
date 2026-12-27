@@ -21,6 +21,10 @@ import { referenceDisplays } from "./reference-display";
 import type { ReferenceActionTarget } from "./reference-views";
 import { convertReference, referenceDisplayAllowed } from "./references";
 
+/**
+ * The "…" button of a reference, to show it in another way. While the note is
+ * locked it only turns pale, so that nothing beside it moves.
+ */
 export function ReferenceActions({
   editor,
   node,
@@ -41,48 +45,49 @@ export function ReferenceActions({
     editor.view.focus();
   };
   return (
-    editable && (
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
-          render={
-            <EditorHint label="Display as">
-              <SurfaceButton
-                type="button"
-                className="content-reference-action"
-                aria-label="Reference actions"
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        disabled={!editable}
+        render={
+          <EditorHint label="Display as">
+            <SurfaceButton
+              type="button"
+              className="content-reference-action"
+              aria-label="Reference actions"
+              disabled={!editable}
+            >
+              <MoreHorizontal />
+            </SurfaceButton>
+          </EditorHint>
+        }
+      />
+      <DropdownMenuContent
+        data-tiptap-controls=""
+        data-tiptap-owner={editor.instanceId}
+        finalFocus={() => {
+          return restoreEditorFocus(editor);
+        }}
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Display as</DropdownMenuLabel>
+          {referenceDisplays
+            .filter(
+              ({ type }) =>
+                type !== node.type.name &&
+                referenceDisplayAllowed(type, props.targetKind, withinTable),
+            )
+            .map(({ type, label, hint }) => (
+              <EditorMenuItem
+                key={type}
+                disabled={!editable}
+                hint={hint}
+                onClick={() => change(type)}
               >
-                <MoreHorizontal />
-              </SurfaceButton>
-            </EditorHint>
-          }
-        />
-        <DropdownMenuContent
-          data-tiptap-controls=""
-          data-tiptap-owner={editor.instanceId}
-          finalFocus={() => {
-            return restoreEditorFocus(editor);
-          }}
-        >
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Display as</DropdownMenuLabel>
-            {referenceDisplays
-              .filter(
-                ({ type }) =>
-                  type !== node.type.name &&
-                  referenceDisplayAllowed(type, props.targetKind, withinTable),
-              )
-              .map(({ type, label, hint }) => (
-                <EditorMenuItem
-                  key={type}
-                  hint={hint}
-                  onClick={() => change(type)}
-                >
-                  {label}
-                </EditorMenuItem>
-              ))}
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )
+                {label}
+              </EditorMenuItem>
+            ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

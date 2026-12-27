@@ -13,6 +13,7 @@ import {
   ExploreState,
   Page,
   user,
+  Workspace,
 } from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { afterEach, expect, test, vi } from "vitest";
@@ -174,6 +175,19 @@ integration(
     expect(after?.source_revision).toBe(3);
     expect(await refreshExploreSnapshot(workspaceId)).toBe("published");
     expect((await listClusters(db, workspaceId, { limit: 12 })).total).toBe(0);
+  },
+  30000,
+);
+integration(
+  "a refresh stops when its workspace is deleted during the calculation",
+  async () => {
+    const { workspaceId } = await fixture();
+    const gate = pauseFirstInput();
+    const worker = refreshExploreSnapshot(workspaceId);
+    await gate.read;
+    await db.delete(Workspace).where(eq(Workspace.id, workspaceId));
+    gate.resume();
+    expect(await worker).toBe("superseded");
   },
   30000,
 );

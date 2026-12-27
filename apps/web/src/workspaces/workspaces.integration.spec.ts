@@ -6,6 +6,7 @@ import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
+import { refreshExploreSnapshot } from "~/explore/snapshots";
 import { moveToWorkspace } from "~/model/tree/move";
 import { readSiblings } from "~/model/tree/order";
 import { openWorkspaces } from "~/model/workspace";
@@ -20,7 +21,12 @@ import { treeRouter } from "~/trpc/procedures/tree";
 import { workspaceRouter } from "~/trpc/procedures/workspace";
 import { createTRPCRouter, type TRPCContext } from "~/trpc/trpc";
 
-vi.mock("@acme/db/client", () => ({ db: {} }));
+const database = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return database.db;
+  },
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/usage/guards", () => ({ checkUsageQuota: vi.fn() }));
 vi.mock("~/explore/dispatch", () => ({ dispatchExploreRefresh: vi.fn() }));
@@ -31,6 +37,7 @@ vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
 }));
 const { db, client } = createPostgresFixture(schema);
+database.db = db;
 const router = createTRPCRouter({
   document: documentRouter,
   journal: journalRouter,
@@ -340,6 +347,83 @@ async function write(
   });
   expect(saved).toBe(true);
 }
+
+/**
+ * Stop the first insert into this table until another query waits for a lock.
+ * It has the locks of its transaction then, and still needs those of the row.
+ */
+async function holdInsert(
+  table: "block_node" | "document" | "explore_snapshot",
+) {
+  await client.unsafe(`
+    CREATE FUNCTION hold_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      FOR attempt IN 1..250 LOOP
+        PERFORM pg_sleep(0.02), pg_stat_clear_snapshot();
+        EXIT WHEN EXISTS (
+          SELECT FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+        );
+      END LOOP;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER hold_insert BEFORE INSERT ON "${table}"
+    FOR EACH STATEMENT EXECUTE FUNCTION hold_insert();
+  `);
+  const held = () =>
+    vi.waitFor(async () => {
+      const waiting = await client`
+        SELECT FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event = 'PgSleep'`;
+      expect(waiting).toHaveLength(1);
+    });
+  return {
+    held,
+    async [Symbol.asyncDispose]() {
+      await client.unsafe("DROP FUNCTION hold_insert CASCADE");
+    },
+  };
+}
+
+test.each([
+  {
+    name: "a note is saved",
+    start: async () => {
+      await write(personal, await openDay(personal), "Written before");
+      const opened = await openDay(personal);
+      return () => write(personal, opened, "Written at the last moment");
+    },
+    table: "block_node" as const,
+  },
+  {
+    name: "a page is created",
+    start: async () => () =>
+      personal.tree.createPage({ destination, title: "New" }),
+    table: "document" as const,
+  },
+  {
+    name: "Explore refreshes",
+    start: async () => {
+      await write(personal, await openDay(personal), "For Explore");
+      return async () =>
+        expect(await refreshExploreSnapshot(homes.sam)).toBe("published");
+    },
+    table: "explore_snapshot" as const,
+  },
+])("a workspace can be deleted while $name in it", async ({ start, table }) => {
+  const work = await createWork();
+  const finish = await start();
+  await using insert = await holdInsert(table);
+  const writing = finish();
+  await insert.held();
+  const [removed] = await Promise.all([
+    personal.workspace.remove({ id: homes.sam, name: "Personal" }),
+    writing,
+  ]);
+  expect(removed).toEqual({ workspaceId: work.id });
+  expect(await db.select().from(schema.Document)).toEqual([]);
+  expect(await db.select().from(schema.ExploreState)).toEqual([]);
+});
 
 test("a move does not count as an edit", async () => {
   const work = await createWork();

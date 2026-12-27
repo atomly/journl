@@ -609,3 +609,24 @@ test("formatting in the form of Google Docs is kept, and its links get no line",
   await page.reload();
   await expectFormats();
 });
+
+test("code that is pasted into another code block is exactly what was copied", async ({
+  page,
+}) => {
+  const code = "if (a) {\n  b();\n}";
+  const editor = await openNote(page, [
+    block("codeBlock", code),
+    block("codeBlock", "// next"),
+  ]);
+  const blocks = editor.locator("pre");
+  await placeCaret(blocks.first(), 0);
+  for (let index = 0; index < code.length; index++)
+    await page.keyboard.press("Shift+ArrowRight");
+  await settle(page);
+  await page.keyboard.press("ControlOrMeta+c");
+  await placeCaret(blocks.last(), 0);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect
+    .poll(() => blocks.evaluateAll((all) => all.map((pre) => pre.textContent)))
+    .toEqual([code, `${code}// next`]);
+});

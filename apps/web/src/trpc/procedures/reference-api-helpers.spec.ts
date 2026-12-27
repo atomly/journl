@@ -107,11 +107,16 @@ test.each([
       typeof resolveInternal
     >[0];
     expect(
-      await resolveInternal(db, "owner", {
-        blockId: "missing",
-        documentId: "document",
-        kind: "document",
-      }),
+      await resolveInternal(
+        db,
+        "owner",
+        {
+          blockId: "missing",
+          documentId: "document",
+          kind: "document",
+        },
+        [],
+      ),
     ).toEqual({
       status: "unavailable",
       unavailableReason: "target-unavailable",

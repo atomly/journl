@@ -23,7 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
 import { nearbyDates } from "~/lib/journal-date";
-import { listWorkspaces, requireWorkspace } from "~/workspaces/server";
+import { readableWorkspaces, zReadFrom } from "~/workspaces/read-from";
 import { protectedProcedure } from "../trpc";
 
 /** The last result of one kind on a page of results. */
@@ -44,27 +44,17 @@ export const referenceSearchProcedures = {
         cursor: z.string().optional(),
         limit: z.number().min(1).max(50).default(20),
         query: z.string().max(200),
+        readFrom: zReadFrom,
         today: z.iso
           .date()
           .optional()
           .describe('The reader\'s date, so that "yesterday" finds an entry.'),
-        workspaceId: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('A workspace, or "all". The current one if absent.'),
       }),
     )
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      const workspaceIds =
-        input.workspaceId === "all"
-          ? (await listWorkspaces(ctx.db, userId)).map(({ id }) => id).sort()
-          : [
-              input.workspaceId
-                ? await requireWorkspace(ctx.db, userId, input.workspaceId)
-                : ctx.workspaceId,
-            ];
+      const workspaceIds = (await readableWorkspaces(ctx, input.readFrom))
+        .map(({ id }) => id)
+        .sort();
       const cursorScope = JSON.stringify({
         limit: input.limit,
         query: input.query,

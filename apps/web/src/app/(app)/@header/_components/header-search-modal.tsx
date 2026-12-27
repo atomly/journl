@@ -39,6 +39,7 @@ import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
+import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { HeaderSearchTrigger } from "./header-search-trigger";
 
 const MIN_QUERY_LENGTH = 2;
@@ -74,11 +75,12 @@ export function HeaderSearchButton({
   const [query, setQuery] = useState("");
   const [keyboardNavigation, setKeyboardNavigation] = useState(false);
   const router = useRouter();
-  const { list, active } = useWorkspaces();
-  const [selected, setSelected] = useState("");
+  const { list } = useWorkspaces();
+  const openId = useWorkspaceId();
   // Each search starts in the workspace on screen.
-  if (!isOpen && selected) setSelected("");
-  const workspaceId = selected || active?.id;
+  const [selected, setSelected] = useState<string | null>(null);
+  if (!isOpen && selected) setSelected(null);
+  const searchIn = selected ?? openId;
   const [debouncedQuery] = useDebounce(query, debounceTime);
 
   // Keyboard shortcut handlers
@@ -108,8 +110,8 @@ export function HeaderSearchButton({
     ...trpc.notes.getSimilarNotes.queryOptions({
       limit,
       query: debouncedQuery,
+      readFrom: searchIn === "all" ? "all" : [searchIn],
       threshold,
-      workspaceId,
     }),
     enabled: debouncedQuery.length > MIN_QUERY_LENGTH,
   });
@@ -157,8 +159,8 @@ export function HeaderSearchButton({
                     list.map((item) => [item.id, item.name]),
                   ),
                 }}
-                value={workspaceId}
-                onValueChange={(value) => setSelected(value ?? "")}
+                value={searchIn}
+                onValueChange={setSelected}
               >
                 <SelectTrigger
                   aria-label="Search in"
@@ -260,7 +262,7 @@ export function HeaderSearchButton({
               <CommandGroup className="p-0">
                 {searchResults?.notes.map((note) => {
                   const home =
-                    workspaceId === "all" &&
+                    searchIn === "all" &&
                     list.find((item) => item.id === note.workspaceId);
                   const href =
                     note.type === "journal"

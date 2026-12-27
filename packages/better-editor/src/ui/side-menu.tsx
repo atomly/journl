@@ -7,7 +7,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
-import { useIsMobile } from "@acme/ui/use-mobile";
 import {
   autoUpdate,
   hide,
@@ -29,18 +28,22 @@ import {
 } from "../engine/commands";
 import { createEditorId } from "../engine/id";
 import { blockAt } from "../engine/identity";
+import { setMeantBlock } from "../engine/meant-block";
 import {
   beginNativeBlockDrag,
   cancelNativeBlockDrag,
   nativeBlockDragActive,
 } from "../engine/native-block-drag";
 import { slashKey } from "../engine/suggestions";
-import { blockBodyAtPointer } from "./block-hit-test";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
-import { inToolbarCorridor } from "./pointer-corridor";
 import { BLOCK_DRAG_DISTANCE, TouchBlockDrag } from "./touch-block-drag";
-import { useEditorEditable } from "./use-editor-editable";
 import { useEditorSnapshot } from "./use-editor-snapshot";
+import {
+  useHoldMeantBlock,
+  useLargeControls,
+  useMeantBlock,
+  useTouch,
+} from "./use-meant-block";
 
 /**
  * Keeps the block of a position together with that position. The handle moves
@@ -80,34 +83,23 @@ export function TiptapSideMenu({
   renderMenu: (target: { editor: Editor; blockId?: string }) => React.ReactNode;
   renderHandle?: React.ReactNode;
 }) {
-  const editable = useEditorEditable(editor);
   const state = useEditorSnapshot(editor);
-  const compact = useIsMobile();
-  const [touchPointer, setTouchPointer] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(pointer: coarse)").matches,
-  );
-  const touchOwner = useRef(touchPointer);
+  const large = useLargeControls();
+  const touch = useTouch();
+  const id = useMeantBlock(editor);
+  const touchOwner = useRef(touch);
   const consumedClick = useRef(false);
   const pressPoint = useRef<{ x: number; y: number; pointerId: number } | null>(
     null,
   );
   const dragClosedMenu = useRef(false);
-  const mobile = compact || touchPointer;
-  const [id, setIdState] = useState<string>();
-  const activeId = useRef<string | undefined>(undefined);
-  const setId = useCallback((value: string | undefined) => {
-    // Pointer events can cross the gap before React paints the next handle.
-    activeId.current = value;
-    setIdState(value);
-  }, []);
   const [open, setOpen] = useState(false);
   const frozen = useRef(false);
   const [pressed, setPressed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useHoldMeantBlock(editor, open || pressed || dragging);
   const shown = Boolean(
-    editable &&
-      id &&
+    id &&
       (visible ||
         open ||
         pressed ||
@@ -119,7 +111,7 @@ export function TiptapSideMenu({
     middleware: [
       offset(4),
       shift({
-        altBoundary: mobile,
+        altBoundary: large,
         crossAxis: true,
         // For left placement, the main axis is vertical. Never move the rail
         // away from its block to fit above a mobile keyboard.
@@ -156,12 +148,9 @@ export function TiptapSideMenu({
     consumedClick.current = true;
     frozen.current = false;
     setPressed(false);
+    setDragging(false);
     setOpen(false);
-    setId(undefined);
-  }, [setId]);
-  useEffect(() => {
-    if (!editable) release();
-  }, [editable, release]);
+  }, []);
   useEffect(() => {
     const owner = pressPoint.current?.pointerId;
     if (!pressed || owner === undefined) return;
@@ -181,125 +170,18 @@ export function TiptapSideMenu({
       document.removeEventListener("pointercancel", end);
     };
   }, [pressed]);
+  const about = useRef(id);
   useEffect(() => {
-    const root = editor.view.dom;
-    const move = (event: PointerEvent) => {
-      if (
-        event.pointerType === "mouse" &&
-        touchPointer &&
-        !pressed &&
-        !frozen.current
-      )
-        setTouchPointer(false);
-      if (
-        touchPointer ||
-        event.pointerType === "touch" ||
-        open ||
-        pressed ||
-        frozen.current ||
-        editor.view.dragging ||
-        nativeBlockDragActive(editor) ||
-        event.buttons
-      )
-        return;
-      if (!(event.target instanceof Element)) return;
-      if (event.target.closest("[data-tiptap-controls]")) return;
-      const currentId = activeId.current;
-      if (currentId) {
-        const toolbar = document.querySelector<HTMLElement>(
-          `[data-tiptap-toolbar="selection"][data-tiptap-owner="${editor.instanceId}"]`,
-        );
-        let block: HTMLElement | null = null;
-        try {
-          const dom = editor.view.nodeDOM(
-            blockAt(editor.state.doc, currentId).pos,
-          );
-          if (dom instanceof HTMLElement)
-            block = dom.querySelector("[data-better-editor-body]");
-        } catch {
-          // The hovered block may have been deleted by another transaction.
-        }
-        if (
-          toolbar &&
-          block &&
-          inToolbarCorridor(
-            event.clientX,
-            event.clientY,
-            block.getBoundingClientRect(),
-            toolbar.getBoundingClientRect(),
-          )
-        )
-          return;
-      }
-      const bounds = root.getBoundingClientRect();
-      if (
-        event.clientX < bounds.left - 64 ||
-        event.clientX > bounds.right ||
-        event.clientY < bounds.top ||
-        event.clientY > bounds.bottom
-      ) {
-        if (!mobile) setId(undefined);
-        return;
-      }
-      const row = blockBodyAtPointer(root, event.target, event.clientY);
-      if (row)
-        setId(row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId);
-    };
-    const follow = () => {
-      if (open || pressed || frozen.current || nativeBlockDragActive(editor))
-        return;
-      const target = selectedBlock(editor.state);
-      if (target) setId(target.id);
-    };
-    // A tap focuses the editor before it moves the caret. The handle is beside
-    // the tapped block by then, so do not take it back to the old caret. With a
-    // mouse it can be beside a block that was only hovered.
-    const focus = () => {
-      if (!touchPointer || !activeId.current) follow();
-    };
-    document.addEventListener("pointermove", move);
-    editor.on("focus", focus);
-    editor.on("selectionUpdate", follow);
-    const tap = (event: PointerEvent) => {
-      if (
-        event.pointerType !== "touch" ||
-        !(event.target instanceof Element) ||
-        open ||
-        pressed ||
-        frozen.current ||
-        editor.view.dragging ||
-        nativeBlockDragActive(editor)
-      )
-        return;
-      setTouchPointer(true);
-      const row = event.target.closest<HTMLElement>(
-        "[data-better-editor-body]",
-      );
-      if (row?.closest(".better-editor-tiptap") === root)
-        setId(row.closest<HTMLElement>("[data-block-id]")?.dataset.blockId);
-    };
-    root.addEventListener("pointerup", tap);
-    return () => {
-      document.removeEventListener("pointermove", move);
-      editor.off("focus", focus);
-      editor.off("selectionUpdate", follow);
-      root.removeEventListener("pointerup", tap);
-    };
-  }, [editor, open, pressed, mobile, touchPointer, setId]);
+    const previous = about.current;
+    about.current = id;
+    if (!previous || previous === id || hasBlock(editor, previous)) return;
+    // The block was deleted, perhaps while its menu was open or mid-drag.
+    cancelNativeBlockDrag(editor);
+    release();
+  }, [editor, id, release]);
   useEffect(() => {
     if (!id) return;
-    let target: ReturnType<typeof blockAt>;
-    try {
-      target = blockAt(state?.doc ?? editor.state.doc, id);
-    } catch {
-      // The block was deleted, perhaps while its menu was open or mid-drag.
-      cancelNativeBlockDrag(editor);
-      release();
-      // The caret may not move after this, so nothing else would do it.
-      setId(selectedBlock(editor.state)?.id);
-      return;
-    }
-    const node = editor.view.nodeDOM(target.pos);
+    const node = editor.view.nodeDOM(blockAt(editor.state.doc, id).pos);
     if (!(node instanceof HTMLElement)) return;
     floating.refs.setPositionReference({
       contextElement: node,
@@ -322,10 +204,10 @@ export function TiptapSideMenu({
         const style = getComputedStyle(line);
         const padding = Number.parseFloat(style.paddingTop) || 0;
         const lineHeight = Number.parseFloat(style.lineHeight) || 24;
-        const handleHeight = mobile ? 44 : 28;
+        const handleHeight = large ? 44 : 28;
         // Nested touch controls stay in the outer gutter so their 44px targets
         // cannot cover text in the following, less-indented row.
-        const left = mobile
+        const left = large
           ? editor.view.dom.getBoundingClientRect().left +
             (Number.parseFloat(getComputedStyle(editor.view.dom).paddingLeft) ||
               0)
@@ -341,11 +223,11 @@ export function TiptapSideMenu({
           left,
           center - handleHeight / 2 - 2,
           rect.width,
-          mobile ? Math.max(handleHeight, rect.height) : handleHeight,
+          large ? Math.max(handleHeight, rect.height) : handleHeight,
         );
       },
     });
-  }, [editor, id, state, mobile, release, setId, floating.refs]);
+  }, [editor, id, state, large, floating.refs]);
   if (!shown || !id) return null;
   const select = (preserve = true) => {
     const target = blockAt(editor.state.doc, id);
@@ -413,6 +295,7 @@ export function TiptapSideMenu({
       id={id}
       onActiveChange={(value) => {
         frozen.current = value;
+        setDragging(value);
         if (value) {
           consumedClick.current = true;
           dragClosedMenu.current = true;
@@ -427,7 +310,7 @@ export function TiptapSideMenu({
             data-tiptap-owner={editor.instanceId}
             data-tiptap-side-menu=""
             className="better-editor-side-menu"
-            data-touch={mobile ? "true" : undefined}
+            data-touch={large ? "true" : undefined}
             ref={floating.refs.setFloating}
             style={{
               ...floating.floatingStyles,
@@ -440,7 +323,7 @@ export function TiptapSideMenu({
                   : undefined,
             }}
           >
-            {!mobile && addBlock}
+            {!large && addBlock}
             <DropdownMenu
               modal={false}
               open={open}
@@ -476,8 +359,7 @@ export function TiptapSideMenu({
                   consumedClick.current = false;
                   // Take the block that the person sees the handle beside.
                   const drawn: unknown = floating.middlewareData.drawnBlock?.id;
-                  if (typeof drawn === "string" && hasBlock(editor, drawn))
-                    setId(drawn);
+                  if (typeof drawn === "string") setMeantBlock(editor, drawn);
                   touchOwner.current = event.pointerType === "touch";
                   setPressed(true);
                 }}
@@ -540,10 +422,7 @@ export function TiptapSideMenu({
                       variant="ghost"
                       size="icon-sm"
                       className="cursor-grab active:cursor-grabbing"
-                      draggable={!touchPointer}
-                      onPointerDown={(event) =>
-                        setTouchPointer(event.pointerType === "touch")
-                      }
+                      draggable={!touch}
                       ref={handle.setActivatorNodeRef}
                       {...handle.attributes}
                       {...handle.listeners}

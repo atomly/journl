@@ -14,7 +14,6 @@ import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
 import { EditorContextMenu } from "@acme/better-editor/ui/context-menu";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
-import { useHandleVisibility } from "@acme/better-editor/ui/handle-visibility";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
 import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
@@ -193,7 +192,6 @@ function EditorView({
         ? "Copy any unsaved text before reopening this document."
         : "Try reopening this document. If it still won’t open, contact support.",
   );
-  const handlesVisible = useHandleVisibility(editor);
   const [focused, setFocused] = useState(false);
   const started = showToolbar !== "writing" || focused;
   useEffect(() => {
@@ -265,7 +263,6 @@ function EditorView({
             <>
               <BlockHandle
                 editor={editor}
-                visible={handlesVisible}
                 renderMenu={({ editor, blockId }) => (
                   <BlockMenuContent
                     services={services}
@@ -276,7 +273,6 @@ function EditorView({
               />
               <TableControls
                 editor={editor}
-                visible={handlesVisible}
                 renderMenu={({ editor, axis }) => (
                   <DocumentTableMenu editor={editor} axis={axis} />
                 )}

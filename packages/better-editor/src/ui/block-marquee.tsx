@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { isTouch, onPagePointer } from "../engine/page-pointer";
 
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG_DISTANCE = 4;
@@ -87,6 +88,9 @@ export function BlockMarquee({
   const [box, setBox] = useState<Box>();
   const stop = useRef<() => void>(undefined);
   useEffect(() => () => stop.current?.(), []);
+  // `isTouch` only follows the pointer while somebody listens. A page can have
+  // this panel before it has an editor.
+  useEffect(() => onPagePointer(() => {}), []);
 
   function press(event: ReactMouseEvent<HTMLDivElement>) {
     onMouseDown?.(event);
@@ -145,7 +149,8 @@ function startsMarquee(
     target.closest(INTERACTIVE) ||
     isOnScrollbar(event, area) ||
     // Phones report a tap as a mouse press too.
-    !window.matchMedia("(pointer: fine)").matches
+    isTouch() ||
+    !window.matchMedia("(any-pointer: fine)").matches
   )
     return false;
   const inside = editorWith(editors, target);

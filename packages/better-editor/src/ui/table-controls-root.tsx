@@ -5,22 +5,23 @@ import type { ComponentProps } from "react";
 import { useEditorInstance } from "./editor-root";
 import { useHandleVisibility } from "./handle-visibility";
 import { TiptapTableHandles } from "./table-handles";
+import { useEditorEditable } from "./use-editor-editable";
+
+type HandlesProps = Omit<
+  ComponentProps<typeof TiptapTableHandles>,
+  "editor" | "visible"
+>;
 
 export function TableControls({
   editor: explicit,
-  visible,
   ...props
-}: Omit<ComponentProps<typeof TiptapTableHandles>, "editor" | "visible"> & {
-  editor?: Editor;
-  visible?: boolean;
-}) {
+}: HandlesProps & { editor?: Editor }) {
   const editor = useEditorInstance(explicit);
-  const automatic = useHandleVisibility(editor);
-  return editor ? (
-    <TiptapTableHandles
-      {...props}
-      editor={editor}
-      visible={visible ?? automatic}
-    />
-  ) : null;
+  const editable = useEditorEditable(editor);
+  return editor && editable ? <Handles {...props} editor={editor} /> : null;
+}
+
+function Handles(props: HandlesProps & { editor: Editor }) {
+  const visible = useHandleVisibility(props.editor);
+  return <TiptapTableHandles {...props} visible={visible} />;
 }

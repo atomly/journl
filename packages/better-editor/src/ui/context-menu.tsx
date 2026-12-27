@@ -7,11 +7,15 @@ import {
 } from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { blockBodyAtPointer } from "../engine/block-hit-test";
 import { selectedBlock } from "../engine/commands";
 import { blockAt } from "../engine/identity";
+import { setMeantBlock } from "../engine/meant-block";
+import { lastPress } from "../engine/page-pointer";
 import { restoreEditorFocus } from "./controls";
 import { useEditorInstance } from "./editor-root";
+import { useHoldMeantBlock, useMeantBlock } from "./use-meant-block";
 
 /** Context actions do not replace native link, selected-text, touch or pen menus. */
 export function EditorContextMenu({
@@ -27,7 +31,8 @@ export function EditorContextMenu({
     x: number;
     y: number;
   } | null>(null);
-  const pointer = useRef("mouse");
+  const meant = useMeantBlock(editor);
+  useHoldMeantBlock(editor, context !== null);
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;
@@ -38,19 +43,27 @@ export function EditorContextMenu({
     ) => {
       if (
         !editor.isEditable ||
-        (!keyboard &&
-          (pointer.current !== "mouse" ||
-            !window.matchMedia("(hover: hover) and (pointer: fine)")
-              .matches)) ||
+        (!keyboard && lastPress() !== "mouse") ||
         target.closest("a[href],button,input,select,textarea") ||
         (!editor.state.selection.empty &&
           !(editor.state.selection instanceof NodeSelection))
       )
         return;
+      const clicked = target.closest<HTMLElement>("[data-block-id]");
+      // Beside a nested block, the click is on the block around it.
+      const beside =
+        "clientY" in event
+          ? blockBodyAtPointer(dom, target, event.clientY)
+          : undefined;
+      const pointed =
+        !clicked || clicked.contains(beside ?? null)
+          ? beside?.closest<HTMLElement>("[data-block-id]")
+          : clicked;
       const id = keyboard
         ? selectedBlock(editor.state)?.id
-        : target.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+        : pointed?.dataset.blockId;
       if (!id) return;
+      setMeantBlock(editor, id);
       const block = blockAt(editor.state.doc, id);
       const element = editor.view.nodeDOM(block.pos);
       const rect =
@@ -64,9 +77,6 @@ export function EditorContextMenu({
         y: "clientY" in event ? event.clientY : (rect?.top ?? 0),
       });
     };
-    const pointerdown = (event: PointerEvent) => {
-      pointer.current = event.pointerType;
-    };
     const contextmenu = (event: MouseEvent) => {
       if (event.target instanceof Element) show(event, event.target, false);
     };
@@ -78,15 +88,15 @@ export function EditorContextMenu({
       )
         show(event, event.target, true);
     };
-    dom.addEventListener("pointerdown", pointerdown);
     dom.addEventListener("contextmenu", contextmenu);
     dom.addEventListener("keydown", keyboard);
     return () => {
-      dom.removeEventListener("pointerdown", pointerdown);
       dom.removeEventListener("contextmenu", contextmenu);
       dom.removeEventListener("keydown", keyboard);
     };
   }, [editor]);
+  // A deleted block takes its menu with it.
+  if (context && context.id !== meant) setContext(null);
   if (!editor || !context) return null;
   return (
     <DropdownMenu

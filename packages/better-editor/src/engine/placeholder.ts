@@ -1,22 +1,16 @@
 import { Extension } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
-import {
-  type EditorState,
-  Plugin,
-  PluginKey,
-  TextSelection,
-} from "@tiptap/pm/state";
-import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import { type EditorState, Plugin, TextSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { selectedBlock } from "./commands";
 import { blockDefinition } from "./compile";
+import { blockAt } from "./identity";
+import { hoveredBlock } from "./meant-block";
 
 /** The hint that the definition of a block has for an empty one. */
 function hintOf(body: Node): string | undefined {
   return blockDefinition(body)?.placeholder?.(body.attrs.props ?? {});
 }
-
-/** The position of the block under the mouse, or null. */
-const hoverKey = new PluginKey<number | null>("better-editor-placeholder");
 
 function emptyBody(doc: Node, pos: number): Node | undefined {
   const block = doc.nodeAt(pos);
@@ -54,8 +48,8 @@ function placeholders(
     if (pos !== undefined && selection.from === pos + 2)
       shown.set(pos, "focus");
   }
-  const hovered = hoverKey.getState(state);
-  if (typeof hovered === "number") shown.set(hovered, "always");
+  const hovered = hoveredBlock(state);
+  if (hovered) shown.set(blockAt(doc, hovered).pos, "always");
   const only = onlyParagraph(doc);
   if (only) shown.set(0, "always");
   const decorations: Decoration[] = [];
@@ -72,20 +66,6 @@ function placeholders(
       );
   }
   return DecorationSet.create(doc, decorations);
-}
-
-function hover(view: EditorView, target: EventTarget | null) {
-  const element =
-    target instanceof Element
-      ? target.closest("[data-better-editor-block]")
-      : null;
-  let next: number | null = null;
-  if (element && view.dom.contains(element)) {
-    const pos = view.posAtDOM(element, 0) - 1;
-    if (emptyBody(view.state.doc, pos)) next = pos;
-  }
-  if (next !== hoverKey.getState(view.state))
-    view.dispatch(view.state.tr.setMeta(hoverKey, { pos: next }));
 }
 
 /**
@@ -106,8 +86,7 @@ export const placeholderExtension = Extension.create<PlaceholderOptions>({
   addProseMirrorPlugins() {
     const { editor, options } = this;
     return [
-      new Plugin<number | null>({
-        key: hoverKey,
+      new Plugin({
         props: {
           attributes(state): Record<string, string> {
             const body = editor.isEditable && onlyParagraph(state.doc);
@@ -116,29 +95,6 @@ export const placeholderExtension = Extension.create<PlaceholderOptions>({
           },
           decorations: (state) =>
             editor.isEditable ? placeholders(state, options) : null,
-          handleDOMEvents: {
-            pointerleave: (view) => {
-              hover(view, null);
-              return false;
-            },
-            // Touch has no hover, and a tap puts the cursor in the block.
-            pointermove: (view, event) => {
-              if (event.pointerType === "mouse" && view.editable)
-                hover(view, event.buttons ? null : event.target);
-              return false;
-            },
-          },
-        },
-        state: {
-          apply(tr, hovered) {
-            const change: { pos: number | null } | undefined =
-              tr.getMeta(hoverKey);
-            if (change) return change.pos;
-            if (hovered === null || !tr.docChanged) return hovered;
-            const mapped = tr.mapping.mapResult(hovered);
-            return mapped.deleted ? null : mapped.pos;
-          },
-          init: () => null,
         },
       }),
     ];

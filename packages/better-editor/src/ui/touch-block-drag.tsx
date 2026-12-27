@@ -22,6 +22,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { BlockDropLine } from "../engine/block-drop-line";
+import { blockBodyAtPointer } from "../engine/block-hit-test";
 import { blockId } from "../engine/block-id";
 import { editBlocks, selectedBlock, selectedBlocks } from "../engine/commands";
 import { blockAt } from "../engine/identity";
@@ -136,14 +137,7 @@ function destination(
     y > bounds.bottom
   )
     return null;
-  const row = [
-    ...root.querySelectorAll<HTMLElement>("[data-better-editor-body]"),
-  ]
-    .filter((row) => row.closest(".better-editor-tiptap") === root)
-    .find((row) => {
-      const rect = row.getBoundingClientRect();
-      return rect.height > 0 && y >= rect.top && y <= rect.bottom;
-    });
+  const row = blockBodyAtPointer(root, undefined, y);
   const wrapper = row?.closest<HTMLElement>("[data-block-id]");
   if (!row || !wrapper?.dataset.blockId) return null;
   // Never drop onto a selected subtree, including a selected parent's children.

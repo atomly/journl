@@ -1,14 +1,19 @@
-/** Browser hit testing bounds layout reads independently of document length. */
+/**
+ * The block at a height of the editor. It asks the browser, so the cost
+ * doesn't grow with the document.
+ *
+ * @param target What is under the pointer, if the event tells it.
+ */
 export function blockBodyAtPointer(
   root: HTMLElement,
-  target: Element,
+  target: Element | undefined,
   clientY: number,
 ): HTMLElement | undefined {
   const ownedBody = (element: Element) => {
     const body = element.closest<HTMLElement>("[data-better-editor-body]");
     return body?.closest(".better-editor-tiptap") === root ? body : undefined;
   };
-  const direct = ownedBody(target);
+  const direct = target && ownedBody(target);
   if (direct) return direct;
   const bounds = root.getBoundingClientRect();
   // Non-body hits include padding inside the editor, not only the outer gutter.

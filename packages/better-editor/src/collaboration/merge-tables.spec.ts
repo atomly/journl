@@ -525,6 +525,6 @@ test("text in a new cell is not lost when the other person replaced a column by 
     ["new||an / an|an| / x|Ann|", rows].map(change),
     change("|an / an|an / Ann|"),
   );
-  await expect(save()).rejects.toEqual(new DocumentError("refused"));
-  expect(await read()).toBe(`Intro\n${rows}`);
+  await save();
+  expect(await read()).toBe("Intro\n|an / an|an / Ann|");
 });

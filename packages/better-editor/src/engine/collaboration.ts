@@ -610,14 +610,19 @@ export function createReplica(
     return added;
   }
 
-  // Give new empty cells and paragraphs their text identity before sending
-  // them. A server-generated anchor would redraw the writer's selection.
-  doc.on("afterTransaction", (transaction) => {
-    if (transaction.origin !== ySyncPluginKey) return;
-    for (const [node, keys] of transaction.changed) {
+  /**
+   * Give new empty cells and paragraphs their text identity before sending
+   * them. The server would add a second one next to what is typed meanwhile,
+   * and its anchor would redraw the writer's selection.
+   */
+  function anchorNewText({ changed }: Y.Transaction) {
+    for (const [node, keys] of [...changed]) {
       if (node instanceof Y.XmlFragment && keys.has(null))
         anchorEmptyText(node, local);
     }
+  }
+  doc.on("afterTransaction", (transaction) => {
+    if (transaction.origin === ySyncPluginKey) anchorNewText(transaction);
   });
 
   /** Reject updates that this document cannot fully represent. */
@@ -784,9 +789,10 @@ export function createReplica(
     };
     doc.on("update", capture);
     try {
-      doc.transact(() => {
+      doc.transact((change) => {
         writeLetters(fragment, transaction.doc);
         updateYFragment(doc, fragment, transaction.doc, meta);
+        anchorNewText(change);
       }, local);
     } finally {
       doc.off("update", capture);

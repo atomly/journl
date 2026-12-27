@@ -281,6 +281,28 @@ describe("merging", () => {
     expect(texts(mine)).toEqual(await saved());
   });
 
+  test.each([100, 300, 400])(
+    "typing in a new empty line %i ms after code added it shows in both tabs",
+    async (delay) => {
+      const { connect, saved, snapshot } = setUp("a", "b");
+      const mine = open(snapshot, connect(200).transport);
+      const theirs = open(snapshot, connect().transport);
+      mine.sync();
+      theirs.sync();
+      await settle();
+
+      mine.edit([insertAfter("a", "line", "")]);
+      await vi.advanceTimersByTimeAsync(delay);
+      mine.edit([say("line", "Typed")]);
+      for (let wait = 0; wait < 40; wait++) {
+        await vi.advanceTimersByTimeAsync(50);
+        expect(texts(mine)).toEqual(["a", "Typed", "b"]);
+      }
+      expect(texts(theirs)).toEqual(["a", "Typed", "b"]);
+      expect(await saved()).toEqual(["a", "Typed", "b"]);
+    },
+  );
+
   test("an edit that cannot be merged is kept on screen, and saving pauses", async () => {
     const { connect, server, someone } = setUp();
     await (await someone())(table("a", ["Name"], ["Ann"]));

@@ -55,8 +55,11 @@ export function mergesTable(
   if (!result.size || !columns || !otherColumns) return false;
   const areSame = (now: readonly number[]) =>
     sameJson(now, columnsOf(base, base));
-  if (addsRows(known, ours) && !areSame(otherColumns)) return false;
-  if (addsRows(known, theirs) && !areSame(columns)) return false;
+  // A new row has the columns that its writer saw.
+  if (addsRows(known, ours))
+    if (!areSame(otherColumns) || replacesColumn(base, theirs)) return false;
+  if (addsRows(known, theirs))
+    if (!areSame(columns) || replacesColumn(base, ours)) return false;
   return [ours, theirs].every((side) => {
     for (const [id, text] of textsOf(side))
       if (text !== (known.get(id) ?? "") && !result.has(id)) return false;
@@ -86,6 +89,23 @@ const textsOf = (table: TableVersion) =>
 
 const addsRows = (known: ReadonlyMap<string, string>, { ids }: TableVersion) =>
   ids.some((row) => row.every((id) => !known.has(id)));
+
+/**
+ * Whether a column can be another one now, although its cells say otherwise.
+ *
+ * With one column left, a row that has only new cells says nothing about it.
+ * An empty cell can be one of the old column. So look for the old texts too.
+ */
+function replacesColumn(base: TableVersion, side: TableVersion) {
+  const now = textsOf(side);
+  return (
+    addsRows(textsOf(base), side) &&
+    flip(rowsOf(base)).some(({ ids, texts }) => {
+      const held = ids.filter((id, r) => texts[r] && now.get(id) === texts[r]);
+      return texts.some((text) => text !== "") && !held.length;
+    })
+  );
+}
 
 /**
  * Which column of before each column is now, or -1 for a new one.

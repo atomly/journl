@@ -540,7 +540,7 @@ test("a copied word joins the line where it is pasted, also from a nested block"
     "• Pack",
     "  • Warm socks",
     "• Red Warm fresh apples",
-    "• Warm ",
+    "Warm ",
   ]);
 });
 
@@ -629,4 +629,53 @@ test("code that is pasted into another code block is exactly what was copied", a
   await expect
     .poll(() => blocks.evaluateAll((all) => all.map((pre) => pre.textContent)))
     .toEqual([code, `${code}// next`]);
+});
+
+test("a word takes the kind of the empty line where it is pasted, and a whole heading brings its own", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    block("heading", "Packing list", { props: { level: 2 } }),
+    text(""),
+    block("bulletListItem", ""),
+    text(""),
+    block("bulletListItem", ""),
+  ]);
+  const heading = lines(editor).first();
+  const copy = async (length: number) => {
+    await placeCaret(heading, 0);
+    for (let index = 0; index < length; index++)
+      await page.keyboard.press("Shift+ArrowRight");
+    await settle(page);
+    await page.keyboard.press("ControlOrMeta+c");
+  };
+  const pasteOn = async (index: number) => {
+    await placeCaret(lines(editor).nth(index), 0);
+    await page.keyboard.press("ControlOrMeta+v");
+  };
+  await copy("Packing".length);
+  await expectSelected(page, "Packing");
+  await pasteOn(1);
+  await pasteOn(2);
+  await copy("Packing list".length);
+  await expectSelected(page, "Packing list");
+  await pasteOn(3);
+  await pasteOn(4);
+  const expectWritten = async () => {
+    await expectOutline(editor, [
+      "Packing list",
+      "Packing",
+      "• Packing",
+      "Packing list",
+      "• Packing list",
+    ]);
+    await expect(editor.locator("h2")).toHaveText([
+      "Packing list",
+      "Packing list",
+    ]);
+  };
+  await expectWritten();
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectWritten();
 });

@@ -190,6 +190,115 @@ describe.each(Object.entries(sources))("from a %s", (_name, source) => {
   });
 });
 
+const empty = {
+  bullet: parseBlock({ content: "", id: "b", type: "bulletListItem" }),
+  cell: table(""),
+  checkbox: parseBlock({ content: "", id: "check", type: "checkListItem" }),
+  heading: parseBlock({ content: "", id: "h", type: "heading" }),
+  line: line(""),
+  quote: parseBlock({ content: "", id: "q", type: "quote" }),
+};
+/** Copy from one kind of line, paste on an empty one, and say what that is. */
+function land(
+  from: DocumentBlock,
+  to: DocumentBlock,
+  start = 0,
+  end = text.length,
+  words = text,
+) {
+  const copy = open([from]);
+  select(copy.editor, words, words);
+  const at = copy.editor.state.selection.from;
+  copy.editor.commands.setTextSelection({ from: at + start, to: at + end });
+  const data = clipboard(copy.editor, "copy");
+  copy.editor.destroy();
+  const { editor } = open([to]);
+  let caret = 0;
+  editor.state.doc.descendants((node, position) => {
+    if (node.isTextblock) caret = position + 1;
+  });
+  editor.commands.setTextSelection(caret);
+  clipboard(editor, "paste", data);
+  editor.state.doc.check();
+  const { type } = decodeBlocks(editor.state.doc)[0] ?? {};
+  const blocks = editor.state.doc.childCount;
+  const written = editor.state.doc.textContent;
+  editor.destroy();
+  return { blocks, data, type, written };
+}
+
+describe.each(Object.entries(sources))("pasting from a %s", (name, source) => {
+  test.each(Object.entries(empty))(
+    "a part takes the kind of an empty %s",
+    (_, target) => {
+      const pasted = land(source, target, 6, 11);
+      expect(pasted).toMatchObject({
+        blocks: 1,
+        type: target.type,
+        written: "bravo",
+      });
+      expect(pasted.data["text/plain"]).toBe("bravo");
+    },
+  );
+
+  test("a whole line brings its kind only to a line of ordinary text", () => {
+    // The text of a cell is no kind of line.
+    const kinds: Record<string, string> = {
+      cell: "paragraph",
+      "nested item": "bulletListItem",
+    };
+    const { line: ordinary, ...others } = empty;
+    expect(land(source, ordinary)).toMatchObject({
+      blocks: 1,
+      type: kinds[name] ?? source.type,
+      written: text,
+    });
+    for (const target of Object.values(others))
+      expect(land(source, target)).toMatchObject({
+        blocks: 1,
+        type: target.type,
+        written: text,
+      });
+  });
+});
+
+test("several lines of code stay code, and one line of it is text", () => {
+  const code = "if (ready) {\n  start();\n}";
+  const { editor } = open([
+    parseBlock({ content: code, id: "code", type: "codeBlock" }),
+    line(""),
+  ]);
+  const paste = (from: number, to: number) => {
+    editor.commands.setTextSelection({ from: 2 + from, to: 2 + to });
+    const data = clipboard(editor, "copy");
+    editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+    clipboard(editor, "paste", data);
+    const pasted = decodeBlocks(editor.state.doc)[1];
+    editor.commands.undo();
+    return pasted;
+  };
+  expect(paste(0, code.length - 2)).toMatchObject({
+    content: code.slice(0, -2),
+    type: "codeBlock",
+  });
+  expect(paste(15, 23)).toMatchObject({
+    content: [{ text: "start();" }],
+    type: "paragraph",
+  });
+  editor.destroy();
+});
+
+test("several lines of code take the place of an empty bullet", () => {
+  const content = "if (ready) {\n  start();\n}";
+  const code = parseBlock({ content, id: "code", type: "codeBlock" });
+  for (const end of [content.length, content.length - 2])
+    expect(land(code, empty.bullet, 0, end, content)).toMatchObject({
+      blocks: 1,
+      type: "codeBlock",
+      written: content.slice(0, end),
+    });
+});
+
 test("a whole table that is copied stays a block of its own", () => {
   const { editor } = open([table("Cell"), line("After")]);
   editor.commands.setNodeSelection(1);

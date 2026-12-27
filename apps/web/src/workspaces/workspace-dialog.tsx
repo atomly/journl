@@ -12,8 +12,7 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
-import { workspaceEmoji, workspaceIdentity } from "./identity";
-import { WorkspaceIcon } from "./workspace-icon";
+import { workspaceIdentity } from "./identity";
 import { WorkspaceIconPicker } from "./workspace-icon-picker";
 
 type Identity = { name: string; icon: string };
@@ -29,7 +28,8 @@ export function WorkspaceDialog({
   return (
     <Dialog {...props}>
       <DialogContent
-        className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 sm:max-w-85"
+        // On phones it stays near the top, above the sheet with the icons.
+        className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-5 max-[701px]:top-15 max-[701px]:max-h-[calc(100dvh-4.5rem)] max-[701px]:translate-y-0 sm:max-w-85"
         showCloseButton={false}
       >
         {children}
@@ -73,16 +73,12 @@ export function WorkspaceForm({
 }) {
   const [name, setName] = useState(defaultValue.name);
   const [icon, setIcon] = useState(defaultValue.icon);
-  const [typedEmoji, setTypedEmoji] = useState("");
   const identity = workspaceIdentity.safeParse({ icon, name });
-  const valid =
-    identity.success &&
-    (!typedEmoji || workspaceEmoji.safeParse(typedEmoji).success);
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid && !pending) onSubmit(identity.data);
+        if (identity.success && !pending) onSubmit(identity.data);
       }}
     >
       <FieldGroup>
@@ -90,26 +86,18 @@ export function WorkspaceForm({
           <DialogTitle className="font-semibold">{title}</DialogTitle>
         </DialogHeader>
         <Field orientation="horizontal">
-          <span className="grid size-10 shrink-0 place-items-center rounded-sm bg-secondary">
-            <WorkspaceIcon icon={icon} className="size-4.5" />
-          </span>
+          <WorkspaceIconPicker value={icon} onValueChange={setIcon} />
           <Input
             autoFocus
             aria-label="Name"
             autoComplete="off"
-            className="h-10"
+            className="h-10 pointer-coarse:h-11"
             maxLength={40}
             placeholder="Name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
-        <WorkspaceIconPicker
-          value={icon}
-          onValueChange={setIcon}
-          typed={typedEmoji}
-          onTypedChange={setTypedEmoji}
-        />
         {failed && <SaveError />}
         <FormFooter>
           {onDelete && (
@@ -125,7 +113,7 @@ export function WorkspaceForm({
           <Button variant="ghost" disabled={pending} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!valid || pending}>
+          <Button type="submit" disabled={!identity.success || pending}>
             {submitLabel}
           </Button>
         </FormFooter>

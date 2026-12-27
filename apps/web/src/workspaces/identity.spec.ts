@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { workspaceIdentity } from "./identity";
+import { emoji } from "./emoji";
+import { iconLabel, workspaceIcons } from "./icon-names";
+import { unusedWorkspaceIcon, workspaceIdentity } from "./identity";
 
 test.each(["House", "BriefcaseBusiness", "😊", "🏳️‍🌈", "👩🏾‍💻", "🇪🇸"])(
   "Workspace accepts one icon or emoji (%s)",
@@ -10,7 +12,7 @@ test.each(["House", "BriefcaseBusiness", "😊", "🏳️‍🌈", "👩🏾‍�
     });
   },
 );
-test.each(["", "Flask", "../icon.png", "🐶🐱", "word"])(
+test.each(["", "toString", "Flask", "../icon.png", "🐶🐱", "word"])(
   "Workspace rejects invalid icon (%s)",
   (icon) => {
     expect(workspaceIdentity.safeParse({ icon, name: "Test" }).success).toBe(
@@ -26,3 +28,27 @@ test.each([" ", "x".repeat(41)])(
     );
   },
 );
+
+test("Everything in the picker can be saved", () => {
+  const offered = [
+    ...workspaceIcons.map(([icon]) => icon),
+    ...emoji.map(({ icon }) => icon),
+  ];
+  expect(offered.length).toBeGreaterThan(1900);
+  expect(
+    offered.filter(
+      (icon) => !workspaceIdentity.safeParse({ icon, name: "Test" }).success,
+    ),
+  ).toEqual([]);
+});
+test("Icons are named in plain words", () => {
+  expect(["House", "Building2", "IceCreamCone"].map(iconLabel)).toEqual([
+    "House",
+    "Building",
+    "Ice cream cone",
+  ]);
+});
+test("A new workspace gets the first icon that is free", () => {
+  expect(unusedWorkspaceIcon([])).toBe("House");
+  expect(unusedWorkspaceIcon(["House", "🧳"])).toBe("BriefcaseBusiness");
+});

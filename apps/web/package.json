@@ -76,6 +76,8 @@
     "cn": "catalog:",
     "date-fns": "^4.4.0",
     "drizzle-orm": "catalog:",
+    "emojibase": "~18.0.0",
+    "emojibase-data": "~18.0.0",
     "input-otp": "^1.5.0",
     "lowlight": "catalog:",
     "lru-cache": "11.5.3",

@@ -7,7 +7,7 @@ import {
   createChatThread,
   readChatThread,
 } from "~/ai/server/chat-threads";
-import { protectedProcedure } from "../trpc";
+import { authenticatedProcedure } from "../trpc";
 
 const threadInput = z.object({ threadId: z.string().min(1).max(200) });
 async function withMemory<T>(
@@ -31,7 +31,7 @@ async function withMemory<T>(
   }
 }
 export const chatRouter = {
-  branch: protectedProcedure
+  branch: authenticatedProcedure
     .input(
       threadInput.extend({
         kind: z.enum(["edit", "retry"]),
@@ -49,10 +49,10 @@ export const chatRouter = {
         branchChatThread(memory, ctx.session.user.id, input),
       ),
     ),
-  create: protectedProcedure.mutation(({ ctx }) =>
+  create: authenticatedProcedure.mutation(({ ctx }) =>
     withMemory((memory) => createChatThread(memory, ctx.session.user.id)),
   ),
-  history: protectedProcedure
+  history: authenticatedProcedure
     .input(threadInput.extend({ page: z.number().int().min(0).optional() }))
     .query(({ ctx, input }) =>
       withMemory((memory) =>

@@ -3,7 +3,7 @@ import { Folder, TreeEdge, TreeNode } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
-import { protectedProcedure, type TRPCContext } from "../trpc";
+import { type TRPCContext, workspaceProcedure } from "../trpc";
 
 async function getFolderNode({
   db,
@@ -24,7 +24,7 @@ async function getFolderNode({
 }
 
 export const foldersRouter = {
-  getById: protectedProcedure
+  getById: workspaceProcedure
     .input(
       z.object({
         id: z.uuid(),
@@ -57,7 +57,7 @@ export const foldersRouter = {
         parent_node_id: edge?.parent_node_id ?? null,
       };
     }),
-  getByUser: protectedProcedure.query(async ({ ctx }) => {
+  getByUser: workspaceProcedure.query(async ({ ctx }) => {
     const folders = await ctx.db
       .select()
       .from(Folder)
@@ -122,7 +122,7 @@ export const foldersRouter = {
       };
     });
   }),
-  rename: protectedProcedure
+  rename: workspaceProcedure
     .input(
       z.object({
         id: z.uuid(),

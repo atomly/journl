@@ -373,7 +373,7 @@
     display: none;
   }
   .journal-sheet[data-slot="drawer-popup"] {
-    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
     border: 0;
     background: var(--popover);
   }
@@ -381,16 +381,8 @@
     background: rgb(0 0 0 / 50%);
     backdrop-filter: none;
   }
-  .journal-sheet::before {
-    width: 36px;
-    height: 4px;
-    flex: none;
-    margin: 0 auto 8px;
-    border-radius: 9px;
-    background: var(--border);
-    content: "";
-  }
   .journal-calendar {
+    margin-top: 10px;
     --cell-size: 44px;
   }
   .journal-calendar .rdp-dropdowns {

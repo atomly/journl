@@ -62,7 +62,7 @@ export function JournalCrumbs() {
     );
   }
   return (
-    <Drawer open={calendarOpen} onOpenChange={setCalendarOpen}>
+    <Drawer open={calendarOpen} onOpenChange={setCalendarOpen} showSwipeHandle>
       <DrawerTrigger
         render={
           <Button

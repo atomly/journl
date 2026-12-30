@@ -18,7 +18,13 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { pageEditor, paste, settle } from "~/testing/browser/writing";
+import {
+  lines,
+  pageEditor,
+  paste,
+  placeCaretAtEnd,
+  settle,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -68,6 +74,10 @@ async function watchChip(page: Page) {
     requestAnimationFrame(look);
   }, CHIP);
 }
+
+/** A second after a save, this window reads what the save can have changed. */
+const refreshAfterSave = (page: Page) =>
+  page.waitForResponse(/references\.listBacklinks/);
 
 /** Hold back previews, and count how many were asked for. */
 async function holdPreviews(page: Page) {
@@ -225,8 +235,7 @@ test("a rename in another window reaches the chip and the card while someone typ
   await sentence.click({ position: { x: 1, y: 10 } });
   await settle(page);
   for (const _ of "Buy ") await page.keyboard.press("ArrowRight");
-  // The previews are asked for again a second after a save of this window.
-  const refreshed = page.waitForResponse(requests.previews);
+  const refreshed = refreshAfterSave(page);
   await page.keyboard.type("pot");
   await expect(sentence).toContainText("Buy potsoil for");
   await refreshed;
@@ -276,4 +285,38 @@ test("a rename that happened while the connection was closed shows once it is ba
   await expect(chip).toHaveText(`Bookcase ${id}`);
   await expect(card).toContainText(`Bookcase ${id}`);
   expect(seen.previews).toBe(1);
+});
+
+test("writing asks again only for what it can have changed", async ({
+  page,
+}) => {
+  const title = `Tool shed ${crypto.randomUUID().slice(0, 4)}`;
+  await page.goto(`${home}/journal`);
+  const other = await createNote(page, title);
+  const { documentId, url } = await createNote(page, `${title} plan`);
+  await saveBlocks(page, documentId, [
+    block("paragraph", "Measure the wall"),
+    block("referenceCard", undefined, {
+      props: pointsTo({ documentId: other.documentId }),
+    }),
+    block("referenceCard", undefined, { props: pointsTo({ documentId }) }),
+  ]);
+  await page.goto(url);
+  const editor = pageEditor(page);
+  const cards = editor.getByRole("article");
+  await expect(cards.first()).toContainText("No description yet.");
+  await expect(cards.last()).toContainText("Measure the wall");
+  await settle(page);
+
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (requests.previews.test(request.url()))
+      asked.push(decodeURIComponent(request.url()));
+  });
+  await placeCaretAtEnd(lines(editor).first());
+  await page.keyboard.type(" twice");
+  // The card of this note shows its new words.
+  await expect(cards.last()).toContainText("Measure the wall twice");
+  expect(asked.join()).toContain(documentId);
+  expect(asked.join()).not.toContain(other.documentId);
 });

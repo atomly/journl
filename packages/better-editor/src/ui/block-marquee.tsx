@@ -11,7 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { isTouch, onPagePointer } from "../engine/page-pointer";
-import { scrollNearEdge, scrollParent } from "./scroll-near-edge";
+import { scrollNearEdge } from "./scroll-near-edge";
 
 /** How far the mouse moves before a press becomes a drag, in pixels. */
 const DRAG_DISTANCE = 4;
@@ -242,9 +242,7 @@ function trackMarquee(
     if (!drag) return;
     // A long list removes an editor that has scrolled far away.
     if (!editors.has(drag.editor)) return stop();
-    const { box, scrolled } = drag.moveTo(mouse);
-    show(box);
-    if (scrolled) request();
+    show(drag.moveTo(mouse));
   };
   const request = () => {
     frame ??= requestAnimationFrame(update);
@@ -273,7 +271,7 @@ function trackMarquee(
     }
     request();
   };
-  // The wheel works during a drag, and moves the blocks under the mouse.
+  // The wheel and the edges of the page move the blocks under the mouse.
   const scroll = () => {
     if (drag) request();
   };
@@ -310,7 +308,7 @@ function trackMarquee(
 /** Select the blocks of one editor between a press and the mouse. */
 function dragOver(editor: MarqueeEditor, press: MouseEvent) {
   const { dom } = editor;
-  const scroller = scrollParent(dom);
+  const edge = scrollNearEdge(dom);
   // Positions are relative to the editor, so they hold while the page scrolls.
   const local = ({ x, y }: Point): Point => {
     const { left, top } = dom.getBoundingClientRect();
@@ -319,10 +317,14 @@ function dragOver(editor: MarqueeEditor, press: MouseEvent) {
   const start = local(press);
   let rows: Row[] | undefined;
   let last = "";
+  // Another person's edit can move the blocks.
+  const unsubscribe = editor.onUpdate(() => {
+    rows = undefined;
+  });
   return {
     editor,
-    moveTo(mouse: Point) {
-      const scrolled = scrollNearEdge(scroller, mouse.y);
+    moveTo(mouse: Point): Box {
+      edge.move(mouse.y);
       const end = local(mouse);
       const area: Box = {
         bottom: Math.max(start.y, end.y),
@@ -346,18 +348,17 @@ function dragOver(editor: MarqueeEditor, press: MouseEvent) {
         else editor.clear();
       }
       const { left, top } = dom.getBoundingClientRect();
-      const box: Box = {
+      return {
         bottom: area.bottom + top,
         left: area.left + left,
         right: area.right + left,
         top: area.top + top,
       };
-      return { box, scrolled };
     },
-    /** Another person's edit can move the blocks. */
-    stop: editor.onUpdate(() => {
-      rows = undefined;
-    }),
+    stop() {
+      edge.stop();
+      unsubscribe();
+    },
   };
 }
 

@@ -8,7 +8,7 @@ import {
   startBlockDrag,
 } from "../engine/block-drag";
 import { showDragPicture } from "./drag-picture";
-import { scrollNearEdge, scrollParent } from "./scroll-near-edge";
+import { scrollNearEdge } from "./scroll-near-edge";
 
 const copies = (event: PointerEvent | KeyboardEvent) =>
   isMacOS() ? event.altKey : event.ctrlKey;
@@ -44,15 +44,13 @@ export function useHandlePress(
     if (!press) return;
     const listening = new AbortController();
     const options = { capture: true, signal: listening.signal };
-    const scroller = scrollParent(editor.view.dom);
+    const edge = scrollNearEdge(editor.view.dom);
     let point: { x: number; y: number } | undefined;
     let copy = false;
     let picture: ReturnType<typeof showDragPicture> | undefined;
     const end = () => setPress(undefined);
     const follow = () => {
-      if (!point) return;
-      scrollNearEdge(scroller, point.y);
-      moveBlockDrag(editor, point, { copy });
+      if (point) moveBlockDrag(editor, point, { copy });
     };
     const move = (event: PointerEvent) => {
       if (event.pointerId !== press.pointerId) return;
@@ -68,6 +66,7 @@ export function useHandlePress(
       }
       point = { x, y };
       picture?.move(point);
+      edge.move(y);
       copy = copies(event);
       follow();
     };
@@ -100,7 +99,7 @@ export function useHandlePress(
     document.addEventListener("pointerdown", end, options);
     document.addEventListener("keydown", key, options);
     document.addEventListener("keyup", key, options);
-    // Scrolling near an edge goes on by itself: each step causes the next one.
+    // The page also scrolls while the pointer rests near an edge.
     document.addEventListener("scroll", follow, options);
     document.addEventListener("visibilitychange", end, options);
     window.addEventListener("resize", end, options);
@@ -110,6 +109,7 @@ export function useHandlePress(
     });
     return () => {
       listening.abort();
+      edge.stop();
       picture?.remove();
       if (!editor.isDestroyed) cancelBlockDrag(editor);
     };

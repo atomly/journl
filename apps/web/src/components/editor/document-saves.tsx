@@ -22,10 +22,12 @@ export function DocumentSaves() {
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
-  useEffect(() => {
-    if (documents)
-      void sendUnsentEdits({ ...documents, definition: journlDocument });
-  }, [documents]);
+  useEffect(
+    () =>
+      documents &&
+      sendUnsentEdits({ ...documents, definition: journlDocument }),
+    [documents],
+  );
 
   useEffect(() => {
     if (!documents) return;

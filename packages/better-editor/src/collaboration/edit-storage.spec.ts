@@ -40,6 +40,40 @@ describeEditStorage("memory", () => {
   };
 });
 
+test("each tab hears when another one is gone, whichever opened first", async () => {
+  const device = indexedDbDevice()();
+  const [first, second] = [device.openTab(), device.openTab()];
+  const heard = (tab: typeof first) =>
+    new Promise<void>((resolve) => {
+      tab.storage.onTabClosed(resolve);
+    });
+  // Nothing is kept. By then both are open.
+  await Promise.all([first.storage.take(), second.storage.take()]);
+  const third = device.openTab();
+  await third.storage.take();
+  const [byFirst, byThird] = [heard(first), heard(third)];
+  second.close();
+  await Promise.all([byFirst, byThird]);
+  const byFirstAgain = heard(first);
+  third.close();
+  await byFirstAgain;
+  first.close();
+});
+
+test("the edits of a tab that is still open can be taken once it is gone", async () => {
+  const device = indexedDbDevice()();
+  const [closing, next] = [device.openTab(), device.openTab()];
+  const edits = { documentId: "note", edits: [], id: "last-words" };
+  await closing.storage.put(edits);
+  const closed = new Promise<void>((resolve) => {
+    next.storage.onTabClosed(resolve);
+  });
+  expect(await next.storage.take()).toEqual([]);
+  closing.close();
+  await closed;
+  expect(await next.storage.take()).toEqual([edits]);
+});
+
 test("a browser that blocks IndexedDB fails each call, and works once it allows it", async () => {
   const factory = new IDBFactory();
   const allowed = factory.open.bind(factory);

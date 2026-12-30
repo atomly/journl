@@ -8,10 +8,13 @@ export function createDevice() {
   const openTabs = new Set<object>();
   const tabs = new WeakMap<EditStorage, object>();
   const listeners = new Set<() => void>();
+  const closeListeners = new Set<() => void>();
   return {
     closeTab(storage: EditStorage) {
       const tab = tabs.get(storage);
-      if (tab) openTabs.delete(tab);
+      if (!tab) return;
+      openTabs.delete(tab);
+      for (const listener of [...closeListeners]) listener();
     },
     /** Every tab closes. What they kept stays. */
     closeTabs: () => openTabs.clear(),
@@ -35,6 +38,10 @@ export function createDevice() {
         onClear(listener) {
           listeners.add(listener);
           return () => listeners.delete(listener);
+        },
+        onTabClosed(listener) {
+          closeListeners.add(listener);
+          return () => closeListeners.delete(listener);
         },
         async put(edits) {
           kept.set(edits.id, { edits: structuredClone(edits), tab });

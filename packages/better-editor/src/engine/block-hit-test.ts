@@ -41,3 +41,11 @@ function bodyInBox(element: Element, clientY: number) {
     if (clientY >= top && clientY < bottom) return body;
   }
 }
+
+/**
+ * Where a block begins, from its body. A wide table scrolls sideways, but the
+ * frame around it doesn't.
+ */
+export const leftEdge = (body: Element) =>
+  (body.closest(".better-editor-table-wrapper") ?? body).getBoundingClientRect()
+    .left;

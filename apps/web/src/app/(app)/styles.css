@@ -238,6 +238,10 @@ body:has([data-slot="dialog-content"][data-open])
   border-radius: 1rem !important;
 }
 
+/* Pages and the journal share one margin on a phone. */
+:root {
+  --phone-writing-gutter: 20px;
+}
 [data-app-container] {
   --workspace-content-max: 1440px;
   /* Leave room for both desktop block controls. */
@@ -392,6 +396,13 @@ body:has([data-slot="dialog-content"][data-open])
   /* Keep room for the block handle without narrowing other views. */
   [data-reading-surface] {
     --better-editor-gutter-start: 54px;
+  }
+}
+@media (width <= 700px) {
+  [data-reading-surface] {
+    --workspace-gutter-start: var(--phone-writing-gutter);
+    --workspace-gutter-end: var(--phone-writing-gutter);
+    --better-editor-gutter-start: var(--workspace-gutter-start);
   }
 }
 

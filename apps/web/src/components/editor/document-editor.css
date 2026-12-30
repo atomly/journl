@@ -108,6 +108,38 @@
   }
 }
 
+@media (width <= 700px) {
+  /* The toolbar lines up with the text. */
+  .journl-editor-toolbar-row,
+  [data-editor-skeleton-toolbar] {
+    margin-inline: var(--workspace-gutter-start, 24px)
+      var(--workspace-gutter-end, 24px);
+  }
+  /* The block handle fits in the margin, and keeps off the text. */
+  .journl-document-editor .better-editor-side-menu[data-touch="true"] {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    /* Its padding would cover the checkbox of a checklist item. */
+    pointer-events: none;
+  }
+  .journl-document-editor .better-editor-side-menu[data-touch="true"] button {
+    pointer-events: auto;
+    width: 24px;
+    min-width: 24px;
+    translate: -6px;
+    justify-content: flex-start;
+    padding: 0;
+  }
+  .journl-document-editor
+    .better-editor-side-menu[data-touch="true"]
+    button
+    svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 /* The floating toolbar is portaled, so its consumer class owns this skin. */
 .better-editor-formatting-toolbar.journl-editor-toolbar {
   border-radius: var(--radius);

@@ -52,7 +52,11 @@ export function EditorRoot({
         <section
           data-better-editor-root=""
           {...props}
-          className={cn("better-editor-editor-shell min-w-0", className)}
+          className={cn(
+            // The handles are placed in it.
+            "better-editor-editor-shell relative min-w-0",
+            className,
+          )}
         />
       </ActionErrorContext.Provider>
     </EditorContext.Provider>

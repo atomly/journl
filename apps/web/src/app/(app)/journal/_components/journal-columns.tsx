@@ -17,10 +17,12 @@ export function JournalColumns({ children }: { children: ReactNode }) {
   const assistantOpen = useAssistantPanelOpen();
   const { setCalendarBeside, visit } = useJournal();
   const { calendarBeside } = useJournalReading();
-  const room = useRef<HTMLDivElement>(null);
+  const calendar = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    const element = room.current;
+    // Without room, it has no width. The column around it is as high as the list,
+    // which changes its height all the time.
+    const element = calendar.current;
     if (!element) return;
     const update = () => setCalendarBeside(element.clientWidth > 0);
     update();
@@ -32,8 +34,8 @@ export function JournalColumns({ children }: { children: ReactNode }) {
   return (
     <div className="journal-layout" data-assistant-open={assistantOpen}>
       {children}
-      <div className="journal-calendar-room" ref={room}>
-        <aside aria-label="Calendar">
+      <div className="journal-calendar-room">
+        <aside aria-label="Calendar" ref={calendar}>
           {visit && calendarBeside ? (
             <JournalCalendar />
           ) : (

@@ -9,7 +9,6 @@ import {
 } from "@acme/ui/dropdown-menu";
 import {
   autoUpdate,
-  hide,
   type Middleware,
   offset,
   shift,
@@ -19,7 +18,6 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { blockDrag } from "../engine/block-drag";
 import {
   blockDragSelection,
@@ -105,22 +103,23 @@ export function TiptapSideMenu({
         mainAxis: false,
         padding: 4,
       }),
-      hide({ strategy: "referenceHidden" }),
       drawnBlock,
     ],
     open: shown,
     placement: "left-start",
-    strategy: "fixed",
-    // Coalesce observed layout changes outside ResizeObserver delivery. There
-    // is no frame loop when geometry is idle.
+    // The handle lies in the note and scrolls with it. Only a change of the
+    // layout moves it, outside of ResizeObserver delivery.
     whileElementsMounted: (reference, floating, update) => {
       let frame: number | undefined;
-      const cleanup = autoUpdate(reference, floating, () => {
+      const place = () => {
         if (frame !== undefined) return;
         frame = requestAnimationFrame(() => {
           frame = undefined;
           update();
         });
+      };
+      const cleanup = autoUpdate(reference, floating, place, {
+        ancestorScroll: false,
       });
       return () => {
         cleanup();
@@ -250,7 +249,7 @@ export function TiptapSideMenu({
       </Button>
     </EditorHint>
   );
-  return createPortal(
+  return (
     <div
       data-tiptap-controls=""
       data-tiptap-owner={editor.instanceId}
@@ -262,11 +261,7 @@ export function TiptapSideMenu({
         ...floating.floatingStyles,
         // Until it has a position, it would cover whatever is now at its
         // old one, such as the arrow of a toggle.
-        visibility:
-          !floating.isPositioned ||
-          floating.middlewareData.hide?.referenceHidden
-            ? "hidden"
-            : undefined,
+        visibility: floating.isPositioned ? undefined : "hidden",
       }}
     >
       {!large && addBlock}
@@ -354,7 +349,6 @@ export function TiptapSideMenu({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>,
-    document.body,
+    </div>
   );
 }

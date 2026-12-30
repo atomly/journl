@@ -58,6 +58,15 @@
   );
   margin-inline: auto;
 }
+/* Both block controls fit in the gutter, and keep off the text. */
+.journal-column .better-editor-side-menu:not([data-touch]) {
+  gap: 0;
+  padding-inline: 0;
+}
+.journal-column .better-editor-side-menu:not([data-touch]) button {
+  width: 24px;
+  min-width: 24px;
+}
 .journal-column-start {
   padding-top: 36px;
 }
@@ -373,14 +382,14 @@
     display: none;
   }
   /* The block handle fits in the margin, and keeps off the text. */
-  body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] {
+  .journal-layout .better-editor-side-menu[data-touch="true"] {
     border: 0;
     background: none;
     box-shadow: none;
     /* Its padding would cover the checkbox of a checklist item. */
     pointer-events: none;
   }
-  body:has(.journal-layout) .better-editor-side-menu[data-touch="true"] button {
+  .journal-layout .better-editor-side-menu[data-touch="true"] button {
     pointer-events: auto;
     width: 24px;
     min-width: 24px;
@@ -388,11 +397,8 @@
     justify-content: flex-start;
     padding: 0;
   }
-  body:has(.journal-layout)
-    .better-editor-side-menu[data-touch="true"]
-    button
-    svg {
-    width: 14px;
+  .journal-layout .better-editor-side-menu[data-touch="true"] button svg {
+    width: 18px;
     height: 18px;
   }
   .journal-sheet[data-slot="drawer-content"] {

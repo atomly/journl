@@ -10,6 +10,7 @@ import { AppProviders } from "../_components/app-providers";
 import { AppSidebarProvider } from "./@appSidebar/_components/app-sidebar-provider";
 import { ChatSidebarProvider } from "./@chatSidebar/_components/chat-sidebar-provider";
 import ChatSidebarTrigger from "./@chatSidebar/_components/chat-sidebar-trigger";
+import { getBillingOffer } from "./@header/_components/get-billing-offer";
 import { AppContainer } from "./_components/app-container";
 import { AppProgressBar } from "./_components/app-progress-bar";
 
@@ -20,6 +21,7 @@ async function AppLayout({
   chatSidebar,
   header,
 }: LayoutProps<"/">) {
+  void getBillingOffer();
   const [preferences, owner, workspaces] = await Promise.all([
     getAppPreferences(),
     getUser(),

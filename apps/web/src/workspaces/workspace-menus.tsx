@@ -134,12 +134,24 @@ export function WorkspaceHeading({
   );
 }
 
-/** The workspace in the header line, before the page's own name. */
-export function WorkspaceCrumb({ item }: { item: Item }) {
+/**
+ * The workspace in the header line, before the page's own name. A long name
+ * after it does not make it shorter, or it would move when that name loads.
+ */
+export function WorkspaceCrumb({
+  item,
+  className,
+}: {
+  item: Item;
+  className?: string;
+}) {
   return (
     <span
       data-slot="workspace-crumb"
-      className="flex h-8 min-w-0 max-w-[45%] shrink items-center gap-2 text-muted-foreground max-[701px]:max-w-3/5"
+      className={cn(
+        "flex h-8 min-w-0 max-w-[45%] shrink-0 items-center gap-2 text-muted-foreground max-[701px]:max-w-1/2",
+        className,
+      )}
       title={item.name}
     >
       <WorkspaceIcon icon={item.icon} />
@@ -209,6 +221,32 @@ function WorkspaceMenuItem({
   );
 }
 
+/** What opens `WorkspaceMenu`. */
+export function WorkspaceMenuButton({
+  item,
+  className,
+  ...props
+}: { item: Item } & Omit<ComponentProps<typeof Button>, "children">) {
+  return (
+    <Button
+      variant="ghost"
+      aria-label={`Switch workspace, current workspace ${item.name}`}
+      title={item.name}
+      className={cn(
+        "-ml-2 h-8 min-w-0 max-w-[45%] shrink-0 gap-2 rounded-xs pr-1.5 pl-2 font-normal text-[13px] max-[701px]:h-11 max-[701px]:max-w-1/2",
+        className,
+      )}
+      {...props}
+      // The trigger of a menu brings a slot of its own.
+      data-slot="workspace-crumb"
+    >
+      <WorkspaceIcon icon={item.icon} />
+      <span className="truncate">{item.name}</span>
+      <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+    </Button>
+  );
+}
+
 /** Switches workspace from the header while the sidebar is out of view. */
 export function WorkspaceMenu({
   items,
@@ -225,20 +263,9 @@ export function WorkspaceMenu({
   return (
     <ShellMenu open={open} onOpenChange={setOpen}>
       <ShellMenuTrigger
-        data-slot="workspace-crumb"
         aria-label={`Switch workspace, current workspace ${current.name}`}
-        render={
-          <Button
-            variant="ghost"
-            title={current.name}
-            className="-ml-2 h-8 min-w-0 max-w-[45%] shrink gap-2 rounded-xs pr-1.5 pl-2 font-normal text-[13px] max-[701px]:h-11 max-[701px]:max-w-3/5"
-          />
-        }
-      >
-        <WorkspaceIcon icon={current.icon} />
-        <span className="truncate">{current.name}</span>
-        <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-      </ShellMenuTrigger>
+        render={<WorkspaceMenuButton item={current} />}
+      />
       <ShellMenuContent className="min-[701px]:max-h-(--available-height) min-[701px]:w-64 min-[701px]:rounded-md">
         <ShellMenuTitle className="sr-only">Workspaces</ShellMenuTitle>
         <ul className="overflow-y-auto p-1.5 max-[701px]:p-2.5">

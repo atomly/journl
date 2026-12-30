@@ -161,6 +161,8 @@ test.describe("with the mouse", () => {
     await lines(editor).nth(1).hover();
     await expectHandleBeside(lines(editor).nth(1));
     await blockHandle(page).click();
+    // The menu can only hear a key once it has the focus.
+    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.keyboard.press("Tab");

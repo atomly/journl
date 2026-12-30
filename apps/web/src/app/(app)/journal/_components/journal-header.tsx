@@ -9,32 +9,59 @@ import {
   DrawerTrigger,
 } from "@acme/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
+import { cn } from "@acme/ui/utils";
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { CrumbSkeleton } from "~/app/(app)/@header/_components/header-crumbs";
+import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { journalTitle } from "~/lib/journal-date";
 import { JournalCalendar } from "./journal-calendar";
 import { shortDate } from "./journal-dates";
-import { useJournal, useJournalReading } from "./journal-provider";
+import { journalDay, useJournal, useJournalReading } from "./journal-provider";
+
+/** The day in the address. The server knows it, unlike today's date. */
+const useLinkedDay = () => journalDay(usePathname(), "");
 
 /** The day being read. On phones it opens the calendar. */
 export function JournalCrumbs() {
   const mobile = useIsMobile();
   const { today } = useJournal();
   const { reading, calendarOpen, setCalendarOpen } = useJournalReading();
-  if (!reading)
-    return <span className="min-w-0 truncate font-medium">Journal</span>;
-  if (!mobile)
+  const linked = useLinkedDay();
+  if (!reading || !mobile) {
+    const day = reading ?? linked;
     return (
       <>
-        <span className="shrink-0 text-muted-foreground">Journal</span>
-        <CrumbSeparator />
-        <span className="min-w-0 truncate font-medium">
-          {journalTitle(reading)}
+        <span className="shrink-0 text-muted-foreground max-[701px]:hidden">
+          Journal
         </span>
+        <CrumbSeparator className="max-[701px]:hidden" />
+        {day ? (
+          <span className="min-w-0 truncate font-medium max-[701px]:hidden">
+            {journalTitle(day)}
+          </span>
+        ) : (
+          <CrumbSkeleton className="max-[701px]:hidden" />
+        )}
+        {!reading && (
+          // On phones, in the place of the button below.
+          <span
+            className="px-2 min-[701px]:hidden"
+            data-journal-date={
+              !linked || linked.startsWith(`${new Date().getFullYear()}`)
+                ? "short"
+                : "long"
+            }
+          >
+            <CrumbSkeleton className="max-[701px]:w-16" />
+          </span>
+        )}
       </>
     );
+  }
   return (
     // Its own provider, or this would open the Ask Journl drawer as well.
     <DrawerProvider>
@@ -71,23 +98,46 @@ export function JournalHeaderActions() {
   useEffect(() => {
     if (calendarOpen) picked.current = false;
   }, [calendarOpen]);
-  if (!reading) return null;
-  const atToday = reading === today;
-  const Arrow = reading < today ? ArrowUp : ArrowDown;
+  const { preferences } = useAppPreferences();
+  const linked = useLinkedDay();
+  const atToday = reading ? reading === today : !linked;
+  const Arrow = reading && reading < today ? ArrowUp : ArrowDown;
   return (
     <>
       {!(mobile && atToday) && (
         <Button
           variant="ghost"
           data-journal-today={atToday ? "here" : "away"}
-          disabled={atToday}
+          className={cn(
+            atToday && "max-[701px]:hidden",
+            !reading && "disabled:opacity-100",
+          )}
+          disabled={atToday || !reading}
           onClick={() => openDay(today)}
         >
-          {!atToday && <Arrow aria-hidden="true" />}
+          {!atToday && (
+            <Arrow aria-hidden="true" className={cn(!reading && "invisible")} />
+          )}
           Today
         </Button>
       )}
-      {!mobile && !calendarBeside && (
+      {!reading && (
+        // The room for the button below. The header is 2 pixels wider than the
+        // journal, which has the calendar beside it from 800 pixels on.
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Calendar"
+          className={cn(
+            "text-muted-foreground disabled:opacity-100 max-[701px]:hidden",
+            !preferences.chatSidebarOpen && "@min-[802px]/app-header:hidden",
+          )}
+          disabled
+        >
+          <CalendarDays />
+        </Button>
+      )}
+      {reading && !mobile && !calendarBeside && (
         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
           <PopoverTrigger
             render={

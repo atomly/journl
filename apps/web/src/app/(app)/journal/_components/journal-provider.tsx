@@ -53,7 +53,7 @@ export function savePosition(position: Position) {
 }
 
 /** The date of a journal address, `today` for the journal itself. */
-function journalDay(pathname: string, today: string) {
+export function journalDay(pathname: string, today: string) {
   const [, , , view, date, ...rest] = pathname.split("/");
   if (view !== "journal" || rest.length) return;
   return date ? z.iso.date().safeParse(date).data : today;

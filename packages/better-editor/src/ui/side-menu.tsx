@@ -155,6 +155,9 @@ export function TiptapSideMenu({
     ],
     open: shown,
     placement: "left-start",
+    // The dots are `position: sticky`, which would take the place from before a
+    // transform for the place of the handle.
+    transform: false,
     // The handle lies in the note and scrolls with it. Only a change of the
     // layout moves it, outside of ResizeObserver delivery.
     whileElementsMounted: (reference, floating, update) => {

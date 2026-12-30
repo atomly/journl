@@ -1,13 +1,15 @@
 import { tableRow } from "@acme/document/fixtures";
 import type { Locator } from "@playwright/test";
+import { browserFixture } from "~/testing/browser/data";
 import {
   block,
   documentOf,
   openNote,
+  saveBlocks,
   savedBlocks,
   writeToDocument,
 } from "~/testing/browser/document-writer";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
   addBlockButton,
   blockHandle,
@@ -16,6 +18,7 @@ import {
   lines,
 } from "~/testing/browser/writing";
 
+test.use({ journalPagination: true });
 test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, "For a finger, the handle is beside the first line only");
 });
@@ -117,6 +120,74 @@ test("the handle is as tall as a table, a callout and a code block", async ({
   await editor.locator("pre").hover();
   await expectHandleAlong(code, code, 1);
 });
+
+for (const place of ["page", "journal"] as const)
+  test(`the dots stay in the middle of the handle after a ${place} has scrolled`, async ({
+    page,
+  }) => {
+    const blocks = [
+      ...Array.from({ length: 20 }, (_, i) => block("paragraph", `Line ${i}`)),
+      block("paragraph", "One line"),
+      block("bulletListItem", "A long item. ".repeat(25)),
+      block("table", {
+        rows: [
+          tableRow("Morning", "Evening"),
+          tableRow("Water", "Read"),
+          tableRow("Bread", "Sleep"),
+        ],
+        type: "tableContent",
+      }),
+      ...Array.from({ length: 20 }, () => block("paragraph", "After")),
+    ];
+    let editor: Locator;
+    if (place === "page") editor = await openNote(page, blocks);
+    else {
+      const home = `/w/${browserFixture.workspaces.paginationOwner}`;
+      const day = "2412-03-01";
+      // The days belong to the workspace that is open.
+      await page.goto(`${home}/journal`);
+      await saveBlocks(page, await documentOf(page, day), blocks);
+      await page.goto(`${home}/journal/${day}`);
+      editor = journalEditor(page, day);
+      await expect(editor).toBeEditable();
+    }
+    const handle = blockHandle(page);
+    const table = editor.getByRole("table");
+    await lines(editor).first().hover();
+    for (const [target, whole] of [
+      [editor.getByText("One line")],
+      [editor.getByText("A long item.")],
+      [table.getByText("Water"), table],
+    ] as const) {
+      // With the wheel: the journal takes a script's scroll back.
+      let before: number | undefined;
+      await expect
+        .poll(async () => {
+          const { bottom } = await boxOf(target);
+          const still = bottom === before;
+          before = bottom;
+          if (bottom >= 550) await page.mouse.wheel(0, 100);
+          return still && bottom < 550;
+        })
+        .toBe(true);
+      // `hover` can scroll the page again, and part of the block off the screen.
+      const { x, y } = await boxOf(target);
+      await page.mouse.move(x + 6, y + 6);
+      // A paragraph of the journal has 10 px of room below its text.
+      await expectHandleAlong(whole ?? target, undefined, 10);
+      const [grip, dots] = [
+        await boxOf(handle),
+        await boxOf(handle.locator("svg")),
+      ];
+      expect(
+        Math.abs(dots.y + dots.height / 2 - grip.y - grip.height / 2),
+      ).toBeLessThanOrEqual(1);
+    }
+    const scrolled = await editor.evaluate(
+      (note) => note.closest("[data-app-container]")?.scrollTop,
+    );
+    expect(scrolled).toBeGreaterThan(100);
+  });
 
 test("the middle of a long block drags it and opens its menu", async ({
   page,

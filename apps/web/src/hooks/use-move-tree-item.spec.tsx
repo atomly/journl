@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
 import { useTreeChildren } from "~/hooks/use-tree-children";
+import { waitForQueries } from "~/testing/wait-for-queries";
 import type {
   TreeChildrenInfiniteData,
   TreeItem,
@@ -116,11 +117,7 @@ async function mount(data: TreeChildrenInfiniteData) {
     ),
   );
 }
-async function flush() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
-}
+const flush = () => waitForQueries(client);
 
 test("a failed move reconciles without erasing a later successful create", async () => {
   let reject!: (error: Error) => void;

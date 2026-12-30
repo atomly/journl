@@ -78,7 +78,7 @@ test("rich conversation HTML keeps sibling blocks and only authored list nesting
 
 test("HTTP editing and copy work, More actions has no formatting duplicates, and block choices scroll", async ({
   page,
-}, info) => {
+}) => {
   const errors = await observePageErrors(page);
   const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
@@ -105,17 +105,6 @@ test("HTTP editing and copy work, More actions has no formatting duplicates, and
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(editor).toBeFocused();
   await editor.press("ArrowRight");
-  if (info.project.name === "desktop-chromium") {
-    await page
-      .getByRole("button", { exact: true, name: "Insert link" })
-      .hover();
-    await expect(
-      page.getByRole("tooltip", {
-        exact: true,
-        name: "Insert link or reference",
-      }),
-    ).toBeVisible();
-  }
   await page.getByRole("button", { exact: true, name: "More actions" }).click();
   for (const name of ["Turn into", "Indent", "Outdent", "Display as"])
     await expect(page.getByRole("menuitem", { exact: true, name })).toHaveCount(

@@ -4,8 +4,6 @@ import {
   indentBlock,
   selectedBlock,
 } from "@acme/better-editor/engine/commands";
-import { captureLink } from "@acme/better-editor/engine/links";
-import { safeEditorUrl } from "@acme/better-editor/engine/schema";
 import {
   setBlockProperties,
   setTextColor,
@@ -33,11 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { TooltipProvider } from "@acme/ui/tooltip";
 import { Button as SurfaceButton } from "@base-ui/react/button";
 import type { Editor } from "@tiptap/core";
-import {
-  type EditorState,
-  TextSelection,
-  type Transaction,
-} from "@tiptap/pm/state";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import {
   AlignLeft,
@@ -46,7 +40,6 @@ import {
   IndentDecrease,
   IndentIncrease,
   Italic,
-  Link,
   MoreHorizontal,
   Paintbrush,
   Redo2,
@@ -120,7 +113,6 @@ export function DocumentToolbar({
         editor={editor}
         mode={mode}
         visibility={visibility}
-        open={linkOpen ? true : undefined}
         onEditorKeyDown={(event) => {
           if (
             (event.metaKey || event.ctrlKey) &&
@@ -143,11 +135,10 @@ export function DocumentToolbar({
             services={services}
             editor={editor}
             insertReference={insertReference}
-            linkOpen={linkOpen}
-            onLinkOpenChange={setLinkOpen}
           />
         </div>
       </EditorToolbar>
+      <LinkMenu editor={editor} open={linkOpen} onOpenChange={setLinkOpen} />
     </TooltipProvider>
   );
 }
@@ -155,14 +146,10 @@ export function EditorToolbarItems({
   editor,
   services = {},
   insertReference,
-  linkOpen,
-  onLinkOpenChange,
 }: {
   editor: Editor;
   services?: DocumentEditorServices;
   insertReference: InsertReference;
-  linkOpen: boolean;
-  onLinkOpenChange: (open: boolean) => void;
 }) {
   const editable = useEditorEditable(editor);
   const capabilities = useEditorSelector((instance) => {
@@ -400,47 +387,6 @@ export function EditorToolbarItems({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <LinkMenu
-        editor={editor}
-        open={linkOpen}
-        onOpenChange={onLinkOpenChange}
-        inputLabel="Reference URL"
-        renderTrigger={
-          <EditorHint label="Insert link or reference" shortcut="Mod-k">
-            <Button variant="ghost" size="icon" aria-label="Insert link">
-              <Link />
-            </Button>
-          </EditorHint>
-        }
-      >
-        {({ url, editor, restoreSelection, close }) => (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!safeEditorUrl(url)}
-            onClick={() => {
-              if (editor.isDestroyed || !restoreSelection()) return;
-              const existing = captureLink(editor.state);
-              if (existing)
-                editor.view.dispatch(
-                  editor.state.tr.setSelection(
-                    TextSelection.create(
-                      editor.state.doc,
-                      existing.from,
-                      existing.to,
-                    ),
-                  ),
-                );
-              insertReference(url, existing?.label, "contentReference");
-              close();
-              editor.view.focus();
-            }}
-          >
-            Insert mention
-          </Button>
-        )}
-      </LinkMenu>
     </>
   );
 }

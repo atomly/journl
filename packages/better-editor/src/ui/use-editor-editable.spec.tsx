@@ -102,7 +102,7 @@ test("independent editability subscriptions observe destruction and editor repla
   }
 });
 
-test("standalone link control disables after destruction and recovers with a new editor", async () => {
+test("the link form closes after destruction and opens again with a new editor", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -115,24 +115,15 @@ test("standalone link control disables after destruction and recovers with a new
   const first = create();
   const second = create();
   const render = (editor: Editor) =>
-    root.render(
-      <Toolbar.Root>
-        <LinkMenu editor={editor} />
-      </Toolbar.Root>,
-    );
-  const disabled = () => {
-    const button = host.querySelector("button");
-    return button?.disabled || button?.getAttribute("aria-disabled") === "true";
-  };
+    root.render(<LinkMenu editor={editor} open onOpenChange={() => {}} />);
+  const form = () => document.querySelector('[role="dialog"]:not([hidden])');
   try {
     await act(async () => render(first));
-    expect(disabled()).toBe(false);
+    expect(form()).not.toBeNull();
     await act(async () => first.destroy());
-    expect(disabled()).toBe(true);
-    await act(async () => host.querySelector("button")?.click());
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await vi.waitFor(() => expect(form()).toBeNull());
     await act(async () => render(second));
-    expect(disabled()).toBe(false);
+    expect(form()).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
     first.destroy();

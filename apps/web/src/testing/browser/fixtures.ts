@@ -289,7 +289,7 @@ export async function focusNewPageEditor(editor: Locator) {
 export async function applyEditorLink(page: Page, href: string) {
   const input = page.getByRole("textbox", {
     exact: true,
-    name: "Reference URL",
+    name: "Link URL",
   });
   await page.keyboard.press("ControlOrMeta+k");
   await expect(input).toBeFocused();

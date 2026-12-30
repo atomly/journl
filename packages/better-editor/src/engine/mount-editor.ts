@@ -18,7 +18,7 @@ import { compileExtensions } from "./compile";
 import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
-import { keysExtension } from "./keys";
+import { keysExtension, writeBehindBlocks } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
 import { readCursor } from "./read-cursor";
@@ -171,8 +171,12 @@ export function mountEditor({
           return true;
         },
         keydown: (view, event) => {
-          if (view.composing || event.isComposing || event.keyCode === 229)
+          if (view.composing || event.isComposing) return true;
+          // A key that an input method takes.
+          if (event.keyCode === 229) {
+            writeBehindBlocks(view, createEditorId);
             return true;
+          }
           readCursor(view);
           return false;
         },

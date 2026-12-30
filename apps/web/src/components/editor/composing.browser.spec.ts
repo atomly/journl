@@ -119,11 +119,10 @@ for (const device of ["a computer", "Android"])
         await input.compose("k");
         await input.compose("ka");
         await input.accept("か");
-        // The word stands on a line of its own. Chromium can keep the first
-        // letter when the line is new.
+        // The word stands on a line of its own.
         await expect
           .poll(async () => (await outline(editor)).join("\n"))
-          .toMatch(/^First\nk?か\nBelow$/);
+          .toBe("First\nか\nBelow");
         await expect(target).toHaveCount(1);
         await expect(saveStatus(page)).toContainText("Saved");
       });

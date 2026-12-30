@@ -6,6 +6,7 @@ import {
   Plugin,
   type Transaction,
 } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { clearBlockSelection, hasBlockSelection } from "./block-selection";
 import {
   duplicateSelectedBlock,
@@ -64,12 +65,9 @@ export function keysExtension(createId: IdFactory) {
         new Plugin({
           props: {
             handleDOMEvents: {
-              // An input method would write over the selected blocks, and
-              // nothing can stop it. So it writes behind their text.
+              // An input method that starts without a key, such as a voice.
               compositionstart(view) {
-                if (!hasWholeBlocks(view.state)) return false;
-                const end = enter(view.state, createId);
-                if (typeof end !== "string") view.dispatch(end);
+                writeBehindBlocks(view, createId);
                 return false;
               },
             },
@@ -95,6 +93,19 @@ export function keysExtension(createId: IdFactory) {
     // First, so that no other plugin gets a key before.
     priority: 3000,
   });
+}
+
+/**
+ * An input method would write over the selected blocks, and nothing can stop
+ * it. So it writes behind their text.
+ *
+ * The line has to be there before the input method starts. Chromium starts
+ * again in a line that is new by then, and the first letter would stay.
+ */
+export function writeBehindBlocks(view: EditorView, createId: IdFactory) {
+  if (!view.editable || !hasWholeBlocks(view.state)) return;
+  const end = enter(view.state, createId);
+  if (typeof end !== "string") view.dispatch(end);
 }
 
 /** The keys that would erase text with Tiptap's rules. */

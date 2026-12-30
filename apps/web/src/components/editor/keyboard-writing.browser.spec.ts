@@ -544,46 +544,59 @@ test("a copied word joins the line where it is pasted, also from a nested block"
   ]);
 });
 
-test("selected text in a nested block can be dragged to another line", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "Native mouse drag is a desktop interaction",
-  );
-  const editor = await openNote(page, [
-    block("bulletListItem", "Pack", {
-      children: [block("bulletListItem", "Warm socks")],
-    }),
-    text("Buy bread"),
-  ]);
-  const line = (words: string) => lines(editor).filter({ hasText: words });
-  // Not with a double click: the press that starts the drag would be the third.
-  await placeCaret(line("Warm"), 0);
-  for (const _ of "Warm") await page.keyboard.press("Shift+ArrowRight");
-  await settle(page);
-  await expectSelected(page, "Warm");
-  const { from, to } = await editor.evaluate((element) => {
-    const selected = getSelection()?.getRangeAt(0).getBoundingClientRect();
-    const target = [...element.querySelectorAll("p")]
-      .find((node) => node.textContent === "Buy bread")
-      ?.getBoundingClientRect();
-    if (!selected || !target) throw new Error("Nothing to drag");
-    const middle = (rect: DOMRect) => rect.y + rect.height / 2;
-    return {
-      from: { x: selected.x + selected.width / 2, y: middle(selected) },
-      to: { x: target.x + 1, y: middle(target) },
-    };
+for (const [button, after] of [
+  [false, ""],
+  [true, " while a button has the focus"],
+] as const)
+  test(`selected text in a nested block can be dragged to another line${after}`, async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "desktop-chromium",
+      "Native mouse drag is a desktop interaction",
+    );
+    const editor = await openNote(page, [
+      block("bulletListItem", "Pack", {
+        children: [block("bulletListItem", "Warm socks")],
+      }),
+      text("Buy bread"),
+    ]);
+    const line = (words: string) => lines(editor).filter({ hasText: words });
+    // Not with a double click: the press that starts the drag would be the third.
+    await placeCaret(line("Warm"), 0);
+    for (const _ of "Warm") await page.keyboard.press("Shift+ArrowRight");
+    await settle(page);
+    await expectSelected(page, "Warm");
+    if (button) {
+      await page
+        .locator('[data-slot="sidebar"]')
+        .getByRole("button")
+        .first()
+        .focus();
+      await expect(editor).not.toBeFocused();
+      await expectSelected(page, "Warm");
+    }
+    const { from, to } = await editor.evaluate((element) => {
+      const selected = getSelection()?.getRangeAt(0).getBoundingClientRect();
+      const target = [...element.querySelectorAll("p")]
+        .find((node) => node.textContent === "Buy bread")
+        ?.getBoundingClientRect();
+      if (!selected || !target) throw new Error("Nothing to drag");
+      const middle = (rect: DOMRect) => rect.y + rect.height / 2;
+      return {
+        from: { x: selected.x + selected.width / 2, y: middle(selected) },
+        to: { x: target.x + 1, y: middle(target) },
+      };
+    });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 20, to.y, { steps: 8 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(line("Buy")).toHaveText("WarmBuy bread");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expectOutline(editor, ["• Pack", "  • Warm socks", "Buy bread"]);
   });
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x + 20, to.y, { steps: 8 });
-  await page.mouse.move(to.x, to.y, { steps: 4 });
-  await page.mouse.up();
-  await expect(line("Buy")).toHaveText("WarmBuy bread");
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, ["• Pack", "  • Warm socks", "Buy bread"]);
-});
 
 test("formatting in the form of Google Docs is kept, and its links get no line", async ({
   page,

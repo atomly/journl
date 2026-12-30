@@ -244,11 +244,11 @@ test("the last line of a long note is above the bar", async ({ page }) => {
 test("a table and a card have a button of their own", async ({ page }) => {
   const { documentId } = await createNote(page, "The seed list");
   const { documentId: to, url } = await createNote(page);
-  const cell = (content: string) => ({ content, type: "tableCell" });
+  const tableCell = (content: string) => ({ content, type: "tableCell" });
   await saveBlocks(page, to, [
     block("referenceCard", undefined, { props: pointsTo({ documentId }) }),
     block("table", {
-      rows: [{ cells: [cell("Tea"), cell("Bread")] }],
+      rows: [{ cells: [tableCell("Tea"), tableCell("Bread")] }],
       type: "tableContent",
     }),
     block("paragraph", "Below"),
@@ -261,8 +261,10 @@ test("a table and a card have a button of their own", async ({ page }) => {
   await expect(action(page, "Table")).toHaveCount(0);
   await expect(action(page, "Display as")).toHaveCount(0);
 
-  await editor.getByRole("cell", { name: "Tea" }).tap();
+  const cell = editor.getByRole("cell", { name: "Tea" });
+  await cell.tap();
   await expect(blockBar(page)).toHaveCount(0);
+  await expectHandleBeside(cell);
   await blockHandle(page).tap();
   await action(page, "Table").tap();
   await expect(

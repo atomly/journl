@@ -393,22 +393,26 @@ export class PageTitles {
       for (const title of this.unsaved) title.forget();
     });
     window.addEventListener("online", online);
-    void this.storage.take().then((left) => {
-      for (const kept of left) {
-        const { address, documentId, rename } = kept;
-        const title =
-          this.titles.get(documentId) ??
-          this.add(documentId, address, {
-            title: rename.replaces,
-            updated_at: "",
-          });
-        title.resume(kept);
-      }
-    });
+    const stopWaiting = this.storage.onTabClosed(() => void this.resume());
+    void this.resume();
     return () => {
       stopListening();
+      stopWaiting();
       window.removeEventListener("online", online);
     };
+  }
+
+  private async resume() {
+    for (const kept of await this.storage.take()) {
+      const { address, documentId, rename } = kept;
+      const title =
+        this.titles.get(documentId) ??
+        this.add(documentId, address, {
+          title: rename.replaces,
+          updated_at: "",
+        });
+      title.resume(kept);
+    }
   }
 }
 

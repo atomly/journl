@@ -129,26 +129,33 @@ export function onSaveState(storage: EditStorage, listener: () => void) {
 }
 
 /**
- * Send what closed tabs left, even if nobody opens those documents again.
- * Failures are tried again and show in the save state.
+ * Send what closed tabs left, even if nobody opens those documents again. A
+ * tab that is still closing is waited for. Failures are tried again and show in
+ * the save state.
+ *
+ * @returns A function that stops waiting for other tabs.
  */
-export async function sendUnsentEdits<const D extends DocumentDefinition>({
+export function sendUnsentEdits<const D extends DocumentDefinition>({
   storage,
   ...options
 }: Omit<CollaborativeDocumentOptions<D>, "snapshot"> & {
   storage: EditStorage;
 }) {
-  for (const left of (await takeLeft(storage, share(storage))).values()) {
-    const snapshot = left.at(-1)?.edits.at(-1)?.snapshot;
-    if (!snapshot) continue;
-    const document = createCollaborativeDocument({
-      ...options,
-      snapshot,
-      storage,
-    });
-    const stop = document.sync();
-    // One at a time, so a long list does not hold up the page.
-    await document.saveNow().catch(() => {});
-    stop();
+  async function send() {
+    for (const left of (await takeLeft(storage, share(storage))).values()) {
+      const snapshot = left.at(-1)?.edits.at(-1)?.snapshot;
+      if (!snapshot) continue;
+      const document = createCollaborativeDocument({
+        ...options,
+        snapshot,
+        storage,
+      });
+      const stop = document.sync();
+      // One at a time, so a long list does not hold up the page.
+      await document.saveNow().catch(() => {});
+      stop();
+    }
   }
+  void send();
+  return storage.onTabClosed(() => void send());
 }

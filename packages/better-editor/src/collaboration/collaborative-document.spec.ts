@@ -739,11 +739,12 @@ describe("edits kept on the device", () => {
     await leave(world, device, [say("a", "Forgotten")]);
     const storage = device.openTab();
     expect(await storage.count()).toBe(1);
-    await sendUnsentEdits({
+    sendUnsentEdits({
       definition: testDocument,
       storage,
       transport: world.connect().transport,
     });
+    await settle();
     expect(await world.saved()).toEqual(["Forgotten", "b", "c"]);
     expect(await storage.count()).toBe(0);
   });
@@ -757,11 +758,12 @@ describe("edits kept on the device", () => {
     first.sync();
     first.edit([say("a", "Intro")]);
     await vi.advanceTimersByTimeAsync(200);
-    await sendUnsentEdits({
+    sendUnsentEdits({
       definition: testDocument,
       storage: device.openTab(),
       transport: world.connect().transport,
     });
+    await settle();
     expect(await world.saved()).toEqual(["a", "b", "c"]);
     first.edit([say("a", "Intro and a second sentence")]);
     await reconnect();
@@ -771,6 +773,45 @@ describe("edits kept on the device", () => {
       "b",
       "c",
     ]);
+  });
+
+  test("of a tab that is still closing show in the next one, with what is typed there", async () => {
+    const world = setUp();
+    const device = createDevice();
+    const closing = device.openTab();
+    const { subscribe: _, ...offline } = world.connect().transport;
+    const before = open(
+      world.snapshot,
+      { ...offline, commit: () => Promise.reject(new Error("Offline")) },
+      closing,
+    );
+    before.sync();
+    before.edit([say("a", "Last words")]);
+    await vi.advanceTimersByTimeAsync(200);
+
+    const { network, reconnect, transport } = world.connect();
+    const storage = device.openTab();
+    const mine = open(world.snapshot, transport, storage);
+    mine.sync();
+    const stop = sendUnsentEdits({
+      definition: testDocument,
+      storage,
+      transport,
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    // This one may have been sent already when the other tab is gone.
+    network.online = false;
+    mine.edit([say("b", "Next words")]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(texts(mine)).toEqual(["a", "Next words", "c"]);
+
+    device.closeTab(closing);
+    await reconnect();
+    await settle();
+    expect(texts(mine)).toEqual(["Last words", "Next words", "c"]);
+    expect(await world.saved()).toEqual(["Last words", "Next words", "c"]);
+    expect(await storage.count()).toBe(0);
+    stop();
   });
 
   test("that fit neither the note nor what is typed now pause saving", async () => {

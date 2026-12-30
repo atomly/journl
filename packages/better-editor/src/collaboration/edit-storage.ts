@@ -25,6 +25,13 @@ export type EditStorage = {
    * open stay with that tab.
    */
   take(): Promise<UnsentEdits[]>;
+  /**
+   * Hear when another tab is gone, so that `take` can be asked again. A tab can
+   * take a moment to close, while the next one is open already.
+   *
+   * @returns A function that stops listening.
+   */
+  onTabClosed(listener: () => void): () => void;
   /** Replaces the one with the same ID. Stores all of it or nothing. */
   put(edits: UnsentEdits): Promise<void>;
   remove(id: string): Promise<void>;

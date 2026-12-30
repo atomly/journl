@@ -45,6 +45,12 @@ export type TitleStorage = {
   remove(id: string): void;
   /** Take over what closed tabs left. Each one goes to one tab only. */
   take(): Promise<KeptTitle[]>;
+  /**
+   * Hear when another tab is gone, so that `take` can be asked again.
+   *
+   * @returns A function that stops listening.
+   */
+  onTabClosed(listener: () => void): () => void;
   /** How many are on this device, from any tab. */
   count(): number;
   /** Delete everything, and tell every tab. */
@@ -100,6 +106,7 @@ export function keptTitles(
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    onTabClosed: (listener) => current().onClosed(listener),
     put(title) {
       const row = { ...title, tab: current().id } satisfies z.infer<
         typeof zRow

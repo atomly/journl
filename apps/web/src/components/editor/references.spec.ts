@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
 
-import {
-  editingExtension,
-  toggleTextMark,
-} from "@acme/better-editor/engine/commands";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
+import { toggleTextMark } from "@acme/better-editor/engine/commands";
 import { compileExtensions } from "@acme/better-editor/engine/compile";
 import {
   blockAt,
   identityExtension,
 } from "@acme/better-editor/engine/identity";
 import { captureLink } from "@acme/better-editor/engine/links";
-import {
-  fromTiptapDocument,
-  toTiptapDocument,
-} from "@acme/better-editor/serialization/tiptap";
+import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import { parseBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { Editor } from "@tiptap/core";
@@ -27,11 +22,10 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
   let n = 0;
   const createId = () => `fresh-${++n}`;
   const editor = new Editor({
-    content: toTiptapDocument(journlDocument, blocks).toJSON(),
     element: document.createElement("div"),
     extensions: [
       ...compileExtensions(journlDocument),
-      editingExtension(),
+      openReplica({ blocks: blocks, definition: journlDocument }).extension,
       identityExtension(createId),
     ],
   });

@@ -1,5 +1,6 @@
 import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { createEditorId } from "@acme/better-editor/engine/id";
+import { asOneStep } from "@acme/better-editor/engine/undo-step";
 import type { ReferenceProps } from "@acme/document";
 import type { ReferenceTarget } from "@acme/references";
 import type { Node } from "@tiptap/pm/model";
@@ -93,13 +94,13 @@ export function insertTiptapReference(
     if (display === "referenceCard")
       transaction.setSelection(NodeSelection.create(transaction.doc, from));
   }
-  view.dispatch(transaction);
+  view.dispatch(asOneStep(transaction, token));
   if (!rootCard && display === "referenceCard") {
     const conversion = convertReference(view.state, display, () =>
       createEditorId(),
     );
     if (conversion) {
-      view.dispatch(conversion);
+      view.dispatch(asOneStep(conversion, token));
       const current = selectedBlock(view.state);
       if (current) {
         const end = current.pos + current.node.nodeSize;
@@ -147,7 +148,11 @@ export function insertTiptapReference(
           props: { ...node.attrs.props, ...resolved, resolutionToken: "" },
         });
     }
-    if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false));
+    if (!tr.docChanged) return;
+    // The address takes the place of the reference, so undo removes both.
+    view.dispatch(
+      failed ? asOneStep(tr, token) : tr.setMeta("addToHistory", false),
+    );
   };
   const settle = (resolved?: Partial<ReferenceProps>, failed = false) => {
     if (view.isDestroyed) return;

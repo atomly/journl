@@ -20,7 +20,7 @@
     "./engine/identity": "./src/engine/identity.ts",
     "./engine/keys": "./src/engine/keys.ts",
     "./engine/list-numbering": "./src/engine/list-numbering.ts",
-    "./engine/metadata": "./src/engine/metadata.ts",
+    "./engine/undo-step": "./src/engine/undo-step.ts",
     "./engine/placeholder": "./src/engine/placeholder.ts",
     "./engine/schema": "./src/engine/schema.ts",
     "./engine/selection": "./src/engine/selection.ts",

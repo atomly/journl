@@ -3,17 +3,17 @@ import {
   Editor,
   type EditorEvents,
   getSchema,
+  type JSONContent,
 } from "@tiptap/core";
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
 import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
-import { encodeBlocks } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
 import { blockDragExtension } from "./block-drag";
 import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
-import { editingExtension } from "./commands";
-import { compileExtensions, firstBlock } from "./compile";
+import { gapCursorExtension } from "./commands";
+import { compileExtensions } from "./compile";
 import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
@@ -40,18 +40,13 @@ export type EditorViewOptions = {
   openLink?: (href: string) => void;
 };
 
-type Content =
-  | {
-      blocks: readonly unknown[];
-      onUpdate(event: EditorEvents["update"]): void;
-      collaboration?: undefined;
-    }
-  | {
-      /** Binds the editor to a shared document. */
-      collaboration: AnyExtension;
-      blocks?: undefined;
-      onUpdate?: undefined;
-    };
+type Content = {
+  /** Binds the editor to a shared document. */
+  collaboration: AnyExtension;
+  /** What the shared document says, if it doesn't show that by itself. */
+  content?: JSONContent;
+  onUpdate?(event: EditorEvents["update"]): void;
+};
 
 /**
  * Check the final Tiptap schema before ProseMirror binds to a shared document.
@@ -112,15 +107,17 @@ function checkMountedSchema(expected: Schema, mounted: Schema) {
   }
 }
 
-/** Create the Tiptap editor behind every view, for local or shared content. */
+/** Create the Tiptap editor behind every view. */
 export function mountEditor({
   attributes = {},
+  collaboration,
+  content,
   definition,
   editable = true,
   element,
   extensions = [],
+  onUpdate,
   openLink,
-  ...content
 }: EditorViewOptions & { definition: DocumentDefinition } & Content): Editor {
   // A presentation extension can decorate a selected node, but must not add
   // content that the shared and headless readers would reject.
@@ -138,16 +135,8 @@ export function mountEditor({
       );
     selected.set(extension.name, extension);
   }
-  const schemaExtensions = [...selected.values()];
-  const { blocks, collaboration } = content;
-  if (collaboration) schemaExtensions.push(collaboration);
   const editor = new Editor({
-    ...(blocks && {
-      content: encodeBlocks(
-        blocks.length ? blocks : [firstBlock(definition, createEditorId())],
-        schema,
-      ).toJSON(),
-    }),
+    ...(content && { content }),
     editable,
     editorProps: {
       attributes,
@@ -202,14 +191,15 @@ export function mountEditor({
     element,
     enableContentCheck: true,
     extensions: [
-      ...schemaExtensions,
+      ...selected.values(),
+      collaboration,
       editableExtension,
       blockDragExtension,
       meantBlockExtension,
       clipboardPasteExtension(() => createEditorId()),
-      editingExtension({ history: !collaboration }),
+      gapCursorExtension,
       writingExtension(() => createEditorId()),
-      keysExtension(() => createEditorId(), { history: !collaboration }),
+      keysExtension(() => createEditorId()),
       suggestionExtension(),
       identityExtension(() => createEditorId()),
       toggleExtension,
@@ -227,7 +217,7 @@ export function mountEditor({
         );
       checkMountedSchema(schema, editor.schema);
     },
-    ...(content.onUpdate && { onUpdate: content.onUpdate }),
+    ...(onUpdate && { onUpdate }),
   });
   const { selection, tr } = editor.state;
   if (!selection.$from.parent.isTextblock) {

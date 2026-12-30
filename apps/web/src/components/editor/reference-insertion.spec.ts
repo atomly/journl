@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
-import { editingExtension } from "@acme/better-editor/engine/commands";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { compileExtensions } from "@acme/better-editor/engine/compile";
 import { createEditor } from "@acme/better-editor/engine/editor";
 import { identityExtension } from "@acme/better-editor/engine/identity";
 import { keysExtension } from "@acme/better-editor/engine/keys";
-import {
-  fromTiptapDocument,
-  toTiptapDocument,
-} from "@acme/better-editor/serialization/tiptap";
+import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import { journlDocument } from "@acme/document/definition";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
@@ -29,13 +26,13 @@ const resolved: Result = {
 };
 function setup(text = "") {
   return new Editor({
-    content: toTiptapDocument(journlDocument, [
-      { content: text, id: "source", type: "paragraph" },
-    ]).toJSON(),
     element: document.createElement("div"),
     extensions: [
       ...compileExtensions(journlDocument),
-      editingExtension(),
+      openReplica({
+        blocks: [{ content: text, id: "source", type: "paragraph" }],
+        definition: journlDocument,
+      }).extension,
       keysExtension(() => crypto.randomUUID()),
       identityExtension(() => crypto.randomUUID()),
     ],

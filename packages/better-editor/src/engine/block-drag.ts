@@ -13,8 +13,8 @@ import { blockId } from "./block-id";
 import { editBlocks, selectedBlocks } from "./commands";
 import { createEditorId } from "./id";
 import { blockAt, copySlice } from "./identity";
-import { closeEditorHistory } from "./metadata";
 import { BlockRangeSelection } from "./selection";
+import { asOneStep } from "./undo-step";
 
 /** The handle of a block is beside the text, this far from it at most. */
 const HANDLE_ROOM = 64;
@@ -95,7 +95,7 @@ export function dropBlockDrag(editor: Editor): void {
   if (!drag.copy && isInside(editor.state.doc, drag.landing.id, drag.ids))
     return;
   const { state, view } = editor;
-  const tr = closeEditorHistory(state.tr);
+  const tr = asOneStep(state.tr);
   if (drag.copy) {
     const { node, pos } = blockAt(state.doc, drag.landing.id);
     const at = pos + (drag.landing.after ? node.nodeSize : 0);
@@ -125,7 +125,6 @@ export function dropBlockDrag(editor: Editor): void {
     }
   }
   view.dispatch(tr.scrollIntoView());
-  view.dispatch(closeEditorHistory(view.state.tr));
 }
 
 /** Select the block that starts at `from`, or all blocks up to `to`. */

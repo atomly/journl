@@ -5,7 +5,6 @@ import { blockAt } from "@acme/better-editor/engine/identity";
 import { fromTiptapDocument } from "@acme/better-editor/serialization/tiptap";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { undo } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import {
   createUIMessageStream,
@@ -127,7 +126,7 @@ test.each([
     });
     expect(f.editor.state.doc.eq(before)).toBe(true);
     expect(f.onCommit).not.toHaveBeenCalled();
-    expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(false);
+    expect(f.editor.commands.undo()).toBe(false);
   },
 );
 
@@ -181,7 +180,7 @@ test("valid completion commits once and one Undo preserves the original rich doc
   expect(await run).toMatchObject({ status: "applied" });
   expect(f.text()).toBe("Before replacement afterUnrelated");
   expect(f.onCommit).toHaveBeenCalledTimes(1);
-  expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+  expect(f.editor.commands.undo()).toBe(true);
   expect(f.editor.state.doc.eq(before)).toBe(true);
 });
 
@@ -253,7 +252,7 @@ test("native correction preserves the last valid inline draft until the correcte
   expect(await run).toMatchObject({ status: "applied" });
   expect(f.text()).toBe("Before corrected afterUnrelated");
   expect(f.onCommit).toHaveBeenCalledTimes(1);
-  expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+  expect(f.editor.commands.undo()).toBe(true);
   expect(f.text()).toBe("Before target afterUnrelated");
 });
 
@@ -275,7 +274,7 @@ test("an unrelated edit shifts the target without overwriting the human edit", a
   f.stream(0).finish([update("AI")]);
   expect(await run).toMatchObject({ status: "applied" });
   expect(f.text()).toBe("Human Before AI afterUnrelated");
-  expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+  expect(f.editor.commands.undo()).toBe(true);
   expect(f.text()).toBe("Human Before target afterUnrelated");
 });
 

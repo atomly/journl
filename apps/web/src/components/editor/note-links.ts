@@ -1,5 +1,5 @@
 import { isCollaborationTransaction } from "@acme/better-editor/engine/collaboration";
-import { closeEditorHistory } from "@acme/better-editor/engine/metadata";
+import { asOneStep } from "@acme/better-editor/engine/undo-step";
 import type { ReferenceProps } from "@acme/document";
 import { type Editor, Extension, type Range } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
@@ -96,9 +96,7 @@ export function insertNoteLink(editor: Editor, note: NoteLinkTarget) {
   const after = tr.doc.resolve(from + 1).nodeAfter?.text;
   if (!after || !/^\s/.test(after)) tr.insertText(" ", from + 1);
   tr.setSelection(TextSelection.create(tr.doc, from + 2)).scrollIntoView();
-  editor.view.dispatch(closeEditorHistory(tr));
-  // The next words are their own step, so undo removes one thing at a time.
-  editor.view.dispatch(closeEditorHistory(editor.state.tr));
+  editor.view.dispatch(asOneStep(tr));
   return true;
 }
 

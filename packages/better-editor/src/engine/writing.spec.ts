@@ -10,13 +10,11 @@ import {
   parseBlock,
   testDocument,
 } from "../testing/contract";
-import {
-  testDocumentExtensions,
-  testDocumentNode as toTiptapDocument,
-} from "../testing/extensions";
+import { testDocumentExtensions } from "../testing/extensions";
 import { tableCells } from "../testing/table";
 import { blockPresentationExtensions } from "../ui/block-presentation";
-import { editingExtension, selectedBlock } from "./commands";
+import { selectedBlock } from "./commands";
+import { openPrivateDocument } from "./editor";
 import { blockAt, identityExtension } from "./identity";
 import { keysExtension } from "./keys";
 import { defaultSlashItems, setSlashItems } from "./slash-items";
@@ -39,8 +37,9 @@ function setup(
   const createId = () => `fresh-${++id}`;
   const element = document.createElement("div");
   document.body.append(element);
+  const shared = openPrivateDocument(testDocument, blocks);
   const editor = new Editor({
-    content: toTiptapDocument(blocks).toJSON(),
+    content: shared.content,
     // Transaction tests have no browser layout. Real-route tests exercise scrolling.
     editorProps: { handleScrollToSelection: () => true },
     element,
@@ -49,7 +48,7 @@ function setup(
         (item) => item.name !== "betterEditorBlock",
       ),
       ...blockPresentationExtensions(),
-      editingExtension(),
+      shared.collaboration,
       keysExtension(createId),
       identityExtension(createId),
       writingExtension(createId),

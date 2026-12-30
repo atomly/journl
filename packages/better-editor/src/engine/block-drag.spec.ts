@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
@@ -91,7 +90,7 @@ test("code moves once with its children after the live selection is lost; undo i
     f.drop("last");
     expect(f.blocks().map((b) => b.id)).toEqual(["target", "last", "code"]);
     expect(f.blocks()[2]?.children?.map((b) => b.id)).toEqual(["child"]);
-    expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+    expect(f.editor.commands.undo()).toBe(true);
     expect(f.blocks().map((b) => b.id)).toEqual(["code", "target", "last"]);
   } finally {
     f.cleanup();
@@ -127,7 +126,7 @@ test("source bookmarks follow preceding document edits without deleting another 
       "code",
     ]);
     expect(f.editor.state.doc.textContent).toContain("changed Target");
-    expect(undo(f.editor.state, f.editor.view.dispatch)).toBe(true);
+    expect(f.editor.commands.undo()).toBe(true);
     expect(f.editor.state.doc.textContent).toContain("changed Target");
   } finally {
     f.cleanup();

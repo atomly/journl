@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { redo, undo } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection, Transaction } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
@@ -128,9 +127,9 @@ test.each([
       });
       expect(onCommit).toHaveBeenCalledTimes(1);
       const after = editor.state.doc;
-      expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+      expect(editor.commands.undo()).toBe(true);
       expect(editor.state.doc.eq(before)).toBe(true);
-      expect(redo(editor.state, editor.view.dispatch)).toBe(true);
+      expect(editor.commands.redo()).toBe(true);
       expect(editor.state.doc.eq(after)).toBe(true);
     } finally {
       editor.destroy();
@@ -194,7 +193,7 @@ test("a table edit preserves an unrelated table with native resized cell widths"
       },
     });
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.eq(before)).toBe(true);
   } finally {
     editor.destroy();
@@ -226,7 +225,7 @@ test("canonical comparison still rejects a transaction with different writing be
     ).toThrow("The editor transaction did not match the validated edit");
     expect(editor.state).toBe(before);
     expect(onCommit).not.toHaveBeenCalled();
-    expect(undo(editor.state, editor.view.dispatch)).toBe(false);
+    expect(editor.commands.undo()).toBe(false);
   } finally {
     corrupted.mockRestore();
     editor.destroy();
@@ -274,7 +273,7 @@ test("a late invalid operation leaves content, history and commits untouched", (
     ).toThrow();
     expect(editor.state).toBe(before);
     expect(onCommit).not.toHaveBeenCalled();
-    expect(undo(editor.state, editor.view.dispatch)).toBe(false);
+    expect(editor.commands.undo()).toBe(false);
   } finally {
     editor.destroy();
   }
@@ -354,15 +353,15 @@ test("accepted edits form one undo event isolated from typing on either side", (
         blockAt(editor.state.doc, "b").pos + 2,
       ),
     );
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.textContent).toBe("AcceptedAlso accepted");
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.textContent).toBe("Before AlphaBeta");
     expect(blocks().map((block) => block.id)).toEqual(["a", "b"]);
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.textContent).toBe("AlphaBeta");
-    expect(redo(editor.state, editor.view.dispatch)).toBe(true);
-    expect(redo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.commands.redo()).toBe(true);
     expect(editor.state.doc.textContent).toBe("AcceptedAlso accepted");
   } finally {
     editor.destroy();
@@ -433,7 +432,7 @@ test("removing all blocks retains an editable caret and undo restores original i
     expect(blocks()[0]?.type).toBe("paragraph");
     expect(editor.state.selection.$from.parent.isTextblock).toBe(true);
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(blocks().map((block) => block.id)).toEqual(["a", "b"]);
   } finally {
     editor.destroy();
@@ -469,7 +468,7 @@ test("replacing the caret block with code and a trailing divider retains a caret
     expect(editor.state.selection).toBeInstanceOf(TextSelection);
     expect(editor.state.selection.empty).toBe(true);
     expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
-    expect(undo(editor.state, editor.view.dispatch)).toBe(true);
+    expect(editor.commands.undo()).toBe(true);
     expect(editor.state.doc.eq(before)).toBe(true);
   } finally {
     editor.destroy();
@@ -498,7 +497,7 @@ test("empty and semantically unchanged batches do not create an undo event", () 
     expect(applyAcceptedOperations(editor, [])).toBe(false);
     expect(applyAcceptedOperations(editor, [update("a", "Alpha")])).toBe(false);
     expect(onCommit).not.toHaveBeenCalled();
-    expect(undo(editor.state, editor.view.dispatch)).toBe(false);
+    expect(editor.commands.undo()).toBe(false);
   } finally {
     editor.destroy();
   }

@@ -1,5 +1,6 @@
 import { diffDocumentSnapshots } from "@acme/better-editor/engine/changes";
 import { applyAcceptedOperations } from "@acme/better-editor/engine/commands";
+import { asOneStep } from "@acme/better-editor/engine/undo-step";
 import {
   encodeBlocks,
   fromTiptapDocument,
@@ -13,7 +14,6 @@ import {
 } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { Editor } from "@tiptap/core";
-import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
@@ -267,7 +267,7 @@ export class DocumentEditTarget {
           "This edit changes the structure outside the selected text. Select complete blocks and try again.",
         );
       const content = body?.content ?? Fragment.empty;
-      const transaction = closeHistory(this.editor.state.tr).replaceWith(
+      const transaction = asOneStep(this.editor.state.tr).replaceWith(
         this.current.from,
         this.current.to,
         content,
@@ -275,7 +275,6 @@ export class DocumentEditTarget {
       this.consumed = true;
       if (transaction.doc.eq(this.editor.state.doc)) return true;
       this.editor.view.dispatch(transaction);
-      this.editor.view.dispatch(closeHistory(this.editor.state.tr));
       return true;
     }
     let accepted = [...operations];

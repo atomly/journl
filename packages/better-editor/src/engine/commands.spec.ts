@@ -4,19 +4,16 @@ import { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
-import { parseBlock } from "../testing/contract";
-import {
-  testDocumentExtensions,
-  testDocumentNode as toTiptapDocument,
-} from "../testing/extensions";
+import { parseBlock, testDocument } from "../testing/contract";
+import { testDocumentExtensions } from "../testing/extensions";
 import {
   applyAcceptedOperations,
   blockDragSelection,
   duplicateSelectedBlock,
-  editingExtension,
   indentBlock,
   selectedBlocks,
 } from "./commands";
+import { openPrivateDocument } from "./editor";
 import { blockAt, identityExtension } from "./identity";
 import { keysExtension } from "./keys";
 import { captureLink } from "./links";
@@ -26,12 +23,13 @@ const p = (id: string, text = id) =>
 function setup(blocks = [p("a", "abcdef"), p("b")]) {
   let n = 0;
   const createId = () => `fresh-${++n}`;
+  const shared = openPrivateDocument(testDocument, blocks);
   const editor = new Editor({
-    content: toTiptapDocument(blocks).toJSON(),
+    content: shared.content,
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(),
+      shared.collaboration,
       keysExtension(createId),
       identityExtension(createId),
     ],

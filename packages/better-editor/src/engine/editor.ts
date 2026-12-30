@@ -2,12 +2,16 @@ import type { Editor, EditorEvents } from "@tiptap/core";
 import {
   AdapterReadError,
   createDocumentReader,
+  encodeBlocks,
 } from "../serialization/tiptap";
 import type { DocumentBlock, DocumentOperation } from "../spec/reader";
 import { readBlock } from "../spec/reader";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { diffDocumentSnapshots } from "./changes";
+import { createLiveReplica } from "./collaboration";
+import { compileSchema, firstBlock } from "./compile";
 import { lockEditing } from "./editable";
+import { createEditorId } from "./id";
 import { type EditorViewOptions, mountEditor } from "./mount-editor";
 
 /** @param operations - The changes since the last call. */
@@ -89,5 +93,34 @@ export function createEditor({
       onCommit?.(structuredClone([...next]), structuredClone(operations));
   }
 
-  return mountEditor({ ...options, blocks: initialBlocks, onUpdate });
+  const { destroy, ...content } = openPrivateDocument(
+    definition,
+    initialBlocks.length
+      ? initialBlocks
+      : [firstBlock(definition, createEditorId())],
+  );
+  const editor = mountEditor({
+    ...options,
+    ...content,
+    onUpdate,
+  });
+  editor.on("destroy", destroy);
+  return editor;
+}
+
+/**
+ * A shared document that nobody else has. Every editor edits a shared document,
+ * so that there is one undo history.
+ */
+export function openPrivateDocument(
+  definition: DocumentDefinition,
+  blocks: readonly unknown[],
+) {
+  const replica = createLiveReplica({ blocks, definition });
+  return {
+    collaboration: replica.extension,
+    // What the editor starts with. Yjs draws the same again when it connects.
+    content: encodeBlocks(blocks, compileSchema(definition)).toJSON(),
+    destroy: replica.destroy,
+  };
 }

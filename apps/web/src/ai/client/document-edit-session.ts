@@ -1,4 +1,3 @@
-import { separateCollaborationUndo } from "@acme/better-editor/engine/collaboration";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import {
   applyDocumentOperations,
@@ -388,10 +387,8 @@ export class DocumentEditSession {
       this.closeDraft();
       this.applying = true;
       try {
-        separateCollaborationUndo(this.editor.state);
         if (!target.apply(proposed))
           throw new Error("The target changed. Retry using your latest text.");
-        separateCollaborationUndo(this.editor.state);
         if (visibleDraft) fadeAIChanges(this.editor, visibleDraft);
       } finally {
         this.applying = false;

@@ -34,7 +34,7 @@ import { editBlocks } from "./commands";
 import { compileSchema } from "./compile";
 import { blockAt } from "./identity";
 import { matchingLetters } from "./matching-letters";
-import { CLOSE_HISTORY_META, TABLE_EXTENSION_META } from "./metadata";
+import { STEP, stepOf } from "./undo-step";
 
 // Yjs tags every change with an origin, so listeners can tell who made it.
 /** Changes that arrived from elsewhere. They are never sent back. */
@@ -60,11 +60,6 @@ function isRemoteChange(transaction: Transaction) {
     isChangeOrigin(transaction) &&
     !transaction.getMeta(ySyncPluginKey).isUndoRedoOperation
   );
-}
-
-/** Keep a discrete editor command separate from adjacent typing in Yjs history. */
-export function separateCollaborationUndo(state: EditorState) {
-  yUndoPluginKey.getState(state)?.undoManager.stopCapturing();
 }
 
 /** Each inline leaf, such as a reference, counts as one position. */
@@ -153,7 +148,7 @@ const keepCursorInRebuiltBlock = new Plugin({
   },
 });
 
-/** The Tiptap binding to Yjs, adjusted so that one drag is one undo step. */
+/** The Tiptap binding to Yjs, adjusted so that one action is one undo step. */
 const editorCollaboration = Collaboration.extend({
   addCommands() {
     const { redo, undo } = this.parent?.() ?? {};
@@ -169,19 +164,37 @@ const editorCollaboration = Collaboration.extend({
   },
   dispatchTransaction({ transaction, next }) {
     const manager = yUndoPluginKey.getState(this.editor.state)?.undoManager;
-    if (!manager) return next(transaction);
-    if (transaction.getMeta(CLOSE_HISTORY_META)) manager.stopCapturing();
-    if (transaction.getMeta(TABLE_EXTENSION_META) === undefined)
+    if (
+      !manager ||
+      !transaction.docChanged ||
+      transaction.getMeta("addToHistory") === false ||
+      isCollaborationTransaction(transaction)
+    )
       return next(transaction);
-
-    // Yjs groups edits by wall-clock time. A single drag can span several
-    // seconds. Only extend the capture window while dispatching its steps.
-    const timeout = manager.captureTimeout;
+    const { captureTimeout, undoStack } = manager;
+    const step = stepOf(transaction);
+    const start = step
+      ? undoStack.findIndex((item) => item.meta.get(STEP) === step)
+      : -1;
+    if (start < 0) {
+      // Yjs puts what is typed within half a second together.
+      const last = undoStack.at(-1);
+      if (step || last?.meta.has(STEP)) manager.stopCapturing();
+      next(transaction);
+      const added = undoStack.at(-1);
+      if (step && added !== last) added?.meta.set(STEP, step);
+      return;
+    }
+    // Yjs only adds to the last entry, and only for half a second. A drag takes
+    // longer, and someone can type before a link has loaded.
+    const later = undoStack.splice(start + 1);
     try {
       manager.captureTimeout = Number.POSITIVE_INFINITY;
+      manager.lastChange = Date.now();
       next(transaction);
     } finally {
-      manager.captureTimeout = timeout;
+      manager.captureTimeout = captureTimeout;
+      undoStack.push(...later);
     }
   },
 });

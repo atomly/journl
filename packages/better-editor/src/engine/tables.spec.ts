@@ -12,38 +12,39 @@ import {
 } from "@tiptap/pm/tables";
 import { expect, test } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
-import { parseBlock } from "../testing/contract";
+import { parseBlock, testDocument } from "../testing/contract";
 import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
 import { tableCells } from "../testing/table";
-import { editingExtension } from "./commands";
+import { openPrivateDocument } from "./editor";
 import { blockAt, identityExtension } from "./identity";
 import { keysExtension } from "./keys";
 
 test("native table commands preserve BetterEditor identity, content, spans and resized widths", () => {
   let id = 0;
+  const shared = openPrivateDocument(testDocument, [
+    parseBlock({
+      content: {
+        columnWidths: [120, 140],
+        headerRows: 1,
+        rows: [
+          { cells: tableCells("A", "B") },
+          { cells: tableCells("C", "D") },
+        ],
+        type: "tableContent",
+      },
+      id: "table",
+      type: "table",
+    }),
+  ]);
   const editor = new Editor({
-    content: toTiptapDocument([
-      parseBlock({
-        content: {
-          columnWidths: [120, 140],
-          headerRows: 1,
-          rows: [
-            { cells: tableCells("A", "B") },
-            { cells: tableCells("C", "D") },
-          ],
-          type: "tableContent",
-        },
-        id: "table",
-        type: "table",
-      }),
-    ]).toJSON(),
+    content: shared.content,
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(),
+      shared.collaboration,
       keysExtension(() => `new-${++id}`),
       identityExtension(() => `new-${++id}`),
     ],

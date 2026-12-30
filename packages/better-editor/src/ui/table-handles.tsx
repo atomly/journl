@@ -27,7 +27,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { blockAt } from "../engine/identity";
 import {
   applyTableEdit,
@@ -357,7 +356,7 @@ export function TiptapTableHandles({
     if (selection)
       editor.view.dispatch(editor.state.tr.setSelection(selection));
   };
-  return createPortal(
+  return (
     <div
       data-tiptap-controls=""
       data-tiptap-owner={editor.instanceId}
@@ -419,8 +418,7 @@ export function TiptapTableHandles({
       {drag && drag.to !== null && (
         <TableDropIndicator editor={editor} active={active} drag={drag} />
       )}
-    </div>,
-    document.body,
+    </div>
   );
 }
 
@@ -476,7 +474,6 @@ function useTablePosition(
       hide({ boundary: [], rootBoundary: "viewport", strategy: "escaped" }),
     ],
     placement,
-    strategy: "fixed",
     whileElementsMounted: autoUpdate,
   });
   useLayoutEffect(() => {

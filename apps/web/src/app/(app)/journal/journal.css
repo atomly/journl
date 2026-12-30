@@ -1,22 +1,47 @@
-/* The journal: one column of days, with a calendar beside it when it fits. */
+/* The journal: one column of days, with a calendar beside it when it fits. The
+   width alone decides, so the first drawing already has the room for it. */
 .journal-layout {
+  --calendar-room: 292px;
+  /* The calendar needs this much width to leave the writing its own. */
+  --calendar-from: 800px;
   display: grid;
+  /* All of the room from that width on, and none below it. A container query
+     would say it plainer, but some browsers then place the fixed parts of an
+     editor inside the container. */
+  grid-template-columns:
+    minmax(0, 1fr)
+    clamp(0px, (100% - var(--calendar-from) + 1px) * 9999, var(--calendar-room));
   height: 100%;
 }
-.journal-layout[data-calendar-beside="true"] {
-  grid-template-columns: minmax(0, 1fr) 292px;
+/* Ask Journl takes the room. The calendar is in the header then. */
+.journal-layout[data-assistant-open="true"] {
+  --calendar-room: 0px;
 }
 /* The list keeps the text being read in place. The browser would correct the
    same change a second time. */
 [data-app-container]:has([data-journal-list]) {
   overflow-anchor: none;
 }
-.journal-layout > aside {
+/* The skeleton scrolls, and a journal with little writing does not. The room for
+   a scrollbar stays, or the days would move when the list takes over. */
+[data-app-container]:has(.journal-layout) {
+  scrollbar-gutter: stable;
+}
+.journal-calendar-room {
+  container-type: inline-size;
+}
+.journal-calendar-room > aside {
+  display: none;
   position: sticky;
   top: 28px;
   width: 256px;
   height: max-content;
   margin: 28px 0 0 12px;
+}
+@container (width > 0px) {
+  .journal-calendar-room > aside {
+    display: block;
+  }
 }
 
 /* Text, folded days and the editor share one measure and both gutters. The
@@ -35,6 +60,10 @@
 }
 .journal-column-start {
   padding-top: 36px;
+}
+/* `DAY_OFFSET` in `journal-list.tsx`: where the list opens a day. */
+.journal-column-start[data-opens-at="day"] {
+  padding-top: 14px;
 }
 .journal-column-end {
   /* The oldest day can still scroll up to where a day is read. */
@@ -313,6 +342,10 @@
   }
   .journal-column-start {
     padding-top: 26px;
+  }
+  .journal-column-start[data-opens-at="day"] {
+    /* `PHONE_DAY_OFFSET` */
+    padding-top: 54px;
   }
   .journal-day-heading .journl-editor-title {
     font-size: 24px;

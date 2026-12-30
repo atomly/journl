@@ -2,6 +2,7 @@ import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
 import { JournalMonth } from "./journal-month";
+import { JournalMonthSkeleton } from "./journal-month-skeleton";
 import "../journal.css";
 
 const meta = preview.meta({
@@ -49,6 +50,11 @@ export const Month = meta.story({
     );
     await expect(args.onMonthChange).toHaveBeenLastCalledWith("2026-11");
   },
+});
+
+/** The first drawing, before the browser says which day it is. */
+export const BeforeToday = meta.story({
+  render: () => <JournalMonthSkeleton />,
 });
 
 /** A faint dot waits under every day until the real ones are known. */

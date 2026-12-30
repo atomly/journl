@@ -9,19 +9,17 @@ import {
   type ComponentProps,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
-import { useAssistantPanelOpen } from "~/app/(app)/@chatSidebar/_components/chat-sidebar-provider";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { addDays } from "~/lib/local-date";
 import type { JournalListEntry } from "~/trpc";
 import { journalFeedOptions } from "~/trpc/options/journal-entries-query-options";
 import { useTRPC } from "~/trpc/react";
-import { JournalCalendar } from "./journal-calendar";
+import { JournalColumns } from "./journal-columns";
 import {
   JournalEntryEditor,
   JournalEntryHeader,
@@ -36,7 +34,6 @@ import {
   type JournalVisit,
   savePosition,
   useJournal,
-  useJournalReading,
 } from "./journal-provider";
 import {
   covers,
@@ -47,8 +44,6 @@ import {
 } from "./journal-rows";
 import { type ListStart, LongList } from "./long-list";
 
-/** The calendar needs this much width to leave the writing its own. */
-const CALENDAR_MIN_WIDTH = 800;
 /** Space above the day that someone opens. */
 const DAY_OFFSET = 14;
 /** On phones the editor's toolbar needs that space while writing. */
@@ -66,37 +61,15 @@ const CHARACTERS_PER_PIXEL = 5;
 /** The journal: every day with writing in one list, and its calendar. */
 export function Journal() {
   const { scrollElement } = useAppLayout();
-  const { setCalendarBeside, visit } = useJournal();
-  const { calendarBeside } = useJournalReading();
-  const assistantOpen = useAssistantPanelOpen();
-  const mobile = useIsMobile();
-
-  useLayoutEffect(() => {
-    if (!scrollElement || mobile || assistantOpen) {
-      setCalendarBeside(false);
-      return;
-    }
-    const update = () =>
-      setCalendarBeside(scrollElement.clientWidth >= CALENDAR_MIN_WIDTH);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(scrollElement);
-    return () => observer.disconnect();
-  }, [assistantOpen, mobile, scrollElement, setCalendarBeside]);
-
+  const { visit } = useJournal();
   return (
-    <div className="journal-layout" data-calendar-beside={calendarBeside}>
+    <JournalColumns>
       {visit && scrollElement ? (
         <JournalDays scroller={scrollElement} visit={visit} />
       ) : (
         <JournalListSkeleton />
       )}
-      {visit && calendarBeside && (
-        <aside aria-label="Calendar">
-          <JournalCalendar />
-        </aside>
-      )}
-    </div>
+    </JournalColumns>
   );
 }
 

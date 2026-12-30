@@ -28,7 +28,8 @@ import {
   splitBlock,
 } from "./identity";
 import { isCollapsed } from "./toggle";
-import { changeBlockType, turnInto } from "./writing";
+import { asOneStep } from "./undo-step";
+import { turnInto } from "./writing";
 
 /**
  * What a key does: a change, nothing at all, or what the browser does with it.
@@ -162,8 +163,12 @@ export function lineBreak(state: EditorState): Answer {
   return hasWholeBlocks(state) ? "nothing" : state.tr.insertText("\n");
 }
 
-const becomeText = (state: EditorState): Answer =>
-  changeBlockType(state, defaultName(state.schema)) ?? "nothing";
+/** For Enter, Backspace and Delete. They belong to the typing around them. */
+function becomeText(state: EditorState): Answer {
+  const target = selectedBlock(state);
+  const name = defaultName(state.schema);
+  return (target && turnInto(state.tr, target.id, name)) || "nothing";
+}
 
 /** Whether the cursor is in an empty block that Backspace only turns into text. */
 export function leavesWhenEmpty(state: EditorState) {
@@ -358,7 +363,7 @@ export function change(state: EditorState): Answer {
   const { modEnter } = keysOf(state, target.node);
   if (!modEnter) return "browser";
   const { attrs } = target.node.firstChild;
-  return state.tr.setNodeMarkup(target.pos + 1, undefined, {
+  return asOneStep(state.tr).setNodeMarkup(target.pos + 1, undefined, {
     ...attrs,
     props: { ...attrs.props, ...modEnter },
   });

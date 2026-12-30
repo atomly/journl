@@ -453,50 +453,41 @@
   background: var(--border);
 }
 /* The controls of a block. `--better-editor-block-height` is how tall the block
-   is with all that moves with it, and `--better-editor-first-line` is how far
-   the middle of its first line is below its top. */
+   is with all that moves with it. */
 .better-editor-side-menu {
   /* Below a toolbar that stays while the page scrolls. */
   z-index: 35;
-  display: flex;
-  align-items: center;
-  gap: 2px;
   height: var(--better-editor-block-height);
-  padding-inline: 2px;
-  color: var(--foreground);
-  /* The room above and below the plus belongs to the text. */
-  pointer-events: none;
 }
 .better-editor-side-menu button {
   padding: 0;
-  pointer-events: auto;
 }
-.better-editor-add-block {
-  align-self: flex-start;
-  width: 20px;
-  height: 22px;
-  margin-top: calc(var(--better-editor-first-line) - 11px);
-  color: var(--muted-foreground);
-}
-.better-editor-add-block svg {
-  width: 15px;
-  height: 15px;
-}
-/* A pill, as tall as what it moves. */
+/* An outline, as tall as what it moves. */
 .better-editor-block-grip {
   position: relative;
   width: 12px;
   height: 100%;
-  min-height: 20px;
-  border-color: color-mix(in srgb, var(--foreground) 34%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
   border-radius: 6px;
+  background: none;
+  color: color-mix(in srgb, var(--foreground) 50%, transparent);
   touch-action: none;
+}
+.better-editor-block-grip:is(
+  :hover,
+  :focus-visible,
+  [aria-expanded="true"],
+  [aria-pressed="true"]
+) {
+  border-color: color-mix(in srgb, var(--foreground) 60%, transparent);
+  background: none;
+  color: var(--foreground);
 }
 /* It is easier to hit than it looks. */
 .better-editor-block-grip::before {
   content: "";
   position: absolute;
-  inset: -3px -7px -3px -3px;
+  inset: -3px -2px;
 }
 .better-editor-block-grip svg {
   /* In the middle, and on the screen while a long block scrolls by. */
@@ -505,26 +496,36 @@
   bottom: 14px;
   width: 18px;
   height: 18px;
-  stroke-width: 1;
+}
+/* The mouse says how high it is. The keyboard finds it at the bottom. */
+.better-editor-add-block {
+  position: absolute;
+  right: calc(100% + 4px);
+  bottom: 0;
+  width: 19px;
+  height: 19px;
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: 50%;
+  background: var(--background);
+  color: color-mix(in srgb, var(--foreground) 60%, transparent);
   opacity: 0;
 }
-.better-editor-block-grip:is(
-  :hover,
-  :focus-visible,
-  [aria-expanded="true"],
-  [aria-pressed="true"]
-) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--foreground) 14%, var(--background));
+.better-editor-add-block:is([data-beside-mouse], :focus-visible) {
+  opacity: 1;
 }
-.better-editor-block-grip:is(
-    :hover,
-    :focus-visible,
-    [aria-expanded="true"],
-    [aria-pressed="true"]
-  )
-  svg {
-  opacity: 0.8;
+.better-editor-add-block:hover {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.better-editor-add-block::before {
+  content: "";
+  position: absolute;
+  inset: -4px -3px -4px -4px;
+}
+.better-editor-add-block svg {
+  width: 11px;
+  height: 11px;
 }
 /* For a finger, dots beside the first line. */
 .better-editor-side-menu[data-touch="true"] {

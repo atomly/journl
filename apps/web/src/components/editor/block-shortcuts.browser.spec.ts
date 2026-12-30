@@ -26,12 +26,16 @@ test.use({ journalPagination: true });
 const text = (content: string, children?: ReturnType<typeof block>[]) =>
   block("paragraph", content, { children });
 
-/** Hold the handle of a line with the mouse, as at the start of a drag. */
-async function holdHandle(line: Locator) {
+/**
+ * Hold the handle of a line with the mouse, as at the start of a drag.
+ *
+ * @param first Where the handle begins, if it is for several selected lines.
+ */
+async function holdHandle(line: Locator, first = line) {
   const page = line.page();
   // At its start, because the button to quote selected text can cover the rest.
   await line.hover({ position: { x: 4, y: 12 } });
-  await expectHandleBeside(line);
+  await expectHandleBeside(first);
   const grip = await blockHandle(page).boundingBox();
   if (!grip) throw new Error("Missing handle");
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -137,7 +141,7 @@ test.describe("with the mouse", () => {
     const line = (content: string) =>
       editor.getByText(content, { exact: true });
     await selectLines(line("A"), line("B"));
-    await holdHandle(line("B"));
+    await holdHandle(line("B"), line("A"));
     await dropBelow(line("C"));
     const moved = ["C", "A", "  Under A", "B", "D"];
     await expectOutline(editor, moved);

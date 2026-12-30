@@ -15,6 +15,7 @@ import {
   ReactNodeViewRenderer,
 } from "@tiptap/react";
 import { memo } from "react";
+import { asOneStep } from "../engine/undo-step";
 import { EditorHint, restoreEditorFocus } from "./controls";
 import { useEditorEditable } from "./use-editor-editable";
 
@@ -24,11 +25,10 @@ const languageLabel = (value: string) =>
 // Text edits do not need to rebuild the language menu's option list.
 const LanguageMenu = memo(function LanguageMenu({
   editor,
-  updateAttributes,
   getPos,
   blockProps,
   languages,
-}: Pick<ReactNodeViewProps, "editor" | "updateAttributes" | "getPos"> & {
+}: Pick<ReactNodeViewProps, "editor" | "getPos"> & {
   blockProps?: Record<string, unknown> | null;
   languages: readonly string[];
 }) {
@@ -56,10 +56,13 @@ const LanguageMenu = memo(function LanguageMenu({
           const pos = getPos();
           const current =
             pos === undefined ? null : editor.state.doc.nodeAt(pos);
-          if (current?.type.name !== "codeBlock") return;
-          updateAttributes({
-            props: { ...current.attrs.props, language: value },
-          });
+          if (pos === undefined || current?.type.name !== "codeBlock") return;
+          editor.view.dispatch(
+            asOneStep(editor.state.tr).setNodeMarkup(pos, undefined, {
+              ...current.attrs,
+              props: { ...current.attrs.props, language: value },
+            }),
+          );
         }}
       >
         <EditorHint label="Code language">
@@ -95,7 +98,6 @@ const LanguageMenu = memo(function LanguageMenu({
 function CodeBlock({
   node,
   editor,
-  updateAttributes,
   getPos,
   languages,
 }: ReactNodeViewProps & { languages: readonly string[] }) {
@@ -107,7 +109,6 @@ function CodeBlock({
     >
       <LanguageMenu
         editor={editor}
-        updateAttributes={updateAttributes}
         getPos={getPos}
         blockProps={node.attrs.props}
         languages={languages}

@@ -350,7 +350,7 @@ export function setTextMark(
 ): Transaction | null {
   const type = state.schema.marks[name];
   if (!type) return null;
-  const tr = state.tr;
+  const tr = asOneStep(state.tr);
   if (state.selection.empty && !range) {
     if (!state.selection.$from.parent.type.allowsMarkType(type)) return null;
     return attrs === null
@@ -449,18 +449,40 @@ export function applyAcceptedOperations(
   return true;
 }
 
-/** Drag the selected sibling range as complete wrappers, retaining descendants. */
+/**
+ * What the handle of a block is for, from top to bottom. That is the block, or
+ * everything that is selected if the block is part of it. Text that is selected
+ * inside one block doesn't count.
+ */
+export function blocksOfHandle(
+  state: EditorState,
+  id: string,
+): readonly string[] {
+  const { selection } = state;
+  const selected = selectedBlocks(state);
+  const { pos } = blockAt(state.doc, id);
+  const whole =
+    selection instanceof TextSelection
+      ? !selection.$from.sameParent(selection.$to)
+      : selected[0]?.pos === selection.from;
+  return whole &&
+    selected.some((block) => {
+      return pos >= block.pos && pos < block.pos + block.node.nodeSize;
+    })
+    ? selected.map((block) => block.id)
+    : [id];
+}
+
+/** Select what the handle of a block is for. */
 export function blockDragSelection(state: EditorState, id: string) {
-  const chosen = selectedBlocks(state);
-  if (chosen.length > 1 && chosen.some((block) => block.id === id)) {
-    const first = chosen[0];
-    const last = chosen.at(-1);
-    if (first && last)
-      return BlockRangeSelection.create(
+  const ids = blocksOfHandle(state, id);
+  const first = blockAt(state.doc, ids[0] ?? id);
+  const last = blockAt(state.doc, ids.at(-1) ?? id);
+  return first.pos === last.pos
+    ? NodeSelection.create(state.doc, first.pos)
+    : BlockRangeSelection.create(
         state.doc,
         first.pos,
         last.pos + last.node.nodeSize,
       );
-  }
-  return NodeSelection.create(state.doc, blockAt(state.doc, id).pos);
 }

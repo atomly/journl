@@ -228,7 +228,7 @@ function WorkspaceMenuButton({
       aria-label={`Switch workspace, current workspace ${item.name}`}
       title={item.name}
       className={cn(
-        "-ml-2 h-8 min-w-0 max-w-[45%] shrink-0 gap-2 rounded-xs pr-1.5 pl-2 font-normal text-[13px] max-[701px]:h-11 max-[701px]:max-w-1/2",
+        "-ml-2 h-8 min-w-0 max-w-[45%] shrink-0 gap-2 rounded-xs pr-1.5 pl-2 font-normal text-2sm max-[701px]:h-11 max-[701px]:max-w-1/2",
         className,
       )}
       {...props}

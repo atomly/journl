@@ -23,7 +23,7 @@ async function SubscriptionPage() {
   return (
     <div data-workspace-section className="pt-8 pb-24 text-card-foreground">
       <div className="space-y-8">
-        <h1 className="text-balance font-semibold text-3xl tracking-tight md:text-[40px]">
+        <h1 className="text-balance font-semibold text-3xl tracking-tight md:text-4xl">
           Plan Summary
         </h1>
         <CurrentPlan />

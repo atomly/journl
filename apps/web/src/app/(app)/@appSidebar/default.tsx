@@ -94,7 +94,7 @@ export default async function AppSidebar() {
               aria-label="Search notes"
               aria-keyshortcuts="Control+k Meta+k"
               tooltip="Search"
-              className="h-9 text-[13px]"
+              className="h-9 text-2sm"
             >
               <Search />
               <span className="group-data-[collapsible=icon]:sr-only">

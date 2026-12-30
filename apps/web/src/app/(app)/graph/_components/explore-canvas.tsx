@@ -41,10 +41,10 @@ function NoteCard({
       className={`flex h-[68px] w-full flex-col justify-center gap-1 rounded-xl border px-3 text-left shadow-xs transition-colors ${selected ? "border-primary bg-accent" : focused ? "border-primary/50 bg-card" : "border-border bg-card hover:bg-accent"}`}
     >
       <Handle type="target" position={targetPosition ?? Position.Left} />
-      <span className="line-clamp-2 font-medium text-[13px] leading-4">
+      <span className="line-clamp-2 font-medium text-2sm leading-4">
         {note.title}
       </span>
-      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+      <span className="flex items-center gap-1 text-2xs text-muted-foreground">
         {note.kind === "external" ? (
           <PreviewIcon
             icon={note.href ? describeExternal(note.href)?.icon : undefined}

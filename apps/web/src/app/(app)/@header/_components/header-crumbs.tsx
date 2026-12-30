@@ -26,7 +26,7 @@ export function crumbTrigger(text: string, label: string) {
     <Button
       variant="ghost"
       aria-label={label}
-      className="h-8 min-w-0 shrink gap-1.5 rounded-lg px-1.5 text-[13px] max-[701px]:h-11"
+      className="h-8 min-w-0 shrink gap-1.5 rounded-lg px-1.5 text-2sm max-[701px]:h-11"
     >
       <span className="truncate">{text}</span>
       <ChevronDown className="size-3.5 text-muted-foreground" />

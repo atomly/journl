@@ -151,7 +151,7 @@ test.describe("document editor", () => {
       const otherTitle = other.getByPlaceholder("New page");
       await otherTitle.fill(start);
       // A connected tab shows the rename as it happens. This one misses it.
-      await page.route(requests.changes, (route) => route.abort());
+      await page.route(requests.hearing, (route) => route.abort());
       const title = page.getByPlaceholder("New page");
       await expect(async () => {
         await page.goto(path);

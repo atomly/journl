@@ -350,7 +350,7 @@ export function setTextMark(
 ): Transaction | null {
   const type = state.schema.marks[name];
   if (!type) return null;
-  const tr = state.tr;
+  const tr = asOneStep(state.tr);
   if (state.selection.empty && !range) {
     if (!state.selection.$from.parent.type.allowsMarkType(type)) return null;
     return attrs === null

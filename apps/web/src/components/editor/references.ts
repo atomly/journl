@@ -1,6 +1,7 @@
 import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { blockAt, type IdFactory } from "@acme/better-editor/engine/identity";
 import { required } from "@acme/better-editor/engine/required";
+import { asOneStep } from "@acme/better-editor/engine/undo-step";
 import type { ReferenceProps } from "@acme/document";
 import type { EditorState } from "@tiptap/pm/state";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -50,7 +51,7 @@ export function convertReference(
   )
     return null;
   const schema = state.schema;
-  const transaction = state.tr;
+  const transaction = asOneStep(state.tr);
   if (display === "contentReference" || display === "link") {
     const inline =
       display === "contentReference"

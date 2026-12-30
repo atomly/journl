@@ -8,6 +8,7 @@ import {
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 import {
+  blockBar,
   blockHandle,
   expectDropLine,
   expectHandleBeside,
@@ -91,7 +92,9 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   const [alphaId, betaId, gammaId] = await savedIds(page);
   const indented = ["Alpha", "  Beta", "Gamma"];
   await handle.tap();
-  await page.getByRole("menuitem", { exact: true, name: "Indent" }).click();
+  await blockBar(page)
+    .getByRole("button", { exact: true, name: "Indent" })
+    .tap();
   await expectOutline(editor, indented);
   await beta.tap();
   await expect
@@ -133,13 +136,10 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   await expectOutline(editor, indented);
 });
 
-test("deleting a block from the keyboard while its menu is open keeps the other handles", async ({
+test("deleting a block from its bar keeps the other handles", async ({
   page,
 }, info) => {
-  test.skip(
-    info.project.name !== "mobile-webkit",
-    "On desktop the open menu takes the keyboard",
-  );
+  test.skip(info.project.name !== "mobile-webkit", "Only a phone has the bar");
   await page.goto(`${home}/explore`);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);
@@ -148,8 +148,9 @@ test("deleting a block from the keyboard while its menu is open keeps the other 
   const handle = blockHandle(page);
   await paragraphs.filter({ hasText: "Beta" }).tap();
   await handle.tap();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.keyboard.press("Backspace");
+  await blockBar(page)
+    .getByRole("button", { exact: true, name: "Delete block" })
+    .tap();
   await expect(paragraphs).toHaveText(["Alpha", "Gamma"]);
   for (const text of ["Alpha", "Gamma"]) {
     await paragraphs.filter({ hasText: text }).tap();
@@ -157,7 +158,7 @@ test("deleting a block from the keyboard while its menu is open keeps the other 
   }
 });
 
-test("a finger on the handle of an empty block opens its menu and drags it", async ({
+test("a finger on the handle of an empty block opens its bar and drags it", async ({
   page,
 }, info) => {
   test.skip(
@@ -183,10 +184,10 @@ test("a finger on the handle of an empty block opens its menu and drags it", asy
   );
   await handle.tap();
   await expect(page.locator("body")).toHaveAttribute("data-kept", "true");
-  const menu = page.getByRole("menu");
-  await expect(menu).toBeVisible();
+  const bar = blockBar(page);
+  await expect(bar).toBeVisible();
   await handle.tap();
-  await expect(menu).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
 
   const start = await handle.boundingBox();
   const end = await lines(editor).last().boundingBox();

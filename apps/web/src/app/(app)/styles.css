@@ -1268,6 +1268,10 @@ body:has([data-slot="dialog-content"][data-open])
   background: var(--strong);
   color: var(--strong-foreground);
 }
+/* The actions for a block take its place at the bottom of a phone. */
+body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
+  visibility: hidden;
+}
 .journl-agent-launcher:hover {
   background: var(--strong-hover);
   color: var(--strong-foreground);

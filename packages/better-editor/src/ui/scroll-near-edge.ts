@@ -6,7 +6,7 @@ const SCROLL_SPEED = 0.96;
 const LONGEST_FRAME = 200;
 
 /** The nearest element around this one that scrolls, or else the page. */
-function scrollParent(element: Element): Element {
+export function scrollParent(element: Element): Element {
   for (let node = element.parentElement; node; node = node.parentElement)
     if (
       /auto|scroll/.test(getComputedStyle(node).overflowY) &&

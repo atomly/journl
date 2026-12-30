@@ -13,6 +13,7 @@ import { selectedBlock } from "../engine/commands";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
 import { lastPress } from "../engine/page-pointer";
+import { BlockMenuTarget } from "./block-menu";
 import { restoreEditorFocus } from "./controls";
 import { useEditorInstance } from "./editor-root";
 import { useHoldMeantBlock, useMeantBlock } from "./use-meant-block";
@@ -127,7 +128,9 @@ export function EditorContextMenu({
         }}
       >
         <DropdownMenuGroup>
-          {renderMenu({ blockId: context.id, editor })}
+          <BlockMenuTarget blockId={context.id} editor={editor}>
+            {renderMenu({ blockId: context.id, editor })}
+          </BlockMenuTarget>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -263,12 +263,8 @@ function EditorView({
             <>
               <BlockHandle
                 editor={editor}
-                renderMenu={({ editor, blockId }) => (
-                  <BlockMenuContent
-                    services={services}
-                    editor={editor}
-                    blockId={blockId}
-                  />
+                renderMenu={({ editor }) => (
+                  <BlockMenuContent services={services} editor={editor} />
                 )}
               />
               <TableControls
@@ -290,13 +286,7 @@ function EditorView({
           )}
           <EditorContextMenu
             editor={editor}
-            renderMenu={({ editor, blockId }) => (
-              <BlockActions
-                services={services}
-                editor={editor}
-                blockId={blockId}
-              />
-            )}
+            renderMenu={() => <BlockActions services={services} />}
           />
         </>
       )}

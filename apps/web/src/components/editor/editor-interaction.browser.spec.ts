@@ -1,6 +1,7 @@
 import { browserFixture } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
   colorOf,
   expectOutline,
@@ -286,9 +287,7 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
   await page.setViewportSize({ height: 480, width: viewport.width });
   await anchored();
   await handle.tap();
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
-  ).toBeVisible();
+  await expect(blockAction(page, "Duplicate block")).toBeVisible();
   await page.keyboard.press("Escape");
 });
 

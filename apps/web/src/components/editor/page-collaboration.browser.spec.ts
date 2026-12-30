@@ -4,6 +4,7 @@ import { browserFixture } from "~/testing/browser/data";
 import { savedIds, writeToDocument } from "~/testing/browser/document-writer";
 import { documentApi, requests } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
   pageText,
   saveStatus,
@@ -295,9 +296,7 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
     try {
       await last.last().hover();
       await blockHandle(page).click();
-      await page
-        .getByRole("menuitem", { exact: true, name: "Move block up" })
-        .click();
+      await blockAction(page, "Move block up").click();
       await expect.poll(() => moveStarted).toBe(true);
       const target = editors[1].getByText(movedText, { exact: true });
       await target.click();

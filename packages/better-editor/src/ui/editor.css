@@ -761,6 +761,30 @@
   ).ProseMirror-selectednode {
   outline: none;
 }
+/* The blocks that the bar of a phone is for. */
+.better-editor-tiptap [data-better-editor-block][data-block-outline] {
+  border-radius: 6px;
+  outline: 2px solid var(--better-editor-block-outline, var(--ring));
+}
+.better-editor-tiptap [data-better-editor-block][data-block-outline="tint"] {
+  /* An image, because the block has a background color of its own. */
+  --better-editor-block-tint: color-mix(
+    in srgb,
+    var(--better-editor-block-outline, var(--ring)) 14%,
+    transparent
+  );
+  background-image: linear-gradient(
+    var(--better-editor-block-tint),
+    var(--better-editor-block-tint)
+  );
+}
+.better-editor-tiptap
+  :is([data-block-outline], [data-block-outline] *):is(
+    [data-better-editor-content],
+    [data-better-editor-body]
+  )::after {
+  background: none;
+}
 
 .better-editor-code-block {
   border-radius: 8px;

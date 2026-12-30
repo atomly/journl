@@ -378,6 +378,28 @@ export function blockHandle(page: Page): Locator {
   return page.getByRole("button", { exact: true, name: "Block actions" });
 }
 
+/** What the handle opens on a phone: the actions for its block. */
+export function blockBar(page: Page): Locator {
+  return page.getByRole("dialog", { exact: true, name: "Block actions" });
+}
+
+/**
+ * An action for a block, in what its handle opened: a menu, or the bar of a
+ * phone.
+ */
+export function blockAction(page: Page, name: string): Locator {
+  return page
+    .getByRole("menuitem", { exact: true, name })
+    .or(blockBar(page).getByRole("button", { exact: true, name }));
+}
+
+/** Close what the handle opened. The bar of a phone stays open after an action. */
+export async function closeBlockActions(page: Page) {
+  if (await blockBar(page).isVisible()) await page.keyboard.press("Escape");
+  await expect(blockBar(page)).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 /**
  * Wait until the handle is beside this line. With a mouse, it is as tall as the
  * block with all that is inside it, so only its start tells which line it is.

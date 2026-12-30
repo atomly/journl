@@ -28,6 +28,7 @@
     "./radio-group": "./src/radio-group.tsx",
     "./skeleton": "./src/skeleton.tsx",
     "./sheet": "./src/sheet.tsx",
+    "./bottom-sheet": "./src/bottom-sheet.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./calendar": "./src/calendar.tsx",
     "./hover-card": "./src/hover-card.tsx",

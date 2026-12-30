@@ -1,40 +1,33 @@
 "use client";
 
 import { selectedBlock } from "@acme/better-editor/engine/commands";
-import { createEditorId } from "@acme/better-editor/engine/id";
+import type { TableAxis } from "@acme/better-editor/engine/table-actions";
 import {
-  applyTableEdit,
-  type TableAxis,
-} from "@acme/better-editor/engine/table-actions";
-import { removeSelectedBlock } from "@acme/better-editor/engine/writing";
-import { EditorMenuItem } from "@acme/better-editor/ui/controls";
+  BlockMenuItem,
+  BlockMenuSection,
+  BlockMenuSeparator,
+  BlockMenuSubmenu,
+} from "@acme/better-editor/ui/block-menu";
+import { DeleteBlockItem } from "@acme/better-editor/ui/block-menu-items";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
 import {
   type TableMenuAction,
   tableMenuActions,
 } from "@acme/better-editor/ui/table-actions";
-import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
-import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
+import { Table } from "lucide-react";
 
 function Action({ action }: { action: TableMenuAction }) {
   return (
-    <EditorMenuItem
-      hint={action.hint}
+    <BlockMenuItem
       disabled={action.disabled}
-      onClick={action.run}
+      hint={action.hint}
       variant={action.label.startsWith("Delete") ? "destructive" : "default"}
+      onSelect={action.run}
     >
       {action.label}
-    </EditorMenuItem>
+    </BlockMenuItem>
   );
 }
 
@@ -46,12 +39,10 @@ export function DocumentTableMenu({
   editor: Editor;
   axis?: TableAxis;
 }) {
-  const editable = useEditorEditable(editor);
   const selected = useEditorSelector((instance) => {
     const block = selectedBlock(instance.state);
     return {
       body: block?.node.firstChild,
-      id: block?.id,
       selection: instance.state.selection,
     };
   }, editor);
@@ -70,7 +61,7 @@ export function DocumentTableMenu({
     [
       "Rows",
       (action: TableMenuAction) =>
-        /row/.test(action.label) && !/header/.test(action.label),
+        /\brow/.test(action.label) && !/header/.test(action.label),
     ],
     [
       "Columns",
@@ -81,8 +72,7 @@ export function DocumentTableMenu({
     ["Headers", (action: TableMenuAction) => /header/.test(action.label)],
   ] as const;
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Table</DropdownMenuLabel>
+    <BlockMenuSection icon={<Table />} label="Table">
       {axis ? (
         actions.map((action) => <Action key={action.label} action={action} />)
       ) : (
@@ -102,44 +92,22 @@ export function DocumentTableMenu({
             const entries = actions.filter(accepts);
             if (!entries.length) return null;
             return (
-              <DropdownMenuSub key={label}>
-                <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent
-                  data-tiptap-controls=""
-                  data-tiptap-owner={editor.instanceId}
-                >
-                  <DropdownMenuGroup>
-                    {entries.map((action) => (
-                      <Action key={action.label} action={action} />
-                    ))}
-                  </DropdownMenuGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <BlockMenuSubmenu key={label} label={label}>
+                {entries.map((action) => (
+                  <Action key={action.label} action={action} />
+                ))}
+              </BlockMenuSubmenu>
             );
           })}
         </>
       )}
-      <DropdownMenuSeparator />
-      <EditorMenuItem
-        hint="Remove the whole table and its content"
-        variant="destructive"
-        disabled={!editable}
-        onClick={() => {
-          if (editor.isDestroyed) return;
-          const current = selectedBlock(editor.state);
-          if (
-            current?.id !== selected.id ||
-            current?.node.firstChild?.type.name !== "table"
-          )
-            return;
-          const tr = removeSelectedBlock(editor.state, createEditorId);
-          if (tr) applyTableEdit(editor, tr);
-          editor.view.focus();
-        }}
-      >
-        Delete table
-      </EditorMenuItem>
-      <DropdownMenuSeparator />
-    </DropdownMenuGroup>
+      {axis && (
+        <>
+          <BlockMenuSeparator />
+          <DeleteBlockItem />
+        </>
+      )}
+      <BlockMenuSeparator />
+    </BlockMenuSection>
   );
 }

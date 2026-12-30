@@ -4,7 +4,10 @@ import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import { captureLink } from "@acme/better-editor/engine/links";
 import {
-  EditorMenuItem,
+  BlockMenuItem,
+  BlockMenuSection,
+} from "@acme/better-editor/ui/block-menu";
+import {
   EditorToolbarControl,
   restoreEditorFocus,
 } from "@acme/better-editor/ui/controls";
@@ -15,12 +18,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
 import { type EditorState, TextSelection } from "@tiptap/pm/state";
-import { ChevronDown } from "lucide-react";
+import {
+  AppWindow,
+  AtSign,
+  ChevronDown,
+  CreditCard,
+  Link,
+  Shapes,
+} from "lucide-react";
 import { convertReference, referenceDisplayAllowed } from "./references";
 
 export type InsertReference = (
@@ -29,19 +38,27 @@ export type InsertReference = (
   display?: "contentReference" | "referenceCard",
 ) => void;
 export const referenceDisplays = [
-  { hint: "Plain linked text", label: "Link", type: "link" },
+  {
+    hint: "Plain linked text",
+    icon: <Link />,
+    label: "Link",
+    type: "link",
+  },
   {
     hint: "Inline mention",
+    icon: <AtSign />,
     label: "Mention",
     type: "contentReference",
   },
   {
     hint: "Title and description",
+    icon: <CreditCard />,
     label: "Card",
     type: "referenceCard",
   },
   {
     hint: "Embedded content",
+    icon: <AppWindow />,
     label: "Embedded content",
     type: "contentEmbed",
   },
@@ -86,8 +103,7 @@ export function ReferenceDisplayItems({
   const { isReference, reference, link, inTable } = context;
   if (!isReference && !(link && insertReference)) return null;
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Display as</DropdownMenuLabel>
+    <BlockMenuSection icon={<Shapes />} label="Display as">
       {referenceDisplays
         .filter(
           ({ type }) =>
@@ -96,16 +112,18 @@ export function ReferenceDisplayItems({
               isReference ? reference?.attrs.props?.targetKind : "external",
               inTable,
             ) &&
-            (isReference
-              ? type !== reference?.type.name
-              : type === "contentReference" || type === "referenceCard"),
+            (isReference ||
+              type === "contentReference" ||
+              type === "referenceCard"),
         )
-        .map(({ type, label, hint }) => (
-          <EditorMenuItem
+        .map(({ type, label, hint, icon }) => (
+          <BlockMenuItem
             key={type}
+            current={isReference ? type === reference?.type.name : false}
             hint={hint}
+            icon={icon}
             disabled={!editable}
-            onClick={() => {
+            onSelect={() => {
               if (editor.isDestroyed || !editor.isEditable) return;
               const current = referenceContext(editor.state);
               if (
@@ -147,13 +165,12 @@ export function ReferenceDisplayItems({
                 );
                 if (tr) editor.view.dispatch(tr.scrollIntoView());
               }
-              editor.view.focus();
             }}
           >
             {label}
-          </EditorMenuItem>
+          </BlockMenuItem>
         ))}
-    </DropdownMenuGroup>
+    </BlockMenuSection>
   );
 }
 

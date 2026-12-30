@@ -249,11 +249,12 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
         const grip = await handle.boundingBox();
         const row = await body.boundingBox();
         return grip && row
-          ? Math.abs(grip.y + grip.height / 2 - row.y - 15)
+          ? Math.abs(grip.y - row.y)
           : Number.POSITIVE_INFINITY;
       })
-      .toBeLessThan(3);
-    const bounds = await handle.boundingBox();
+      .toBeLessThanOrEqual(3.5);
+    // Its dots take the finger.
+    const bounds = await handle.locator("span").boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
     // The margin of a phone is narrow. The handle must not cover the text.
     expect(bounds?.width).toBeGreaterThanOrEqual(20);

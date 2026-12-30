@@ -102,8 +102,7 @@ test("mobile handles stay aligned with their block as the viewport shrinks and r
   const grip = await handle.boundingBox();
   const content = await row.boundingBox();
   if (!grip || !content) throw new Error("Missing mobile gutter");
-  expect(grip.width).toBeGreaterThanOrEqual(20);
-  expect(grip.height).toBeGreaterThanOrEqual(44);
+  expect(grip.width).toBe(10);
   expect(grip.x + grip.width).toBeLessThanOrEqual(content.x);
   await expect(editor).toHaveCSS("padding-left", "20px");
   await expect(editor).toHaveCSS("padding-right", "16px");

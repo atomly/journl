@@ -72,16 +72,23 @@
     margin: 0 24px 24px;
   }
 
+  .journl-document-editor {
+    --editor-toolbar-top: calc(
+      var(--app-visual-viewport-offset-top, 0px) +
+      var(--app-header-offset, 0px) +
+      var(--app-sticky-scroll-compensation, 0px)
+    );
+  }
   .journl-editor-toolbar-row {
     /* Keep controls after the editor in keyboard order. */
     order: -1;
     position: sticky;
     z-index: 40;
-    top: calc(
-      var(--app-visual-viewport-offset-top, 0px) +
-      var(--app-header-offset, 0px) +
-      var(--app-sticky-scroll-compensation, 0px)
-    );
+    top: var(--editor-toolbar-top);
+  }
+  /* The dots of a long block stay below the toolbar. */
+  .journl-document-editor .better-editor-block-dots {
+    top: calc(var(--editor-toolbar-top) + 54px);
   }
 }
 
@@ -114,31 +121,6 @@
   [data-editor-skeleton-toolbar] {
     margin-inline: var(--workspace-gutter-start, 24px)
       var(--workspace-gutter-end, 24px);
-  }
-  /* The block handle fits in the margin, and keeps off the text. */
-  .journl-document-editor .better-editor-side-menu[data-touch="true"] {
-    border: 0;
-    background: none;
-    box-shadow: none;
-    /* Its padding would cover the checkbox of a checklist item. */
-    pointer-events: none;
-  }
-  .journl-document-editor .better-editor-side-menu[data-touch="true"] button {
-    pointer-events: auto;
-    /* From the edge of the screen to the text. Any wider, it would take a tap on
-       the first letter. */
-    width: var(--phone-writing-gutter);
-    min-width: var(--phone-writing-gutter);
-    translate: -6px;
-    justify-content: flex-start;
-    padding: 0;
-  }
-  .journl-document-editor
-    .better-editor-side-menu[data-touch="true"]
-    button
-    svg {
-    width: 18px;
-    height: 18px;
   }
 }
 

@@ -42,25 +42,12 @@ test("nested code handles align with the language picker", async ({
   else await code.hover();
   const handle = blockHandle(page);
   await expect(handle).toBeVisible();
-  // With a mouse, the handle is as tall as the block. For a finger, it is level
-  // with the first line.
-  const mobile = info.project.name === "mobile-webkit";
   await expect
     .poll(async () => {
-      const control = await handle.boundingBox();
+      const grip = await handle.boundingBox();
       const frame = await code.locator("..").boundingBox();
-      if (!mobile)
-        return control && frame
-          ? Math.abs(control.y - frame.y)
-          : Number.POSITIVE_INFINITY;
-      const center = await editor
-        .getByRole("combobox", { name: "Code language" })
-        .evaluate((element) => {
-          const rect = element.getBoundingClientRect();
-          return rect.top + rect.height / 2;
-        });
-      return control
-        ? Math.abs(control.y + control.height / 2 - center)
+      return grip && frame
+        ? Math.abs(grip.y - frame.y)
         : Number.POSITIVE_INFINITY;
     })
     .toBeLessThan(2);

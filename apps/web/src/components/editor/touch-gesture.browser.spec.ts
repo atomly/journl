@@ -427,6 +427,56 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await expect.poll(() => savedIds(page)).toEqual(ids);
 });
 
+test("a swipe beside a long block scrolls the page, and one on its dots drags the block", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "CDP trusted touch input",
+  );
+  await page.setViewportSize({ height: 720, width: 390 });
+  const editor = pageEditor(page);
+  await editor.fill("A long line. ".repeat(400));
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("After");
+  const long = lines(editor).first();
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 1,
+  });
+  await long.evaluate((line) => line.scrollIntoView({ block: "start" }));
+  const text = await long.boundingBox();
+  if (!text) throw new Error("Missing block");
+  await finger(session, "touchStart", text.x + 60, 400);
+  await finger(session, "touchEnd");
+  const handle = blockHandle(page);
+  await expect(handle).toBeVisible();
+  const dots = await handle.locator("svg").boundingBox();
+  if (!dots) throw new Error("Missing dots");
+  const top = async () => (await long.boundingBox())?.y ?? 0;
+  const swipe = async (from: number) => {
+    const x = dots.x + dots.width / 2;
+    await finger(session, "touchStart", x, from);
+    for (let step = 1; step <= 10; step++)
+      await finger(session, "touchMove", x, from - step * 12);
+  };
+  const start = await top();
+  await swipe(dots.y + dots.height / 2 - 100);
+  await expect(handle).not.toHaveAttribute("aria-pressed", "true");
+  await finger(session, "touchEnd");
+  await expect.poll(async () => start - (await top())).toBeGreaterThan(80);
+
+  // The dots stayed where they were on the screen.
+  await expect
+    .poll(async () => (await handle.locator("svg").boundingBox())?.y)
+    .toBeCloseTo(dots.y, 0);
+  await swipe(dots.y + dots.height / 2);
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await finger(session, "touchCancel");
+});
+
 test("the toolbar scrolls by touch while the note can't be edited", async ({
   page,
   context,

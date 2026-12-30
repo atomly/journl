@@ -162,7 +162,7 @@ test.describe("a tablet", () => {
 
     await alpha.tap();
     await expectHandleBeside(alpha);
-    expect(await size()).toBe(44);
+    expect(await size()).toBe(10);
     await expect(add).toHaveCount(0);
     const before = await places();
     await page.keyboard.type("!");
@@ -187,7 +187,7 @@ test.describe("a tablet", () => {
 
     await editor.getByText("Nested item").tap();
     await expectHandleBeside(editor.getByText("Nested item"));
-    expect(await size()).toBe(44);
+    expect(await size()).toBe(10);
     await expect(add).toHaveCount(0);
     expect(await places()).toEqual(before);
   });

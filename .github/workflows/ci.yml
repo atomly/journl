@@ -238,6 +238,16 @@ jobs:
       # The links into the pnpm store resolve because Setup installed the same lockfile.
       - name: Unpack the app build
         run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      # A page went silent once and nobody knows why (#846). In this file a loop uses all
+      # CPU, a lock uses none, and a page that is ended for its memory grows first.
+      - name: Write down what WebKit does every 5 seconds
+        if: matrix.target.browser == 'webkit'
+        run: |
+          while sleep 5; do
+            date --utc +%FT%TZ
+            free --mebi | sed -n 2p
+            ps -eo pid,stat,cputimes,rss,wchan:32,comm | grep -E 'PID|WPE'
+          done > "$RUNNER_TEMP/webkit-processes.log" 2>&1 &
       - name: Playwright functional tests
         env:
           BROWSER_TEST_SERVER: build
@@ -248,6 +258,16 @@ jobs:
           name: functional-results-${{ matrix.target.browser }}-${{ matrix.shard }}
           if-no-files-found: warn
           path: apps/web/test-results/
+          retention-days: 7
+      - name: Add the processes that the kernel ended
+        if: failure() && matrix.target.browser == 'webkit'
+        run: sudo dmesg --time-format iso | grep -iE 'killed process|segfault' >> "$RUNNER_TEMP/webkit-processes.log" || true
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.target.browser == 'webkit'
+        with:
+          name: webkit-processes-${{ matrix.shard }}
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/webkit-processes.log
           retention-days: 7
 
   component-tests:

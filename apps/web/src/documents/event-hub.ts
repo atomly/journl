@@ -1,22 +1,19 @@
-import { listenForNotifications } from "@acme/db/client";
-import {
-  type DocumentSignal,
-  documentEventChannel,
-  parseDocumentSignal,
-} from "./publish-event";
+import { broker } from "@acme/db/broker";
+import type { DocumentEvent } from "./events";
+import { parseDocumentEvent } from "./publish-event";
 
-type Listener = (signal: DocumentSignal) => void;
+type Listener = (event: DocumentEvent) => void;
 type Connection = {
-  /** Resolves when PostgreSQL is delivering notifications. */
+  /** Resolves once events arrive. */
   ready: Promise<void>;
-  /** Aborts when the connection ends. Signals may have been missed after that. */
+  /** Aborts when the connection ends. Events may have been missed after that. */
   lost: AbortSignal;
 };
 
 const listeners = new Map<string, Set<Listener>>();
 let connection: Connection | undefined;
 
-/** Share one PostgreSQL connection among all streams in this server process. */
+/** Share one subscription among all streams in this server process. */
 function connect(): Connection {
   if (connection) return connection;
   const lost = new AbortController();
@@ -26,16 +23,12 @@ function connect(): Connection {
   };
   const current: Connection = {
     lost: lost.signal,
-    ready: listenForNotifications(
-      documentEventChannel,
-      (payload) => {
-        const signal = parseDocumentSignal(payload);
-        if (!signal) return;
-        for (const listener of listeners.get(signal.documentId) ?? [])
-          listener(signal);
-      },
-      end,
-    ),
+    ready: broker.subscribe((message) => {
+      const event = parseDocumentEvent(message);
+      if (!event) return;
+      for (const listener of listeners.get(event.documentId) ?? [])
+        listener(event);
+    }, end),
   };
   // A failed attempt must not be reused by the next stream.
   current.ready.catch(end);
@@ -44,7 +37,7 @@ function connect(): Connection {
 }
 
 /**
- * Receive signals about a set of documents.
+ * Hear about the saves of a set of documents.
  *
  * Wait for `ready` before reading the documents. Otherwise a commit between the
  * read and the subscription would go unnoticed.

@@ -77,6 +77,11 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
         error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
     },
   }),
+  // A stream that is silent for this long is dead, and the browser opens it again.
+  sse: {
+    client: { reconnectAfterInactivityMs: 30_000 },
+    ping: { enabled: true, intervalMs: 12_000 },
+  },
   transformer: superjson,
 });
 

@@ -1,9 +1,10 @@
 import { and, desc, eq, gt, inArray } from "@acme/db";
-import { DocumentEmbedding, Page } from "@acme/db/schema";
+import { Document, DocumentEmbedding, Page } from "@acme/db/schema";
 import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
+import { canEditDocument } from "~/documents/access";
 import { loadReadableDocument } from "~/documents/document-adapter";
 import { maxTitleLength } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
@@ -13,7 +14,11 @@ import { readableWorkspaces, zReadFrom } from "~/model/workspace";
 import { readKnownReferences } from "~/references/known-references";
 import { dispatchDocumentEmbedding } from "~/workflows/document-embedding-outbox";
 import { editProcedure } from "../shared/edit-procedure";
-import { usageGuard, workspaceProcedure } from "../trpc";
+import {
+  authenticatedProcedure,
+  usageGuard,
+  workspaceProcedure,
+} from "../trpc";
 
 export const pagesRouter = {
   duplicate: workspaceProcedure
@@ -127,6 +132,25 @@ export const pagesRouter = {
           message: "Failed to fetch similar pages",
         });
       }
+    }),
+  /** The title that a document has. A journal entry has none. */
+  getTitle: authenticatedProcedure
+    .input(z.object({ documentId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const [document] = await ctx.db
+        .select({
+          page: { title: Page.title, updated_at: Page.updated_at },
+        })
+        .from(Document)
+        .leftJoin(Page, eq(Page.document_id, Document.id))
+        .where(
+          and(
+            eq(Document.id, input.documentId),
+            canEditDocument(ctx.session.user.id),
+          ),
+        );
+      if (!document) throw new TRPCError({ code: "NOT_FOUND" });
+      return document.page;
     }),
   updateTitle: editProcedure
     .input(

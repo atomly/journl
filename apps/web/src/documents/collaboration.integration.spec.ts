@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
+import { broker } from "@acme/db/broker";
 import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
@@ -22,7 +23,6 @@ import { subscribeToDocuments } from "./event-hub";
 import { streamDocumentEvents } from "./event-stream";
 import { type DocumentEvent, zDocumentEvent } from "./events";
 import { documentProtocol } from "./protocol";
-import { documentEventChannel } from "./publish-event";
 
 const mocks = vi.hoisted(() => ({
   database: {} as { db: unknown; url: string },
@@ -859,22 +859,20 @@ async function followed(
   };
 }
 
-test("one stream carries edits, renames and moves, starting with the current state", async () => {
-  const { documentId, first, opened, page } = await openPage();
+test("a stream starts with the current revision and carries every edit", async () => {
+  const { documentId, first, opened } = await openPage();
   const tab = await followed(owner, [documentId]);
   if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
   try {
-    await expect.poll(() => tab.received).toHaveLength(2);
+    await expect.poll(() => tab.received).toHaveLength(1);
     expect(tab.received).toEqual([
       { documentId, revision: 0, type: "revision" },
-      expect.objectContaining({ documentId, title: "Page", type: "title" }),
     ]);
 
     await commitFrom(opened, [rewrite(first, "Streamed")]);
-    await expect.poll(() => tab.received).toHaveLength(3);
-    const edit = tab.received[2];
-    if (edit?.type !== "revision" || !edit.update)
-      throw new Error("The edit was not streamed");
+    await expect.poll(() => tab.received).toHaveLength(2);
+    const edit = tab.received[1];
+    if (!edit?.update) throw new Error("The edit was not streamed");
     const replica = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
@@ -887,193 +885,8 @@ test("one stream carries edits, renames and moves, starting with the current sta
     } finally {
       replica.destroy();
     }
-
-    const current = await caller.pages.getById({ id: page.id });
-    if (!current) throw new Error("Missing page");
-    const renamed = await caller.pages.updateTitle({
-      account: owner,
-      documentId,
-      id: randomUUID(),
-      protocol: documentProtocol,
-      replaces: current.title,
-      title: "Renamed",
-    });
-    await expect
-      .poll(() => tab.received[3])
-      .toEqual({
-        documentId,
-        title: "Renamed",
-        type: "title",
-        updatedAt: renamed.updated_at,
-      });
   } finally {
     await tab.close();
-  }
-});
-
-/** A note with one paragraph that mentions `target`. */
-async function mention(
-  target: string,
-  {
-    account = owner,
-    presentation = "badge",
-    workspace = workspaces[account],
-  }: {
-    account?: keyof typeof workspaces;
-    presentation?: "badge" | "card" | "link";
-    workspace?: string;
-  } = {},
-) {
-  const owned = { user_id: account, workspace_id: workspace };
-  const [document] = await db.insert(schema.Document).values(owned).returning();
-  if (!document) throw new Error("Missing document");
-  const blockId = randomUUID();
-  await db.transaction((tx) =>
-    saveBlocks(tx, document, [paragraph(blockId, "Mentions a note")]),
-  );
-  // As the preset of each kind of reference saves it.
-  await db.insert(schema.DocumentReference).values({
-    ...owned,
-    occurrence_path: "/content/1",
-    presentation,
-    source_block_id: blockId,
-    source_document_id: document.id,
-    target_document_id: target,
-    target_key: `document:${target}`,
-    target_kind: "document",
-  });
-  await documentServer(contextFor(account)).load(document.id);
-  return document.id;
-}
-
-async function rename(id: string, title: string, database: unknown = db) {
-  const current = await caller.pages.getById({ id });
-  if (!current) throw new Error("Missing page");
-  return router
-    .createCaller({
-      ...contextFor(owner),
-      db: database,
-    } as TRPCContext)
-    .pages.updateTitle({
-      account: owner,
-      documentId: current.document_id,
-      id: randomUUID(),
-      protocol: documentProtocol,
-      replaces: current.title,
-      title,
-    });
-}
-
-const mentionsIn = (tab: { received: DocumentEvent[] }) =>
-  tab.received.filter(({ type }) => type === "mentions");
-
-test("a rename reaches the open notes that show the name, in every workspace of the person", async () => {
-  const { documentId, page } = await openPage();
-  const work = randomUUID();
-  await db.insert(schema.Workspace).values({
-    icon: "Briefcase",
-    id: work,
-    name: "Work",
-    owner_id: owner,
-  });
-  await db
-    .insert(schema.WorkspaceMember)
-    .values({ position: 1, user_id: owner, workspace_id: work });
-  const chip = await mention(documentId);
-  const card = await mention(documentId, {
-    presentation: "card",
-    workspace: work,
-  });
-  // A plain link has its own text.
-  const link = await mention(documentId, { presentation: "link" });
-  const other = await mention((await openPage()).documentId);
-  const foreign = await mention(documentId, { account: stranger });
-
-  const tab = await followed(owner, [chip, card, link, other]);
-  const theirs = await followed(stranger, [foreign]);
-  if (typeof tab === "number" || typeof theirs === "number")
-    throw new Error("Refused");
-  try {
-    // What they mention at first: all but the plain link.
-    await expect.poll(() => mentionsIn(tab)).toHaveLength(3);
-    tab.received.length = 0;
-
-    const renamed = await rename(page.id, "Small balcony garden");
-    await expect.poll(() => mentionsIn(tab)).toHaveLength(2);
-    // Nothing else follows, and no event says what the name is.
-    await rename(page.id, "Balcony garden").then(async ({ updated_at }) => {
-      await expect
-        .poll(() => JSON.stringify(tab.received))
-        .toContain(updated_at);
-    });
-    const [first, second] = mentionsIn(tab);
-    const notes = [{ documentId, kind: "page", updatedAt: renamed.updated_at }];
-    expect([first, second]).toEqual(
-      expect.arrayContaining([
-        { documentId: chip, notes, type: "mentions" },
-        { documentId: card, notes, type: "mentions" },
-      ]),
-    );
-    expect(new Set(tab.received.map((event) => event.documentId))).toEqual(
-      new Set([chip, card]),
-    );
-    expect(JSON.stringify(tab.received)).not.toContain("alcony");
-    expect(mentionsIn(theirs)).toEqual([]);
-  } finally {
-    await Promise.all([tab.close(), theirs.close()]);
-  }
-});
-
-test("a rename that is rolled back tells nobody", async () => {
-  const { documentId, page } = await openPage();
-  const chip = await mention(documentId);
-  const heard: string[] = [];
-  const { ready, unsubscribe } = subscribeToDocuments([chip], ({ type }) =>
-    heard.push(type),
-  );
-  try {
-    await ready;
-    const failing = {
-      transaction: (run: (tx: unknown) => Promise<unknown>) =>
-        db.transaction(async (tx) => {
-          await run(tx);
-          throw new Error("The connection broke");
-        }),
-    };
-    await expect(rename(page.id, "Never saved", failing)).rejects.toThrow(
-      "The connection broke",
-    );
-    // Notifications arrive in order, so the one of the failed rename would be first.
-    await rename(page.id, "Saved");
-    await expect.poll(() => heard).toEqual(["mentions"]);
-  } finally {
-    unsubscribe();
-  }
-});
-
-test("a stream that opens again tells what was renamed in the meantime", async () => {
-  const { documentId, page } = await openPage();
-  const chip = await mention(documentId);
-  const before = await followed(owner, [chip]);
-  if (typeof before === "number") throw new Error(`Refused with ${before}`);
-  await expect.poll(() => mentionsIn(before)).toHaveLength(1);
-  await before.close();
-
-  const renamed = await rename(page.id, "Renamed while offline");
-  const after = await followed(owner, [chip]);
-  if (typeof after === "number") throw new Error(`Refused with ${after}`);
-  try {
-    await expect
-      .poll(() => mentionsIn(after))
-      .toEqual([
-        {
-          documentId: chip,
-          notes: [{ documentId, kind: "page", updatedAt: renamed.updated_at }],
-          type: "mentions",
-        },
-      ]);
-  } finally {
-    await after.close();
   }
 });
 
@@ -1092,9 +905,9 @@ async function receivedAfterWaiting(texts: string[]) {
   if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
   // Told right after the stream, so the stream has every edit once this has.
   const announced: number[] = [];
-  const { unsubscribe } = subscribeToDocuments([documentId], (signal) => {
-    if (signal.type === "revision") announced.push(signal.revision);
-  });
+  const { unsubscribe } = subscribeToDocuments([documentId], ({ revision }) =>
+    announced.push(revision),
+  );
   const documents = documentServer(contextFor(owner));
   try {
     for (const text of texts)
@@ -1105,9 +918,7 @@ async function receivedAfterWaiting(texts: string[]) {
       .poll(() => tab.received)
       .toContainEqual(expect.objectContaining({ revision: texts.length }));
     return {
-      edits: tab.received.flatMap((event) =>
-        event.type === "revision" && event.revision > 0 ? [event] : [],
-      ),
+      edits: tab.received.filter(({ revision }) => revision > 0),
       opened,
     };
   } finally {
@@ -1150,40 +961,6 @@ test.each([
   ).toEqual([[texts.length, false]]);
 });
 
-test("converting a journal entry tells the tabs that show it or its name", async () => {
-  const { document: opened } = await openDate();
-  await commitFrom(opened, [
-    {
-      afterId: null,
-      block: { content: "Draft", id: randomUUID(), type: "paragraph" },
-      parentId: null,
-      type: "insert",
-    },
-  ]);
-  const chip = await mention(opened.documentId);
-  const tab = await followed(owner, [opened.documentId, chip]);
-  if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
-  try {
-    await caller.journal.convertToPage({
-      date,
-      documentId: opened.documentId,
-      title: "Moved",
-    });
-    await expect
-      .poll(() => tab.received)
-      .toContainEqual({ documentId: opened.documentId, type: "moved" });
-    // Notes that mention the day show the name of the page from now on.
-    await expect
-      .poll(() => mentionsIn(tab).at(-1))
-      .toMatchObject({
-        documentId: chip,
-        notes: [{ documentId: opened.documentId, kind: "page" }],
-      });
-  } finally {
-    await tab.close();
-  }
-});
-
 test("a lost database connection closes streams, and new ones reconnect", async () => {
   const { documentId, first, opened } = await openPage();
   const tab = await followed(owner, [documentId]);
@@ -1200,8 +977,8 @@ test("a lost database connection closes streams, and new ones reconnect", async 
   const next = await followed(owner, [documentId]);
   if (typeof next === "number") throw new Error(`Refused with ${next}`);
   try {
-    // Unknown or broken signals must not end the stream.
-    await client.notify(documentEventChannel, "not a signal");
+    // Unknown or broken messages must not end the stream.
+    await broker.publish("not a signal", db);
     await commitFrom(opened, [rewrite(first, "After reconnect")]);
     await expect
       .poll(() => next.received)

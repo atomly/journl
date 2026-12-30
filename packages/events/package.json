@@ -1,0 +1,49 @@
+{
+  "name": "@acme/events",
+  "version": "0.0.0",
+  "private": false,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "check": "biome check",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --maxWorkers=2"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "1.1.0"
+  },
+  "peerDependencies": {
+    "@types/react": "catalog:peers",
+    "react": "catalog:peers"
+  },
+  "devDependencies": {
+    "@acme/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/atomly/journl.git",
+    "directory": "packages/events"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

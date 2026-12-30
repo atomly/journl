@@ -24,6 +24,7 @@ const config: NextConfig = {
     "@acme/auth",
     "@acme/db",
     "@acme/env",
+    "@acme/events",
     "@acme/graph",
     "@acme/ui",
   ],

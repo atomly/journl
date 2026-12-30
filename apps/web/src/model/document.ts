@@ -12,7 +12,8 @@ import {
   Page,
 } from "@acme/db/schema";
 import { TRPCError } from "@trpc/server";
-import { publishDocumentEvent } from "~/documents/publish-event";
+import { documentMoved } from "~/events/definitions";
+import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
 import { detachNode, lockTree } from "./tree/order";
 import { findPlace } from "./tree/read";
@@ -135,5 +136,9 @@ export async function moveDocuments(
       ),
     );
   for (const documentId of documents)
-    await publishDocumentEvent(tx, { documentId, type: "moved" });
+    await events.publish(
+      documentMoved,
+      { documentId },
+      { to: [source, destination], tx },
+    );
 }

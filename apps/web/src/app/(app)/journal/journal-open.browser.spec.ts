@@ -107,8 +107,6 @@ async function expectSaved(page: Page) {
   await expect(saveStatus(page)).toContainText("Saved");
 }
 
-const eventsRoute = requests.changes;
-
 test("an empty date takes typing at once and becomes an entry", async ({
   page,
 }, info) => {
@@ -172,7 +170,7 @@ test("typing in an entry that became a page stays with the page", async ({
 }, info) => {
   const date = dateFor(info, "04");
   // This tab does not hear what happens elsewhere, as on a bad connection.
-  const events = await hold(page, eventsRoute);
+  const events = await hold(page, requests.hearing);
   await page.goto(`${home}/journal/${date}`);
   const entry = journalEditor(page, date);
   await entry.fill("Kept with the entry");

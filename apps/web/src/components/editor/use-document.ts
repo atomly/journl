@@ -30,12 +30,12 @@ const NOT_SAVED: Record<SaveError["kind"], string> = {
  *
  * @param snapshot - The saved copy that came with the page or journal date.
  * @param options.href - The page or journal date that shows it.
- * @param options.onEvent - Hears what happens to the document, see
- *   `documents/events.ts`. The editor shows edits by itself.
+ * @param options.onSaved - Hears the revision that is saved, at first and after
+ *   each change by anyone. The editor shows the changes by itself.
  */
 export function useDocument(
   snapshot: DocumentSnapshot,
-  { href, onEvent }: { href: string; onEvent?(event: DocumentEvent): void },
+  { href, onSaved }: { href: string; onSaved?(revision: number): void },
 ) {
   const { documentId } = snapshot;
   const writes = useEditorWrites();
@@ -50,7 +50,9 @@ export function useDocument(
 
   useEffect(() => writes.open(documentId, href), [documentId, href, writes]);
 
-  const heard = useEffectEvent((event: DocumentEvent) => onEvent?.(event));
+  const heard = useEffectEvent((event: DocumentEvent) =>
+    onSaved?.(event.revision),
+  );
   useEffect(
     () => follow(documentId, (event) => heard(event)),
     [documentId, follow],

@@ -27,6 +27,8 @@ export const requests = {
   changes: /\/api\/collaboration\/events\?/,
   /** What is written in embedded notes. */
   embeds: /\/api\/trpc\/[^?]*references\.getEmbedContent/,
+  /** All that a tab hears from others: their writing, new names and moves. */
+  hearing: /\/api\/(collaboration\/events\?|trpc\/[^?]*events\.follow)/,
   /** Which note or website a pasted address is. */
   lookups: /\/api\/trpc\/[^?]*references\.resolveUrls/,
   /** Titles and descriptions of notes and websites. */

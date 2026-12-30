@@ -468,6 +468,32 @@ export function getLoadedTreeItems({
   return [...deduped.values()];
 }
 
+/**
+ * The way to a page or folder, from the top down to itself, as far as the
+ * loaded lists know it.
+ *
+ * @returns Nothing if a part of the way has not loaded.
+ */
+export function findLoadedPath({
+  id,
+  items,
+}: {
+  id: string | undefined;
+  items: TreeItem[];
+}) {
+  const path: TreeItem[] = [];
+  let next = items.find(
+    (item) => (item.kind === "page" ? item.page.id : item.folder.id) === id,
+  );
+  // Lists load at different times, so during a move they can disagree.
+  while (next && !path.includes(next)) {
+    path.unshift(next);
+    const parentNodeId = next.parent_node_id;
+    if (!parentNodeId) return path;
+    next = items.find((item) => item.node_id === parentNodeId);
+  }
+}
+
 export function collectDescendantNodeIds({
   items,
   rootNodeId,

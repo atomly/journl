@@ -2,16 +2,23 @@
 
 import { Button, buttonVariants } from "@acme/ui/button";
 import { cn } from "@acme/ui/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Ellipsis, FileText, Folder } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState, useSyncExternalStore } from "react";
+import { usePageTitles } from "~/components/editor/use-page-title";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { findLoadedPath, getLoadedTreeItems } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
-import { CurrentCrumb, crumbTrigger, RouteMenu } from "./header-crumbs";
+import {
+  CrumbSkeleton,
+  CurrentCrumb,
+  crumbTrigger,
+  RouteMenu,
+} from "./header-crumbs";
 
 /** Two folders fit in the line. Deeper paths, and phones, open a menu. */
 const MAX_FOLDERS = 2;
@@ -31,6 +38,27 @@ function useEditedTitle() {
   );
 }
 
+/** The path that the sidebar already shows, until the server has answered. */
+function useLoadedPath(id: string | undefined) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const titles = usePageTitles();
+  return () =>
+    findLoadedPath({
+      id,
+      items: getLoadedTreeItems({
+        queryClient,
+        queryFilter: trpc.tree.getChildrenPaginated.infiniteQueryFilter(),
+      }),
+    })?.map((item) => ({
+      node_id: item.node_id,
+      node_type: item.kind,
+      ...(item.kind === "page"
+        ? { id: item.page.id, name: titles.savedTitle(item.page).title }
+        : { id: item.folder.id, name: item.folder.name }),
+    }));
+}
+
 /** The folders that lead to the open page or folder, then its own name. */
 export function TreeCrumbs({
   pageId,
@@ -44,15 +72,19 @@ export function TreeCrumbs({
   const mobile = useIsMobile();
   const editedTitle = useEditedTitle();
   const [open, setOpen] = useState(false);
-  const { data: path = [] } = useQuery(
-    trpc.tree.getAncestorPath.queryOptions({
+  const openId = pageId ?? folderId;
+  const loadedPath = useLoadedPath(openId);
+  const { data: path = [], isLoading } = useQuery({
+    ...trpc.tree.getAncestorPath.queryOptions({
       folder_id: folderId,
       page_id: pageId,
     }),
-  );
-  const openId = pageId ?? folderId;
+    placeholderData: loadedPath,
+  });
   const nameOf = (item: { id: string; name: string | null }) =>
     (item.id === pageId ? (editedTitle ?? item.name) : item.name) || "Untitled";
+  // The folders come before the name, so a name alone would move later.
+  if (isLoading) return <CrumbSkeleton />;
   const here = path.at(-1);
   const name = here ? nameOf(here) : (editedTitle ?? "");
   const folders = path.slice(0, -1);

@@ -49,9 +49,7 @@ export default async function AppSidebar() {
             <Suspense fallback={<AppSidebarUserSkeleton />}>
               <AppSidebarUser />
             </Suspense>
-            <Suspense>
-              <SidebarWorkspaceTabs />
-            </Suspense>
+            <SidebarWorkspaceTabs />
           </div>
         </SidebarFooter>
       }
@@ -108,9 +106,7 @@ export default async function AppSidebar() {
         />
       </div>
       <AppSidebarSlide>
-        <Suspense>
-          <SidebarWorkspaceHeading />
-        </Suspense>
+        <SidebarWorkspaceHeading />
         <SidebarGroup className="journl-navigation-primary shrink-0">
           <AppSidebarNavigation items={navigationItems} />
         </SidebarGroup>

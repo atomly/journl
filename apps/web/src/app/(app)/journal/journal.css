@@ -358,10 +358,10 @@
     height: 44px;
   }
   /* The date and the way back to today come first where space is short. */
-  [data-slot="header-actions"]:has(> [data-journal-today])
+  [data-slot="header-actions"]:has(> [data-journal-today="away"])
   [data-slot="header-subscription-button"],
   [data-slot="header-crumbs"]:has(
-      + [data-slot="header-actions"] > [data-journal-today]
+      + [data-slot="header-actions"] > [data-journal-today="away"]
     )
     [data-slot="workspace-crumb"]
     > .truncate,

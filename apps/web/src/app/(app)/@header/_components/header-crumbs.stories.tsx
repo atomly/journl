@@ -2,8 +2,14 @@ import { Button } from "@acme/ui/button";
 import { useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
+import { WorkspaceCrumb } from "~/workspaces/workspace-menus";
 import preview from "../../../../../.storybook/preview";
-import { CurrentCrumb, crumbTrigger, RouteMenu } from "./header-crumbs";
+import {
+  CrumbSkeleton,
+  CurrentCrumb,
+  crumbTrigger,
+  RouteMenu,
+} from "./header-crumbs";
 
 function Line() {
   const [open, setOpen] = useState(false);
@@ -44,4 +50,17 @@ export const Open = meta.story({
     const title = await screen.findByText("Path");
     await waitFor(() => expect(title).toBeVisible());
   },
+});
+
+/** The workspace is always known. The page's name waits for its folders. */
+export const Loading = meta.story({
+  render: () => (
+    <div className="flex w-80 items-center gap-2 text-[13px]">
+      <WorkspaceCrumb
+        item={{ icon: "House", id: "personal", name: "Personal" }}
+      />
+      <CrumbSeparator />
+      <CrumbSkeleton />
+    </div>
+  ),
 });

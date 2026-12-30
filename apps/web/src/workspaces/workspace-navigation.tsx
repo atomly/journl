@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@acme/ui/utils";
 import { useParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
@@ -14,6 +15,7 @@ import {
   WorkspaceCrumb,
   WorkspaceHeading,
   WorkspaceMenu,
+  WorkspaceMenuButton,
 } from "./workspace-menus";
 import { useWorkspaceSwitcher } from "./workspace-provider";
 import {
@@ -68,15 +70,29 @@ export function HeaderWorkspace() {
   const { active } = useWorkspaces();
   const { state } = useNavigationSidebar();
   const mobile = useIsMobile();
-  // The server draws the sidebar open. A late Suspense boundary can hydrate
-  // after it closed on a tablet, and still has to match that markup first.
   const hydrated = useIsHydrated();
   // Account and billing belong to no workspace.
   const { workspaceId } = useParams<{ workspaceId?: string }>();
   if (!workspaceId || !active) return null;
+  const open = state === "expanded";
+  if (!hydrated)
+    // The menu takes more room than the name. The server doesn't know the
+    // width, so CSS picks the one that stays.
+    return (
+      <>
+        <WorkspaceMenuButton
+          item={active}
+          className={cn(open && "min-[1101px]:hidden")}
+        />
+        {open && (
+          <WorkspaceCrumb item={active} className="max-[1101px]:hidden" />
+        )}
+        <CrumbSeparator />
+      </>
+    );
   return (
     <>
-      {hydrated && (mobile || state === "collapsed") ? (
+      {mobile || !open ? (
         <WorkspaceMenu
           items={items}
           current={active}

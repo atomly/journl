@@ -1,4 +1,6 @@
 import { Button } from "@acme/ui/button";
+import { Skeleton } from "@acme/ui/skeleton";
+import { cn } from "@acme/ui/utils";
 import { ChevronDown, XIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -11,6 +13,16 @@ import {
 /** The last part of the header line: what is open now. */
 export function CurrentCrumb({ children }: { children: ReactNode }) {
   return <span className="min-w-0 truncate font-medium">{children}</span>;
+}
+
+/** Stands in the line for a name that is still loading. */
+export function CrumbSkeleton({ className }: { className?: string }) {
+  return (
+    <Skeleton
+      aria-hidden
+      className={cn("h-3.5 w-28 shrink max-[701px]:w-20", className)}
+    />
+  );
 }
 
 /** The same place in the line, for `RouteMenu` to open from. */

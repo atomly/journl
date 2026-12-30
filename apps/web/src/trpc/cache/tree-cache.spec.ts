@@ -1,9 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import {
+  findLoadedPath,
   insertItem,
   moveNode,
   removeNode,
+  setTreeItemParentNodeId,
   type TreeChildrenInfiniteData,
   type TreeItem,
 } from "~/trpc/cache/tree-cache";
@@ -147,4 +149,21 @@ test("optimistic pagination boundaries retain the server's order revision", () =
   expect(
     queryClient.getQueryData<TreeChildrenInfiniteData>(queryKey)?.pageParams[1],
   ).toBe("A|revision");
+});
+
+test("a path is only known when every part of it has loaded", () => {
+  const folder = setTreeItemParentNodeId(item("folder"), "top");
+  const page = setTreeItemParentNodeId(item("page"), "folder");
+  expect(
+    findLoadedPath({ id: "page", items: [page, folder, item("top")] }),
+  ).toEqual([item("top"), folder, page]);
+  expect(findLoadedPath({ id: "page", items: [page, folder] })).toBeUndefined();
+});
+
+test("lists that disagree about a move give no path", () => {
+  const items = [
+    setTreeItemParentNodeId(item("A"), "B"),
+    setTreeItemParentNodeId(item("B"), "A"),
+  ];
+  expect(findLoadedPath({ id: "A", items })).toBeUndefined();
 });

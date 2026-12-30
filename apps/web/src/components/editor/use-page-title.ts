@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useEditorWrites } from "./editor-writes";
 import type { PageTitle } from "./page-titles";
 
-function usePageTitles() {
+/** The names of pages that this tab knows. */
+export function usePageTitles() {
   const writes = useEditorWrites();
   if (!writes) throw new Error("Page titles need a signed-in editor owner");
   return writes.titles;

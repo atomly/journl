@@ -102,7 +102,7 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
     <header
       data-hidden={isHidden}
       className={cn(
-        "peer/app-header fixed top-0 right-0 left-0 z-2 mx-3 mt-3 h-16 transform-gpu transition-transform duration-300 ease-out will-change-transform has-[:focus-visible]:translate-y-0 motion-reduce:transition-none min-[701px]:sticky min-[701px]:top-0 min-[701px]:right-auto min-[701px]:left-auto min-[701px]:m-0 min-[701px]:h-16",
+        "peer/app-header @container/app-header fixed top-0 right-0 left-0 z-2 mx-3 mt-3 h-16 transform-gpu transition-transform duration-300 ease-out will-change-transform has-[:focus-visible]:translate-y-0 motion-reduce:transition-none min-[701px]:sticky min-[701px]:top-0 min-[701px]:right-auto min-[701px]:left-auto min-[701px]:m-0 min-[701px]:h-16",
         {
           "-translate-y-[calc(100%+2rem)] min-[701px]:translate-y-0": isHidden,
         },

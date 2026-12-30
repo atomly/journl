@@ -324,7 +324,7 @@ export function indent(state: EditorState, out: boolean): Answer {
       if (out) tr.delete(pos, pos + indentation.length);
       else tr.insert(pos, state.schema.text("\t"));
     }
-    return tr;
+    return asOneStep(tr);
   }
   return indentSelected(state, out);
 }
@@ -345,7 +345,7 @@ function nextCell(state: EditorState, direction: 1 | -1): Answer {
   // Tab in the last cell adds a row.
   const bounds = selectedRect(state);
   const rowStart = bounds.tableStart + bounds.table.content.size;
-  const tr = addRow(state.tr, bounds, bounds.map.height);
+  const tr = addRow(asOneStep(state.tr), bounds, bounds.map.height);
   return tr.setSelection(TextSelection.near(tr.doc.resolve(rowStart + 1)));
 }
 

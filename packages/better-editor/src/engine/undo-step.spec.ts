@@ -42,6 +42,15 @@ function open(blocks: DocumentBlock[]) {
 const note = (): DocumentBlock[] => [
   { content: "Some words", id: "text", type: "paragraph" },
   { content: "Milk", id: "task", type: "checkListItem" },
+  { content: "let a\nlet b", id: "code", type: "codeBlock" },
+  {
+    content: {
+      rows: [{ cells: [{ content: "A", type: "tableCell" }] }],
+      type: "tableContent",
+    },
+    id: "table",
+    type: "table",
+  },
 ];
 
 const blocks = (editor: Editor) =>
@@ -86,6 +95,20 @@ function type(editor: Editor, text: string) {
   }
 }
 
+/** What the browser does with Ctrl+V and Ctrl+X. */
+function clipboard(editor: Editor, name: "cut" | "paste", text = "") {
+  editor.view.dom.dispatchEvent(
+    Object.assign(new Event(name, { bubbles: true, cancelable: true }), {
+      clipboardData: {
+        clearData: () => {},
+        files: [],
+        getData: (kind: string) => (kind === "text/plain" ? text : ""),
+        setData: () => {},
+      },
+    }),
+  );
+}
+
 const ctrl = { ctrlKey: true };
 
 const actions: Record<string, ((editor: Editor) => void)[]> = {
@@ -123,6 +146,24 @@ const actions: Record<string, ((editor: Editor) => void)[]> = {
       if (tr) view.dispatch(tr);
     },
   ],
+  "paste, paste and cut": [
+    (editor) => {
+      select(editor, "text", "end");
+      clipboard(editor, "paste", " more");
+    },
+    (editor) => clipboard(editor, "paste", " again"),
+    (editor) => {
+      select(editor, "text", "all");
+      clipboard(editor, "cut");
+    },
+  ],
+  "rows that Tab adds to a table": [
+    (editor) => {
+      select(editor, "table", "end");
+      press(editor, "Tab");
+    },
+    (editor) => press(editor, "Tab"),
+  ],
   "the box of a task, then Ctrl+Enter": [
     ({ view }) =>
       view.dom
@@ -134,6 +175,14 @@ const actions: Record<string, ((editor: Editor) => void)[]> = {
       select(editor, "task", "end");
       press(editor, "Enter", ctrl);
     },
+  ],
+  "the indentation of code": [
+    (editor) => {
+      select(editor, "code", "all");
+      press(editor, "Tab");
+    },
+    (editor) => press(editor, "Tab"),
+    (editor) => press(editor, "Tab", { shiftKey: true }),
   ],
   "types of a block": [
     ({ state, view }) => {

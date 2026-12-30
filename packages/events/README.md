@@ -24,11 +24,9 @@ read the rest.
 
 ## Delivery is live
 
-Nothing is stored. A tab that was hidden or offline missed what happened, so
-`<EventsProvider onReconnect={readAgain}>` says when to read the current data.
-
-A tab hears nothing before its first stream is open. Read what must be current
-when a component mounts.
+Nothing is stored. A tab misses what happens while it is hidden or offline, and
+between loading the page and its first stream. `<EventsProvider onConnect={readAgain}>`
+says when to read the current data, at first and after each pause.
 
 ## Set it up
 
@@ -47,5 +45,5 @@ follow: authenticatedProcedure.subscription(({ ctx, signal }) =>
 `topics` says who the person is to this application. It is asked again before
 anything is sent.
 
-`<EventsProvider connect={connect} onReconnect={readAgain}>` opens the stream in the browser. It opens
+`<EventsProvider connect={connect} onConnect={readAgain}>` opens the stream in the browser. It opens
 the next one before a stream ends, and none while the tab is hidden.

@@ -20,22 +20,24 @@ type Stream = { close(): void; isReady: boolean };
 /**
  * Keep one stream open while someone looks at the page.
  *
- * Streams overlap when one replaces another, so nothing is missed then. After
- * any other pause, such as a hidden tab or a lost connection, `reconnected`
- * is called once events arrive again.
+ * Streams overlap when one replaces another, so nothing is missed then.
+ * `connected` is called when events start to arrive, at first and after a
+ * pause, such as a hidden tab or a lost connection.
  */
 export function keepConnected(
   connect: Connect,
   on: {
     event(event: Extract<StreamMessage, { type: "event" }>): void;
-    reconnected(): void;
+    connected(info: { isFirst: boolean }): void;
   },
 ) {
   /** The one that events come from. */
   let current: Stream | undefined;
   /** The one that will replace it. */
   let next: Stream | undefined;
-  let hasGap = false;
+  /** Something can have happened that nobody told this tab. */
+  let hasGap = true;
+  let isFirst = true;
   let isAway = false;
   let retryMs = FIRST_RETRY_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +93,8 @@ export function keepConnected(
     }
     if (!hasGap) return;
     hasGap = false;
-    on.reconnected();
+    on.connected({ isFirst });
+    isFirst = false;
   }
 
   function retry() {

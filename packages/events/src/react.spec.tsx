@@ -31,7 +31,7 @@ type Server = Parameters<Connect>[0] & { isClosed: boolean };
 async function openTab() {
   const streams: Server[] = [];
   const heard: string[] = [];
-  const onReconnect = vi.fn();
+  const onConnect = vi.fn();
   const connect: Connect = (on) => {
     const stream: Server = { ...on, isClosed: false };
     streams.push(stream);
@@ -48,7 +48,7 @@ async function openTab() {
   const root = createRoot(document.createElement("div"));
   await act(async () =>
     root.render(
-      <EventsProvider connect={connect} onReconnect={onReconnect}>
+      <EventsProvider connect={connect} onConnect={onConnect}>
         <Listener />
       </EventsProvider>,
     ),
@@ -58,7 +58,7 @@ async function openTab() {
   return {
     close,
     heard,
-    onReconnect,
+    onConnect,
     open: () => streams.filter(({ isClosed }) => !isClosed).length,
     send: (stream: Server | undefined, page: string, id = page) =>
       stream?.message({
@@ -77,7 +77,7 @@ function setHidden(hidden: boolean) {
 }
 
 test("a new stream replaces the old one without a gap or an event twice", async () => {
-  const { heard, onReconnect, open, send, streams } = await openTab();
+  const { heard, onConnect, open, send, streams } = await openTab();
   streams[0]?.message({ type: "ready" });
   send(streams[0], "a");
   streams[0]?.message({ type: "rotate" });
@@ -90,33 +90,42 @@ test("a new stream replaces the old one without a gap or an event twice", async 
   send(streams[1], "c");
   await vi.advanceTimersByTimeAsync(60_000);
   expect(heard).toEqual(["a", "b", "c"]);
-  expect(onReconnect).not.toHaveBeenCalled();
+  expect(onConnect).toHaveBeenCalledOnce();
   expect(open()).toBe(1);
   expect(streams).toHaveLength(2);
 });
 
+test("a tab reads again once its first stream is open, however long that takes", async () => {
+  const { onConnect, streams } = await openTab();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(onConnect).not.toHaveBeenCalled();
+  streams[0]?.message({ type: "ready" });
+  expect(onConnect.mock.calls).toEqual([[{ isFirst: true }]]);
+});
+
 test("a stream that ends before its replacement is ready leaves a gap", async () => {
-  const { onReconnect, streams } = await openTab();
+  const { onConnect, streams } = await openTab();
   streams[0]?.message({ type: "ready" });
   streams[0]?.message({ type: "rotate" });
   streams[0]?.end();
-  expect(onReconnect).not.toHaveBeenCalled();
+  expect(onConnect).toHaveBeenCalledOnce();
   streams[1]?.message({ type: "ready" });
-  expect(onReconnect).toHaveBeenCalledOnce();
+  expect(onConnect).toHaveBeenCalledTimes(2);
+  expect(onConnect).toHaveBeenLastCalledWith({ isFirst: false });
   await vi.advanceTimersByTimeAsync(60_000);
   expect(streams).toHaveLength(2);
 });
 
 test("a stream that the browser reconnected by itself leaves a gap", async () => {
-  const { onReconnect, streams } = await openTab();
+  const { onConnect, streams } = await openTab();
   streams[0]?.message({ type: "ready" });
-  expect(onReconnect).not.toHaveBeenCalled();
+  expect(onConnect).toHaveBeenCalledOnce();
   streams[0]?.message({ type: "ready" });
-  expect(onReconnect).toHaveBeenCalledOnce();
+  expect(onConnect).toHaveBeenCalledTimes(2);
 });
 
 test("a stream that fails is tried again, less often each time", async () => {
-  const { onReconnect, streams } = await openTab();
+  const { onConnect, streams } = await openTab();
   for (let attempt = 0; attempt < 8; attempt++) {
     streams.at(-1)?.end();
     await vi.advanceTimersByTimeAsync(45_000);
@@ -127,7 +136,7 @@ test("a stream that fails is tried again, less often each time", async () => {
   expect(streams).toHaveLength(9);
   await vi.advanceTimersByTimeAsync(25_000);
   streams.at(-1)?.message({ type: "ready" });
-  expect(onReconnect).toHaveBeenCalledOnce();
+  expect(onConnect).toHaveBeenCalledOnce();
 });
 
 test.each([
@@ -151,7 +160,7 @@ test.each([
 ])(
   "a tab that %s has no stream, and reads again after that",
   async (_, leave, comeBack) => {
-    const { onReconnect, open, streams } = await openTab();
+    const { onConnect, open, streams } = await openTab();
     streams[0]?.message({ type: "ready" });
     leave();
     await vi.advanceTimersByTimeAsync(300_000);
@@ -160,9 +169,9 @@ test.each([
 
     comeBack();
     expect(streams).toHaveLength(2);
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onConnect).toHaveBeenCalledOnce();
     streams[1]?.message({ type: "ready" });
-    expect(onReconnect).toHaveBeenCalledOnce();
+    expect(onConnect).toHaveBeenCalledTimes(2);
   },
 );
 

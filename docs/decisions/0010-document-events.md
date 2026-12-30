@@ -96,9 +96,10 @@ server looked up every note that mentions the page and signalled each of them.
   when a tab connects, and again before it sends anything. A document that
   changes workspace is announced in both.
 - Nothing is stored. A tab that was hidden or offline reads its names again once
-  it is connected. A rename between loading a page and its first connection is
-  not heard, so an open note asks for its title once when it opens. The names of
-  other notes stay as they were loaded until the next change.
+  it is connected. On a bad connection, the first stream can open long after the
+  page was loaded. So a tab reads the titles of its open notes again then, which
+  also shows that a journal entry became a page. The names of other notes came
+  with the page, and stay as they were until the next change or pause.
 - A tab hears all workspaces of the account on one tRPC subscription, so it
   needs no input and no workspace header.
 - The server ends a stream before the 60 seconds of the host. It says so first,

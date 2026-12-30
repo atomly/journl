@@ -28,27 +28,30 @@ function useListeners() {
  * Receives events while someone looks at the page. Render it once.
  *
  * @param props.connect - Opens a stream. Read once, when the provider mounts.
- * @param props.onReconnect - Called when events arrive again after a pause,
- *   such as a hidden tab or a lost connection. What happened in between was
- *   missed, so read the current data.
+ * @param props.onConnect - Called when events start to arrive: at first, and
+ *   after a pause, such as a hidden tab or a lost connection. What happened
+ *   before was missed, so read the current data again. `isFirst` says that the
+ *   page was just loaded, so its data is only as old as that.
  */
 export function EventsProvider({
   children,
   connect,
-  onReconnect,
+  onConnect,
 }: {
   children: ReactNode;
   connect: Connect;
-  onReconnect?(): void;
+  onConnect?(info: { isFirst: boolean }): void;
 }) {
   const [listeners] = useState<Listeners>(() => new Map());
-  const reconnected = useEffectEvent(() => onReconnect?.());
+  const connected = useEffectEvent((info: { isFirst: boolean }) =>
+    onConnect?.(info),
+  );
   const start = useEffectEvent(() =>
     keepConnected(connect, {
+      connected: (info) => connected(info),
       event({ data, name }) {
         for (const listener of [...(listeners.get(name) ?? [])]) listener(data);
       },
-      reconnected: () => reconnected(),
     }),
   );
   useEffect(() => start(), []);

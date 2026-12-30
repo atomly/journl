@@ -23,7 +23,7 @@ export function LiveEvents({ children }: { children: ReactNode }) {
     return () => stream.unsubscribe();
   };
   return (
-    <EventsProvider connect={connect} onReconnect={names.readAll}>
+    <EventsProvider connect={connect} onConnect={names.catchUp}>
       <RenamedPages />
       {children}
     </EventsProvider>
@@ -45,6 +45,17 @@ function useNames() {
   const { pages } = useAccountTRPC();
   const previews = trpc.references.getPreviews.queryKey();
   return {
+    /**
+     * Read what may have changed while this tab heard nothing. The names in a
+     * text came with the page, so they are only read again after a pause.
+     */
+    catchUp({ isFirst }: { isFirst: boolean }) {
+      void queryClient.invalidateQueries({
+        queryKey: pages.getTitle.queryKey(),
+      });
+      if (isFirst) return;
+      void queryClient.invalidateQueries({ queryKey: previews });
+    },
     /** Read the name of one note again, wherever it shows. */
     read(documentId: string) {
       void queryClient.invalidateQueries({
@@ -63,12 +74,6 @@ function useNames() {
           )
         )
           void queryClient.invalidateQueries({ exact: true, queryKey });
-    },
-    readAll() {
-      void queryClient.invalidateQueries({
-        queryKey: pages.getTitle.queryKey(),
-      });
-      void queryClient.invalidateQueries({ queryKey: previews });
     },
   };
 }

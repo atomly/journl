@@ -5,6 +5,7 @@ import type { BlockIcon, DocumentDefinition } from "../spec/types";
 import { blockEntries } from "./block-entries";
 import { createEditorId } from "./id";
 import { applySlashChoice, type SlashQuery, slashKey } from "./suggestions";
+import { asOneStep } from "./undo-step";
 
 export type SlashMenuItem = {
   id: string;
@@ -119,7 +120,9 @@ export function executeSlashItem(
     });
     if (!transaction) return false;
     editor.view.dispatch(
-      transaction.setMeta(slashKey, { dismiss: true }).scrollIntoView(),
+      asOneStep(transaction)
+        .setMeta(slashKey, { dismiss: true })
+        .scrollIntoView(),
     );
     editor.view.focus();
     return true;

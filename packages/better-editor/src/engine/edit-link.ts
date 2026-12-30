@@ -164,8 +164,7 @@ const sameText = (a: Fragment, b: Fragment) =>
 /** Take away the link that has the cursor, and keep its words. */
 export function removeLink(state: EditorState): Transaction | null {
   const link = captureLink(state);
-  const tr = link && setTextMark(state, "link", null, link);
-  return tr && asOneStep(tr);
+  return link && setTextMark(state, "link", null, link);
 }
 
 /** The selected text of each line where a link can be, or the cursor. */

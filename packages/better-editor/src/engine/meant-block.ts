@@ -204,8 +204,11 @@ export const meantBlockExtension = Extension.create({
                 "hold" in meta
                   ? { ...meant, holds: meant.holds + meta.hold }
                   : { ...meant, ...meta };
-            // A tap comes first, then the focus, and then the cursor.
+            // A tap comes first, then the focus, and then the cursor. Without the
+            // focus, nobody moved the cursor: the note was just opened, or
+            // somebody else wrote in it.
             else if (
+              editor.isFocused &&
               !isHeld(editor) &&
               (!before.selection.eq(after.selection) ||
                 (transaction.getMeta("focus") && meant.by !== "touch"))

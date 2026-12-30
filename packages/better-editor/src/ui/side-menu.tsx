@@ -31,6 +31,7 @@ import { setMeantBlock } from "../engine/meant-block";
 import { lastPress } from "../engine/page-pointer";
 import { slashKey } from "../engine/suggestions";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
+import { firstLine } from "./first-line";
 import { useEditorSnapshot } from "./use-editor-snapshot";
 import { useHandlePress } from "./use-handle-press";
 import {
@@ -162,20 +163,6 @@ export function TiptapSideMenu({
         const body =
           node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
         const rect = body.getBoundingClientRect();
-        const codeHeader =
-          body.dataset.betterEditorBody === "codeBlock"
-            ? (body.querySelector(
-                '.better-editor-code-controls [role="combobox"]',
-              ) ?? body.querySelector(".better-editor-code-controls"))
-            : null;
-        const divider =
-          body.dataset.betterEditorBody === "divider"
-            ? body.querySelector("hr")
-            : null;
-        const line = codeHeader ?? divider ?? body;
-        const style = getComputedStyle(line);
-        const padding = Number.parseFloat(style.paddingTop) || 0;
-        const lineHeight = Number.parseFloat(style.lineHeight) || 24;
         const handleHeight = large ? 44 : 28;
         // Nested touch controls stay in the outer gutter so their 44px targets
         // cannot cover text in the following, less-indented row.
@@ -186,11 +173,8 @@ export function TiptapSideMenu({
           : (body
               .closest(".better-editor-table-wrapper")
               ?.getBoundingClientRect().left ?? rect.left);
-        const lineRect = line.getBoundingClientRect();
-        const center =
-          codeHeader || divider
-            ? lineRect.top + lineRect.height / 2
-            : lineRect.top + padding + lineHeight / 2;
+        const line = firstLine(body);
+        const center = (line.top + line.bottom) / 2;
         return new DOMRect(
           left,
           center - handleHeight / 2 - 2,

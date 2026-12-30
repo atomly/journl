@@ -13,6 +13,13 @@ import {
 } from "../testing/extensions";
 import { TiptapSideMenu } from "./side-menu";
 
+// The test page draws nothing, so its letters have no place.
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+/** The cursor only counts in the note that has the focus. */
+const focusNote = (editor: Editor) =>
+  editor.view.dom.dispatchEvent(new FocusEvent("focus"));
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 // jsdom has no pointer capture.
 Element.prototype.setPointerCapture = () => {};
@@ -35,6 +42,7 @@ test.each(["pointerup", "pointercancel"] as const)(
       element: surface,
       extensions: testDocumentExtensions(),
     });
+    focusNote(editor);
     const root = createRoot(host);
     const pointer = (target: EventTarget, type: string, pointerId: number) => {
       target.dispatchEvent(
@@ -120,6 +128,7 @@ test.each(Object.entries(interactions))(
       element: surface,
       extensions: testDocumentExtensions(),
     });
+    focusNote(editor);
     const root = createRoot(host);
     const findHandle = () =>
       document.querySelector('[aria-label="Block actions"]');
@@ -177,6 +186,7 @@ async function touchMenu() {
     element: surface,
     extensions: testDocumentExtensions(),
   });
+  focusNote(editor);
   const root = createRoot(host);
   await act(async () =>
     root.render(
@@ -209,7 +219,7 @@ async function touchMenu() {
     editor,
     focus: () =>
       act(async () => {
-        editor.view.dom.dispatchEvent(new FocusEvent("focus"));
+        focusNote(editor);
       }),
     /** Press the handle, and tell which block that selects. */
     async press() {
@@ -315,6 +325,7 @@ test("a handle that comes back stays hidden until it has its new position", asyn
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000),
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(1000),
   ];
+  focusNote(editor);
   const root = createRoot(host);
   const render = (visible: boolean) =>
     act(async () =>

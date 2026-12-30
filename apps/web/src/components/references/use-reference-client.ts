@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
+import { keepPreview, shownPreviewKey } from "./shown-preview";
 
 /** App-owned queries and navigation; editor packages receive only this interface. */
 export function useReferenceClient(): ReferenceClient {
@@ -27,18 +28,10 @@ export function useReferenceClient(): ReferenceClient {
         ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
         staleTime: 0,
       });
-    /**
-     * What a reference shows, which can be just the name. Others, such as
-     * Explore, read `getPreviews` and expect a whole preview there. The key
-     * starts with the one of `getPreviews`, so both are invalidated together.
-     */
     const shownPreview = (target: ReferenceTarget) =>
       queryOptions({
         queryFn: () => loadWhole(target),
-        queryKey: [
-          ...trpc.references.getPreviews.queryKey({ targets: [target] }),
-          "shown",
-        ],
+        queryKey: shownPreviewKey(trpc, target),
         staleTime: 30_000,
       });
     const readPreview = (target: ReferenceTarget, known?: KnownPreview) => {
@@ -53,15 +46,6 @@ export function useReferenceClient(): ReferenceClient {
       )?.items[0]?.preview;
       return known && isNewer(known.preview, cached) ? known.preview : cached;
     };
-    const keepPreview = (
-      target: ReferenceTarget,
-      { preview, readAt }: KnownPreview,
-    ) =>
-      queryClient.setQueryData(
-        shownPreview(target).queryKey,
-        { items: [{ preview, target }] },
-        { updatedAt: readAt },
-      );
     return {
       async loadEmbedContent(target, cursor) {
         const result = await queryClient.fetchQuery({
@@ -109,7 +93,11 @@ export function useReferenceClient(): ReferenceClient {
         );
         // The new reference shows its name as soon as it has its target.
         for (const { preview, target } of result.items)
-          if (target) keepPreview(target, { preview, readAt: Date.now() });
+          if (target)
+            keepPreview(queryClient, trpc, target, {
+              preview,
+              readAt: Date.now(),
+            });
         return result;
       },
       subscribeEmbedContent(target, cursor, listener) {
@@ -141,7 +129,7 @@ export function useReferenceClient(): ReferenceClient {
       },
       subscribePreview(target, listener, known) {
         if (known && readPreview(target, known) === known.preview)
-          keepPreview(target, known);
+          keepPreview(queryClient, trpc, target, known);
         const observer = new QueryObserver(queryClient, shownPreview(target));
         const unsubscribe = observer.subscribe((result) => {
           if (result.data)

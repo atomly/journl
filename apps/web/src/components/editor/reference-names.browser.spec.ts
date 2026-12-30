@@ -23,6 +23,7 @@ import {
   pageEditor,
   paste,
   placeCaretAtEnd,
+  saveStatus,
   settle,
 } from "~/testing/browser/writing";
 
@@ -73,6 +74,30 @@ async function watchChip(page: Page) {
     };
     requestAnimationFrame(look);
   }, CHIP);
+}
+
+/** What the first chip has said since {@link watchChip}, in order. */
+const chipNames = (page: Page) =>
+  page.evaluate(() =>
+    window.chipLooks
+      .map(({ text }) => text)
+      .filter((text, index, all) => text !== all[index - 1]),
+  );
+
+/**
+ * What the links and cards of a note ask the server from now on. Answers take
+ * half a second, so that everything in between can be seen.
+ */
+async function slowReferences(page: Page) {
+  const seen = { lookups: 0, previews: 0 };
+  await page.route(/references\.(resolveUrls|getPreviews)/, async (route) => {
+    const url = route.request().url();
+    if (requests.lookups.test(url)) seen.lookups++;
+    if (requests.previews.test(url)) seen.previews++;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue().catch(() => {});
+  });
+  return seen;
 }
 
 /** A second after a save, this window reads what the save can have changed. */
@@ -285,6 +310,28 @@ test("a rename that happened while the connection was closed shows once it is ba
   await expect(chip).toHaveText(`Bookcase ${id}`);
   await expect(card).toContainText(`Bookcase ${id}`);
   expect(seen.previews).toBe(1);
+});
+
+test("a note that is picked with @ keeps its name, and nothing asks for it again", async ({
+  page,
+}) => {
+  const title = `Balcony herbs ${crypto.randomUUID().slice(0, 4)}`;
+  await page.goto(`${home}/journal`);
+  await createNote(page, title);
+  await watchChip(page);
+  const editor = await openNote(page, [block("paragraph", "See ")]);
+  await placeCaretAtEnd(lines(editor).first());
+  await page.keyboard.type(`@${title}`);
+  await expect(page.getByRole("option", { name: title })).toBeVisible();
+  const seen = await slowReferences(page);
+  const refreshed = refreshAfterSave(page);
+  await page.keyboard.press("Enter");
+  await expect(editor.locator("a")).toHaveText(title);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await refreshed;
+  await settle(page);
+  expect(await chipNames(page)).toEqual([title]);
+  expect(seen).toEqual({ lookups: 0, previews: 0 });
 });
 
 test("writing asks again only for what it can have changed", async ({

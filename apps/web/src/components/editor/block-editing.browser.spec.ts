@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }) => {
 
 test("selected blocks indent together and a child handle remains stable across its gutter", async ({
   page,
+  isMobile,
 }) => {
   const editor = pageEditor(page);
   await typeParagraphs(editor, ["Parent", "First", "Second"]);
@@ -57,7 +58,10 @@ test("selected blocks indent together and a child handle remains stable across i
   await page.mouse.move(rect.x - 16, rect.y + 12);
   const handle = blockHandle(page);
   await expect(handle).toBeVisible();
-  expect((await handle.boundingBox())?.width).toBeGreaterThanOrEqual(28);
+  // On a phone it is as wide as the margin.
+  expect((await handle.boundingBox())?.width).toBeGreaterThanOrEqual(
+    isMobile ? 20 : 28,
+  );
   await handle.click();
   const duplicate = page.getByRole("menuitem", {
     exact: true,

@@ -101,9 +101,35 @@ test("a page has the margins and the handle of the journal on a phone", async ({
   expect(inPage.handle).toEqual(inJournal.handle);
   expect(inPage.dots.left).toBe(inJournal.dots.left);
   expect(inPage.dots.size).toBe(18);
-  expect(inPage.dots.left + inPage.dots.size).toBeLessThanOrEqual(
-    inPage.text.left,
-  );
+  expect(inPage.handle.end).toBeLessThanOrEqual(inPage.text.left);
+});
+
+test("a tap on the first letter reaches the text, also with the handle beside it", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "The handle of a phone");
+  const tapsFirstLetter = async (editor: Locator) => {
+    const line = lines(editor).first();
+    await line.tap();
+    await expectHandleBeside(line);
+    // The left edge of the letter is closest to the handle.
+    const { height, x, y } = await boxOf(line);
+    await page.touchscreen.tap(x + 1, y + height / 2);
+    await page.keyboard.insertText("Now: ");
+    await expect(line).toHaveText("Now: Pack");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+  await tapsFirstLetter(await openNote(page, [block("paragraph", "Pack")]));
+
+  await page.goto(`${home}/journal/${day}`);
+  const entry = journalEditor(page, day);
+  await expect(entry).toBeEditable();
+  await saveBlocks(page, await documentOf(page, day), [
+    block("paragraph", "Pack"),
+  ]);
+  await expect(lines(entry)).toHaveText(["Pack"]);
+  await tapsFirstLetter(entry);
 });
 
 test("a finger on a check box checks it, also with the handle beside it", async ({

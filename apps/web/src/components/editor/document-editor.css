@@ -125,8 +125,10 @@
   }
   .journl-document-editor .better-editor-side-menu[data-touch="true"] button {
     pointer-events: auto;
-    width: 24px;
-    min-width: 24px;
+    /* From the edge of the screen to the text. Any wider, it would take a tap on
+       the first letter. */
+    width: var(--phone-writing-gutter);
+    min-width: var(--phone-writing-gutter);
     translate: -6px;
     justify-content: flex-start;
     padding: 0;

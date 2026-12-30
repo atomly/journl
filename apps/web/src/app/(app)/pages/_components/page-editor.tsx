@@ -13,11 +13,11 @@ import type { PageTitle } from "~/components/editor/page-titles";
 import { useDocument } from "~/components/editor/use-document";
 import { usePageTitle } from "~/components/editor/use-page-title";
 import { useSavedTitle } from "~/components/editor/use-saved-title";
-import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { useSamePageLinks } from "~/lib/same-page-links";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
+import { PageActions } from "./page-actions";
 import { PageTitleTextarea } from "./page-title-textarea";
 
 /** A page: its title, its document and the notes that link to it. */
@@ -55,7 +55,9 @@ export function PageEditor({
         page={page}
         className="min-w-0 flex-1 py-2"
       />
-      <ExploreNoteLink documentId={documentId} />
+      <div className="mt-2 pointer-coarse:mt-1.5 shrink-0">
+        <PageActions page={page} title={title} />
+      </div>
     </div>
   );
 

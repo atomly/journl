@@ -359,6 +359,15 @@ export function saveStatus(page: Page): Locator {
   return page.locator("header").getByRole("status");
 }
 
+/** Pick something from the "…" beside the date of a journal entry. */
+export async function pickEntryAction(page: Page, date: string, name: string) {
+  await page
+    .locator(`[data-journal-day="${date}"]`)
+    .getByRole("button", { exact: true, name: "Entry actions" })
+    .click();
+  await page.getByRole("menuitem", { exact: true, name }).click();
+}
+
 /** The button next to a block that drags it and opens its menu. */
 export function blockHandle(page: Page): Locator {
   return page.getByRole("button", { exact: true, name: "Block actions" });

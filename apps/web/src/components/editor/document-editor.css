@@ -49,16 +49,6 @@
   color: #cfcfcf;
 }
 
-/* Let actions wrap below the title when sidebars or a phone limit writing space. */
-[data-editor-heading]:has(> .journl-editor-title) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  row-gap: 0;
-}
-[data-editor-heading] > .journl-editor-title {
-  flex-basis: min(100%, 10em);
-}
-
 :where([data-page-writing-canvas], [data-journal-entry]):has(
   .better-editor-tiptap[contenteditable="true"]
 ) {

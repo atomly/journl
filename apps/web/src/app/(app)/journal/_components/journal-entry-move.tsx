@@ -1,47 +1,46 @@
 "use client";
 
-import { Button } from "@acme/ui/button";
 import { toast } from "@acme/ui/toast";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@acme/ui/tooltip";
 import { useQuery } from "@tanstack/react-query";
-import { FolderInput } from "lucide-react";
-import { useRef, useState } from "react";
+import type { RefObject } from "react";
 import { type MoveChoice, MovePicker } from "~/components/move-picker";
 import { useTRPC, useWorkspaceClient } from "~/trpc/react";
 import { useWorkspaceMoved } from "~/workspaces/use-move-to-workspace";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
+import type { JournalEntryActionsProps } from "./journal-entry-actions";
 
-/** Moves an entry to the same day elsewhere. Hidden with one workspace. */
+/** Moves an entry to the same day in another workspace. */
 export function JournalEntryMove({
+  button,
   date,
-  title,
   documentId,
+  onMovingChange,
+  onOpenChange,
+  open,
   saveNow,
-}: {
-  date: string;
-  title: string;
-  documentId: string;
-  /** Saves pending edits first, so all of the writing moves together. */
-  saveNow?: () => Promise<void>;
+  title,
+}: JournalEntryActionsProps & {
+  /** The list of workspaces opens at it. */
+  button: RefObject<HTMLButtonElement | null>;
+  onMovingChange: (moving: boolean) => void;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
 }) {
   const trpc = useTRPC();
   const clientFor = useWorkspaceClient();
   const announce = useWorkspaceMoved();
   const { active, list } = useWorkspaces();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
   const taken = useQuery({
     ...trpc.journal.getWorkspacesByDate.queryOptions({ date }),
     enabled: open,
     staleTime: 0,
   });
-  if (!active || list.length < 2) return null;
+  if (!active) return null;
   const from = active.id;
 
   async function move({ workspace: to }: MoveChoice) {
-    setOpen(false);
-    setBusy(true);
+    onOpenChange(false);
+    onMovingChange(true);
     const entry = { date, documentId };
     try {
       await saveNow?.();
@@ -66,53 +65,31 @@ export function JournalEntryMove({
         type: "error",
       });
     } finally {
-      setBusy(false);
+      onMovingChange(false);
     }
   }
 
   return (
-    <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              ref={button}
-              variant="ghost"
-              size="icon"
-              className="pointer-coarse:size-11 size-10 text-muted-foreground"
-              aria-expanded={open}
-              aria-haspopup="dialog"
-              aria-label="Move entry to workspace"
-              disabled={busy}
-              onClick={() => setOpen(!open)}
-            >
-              <FolderInput />
-            </Button>
-          }
-        />
-        <TooltipContent>Move to workspace</TooltipContent>
-      </Tooltip>
-      <MovePicker
-        anchor={button.current}
-        finalFocus={button}
-        groups={[active, ...list.filter(({ id }) => id !== from)].map(
-          (workspace) =>
-            workspace.id === from
-              ? { here: null, workspace }
-              : {
-                  // Each workspace has one entry per day.
-                  unavailable: taken.data?.includes(workspace.id)
-                    ? "Already has an entry"
-                    : undefined,
-                  workspace,
-                },
-        )}
-        label={title}
-        onChoose={move}
-        onOpenChange={setOpen}
-        open={open}
-        side="bottom"
-      />
-    </>
+    <MovePicker
+      anchor={button.current}
+      finalFocus={button}
+      groups={[active, ...list.filter(({ id }) => id !== from)].map(
+        (workspace) =>
+          workspace.id === from
+            ? { here: null, workspace }
+            : {
+                // Each workspace has one entry per day.
+                unavailable: taken.data?.includes(workspace.id)
+                  ? "Already has an entry"
+                  : undefined,
+                workspace,
+              },
+      )}
+      label={title}
+      onChoose={move}
+      onOpenChange={onOpenChange}
+      open={open}
+      side="bottom"
+    />
   );
 }

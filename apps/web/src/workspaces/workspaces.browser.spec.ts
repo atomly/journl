@@ -12,7 +12,7 @@ import {
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
-import { saveStatus } from "~/testing/browser/writing";
+import { pickEntryAction, saveStatus } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -295,15 +295,13 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.fill(text);
-  const move = page
-    .locator(`[data-journal-day="${date}"]`)
-    .getByRole("button", { name: "Move entry to workspace" });
+  const move = () => pickEntryAction(page, date, "Move to workspace…");
   const places = page.getByRole("listbox", { name: "Places" });
   const toast = page.locator('[data-slot="toast"]');
   const moveToWork = async () => {
     // A day shows its controls once someone turns to it.
     await editor.focus();
-    await move.click();
+    await move();
     await expect(
       places.getByRole("option", { name: "Personal Here now" }),
     ).toBeDisabled();
@@ -324,7 +322,7 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   await expect(editor).toBeEditable();
   await expect(editor).toHaveText("");
   await editor.fill("Another day");
-  await move.click();
+  await move();
   await expect(
     places.getByRole("option", { name: "Work Already has an entry" }),
   ).toBeDisabled();

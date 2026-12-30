@@ -7,7 +7,12 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { lines, pageEditor, placeCaretAtEnd } from "~/testing/browser/writing";
+import {
+  lines,
+  pageEditor,
+  pickEntryAction,
+  placeCaretAtEnd,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -30,10 +35,7 @@ async function writeEntry(page: Page, date: string) {
 }
 
 async function askForPage(page: Page, date: string) {
-  await page
-    .locator(`[data-journal-day="${date}"]`)
-    .getByRole("button", { exact: true, name: "Convert entry to page" })
-    .click();
+  await pickEntryAction(page, date, "Convert to page…");
   const dialog = page.getByRole("dialog", {
     exact: true,
     name: "Convert entry to a page",

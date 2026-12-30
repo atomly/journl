@@ -7,6 +7,7 @@ import {
   expectHandleBeside,
   lines,
   placeCaret,
+  settle,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -81,6 +82,21 @@ test("only one of two days shows a handle", async ({ page, isMobile }) => {
   await placeCaret(day("2020-01-31"));
   await point(day("2020-01-30"));
   await expectHandleBeside(day("2020-01-30"));
+  await expect(blockHandle(page)).toHaveCount(1);
+});
+
+test("no day shows a handle before somebody points at one", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(`${home}/journal/2020-01-31`);
+  const days = page.getByRole("textbox", { name: "Document editor" });
+  await expect(days.nth(5)).toBeEditable();
+  await settle(page);
+  await expect(blockHandle(page)).toHaveCount(0);
+  const line = lines(days.nth(2)).first();
+  await (isMobile ? line.tap() : line.hover());
+  await expectHandleBeside(line);
   await expect(blockHandle(page)).toHaveCount(1);
 });
 

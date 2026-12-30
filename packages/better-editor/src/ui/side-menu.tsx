@@ -16,22 +16,16 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { cn } from "cn";
-import { GripVertical, Plus } from "lucide-react";
+import { EllipsisVertical, GripVertical } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { blockDrag } from "../engine/block-drag";
-import {
-  blockDragSelection,
-  editBlocks,
-  selectedBlock,
-  selectedBlocks,
-} from "../engine/commands";
-import { createEditorId } from "../engine/id";
+import { leftEdge } from "../engine/block-hit-test";
+import { blockDragSelection, blocksOfHandle } from "../engine/commands";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
 import { lastPress } from "../engine/page-pointer";
-import { slashKey } from "../engine/suggestions";
+import { AddBlock } from "./add-block";
 import { BlockBar } from "./block-bar";
 import { blockExtent } from "./block-extent";
 import { BlockMenuTarget } from "./block-menu";
@@ -55,16 +49,17 @@ const bodyOf = (block: HTMLElement) =>
  * the two can differ.
  */
 const drawnBlock: Middleware = {
-  fn({ elements: { reference } }) {
+  fn({ elements: { reference }, rects }) {
     const block =
       "contextElement" in reference ? reference.contextElement : undefined;
     if (!(block instanceof HTMLElement)) return {};
-    const { bottom, top } = blockExtent(block);
     const line = firstLine(bodyOf(block));
     return {
       data: {
-        firstLine: (line.top + line.bottom) / 2 - top,
-        height: bottom - top,
+        firstLine:
+          (line.top + line.bottom) / 2 - reference.getBoundingClientRect().top,
+        // All that it is for, which can be more than this block.
+        height: rects.reference.height,
         id: block.dataset.blockId,
       },
     };
@@ -94,6 +89,8 @@ function keepFinger(handle: HTMLElement | null) {
   return () => handle.removeEventListener("touchstart", keep);
 }
 
+/** A handle is at least this tall. */
+const MIN_HEIGHT = 20;
 /** The menu opens beside this much of a tall handle. */
 const MENU_ANCHOR_HEIGHT = 44;
 
@@ -149,7 +146,7 @@ export function TiptapSideMenu({
   const shown = Boolean(id && (visible || open || pressed));
   const floating = useFloating({
     middleware: [
-      offset(4),
+      offset(large ? 4 : 6),
       shift({
         altBoundary: large,
         crossAxis: true,
@@ -197,39 +194,33 @@ export function TiptapSideMenu({
   }, [editor, id, setPress]);
   useEffect(() => {
     if (!id) return;
-    const node = editor.view.nodeDOM(blockAt(editor.state.doc, id).pos);
-    if (!(node instanceof HTMLElement)) return;
+    const nodes = blocksOfHandle(editor.state, id)
+      .map((own) => editor.view.nodeDOM(blockAt(editor.state.doc, own).pos))
+      .filter((node) => node instanceof HTMLElement);
+    const [first, last] = [nodes[0], nodes.at(-1)];
+    if (!first || !last) return;
     floating.refs.setPositionReference({
-      contextElement: node,
+      contextElement: first,
       getBoundingClientRect() {
-        const body = bodyOf(node);
         // Nested touch controls stay in the outer gutter so their 44px targets
         // cannot cover text in the following, less-indented row.
         const left = large
           ? editor.view.dom.getBoundingClientRect().left +
             (Number.parseFloat(getComputedStyle(editor.view.dom).paddingLeft) ||
               0)
-          : (
-              body.closest(".better-editor-table-wrapper") ?? body
-            ).getBoundingClientRect().left;
-        const { bottom, top } = blockExtent(node);
-        return new DOMRect(left, top, 0, bottom - top);
+          : Math.min(...nodes.map((node) => leftEdge(bodyOf(node))));
+        const { top } = blockExtent(first);
+        const height = blockExtent(last).bottom - top;
+        // A divider is only a line. Its handle goes around it.
+        const more = Math.max(MIN_HEIGHT - height, 0);
+        return new DOMRect(left, top - more / 2, 0, height + more);
       },
     });
   }, [editor, id, state, large, floating.refs]);
-  const select = (id: string, preserve = true) => {
-    const target = blockAt(editor.state.doc, id);
+  const select = (id: string) =>
     editor.view.dispatch(
-      editor.state.tr.setSelection(
-        preserve
-          ? blockDragSelection(editor.state, id)
-          : NodeSelection.create(editor.state.doc, target.pos),
-      ),
+      editor.state.tr.setSelection(blockDragSelection(editor.state, id)),
     );
-    const selected = selectedBlock(editor.state);
-    if (!selected) throw new Error("Selected block is unavailable");
-    return selected;
-  };
   const toggleMenu = () => {
     if (!id) return;
     if (!open) {
@@ -241,51 +232,8 @@ export function TiptapSideMenu({
   if (!shown || !id) return null;
   const drag = blockDrag(editor);
   const drawn = floating.middlewareData.drawnBlock;
-  const addBlock = (
-    <EditorHint label="Add a block below">
-      <Button
-        aria-label="Add block"
-        className="better-editor-add-block"
-        variant="ghost"
-        size="icon-sm"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          if (editor.isDestroyed || !editor.isEditable) return;
-          const target = select(id, false);
-          const body = target.node.firstChild;
-          const reuse = body?.type.name === "paragraph" && !body.content.size;
-          const fresh = reuse ? target.id : createEditorId();
-          const tr = reuse
-            ? editor.state.tr
-            : editBlocks(
-                editor.state.tr,
-                [
-                  {
-                    afterId: target.id,
-                    block: { id: fresh, type: "paragraph" },
-                    parentId: target.parentId,
-                    type: "insert",
-                  },
-                ],
-                fresh,
-              );
-          tr.setSelection(
-            TextSelection.create(tr.doc, blockAt(tr.doc, fresh).pos + 2),
-          );
-          editor.view.focus();
-          editor.view.dispatch(
-            tr.setMeta(slashKey, { open: true }).scrollIntoView(),
-          );
-        }}
-      >
-        <Plus />
-      </Button>
-    </EditorHint>
-  );
-  const target = {
-    blockId: selectedBlocks(editor.state).length > 1 ? undefined : id,
-    editor,
-  };
+  const several = blocksOfHandle(editor.state, id).length > 1;
+  const target = { blockId: several ? undefined : id, editor };
   const menu = renderMenu(target);
   return (
     <>
@@ -306,7 +254,7 @@ export function TiptapSideMenu({
           visibility: floating.isPositioned ? undefined : "hidden",
         }}
       >
-        {!large && addBlock}
+        {!large && !several && !pressed && <AddBlock editor={editor} id={id} />}
         <DropdownMenu
           modal={false}
           open={open && !phone}
@@ -359,7 +307,7 @@ export function TiptapSideMenu({
               toggleMenu();
             }}
             render={
-              <EditorHint label="Drag to move">
+              <EditorHint label={several ? "Drag to move all" : "Drag to move"}>
                 <Button
                   aria-label="Block actions"
                   aria-description="Drag to move the block. The menu can move it too."
@@ -376,7 +324,8 @@ export function TiptapSideMenu({
                   // A long press with a finger can start the browser's drag.
                   onDragStart={(event) => event.preventDefault()}
                 >
-                  {renderHandle ?? <GripVertical />}
+                  {renderHandle ??
+                    (large ? <GripVertical /> : <EllipsisVertical />)}
                 </Button>
               </EditorHint>
             }

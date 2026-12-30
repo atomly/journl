@@ -1,6 +1,6 @@
 import type { DocumentBlock } from "@acme/document";
 import { tableRow } from "@acme/document/fixtures";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   block,
@@ -11,7 +11,7 @@ import {
   saveBlocks,
 } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
-import { addBlockButton, blockHandle } from "~/testing/browser/writing";
+import { blockHandle } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
@@ -143,22 +143,16 @@ const examples = (documentId: string): Record<Kind, Example[]> => ({
   ],
 });
 
-/** Point at something with the mouse, or with a finger that opens nothing. */
-async function point(target: Locator, isMobile: boolean) {
+/** Point at something with a finger that opens nothing. */
+async function point(target: Locator) {
   await target.scrollIntoViewIfNeeded();
-  if (!isMobile) return target.hover();
   for (const type of ["pointerdown", "pointerup"])
     await target.dispatchEvent(type, { isPrimary: true, pointerType: "touch" });
 }
 
-/** With a mouse, the handle is as tall as the block, and the plus is level. */
-const levelControl = (page: Page, isMobile: boolean) =>
-  isMobile ? blockHandle(page) : addBlockButton(page);
-
 /**
- * How far the middle of the dots or the plus is from the middle of the first
- * line that is drawn, in pixels. Something without text counts as a line at its
- * top.
+ * How far the middle of the dots is from the middle of the first line that is
+ * drawn, in pixels. Something without text counts as a line at its top.
  */
 async function offLevel(control: Locator, first: Locator) {
   const line = await first.evaluate((element) => {
@@ -177,10 +171,13 @@ async function offLevel(control: Locator, first: Locator) {
     : Number.POSITIVE_INFINITY;
 }
 
+test.beforeEach(({ isMobile }) => {
+  test.skip(!isMobile, "With a mouse, the handle is as tall as the block");
+});
+
 for (const place of ["page", "journal"] as const)
   for (const nested of [false, true])
     test(`the handle is level with the first line of every kind of block${nested ? " inside another" : ""} in a ${place}`, async ({
-      isMobile,
       page,
     }, info) => {
       const linked = await createNote(page, "Linked page");
@@ -196,7 +193,7 @@ for (const place of ["page", "journal"] as const)
       if (place === "page") editor = await openNote(page, blocks);
       else {
         const year = 2411 + info.repeatEachIndex;
-        const date = `${year}-0${isMobile ? 1 : 2}-0${nested ? 1 : 2}`;
+        const date = `${year}-01-0${nested ? 1 : 2}`;
         // The days belong to the workspace that is open.
         await page.goto(`${home}/journal`);
         await saveBlocks(page, await documentOf(page, date), blocks);
@@ -206,14 +203,14 @@ for (const place of ["page", "journal"] as const)
           .getByRole("textbox", { exact: true, name: "Document editor" });
         await expect(editor).toBeEditable();
       }
-      const control = levelControl(page, isMobile);
+      const control = blockHandle(page);
       for (const { at, first, kind } of shown) {
         const line =
           typeof first === "string"
             ? editor.getByText(first).first()
             : first(editor);
         await expect(line, kind).toBeVisible();
-        await point(at?.(editor) ?? line, isMobile);
+        await point(at?.(editor) ?? line);
         await expect
           .poll(() => offLevel(control, line), { message: kind })
           .toBeLessThanOrEqual(1);
@@ -221,12 +218,11 @@ for (const place of ["page", "journal"] as const)
     });
 
 test("the handle is level with a table of contents that has nothing to show", async ({
-  isMobile,
   page,
 }) => {
   const editor = await openNote(page, [block("tableOfContents")]);
   const line = editor.getByText("Headings appear here.");
-  const control = levelControl(page, isMobile);
-  await point(line, isMobile);
+  const control = blockHandle(page);
+  await point(line);
   await expect.poll(() => offLevel(control, line)).toBeLessThanOrEqual(1);
 });

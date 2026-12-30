@@ -55,7 +55,10 @@ function keptRecords(page: Page) {
   });
 }
 
-/** Open a page, then type while no save can reach the server. */
+/**
+ * Open a page, then type while no save can reach the server. Returns once the
+ * first save has failed, so that none starts while the test leaves the page.
+ */
 async function typeUnsent(page: Page, path: string, text: string) {
   await page.goto(path);
   await expect(body(page)).toBeEditable();
@@ -64,6 +67,7 @@ async function typeUnsent(page: Page, path: string, text: string) {
   await expect(status(page)).toContainText("Saved");
   await page.route(COMMITS, (route) => route.abort());
   await page.keyboard.insertText(text);
+  await expect(status(page)).toContainText("Offline");
   await expect.poll(() => keptRecords(page)).toBe(1);
 }
 
@@ -242,7 +246,6 @@ test("restored edits that can never be saved can be copied or discarded", async 
 }) => {
   const path = await createPage(page, "Refused after a reload");
   await typeUnsent(page, path, " Refused.");
-  await page.unroute(COMMITS);
   await refuseSaves(page);
 
   await page.reload();

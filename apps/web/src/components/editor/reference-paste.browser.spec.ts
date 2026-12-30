@@ -3,6 +3,7 @@ import {
   block,
   createNote,
   openNote,
+  savedBlocks,
   words,
 } from "~/testing/browser/document-writer";
 import { expect, requests, test } from "~/testing/browser/fixtures";
@@ -177,6 +178,22 @@ test("an address that can't be looked up stays as it was written", async ({
     "href",
     alias.href,
   );
+});
+
+test("the address of a website keeps the section that it leads to", async ({
+  page,
+}) => {
+  const address = "https://example.com/guide?step=2#section";
+  const editor = await openNote(page, [text("See ")]);
+  await placeCaret(lines(editor).first());
+  await paste(editor, { "text/plain": address });
+  const link = editor.locator("a");
+  await expect(link).toHaveAttribute("href", address);
+  await expect
+    .poll(async () => JSON.stringify(await savedBlocks(page)))
+    .toContain('"resolutionToken":""');
+  await page.reload();
+  await expect(link).toHaveAttribute("href", address);
 });
 
 test("an address stays text in code, and a part of a longer text stays in it", async ({

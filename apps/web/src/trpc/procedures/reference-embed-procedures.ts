@@ -265,16 +265,16 @@ export const referenceEmbedProcedures = {
           if (!route && /^https?:\/\//i.test(url)) {
             try {
               const external = new URL(url);
-              if (!external.username && !external.password) {
-                const normalized = normalizeExternalUrl(external.toString());
-                if (normalized) {
-                  return {
-                    preview: await externalPreview(normalized, ctx.workspaceId),
-                    target: { kind: "external" as const, url: normalized },
-                    url,
-                  };
-                }
-              }
+              // The address stays as it was written, with its #section.
+              if (normalizeExternalUrl(external.href))
+                return {
+                  preview: await externalPreview(
+                    external.href,
+                    ctx.workspaceId,
+                  ),
+                  target: { kind: "external" as const, url: external.href },
+                  url,
+                };
             } catch {
               // Invalid URLs use the unavailable fallback.
             }

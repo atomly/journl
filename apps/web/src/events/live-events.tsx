@@ -34,7 +34,7 @@ function RenamedPages() {
   const names = useNames();
   useEvent(pageRenamed, ({ documentId }) => names.read(documentId));
   // It had the name of its day until now.
-  useEvent(entryBecamePage, ({ documentId }) => names.read(documentId));
+  useEvent(entryBecamePage, ({ documentId }) => names.readNew(documentId));
   return null;
 }
 
@@ -46,14 +46,20 @@ function useNames() {
   const previews = trpc.references.getPreviews.queryKey();
   return {
     /**
-     * Read what may have changed while this tab heard nothing. The names in a
-     * text came with the page, so they are only read again after a pause.
+     * Read what may have changed while this tab heard nothing. The first names
+     * came with the page, so the first time only old ones are read again.
      */
     catchUp({ isFirst }: { isFirst: boolean }) {
-      void queryClient.invalidateQueries({
-        queryKey: pages.getTitle.queryKey(),
-      });
-      if (isFirst) return;
+      const titles = { queryKey: pages.getTitle.queryKey() };
+      if (isFirst) {
+        void queryClient.refetchQueries({
+          ...titles,
+          stale: true,
+          type: "active",
+        });
+        return;
+      }
+      void queryClient.invalidateQueries(titles);
       void queryClient.invalidateQueries({ queryKey: previews });
     },
     /** Read the name of one note again, wherever it shows. */
@@ -74,6 +80,16 @@ function useNames() {
           )
         )
           void queryClient.invalidateQueries({ exact: true, queryKey });
+    },
+    /**
+     * Read the first title of a document. Its day may be loaded but out of
+     * sight, and then it finds the title here once it is shown.
+     */
+    readNew(documentId: string) {
+      this.read(documentId);
+      void queryClient.prefetchQuery(
+        pages.getTitle.queryOptions({ documentId }),
+      );
     },
   };
 }

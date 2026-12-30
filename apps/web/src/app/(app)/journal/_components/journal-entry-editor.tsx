@@ -61,6 +61,24 @@ const JournalEntryContext = createContext<JournalEntryContextValue | undefined>(
   undefined,
 );
 
+const DaysReadAt = createContext<number | undefined>(undefined);
+
+/**
+ * Says how old the loaded days are. Days that load later count as old as the
+ * first ones, so at worst one asks for something that it has.
+ */
+export function DaysReadAtProvider({
+  children,
+  readAt,
+}: {
+  children: React.ReactNode;
+  readAt: number;
+}) {
+  // Typing in a day or loading more days gives the whole list a new time.
+  const [first] = useState(readAt);
+  return <DaysReadAt.Provider value={first}>{children}</DaysReadAt.Provider>;
+}
+
 type JournalEntryProviderProps = {
   children?: React.ReactNode;
   entry: JournalListEntry;
@@ -276,7 +294,7 @@ function OpenJournalEntry({
   );
   // Only pages have titles. The entry became one, so the day has another
   // document now. What was typed here stays with the page.
-  useSavedTitle(snapshot.documentId, lookUp);
+  useSavedTitle(snapshot.documentId, lookUp, useContext(DaysReadAt));
   useEvent(documentMoved, (moved) => {
     if (moved.documentId === snapshot.documentId) lookUp();
   });

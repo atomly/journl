@@ -21,6 +21,7 @@ import { journalFeedOptions } from "~/trpc/options/journal-entries-query-options
 import { useTRPC } from "~/trpc/react";
 import { JournalColumns } from "./journal-columns";
 import {
+  DaysReadAtProvider,
   JournalEntryEditor,
   JournalEntryHeader,
   JournalEntryProvider,
@@ -108,25 +109,27 @@ function JournalDays({
 
   if (feed.data)
     return (
-      <JournalList
-        key={visit.id}
-        data={feed.data}
-        drafts={drafts}
-        failed={
-          feed.isFetchPreviousPageError
-            ? "newer"
-            : feed.isFetchNextPageError
-              ? "older"
-              : undefined
-        }
-        loadNewer={feed.fetchPreviousPage}
-        loadOlder={feed.fetchNextPage}
-        loading={feed.isFetching}
-        onDraft={onDraft}
-        onEntryChange={onEntryChange}
-        scroller={scroller}
-        visit={visit}
-      />
+      <DaysReadAtProvider key={loaded.around} readAt={feed.dataUpdatedAt}>
+        <JournalList
+          key={visit.id}
+          data={feed.data}
+          drafts={drafts}
+          failed={
+            feed.isFetchPreviousPageError
+              ? "newer"
+              : feed.isFetchNextPageError
+                ? "older"
+                : undefined
+          }
+          loadNewer={feed.fetchPreviousPage}
+          loadOlder={feed.fetchNextPage}
+          loading={feed.isFetching}
+          onDraft={onDraft}
+          onEntryChange={onEntryChange}
+          scroller={scroller}
+          visit={visit}
+        />
+      </DaysReadAtProvider>
     );
   if (feed.isPending) return <JournalListSkeleton />;
   return (

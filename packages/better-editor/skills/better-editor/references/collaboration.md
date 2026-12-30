@@ -43,7 +43,7 @@ document can then be read and edited at once, with or without a connection.
 | `blocks()` | Read the document as it is on screen |
 | `edit(operations)` | Apply all operations or none. It says whether anything changed. |
 | `sync()` | Follow other writers. It returns a function that stops following. |
-| `flush()` | Wait until every edit made so far is saved. It throws if that fails, and the edits stay queued. |
+| `saveNow()` | Wait until every edit made so far is saved. It throws a `NotSavedError` if that fails, and the edits stay queued. |
 
 Edits are sent even after `sync` stops, so closing a view loses nothing. In
 React, use [`useCollaborativeDocument`](transport.md#attach-a-react-view).

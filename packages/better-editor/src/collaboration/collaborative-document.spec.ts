@@ -88,7 +88,7 @@ function setUp(...ids: string[]) {
     );
     return async (...operations: DocumentOperation[]) => {
       document.edit(operations);
-      await document.flush();
+      await document.saveNow();
     };
   };
   return { ...connected, saved, someone };
@@ -214,20 +214,23 @@ describe("saving", () => {
     expect(await saved()).toEqual(["Last words", "b", "c"]);
   });
 
-  test("flush waits for every edit, and rejects if one could not be saved", async () => {
+  test("saveNow waits for every edit, and rejects if one could not be saved", async () => {
     const { connect, saved, snapshot } = setUp();
     const { network, transport } = connect(100);
     const mine = open(snapshot, transport);
-    await mine.flush();
+    await mine.saveNow();
 
     mine.edit([say("a", "Mine")]);
     network.online = false;
-    const failed = expect(mine.flush()).rejects.toThrow("Failed to fetch");
+    const failed = expect(mine.saveNow()).rejects.toMatchObject({
+      cause: { message: "Failed to fetch" },
+      kind: "unreachable",
+    });
     await vi.advanceTimersByTimeAsync(1000);
     await failed;
 
     network.online = true;
-    const done = mine.flush();
+    const done = mine.saveNow();
     await vi.advanceTimersByTimeAsync(50);
     mine.edit([say("b", "During the request")]);
     await vi.advanceTimersByTimeAsync(1000);
@@ -375,7 +378,7 @@ describe("failures", () => {
         "Typed after",
         "c",
       ]);
-      await expect(mine.flush()).rejects.toMatchObject({ reason: kind });
+      await expect(mine.saveNow()).rejects.toMatchObject({ kind });
 
       await error?.discard();
       expect(saveStateOf(storage)).toEqual({ unsaved: false });
@@ -496,7 +499,7 @@ test("a note that was closed a moment ago opens as it was, not as an older page 
   await (async () => {
     const note = open(snapshot, transport, storage);
     note.edit([say("a", "Newer")]);
-    await note.flush();
+    await note.saveNow();
   })();
   // What nobody holds on to is gone after this.
   await new Promise((resolve) => setTimeout(resolve));

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePausedTyping } from "@acme/better-editor/ui/use-paused-typing";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,7 +28,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { SaveProblem } from "./editor-writes";
 
 type Description = {
@@ -131,7 +132,8 @@ function ProblemDetails({ problem, documentHref, onReload }: SaveNoticeProps) {
     if (next) explained.current = true;
     setOpen(next);
   };
-  useWritingAttempt(kind === "reload", () => {
+  usePausedTyping(() => {
+    if (kind !== "reload") return;
     if (explained.current) flash(icon.current);
     else showDetails(true);
   });
@@ -186,7 +188,7 @@ function EditingPaused({
 }: SaveNoticeProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
-  useWritingAttempt(true, () => flash(icon.current));
+  usePausedTyping(() => flash(icon.current));
   const { write } = problem;
   const { title, description } = describeProblem(problem);
   return (
@@ -283,45 +285,5 @@ function flash(element: HTMLElement | null) {
       { outline: "2px solid transparent", outlineOffset: "1px" },
     ],
     { duration: FLASH_MS, iterations: 2 },
-  );
-}
-
-/**
- * Call back when someone types or clicks in a paused document. Nothing happens
- * there, so without an answer it looks like the keyboard is broken.
- */
-function useWritingAttempt(enabled: boolean, onAttempt: () => void) {
-  const callback = useRef(onAttempt);
-  callback.current = onAttempt;
-  useEffect(() => {
-    if (!enabled) return;
-    const onClick = ({ target }: MouseEvent) => {
-      if (target instanceof Element && isPausedText(target)) callback.current();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key.length > 1 && event.key !== "Enter") return;
-      const { target } = event;
-      // A paused editor can lose focus, and typing then goes to the page.
-      if (
-        target === document.body ||
-        (target instanceof Element && isPausedText(target))
-      )
-        callback.current();
-    };
-    document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [enabled]);
-}
-
-/** Text that could be edited if saving worked. Links still do something. */
-function isPausedText(target: Element) {
-  return (
-    !target.closest("a, button") &&
-    Boolean(target.closest('.better-editor-tiptap[contenteditable="false"]'))
   );
 }

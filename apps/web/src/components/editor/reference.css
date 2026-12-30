@@ -258,30 +258,6 @@
   font-size: 0.85rem;
 }
 
-.reference-target-highlight {
-  outline: 2px solid var(--ring);
-  outline-offset: 0.35rem;
-  border-radius: 0.35rem;
-  animation: reference-target-fade 2.2s ease-out forwards;
-}
-
-@keyframes reference-target-fade {
-  0%,
-  70% {
-    background-color: color-mix(in srgb, var(--ring) 16%, transparent);
-  }
-  100% {
-    background-color: transparent;
-    outline-color: transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reference-target-highlight {
-    animation: none;
-  }
-}
-
 .content-reference-thumbnail {
   display: none;
 }

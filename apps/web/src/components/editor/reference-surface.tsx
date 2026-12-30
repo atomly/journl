@@ -156,6 +156,8 @@ function ResolvedReference({
       return;
     if (href && target && references) {
       event.preventDefault();
+      // The target can be in this note, which stays open. The card must not.
+      setPreviewOpen(false);
       references.openTarget(target, href);
     }
   };
@@ -182,7 +184,7 @@ function ResolvedReference({
   });
   if (inline)
     return (
-      <Popover onOpenChange={setPreviewOpen}>
+      <Popover onOpenChange={setPreviewOpen} open={previewOpen}>
         <PopoverTrigger
           nativeButton={false}
           render={

@@ -1,4 +1,5 @@
 "use client";
+import { blockAddress } from "@acme/better-editor/engine/block-address";
 import type { KnownReferences } from "@acme/references";
 import { toast } from "@acme/ui/toast";
 import { cn } from "cn";
@@ -29,15 +30,15 @@ import {
 import { SelectionQuoteAction } from "./selection-quote";
 
 export function CollaborativeDocumentEditor({
+  address,
   knownReferences,
-  revealLinkedBlock = true,
   ...props
 }: DocumentEditorProps & {
+  /** Where the document is. Links to its blocks start with it. */
+  address: string;
   agentEditorId?: JournlAgentContext["activeEditors"][number];
   /** What the notes in it are called, so that they show with their names. */
   knownReferences?: KnownReferences;
-  /** Go to the block in the address, if this document has it. On by default. */
-  revealLinkedBlock?: boolean;
   /** Lets the assistant save whole-document edits on the server. */
   writer?: DocumentWriter;
 }) {
@@ -60,7 +61,7 @@ export function CollaborativeDocumentEditor({
       setSession(undefined);
     };
   }, [instance, props.agentEditorId, props.writer, registerEditor]);
-  const services = useDocumentServices(props.services);
+  const services = useDocumentServices(address, props.services);
   const [extensions] = useState(() => [...(props.extensions ?? []), noteLinks]);
   return (
     <ReferenceClientContext.Provider value={references ?? null}>
@@ -78,7 +79,6 @@ export function CollaborativeDocumentEditor({
           services={services}
           onReady={(editor) => {
             setMounted({ document: props.document, editor });
-            if (revealLinkedBlock) goToLinkedBlock(editor);
             props.onReady?.(editor);
           }}
         />
@@ -92,27 +92,14 @@ export function CollaborativeDocumentEditor({
   );
 }
 
-function goToLinkedBlock(editor: Editor) {
-  const targetId = new URLSearchParams(window.location.hash.slice(1)).get(
-    "block",
-  );
-  if (targetId) {
-    const target = Array.from(
-      editor.view.dom.querySelectorAll<HTMLElement>("[data-block-id]"),
-    ).find((item) => item.dataset.blockId === targetId);
-    target?.scrollIntoView({ block: "center" });
-    target?.classList.add("reference-target-highlight");
-  }
-}
-
-function useDocumentServices(services?: DocumentEditorServices) {
+function useDocumentServices(
+  address: string,
+  services?: DocumentEditorServices,
+) {
   return useMemo<DocumentEditorServices>(
     () => ({
-      getBlockUrl: (id) => {
-        const url = new URL(window.location.href);
-        url.hash = new URLSearchParams({ block: id }).toString();
-        return url.href;
-      },
+      getBlockUrl: (id) =>
+        new URL(blockAddress(address, id), window.location.origin).href,
       normalizeReferenceUrl: (url) => new URL(url, window.location.origin).href,
       onActionError: () =>
         toast.add({
@@ -125,6 +112,6 @@ function useDocumentServices(services?: DocumentEditorServices) {
       },
       ...services,
     }),
-    [services],
+    [address, services],
   );
 }

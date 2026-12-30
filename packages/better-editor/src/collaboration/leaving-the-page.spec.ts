@@ -41,7 +41,7 @@ test("the browser asks before leaving while an edit is only in memory", async ()
   expect(asksBeforeLeaving()).toBe(false);
   document.edit([say("a", "Unsent")]);
   expect(asksBeforeLeaving()).toBe(true);
-  await document.flush();
+  await document.saveNow();
   expect(asksBeforeLeaving()).toBe(false);
 });
 

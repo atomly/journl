@@ -1,6 +1,8 @@
 "use client";
 
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import { blockInAddress } from "@acme/better-editor/engine/block-address";
+import { goTo } from "@acme/better-editor/engine/open-note";
 import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import type { Page } from "@acme/db/schema";
 import type { KnownReferences } from "@acme/references";
@@ -13,6 +15,7 @@ import { usePageTitle } from "~/components/editor/use-page-title";
 import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { useSamePageLinks } from "~/lib/same-page-links";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { PageTitleTextarea } from "./page-title-textarea";
 
@@ -25,8 +28,9 @@ export function PageEditor({
   const workspaceId = useWorkspaceId();
   const { id, document_id: documentId } = page;
   const title = usePageTitle(page);
+  const address = `/w/${workspaceId}/pages/${id}`;
   const { document, editable, writer } = useDocument(page.document, {
-    href: `/w/${workspaceId}/pages/${id}`,
+    href: address,
     onEvent(event) {
       if (event.type === "title")
         title.receive({ title: event.title, updated_at: event.updatedAt });
@@ -34,6 +38,17 @@ export function PageEditor({
   });
   const editor = useRef<Editor>(undefined);
   useAgentPageView(id, title);
+  const goToLinkedBlock = (link: string) => {
+    const block = blockInAddress(link);
+    if (block && editor.current) goTo(editor.current, block);
+  };
+  useSamePageLinks(goToLinkedBlock);
+  useEffect(() => {
+    // Someone pasted a link to a block of this page into the address bar.
+    const onHashChange = () => goToLinkedBlock(window.location.href);
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   const heading = (
     <div data-editor-heading className="flex items-start gap-3">
@@ -56,6 +71,7 @@ export function PageEditor({
         }
       >
         <CollaborativeDocumentEditor
+          address={address}
           agentEditorId={`page:${id}`}
           writer={writer}
           showToolbar
@@ -64,6 +80,7 @@ export function PageEditor({
           knownReferences={page.references}
           onReady={(instance) => {
             editor.current = instance;
+            goToLinkedBlock(window.location.href);
           }}
         >
           {heading}

@@ -64,6 +64,10 @@ export const editableExtension = Extension.create({
   name: "better-editor-editable",
 });
 
+/** Nobody can edit, and not because a draft is on screen for now. */
+export const isPaused = ({ options, state }: Editor) =>
+  !options.editable || Boolean(key.getState(state)?.has("unsaved"));
+
 /**
  * Stop people from editing, whatever the `editable` option says.
  *

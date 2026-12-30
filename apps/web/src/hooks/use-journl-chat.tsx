@@ -1,3 +1,4 @@
+import { read, text } from "@acme/better-editor/engine/open-note";
 import { Chat } from "@ai-sdk/react";
 import {
   type ChatInit,
@@ -34,6 +35,9 @@ import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useChatBranches } from "./use-chat-branches";
 import { useJournlAgent } from "./use-journl-agent";
+
+/** How much of the open note goes along with a message. */
+const PREVIEW_LENGTH = 4000;
 
 const JournlChatContext = createContext<{
   chat: Chat<UIMessage>;
@@ -157,8 +161,7 @@ export function JournlChatProvider({
           const selections = allowed ? getAllSelections() : [];
           const view = getView();
           const current = allowed ? getEditTarget() : undefined;
-          const doc = current?.editor.state.doc;
-          const previewEnd = Math.min(doc?.content.size ?? 0, 4000);
+          const words = current ? text(current.editor) : "";
 
           return {
             body: {
@@ -166,17 +169,14 @@ export function JournlChatProvider({
                 {
                   activeEditors: Array.from(getEditors().keys()),
                   currentDate: new Date().toLocaleString(),
-                  currentEditor:
-                    current && doc
-                      ? {
-                          empty: current.editor.isEmpty,
-                          id: current.id,
-                          textPreview: doc
-                            .textBetween(0, previewEnd, "\n")
-                            .slice(0, 4000),
-                          truncated: doc.content.size > previewEnd,
-                        }
-                      : undefined,
+                  currentEditor: current
+                    ? {
+                        empty: read(current.editor).empty,
+                        id: current.id,
+                        textPreview: words.slice(0, PREVIEW_LENGTH),
+                        truncated: words.length > PREVIEW_LENGTH,
+                      }
+                    : undefined,
                   highlightedText: selections.map(
                     (selection) => selection.text,
                   ),

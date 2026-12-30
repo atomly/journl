@@ -89,7 +89,7 @@ test("a note that cannot be saved leads back to where it was open, and can be di
   expect(writes.hasProblem()).toBe(false);
 
   documents.failWith(new DocumentError("refused"));
-  await expect(note.flush()).rejects.toThrow("refused");
+  await expect(note.saveNow()).rejects.toThrow("refused");
   close();
   expect(changed).toHaveBeenCalled();
   const problem = saveProblem(writes.getSnapshot(), true);
@@ -110,7 +110,7 @@ test.each([
   const documents = createTestDocumentSync();
   const writes = new EditorWrites("ada", documents.sync);
   documents.failWith(new DocumentError(reason));
-  await expect(documents.type(NOTE, "Text").flush()).rejects.toThrow(reason);
+  await expect(documents.type(NOTE, "Text").saveNow()).rejects.toThrow(reason);
   expect(saveProblem(writes.getSnapshot(), true)?.kind).toBe(kind);
 });
 

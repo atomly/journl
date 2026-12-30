@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
+import { waitForQueries } from "../../../../testing/wait-for-queries";
 import { ExplorePreview } from "./explore-preview";
 
 const mock = vi.hoisted(() => ({ fail: false, targets: [] as unknown[] }));
@@ -100,11 +101,8 @@ for (const fail of [false, true])
             />
           </QueryClientProvider>,
         );
-        await new Promise((resolve) => setTimeout(resolve, 50));
       });
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
+      await waitForQueries(client);
       expect(mock.targets).toEqual([node.target]);
       expect(element.textContent).toContain(
         fail ? "Preview could not load" : "Improve embedded content",

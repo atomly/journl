@@ -4,6 +4,7 @@ import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { mockFlowDom } from "../../../../testing/explore-flow-dom";
+import { waitForQueries } from "../../../../testing/wait-for-queries";
 import { ClusterExplorer } from "./cluster-explorer";
 import { ExploreOverview } from "./explore-overview";
 import { ExploreStateProvider } from "./explore-state-provider";
@@ -236,11 +237,7 @@ vi.mock("../../../../trpc/react", () => {
   };
   return { useTRPC: () => trpc };
 });
-const settle = async () => {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 60));
-  });
-};
+const settle = () => waitForQueries(client);
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
@@ -404,11 +401,14 @@ test("overview search actually filters threads and can be cleared", async () => 
     )?.set?.call(input, "missing");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 300));
-  });
-  await settle();
-  expect(container.textContent).toContain("No threads match that name");
+  // The search starts a moment after the last key.
+  await vi.waitFor(
+    async () => {
+      await settle();
+      expect(container.textContent).toContain("No threads match that name");
+    },
+    { timeout: 4000 },
+  );
 });
 test("Explore shows an error and restores threads after retry", async () => {
   mock.fail = true;

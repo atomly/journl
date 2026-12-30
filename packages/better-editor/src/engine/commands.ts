@@ -17,9 +17,8 @@ import { definitionOf } from "./compile";
 import { blockAt, type IdFactory } from "./identity";
 import {
   BlockRangeSelection,
-  gapCursorAtEnd,
   nearestCursor,
-  restoreBlockSelection,
+  restoreSelection,
 } from "./selection";
 import { asOneStep } from "./undo-step";
 
@@ -87,19 +86,6 @@ export function editBlocks(
     selection: input.selection,
     storedMarks: input.storedMarks,
   }).tr;
-  const focused = selectedBlock(transaction);
-  const selection = transaction.selection;
-  const preserve =
-    focused &&
-    focused.id === focusId &&
-    selection.from >= focused.pos &&
-    selection.to <= focused.pos + focused.node.nodeSize
-      ? {
-          anchor: selection.anchor - focused.pos,
-          head: selection.head - focused.pos,
-          node: selection instanceof NodeSelection,
-        }
-      : null;
   const destination = (parentId: string | null, afterId: string | null) => {
     let start = 0;
     let group = transaction.doc;
@@ -192,20 +178,14 @@ export function editBlocks(
   });
   for (const pos of emptyGroups.reverse()) transaction.delete(pos, pos + 2);
   transaction.doc.check();
-  if (focusId) {
-    const block = blockAt(transaction.doc, focusId);
+  if (focusId && selectedBlocks(input).some(({ id }) => id === focusId))
+    restoreSelection(input, transaction);
+  else if (focusId)
     transaction.setSelection(
-      preserve
-        ? preserve.node
-          ? NodeSelection.create(transaction.doc, block.pos + preserve.anchor)
-          : TextSelection.create(
-              transaction.doc,
-              block.pos + preserve.anchor,
-              block.pos + preserve.head,
-            )
-        : TextSelection.near(transaction.doc.resolve(block.pos + 2)),
+      TextSelection.near(
+        transaction.doc.resolve(blockAt(transaction.doc, focusId).pos + 2),
+      ),
     );
-  }
   asOneStep(input);
   for (const step of transaction.steps) input.step(step);
   input.setSelection(
@@ -217,7 +197,7 @@ export function editBlocks(
 
 /** Select the sibling range at the nearest shared level. Descendants move with
  * their parent, so a range never moves the same subtree twice. */
-export function selectedBlocks(state: EditorState) {
+export function selectedBlocks(state: Pick<EditorState, "doc" | "selection">) {
   const { selection } = state;
   if (selection.empty || selection instanceof NodeSelection) {
     const block = selectedBlock(state);
@@ -288,9 +268,7 @@ export function indentBlock(
     afterId = block.id;
     return operation;
   });
-  const tr = editBlocks(state.tr, operations, target.id);
-  restoreBlockSelection(state, tr);
-  return tr;
+  return editBlocks(state.tr, operations, target.id);
 }
 
 /** Copy the selected blocks below them, and select the copies. */
@@ -466,99 +444,9 @@ export function applyAcceptedOperations(
       "The editor transaction did not match the validated edit. No changes were applied.",
     );
   if (transaction.doc.eq(before.doc)) return false;
-  preserveAcceptedSelection(before, transaction);
+  restoreSelection(before, transaction);
   editor.view.dispatch(transaction);
   return true;
-}
-
-/** Moves retain the user's selection in its stable block, including backwards
- * ranges. Updated inline bodies retain valid offsets. A deleted caret stays a
- * caret in nearby text instead of becoming an unintended atom selection. */
-function preserveAcceptedSelection(
-  before: EditorState,
-  transaction: Transaction,
-) {
-  const { selection } = before;
-  if (selection instanceof BlockRangeSelection) {
-    const first = before.doc.nodeAt(selection.from);
-    const last = before.doc.resolve(selection.to).nodeBefore;
-    if (
-      first?.type.name !== "betterEditorBlock" ||
-      last?.type.name !== "betterEditorBlock"
-    )
-      return;
-    try {
-      const start = blockAt(transaction.doc, first.attrs.id);
-      const end = blockAt(transaction.doc, last.attrs.id);
-      if (
-        start.pos > end.pos ||
-        transaction.doc.resolve(start.pos).parent !==
-          transaction.doc.resolve(end.pos).parent
-      )
-        return;
-      const from = start.pos;
-      const to = end.pos + end.node.nodeSize;
-      const backward = selection.anchor > selection.head;
-      transaction.setSelection(
-        BlockRangeSelection.create(
-          transaction.doc,
-          backward ? to : from,
-          backward ? from : to,
-        ),
-      );
-    } catch {
-      // A removed endpoint has no stable selection to restore.
-    }
-    return;
-  }
-  if (selection instanceof NodeSelection) {
-    if (selection.node.type.name !== "betterEditorBlock") return;
-    try {
-      const block = blockAt(transaction.doc, selection.node.attrs.id);
-      transaction.setSelection(
-        NodeSelection.create(transaction.doc, block.pos),
-      );
-    } catch {
-      // The mapped selection already handles a removed block.
-    }
-    return;
-  }
-  if (!(selection instanceof TextSelection)) return;
-  const restorePoint = (pos: number) => {
-    const point = before.doc.resolve(pos);
-    for (let depth = point.depth; depth > 0; depth--) {
-      const old = point.node(depth);
-      if (old.type.name !== "betterEditorBlock") continue;
-      try {
-        const next = blockAt(transaction.doc, old.attrs.id);
-        if (old.firstChild?.eq(next.node.firstChild ?? next.node))
-          return next.pos + pos - point.before(depth);
-        const body = next.node.firstChild;
-        if (point.depth === depth + 1 && body?.isTextblock)
-          return next.pos + 2 + Math.min(point.parentOffset, body.content.size);
-      } catch {
-        return null;
-      }
-      return null;
-    }
-    return null;
-  };
-  const anchor = restorePoint(selection.anchor);
-  const head = restorePoint(selection.head);
-  if (anchor !== null && head !== null)
-    transaction.setSelection(
-      TextSelection.create(transaction.doc, anchor, head),
-    );
-  else if (selection.empty && !transaction.selection.empty) {
-    const point = transaction.selection.$from;
-    const caret =
-      Selection.findFrom(point, 1, true) ?? Selection.findFrom(point, -1, true);
-    if (caret) transaction.setSelection(caret);
-    else {
-      const gap = gapCursorAtEnd(transaction.doc);
-      if (gap) transaction.setSelection(gap);
-    }
-  }
 }
 
 /** Drag the selected sibling range as complete wrappers, retaining descendants. */

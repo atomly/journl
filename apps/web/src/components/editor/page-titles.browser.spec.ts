@@ -134,11 +134,12 @@ test("a rename shows in the sidebar of another tab that has the page open", asyn
   await title.fill("Trip to Lisbon");
   await expectSaved(other);
   await expect(titleOf(page)).toHaveValue("Trip to Lisbon");
+  // And by its address: other pages can have the same name.
   await expect(
-    page.locator('[data-slot="sidebar"]').getByRole("link", {
-      exact: true,
-      name: "Trip to Lisbon",
-    }),
+    page
+      .locator('[data-slot="sidebar"]')
+      .getByRole("link", { exact: true, name: "Trip to Lisbon" })
+      .and(page.locator(`[href="${note.url}"]`)),
   ).toBeVisible();
 });
 

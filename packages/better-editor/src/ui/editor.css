@@ -239,16 +239,6 @@
 .better-editor-tiptap [data-better-editor-block-controls] [hidden] {
   display: none;
 }
-.better-editor-side-menu button {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-}
-.better-editor-side-menu button svg {
-  stroke-width: 2.5;
-  width: 18px;
-  height: 18px;
-}
 
 .better-editor-tiptap [data-better-editor-block-controls] button {
   cursor: pointer;
@@ -356,7 +346,8 @@
   scroll-margin-top: var(--better-editor-scroll-margin, 8rem);
 }
 .better-editor-tiptap [data-better-editor-body="divider"] {
-  padding-block: 12px;
+  /* As tall as a line of text, and nothing but the rule between the paddings. */
+  padding-block: 12px 17px;
 }
 .better-editor-tiptap hr {
   border: 0;
@@ -368,6 +359,10 @@
   width: auto;
   max-width: 100%;
   margin: 9px 0 22px !important;
+}
+/* It would draw nothing, but count as part of the table's height. */
+.better-editor-tiptap [data-better-editor-body="table"] {
+  padding: 0;
 }
 .better-editor-tiptap td {
   border: 1px solid #ddd;
@@ -457,19 +452,103 @@
   height: 20px;
   background: var(--border);
 }
+/* The controls of a block. `--better-editor-block-height` is how tall the block
+   is with all that moves with it, and `--better-editor-first-line` is how far
+   the middle of its first line is below its top. */
 .better-editor-side-menu {
   /* Below a toolbar that stays while the page scrolls. */
   z-index: 35;
   display: flex;
+  align-items: center;
   gap: 2px;
+  height: var(--better-editor-block-height);
+  padding-inline: 2px;
+  color: var(--foreground);
+  /* The room above and below the plus belongs to the text. */
+  pointer-events: none;
+}
+.better-editor-side-menu button {
+  padding: 0;
+  pointer-events: auto;
+}
+.better-editor-add-block {
+  align-self: flex-start;
+  width: 20px;
+  height: 22px;
+  margin-top: calc(var(--better-editor-first-line) - 11px);
+  color: var(--muted-foreground);
+}
+.better-editor-add-block svg {
+  width: 15px;
+  height: 15px;
+}
+/* A pill, as tall as what it moves. */
+.better-editor-block-grip {
+  position: relative;
+  width: 12px;
+  height: 100%;
+  min-height: 20px;
+  border-color: color-mix(in srgb, var(--foreground) 34%, transparent);
+  border-radius: 6px;
+  touch-action: none;
+}
+/* It is easier to hit than it looks. */
+.better-editor-block-grip::before {
+  content: "";
+  position: absolute;
+  inset: -3px -7px -3px -3px;
+}
+.better-editor-block-grip svg {
+  /* In the middle, and on the screen while a long block scrolls by. */
+  position: sticky;
+  top: 14px;
+  bottom: 14px;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1;
+  opacity: 0;
+}
+.better-editor-block-grip:is(
+  :hover,
+  :focus-visible,
+  [aria-expanded="true"],
+  [aria-pressed="true"]
+) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--foreground) 14%, var(--background));
+}
+.better-editor-block-grip:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    [aria-pressed="true"]
+  )
+  svg {
+  opacity: 0.8;
+}
+/* For a finger, dots beside the first line. */
+.better-editor-side-menu[data-touch="true"] {
+  height: auto;
+  margin-top: calc(var(--better-editor-first-line) - 24px);
   padding: 2px;
-  border: 0;
   border-radius: 8px;
   background: var(--card);
-  color: var(--foreground);
+  pointer-events: auto;
 }
-.better-editor-side-menu :where(button) {
-  padding: 0;
+.better-editor-side-menu[data-touch="true"] button {
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+}
+.better-editor-side-menu[data-touch="true"] button::before {
+  content: none;
+}
+.better-editor-side-menu[data-touch="true"] button svg {
+  position: static;
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.5;
+  opacity: 1;
 }
 .better-editor-file-link {
   display: inline-flex;
@@ -658,18 +737,6 @@
   .better-editor-tiptap {
     padding-inline: var(--better-editor-gutter-start, 54px) 16px;
   }
-}
-.better-editor-side-menu[data-touch="true"] button {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-}
-.better-editor-side-menu button[aria-label="Block actions"] {
-  touch-action: none;
-}
-.better-editor-side-menu[data-touch="true"] button svg {
-  width: 22px;
-  height: 22px;
 }
 .better-editor-block-drop-indicator {
   position: absolute;

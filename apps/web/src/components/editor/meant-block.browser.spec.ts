@@ -173,7 +173,7 @@ test.describe("a tablet", () => {
     const title = editor.getByText("Title", { exact: true });
     await title.hover();
     await expectHandleBeside(title);
-    expect(await size()).toBe(28);
+    expect(await size()).toBe(12);
     await expect(add).toBeVisible();
     expect(await places()).toEqual(before);
     await title.click({ button: "right" });

@@ -182,3 +182,27 @@ test("rows and columns move past merged cells, but never through them", async ({
   await expect(cells).toHaveText(before);
   await expect(lines(editor).last()).toHaveText("Below");
 });
+
+test("a column gets wider with the mouse, and stays so", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "A phone has no mouse");
+  const editor = await openNote(page, [table([cell("A"), cell("B")])]);
+  const first = editor.locator("td").first();
+  const width = async () => Math.round((await first.boundingBox())?.width ?? 0);
+  const before = await width();
+  const box = await first.boundingBox();
+  if (!box) throw new Error("Missing cell");
+  const [edge, y] = [box.x + box.width - 2, box.y + box.height / 2];
+  await page.mouse.move(edge - 20, y);
+  await page.mouse.move(edge, y, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.move(edge + 30, y, { steps: 5 });
+  await page.mouse.move(edge + 80, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(before + 80);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expect.poll(width).toBe(before + 80);
+});

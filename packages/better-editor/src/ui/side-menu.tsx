@@ -18,9 +18,9 @@ import {
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { GripVertical, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { blockDrag, cancelBlockDrag } from "../engine/block-drag";
+import { blockDrag } from "../engine/block-drag";
 import {
   blockDragSelection,
   editBlocks,
@@ -30,16 +30,15 @@ import {
 import { createEditorId } from "../engine/id";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
-import { beginNativeBlockDrag } from "../engine/native-block-drag";
+import { lastPress } from "../engine/page-pointer";
 import { slashKey } from "../engine/suggestions";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
-import { BLOCK_DRAG_DISTANCE, TouchBlockDrag } from "./touch-block-drag";
 import { useEditorSnapshot } from "./use-editor-snapshot";
+import { useHandlePress } from "./use-handle-press";
 import {
   useHoldMeantBlock,
   useLargeControls,
   useMeantBlock,
-  useTouch,
 } from "./use-meant-block";
 
 /**
@@ -81,20 +80,20 @@ export function TiptapSideMenu({
 }) {
   const state = useEditorSnapshot(editor);
   const large = useLargeControls();
-  const touch = useTouch();
   const id = useMeantBlock(editor);
-  const touchOwner = useRef(touch);
   const consumedClick = useRef(false);
-  const pressPoint = useRef<{ x: number; y: number; pointerId: number } | null>(
-    null,
-  );
   const dragClosedMenu = useRef(false);
   const [open, setOpen] = useState(false);
-  const [pressed, setPressed] = useState(false);
+  const [press, setPress] = useHandlePress(editor, {
+    onDrag() {
+      dragClosedMenu.current = true;
+      setOpen(false);
+    },
+    onTap: () => toggleMenu(),
+  });
+  const pressed = Boolean(press);
   useHoldMeantBlock(editor, open || pressed);
-  const shown = Boolean(
-    id && (visible || open || pressed || blockDrag(editor)),
-  );
+  const shown = Boolean(id && (visible || open || pressed));
   const floating = useFloating({
     middleware: [
       offset(4),
@@ -129,42 +128,16 @@ export function TiptapSideMenu({
       };
     },
   });
-  /** Let go of the block. An unfinished press, menu or drag would otherwise
-   * stay active without it, and keep the handles of every other block hidden. */
-  const release = useCallback(() => {
-    pressPoint.current = null;
-    consumedClick.current = true;
-    setPressed(false);
-    setOpen(false);
-  }, []);
-  useEffect(() => {
-    const owner = pressPoint.current?.pointerId;
-    if (!pressed || owner === undefined) return;
-    const end = (event: PointerEvent) => {
-      if (event.pointerId !== owner || pressPoint.current?.pointerId !== owner)
-        return;
-      pressPoint.current = null;
-      consumedClick.current = true;
-      setPressed(false);
-    };
-    // Bubble after the trigger's intentional release action. Other pointers
-    // must not clear this press or consume its termination listener.
-    document.addEventListener("pointerup", end);
-    document.addEventListener("pointercancel", end);
-    return () => {
-      document.removeEventListener("pointerup", end);
-      document.removeEventListener("pointercancel", end);
-    };
-  }, [pressed]);
   const about = useRef(id);
   useEffect(() => {
     const previous = about.current;
     about.current = id;
     if (!previous || previous === id || hasBlock(editor, previous)) return;
-    // The block was deleted, perhaps while its menu was open or mid-drag.
-    cancelBlockDrag(editor);
-    release();
-  }, [editor, id, release]);
+    // The block was deleted. An unfinished press, menu or drag would otherwise
+    // stay active without it, and keep the handles of every other block hidden.
+    setPress(undefined);
+    setOpen(false);
+  }, [editor, id, setPress]);
   useEffect(() => {
     if (!id) return;
     const node = editor.view.nodeDOM(blockAt(editor.state.doc, id).pos);
@@ -214,8 +187,7 @@ export function TiptapSideMenu({
       },
     });
   }, [editor, id, state, large, floating.refs]);
-  if (!shown || !id) return null;
-  const select = (preserve = true) => {
+  const select = (id: string, preserve = true) => {
     const target = blockAt(editor.state.doc, id);
     editor.view.dispatch(
       editor.state.tr.setSelection(
@@ -229,12 +201,15 @@ export function TiptapSideMenu({
     return selected;
   };
   const toggleMenu = () => {
+    if (!id) return;
     if (!open) {
       dragClosedMenu.current = false;
-      select();
+      select(id);
     }
     setOpen(!open);
   };
+  if (!shown || !id) return null;
+  const drag = blockDrag(editor);
   const addBlock = (
     <EditorHint label="Add a block below">
       <Button
@@ -244,7 +219,7 @@ export function TiptapSideMenu({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           if (editor.isDestroyed || !editor.isEditable) return;
-          const target = select(false);
+          const target = select(id, false);
           const body = target.node.firstChild;
           const reuse = body?.type.name === "paragraph" && !body.content.size;
           const fresh = reuse ? target.id : createEditorId();
@@ -275,192 +250,111 @@ export function TiptapSideMenu({
       </Button>
     </EditorHint>
   );
-  return (
-    <TouchBlockDrag
-      editor={editor}
-      id={id}
-      onActiveChange={(value) => {
-        if (value) {
-          consumedClick.current = true;
-          dragClosedMenu.current = true;
-          setOpen(false);
-        } else setPressed(false);
+  return createPortal(
+    <div
+      data-tiptap-controls=""
+      data-tiptap-owner={editor.instanceId}
+      data-tiptap-side-menu=""
+      className="better-editor-side-menu"
+      data-touch={large ? "true" : undefined}
+      ref={floating.refs.setFloating}
+      style={{
+        ...floating.floatingStyles,
+        // Until it has a position, it would cover whatever is now at its
+        // old one, such as the arrow of a toggle.
+        visibility:
+          !floating.isPositioned ||
+          floating.middlewareData.hide?.referenceHidden
+            ? "hidden"
+            : undefined,
       }}
     >
-      {(handle) =>
-        createPortal(
-          <div
-            data-tiptap-controls=""
-            data-tiptap-owner={editor.instanceId}
-            data-tiptap-side-menu=""
-            className="better-editor-side-menu"
-            data-touch={large ? "true" : undefined}
-            ref={floating.refs.setFloating}
-            style={{
-              ...floating.floatingStyles,
-              // Until it has a position, it would cover whatever is now at its
-              // old one, such as the arrow of a toggle.
-              visibility:
-                !floating.isPositioned ||
-                floating.middlewareData.hide?.referenceHidden
-                  ? "hidden"
-                  : undefined,
-            }}
-          >
-            {!large && addBlock}
-            <DropdownMenu
-              modal={false}
-              open={open}
-              onOpenChange={(value, details) => {
-                if (value && (blockDrag(editor) || consumedClick.current)) {
-                  details.cancel();
-                  return;
+      {!large && addBlock}
+      <DropdownMenu
+        modal={false}
+        open={open}
+        onOpenChange={(value, details) => {
+          if (value && (press || consumedClick.current)) {
+            details.cancel();
+            return;
+          }
+          if (value) {
+            dragClosedMenu.current = false;
+            select(id);
+          }
+          setOpen(value);
+        }}
+      >
+        <DropdownMenuTrigger
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !event.isPrimary || press) return;
+            // The release opens the menu, not the click after it.
+            consumedClick.current = true;
+            // Take the block that the person sees the handle beside.
+            const drawn: unknown = floating.middlewareData.drawnBlock?.id;
+            const target = typeof drawn === "string" ? drawn : id;
+            setMeantBlock(editor, target);
+            // Otherwise an embedded page would take the pointer during a drag.
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setPress({
+              id: target,
+              pointerId: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+            });
+          }}
+          onKeyDown={() => {
+            if (!press) consumedClick.current = false;
+          }}
+          onMouseDown={(event) => {
+            event.preventBaseUIHandler();
+            // The note keeps the focus and the caret.
+            event.preventDefault();
+            if (lastPress() !== "touch") select(id);
+          }}
+          onClick={(event) => {
+            event.preventBaseUIHandler();
+            if (press || (consumedClick.current && isPointerClick(event)))
+              return;
+            toggleMenu();
+          }}
+          render={
+            <EditorHint label="Drag to move">
+              <Button
+                aria-label="Block actions"
+                aria-description="Drag to move the block. The menu can move it too."
+                aria-pressed={drag ? true : undefined}
+                variant="ghost"
+                size="icon-sm"
+                className={
+                  drag?.copy
+                    ? "cursor-copy"
+                    : "cursor-grab active:cursor-grabbing"
                 }
-                if (value) {
-                  dragClosedMenu.current = false;
-                  select();
-                }
-                setOpen(value);
-              }}
-            >
-              <DropdownMenuTrigger
-                onPointerDown={(event) => {
-                  event.preventBaseUIHandler();
-                  if (
-                    event.button !== 0 ||
-                    !event.isPrimary ||
-                    pressPoint.current ||
-                    blockDrag(editor)
-                  )
-                    return;
-                  pressPoint.current = {
-                    pointerId: event.pointerId,
-                    x: event.clientX,
-                    y: event.clientY,
-                  };
-                  consumedClick.current = false;
-                  // Take the block that the person sees the handle beside.
-                  const drawn: unknown = floating.middlewareData.drawnBlock?.id;
-                  if (typeof drawn === "string") setMeantBlock(editor, drawn);
-                  touchOwner.current = event.pointerType === "touch";
-                  setPressed(true);
-                }}
-                onPointerUp={(event) => {
-                  event.preventBaseUIHandler();
-                  const start = pressPoint.current;
-                  if (
-                    !start ||
-                    start.pointerId !== event.pointerId ||
-                    event.button !== 0
-                  )
-                    return;
-                  pressPoint.current = null;
-                  setPressed(false);
-                  const moved =
-                    Math.hypot(
-                      event.clientX - start.x,
-                      event.clientY - start.y,
-                    ) > BLOCK_DRAG_DISTANCE;
-                  const tap =
-                    !moved && !blockDrag(editor) && !consumedClick.current;
-                  // Pointer taps and click-only accessibility activation are distinct.
-                  // Opening on release avoids dnd-kit's trailing-click suppression.
-                  consumedClick.current = true;
-                  if (tap) toggleMenu();
-                }}
-                onPointerCancel={(event) => {
-                  if (pressPoint.current?.pointerId !== event.pointerId) return;
-                  pressPoint.current = null;
-                  consumedClick.current = true;
-                  setPressed(false);
-                }}
-                onKeyDown={() => {
-                  if (!blockDrag(editor)) consumedClick.current = false;
-                }}
-                onMouseDown={(event) => {
-                  // Opening on mousedown schedules focus into the menu during native
-                  // dragstart. Keep the browser's drag gesture; open only on click.
-                  event.preventBaseUIHandler();
-                  if (touchOwner.current) event.preventDefault();
-                  else select();
-                }}
-                onClick={(event) => {
-                  event.preventBaseUIHandler();
-                  if (
-                    blockDrag(editor) ||
-                    (consumedClick.current && isPointerClick(event))
-                  ) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    return;
-                  }
-                  if (!isPointerClick(event)) consumedClick.current = false;
-                  toggleMenu();
-                }}
-                render={
-                  <EditorHint label="Drag to move">
-                    <Button
-                      aria-label="Block actions"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="cursor-grab active:cursor-grabbing"
-                      draggable={!touch}
-                      ref={handle.setActivatorNodeRef}
-                      {...handle.attributes}
-                      {...handle.listeners}
-                      onDragStart={(event) => {
-                        // A finger drags without the browser.
-                        if (touchOwner.current || blockDrag(editor)) {
-                          event.preventDefault();
-                          return;
-                        }
-                        consumedClick.current = true;
-                        dragClosedMenu.current = true;
-                        const target = select();
-                        const { dom, text } = editor.view.serializeForClipboard(
-                          editor.state.selection.content(),
-                        );
-                        event.dataTransfer.clearData();
-                        event.dataTransfer.setData("text/html", dom.innerHTML);
-                        event.dataTransfer.setData("text/plain", text);
-                        event.dataTransfer.effectAllowed = "copyMove";
-                        if (!beginNativeBlockDrag(editor, event.dataTransfer)) {
-                          event.preventDefault();
-                          return;
-                        }
-                        const element = editor.view.nodeDOM(target.pos);
-                        if (element instanceof HTMLElement)
-                          event.dataTransfer.setDragImage(element, 0, 0);
-                        setOpen(false);
-                      }}
-                    >
-                      {renderHandle ?? <GripVertical />}
-                    </Button>
-                  </EditorHint>
-                }
-              />
-              <DropdownMenuContent
-                data-tiptap-controls=""
-                data-tiptap-owner={editor.instanceId}
-                finalFocus={() => {
-                  return dragClosedMenu.current
-                    ? false
-                    : restoreEditorFocus(editor);
-                }}
+                // A long press with a finger can start the browser's drag.
+                onDragStart={(event) => event.preventDefault()}
               >
-                <DropdownMenuGroup>
-                  {renderMenu({
-                    blockId:
-                      selectedBlocks(editor.state).length > 1 ? undefined : id,
-                    editor,
-                  })}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>,
-          document.body,
-        )
-      }
-    </TouchBlockDrag>
+                {renderHandle ?? <GripVertical />}
+              </Button>
+            </EditorHint>
+          }
+        />
+        <DropdownMenuContent
+          data-tiptap-controls=""
+          data-tiptap-owner={editor.instanceId}
+          finalFocus={() => {
+            return dragClosedMenu.current ? false : restoreEditorFocus(editor);
+          }}
+        >
+          <DropdownMenuGroup>
+            {renderMenu({
+              blockId: selectedBlocks(editor.state).length > 1 ? undefined : id,
+              editor,
+            })}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>,
+    document.body,
   );
 }

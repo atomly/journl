@@ -268,31 +268,148 @@ test.describe("with a mouse", () => {
     viewport: { height: 900, width: 1440 },
   });
 
+  /** Press the handle of a line. */
+  const hold = async (page: Page, line: Locator) => {
+    await line.hover({ position: { x: 4, y: 12 } });
+    await expectHandleBeside(line);
+    const grip = await blockHandle(page).boundingBox();
+    if (!grip) throw new Error("Missing handle");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+  };
+  /** Move over the lower half of a line. */
+  const over = async (page: Page, line: Locator) => {
+    const box = await line.boundingBox();
+    if (!box) throw new Error("Missing line");
+    await page.mouse.move(box.x + 40, box.y + box.height * 0.8, { steps: 8 });
+    await expectDropLine(page);
+  };
+
   test("a block dropped outside of the note stays in the note", async ({
+    page,
+  }) => {
+    const texts = ["Buy soil", "Water the basil", "Repot the fig"];
+    const editor = await openNote(
+      page,
+      texts.map((text) => block("paragraph", text)),
+    );
+    const message = page.getByPlaceholder("Ask anything...");
+    await hold(page, lines(editor).nth(1));
+    const field = await message.boundingBox();
+    if (!field) throw new Error("Missing message field");
+    await page.mouse.move(field.x + 40, field.y + field.height / 2, {
+      steps: 8,
+    });
+    await expect(blockHandle(page)).toHaveAttribute("aria-pressed", "true");
+    await expectNoDropLine(page);
+    await page.mouse.up();
+    await expect(blockHandle(page)).not.toHaveAttribute("aria-pressed");
+    await expect(message).toHaveValue("");
+    await expect(lines(editor)).toHaveText(texts);
+    // The next drag works. The toolbar can cover the first lines now.
+    await hold(page, lines(editor).nth(2));
+    await over(page, lines(editor).first());
+    await page.mouse.up();
+    await expect(lines(editor)).toHaveText([
+      "Buy soil",
+      "Repot the fig",
+      "Water the basil",
+    ]);
+  });
+
+  test("a copy of the first dragged block is at the mouse until the drag ends", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      block("paragraph", "Buy soil"),
+      block("paragraph", "Water the basil"),
+      block("paragraph", "Repot the fig"),
+    ]);
+    const soil = page.getByText("Buy soil", { exact: true });
+    const basil = page.getByText("Water the basil", { exact: true });
+    await hold(page, lines(editor).first());
+    await expect(soil).toHaveCount(1);
+    await over(page, lines(editor).nth(1));
+    await expect(soil).toHaveCount(2);
+    await expect(basil).toHaveCount(1);
+    const target = await lines(editor).nth(1).boundingBox();
+    const picture = await soil.last().boundingBox();
+    if (!target || !picture) throw new Error("Missing picture");
+    // Its corner is at the mouse, except for the space around the text.
+    expect(Math.abs(picture.x - target.x - 40)).toBeLessThan(12);
+    expect(Math.abs(picture.y - target.y - target.height * 0.8)).toBeLessThan(
+      12,
+    );
+    await page.mouse.up();
+    await expect(soil).toHaveCount(1);
+
+    // With several blocks it is the first one. Escape takes it away too.
+    await page.keyboard.press("Escape");
+    await lines(editor).nth(1).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Shift+ArrowDown");
+    await hold(page, lines(editor).nth(1));
+    await over(page, lines(editor).first());
+    await expect(soil).toHaveCount(2);
+    await expect(page.getByText("Repot the fig")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(soil).toHaveCount(1);
+    await page.mouse.up();
+  });
+
+  test("Escape cancels a drag, and the copy key works in the middle of one", async ({
     page,
   }) => {
     const editor = await openNote(page, [
       block("paragraph", "Buy soil"),
       block("paragraph", "Water the basil"),
     ]);
-    const basil = lines(editor).nth(1);
-    const message = page.getByPlaceholder("Ask anything...");
-    await basil.hover();
-    await expectHandleBeside(basil);
-    const grip = await blockHandle(page).boundingBox();
-    const field = await message.boundingBox();
-    if (!grip || !field) throw new Error("Missing drag geometry");
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(field.x + 40, field.y + field.height / 2, {
-      steps: 8,
-    });
-    await page.mouse.move(field.x + 41, field.y + field.height / 2);
+    const line = lines(editor);
+    const copyKey = (await page.evaluate(() => /Mac/.test(navigator.platform)))
+      ? "Alt"
+      : "Control";
+    await hold(page, line.first());
+    await over(page, line.nth(1));
+    await page.keyboard.press("Escape");
     await expectNoDropLine(page);
     await page.mouse.up();
-    await expect(message).toHaveValue("Water the basil");
-    await expect(lines(editor)).toHaveText(["Buy soil", "Water the basil"]);
-    await page.reload();
-    await expect(lines(editor)).toHaveText(["Buy soil", "Water the basil"]);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(line).toHaveText(["Buy soil", "Water the basil"]);
+
+    await hold(page, line.first());
+    await over(page, line.nth(1));
+    await page.keyboard.down(copyKey);
+    await page.mouse.up();
+    await page.keyboard.up(copyKey);
+    await expect(line).toHaveText(["Buy soil", "Water the basil", "Buy soil"]);
+  });
+
+  test("a block held at the edge of the page scrolls to the end of the note", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 500, width: 1280 });
+    const editor = await openNote(
+      page,
+      Array.from({ length: 18 }, (_, index) =>
+        block("paragraph", `Line ${index + 1}`),
+      ),
+    );
+    const line = lines(editor);
+    const first = await line.first().boundingBox();
+    if (!first) throw new Error("Missing line");
+    await expect(line.last()).not.toBeInViewport();
+    await hold(page, line.first());
+    await page.mouse.move(first.x + 40, 480, { steps: 8 });
+    // The mouse rests, and the page goes on.
+    await expect(line.last()).toBeInViewport();
+    // Away from the edge it stops, so the last line holds still.
+    await page.mouse.move(first.x + 40, 280);
+    await line
+      .last()
+      .evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await over(page, line.last());
+    await page.mouse.up();
+    await expect(line.last()).toHaveText("Line 1");
+    await expect(line).toHaveCount(18);
   });
 });

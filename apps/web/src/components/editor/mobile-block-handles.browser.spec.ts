@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { savedIds } from "~/testing/browser/document-writer";
+import { block, openNote, savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
@@ -10,6 +10,7 @@ import {
 import {
   blockHandle,
   expectDropLine,
+  expectHandleBeside,
   expectOutline,
   lines,
   pageEditor,
@@ -153,4 +154,51 @@ test("deleting a block from the keyboard while its menu is open keeps the other 
     await paragraphs.filter({ hasText: text }).tap();
     await expect(handle).toBeVisible();
   }
+});
+
+test("a finger on the handle of an empty block opens its menu and drags it", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "mobile-webkit",
+    "Only a phone has a finger on the handle",
+  );
+  const editor = await openNote(page, [
+    block("paragraph", "Above"),
+    block("paragraph"),
+    block("paragraph", "Below"),
+  ]);
+  const empty = lines(editor).nth(1);
+  await empty.tap();
+  await expect(editor).toBeFocused();
+  const handle = blockHandle(page);
+  await expectHandleBeside(empty);
+  // The caret is beside the handle. An iPhone would move the caret with this
+  // finger, unless the page prevents it. No test browser does that.
+  await page.evaluate(() =>
+    document.addEventListener("touchstart", (event) => {
+      document.body.dataset.kept = String(event.defaultPrevented);
+    }),
+  );
+  await handle.tap();
+  await expect(page.locator("body")).toHaveAttribute("data-kept", "true");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await handle.tap();
+  await expect(menu).toHaveCount(0);
+
+  const start = await handle.boundingBox();
+  const end = await lines(editor).last().boundingBox();
+  if (!start || !end) throw new Error("Missing drag geometry");
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  await touch(handle, "touchstart", x, y);
+  await touch(handle, "touchmove", x + 8, y + 8);
+  await touch(handle, "touchmove", end.x + 16, end.y + end.height - 2);
+  await expectDropLine(page);
+  await touch(handle, "touchend", end.x + 16, end.y + end.height - 2);
+  await expect(lines(editor)).toHaveText(["Above", "Below", ""]);
+  // A finger on the text still places the caret.
+  await lines(editor).first().tap();
+  await expect(page.locator("body")).toHaveAttribute("data-kept", "false");
 });

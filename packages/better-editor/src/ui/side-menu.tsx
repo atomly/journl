@@ -64,6 +64,20 @@ function hasBlock(editor: Editor, id: string) {
   }
 }
 
+/**
+ * Keep a finger on the handle away from the caret. In an empty block the caret
+ * is right beside the handle, and an iPhone can take a finger that lands close
+ * by to move it. Then the page hears nothing more of that finger.
+ *
+ * React can't prevent the default here, because it listens passively.
+ */
+function keepFinger(handle: HTMLElement | null) {
+  if (!handle) return;
+  const keep = (event: TouchEvent) => event.preventDefault();
+  handle.addEventListener("touchstart", keep, { passive: false });
+  return () => handle.removeEventListener("touchstart", keep);
+}
+
 /** The handle of the meant block. It opens the block's menu and starts a drag. */
 export function TiptapSideMenu({
   editor,
@@ -281,6 +295,7 @@ export function TiptapSideMenu({
         }}
       >
         <DropdownMenuTrigger
+          ref={keepFinger}
           onPointerDown={(event) => {
             if (event.button !== 0 || !event.isPrimary || press) return;
             // The release opens the menu, not the click after it.

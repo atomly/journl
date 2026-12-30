@@ -163,7 +163,7 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
 }
 
 /* Sets the z-index of the drawer and sheet overlay */
-[data-slot="drawer-content"] {
+[data-slot="drawer-viewport"][data-modal="true"] {
   z-index: 4500;
 }
 
@@ -584,7 +584,7 @@ body:has([data-slot="dialog-content"][data-open])
 /* The assistant sheet dims the page with the same composed scrim as the
    navigation sheet; the primitive's flat black default repaints the
    header strip a different tint than the approved plate. */
-[data-slot="drawer-overlay"]:has(~ #chat-drawer-content) {
+[data-slot="drawer-overlay"]:has(~ * #chat-drawer-content) {
   background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);

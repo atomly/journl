@@ -372,10 +372,14 @@
   > :not([data-journal-date]) {
     display: none;
   }
-  .journal-sheet[data-slot="drawer-content"] {
+  .journal-sheet[data-slot="drawer-popup"] {
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
     border: 0;
     background: var(--popover);
+  }
+  [data-slot="drawer-overlay"]:has(~ * .journal-sheet) {
+    background: rgb(0 0 0 / 50%);
+    backdrop-filter: none;
   }
   .journal-sheet::before {
     width: 36px;

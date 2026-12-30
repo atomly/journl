@@ -1,6 +1,5 @@
 "use client";
 
-import { DrawerProvider } from "@acme/ui/drawer";
 import { useParams } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import { type ContextType, useState } from "react";
@@ -57,22 +56,20 @@ export function AppProviders({
                     initialPreferences={initialPreferences}
                   >
                     <JournalProvider>
-                      <DrawerProvider>
-                        <JournlAgentProvider>
-                          <JournlChatProvider
-                            owner={owner}
-                            transport={{
-                              api: "/api/ai/journl-agent",
-                            }}
-                            messages={[]}
-                          >
-                            <ChatPresentationProvider>
-                              <SessionGuard owner={owner} />
-                              {children}
-                            </ChatPresentationProvider>
-                          </JournlChatProvider>
-                        </JournlAgentProvider>
-                      </DrawerProvider>
+                      <JournlAgentProvider>
+                        <JournlChatProvider
+                          owner={owner}
+                          transport={{
+                            api: "/api/ai/journl-agent",
+                          }}
+                          messages={[]}
+                        >
+                          <ChatPresentationProvider>
+                            <SessionGuard owner={owner} />
+                            {children}
+                          </ChatPresentationProvider>
+                        </JournlChatProvider>
+                      </JournlAgentProvider>
                     </JournalProvider>
                   </AppPreferencesProvider>
                 </LiveEvents>

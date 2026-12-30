@@ -4,7 +4,6 @@ import { Button } from "@acme/ui/button";
 import {
   Drawer,
   DrawerContent,
-  DrawerProvider,
   DrawerTitle,
   DrawerTrigger,
 } from "@acme/ui/drawer";
@@ -63,10 +62,9 @@ export function JournalCrumbs() {
     );
   }
   return (
-    // Its own provider, or this would open the Ask Journl drawer as well.
-    <DrawerProvider>
-      <Drawer open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <DrawerTrigger asChild>
+    <Drawer open={calendarOpen} onOpenChange={setCalendarOpen}>
+      <DrawerTrigger
+        render={
           <Button
             variant="ghost"
             className="h-11 shrink-0 gap-1.5 rounded-lg px-2 font-semibold text-[15px]"
@@ -74,17 +72,17 @@ export function JournalCrumbs() {
             data-journal-date={
               reading.slice(0, 4) === today.slice(0, 4) ? "short" : "long"
             }
-          >
-            {shortDate(reading, today)}
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          </Button>
-        </DrawerTrigger>
-        <DrawerContent aria-describedby={undefined} className="journal-sheet">
-          <DrawerTitle className="sr-only">Choose a day</DrawerTitle>
-          <JournalCalendar />
-        </DrawerContent>
-      </Drawer>
-    </DrawerProvider>
+          />
+        }
+      >
+        {shortDate(reading, today)}
+        <ChevronDown className="size-3.5 text-muted-foreground" />
+      </DrawerTrigger>
+      <DrawerContent className="journal-sheet">
+        <DrawerTitle className="sr-only">Choose a day</DrawerTitle>
+        <JournalCalendar />
+      </DrawerContent>
+    </Drawer>
   );
 }
 

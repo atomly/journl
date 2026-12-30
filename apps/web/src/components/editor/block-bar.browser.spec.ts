@@ -163,21 +163,21 @@ test("“Delete” and “Copy link” close the bar", async ({ page }) => {
   await expect(editor).not.toBeFocused();
 });
 
-/** A finger that goes down over the bar. */
-async function swipeDown(page: Page) {
+/** A finger on the bar that goes this far down, or up. It stays there, or lets go. */
+async function swipe(page: Page, to: number, end: "hold" | "let go") {
   const box = await blockBar(page).boundingBox();
   if (!box) throw new Error("The bar is not on screen");
-  const x = box.x + box.width / 2;
   await blockBar(page).evaluate(
-    async (element, { x, y }) => {
+    async (element, { end, to, x, y }) => {
       const target = document.elementFromPoint(x, y) ?? element;
-      for (const [type, by] of [
+      const steps: [type: string, by: number][] = [
         ["touchstart", 0],
-        ["touchmove", 20],
-        ["touchmove", 60],
-        ["touchmove", 110],
-        ["touchend", 110],
-      ] as const) {
+        ["touchmove", to * 0.2],
+        ["touchmove", to * 0.5],
+        ["touchmove", to],
+      ];
+      if (end === "let go") steps.push(["touchend", to]);
+      for (const [type, by] of steps) {
         const point = {
           clientX: x,
           clientY: y + by,
@@ -197,13 +197,57 @@ async function swipeDown(page: Page) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
     },
-    { x, y: box.y + 8 },
+    { end, to, x: box.x + box.width / 2, y: box.y + 8 },
   );
 }
 
+/** The colors at the bottom of the screen, beside the buttons of the bar. */
+async function colorsAtBottom(page: Page) {
+  const size = page.viewportSize();
+  if (!size) throw new Error("The page has no size");
+  const image = await page.screenshot({
+    clip: { height: 6, width: 2, x: 3, y: size.height - 6 },
+  });
+  return page.evaluate(
+    async (bytes) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Can't read the picture");
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const colors = new Set<string>();
+      for (let pixel = 0; pixel < data.length; pixel += 4)
+        colors.add(data.slice(pixel, pixel + 3).join(" "));
+      return [...colors];
+    },
+    [...image],
+  );
+}
+
+test("the bar goes on below the screen when a finger pulls it up", async ({
+  page,
+}) => {
+  const editor = await openNote(page, note());
+  const pageColors = await colorsAtBottom(page);
+  await openBar(lines(editor).nth(1));
+  const top = async () => (await blockBar(page).boundingBox())?.y ?? 0;
+  // It is on its way up for a moment.
+  await blockBar(page).evaluate((bar) =>
+    Promise.all(bar.getAnimations().map(({ finished }) => finished)),
+  );
+  const [color, ...others] = await colorsAtBottom(page);
+  expect(others).toEqual([]);
+  expect(pageColors).not.toContain(color);
+  const before = await top();
+  await swipe(page, -400, "hold");
+  await expect.poll(top).toBeLessThan(before - 10);
+  expect(await colorsAtBottom(page)).toEqual([color]);
+});
+
 const waysToClose: Record<string, (page: Page) => Promise<void>> = {
   "a second tap on the handle": (page) => blockHandle(page).tap(),
-  "a swipe down": swipeDown,
+  "a swipe down": (page) => swipe(page, 110, "let go"),
   "a tap beside it": (page) => lines(pageEditor(page)).first().tap(),
   Escape: (page) => page.keyboard.press("Escape"),
 };

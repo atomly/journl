@@ -368,7 +368,7 @@ export async function pickEntryAction(page: Page, date: string, name: string) {
   await page.getByRole("menuitem", { exact: true, name }).click();
 }
 
-/** The button next to a block that adds one below it. Only with a mouse. */
+/** The button that adds a block. It goes along with a mouse in the margin. */
 export function addBlockButton(page: Page): Locator {
   return page.getByRole("button", { exact: true, name: "Add block" });
 }

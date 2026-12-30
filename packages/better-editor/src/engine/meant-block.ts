@@ -2,7 +2,7 @@ import { type Editor, Extension } from "@tiptap/core";
 import { type EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { blockDrag } from "./block-drag";
-import { blockBodyAtPointer } from "./block-hit-test";
+import { blockBodyAtPointer, leftEdge } from "./block-hit-test";
 import { selectedBlock } from "./commands";
 import { blockAt } from "./identity";
 import { onPagePointer } from "./page-pointer";
@@ -10,6 +10,8 @@ import { inToolbarCorridor } from "./pointer-corridor";
 
 /** The handle of a block is beside the text, this far from it at most. */
 const HANDLE_ROOM = 64;
+/** The controls of a block reach from its "+" to its text. */
+const LANE = { from: 45, to: 4 };
 /** The controls of a table are around it, this far from it at most. */
 const TABLE_ROOM = 32;
 
@@ -91,14 +93,53 @@ function letGo(except?: Editor) {
       change(editor, { by: "cursor", id: undefined });
 }
 
+/** The blocks at one height, from the outside in, and where each begins. */
+type Chain = readonly { id: string; left: number }[];
+
+/**
+ * The block that a mouse means at one height. Up and down it stays on the same
+ * level, or the deepest that there is. Going right past the handle means the
+ * block inside, and going left past the "+" the one around it. So a handle
+ * never goes away under the mouse.
+ *
+ * Over the text, that is always the deepest block.
+ */
+function blockInLane(chain: Chain, x: number, level: number) {
+  let at = Math.min(level, chain.length - 1);
+  const left = () => chain[at]?.left ?? 0;
+  while (at < chain.length - 1 && x > left() - LANE.to) at++;
+  while (at > 0 && x < left() - LANE.from) at--;
+  return chain[at]?.id;
+}
+
+function chainAt(root: HTMLElement, body: HTMLElement): Chain {
+  const chain: { id: string; left: number }[] = [];
+  let block = body.closest<HTMLElement>("[data-block-id]");
+  while (block && root.contains(block)) {
+    const own = block.querySelector("[data-better-editor-body]") ?? block;
+    const id = block.dataset.blockId;
+    if (id) chain.unshift({ id, left: leftEdge(own) });
+    block =
+      block.parentElement?.closest<HTMLElement>("[data-block-id]") ?? null;
+  }
+  return chain;
+}
+
+/** How many blocks are around the meant one. */
+function levelOf(editor: Editor) {
+  const id = meantBlock(editor);
+  const { doc } = editor.state;
+  return id
+    ? doc.resolve(blockAt(doc, id).pos).depth / 2
+    : Number.POSITIVE_INFINITY;
+}
+
 function follow(event: PointerEvent | FocusEvent) {
-  if (
-    !("pointerType" in event) ||
-    !(event.target instanceof Element) ||
-    event.target.closest("[data-tiptap-controls]")
-  )
-    return;
+  if (!("pointerType" in event) || !(event.target instanceof Element)) return;
   const tap = event.pointerType === "touch";
+  // The handle of a tall block is beside many others.
+  const controls = event.target.closest("[data-tiptap-controls]");
+  if (controls && (tap || !controls.matches("[data-tiptap-side-menu]"))) return;
   if (tap ? event.type !== "pointerup" : event.type !== "pointermove") return;
   // Something else is going on, such as selecting text.
   if (event.buttons) return;
@@ -109,8 +150,12 @@ function follow(event: PointerEvent | FocusEvent) {
   // A tap beside the notes means none of them.
   if (editor || !tap) letGo(editor);
   if (!editor) return;
-  const body = blockBodyAtPointer(editor.view.dom, event.target, event.clientY);
-  const id = body?.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+  const root = editor.view.dom;
+  const body = blockBodyAtPointer(root, event.target, event.clientY);
+  const chain = body ? chainAt(root, body) : [];
+  const id = tap
+    ? chain.at(-1)?.id
+    : blockInLane(chain, event.clientX, levelOf(editor));
   const meant = key.getState(editor.state);
   if (id && (meant?.id !== id || meant.by !== event.pointerType))
     change(editor, { by: event.pointerType, id });
@@ -162,9 +207,10 @@ function staysWith(editor: Editor, event: PointerEvent) {
     (target instanceof Element && target.closest("[data-better-editor-body]"))
   )
     return false;
-  const { bottom, left, right, top } = table.getBoundingClientRect();
+  const { bottom, right, top } = table.getBoundingClientRect();
   return (
-    clientX >= left - TABLE_ROOM &&
+    // On the left is the handle of the whole table, like that of any block.
+    clientX >= leftEdge(body) &&
     clientX <= right + TABLE_ROOM &&
     clientY >= top - TABLE_ROOM &&
     clientY <= bottom + TABLE_ROOM

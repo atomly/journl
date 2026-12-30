@@ -13,7 +13,6 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import {
-  addBlockButton,
   blockHandle,
   lines,
   pageEditor,
@@ -106,16 +105,21 @@ test("dragging a code block keeps every block when the browser ends the drag ear
   for (let pass = 0; pass < 4; pass++) {
     await source.hover();
     // Hover changes the owned row before Floating UI finishes positioning its
-    // shared handle. Wait for the code header, not the previous row's geometry.
+    // shared handle. Wait until it is beside the code, with its header.
     await expect
       .poll(async () => {
-        const plus = await addBlockButton(page).boundingBox();
+        const grip = await handle.boundingBox();
         const header = await language.boundingBox();
-        return plus && header
-          ? Math.abs(plus.y + plus.height / 2 - header.y - header.height / 2)
-          : Number.POSITIVE_INFINITY;
+        const text = await source.boundingBox();
+        return Boolean(
+          grip &&
+            header &&
+            text &&
+            grip.y <= header.y &&
+            grip.y + grip.height >= text.y + text.height,
+        );
       })
-      .toBeLessThan(2);
+      .toBe(true);
     const grip = await handle.boundingBox();
     const destination = await target.boundingBox();
     if (!grip || !destination) throw new Error("Missing drag geometry");

@@ -72,6 +72,11 @@ type Journal = {
   leaving: React.RefObject<(() => void) | undefined>;
   /** The page scrolls by itself to the day someone came for. */
   arriving: React.RefObject<boolean>;
+  /**
+   * How far the list moved the page to hold what is being read, for example
+   * when a new day starts above it. The header takes it out of its count.
+   */
+  heldBy: React.RefObject<number>;
   setCalendarBeside(beside: boolean): void;
   /** Bring the calendar to a month, and open it if it is in the header. */
   showMonth(month: string): void;
@@ -106,6 +111,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const visits = useRef(0);
   const leaving = useRef<() => void>(undefined);
   const arriving = useRef(false);
+  const heldBy = useRef(0);
   const latest = useRef({ calendarBeside, today, view, visit, workspaceId });
   latest.current = { calendarBeside, today, view, visit, workspaceId };
 
@@ -206,6 +212,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const journal = useMemo<Journal>(
     () => ({
       arriving,
+      heldBy,
       leaving,
       openDay,
       setCalendarBeside,

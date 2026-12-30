@@ -171,7 +171,8 @@ function JournalList({
   scroller: HTMLElement;
   visit: JournalVisit;
 }) {
-  const { arriving, openDay, showMonth, showUpcoming, today } = useJournal();
+  const { arriving, heldBy, openDay, showMonth, showUpcoming, today } =
+    useJournal();
   const mobile = useIsMobile();
   const arrived = useRef(false);
   const [openGaps, setOpenGaps] = useState<ReadonlySet<string>>(new Set());
@@ -247,6 +248,7 @@ function JournalList({
     <div data-journal-list>
       <LongList
         arriving={arriving}
+        heldBy={heldBy}
         estimateHeight={(row) =>
           row.type === "gap" ? 50 : estimateHeight(row.entry)
         }

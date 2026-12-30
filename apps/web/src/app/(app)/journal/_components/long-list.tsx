@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  elementScroll,
   observeElementOffset,
   useVirtualizer,
   type Virtualizer,
@@ -32,6 +33,7 @@ export type ListStart = { key: string; offset: number };
  *
  * @param options.arriving - True while the list holds the row it opened at.
  * @param options.estimateHeight - The height of a row until it was measured.
+ * @param options.heldBy - Counts how far the list moved the page by itself.
  * @param options.header - Content above the first row. It can change height too.
  * @param options.loading - More rows are on their way.
  * @param options.start - Without it, the list opens at its very top.
@@ -41,6 +43,7 @@ export function LongList<Row extends { key: string }>({
   children,
   estimateHeight,
   header,
+  heldBy,
   loading,
   rows: loaded,
   scroller,
@@ -50,6 +53,7 @@ export function LongList<Row extends { key: string }>({
   children: (row: Row) => ReactNode;
   estimateHeight: (row: Row) => number;
   header: ReactNode;
+  heldBy: RefObject<number>;
   loading: boolean;
   rows: readonly Row[];
   scroller: HTMLElement;
@@ -124,6 +128,11 @@ export function LongList<Row extends { key: string }>({
     // Below zero, the list never counts as at its end. A chat would stay there
     // while its rows grow.
     scrollEndThreshold: -1,
+    scrollToFn: (offset, options, instance) => {
+      const before = scroller.scrollTop;
+      elementScroll(offset, options, instance);
+      heldBy.current += scroller.scrollTop - before;
+    },
   });
   // The rule of the list itself, without its exception: a row above that changes
   // height again would move the text while someone scrolls up.

@@ -17,6 +17,7 @@ export const documentApi = {
   changes: "/api/collaboration/events",
   read: "/api/trpc/document.read",
   remove: "/api/trpc/document.delete",
+  rename: "/api/trpc/pages.updateTitle",
   save: "/api/trpc/document.commit",
 };
 
@@ -31,6 +32,7 @@ export const requests = {
   /** Titles and descriptions of notes and websites. */
   previews: /\/api\/trpc\/[^?]*references\.getPreviews/,
   reads: /\/api\/trpc\/[^?]*document\.read/,
+  renames: /\/api\/trpc\/[^?]*pages\.updateTitle/,
   saves: /\/api\/trpc\/[^?]*document\.commit/,
 };
 

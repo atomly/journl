@@ -4,6 +4,7 @@ import { act, type MouseEventHandler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppSidebarPages } from "~/app/(app)/@appSidebar/_components/app-sidebar-pages";
+import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { TreeDragProvider } from "~/components/tree-drag";
 import { SidebarProvider } from "~/components/ui/sidebar";
 
@@ -67,7 +68,9 @@ vi.mock("~/workspaces/use-workspaces", () => ({
   useTopLevelName: () => "Personal",
   useWorkspaces: () => ({ active: undefined, list: [] }),
 }));
+vi.mock("~/env", () => ({ env: {} }));
 vi.mock("~/trpc/react", () => ({
+  createApiClient: () => ({}),
   useTRPC: () => ({
     folders: { getByUser: { queryOptions: () => ({}) } },
     tree: {
@@ -205,7 +208,9 @@ async function render(mobile = false) {
             fixture.move({ destination, node_id: item.nodeId })
           }
         >
-          <AppSidebarPages />
+          <EditorOwnerProvider owner="ada">
+            <AppSidebarPages />
+          </EditorOwnerProvider>
         </TreeDragProvider>
       </SidebarProvider>,
     ),

@@ -8,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
-import { Input } from "@acme/ui/input";
 import { TableCell } from "@acme/ui/table";
 import { toast } from "@acme/ui/toast";
 import { cn } from "@acme/ui/utils";
@@ -23,23 +22,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { useNamed, useRename } from "~/components/editor/use-page-title";
 import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import type { MovingItem } from "~/workspaces/tree-move-picker";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { DeletePageDialog } from "../../@appSidebar/_components/delete-page-button";
+import { PageNameInput } from "./page-name-input";
 import { PagesTableRow } from "./pages-table";
 
 export type FolderTone = "mint" | "peach" | "neutral";
-
-const MAX_PAGE_TITLE_LENGTH = 500;
 
 type PagesViewRowProps = {
   page: PageListItem;
@@ -47,28 +40,24 @@ type PagesViewRowProps = {
   onMove: (item: MovingItem, anchor: Element | null) => void;
 };
 
-export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
+export function PagesViewRow({
+  page: listed,
+  tone,
+  onMove,
+}: PagesViewRowProps) {
+  const page = useNamed(listed);
+  const { input, start } = useRename(page);
   const workspaceId = useWorkspaceId();
   const actionsRef = useRef<HTMLButtonElement>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const pathname = usePathname();
-  const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(page.title);
-  const [titleError, setTitleError] = useState(false);
-  const shouldSkipBlurCommitRef = useRef(false);
-  const titleVersionRef = useRef(page.updated_at);
   const treeQueryFilter = trpc.tree.getChildrenPaginated.infiniteQueryFilter();
-  const nestedFolderPagesQueryFilter =
-    trpc.tree.getNestedPagesPaginated.infiniteQueryFilter();
 
   const pageHref = `/w/${workspaceId}/pages/${page.id}`;
   const isActive = pathname === pageHref;
 
-  const { mutate: updatePageTitle } = useMutation(
-    trpc.pages.updateTitle.mutationOptions({}),
-  );
   const { mutate: duplicatePage, isPending: isDuplicating } = useMutation(
     trpc.pages.duplicate.mutationOptions({
       onError: () =>
@@ -84,51 +73,6 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
         void queryClient.invalidateQueries(treeQueryFilter);
       },
     }),
-  );
-
-  useEffect(() => {
-    if (!isEditing && !titleError) setDraftTitle(page.title);
-  }, [page.title, titleError, isEditing]);
-
-  const invalidateTitleCaches = useCallback(() => {
-    void queryClient.invalidateQueries(treeQueryFilter);
-    void queryClient.invalidateQueries(nestedFolderPagesQueryFilter);
-    void queryClient.invalidateQueries({
-      queryKey: trpc.pages.getAll.pathKey(),
-    });
-  }, [
-    nestedFolderPagesQueryFilter,
-    queryClient,
-    treeQueryFilter,
-    trpc.pages.getAll,
-  ]);
-
-  const commitTitle = useCallback(
-    (nextTitle: string) => {
-      setTitleError(false);
-      if (nextTitle === page.title) return;
-      updatePageTitle(
-        {
-          expected_updated_at: titleVersionRef.current,
-          id: page.id,
-          title: nextTitle,
-        },
-        {
-          onError: () => {
-            setDraftTitle(nextTitle);
-            setIsEditing(true);
-            setTitleError(true);
-            invalidateTitleCaches();
-          },
-          onSuccess: (saved) => {
-            titleVersionRef.current = saved.updated_at;
-            setIsEditing(false);
-            invalidateTitleCaches();
-          },
-        },
-      );
-    },
-    [invalidateTitleCaches, page.id, page.title, updatePageTitle],
   );
 
   const actionsMenu = (
@@ -149,14 +93,7 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
       />
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            onClick={() => {
-              titleVersionRef.current = page.updated_at;
-              setTitleError(false);
-              setDraftTitle(page.title);
-              setIsEditing(true);
-            }}
-          >
+          <DropdownMenuItem onClick={start}>
             <Pencil />
             Rename
           </DropdownMenuItem>
@@ -200,48 +137,8 @@ export function PagesViewRow({ page, tone, onMove }: PagesViewRowProps) {
     </DropdownMenu>
   );
 
-  const nameCell: ReactNode = isEditing ? (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
-      <Input
-        autoFocus
-        maxLength={MAX_PAGE_TITLE_LENGTH}
-        value={draftTitle}
-        aria-label="Page title"
-        onBlur={() => {
-          if (shouldSkipBlurCommitRef.current) {
-            shouldSkipBlurCommitRef.current = false;
-            return;
-          }
-          setIsEditing(false);
-          commitTitle(draftTitle);
-        }}
-        onChange={(event) => {
-          setDraftTitle(event.target.value);
-        }}
-        onFocus={(event) => {
-          event.currentTarget.select();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            shouldSkipBlurCommitRef.current = true;
-            setDraftTitle(page.title);
-            setIsEditing(false);
-          }
-        }}
-        placeholder="New page"
-        className="h-8 w-full"
-      />
-      {titleError ? (
-        <span role="alert" className="journl-pages-rename-error">
-          Title not saved. Your draft is kept; copy it before leaving.
-        </span>
-      ) : null}
-    </span>
+  const nameCell: ReactNode = input ? (
+    <PageNameInput {...input} />
   ) : (
     <Link
       draggable={false}

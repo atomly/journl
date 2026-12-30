@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { createTestDocumentSync } from "~/testing/document-sync";
@@ -10,13 +10,13 @@ import {
   useEditorWrites,
   useSignOut,
 } from "./editor-writes";
-import { PageTitleWrite } from "./page-title-write";
 
 const NOTE = "3f2b8c1e-9a4d-4e7f-b2c6-1d0e5a7f9b3c";
 const SIGN_OUT = "/auth/sign-out";
 const fixture = vi.hoisted(() => ({
   documents: undefined as unknown,
 }));
+vi.mock("~/env", () => ({ env: {} }));
 vi.mock("./document-sync", () => ({ documentSync: () => fixture.documents }));
 
 let documents: ReturnType<typeof createTestDocumentSync>;
@@ -26,6 +26,7 @@ function useDocuments(options?: Parameters<typeof createTestDocumentSync>[0]) {
 }
 beforeEach(() => {
   useDocuments();
+  localStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 
@@ -41,6 +42,7 @@ function render(children: ReactNode) {
   onTestFinished(() => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 }
 
@@ -51,26 +53,42 @@ function unload() {
   return event.defaultPrevented;
 }
 
-test("leaving asks about a title until it is saved, because only this tab has it", async () => {
-  let track: ((title: PageTitleWrite) => void) | undefined;
-  function Titles() {
+/** Type in the title of a page, and send nothing. */
+function typeTitle() {
+  function Title() {
     const writes = useEditorWrites();
-    track = (title) => writes?.trackTitle("/pages/1", title);
+    useEffect(() => {
+      writes?.titles
+        .of({
+          document_id: NOTE,
+          id: "page",
+          title: "Before",
+          updated_at: "v1",
+          workspace_id: "w",
+        })
+        .update("After", 60_000);
+    }, [writes]);
     return null;
   }
-  render(<Titles />);
+  render(<Title />);
+}
+
+test("leaving asks about a title only if the device can't keep it", () => {
+  typeTitle();
   expect(unload()).toBe(false);
-  const saved = { title: "Before", updated_at: "v1" };
-  const title = new PageTitleWrite(
-    saved,
-    async () => ({ title: "After", updated_at: "v2" }),
-    async () => saved,
-    (write) => track?.(write),
-  );
-  title.update("After", 60_000);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("The quota has been exceeded.");
+  });
+  typeTitle();
   expect(unload()).toBe(true);
-  await title.flush();
-  expect(unload()).toBe(false);
+});
+
+test("signing out asks first about a title, and then forgets it", async () => {
+  typeTitle();
+  const { asked, choose } = await signOut();
+  expect(asked).toBe(true);
+  await choose("Sign out anyway");
+  expect(localStorage).toHaveLength(0);
 });
 
 /** Choose to sign out, and report what happens. */

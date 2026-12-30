@@ -11,6 +11,7 @@ import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState } from "react";
+import { useNamed } from "~/components/editor/use-page-title";
 import {
   TreeFolderIcon,
   useTreeItem,
@@ -62,12 +63,13 @@ const INDENT_PX = 12;
 const TreeDepth = createContext(0);
 
 function DraggablePageRow({
-  page,
+  page: listed,
   parentNodeId,
 }: {
   page: TreePage;
   parentNodeId: string | null;
 }) {
+  const page = useNamed(listed);
   const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
     edgeId: page.edge_id,
     item: { kind: "page", nodeId: page.node_id },

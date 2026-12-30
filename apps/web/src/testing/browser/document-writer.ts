@@ -29,17 +29,42 @@ async function answerOf(response: APIResponse) {
   return (await response.json()).result.data.json;
 }
 
+/** What a browser says about itself when it saves. */
+async function callerOf(request: APIRequestContext) {
+  const session = await request.get("/api/auth/get-session");
+  return {
+    account: (await session.json()).user.id,
+    protocol: documentProtocol,
+  };
+}
+
+/** Rename a page without a browser, like another device. */
+export async function renameNote(
+  page: Page,
+  note: { documentId: string },
+  titles: { replaces: string; title: string },
+) {
+  const { saved } = await answerOf(
+    await page.request.post(documentApi.rename, {
+      data: {
+        json: {
+          ...(await callerOf(page.request)),
+          documentId: note.documentId,
+          id: randomUUID(),
+          ...titles,
+        },
+      },
+    }),
+  );
+  expect(saved).toBe(true);
+}
+
 /**
  * A document as another device sees it: read and saved over the network, with
  * the same requests that a browser sends.
  */
 async function openDocument(request: APIRequestContext, documentId: string) {
-  const session = await request.get("/api/auth/get-session");
-  const caller = {
-    account: (await session.json()).user.id,
-    documentId,
-    protocol: documentProtocol,
-  };
+  const caller = { ...(await callerOf(request)), documentId };
   const opened = await answerOf(
     await request.get(documentApi.read, {
       params: {

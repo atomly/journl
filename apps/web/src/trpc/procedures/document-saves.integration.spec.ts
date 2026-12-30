@@ -4,6 +4,7 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
+import { documentProtocol } from "~/documents/protocol";
 import { type BlockTransaction, saveBlocks } from "~/model/blocks";
 import { createPostgresFixture } from "~/testing/postgres";
 import { storedBlocks } from "~/testing/stored-blocks";
@@ -511,28 +512,108 @@ test("stale and foreign journal conversions cannot create a page or overwrite th
   });
 });
 
-test("a delayed rename cannot undo an acknowledged revert", async () => {
+/** Rename a page as a browser does. */
+const rename = (
+  documentId: string,
+  {
+    id = randomUUID(),
+    ...titles
+  }: { id?: string; replaces: string; title: string },
+) =>
+  caller.pages.updateTitle({
+    account: owner,
+    documentId,
+    id,
+    protocol: documentProtocol,
+    ...titles,
+  });
+
+test("a rename that arrives twice is saved once, whatever happened between", async () => {
   const page = await pageFixture();
-  const current = await caller.pages.getById({ id: page.id });
-  if (!current) throw new Error("Missing page");
-  const rename = {
-    expected_updated_at: current.updated_at,
-    id: page.id,
-    title: "Temporary",
+  // Opening it makes the row that keeps the IDs.
+  await caller.pages.getById({ id: page.id });
+  const first = {
+    id: randomUUID(),
+    replaces: page.title,
+    title: "Shopping list",
   };
-  const renamed = await caller.pages.updateTitle(rename);
-  await caller.pages.updateTitle({
-    expected_updated_at: renamed.updated_at,
-    id: page.id,
-    title: current.title,
+  expect(await rename(page.document_id, first)).toMatchObject({
+    keepsIds: true,
+    saved: true,
+    title: "Shopping list",
   });
-  await expect(caller.pages.updateTitle(rename)).rejects.toMatchObject({
-    code: "CONFLICT",
+  await rename(page.document_id, {
+    replaces: "Shopping list",
+    title: page.title,
   });
-  expect(await caller.pages.getTitle({ id: page.id })).toEqual({
-    title: current.title,
-    updated_at: expect.any(String),
+  const repeated = await rename(page.document_id, first);
+  expect(repeated).toMatchObject({ saved: true, title: page.title });
+
+  // Two people choose the same name. The second one is known too.
+  const same = {
+    id: randomUUID(),
+    replaces: "Something else",
+    title: page.title,
+  };
+  expect(await rename(page.document_id, same)).toMatchObject({ saved: true });
+  await rename(page.document_id, { replaces: page.title, title: "Later" });
+  expect(await rename(page.document_id, same)).toMatchObject({
+    saved: true,
+    title: "Later",
   });
+});
+
+test("a rename of another title changes nothing and answers with the current one", async () => {
+  const page = await pageFixture();
+  await caller.pages.getById({ id: page.id });
+  const answer = await rename(page.document_id, {
+    replaces: "Old",
+    title: "New",
+  });
+  expect(answer).toMatchObject({ saved: false, title: page.title });
+  expect(answer.updated_at).toBe(
+    (await caller.pages.getById({ id: page.id }))?.updated_at,
+  );
+});
+
+test("two renames at the same moment can't both be saved", async () => {
+  const page = await pageFixture();
+  const answers = await Promise.all(
+    ["One", "Two"].map((title) =>
+      rename(page.document_id, { replaces: page.title, title }),
+    ),
+  );
+  expect(answers.map(({ saved }) => saved).sort()).toEqual([false, true]);
+  expect(answers[0]?.title).toBe(answers[1]?.title);
+});
+
+test("a page that nobody opened is renamed, and says that it keeps no IDs", async () => {
+  const page = await pageFixture();
+  expect(
+    await rename(page.document_id, { replaces: page.title, title: "Renamed" }),
+  ).toMatchObject({ keepsIds: false, saved: true, title: "Renamed" });
+  // The row holds the writing. A rename doesn't know it.
+  expect(await db.select().from(schema.DocumentCollaboration)).toEqual([]);
+  expect(await db.select().from(schema.DocumentCommit)).toEqual([]);
+});
+
+test("a rename from an older tab, or for another account, is refused", async () => {
+  const page = await pageFixture();
+  const change = {
+    account: owner,
+    documentId: page.document_id,
+    id: randomUUID(),
+    protocol: documentProtocol,
+    replaces: page.title,
+    title: "Renamed",
+  };
+  await expect(
+    caller.pages.updateTitle({ ...change, protocol: documentProtocol - 1 }),
+  ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  await expect(
+    caller.pages.updateTitle({ ...change, account: "somebody" }),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect((await caller.pages.getById({ id: page.id }))?.title).toBe(page.title);
 });
 
 test("a saved date transfers its shared content once and verifies the revision before editing", async () => {

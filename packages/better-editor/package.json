@@ -75,6 +75,7 @@
     "./collaboration/sse": "./src/collaboration/sse.ts",
     "./collaboration/collaborative-editor": "./src/collaboration/collaborative-editor.ts",
     "./collaboration/collaborative-document": "./src/collaboration/collaborative-document.ts",
+    "./collaboration/open-tabs": "./src/collaboration/open-tabs.ts",
     "./collaboration/edit-storage": "./src/collaboration/edit-storage.ts",
     "./collaboration/indexed-db-storage": "./src/collaboration/indexed-db-storage.ts",
     "./collaboration/document-snapshot": "./src/collaboration/document-snapshot.ts",

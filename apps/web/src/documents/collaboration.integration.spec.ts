@@ -891,8 +891,11 @@ test("one stream carries edits, renames and moves, starting with the current sta
     const current = await caller.pages.getById({ id: page.id });
     if (!current) throw new Error("Missing page");
     const renamed = await caller.pages.updateTitle({
-      expected_updated_at: current.updated_at,
-      id: page.id,
+      account: owner,
+      documentId,
+      id: randomUUID(),
+      protocol: documentProtocol,
+      replaces: current.title,
       title: "Renamed",
     });
     await expect
@@ -952,8 +955,11 @@ async function rename(id: string, title: string, database: unknown = db) {
       db: database,
     } as TRPCContext)
     .pages.updateTitle({
-      expected_updated_at: current.updated_at,
-      id,
+      account: owner,
+      documentId: current.document_id,
+      id: randomUUID(),
+      protocol: documentProtocol,
+      replaces: current.title,
       title,
     });
 }

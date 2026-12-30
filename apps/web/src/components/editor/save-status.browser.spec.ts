@@ -12,7 +12,6 @@ import { pageText, saveStatus } from "~/testing/browser/writing";
 const home = `/w/${browserFixture.workspaces.owner}`;
 
 const COMMITS = requests.saves;
-const TITLES = "**/api/trpc/*pages.updateTitle**";
 const PAGE = `${home}/pages/${fixtureId(24)}`;
 const LINES = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a page`);
 
@@ -112,10 +111,10 @@ test("a title that was not saved can be tried again from the header", async ({
 }) => {
   await page.goto(PAGE);
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
-  await page.route(TITLES, (route) => route.abort());
+  await page.route(requests.renames, (route) => route.abort());
   await page.getByPlaceholder("New page").fill(`Retried ${Date.now()}`);
   await icon(page, "Title not saved").click();
-  await page.unroute(TITLES);
+  await page.unroute(requests.renames);
   await page.getByRole("button", { exact: true, name: "Try again" }).click();
   await expect(saveStatus(page)).toContainText("Saved");
   await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();

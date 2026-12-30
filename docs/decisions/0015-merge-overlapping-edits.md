@@ -17,8 +17,8 @@ increasingly old revision. The server eventually discards that starting state.
 Use Yjs for ordinary typing. When structural edits overlap, BetterEditor can
 replay both sides from their common starting state and reconcile blocks and
 text. Run the same merge on the server and when a browser receives a newer saved
-state with unsent edits. For a stale page title, read the saved title, merge the
-text and retry separately.
+state with unsent edits. Page titles save separately, with a merge in the
+browser.
 
 ## When an ancestor is necessary
 
@@ -120,14 +120,31 @@ A change that is undone before the save leaves every block as it was, but it can
 write the letters or cells of a table again. So the next write is compared with
 it as well.
 
-### Titles use a separate retry
+### Titles merge in the browser
 
-A page version can change because the body changed. After a rejected rename,
-read the current title. If it already equals the sent value, the earlier
-response may have been lost. If the title is unchanged from the starting
-value, retry against the new version. If both titles changed, merge the
-starting, stored and latest local text. Bounded retries leave a failed save
-visible rather than spinning indefinitely.
+A rename says which title it replaces. If the page has another title by then,
+the server changes nothing and answers with the current one. The browser merges
+the replaced, the saved and the typed title, and sends the result as a new
+rename.
+
+An answer can get lost after the title was saved. Somebody else can then add a
+word before the browser sends the rename again. Comparing titles can't tell
+that the first one arrived, and merging it again would write its words twice. So
+each rename has an ID from the browser. The server saves the ID with the title,
+beside the IDs of edits, and a known ID changes nothing.
+
+The browser keeps a waiting title on the device, in two parts: the rename as it
+was sent, and what was typed after it. The same ID always has the same title. A
+closed tab loses nothing, and the next tab sends what it left.
+
+The server keeps IDs only for a page that was opened before. A page can be
+renamed from a list without that, and creating its shared state only for an ID
+would be a lot of work for a name. The browser therefore remembers, for each
+rename, whether the page kept IDs when it was sent. If not, and the title is
+another one when the rename is repeated, nobody can tell whether it arrived.
+Then the saved title stays, and the list says that the name was not saved.
+
+A tab hears of renames elsewhere only for pages that it has open.
 
 ## Consequences
 
@@ -155,8 +172,8 @@ still changes what the writer edits next.
 
 - [Text merge implementation](../../packages/better-editor/src/collaboration/merge-text.ts) documents the limits of inferring insertions.
 - [Table tests](../../packages/better-editor/src/collaboration/merge-tables.spec.ts) run each case in both save orders, on the server and in the browser.
-- [Title tests](../../apps/web/src/components/editor/page-title-write.spec.ts) cover retries independently of the editor.
+- [Title tests](../../apps/web/src/components/editor/page-titles.spec.ts) cover lost answers, closed tabs and renames from two devices.
 - [#556](https://github.com/atomly/journl/pull/556) added text, table and block merges.
 - [#557](https://github.com/atomly/journl/pull/557) applied the rules to complete writes.
 - [#558](https://github.com/atomly/journl/pull/558) adopted the merge in Journl and the browser.
-- See [mergeWrite](../../packages/better-editor/src/collaboration/merge-write.ts), the [browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) and [title handling](../../apps/web/src/components/editor/page-title-write.ts).
+- See [mergeWrite](../../packages/better-editor/src/collaboration/merge-write.ts), the [browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) and [title handling](../../apps/web/src/components/editor/page-titles.ts).

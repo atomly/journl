@@ -8,6 +8,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SelectionQuoteAction } from "./selection-quote";
 
+// jsdom has no layout.
+Range.prototype.getClientRects ??= () => document.body.getClientRects();
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 const fixture = vi.hoisted(() => ({
   draft: "",
   setDraft: vi.fn((value: string) => {
@@ -61,7 +65,9 @@ function select(positions: { from: number; to: number }) {
 }
 
 function affordance() {
-  return document.querySelector<HTMLElement>("[data-selection-quote]");
+  return document.querySelector<HTMLElement>(
+    '[aria-label="Quote to assistant"], [role="dialog"]',
+  );
 }
 
 /** React's controlled input ignores direct value writes; use the native
@@ -150,7 +156,9 @@ test("collapsing the selection or cancelling leaves the draft untouched", async 
   await act(async () => select({ from: 3, to: 5 }));
   await press(affordance());
   await press(
-    document.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]'),
+    [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Cancel",
+    ),
   );
   // Cancel returns to the trigger without quoting.
   expect(fixture.setDraft).not.toHaveBeenCalled();

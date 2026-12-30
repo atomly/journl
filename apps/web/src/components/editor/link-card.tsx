@@ -15,12 +15,12 @@ import { EditorToolbarSeparator } from "@acme/better-editor/ui/toolbar-separator
 import { Button } from "@acme/ui/button";
 import { Popover, PopoverContent } from "@acme/ui/popover";
 import { toast } from "@acme/ui/toast";
-import { Button as SurfaceButton } from "@base-ui/react/button";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { Check, Copy, ExternalLink, Link, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { copyTextToClipboard } from "~/lib/clipboard";
+import { CardButton } from "./card-button";
 
 const linkAt = (editor: Editor) =>
   editor.isDestroyed ? null : captureLink(editor.state);
@@ -123,9 +123,8 @@ function LinkCardContent({
         <span>{href.replace(/^https?:\/\//i, "")}</span>
       </a>
       <EditorHint label={copied ? "Copied" : "Copy link"}>
-        <SurfaceButton
+        <CardButton
           aria-label={copied ? "Copied" : "Copy link"}
-          className="content-reference-action"
           onClick={() =>
             void copyTextToClipboard(href)
               .then(() => setCopied(true))
@@ -139,11 +138,16 @@ function LinkCardContent({
           }
         >
           {copied ? <Check /> : <Copy />}
-        </SurfaceButton>
+        </CardButton>
       </EditorHint>
-      <SurfaceButton className="content-reference-open" onClick={onEdit}>
+      <Button
+        className="h-9 cursor-pointer rounded-lg px-2 dark:hover:bg-muted"
+        onClick={onEdit}
+        size="sm"
+        variant="ghost"
+      >
         Edit
-      </SurfaceButton>
+      </Button>
     </>
   );
 }

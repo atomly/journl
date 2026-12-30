@@ -14,9 +14,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
-import { Button as SurfaceButton } from "@base-ui/react/button";
 import { NodeSelection } from "@tiptap/pm/state";
 import { MoreHorizontal } from "lucide-react";
+import { CardButton } from "./card-button";
 import { referenceDisplays } from "./reference-display";
 import type { ReferenceActionTarget } from "./reference-views";
 import { convertReference, referenceDisplayAllowed } from "./references";
@@ -50,14 +50,9 @@ export function ReferenceActions({
         disabled={!editable}
         render={
           <EditorHint label="Display as">
-            <SurfaceButton
-              type="button"
-              className="content-reference-action"
-              aria-label="Reference actions"
-              disabled={!editable}
-            >
+            <CardButton aria-label="Reference actions" disabled={!editable}>
               <MoreHorizontal />
-            </SurfaceButton>
+            </CardButton>
           </EditorHint>
         }
       />

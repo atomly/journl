@@ -73,7 +73,7 @@ test("reference views fetch and render embedded content only through consumer co
       container.querySelector('[aria-label="Reference actions"]'),
     ).toBeNull();
     const toggle = container.querySelector<HTMLButtonElement>(
-      ".content-embed-toggle",
+      ".content-embed button",
     );
     expect(toggle).not.toBeNull();
     await act(async () => toggle?.click());

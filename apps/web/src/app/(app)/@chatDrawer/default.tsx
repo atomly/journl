@@ -13,10 +13,6 @@ export default function ChatDrawer() {
     <ChatDrawerRoot>
       <ChatDrawerTrigger className="absolute right-[calc(12px+env(safe-area-inset-right,0px))] bottom-[max(22px,env(safe-area-inset-bottom,0px))] z-3 flex min-[701px]:hidden" />
       <ChatDrawerFrame>
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-[7px] mb-1 h-1 w-8 shrink-0 rounded bg-[#7387a1] dark:bg-[#8198b9]"
-        />
         <Surface
           material="solid"
           className="flex h-[67px] shrink-0 items-center justify-between rounded-none border-x-0 border-t-0 pr-3 pl-4"

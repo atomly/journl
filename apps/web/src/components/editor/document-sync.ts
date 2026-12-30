@@ -27,11 +27,11 @@ export type DocumentSync = {
     listener: (event: DocumentEvent) => void,
   ): () => void;
   /**
-   * Hear about every document that changed, here or elsewhere.
+   * Hear which document changed, here or elsewhere.
    *
    * @returns A function that stops listening.
    */
-  onSaved(listener: () => void): () => void;
+  onSaved(listener: (documentId: string) => void): () => void;
 };
 
 const byAccount = new Map<string, DocumentSync>();
@@ -69,7 +69,7 @@ function createDocumentSync(account: string): DocumentSync {
   const api = createApiClient({ onUnauthorized: recheckSession });
   const caller = { account, protocol: documentProtocol };
   const followers = new Map<string, Set<(event: DocumentEvent) => void>>();
-  const savedListeners = new Set<() => void>();
+  const savedListeners = new Set<(documentId: string) => void>();
   /** The latest revision that anyone here heard of. */
   const revisions = new Map<string, number>();
 
@@ -78,7 +78,7 @@ function createDocumentSync(account: string): DocumentSync {
     if (known !== undefined && known >= revision) return;
     revisions.set(documentId, revision);
     if (isNew || known !== undefined)
-      for (const listener of [...savedListeners]) listener();
+      for (const listener of [...savedListeners]) listener(documentId);
   }
 
   return {

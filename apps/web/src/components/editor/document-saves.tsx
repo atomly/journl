@@ -30,16 +30,19 @@ export function DocumentSaves() {
   useEffect(() => {
     if (!documents) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const saved = new Set<string>();
     const refresh = () => {
       timer = undefined;
-      invalidateDocumentReferences(queryClient, trpc);
+      invalidateDocumentReferences(queryClient, trpc, saved);
+      saved.clear();
       // On the next visit. The journal must not change while it is edited.
       void queryClient.invalidateQueries({
         queryKey: trpc.journal.getFeed.infiniteQueryKey(),
         refetchType: "none",
       });
     };
-    const stop = documents.onSaved(() => {
+    const stop = documents.onSaved((documentId) => {
+      saved.add(documentId);
       timer ??= setTimeout(refresh, REFRESH_MS);
     });
     return () => {

@@ -70,7 +70,7 @@ test("a save of this tab is heard before the server announces it", async () => {
   expect(saved).not.toHaveBeenCalled();
   answer(true, 4);
   await transport.commit(write);
-  expect(saved).toHaveBeenCalledOnce();
+  expect(saved.mock.calls).toEqual([["note"]]);
   expect(events.mock.calls).toEqual([
     [{ documentId: "note", revision: 4, type: "revision" }],
   ]);

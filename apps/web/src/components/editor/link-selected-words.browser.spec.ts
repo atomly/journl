@@ -176,3 +176,20 @@ test("a paste that is more than one address still takes the place of the words",
   await paste(editor, { "text/plain": SEEDS });
   await expect(lines(editor)).toHaveText([`Read see ${SEEDS}`, SEEDS]);
 });
+
+test("a link to something other than a web address takes the place of the words", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [block("paragraph", "Keep this")]);
+  const line = lines(editor).first();
+  let words = "Keep";
+  for (const address of ["README.md", "mailto:shop@example.com"]) {
+    await select(line, words);
+    await paste(editor, {
+      "text/html": `<a href="${address}">${address}</a>`,
+      "text/plain": address,
+    });
+    await expect(line).toHaveText(`${address} this`);
+    words = address;
+  }
+});

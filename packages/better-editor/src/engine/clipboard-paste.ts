@@ -40,15 +40,19 @@ function canLink({ schema, selection }: EditorState) {
   );
 }
 
+/** Anything else that is pasted takes the place of the words. */
+const isWebAddress = (text: string) =>
+  /^https?:\/\/\S+$/i.test(text) && URL.canParse(text);
+
 /** A web address on its own, as a link to itself. */
 function readAddress(text: string, schema: Schema) {
   const href = text.trim();
   const link = schema.marks.link?.create({ href });
-  if (!link || !/^https?:\/\/\S+$/i.test(href) || !URL.canParse(href)) return;
+  if (!link || !isWebAddress(href)) return;
   return new Slice(Fragment.from(schema.text(href, [link])), 0, 0);
 }
 
-/** The address of a paste that has only a link to itself. */
+/** The address of a paste that has only a web address, linked to itself. */
 function pastedAddress({ content }: Slice) {
   const parts: { href?: string; text?: string }[] = [];
   content.descendants((node) => {
@@ -56,9 +60,8 @@ function pastedAddress({ content }: Slice) {
     if (node.isLeaf) parts.push({ href: link?.attrs.href, text: node.text });
   });
   const [only, ...others] = parts;
-  return only?.text && only.text === only.href && !others.length
-    ? only.href
-    : undefined;
+  if (!only?.text || only.text !== only.href || others.length) return;
+  return isWebAddress(only.text) ? only.text : undefined;
 }
 
 /** One paste boundary: rich HTML uses ProseMirror, plain structured text uses

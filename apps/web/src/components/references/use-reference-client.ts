@@ -23,11 +23,39 @@ export function useReferenceClient(): ReferenceClient {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMemo<ReferenceClient>(() => {
-    const loadWhole = (target: ReferenceTarget) =>
-      queryClient.fetchQuery({
-        ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
+    /** Find out which note or website an address is. */
+    const lookUp = async (url: string) => {
+      const result = await queryClient.fetchQuery({
+        ...trpc.references.resolveUrls.queryOptions({ urls: [url] }),
         staleTime: 0,
       });
+      // The new reference shows its name as soon as it has its target.
+      for (const { preview, target } of result.items)
+        if (target)
+          keepPreview(queryClient, trpc, target, {
+            preview,
+            readAt: Date.now(),
+          });
+      return result;
+    };
+    /**
+     * Until an address is looked up, its reference takes it for a website. Both
+     * ask the same question, so that they share one request and its answer.
+     */
+    const loadWhole = async (target: ReferenceTarget) => {
+      if (target.kind === "document")
+        return queryClient.fetchQuery({
+          ...trpc.references.getPreviews.queryOptions({ targets: [target] }),
+          staleTime: 0,
+        });
+      const { items } = await lookUp(target.url);
+      return {
+        items: items.map((item) => ({
+          preview: item.preview,
+          target: item.target ?? target,
+        })),
+      };
+    };
     const shownPreview = (target: ReferenceTarget) =>
       queryOptions({
         queryFn: () => loadWhole(target),
@@ -87,19 +115,7 @@ export function useReferenceClient(): ReferenceClient {
         }
       },
       readPreview,
-      async resolveUrl(url) {
-        const result = await queryClient.fetchQuery(
-          trpc.references.resolveUrls.queryOptions({ urls: [url] }),
-        );
-        // The new reference shows its name as soon as it has its target.
-        for (const { preview, target } of result.items)
-          if (target)
-            keepPreview(queryClient, trpc, target, {
-              preview,
-              readAt: Date.now(),
-            });
-        return result;
-      },
+      resolveUrl: lookUp,
       subscribeEmbedContent(target, cursor, listener) {
         const observer = new QueryObserver(queryClient, {
           ...trpc.references.getEmbedContent.queryOptions({

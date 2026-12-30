@@ -917,18 +917,8 @@ test("a page stays editable while it catches up, and typing meanwhile is saved",
   await page.keyboard.insertText("Before");
   await expectSaved(page);
 
-  // Someone writes while this tab is disconnected. Hold the read that brings
-  // it here, so the catch-up stays in progress.
-  await page.route(eventsRoute, (route) => route.abort());
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await writeToDocument(page.request, documentId, ([block]) => [
-    {
-      afterId: block?.id ?? null,
-      block: { content: "From elsewhere", id: randomUUID(), type: "paragraph" },
-      parentId: null,
-      type: "insert",
-    },
-  ]);
+  // Hold every read from before the connection drops, so that the catch-up
+  // stays in progress.
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -939,9 +929,22 @@ test("a page stays editable while it catches up, and typing meanwhile is saved",
     await waiting;
     await route.continue();
   });
+  await page.route(eventsRoute, (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  // The tab reads as soon as it notices the drop. From then on it hears nothing.
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await writeToDocument(page.request, documentId, ([block]) => [
+    {
+      afterId: block?.id ?? null,
+      block: { content: "From elsewhere", id: randomUUID(), type: "paragraph" },
+      parentId: null,
+      type: "insert",
+    },
+  ]);
+  const reconnected = page.waitForResponse(eventsRoute);
   await page.unroute(eventsRoute);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(() => held).toBeGreaterThan(0);
+  expect((await reconnected).ok()).toBe(true);
   await expect(editor).toBeEditable();
   await expect(editor).toHaveText("Before");
   await page.keyboard.insertText(" and during catch-up");

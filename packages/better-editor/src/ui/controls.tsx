@@ -67,7 +67,8 @@ export function EditorHint({
   const keys = shortcut ? shortcutKeys(shortcut) : undefined;
   return (
     <TooltipProvider delay={150}>
-      <Tooltip>
+      {/* It can cover the controls of the line above, which has to get the mouse. */}
+      <Tooltip disableHoverablePopup>
         <TooltipTrigger
           aria-keyshortcuts={keys?.aria}
           {...props}

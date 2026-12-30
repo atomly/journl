@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@acme/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@acme/ui/drawer";
 import {
   Popover,
   PopoverContent,
@@ -20,9 +20,9 @@ import {
   type RefObject,
   useRef,
 } from "react";
-import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
 
-/** A small panel beside something, or a sheet at the bottom of a phone. */
+/** A small panel beside something, or a drawer at the bottom of a phone. */
 export function ResponsivePanel({
   children,
   className,
@@ -32,6 +32,7 @@ export function ResponsivePanel({
   open,
   title,
   trigger,
+  triggerLabel,
   ...position
 }: Pick<
   ComponentProps<typeof PopoverContent>,
@@ -43,10 +44,10 @@ export function ResponsivePanel({
   | "sideOffset"
 > & {
   children: ReactNode;
-  /** For the small panel. A sheet always has the width of the phone. */
+  /** For the small panel. A drawer always has the width of the phone. */
   className?: string;
   finalFocus?: ComponentProps<typeof PopoverContent>["finalFocus"];
-  /** A sheet ignores it, so the keyboard doesn't cover half of it. */
+  /** A drawer ignores it, so the keyboard doesn't cover half of it. */
   initialFocus?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -54,31 +55,37 @@ export function ResponsivePanel({
   title: string;
   /** The button that opens it. Use `anchor` when something else does. */
   trigger?: ReactElement;
+  /** Names the button, if it doesn't do that itself. */
+  triggerLabel?: string;
 }) {
   const phone = useIsMobile();
-  const sheet = useRef<HTMLDivElement>(null);
+  const ready = useShellReady();
+  const drawer = useRef<HTMLDivElement>(null);
+  const button = trigger && {
+    ...(triggerLabel && { "aria-label": triggerLabel }),
+    disabled: !ready,
+    render: trigger,
+  };
   if (phone)
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        {trigger && <DialogTrigger render={trigger} />}
-        <DialogContent
-          ref={sheet}
-          data-shell-menu
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        {button && <DrawerTrigger {...button} />}
+        <DrawerContent
+          ref={drawer}
           // It can open from another dialog, such as the sidebar.
           dimNested
-          className="flex translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
+          className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-popover-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
           finalFocus={finalFocus}
-          initialFocus={sheet}
-          showCloseButton={false}
+          initialFocus={drawer}
         >
-          <DialogTitle className="sr-only">{title}</DialogTitle>
+          <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {children}
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
     );
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      {trigger && <PopoverTrigger render={trigger} />}
+      {button && <PopoverTrigger {...button} />}
       <PopoverContent
         {...position}
         className={cn(

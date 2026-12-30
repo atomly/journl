@@ -1,8 +1,10 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { block, openNote } from "~/testing/browser/document-writer";
 import { expect, requests, test } from "~/testing/browser/fixtures";
 import {
+  cut,
   expectOutline,
+  expectSelected,
   lines,
   pageText,
   paste,
@@ -12,6 +14,12 @@ import {
 } from "~/testing/browser/writing";
 
 const text = (content: string) => block("paragraph", content);
+
+async function boxOf(line: Locator) {
+  const box = await line.boundingBox();
+  if (!box) throw new Error("The line is not on the page");
+  return box;
+}
 
 /**
  * Yjs puts changes within half a second together. With a clock that stands
@@ -141,4 +149,48 @@ test("a box, and the language of code, are steps of their own", async ({
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(now).toEqual(left);
   }
+});
+
+test("what is pasted, cut or dropped is a step of its own", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Selects and drags with a mouse");
+  const editor = await openNote(page, [text("One"), text("Two")]);
+  await placeCaret(lines(editor).first());
+  await stopClock(page);
+  await page.keyboard.type(" and");
+  await paste(editor, { "text/plain": " more" });
+  await paste(editor, { "text/plain": " again" });
+  await expectOutline(editor, ["One and more again", "Two"]);
+  await selectLines(lines(editor).last());
+  await cut(editor);
+  await expectOutline(editor, ["One and more again", ""]);
+  for (const undone of [
+    ["One and more again", "Two"],
+    ["One and more", "Two"],
+    ["One and", "Two"],
+    ["One", "Two"],
+  ]) {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expectOutline(editor, undone);
+  }
+
+  // Words that go to another place with the mouse.
+  const words = lines(editor).last();
+  await words.selectText();
+  await expectSelected(page, "Two");
+  const from = await boxOf(words);
+  const to = await boxOf(lines(editor).first());
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(words.locator("strong")).toHaveText("Two");
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expectOutline(editor, ["TwoOne", ""]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, ["One", "Two"]);
+  await expect(words.locator("strong")).toHaveText("Two");
 });

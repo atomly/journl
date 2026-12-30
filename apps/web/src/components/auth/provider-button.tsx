@@ -28,10 +28,14 @@ export type ProviderButtonProps = {
   provider: AuthSocialProvider;
   display?: "full" | "name" | "icon";
   view?: AuthView;
-} & Omit<ComponentProps<typeof Button>, "onClick" | "children" | "disabled">;
+} & Omit<ComponentProps<typeof Button>, "formAction" | "children" | "disabled">;
 
 /**
- * Social provider sign-in button.
+ * Social provider sign-in button. It needs a form around it.
+ *
+ * It submits instead of listening for a click. The server draws the button
+ * before its code runs, and React keeps a submit from that time for later. A
+ * click would be lost.
  *
  * @param provider - Provider to sign in with.
  * @param display - `"full"` (e.g. "Continue with Google"), `"name"` (just the provider name), or `"icon"` (icon only).
@@ -115,10 +119,10 @@ export function ProviderButton({
 
   return (
     <Button
-      type="button"
+      type="submit"
       variant={variant}
       disabled={isPending}
-      onClick={handleSignIn}
+      formAction={handleSignIn}
       className={cn("relative overflow-visible", className)}
       {...props}
     >

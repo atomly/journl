@@ -38,7 +38,7 @@ export function ProviderButtons({
   }, [socialLayout, socialProviders?.length]);
 
   return (
-    <div
+    <form
       className={cn(
         "gap-3",
         resolvedSocialLayout === "grid" && "grid grid-cols-2",
@@ -61,6 +61,6 @@ export function ProviderButtons({
           className={cn(resolvedSocialLayout === "horizontal" && "flex-1")}
         />
       ))}
-    </div>
+    </form>
   );
 }

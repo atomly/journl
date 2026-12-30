@@ -22,6 +22,7 @@ import {
   lines,
   pageEditor,
   paste,
+  placeCaret,
   placeCaretAtEnd,
   saveStatus,
   settle,
@@ -332,6 +333,64 @@ test("a note that is picked with @ keeps its name, and nothing asks for it again
   await settle(page);
   expect(await chipNames(page)).toEqual([title]);
   expect(seen).toEqual({ lookups: 0, previews: 0 });
+});
+
+test("a pasted address is looked up once, and its name stays", async ({
+  page,
+}, info) => {
+  const id = crypto.randomUUID().slice(0, 4);
+  const day = info.project.name === "desktop-chromium" ? "11" : "21";
+  const date = `${1960 + info.repeatEachIndex}-05-${day}`;
+  await page.goto(`${home}/journal/${date}`);
+  await expect(journalEditor(page, date)).toBeEditable();
+  const written = block("paragraph", "Water the basil");
+  await saveBlocks(page, await documentOf(page, date), [written]);
+  const note = await createNote(page, `Seedlings ${id}`);
+  await saveBlocks(page, note.documentId, [block("paragraph", "Peas first")]);
+  const noteBlock = block("paragraph", "Repot in May");
+  const blocks = await createNote(page, `Repotting ${id}`);
+  await saveBlocks(page, blocks.documentId, [noteBlock]);
+
+  await watchChip(page);
+  for (const [address, name] of [
+    [note.url, `Seedlings ${id}`],
+    [`${blocks.url}#block=${noteBlock.id}`, `Repotting ${id}`],
+    [`${home}/journal/${date}`, /1960|1961|1962/],
+  ] as const)
+    await test.step(`${address}`, async () => {
+      const editor = await openNote(page, [block("paragraph", "See ")]);
+      await placeCaretAtEnd(lines(editor).first());
+      const seen = await slowReferences(page);
+      const refreshed = refreshAfterSave(page);
+      await paste(editor, { "text/plain": new URL(address, page.url()).href });
+      await expect(editor.locator("a")).toHaveText(name);
+      await expect(saveStatus(page)).toContainText("Saved");
+      await refreshed;
+      await settle(page);
+      // First the host, as a shimmer. Then the name, for good.
+      expect(await chipNames(page)).toHaveLength(2);
+      expect(seen).toEqual({ lookups: 1, previews: 0 });
+    });
+});
+
+test("an address on an empty line is looked up once for its card", async ({
+  page,
+}) => {
+  const title = `Seed order ${crypto.randomUUID().slice(0, 4)}`;
+  await page.goto(`${home}/journal`);
+  const note = await createNote(page, title);
+  await saveBlocks(page, note.documentId, [block("paragraph", "Peas first")]);
+  const editor = await openNote(page, []);
+  await placeCaret(lines(editor).first(), 0);
+  const seen = await slowReferences(page);
+  const refreshed = refreshAfterSave(page);
+  await paste(editor, { "text/plain": new URL(note.url, page.url()).href });
+  const card = editor.getByRole("article", { name: `${title} reference card` });
+  await expect(card).toContainText("Peas first");
+  await expect(saveStatus(page)).toContainText("Saved");
+  await refreshed;
+  await settle(page);
+  expect(seen).toEqual({ lookups: 1, previews: 0 });
 });
 
 test("writing asks again only for what it can have changed", async ({

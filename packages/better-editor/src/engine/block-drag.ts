@@ -7,6 +7,7 @@ import {
   PluginKey,
   type Transaction,
 } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { BlockDropLine } from "./block-drop-line";
 import { blockBodyAtPointer } from "./block-hit-test";
 import { blockId } from "./block-id";
@@ -34,17 +35,31 @@ type BlockDrag = {
   /** Where a drop puts them. Without it, a drop changes nothing. */
   landing?: Landing;
 };
+/** The browser drags selected text, or something else that can be selected. */
+type NativeDrag = "native";
 type Point = { x: number; y: number };
 
-const key = new PluginKey<BlockDrag | null>("better-editor-block-drag");
+const key = new PluginKey<BlockDrag | NativeDrag | null>(
+  "better-editor-block-drag",
+);
 
-/** What is dragged in this editor and where it will land, if anything is. */
-export function blockDrag(editor: Editor): BlockDrag | undefined {
-  return key.getState(editor.state) ?? undefined;
+/** Whether something of this note is being dragged: blocks, or its text. */
+export function isDragging(editor: Editor): boolean {
+  return Boolean(key.getState(editor.state));
 }
 
-function change(editor: Editor, drag: BlockDrag | null) {
-  editor.view.dispatch(editor.state.tr.setMeta(key, drag));
+/** Which blocks are dragged and where they will land, if any are. */
+export function blockDrag({ state }: { state: EditorState }) {
+  const drag = key.getState(state);
+  return drag === "native" ? undefined : (drag ?? undefined);
+}
+
+function change(view: EditorView, drag: BlockDrag | NativeDrag | null) {
+  view.dispatch(view.state.tr.setMeta(key, drag));
+}
+
+function endNativeDrag(view: EditorView) {
+  if (key.getState(view.state) === "native") change(view, null);
 }
 
 /**
@@ -55,7 +70,7 @@ function change(editor: Editor, drag: BlockDrag | null) {
  */
 export function startBlockDrag(editor: Editor, id: string): boolean {
   if (!editor.isEditable) return false;
-  change(editor, { copy: false, ids: blocksOfHandle(editor.state, id) });
+  change(editor.view, { copy: false, ids: blocksOfHandle(editor.state, id) });
   return true;
 }
 
@@ -73,12 +88,12 @@ export function moveBlockDrag(
     landing?.id !== drag.landing?.id ||
     landing?.after !== drag.landing?.after
   )
-    change(editor, { ...drag, copy, landing });
+    change(editor.view, { ...drag, copy, landing });
 }
 
 /** End the drag without a drop. Does nothing if there is none. */
 export function cancelBlockDrag(editor: Editor): void {
-  if (blockDrag(editor)) change(editor, null);
+  if (blockDrag(editor)) change(editor.view, null);
 }
 
 /** End the drag, and put the blocks where the line is, as one step for undo. */
@@ -184,7 +199,9 @@ function placeOf(doc: Node, { after, id }: Landing, ids: readonly string[]) {
 
 /**
  * The one place that knows what is dragged and where it will land. A mouse and
- * a finger report to it, the line is drawn from it, and the drop uses it.
+ * a finger report to it, the line is drawn from it, and the drop uses it. It
+ * also hears when the browser drags text, but the browser decides where that
+ * lands.
  *
  * It isn't part of the document, so a drag saves nothing before its drop.
  */
@@ -192,13 +209,24 @@ export const blockDragExtension = Extension.create({
   addProseMirrorPlugins() {
     const line = new BlockDropLine();
     return [
-      new Plugin<BlockDrag | null>({
+      new Plugin<BlockDrag | NativeDrag | null>({
         key,
+        props: {
+          handleDOMEvents: {
+            dragend: endNativeDrag,
+            dragstart: (view) => change(view, "native"),
+            drop: endNativeDrag,
+            // The end isn't heard if somebody else removed the dragged text.
+            mousedown: endNativeDrag,
+          },
+        },
         state: {
           apply(transaction, drag, _, after) {
-            const meta: BlockDrag | null | undefined = transaction.getMeta(key);
+            const meta: BlockDrag | NativeDrag | null | undefined =
+              transaction.getMeta(key);
             const next = meta === undefined ? drag : meta;
-            if (!next || !transaction.docChanged) return next;
+            if (!next || next === "native" || !transaction.docChanged)
+              return next;
             // Somebody else can remove a dragged block, or the one at the line.
             if (!hasBlocks(after, next.ids)) return null;
             const { landing } = next;
@@ -212,7 +240,7 @@ export const blockDragExtension = Extension.create({
           return {
             destroy: () => line.hide(),
             update(view) {
-              const landing = key.getState(view.state)?.landing;
+              const landing = blockDrag(view)?.landing;
               if (!landing) return line.hide();
               const block = view.nodeDOM(
                 blockAt(view.state.doc, landing.id).pos,

@@ -6,6 +6,7 @@
   "exports": {
     "./engine/actions": "./src/engine/actions.ts",
     "./engine/block-address": "./src/engine/block-address.ts",
+    "./engine/block-drag": "./src/engine/block-drag.ts",
     "./engine/block-entries": "./src/engine/block-entries.ts",
     "./engine/block-selection": "./src/engine/block-selection.ts",
     "./engine/changes": "./src/engine/changes.ts",

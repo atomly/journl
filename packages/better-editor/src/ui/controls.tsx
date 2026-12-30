@@ -109,19 +109,20 @@ export function isPointerClick(event: {
  * A popup calls this when it finishes closing, after its exit animation. By
  * then the user may have moved focus to another control, such as a menu they
  * opened meanwhile. Taking focus back would close that menu, so focus only
- * returns to the editor when nothing else has it. */
+ * returns to the editor when nothing else has it. The same goes for a click in
+ * the text: focusing the editor again would write its old selection over the
+ * place that was clicked. */
 export function restoreEditorFocus(editor: Editor): false {
   if (!editor.isDestroyed && !focusMovedOn(editor)) editor.view.focus();
   return false;
 }
 
-/** True when focus sits on a control the user chose, rather than on the
- * editable text, the page body or a popup that is closing. Controls inside
+/** True when focus sits on the editable text or on a control the user chose,
+ * rather than on the page body or a popup that is closing. Controls inside
  * node views, such as an atomic block's menu button, count as chosen. */
 function focusMovedOn(editor: Editor) {
   const active = editor.view.dom.ownerDocument.activeElement;
   if (!active || active === active.ownerDocument.body) return false;
-  if (active === editor.view.dom) return false;
   const popup = active.closest(POPUP);
   return !popup || popup.hasAttribute("data-open");
 }

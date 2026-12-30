@@ -104,6 +104,12 @@ test("a double click opens the website, without a card in the way", async ({
   await expect(popup(page)).toHaveCount(0);
 });
 
+/** Enough lines between a link and the next text, which its form would cover. */
+const linesUnderForm = () =>
+  Array.from({ length: 10 }, (_, index) =>
+    block("paragraph", `Line ${index + 1}`),
+  );
+
 test("the link button is beside “Display as” while only a link is selected", async ({
   isMobile,
   page,
@@ -111,6 +117,7 @@ test("the link button is beside “Display as” while only a link is selected",
   test.skip(isMobile, "On a phone the actions of a link come first");
   const editor = await openNote(page, [
     block("paragraph", [link("the seed list")]),
+    ...linesUnderForm(),
     block("paragraph", "Plain words"),
   ]);
   const button = toolbar(page).getByRole("button", { name: "Edit link" });
@@ -126,9 +133,51 @@ test("the link button is beside “Display as” while only a link is selected",
   await expect(address(page)).toHaveValue(SEEDS);
   await expect(linkText(page)).toHaveValue("the seed list");
   await page.keyboard.press("Escape");
-  await selectLines(lines(editor).nth(1));
+  await selectLines(lines(editor).last());
   await expect(toolbar(page)).toBeVisible();
   await expect(button).toHaveCount(0);
+});
+
+test("a click in the text counts while the form is still closing", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Clicks with a mouse");
+  const editor = await openNote(page, [
+    block("paragraph", [link("the seed list")]),
+    ...linesUnderForm(),
+    block("paragraph", "Plain words"),
+  ]);
+  await selectLines(lines(editor).first());
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(address(page)).toBeFocused();
+  await popup(page).evaluate(async (form) => {
+    await Promise.all(form.getAnimations().map(({ finished }) => finished));
+  });
+  await settle(page);
+  await page.keyboard.press("Escape");
+  await expect(popup(page)).toHaveAttribute("data-closed");
+  // The form is gone just before the editor hears where the click put the
+  // cursor. That is a moment in 100 ms, so the form waits for it here.
+  await popup(page).evaluate((form) => {
+    // One that ended just before the pause is not in the list later.
+    const closing = form.getAnimations();
+    for (const animation of closing) animation.pause();
+    const end = () => {
+      if (!document.activeElement?.closest("[contenteditable=true]")) return;
+      window.removeEventListener("selectionchange", end, true);
+      for (const animation of closing) animation.finish();
+    };
+    window.addEventListener("selectionchange", end, true);
+  });
+  await lines(editor)
+    .last()
+    .click({ position: { x: 30, y: 12 } });
+  await expect(popup(page)).toHaveCount(0);
+  await settle(page);
+  await page.keyboard.insertText("!");
+  await expect(lines(editor).last()).toHaveText(/^Pl.*!.*rds$/);
+  await expect(lines(editor).first()).toHaveText("the seed list");
 });
 
 test("on a phone, the actions of a link come first in the toolbar", async ({

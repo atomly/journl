@@ -1,6 +1,23 @@
 import { getMarkRange } from "@tiptap/core";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
+import { safeEditorUrl } from "./schema";
+
+/** A website without its scheme, such as `example.com/seeds`. */
+const WEBSITE = /^[^\s/?#:@.]+(\.[^\s/?#:@.]+)+(:\d+)?([/?#]|$)/;
+
+/**
+ * The address that someone means with what they typed, or nothing if a link
+ * can't lead there.
+ *
+ * @example linkAddress("example.com") // "https://example.com"
+ */
+export function linkAddress(typed: string): string {
+  const text = typed.trim();
+  const address = WEBSITE.test(text) ? `https://${text}` : text;
+  if (/^https?:/i.test(address) && !URL.canParse(address)) return "";
+  return safeEditorUrl(address);
+}
 
 /** Capture before a toolbar or asynchronous resolver changes the selection. */
 export function captureLink(state: EditorState) {

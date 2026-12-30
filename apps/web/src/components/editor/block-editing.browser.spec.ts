@@ -182,7 +182,9 @@ test("a plain link exposes consistent display choices and converts to a card", a
   await typeParagraphs(editor, ["Example link"]);
   await selectEditorText(editor);
   await applyEditorLink(page, "https://example.com");
-  await editor.getByRole("link", { name: "Example link" }).click();
+  await expect(
+    editor.getByRole("link", { name: "Example link" }),
+  ).toBeVisible();
   await page.getByRole("button", { exact: true, name: "Display as" }).click();
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Mention" }),

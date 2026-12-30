@@ -59,6 +59,33 @@
   overflow-wrap: anywhere;
 }
 
+/* A link has less to say than a note, so its card is one line. */
+.content-link-card {
+  width: max-content;
+  max-width: min(21rem, calc(100vw - 2rem));
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.7rem;
+}
+
+.content-link-card > a {
+  min-width: 0;
+  padding-inline: 0.25rem;
+}
+
+.content-link-card > a > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content-link-card > button.content-reference-open {
+  flex-shrink: 0;
+  color: inherit;
+  font-weight: 500;
+}
+
 .content-reference-home {
   display: flex;
   align-items: center;

@@ -390,12 +390,16 @@
   font-size: 0.8em;
   color: var(--muted-foreground);
 }
-.better-editor-tiptap a[data-better-editor-link] {
-  color: #00e;
-  text-decoration: underline;
+/* Also for the controls of a link, which are not in the text. */
+:root {
+  --better-editor-link: #00e;
 }
-.dark .better-editor-tiptap a[data-better-editor-link] {
-  color: #958df1;
+.dark {
+  --better-editor-link: #958df1;
+}
+.better-editor-tiptap a[data-better-editor-link] {
+  color: var(--better-editor-link);
+  text-decoration: underline;
 }
 
 /* One contrast level for every editor menu, in either theme. */

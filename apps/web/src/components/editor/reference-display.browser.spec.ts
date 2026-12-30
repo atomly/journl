@@ -130,6 +130,7 @@ test("a menu offers only the ways that work: in a table, and for a website", asy
 });
 
 test("the choices for a link follow the caret, and somebody else's edits", async ({
+  isMobile,
   page,
 }) => {
   const link = {
@@ -141,14 +142,21 @@ test("the choices for a link follow the caret, and somebody else's edits", async
   const line = block("paragraph", content);
   const editor = await openNote(page, [line]);
   const display = page.getByRole("button", { exact: true, name: "Display as" });
+  /** A phone always has the toolbar. A computer shows it for selected words. */
+  const goToLink = async () => {
+    await placeCaret(lines(editor).first(), "Before the".length);
+    if (isMobile) return;
+    await expect(page.getByRole("toolbar")).toHaveCount(0);
+    await editor.getByRole("link").selectText();
+  };
   await placeCaret(lines(editor).first(), 2);
   await expect(display).toHaveCount(0);
-  await placeCaret(lines(editor).first(), "Before the".length);
+  await goToLink();
   await expect(display).toBeVisible();
   await placeCaret(lines(editor).first(), 2);
   await expect(display).toHaveCount(0);
 
-  await placeCaret(lines(editor).first(), "Before the".length);
+  await goToLink();
   await display.click();
   const card = page.getByRole("menuitem", { exact: true, name: "Card" });
   await expect(card).toBeVisible();

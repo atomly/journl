@@ -5,7 +5,7 @@ import {
 import { journlDocument } from "@acme/document/definition";
 import { AtSign } from "lucide-react";
 
-/** Opens the same list as typing `@`. The editor needs `createNoteLinks`. */
+/** Opens the same list as typing `@`. The editor needs `noteLinks`. */
 const linkToNote: SlashMenuItem = {
   group: "Links",
   icon: AtSign,

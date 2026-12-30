@@ -18,6 +18,7 @@ import {
   selectedBlocks,
 } from "./commands";
 import { blockAt, identityExtension } from "./identity";
+import { keysExtension } from "./keys";
 import { captureLink } from "./links";
 
 const p = (id: string, text = id) =>
@@ -30,7 +31,8 @@ function setup(blocks = [p("a", "abcdef"), p("b")]) {
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(createId),
+      editingExtension(),
+      keysExtension(createId),
       identityExtension(createId),
     ],
   });

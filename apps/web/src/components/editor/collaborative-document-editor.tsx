@@ -21,7 +21,7 @@ import { useJournlAgent } from "~/hooks/use-journl-agent";
 import { noteCommands } from "./block-commands";
 import { DocumentWritingStatus } from "./document-writing-status";
 import { NoteLinkMenu } from "./note-link-menu";
-import { createNoteLinks } from "./note-links";
+import { noteLinks } from "./note-links";
 import {
   KnownReferencesContext,
   ReferenceClientContext,
@@ -61,11 +61,7 @@ export function CollaborativeDocumentEditor({
     };
   }, [instance, props.agentEditorId, props.writer, registerEditor]);
   const services = useDocumentServices(props.services);
-  const [noteLinks] = useState(createNoteLinks);
-  const [extensions] = useState(() => [
-    ...(props.extensions ?? []),
-    noteLinks.extension,
-  ]);
+  const [extensions] = useState(() => [...(props.extensions ?? []), noteLinks]);
   return (
     <ReferenceClientContext.Provider value={references ?? null}>
       <KnownReferencesContext.Provider value={knownReferences}>
@@ -90,11 +86,7 @@ export function CollaborativeDocumentEditor({
       {/* App-owned affordance driven by the editor's exposed selection state. */}
       {instance ? <SelectionQuoteAction editor={instance} /> : null}
       {instance ? (
-        <NoteLinkMenu
-          documentId={props.document.id}
-          editor={instance}
-          keys={noteLinks.keys}
-        />
+        <NoteLinkMenu documentId={props.document.id} editor={instance} />
       ) : null}
     </ReferenceClientContext.Provider>
   );

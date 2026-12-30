@@ -272,42 +272,62 @@ export function splitBlock(
   );
 }
 
-/** Join adjacent text blocks. The first identity survives; child IDs retain order. */
+/** Add blocks at the start or end of a block's children. */
+export function insertChildren(
+  transaction: Transaction,
+  id: string,
+  content: Fragment,
+  at: "start" | "end",
+): Transaction {
+  const { node, pos } = blockAt(transaction.doc, id);
+  const body = node.firstChild;
+  const group = transaction.doc.type.schema.nodes.betterEditorChildren;
+  if (!body || !group) throw new Error(`Block cannot have children: ${id}`);
+  const start = pos + 1 + body.nodeSize;
+  if (node.childCount === 1)
+    return transaction.insert(start, group.createChecked(null, content));
+  return transaction.insert(
+    at === "start" ? start + 1 : pos + node.nodeSize - 2,
+    content,
+  );
+}
+
+/** Remove a block, and the group around it if nothing else is in there. */
+export function removeBlock(transaction: Transaction, id: string): Transaction {
+  const { node, pos } = blockAt(transaction.doc, id);
+  const $pos = transaction.doc.resolve(pos);
+  return $pos.depth && $pos.parent.childCount === 1
+    ? transaction.delete($pos.before(), $pos.after())
+    : transaction.delete(pos, pos + node.nodeSize);
+}
+
+/**
+ * Put the text of the next block at the end of another. The first identity
+ * survives, and so do the blocks inside both, in their order.
+ */
 export function joinBlocks(
   transaction: Transaction,
-  leftId: string,
-  rightId: string,
+  id: string,
+  nextId: string,
 ): Transaction {
-  const left = blockAt(transaction.doc, leftId);
-  const right = blockAt(transaction.doc, rightId);
-  const a = required(left.node.firstChild);
-  const b = required(right.node.firstChild);
+  const { node, pos } = blockAt(transaction.doc, id);
+  const next = blockAt(transaction.doc, nextId);
+  const body = required(node.firstChild);
+  const { content } = required(next.node.firstChild);
   if (
-    left.pos + left.node.nodeSize !== right.pos ||
-    !a.isTextblock ||
-    !b.isTextblock ||
-    !a.type.validContent(a.content.append(b.content))
+    next.pos <= pos ||
+    !body.isTextblock ||
+    !next.node.firstChild?.isTextblock ||
+    !body.type.validContent(body.content.append(content))
   )
     throw new Error("Blocks cannot be joined");
-  const children = (
-    left.node.childCount === 2 ? left.node.child(1).content : Fragment.empty
-  ).append(
-    right.node.childCount === 2 ? right.node.child(1).content : Fragment.empty,
-  );
-  const joined = left.node.type.createChecked(left.node.attrs, [
-    a.copy(a.content.append(b.content)),
-    ...(children.size
-      ? [
-          required(
-            transaction.doc.type.schema.nodes.betterEditorChildren,
-          ).createChecked(null, children),
-        ]
-      : []),
-  ]);
-  transaction.replaceWith(left.pos, right.pos + right.node.nodeSize, joined);
-  return transaction.setSelection(
-    TextSelection.create(transaction.doc, left.pos + 2 + a.content.size),
-  );
+  const inside = next.pos < pos + node.nodeSize ? "start" : "end";
+  removeBlock(transaction, nextId);
+  if (next.node.childCount === 2)
+    insertChildren(transaction, id, next.node.child(1).content, inside);
+  const end = pos + 2 + body.content.size;
+  transaction.insert(end, content);
+  return transaction.setSelection(TextSelection.create(transaction.doc, end));
 }
 
 export function identityExtension(createId: IdFactory): Extension {

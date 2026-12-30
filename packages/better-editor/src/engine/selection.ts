@@ -134,6 +134,15 @@ export function gapCursorAtEnd(doc: Node): GapCursor | undefined {
   return selection instanceof GapCursor ? selection : undefined;
 }
 
+/** The nearest place to write: text, or below everything if there is none. */
+export function nearestCursor($pos: ResolvedPos): Selection | undefined {
+  return (
+    Selection.findFrom($pos, 1, true) ??
+    Selection.findFrom($pos, -1, true) ??
+    gapCursorAtEnd($pos.doc)
+  );
+}
+
 /** Replacing a body or the document cannot map text offsets through deleted
  * positions. Anchor each endpoint to the stable block that owns its text. */
 export function restoreBlockSelection(before: EditorState, tr: Transaction) {

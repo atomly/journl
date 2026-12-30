@@ -55,7 +55,7 @@ function setup() {
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
-      editingExtension(() => crypto.randomUUID()),
+      editingExtension(),
       identityExtension(() => crypto.randomUUID()),
     ],
   });

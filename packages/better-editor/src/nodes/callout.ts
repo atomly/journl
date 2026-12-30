@@ -7,6 +7,7 @@ import { blockProps } from "./properties";
 export const callout = defineBlock("callout", {
   content: "inline",
   html: { write: ({ text }) => `<aside>${text}</aside>` },
+  keys: { backspaceAtStart: "become text", enterAtEnd: "text below" },
   // GitHub's syntax for a callout. Other readers show it as a quote.
   markdown: {
     read: (node, { body }) =>

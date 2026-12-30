@@ -5,7 +5,6 @@ import {
   getSchema,
 } from "@tiptap/core";
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
-import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import { encodeBlocks } from "../serialization/tiptap";
@@ -18,11 +17,12 @@ import { compileExtensions, firstBlock } from "./compile";
 import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
+import { keysExtension } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
 import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
-import { gapCursorAtEnd } from "./selection";
+import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
 import { writingExtension } from "./writing-extension";
@@ -207,9 +207,10 @@ export function mountEditor({
       blockDragExtension,
       meantBlockExtension,
       clipboardPasteExtension(() => createEditorId()),
-      editingExtension(() => createEditorId(), { history: !collaboration }),
+      editingExtension({ history: !collaboration }),
       writingExtension(() => createEditorId()),
-      suggestionExtension(() => createEditorId()),
+      keysExtension(() => createEditorId(), { history: !collaboration }),
+      suggestionExtension(),
       identityExtension(() => createEditorId()),
       toggleExtension,
       blockSelectionExtension,
@@ -228,14 +229,10 @@ export function mountEditor({
     },
     ...(content.onUpdate && { onUpdate: content.onUpdate }),
   });
-  // Atom-only documents have no text caret. Initialize an empty native gap
-  // selection before user input rather than implicitly selecting an atom.
-  if (
-    editor.state.selection instanceof NodeSelection &&
-    !Selection.findFrom(editor.state.doc.resolve(0), 1, true)
-  ) {
-    const gap = gapCursorAtEnd(editor.state.doc);
-    if (gap) editor.view.dispatch(editor.state.tr.setSelection(gap));
+  const { selection, tr } = editor.state;
+  if (!selection.$from.parent.isTextblock) {
+    const start = nearestCursor(selection.$from);
+    if (start) editor.view.dispatch(tr.setSelection(start));
   }
   return editor;
 }

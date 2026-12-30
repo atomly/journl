@@ -57,33 +57,9 @@ export function clearBlockSelection(
 
 /**
  * Marks selected blocks, and the blocks inside them, with
- * `data-block-selected`. Escape, Enter and the arrow keys go back to a text
- * cursor. Typing does nothing, so a stray key never replaces whole blocks.
+ * `data-block-selected`.
  */
 export const blockSelectionExtension = Extension.create({
-  addKeyboardShortcuts() {
-    const leave = (at: "start" | "end") => {
-      const tr = clearBlockSelection(this.editor.state, at);
-      if (tr) this.editor.view.dispatch(tr.scrollIntoView());
-      return Boolean(tr);
-    };
-    const remove = () => {
-      const { state, view } = this.editor;
-      if (!hasBlockSelection(state) || !view.editable) return false;
-      view.dispatch(state.tr.deleteSelection().scrollIntoView());
-      return true;
-    };
-    return {
-      ArrowDown: () => leave("end"),
-      ArrowLeft: () => leave("start"),
-      ArrowRight: () => leave("end"),
-      ArrowUp: () => leave("start"),
-      Backspace: remove,
-      Delete: remove,
-      Enter: () => leave("end"),
-      Escape: () => leave("start"),
-    };
-  },
   addProseMirrorPlugins: () => [
     new Plugin({
       props: {
@@ -106,10 +82,8 @@ export const blockSelectionExtension = Extension.create({
           });
           return DecorationSet.create(state.doc, selected);
         },
-        handleTextInput: (view) => hasBlockSelection(view.state),
       },
     }),
   ],
   name: "better-editor-block-selection",
-  priority: 1060,
 });

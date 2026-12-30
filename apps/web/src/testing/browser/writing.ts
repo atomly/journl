@@ -188,6 +188,22 @@ export async function placeCaret(line: Locator, characters?: number) {
 /** Put the caret at the end of a line. */
 export const placeCaretAtEnd = (line: Locator) => placeCaret(line);
 
+/** Drag a box around blocks, which selects each of them as a whole. */
+export async function selectBlocks(first: Locator, last: Locator) {
+  const page = first.page();
+  const area = await pageEditor(page).boundingBox();
+  const top = await first.boundingBox();
+  const bottom = await last.boundingBox();
+  if (!area || !top || !bottom) throw new Error("A block is not on screen");
+  await page.mouse.move(area.x + area.width - 8, top.y + top.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bottom.x + 20, bottom.y + bottom.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await settle(page);
+}
+
 /** What copying the selection gives to another app. */
 export function copied(
   editor: Locator,

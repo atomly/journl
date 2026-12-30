@@ -33,6 +33,13 @@ export const heading = defineBlock("heading", {
     },
     write: ({ props: { level = 1 }, text }) => `<h${level}>${text}</h${level}>`,
   },
+  keys: ({ isToggleable }, { open }) =>
+    isToggleable
+      ? {
+          emptyLastLineInside: "leave",
+          enterAtEnd: open ? "text inside" : "text below",
+        }
+      : { enterAtEnd: "text" },
   markdown: {
     read: (node, { inline }) =>
       node.type === "heading"

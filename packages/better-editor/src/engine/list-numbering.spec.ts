@@ -11,6 +11,7 @@ import {
   testDocumentNode as toTiptapDocument,
 } from "../testing/extensions";
 import { blockAt } from "./identity";
+import { keysExtension } from "./keys";
 import { listNumberingKey } from "./list-numbering";
 import { changeBlockType } from "./writing";
 import { writingExtension } from "./writing-extension";
@@ -82,6 +83,7 @@ test("Enter and type conversion continue an implicit numbered run", () => {
     element: document.createElement("div"),
     extensions: [
       ...testDocumentExtensions(),
+      keysExtension(() => "new-item"),
       writingExtension(() => "new-item"),
     ],
   });

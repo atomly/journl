@@ -1,7 +1,13 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { DefinitionName } from "./compose";
 import type { BlockList, HtmlFormat, MarkdownFormat } from "./formats";
-import type { BlockMenuEntry, ContentKind, Fallback } from "./types";
+import type {
+  BlockKeys,
+  BlockMenuEntry,
+  BlockNow,
+  ContentKind,
+  Fallback,
+} from "./types";
 import { validateProps } from "./validate";
 
 /**
@@ -43,11 +49,18 @@ export function defineBlock<
     outline?: (props: StandardSchemaV1.InferOutput<S>) => number | undefined;
     /** Whether it has an arrow that hides the blocks inside it. */
     collapsible?: (props: StandardSchemaV1.InferOutput<S>) => boolean;
+    /** What Enter, Backspace and Mod+Enter do in it. */
+    keys?:
+      | BlockKeys<StandardSchemaV1.InferOutput<S>>
+      | ((
+          props: StandardSchemaV1.InferOutput<S>,
+          now: BlockNow,
+        ) => BlockKeys<StandardSchemaV1.InferOutput<S>>);
   } & (C extends "none"
     ? { fallback: (props: StandardSchemaV1.InferOutput<S>) => Fallback }
     : { fallback?: never }),
 ) {
-  const { props, content, fallback, placeholder } = options;
+  const { props, content, fallback, keys, placeholder } = options;
   return Object.freeze({
     collapsible: options.collapsible,
     content,
@@ -56,6 +69,12 @@ export function defineBlock<
       ? (input: unknown) => fallback(validateProps(props, input, name))
       : undefined,
     html: options.html,
+    keys: keys
+      ? (input: unknown, now: BlockNow) =>
+          typeof keys === "function"
+            ? keys(validateProps(props, input, name), now)
+            : keys
+      : undefined,
     kind: "block" as const,
     list: options.list,
     markdown: options.markdown,

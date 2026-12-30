@@ -4,12 +4,12 @@ import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import {
   closeNoteLinks,
-  createNoteLinks,
   insertNoteLink,
   noteLinkQuery,
+  noteLinks,
 } from "./note-links";
 
 const note = {
@@ -25,13 +25,12 @@ function write(
   text: string,
   block: Pick<DocumentBlock, "type"> = { type: "paragraph" },
 ) {
-  const { extension, keys } = createNoteLinks();
   const element = document.createElement("div");
   document.body.append(element);
   const editor = createEditor({
     definition: journlDocument,
     element,
-    extensions: [extension],
+    extensions: [noteLinks],
     initialBlocks: [{ content: text, id: "p", ...block } as DocumentBlock],
   });
   onTestFinished(() => {
@@ -39,7 +38,7 @@ function write(
     element.remove();
   });
   caret(editor, text.length);
-  return { editor, keys };
+  return { editor };
 }
 
 /** Put the caret, or a selection, in the only block. Offsets count its text. */
@@ -123,24 +122,6 @@ test("a closed menu stays closed until the next @", () => {
   expect(typed(editor)).toBeUndefined();
   type(editor, " @w");
   expect(typed(editor)).toBe("w");
-});
-
-test("Escape closes the menu, and other keys reach the list first", () => {
-  const { editor, keys } = write("");
-  keys.onKeyDown = vi.fn(() => true);
-  const press = (key: string) => {
-    const event = new KeyboardEvent("keydown", { cancelable: true, key });
-    editor.view.dom.dispatchEvent(event);
-    return event.defaultPrevented;
-  };
-  press("ArrowDown");
-  expect(keys.onKeyDown).not.toHaveBeenCalled();
-  type(editor, "@b");
-  expect(press("Enter")).toBe(true);
-  expect(keys.onKeyDown).toHaveBeenCalledOnce();
-  expect(editor.state.doc.textContent).toBe("@b");
-  press("Escape");
-  expect(typed(editor)).toBeUndefined();
 });
 
 test("a picked note replaces what was typed, and undo brings it back", () => {

@@ -22,6 +22,8 @@ Intentional exceptions:
   descriptions, validation and focus through native `render` composition.
 - Drawer retains Vaul and its genuine trigger API, swipe behavior and existing
   DrawerProvider. A Drawer replacement is separate from removing Radix shims.
+- BottomSheet is a panel at the bottom of a phone that leaves the page usable. It
+  uses Base UI's Drawer, and has no counterpart upstream.
 - Calendar, carousel, command palette and notifications retain React Day Picker,
   Embla, cmdk and Sonner. These are also normal upstream dependencies.
 - The shared Button retains Journl's `background` variant. Popup wrappers retain

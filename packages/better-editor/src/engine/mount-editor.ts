@@ -10,6 +10,7 @@ import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import type { DocumentDefinition } from "../spec/types";
 import { blockDragExtension } from "./block-drag";
+import { blockOutlineExtension } from "./block-outline";
 import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { gapCursorExtension } from "./commands";
@@ -204,6 +205,7 @@ export function mountEditor({
       identityExtension(() => createEditorId()),
       toggleExtension,
       blockSelectionExtension,
+      blockOutlineExtension,
       listNumberingExtension,
     ],
     onBeforeCreate: ({ editor }) => {

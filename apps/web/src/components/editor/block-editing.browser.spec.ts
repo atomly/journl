@@ -10,7 +10,9 @@ import {
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
+  closeBlockActions,
   colorOf,
   copied,
   expectOutline,
@@ -61,21 +63,19 @@ test("selected blocks indent together and a child handle remains stable across i
   // On a phone it is as wide as the margin.
   expect((await handle.boundingBox())?.width).toBe(isMobile ? 20 : 12);
   await handle.click();
-  const duplicate = page.getByRole("menuitem", {
-    exact: true,
-    name: "Duplicate block",
-  });
-  await duplicate.hover();
-  await expect(page.getByRole("tooltip")).toContainText("Duplicate");
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Undo" }),
-  ).toBeVisible();
-  // The first Escape can close the tooltip only.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  // The menu selected its block, so a copy has that block only.
+  await expect(blockAction(page, "Undo")).toBeVisible();
+  // The bar of a phone has words under its icons, and no tooltips.
+  if (!isMobile) {
+    await blockAction(page, "Duplicate block").hover();
+    await expect(page.getByRole("tooltip")).toContainText("Duplicate");
+    // The first Escape can close the tooltip only.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    if (await page.getByRole("menu").count())
+      await page.keyboard.press("Escape");
+  }
+  await closeBlockActions(page);
+  // The handle selected its block, so a copy has that block only.
   expect(await copied(editor)).toBe("Second");
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
@@ -117,6 +117,7 @@ test("select-all text keeps formatting controls available and saves their change
 });
 
 test("tables are discoverable and row/column edits save on the actual route", async ({
+  isMobile,
   page,
 }) => {
   const editor = pageEditor(page);
@@ -124,19 +125,18 @@ test("tables are discoverable and row/column edits save on the actual route", as
   const table = editor.locator("table");
   await expect(table.locator("tr")).toHaveCount(3);
   await expect(table.locator("tr").first().locator("td")).toHaveCount(3);
-  await table.locator("td").first().hover();
-  await blockHandle(page).click();
-  await page.getByRole("menuitem", { exact: true, name: "Rows" }).hover();
-  await page
-    .getByRole("menuitem", { exact: true, name: "Insert row below" })
-    .click();
+  const change = async (axis: string, name: string) => {
+    await table.locator("td").first().hover();
+    await blockHandle(page).click();
+    // The bar of a phone has one list with everything for the table.
+    if (isMobile) await blockAction(page, "Table").click();
+    else await blockAction(page, axis).hover();
+    await blockAction(page, name).click();
+    await closeBlockActions(page);
+  };
+  await change("Rows", "Insert row below");
   await expect(table.locator("tr")).toHaveCount(4);
-  await table.locator("td").first().hover();
-  await blockHandle(page).click();
-  await page.getByRole("menuitem", { exact: true, name: "Columns" }).hover();
-  await page
-    .getByRole("menuitem", { exact: true, name: "Insert column right" })
-    .click();
+  await change("Columns", "Insert column right");
   await expect(table.locator("tr").first().locator("td")).toHaveCount(4);
   const wrapper = await tableScroller(table);
   await wrapper.evaluate(async (element) => {

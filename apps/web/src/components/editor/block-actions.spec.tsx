@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createEditor } from "@acme/better-editor/engine/editor";
+import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { journlDocument } from "@acme/document/definition";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -58,7 +59,13 @@ test("retained history actions cannot mutate an editor after it becomes read-onl
   document.body.append(host);
   const root = createRoot(host);
   try {
-    await act(async () => root.render(<BlockActions editor={editor} />));
+    await act(async () =>
+      root.render(
+        <EditorRoot editor={editor}>
+          <BlockActions />
+        </EditorRoot>,
+      ),
+    );
     const undo = host.querySelector<HTMLButtonElement>(
       'button[aria-label^="Undo"]',
     );

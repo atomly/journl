@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { createEditor } from "@acme/better-editor/engine/editor";
+import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { journlDocument } from "@acme/document/definition";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { act, type ReactNode } from "react";
@@ -74,7 +75,9 @@ test("retained link actions use mapped current ranges and refuse readonly or cha
   try {
     await act(async () =>
       root.render(
-        <ReferenceDisplayItems editor={editor} insertReference={insert} />,
+        <EditorRoot editor={editor}>
+          <ReferenceDisplayItems editor={editor} insertReference={insert} />
+        </EditorRoot>,
       ),
     );
     const card = callbacks.get("Card");
@@ -127,7 +130,9 @@ test("standalone display controls follow caret changes within one paragraph", as
     );
     await act(async () =>
       root.render(
-        <ReferenceDisplayControl editor={editor} insertReference={() => {}} />,
+        <EditorRoot editor={editor}>
+          <ReferenceDisplayControl editor={editor} insertReference={() => {}} />
+        </EditorRoot>,
       ),
     );
     expect(host.querySelector("button")).toBeNull();
@@ -181,7 +186,11 @@ test("retained reference conversion cannot mutate a readonly or destroyed editor
   const root = createRoot(host);
   try {
     await act(async () =>
-      root.render(<ReferenceDisplayItems editor={editor} />),
+      root.render(
+        <EditorRoot editor={editor}>
+          <ReferenceDisplayItems editor={editor} />
+        </EditorRoot>,
+      ),
     );
     const link = callbacks.get("Link");
     expect(link).toBeTypeOf("function");

@@ -4,7 +4,9 @@ import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { savedIds } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
+  closeBlockActions,
   expectOutline,
   lines,
   outline,
@@ -56,13 +58,11 @@ test("split, duplicate, nest, undo and reload preserve committed block identitie
   const written = lines(editor).filter({ hasText: marker });
   await written.hover();
   await blockHandle(page).click();
-  await page
-    .getByRole("menuitem", { exact: true, name: "Duplicate block" })
-    .click();
-  await expect(
-    page.getByRole("menu", { exact: true, name: "Block actions" }),
-  ).toBeHidden();
+  await blockAction(page, "Duplicate block").click();
+  await closeBlockActions(page);
   await expect(written).toHaveCount(2);
+  // The bar of a phone takes the place of the keyboard, until the next tap.
+  if (info.project.name === "mobile-webkit") await placeCaret(written.last());
   await page.keyboard.press("Tab");
   // The copy goes inside the line that it was copied from.
   const nested = [marker, `  ${marker}`];

@@ -3,10 +3,10 @@ import { createEditor } from "@acme/better-editor/engine/editor";
 import { paragraph } from "@acme/better-editor/nodes/paragraph";
 import { quote } from "@acme/better-editor/nodes/quote";
 import { compose } from "@acme/better-editor/spec/compose";
+import { blockTypes } from "@acme/better-editor/ui/block-types";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { expect, test } from "vitest";
-import { blockTypes } from "./block-type-menu";
 
 function types(...blocks: DocumentBlock[]) {
   const editor = createEditor({

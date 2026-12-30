@@ -7,6 +7,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
+import { useIsMobile } from "@acme/ui/use-mobile";
 import {
   autoUpdate,
   type Middleware,
@@ -31,7 +32,9 @@ import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
 import { lastPress } from "../engine/page-pointer";
 import { slashKey } from "../engine/suggestions";
+import { BlockBar } from "./block-bar";
 import { blockExtent } from "./block-extent";
+import { BlockMenuTarget } from "./block-menu";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
 import { firstLine } from "./first-line";
 import { useEditorSnapshot } from "./use-editor-snapshot";
@@ -111,7 +114,10 @@ function partOf(handle: Element, clientY: number) {
   };
 }
 
-/** The handle of the meant block. It opens the block's menu and starts a drag. */
+/**
+ * The handle of the meant block. It starts a drag, and opens the block's menu.
+ * On a phone, the same menu is a bar at the bottom.
+ */
 export function TiptapSideMenu({
   editor,
   visible,
@@ -125,6 +131,7 @@ export function TiptapSideMenu({
 }) {
   const state = useEditorSnapshot(editor);
   const large = useLargeControls();
+  const phone = useIsMobile();
   const id = useMeantBlock(editor);
   const consumedClick = useRef(false);
   const dragClosedMenu = useRef(false);
@@ -272,114 +279,134 @@ export function TiptapSideMenu({
       </Button>
     </EditorHint>
   );
+  const target = {
+    blockId: selectedBlocks(editor.state).length > 1 ? undefined : id,
+    editor,
+  };
+  const menu = renderMenu(target);
   return (
-    <div
-      data-tiptap-controls=""
-      data-tiptap-owner={editor.instanceId}
-      data-tiptap-side-menu=""
-      className="better-editor-side-menu"
-      data-touch={large ? "true" : undefined}
-      ref={floating.refs.setFloating}
-      style={{
-        ...floating.floatingStyles,
-        // What the styles draw the controls from.
-        "--better-editor-block-height": `${drawn?.height ?? 0}px`,
-        "--better-editor-first-line": `${drawn?.firstLine ?? 0}px`,
-        // Until it has a position, it would cover whatever is now at its
-        // old one, such as the arrow of a toggle.
-        visibility: floating.isPositioned ? undefined : "hidden",
-      }}
-    >
-      {!large && addBlock}
-      <DropdownMenu
-        modal={false}
-        open={open}
-        onOpenChange={(value, details) => {
-          if (value && (press || consumedClick.current)) {
-            details.cancel();
-            return;
-          }
-          if (value) {
-            dragClosedMenu.current = false;
-            select(id);
-          }
-          setOpen(value);
+    <>
+      <div
+        data-tiptap-controls=""
+        data-tiptap-owner={editor.instanceId}
+        data-tiptap-side-menu=""
+        className="better-editor-side-menu"
+        data-touch={large ? "true" : undefined}
+        ref={floating.refs.setFloating}
+        style={{
+          ...floating.floatingStyles,
+          // What the styles draw the controls from.
+          "--better-editor-block-height": `${drawn?.height ?? 0}px`,
+          "--better-editor-first-line": `${drawn?.firstLine ?? 0}px`,
+          // Until it has a position, it would cover whatever is now at its
+          // old one, such as the arrow of a toggle.
+          visibility: floating.isPositioned ? undefined : "hidden",
         }}
       >
-        <DropdownMenuTrigger
-          ref={keepFinger}
-          onPointerDown={(event) => {
-            if (event.button !== 0 || !event.isPrimary || press) return;
-            // The release opens the menu, not the click after it.
-            consumedClick.current = true;
-            // Take the block that the person sees the handle beside.
-            const target = typeof drawn?.id === "string" ? drawn.id : id;
-            setMeantBlock(editor, target);
-            // Otherwise an embedded page would take the pointer during a drag.
-            event.currentTarget.setPointerCapture(event.pointerId);
-            setMenuAnchor(partOf(event.currentTarget, event.clientY));
-            setPress({
-              id: target,
-              pointerId: event.pointerId,
-              x: event.clientX,
-              y: event.clientY,
-            });
-          }}
-          onKeyDown={() => {
-            if (press) return;
-            consumedClick.current = false;
-            setMenuAnchor(undefined);
-          }}
-          onMouseDown={(event) => {
-            event.preventBaseUIHandler();
-            // The note keeps the focus and the caret.
-            event.preventDefault();
-            if (lastPress() !== "touch") select(id);
-          }}
-          onClick={(event) => {
-            event.preventBaseUIHandler();
-            if (press || (consumedClick.current && isPointerClick(event)))
+        {!large && addBlock}
+        <DropdownMenu
+          modal={false}
+          open={open && !phone}
+          onOpenChange={(value, details) => {
+            if (value && (press || consumedClick.current)) {
+              details.cancel();
               return;
-            toggleMenu();
-          }}
-          render={
-            <EditorHint label="Drag to move">
-              <Button
-                aria-label="Block actions"
-                aria-description="Drag to move the block. The menu can move it too."
-                aria-pressed={drag ? true : undefined}
-                variant="ghost"
-                size="icon-sm"
-                className={cn(
-                  "better-editor-block-grip",
-                  drag?.copy
-                    ? "cursor-copy"
-                    : "cursor-grab active:cursor-grabbing",
-                )}
-                // A long press with a finger can start the browser's drag.
-                onDragStart={(event) => event.preventDefault()}
-              >
-                {renderHandle ?? <GripVertical />}
-              </Button>
-            </EditorHint>
-          }
-        />
-        <DropdownMenuContent
-          anchor={menuAnchor}
-          data-tiptap-controls=""
-          data-tiptap-owner={editor.instanceId}
-          finalFocus={() => {
-            return dragClosedMenu.current ? false : restoreEditorFocus(editor);
+            }
+            if (value) {
+              dragClosedMenu.current = false;
+              select(id);
+            }
+            setOpen(value);
           }}
         >
-          <DropdownMenuGroup>
-            {renderMenu({
-              blockId: selectedBlocks(editor.state).length > 1 ? undefined : id,
-              editor,
-            })}
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+          <DropdownMenuTrigger
+            ref={keepFinger}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !event.isPrimary || press) return;
+              // The release opens the menu, not the click after it.
+              consumedClick.current = true;
+              // Take the block that the person sees the handle beside.
+              const target = typeof drawn?.id === "string" ? drawn.id : id;
+              setMeantBlock(editor, target);
+              // Otherwise an embedded page would take the pointer during a drag.
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setMenuAnchor(partOf(event.currentTarget, event.clientY));
+              setPress({
+                id: target,
+                pointerId: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+              });
+            }}
+            onKeyDown={() => {
+              if (press) return;
+              consumedClick.current = false;
+              setMenuAnchor(undefined);
+            }}
+            onMouseDown={(event) => {
+              event.preventBaseUIHandler();
+              // The note keeps the focus and the caret.
+              event.preventDefault();
+              if (lastPress() !== "touch") select(id);
+            }}
+            onClick={(event) => {
+              event.preventBaseUIHandler();
+              if (press || (consumedClick.current && isPointerClick(event)))
+                return;
+              toggleMenu();
+            }}
+            render={
+              <EditorHint label="Drag to move">
+                <Button
+                  aria-label="Block actions"
+                  aria-description="Drag to move the block. The menu can move it too."
+                  aria-expanded={open}
+                  aria-pressed={drag ? true : undefined}
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    "better-editor-block-grip",
+                    drag?.copy
+                      ? "cursor-copy"
+                      : "cursor-grab active:cursor-grabbing",
+                  )}
+                  // A long press with a finger can start the browser's drag.
+                  onDragStart={(event) => event.preventDefault()}
+                >
+                  {renderHandle ?? <GripVertical />}
+                </Button>
+              </EditorHint>
+            }
+          />
+          <DropdownMenuContent
+            anchor={menuAnchor}
+            data-tiptap-controls=""
+            data-tiptap-owner={editor.instanceId}
+            finalFocus={() => {
+              return dragClosedMenu.current
+                ? false
+                : restoreEditorFocus(editor);
+            }}
+          >
+            <DropdownMenuGroup>
+              <BlockMenuTarget {...target}>{menu}</BlockMenuTarget>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {phone && (
+        <BlockBar
+          editor={editor}
+          open={open}
+          onClose={() => setOpen(false)}
+          onFollow={(next) => {
+            about.current = next;
+            setMeantBlock(editor, next);
+          }}
+        >
+          <BlockMenuTarget editor={editor}>{menu}</BlockMenuTarget>
+        </BlockBar>
+      )}
+    </>
   );
 }

@@ -41,7 +41,10 @@ export function TableMenuItems({
           key={label}
           hint={hint}
           disabled={disabled || !editable}
-          onClick={run}
+          onClick={() => {
+            run();
+            if (!editor.isDestroyed) editor.view.focus();
+          }}
         >
           {label}
         </EditorMenuItem>

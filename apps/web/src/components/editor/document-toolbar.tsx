@@ -9,6 +9,11 @@ import {
   setTextColor,
 } from "@acme/better-editor/engine/writing";
 import {
+  colorKinds,
+  colorSample,
+  editorColors,
+} from "@acme/better-editor/ui/block-colors";
+import {
   EditorHint,
   EditorMenuItem,
   EditorToolbarControl,
@@ -51,7 +56,6 @@ import { type ReactNode, useState } from "react";
 import { BlockActions } from "./block-actions";
 import { BlockTypeMenu } from "./block-type-menu";
 import type { DocumentEditorServices } from "./document-editor-services";
-import { colorKinds, colorSample, editorColors } from "./editor-colors";
 import { EditLinkButton, LinkCard, PhoneLinkButtons } from "./link-card";
 import {
   type InsertReference,
@@ -406,13 +410,11 @@ export function EditorToolbarItems({
 export function BlockMenuContent({
   editor,
   services = {},
-  blockId,
   insertReference,
   surface = "block",
 }: {
   editor: Editor;
   services?: DocumentEditorServices;
-  blockId?: string;
   surface?: "block" | "toolbar";
   insertReference?: InsertReference;
 }) {
@@ -427,12 +429,7 @@ export function BlockMenuContent({
       )}
       <BlockActions
         services={services}
-        editor={editor}
-        blockId={blockId}
         includeFormatting={surface === "block"}
-        includeDelete={
-          selectedBlock(editor.state)?.node.firstChild?.type.name !== "table"
-        }
       />
     </>
   );

@@ -1,6 +1,7 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
   lines,
   pageEditor,
@@ -161,9 +162,7 @@ for (const theme of ["light", "dark"]) {
     } else await paragraph.hover();
     await expect(blockHandle(page)).toBeVisible();
     await blockHandle(page).click();
-    await expect(
-      page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
-    ).toBeVisible();
+    await expect(blockAction(page, "Duplicate block")).toBeVisible();
   });
 }
 

@@ -6,6 +6,8 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import {
+  blockAction,
+  blockBar,
   blockHandle,
   expectHandleBeside,
   expectOutline,
@@ -47,9 +49,7 @@ for (const open of ["block menu", "colors"] as const)
       if (!isMobile) await alpha.hover();
       await expectHandleBeside(alpha);
       await blockHandle(page).click();
-      await expect(
-        page.getByRole("menuitem", { exact: true, name: "Delete block" }),
-      ).toBeVisible();
+      await expect(blockAction(page, "Delete block")).toBeVisible();
     }
     refuse();
     const editAgain = await reviewRefusedEdits(page);
@@ -58,6 +58,9 @@ for (const open of ["block menu", "colors"] as const)
     // Nothing that is still open can be used.
     for (const role of ["menuitem", "option"] as const)
       await expect(page.getByRole(role, { disabled: false })).toHaveCount(0);
+    await expect(
+      blockBar(page).getByRole("button", { disabled: false }),
+    ).toHaveCount(0);
     for (const name of ["Text red", "Block actions", "Reference actions"])
       await expect(
         page.getByRole("button", { disabled: false, exact: true, name }),
@@ -84,9 +87,7 @@ for (const open of ["block menu", "colors"] as const)
     if (!isMobile) await alpha.hover();
     await expectHandleBeside(alpha);
     await blockHandle(page).click();
-    await page
-      .getByRole("menuitem", { exact: true, name: "Duplicate block" })
-      .click();
+    await blockAction(page, "Duplicate block").click();
     await expectOutline(editor, ["Alpha", "Alpha", "Task", "const a = 1;"]);
     await expect(checkbox).toBeChecked();
   });

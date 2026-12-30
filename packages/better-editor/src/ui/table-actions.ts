@@ -32,6 +32,7 @@ export type TableMenuAction = {
   label: string;
   hint: string;
   disabled?: boolean;
+  /** It leaves the focus where it is. */
   run: () => void;
 };
 
@@ -74,7 +75,6 @@ export function tableMenuActions(
           if (!current || current.table.firstChild?.childCount) return;
           const tr = changeBlockType(editor.state, "table");
           if (tr) applyTableEdit(editor, tr);
-          editor.view.focus();
         },
       },
     ];
@@ -94,7 +94,6 @@ export function tableMenuActions(
       (tr) => applyTableEdit(editor, tr),
       editor.view,
     );
-    editor.view.focus();
     if (changed && (command === addColumnBefore || command === addColumnAfter))
       revealTableColumn(editor, target.id, added);
   };
@@ -166,7 +165,6 @@ export function tableMenuActions(
           );
           if (selection)
             editor.view.dispatch(editor.state.tr.setSelection(selection));
-          editor.view.focus();
         },
       });
     for (const orientation of orientations)
@@ -201,7 +199,6 @@ export function tableMenuActions(
               from + direction,
             );
             if (tr) applyTableEdit(editor, tr);
-            editor.view.focus();
           },
         });
       }
@@ -232,7 +229,6 @@ export function tableMenuActions(
               width,
             );
             if (tr) applyTableEdit(editor, tr);
-            editor.view.focus();
           },
         });
       }
@@ -256,7 +252,6 @@ export function tableMenuActions(
             [key]: table.attrs[key] ? 0 : 1,
           }),
         );
-        editor.view.focus();
       },
     });
   }

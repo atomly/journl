@@ -8,6 +8,7 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import {
+  blockAction,
   blockHandle,
   dropLines,
   expectDropLine,
@@ -167,10 +168,7 @@ for (const width of [390, 1024]) {
       grip.y + grip.height / 2,
     );
     await finger(session, "touchEnd");
-    const duplicate = page.getByRole("menuitem", {
-      exact: true,
-      name: "Duplicate block",
-    });
+    const duplicate = blockAction(page, "Duplicate block");
     await expect(duplicate).toBeVisible();
     await handle.scrollIntoViewIfNeeded();
     grip = await handle.boundingBox();
@@ -385,9 +383,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   let grip = await handle.boundingBox();
   const last = await rows.last().boundingBox();
   if (!grip || !last) throw new Error("Missing drag geometry");
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
-  ).toHaveCount(0);
+  await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
   await finger(
     session,
     "touchStart",
@@ -398,9 +394,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await finger(session, "touchMove", last.x + 30, last.y + last.height - 2);
   await finger(session, "touchEnd");
   await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
-  ).toHaveCount(0);
+  await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
   await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
@@ -425,9 +419,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
     grip.y + grip.height / 2,
   );
   await finger(session, "touchEnd");
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
-  ).toBeVisible();
+  await expect(blockAction(page, "Duplicate block")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();

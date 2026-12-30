@@ -9,6 +9,7 @@ export const quote = defineBlock("quote", {
     read: { matches: "blockquote" },
     write: ({ text }) => `<blockquote>${text}</blockquote>`,
   },
+  keys: { enterWhenEmpty: "leave" },
   markdown: {
     // One quote for each paragraph. Other blocks in it stay what they are.
     read: (node, { blocks }) =>

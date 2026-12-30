@@ -168,13 +168,15 @@ const becomeText = (state: EditorState): Answer =>
 /** Whether the cursor is in an empty block that Backspace only turns into text. */
 export function leavesWhenEmpty(state: EditorState) {
   const target = selectedBlock(state);
-  return Boolean(
-    target &&
-      state.selection instanceof TextSelection &&
-      state.selection.empty &&
-      !target.node.firstChild?.content.size &&
-      keysOf(state, target.node).enterWhenEmpty === "leave",
-  );
+  if (
+    !target ||
+    !(state.selection instanceof TextSelection) ||
+    !state.selection.empty ||
+    target.node.firstChild?.content.size
+  )
+    return false;
+  const keys = keysOf(state, target.node);
+  return keys.enterWhenEmpty === "leave" && Boolean(keys.backspaceAtStart);
 }
 
 /** Backspace. */

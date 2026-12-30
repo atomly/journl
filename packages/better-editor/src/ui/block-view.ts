@@ -2,6 +2,7 @@ import type { NodeViewRendererProps } from "@tiptap/core";
 import type { NodeView } from "@tiptap/pm/view";
 import { editorColor } from "../engine/colors";
 import { isCollapsed, isToggle, toggleCollapsed } from "../engine/toggle";
+import { asOneStep } from "../engine/undo-step";
 
 /** Controls are view state, outside contentDOM and clipboard/storage serialization. */
 export function blockView({
@@ -67,7 +68,7 @@ export function blockView({
       return;
     }
     editor.view.dispatch(
-      editor.state.tr.setNodeMarkup(pos + 1, undefined, {
+      asOneStep(editor.state.tr).setNodeMarkup(pos + 1, undefined, {
         ...body.attrs,
         props: { ...body.attrs.props, checked: check.checked },
       }),

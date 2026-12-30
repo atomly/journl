@@ -1,3 +1,4 @@
+import { blockDragExtension } from "../engine/block-drag";
 import { compileExtensions, compileSchema } from "../engine/compile";
 import { editableExtension } from "../engine/editable";
 import { listNumberingExtension } from "../engine/list-numbering";
@@ -9,6 +10,7 @@ export function testDocumentExtensions() {
   return [
     ...compileExtensions(testDocument),
     editableExtension,
+    blockDragExtension,
     meantBlockExtension,
     listNumberingExtension,
   ];

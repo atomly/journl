@@ -10,6 +10,7 @@ import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import { encodeBlocks } from "../serialization/tiptap";
 import type { DocumentDefinition } from "../spec/types";
+import { blockDragExtension } from "./block-drag";
 import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { editingExtension } from "./commands";
@@ -204,6 +205,7 @@ export function mountEditor({
     extensions: [
       ...schemaExtensions,
       editableExtension,
+      blockDragExtension,
       meantBlockExtension,
       clipboardPasteExtension(() => createEditorId()),
       editingExtension(() => createEditorId(), { history: !collaboration }),

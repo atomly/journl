@@ -4,6 +4,7 @@ import { Editor } from "@tiptap/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
+import { blockDrag } from "../engine/block-drag";
 import {
   testDocumentExtensions,
   testDocumentNode as toTiptapDocument,
@@ -80,7 +81,7 @@ for (const ending of ["touchend", "touchcancel"] as const) {
         expect(
           host.querySelector("button")?.getAttribute("aria-pressed"),
         ).not.toBe("true");
-        expect(editor.view.dragging).toBeNull();
+        expect(blockDrag(editor)).toBeUndefined();
         expect(editor.state.doc.textContent).toBe("First");
       }
       await act(async () => {

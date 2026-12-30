@@ -15,11 +15,12 @@ import {
   shift,
   useFloating,
 } from "@floating-ui/react";
-import { type Editor, isMacOS } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { GripVertical, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { blockDrag, cancelBlockDrag } from "../engine/block-drag";
 import {
   blockDragSelection,
   editBlocks,
@@ -29,11 +30,7 @@ import {
 import { createEditorId } from "../engine/id";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
-import {
-  beginNativeBlockDrag,
-  cancelNativeBlockDrag,
-  nativeBlockDragActive,
-} from "../engine/native-block-drag";
+import { beginNativeBlockDrag } from "../engine/native-block-drag";
 import { slashKey } from "../engine/suggestions";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
 import { BLOCK_DRAG_DISTANCE, TouchBlockDrag } from "./touch-block-drag";
@@ -70,8 +67,7 @@ function hasBlock(editor: Editor, id: string) {
   }
 }
 
-/** A handle selects the complete BetterEditor wrapper, including descendants. Native
- * ProseMirror drag/drop owns moves; the identity adapter gives copies fresh IDs. */
+/** The handle of the meant block. It opens the block's menu and starts a drag. */
 export function TiptapSideMenu({
   editor,
   visible,
@@ -94,18 +90,10 @@ export function TiptapSideMenu({
   );
   const dragClosedMenu = useRef(false);
   const [open, setOpen] = useState(false);
-  const frozen = useRef(false);
   const [pressed, setPressed] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  useHoldMeantBlock(editor, open || pressed || dragging);
+  useHoldMeantBlock(editor, open || pressed);
   const shown = Boolean(
-    id &&
-      (visible ||
-        open ||
-        pressed ||
-        frozen.current ||
-        editor.view.dragging ||
-        nativeBlockDragActive(editor)),
+    id && (visible || open || pressed || blockDrag(editor)),
   );
   const floating = useFloating({
     middleware: [
@@ -146,9 +134,7 @@ export function TiptapSideMenu({
   const release = useCallback(() => {
     pressPoint.current = null;
     consumedClick.current = true;
-    frozen.current = false;
     setPressed(false);
-    setDragging(false);
     setOpen(false);
   }, []);
   useEffect(() => {
@@ -176,7 +162,7 @@ export function TiptapSideMenu({
     about.current = id;
     if (!previous || previous === id || hasBlock(editor, previous)) return;
     // The block was deleted, perhaps while its menu was open or mid-drag.
-    cancelNativeBlockDrag(editor);
+    cancelBlockDrag(editor);
     release();
   }, [editor, id, release]);
   useEffect(() => {
@@ -294,8 +280,6 @@ export function TiptapSideMenu({
       editor={editor}
       id={id}
       onActiveChange={(value) => {
-        frozen.current = value;
-        setDragging(value);
         if (value) {
           consumedClick.current = true;
           dragClosedMenu.current = true;
@@ -328,7 +312,7 @@ export function TiptapSideMenu({
               modal={false}
               open={open}
               onOpenChange={(value, details) => {
-                if (value && (frozen.current || consumedClick.current)) {
+                if (value && (blockDrag(editor) || consumedClick.current)) {
                   details.cancel();
                   return;
                 }
@@ -346,9 +330,7 @@ export function TiptapSideMenu({
                     event.button !== 0 ||
                     !event.isPrimary ||
                     pressPoint.current ||
-                    frozen.current ||
-                    editor.view.dragging ||
-                    nativeBlockDragActive(editor)
+                    blockDrag(editor)
                   )
                     return;
                   pressPoint.current = {
@@ -380,7 +362,7 @@ export function TiptapSideMenu({
                       event.clientY - start.y,
                     ) > BLOCK_DRAG_DISTANCE;
                   const tap =
-                    !moved && !frozen.current && !consumedClick.current;
+                    !moved && !blockDrag(editor) && !consumedClick.current;
                   // Pointer taps and click-only accessibility activation are distinct.
                   // Opening on release avoids dnd-kit's trailing-click suppression.
                   consumedClick.current = true;
@@ -393,7 +375,7 @@ export function TiptapSideMenu({
                   setPressed(false);
                 }}
                 onKeyDown={() => {
-                  if (!frozen.current) consumedClick.current = false;
+                  if (!blockDrag(editor)) consumedClick.current = false;
                 }}
                 onMouseDown={(event) => {
                   // Opening on mousedown schedules focus into the menu during native
@@ -405,7 +387,7 @@ export function TiptapSideMenu({
                 onClick={(event) => {
                   event.preventBaseUIHandler();
                   if (
-                    frozen.current ||
+                    blockDrag(editor) ||
                     (consumedClick.current && isPointerClick(event))
                   ) {
                     event.preventDefault();
@@ -427,19 +409,17 @@ export function TiptapSideMenu({
                       {...handle.attributes}
                       {...handle.listeners}
                       onDragStart={(event) => {
-                        // A cancelled native start must not leave a clipboard slice
-                        // behind while dnd-kit owns this touch gesture.
-                        if (touchOwner.current || frozen.current) {
+                        // A finger drags without the browser.
+                        if (touchOwner.current || blockDrag(editor)) {
                           event.preventDefault();
                           return;
                         }
                         consumedClick.current = true;
                         dragClosedMenu.current = true;
                         const target = select();
-                        const selection = editor.state.selection;
-                        const slice = selection.content();
-                        const { dom, text } =
-                          editor.view.serializeForClipboard(slice);
+                        const { dom, text } = editor.view.serializeForClipboard(
+                          editor.state.selection.content(),
+                        );
                         event.dataTransfer.clearData();
                         event.dataTransfer.setData("text/html", dom.innerHTML);
                         event.dataTransfer.setData("text/plain", text);
@@ -451,17 +431,7 @@ export function TiptapSideMenu({
                         const element = editor.view.nodeDOM(target.pos);
                         if (element instanceof HTMLElement)
                           event.dataTransfer.setDragImage(element, 0, 0);
-                        editor.view.dragging = {
-                          move: !(isMacOS() ? event.altKey : event.ctrlKey),
-                          slice,
-                          ...(selection instanceof NodeSelection
-                            ? { node: selection }
-                            : {}),
-                        };
                         setOpen(false);
-                      }}
-                      onDragEnd={() => {
-                        editor.view.dragging = null;
                       }}
                     >
                       {renderHandle ?? <GripVertical />}

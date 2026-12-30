@@ -1,8 +1,13 @@
+import { cn } from "@acme/ui/utils";
 import { describeSubscription } from "~/app/(app)/subscription/_components/describe-subscription";
 import { api } from "~/trpc/server";
 import { BillingButton } from "../../_components/billing-button";
 
-/** Offer the one billing action that matters now. Most subscribers see nothing. */
+/**
+ * Offer the one billing action that matters now. Most subscribers see nothing.
+ * A phone has room for a payment that needs someone, but not for an offer. The
+ * account menu has the plans there.
+ */
 export async function HeaderSubscriptionButton() {
   const subscription = await api.subscription.getSubscription();
 
@@ -19,6 +24,7 @@ export async function HeaderSubscriptionButton() {
   }
   return (
     <HeaderButton
+      className="max-[700px]:hidden"
       long={`Upgrade to ${plan.displayName}`}
       short="Upgrade"
       upgradeTo={plan.name}
@@ -27,10 +33,12 @@ export async function HeaderSubscriptionButton() {
 }
 
 function HeaderButton({
+  className,
   long,
   short,
   upgradeTo,
 }: {
+  className?: string;
   long: string;
   short: string;
   upgradeTo?: string;
@@ -38,7 +46,7 @@ function HeaderButton({
   return (
     <BillingButton
       data-slot="header-subscription-button"
-      className="rounded-md border"
+      className={cn("rounded-md border", className)}
       size="sm"
       upgradeTo={upgradeTo}
       variant="background"

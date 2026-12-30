@@ -25,7 +25,6 @@ import { CollaborativeDocumentEditor } from "~/components/editor/collaborative-d
 import { useDocumentReadError } from "~/components/editor/editor-writes";
 import { useDocument } from "~/components/editor/use-document";
 import { useSavedTitle } from "~/components/editor/use-saved-title";
-import { ExploreNoteLink } from "~/components/references/explore-note-link";
 import { ReferenceBacklinks } from "~/components/references/reference-backlinks";
 import { documentMoved } from "~/events/definitions";
 import { useOnline } from "~/hooks/use-online";
@@ -35,8 +34,7 @@ import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { weekday } from "./journal-dates";
-import { JournalEntryConvertToPage } from "./journal-entry-convert-to-page";
-import { JournalEntryMove } from "./journal-entry-move";
+import { JournalEntryActions } from "./journal-entry-actions";
 import { useJournal } from "./journal-provider";
 import { UnreadableEntry } from "./unreadable-entry";
 import { WaitingForConnection } from "./waiting-for-connection";
@@ -182,25 +180,17 @@ export function JournalEntryHeader({
           </Link>
         </h2>
       </div>
+      {/* It has its room before there is an entry, so the date stays in place. */}
       <div
-        className="-my-1 flex shrink-0 items-center gap-0"
+        className="-my-1 pointer-coarse:size-11 size-10 shrink-0"
         data-journal-day-actions
       >
-        {documentId && <ExploreNoteLink documentId={documentId} />}
         {documentId && (
-          <JournalEntryMove
-            saveNow={saveNow}
+          <JournalEntryActions
             date={date}
-            title={formattedDate}
             documentId={documentId}
-          />
-        )}
-        {documentId && (
-          <JournalEntryConvertToPage
             saveNow={saveNow}
-            date={date}
             title={formattedDate}
-            documentId={documentId}
           />
         )}
       </div>

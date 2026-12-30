@@ -16,6 +16,7 @@ import {
   expectOutline,
   lines,
   pageEditor,
+  pickEntryAction,
   selectLines,
 } from "~/testing/browser/writing";
 
@@ -100,9 +101,7 @@ test("converting a journal entry keeps its block identity and leaves an expandab
   await expectSaved(page);
   const ids = await savedIds(page, date);
   expect(ids).toHaveLength(2);
-  await day
-    .getByRole("button", { exact: true, name: "Convert entry to page" })
-    .click();
+  await pickEntryAction(page, date, "Convert to page…");
   await page
     .getByRole("textbox", { exact: true, name: "Page title" })
     .fill("Moved journal entry");

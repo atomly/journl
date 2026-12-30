@@ -98,7 +98,11 @@
   letter-spacing: -0.03em;
 }
 /* A day shows only its writing. Its controls appear once someone turns to it. */
-.journal-day:not(:hover, :focus-within) [data-journal-day-actions] {
+.journal-day:not(
+  :hover,
+  :focus-within,
+  :has([data-journal-day-actions] [aria-expanded="true"])
+) [data-journal-day-actions] {
   opacity: 0;
   pointer-events: none;
 }

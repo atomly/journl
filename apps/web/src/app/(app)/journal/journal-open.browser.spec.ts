@@ -13,7 +13,11 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { placeCaretAtEnd, saveStatus } from "~/testing/browser/writing";
+import {
+  pickEntryAction,
+  placeCaretAtEnd,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -114,7 +118,7 @@ test("an empty date takes typing at once and becomes an entry", async ({
   const text = `Typed on an empty date ${info.project.name}`;
   const actions = page
     .locator(`[data-journal-day="${date}"]`)
-    .getByRole("button", { name: "Convert entry to page" });
+    .getByRole("button", { exact: true, name: "Entry actions" });
   const saves = await hold(page, commitRoute);
   await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
@@ -339,10 +343,7 @@ test("a link to a block names its own day, and leads there also when that day is
 async function convertToPage(page: Page, date: string, title: string) {
   // The controls of a day show once someone turns to it.
   await journalEditor(page, date).focus();
-  await page
-    .locator(`[data-journal-day="${date}"]`)
-    .getByRole("button", { exact: true, name: "Convert entry to page" })
-    .click();
+  await pickEntryAction(page, date, "Convert to page…");
   await page
     .getByRole("textbox", { exact: true, name: "Page title" })
     .fill(title);

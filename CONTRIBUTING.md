@@ -49,6 +49,9 @@ own.
 - Check UI changes in a running app.
 - Don't weaken tests, assertions, timeouts or CI to get a change through.
   Fix the cause instead.
+- A test that fails sometimes is a bug, in the app or in the test. Find the
+  cause instead of starting the test again, and show it by making the test fail
+  on demand. Don't hide it with retries, fixed waits or longer timeouts.
 - Never make up results. Say which checks you ran, which failed, and which you
   skipped and why. Unit tests and static checks don't show that a browser flow
   works.

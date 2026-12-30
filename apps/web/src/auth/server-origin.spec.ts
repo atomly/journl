@@ -1,3 +1,5 @@
+import "better-auth";
+import "better-auth/adapters/memory";
 import { serializeSignedCookie } from "better-call";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -14,6 +16,8 @@ const fixture = vi.hoisted(() => ({
 }));
 
 vi.mock("~/workflows/stripe-events", () => ({ enqueueStripeEvent: vi.fn() }));
+// The app's own modules load again for each test. Better Auth is also imported
+// above, so that loading it doesn't count towards the first test's time limit.
 vi.mock("@acme/auth", async () => {
   const { betterAuth } = await import("better-auth");
   const { memoryAdapter } = await import("better-auth/adapters/memory");

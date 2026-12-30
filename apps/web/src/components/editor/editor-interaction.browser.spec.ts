@@ -254,11 +254,11 @@ test("mobile handles stay compact and anchored through scroll and viewport resiz
       .toBeLessThan(3);
     const bounds = await handle.boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
-    // The margin of the journal is narrow. The handle must not cover the text.
-    expect(bounds?.width).toBeGreaterThanOrEqual(24);
+    // The margin of a phone is narrow. The handle must not cover the text.
+    expect(bounds?.width).toBeGreaterThanOrEqual(20);
     const text = await body.boundingBox();
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(
-      (text?.x ?? 0) + 4,
+      text?.x ?? 0,
     );
   };
   await anchored();

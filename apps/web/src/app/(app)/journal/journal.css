@@ -350,8 +350,8 @@
 }
 @media (width <= 700px) {
   .journal-column {
-    --workspace-gutter-start: 20px;
-    --workspace-gutter-end: 20px;
+    --workspace-gutter-start: var(--phone-writing-gutter);
+    --workspace-gutter-end: var(--phone-writing-gutter);
   }
   .journal-column-start {
     padding-top: 26px;
@@ -380,26 +380,6 @@
   [data-slot="header-crumbs"]:has(> [data-journal-date="long"])
   > :not([data-journal-date]) {
     display: none;
-  }
-  /* The block handle fits in the margin, and keeps off the text. */
-  .journal-layout .better-editor-side-menu[data-touch="true"] {
-    border: 0;
-    background: none;
-    box-shadow: none;
-    /* Its padding would cover the checkbox of a checklist item. */
-    pointer-events: none;
-  }
-  .journal-layout .better-editor-side-menu[data-touch="true"] button {
-    pointer-events: auto;
-    width: 24px;
-    min-width: 24px;
-    translate: -6px;
-    justify-content: flex-start;
-    padding: 0;
-  }
-  .journal-layout .better-editor-side-menu[data-touch="true"] button svg {
-    width: 18px;
-    height: 18px;
   }
   .journal-sheet[data-slot="drawer-content"] {
     padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));

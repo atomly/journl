@@ -13,6 +13,9 @@ import {
 } from "../testing/extensions";
 import { TiptapSideMenu } from "./side-menu";
 
+// The test page draws nothing, so its letters have no place.
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 // jsdom has no pointer capture.
 Element.prototype.setPointerCapture = () => {};

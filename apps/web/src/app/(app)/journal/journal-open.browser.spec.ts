@@ -173,12 +173,16 @@ test("typing in an entry that became a page stays with the page", async ({
   context,
 }, info) => {
   const date = dateFor(info, "04");
-  // This tab does not hear what happens elsewhere, as on a bad connection.
-  const events = await hold(page, requests.hearing);
+  const connected = page.waitForResponse(/events\.follow/);
   await page.goto(`${home}/journal/${date}`);
   const entry = journalEditor(page, date);
   await entry.fill("Kept with the entry");
   await expectSaved(page);
+  await connected;
+  // The connection drops, and this tab no longer hears what happens elsewhere.
+  const events = await hold(page, requests.hearing);
+  await context.setOffline(true);
+  await context.setOffline(false);
 
   // Another tab moves the entry to a page.
   const peer = await context.newPage();

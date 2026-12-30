@@ -1,4 +1,5 @@
 import {
+  type DataTag,
   dehydrate,
   type FetchInfiniteQueryOptions,
   HydrationBoundary,
@@ -46,6 +47,13 @@ export const workspaceTRPC = (workspaceId: string) =>
     router: apiRouter,
   });
 
+/** Query options with the same keys as `useAccountTRPC`. */
+export const accountTRPC = createTRPCOptionsProxy<ApiRouter>({
+  ctx: () => createContext(),
+  queryClient: getQueryClient,
+  router: apiRouter,
+});
+
 export function HydrateClient(props: {
   children: React.ReactNode;
   queryKey: QueryKey;
@@ -59,6 +67,18 @@ export function HydrateClient(props: {
       query === selected && query.state.status !== "error",
   });
   return <HydrationBoundary state={state}>{props.children}</HydrationBoundary>;
+}
+
+/**
+ * Give a query the data that the server has just read for something else, and
+ * return its key for `HydrateClient`. The browser then doesn't read it again.
+ */
+export function prefill<TData, TError>(
+  queryKey: DataTag<QueryKey, TData, TError>,
+  data: NoInfer<TData>,
+) {
+  getQueryClient().setQueryData<TData>(queryKey, data);
+  return queryKey;
 }
 
 /** Start loading a query, and return its key for `HydrateClient`. */

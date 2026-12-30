@@ -3,7 +3,12 @@ import { DynamicPageEditor } from "~/app/(app)/pages/_components/page-editor.dyn
 import { PageShell } from "~/app/(app)/pages/_components/page-shell";
 import { UnreadablePage } from "~/app/(app)/pages/_components/unreadable-page";
 import { getSession } from "~/auth/server";
-import { workspaceApi } from "~/trpc/server";
+import {
+  accountTRPC,
+  HydrateClient,
+  prefill,
+  workspaceApi,
+} from "~/trpc/server";
 import { redirectToMovedItem } from "~/workspaces/routes";
 
 export default async function Page({
@@ -19,10 +24,19 @@ export default async function Page({
   return (
     <PageShell page={{ id }}>
       {page.document ? (
-        <DynamicPageEditor
-          key={`${session.user.id}:${id}`}
-          page={{ ...page, document: page.document }}
-        />
+        <HydrateClient
+          queryKey={prefill(
+            accountTRPC.pages.getTitle.queryKey({
+              documentId: page.document_id,
+            }),
+            { title: page.title, updated_at: page.updated_at },
+          )}
+        >
+          <DynamicPageEditor
+            key={`${session.user.id}:${id}`}
+            page={{ ...page, document: page.document }}
+          />
+        </HydrateClient>
       ) : (
         <UnreadablePage title={page.title} />
       )}

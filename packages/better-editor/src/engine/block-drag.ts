@@ -10,7 +10,7 @@ import {
 import { BlockDropLine } from "./block-drop-line";
 import { blockBodyAtPointer } from "./block-hit-test";
 import { blockId } from "./block-id";
-import { editBlocks, selectedBlocks } from "./commands";
+import { blocksOfHandle, editBlocks } from "./commands";
 import { createEditorId } from "./id";
 import { blockAt, copySlice } from "./identity";
 import { BlockRangeSelection } from "./selection";
@@ -48,18 +48,14 @@ function change(editor: Editor, drag: BlockDrag | null) {
 }
 
 /**
- * Start to drag a block. If it is one of several selected blocks, all of them
- * come along. Nothing in the document changes until the drop.
+ * Start to drag a block. If it is part of what is selected, all of that comes
+ * along. Nothing in the document changes until the drop.
  *
  * @returns Whether it started. It doesn't in a note that can't be edited.
  */
 export function startBlockDrag(editor: Editor, id: string): boolean {
   if (!editor.isEditable) return false;
-  const selected = selectedBlocks(editor.state).map((block) => block.id);
-  change(editor, {
-    copy: false,
-    ids: selected.includes(id) ? selected : [id],
-  });
+  change(editor, { copy: false, ids: blocksOfHandle(editor.state, id) });
   return true;
 }
 

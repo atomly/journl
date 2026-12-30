@@ -9,7 +9,6 @@ import type { DocumentDefinition } from "../spec/types";
 import { setTextMark } from "./commands";
 import { definitionOf } from "./compile";
 import type { IdFactory } from "./identity";
-import { asOneStep } from "./undo-step";
 
 /**
  * The text of a paste that this editor copied from one block of code. Its plain
@@ -93,7 +92,7 @@ export function clipboardPasteExtension(createId: IdFactory) {
               const href = canLink(state) && pastedAddress(slice);
               const linked = href && setTextMark(state, "link", { href });
               if (linked) {
-                dispatch(asOneStep(linked));
+                dispatch(linked);
                 return true;
               }
               if (!state.selection.$from.parent.type.spec.code) return false;

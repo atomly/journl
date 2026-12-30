@@ -12,6 +12,7 @@ import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
 import { restoreSelection } from "./selection";
 import { isToggle, nestSection, setCollapsed } from "./toggle";
+import { asOneStep } from "./undo-step";
 
 function updateProps(previous: unknown, changes: Record<string, unknown>) {
   const props = {
@@ -172,7 +173,7 @@ export function changeBlockType(
 ) {
   const targets = selectedBlocks(state);
   if (!targets.length) return null;
-  const tr = state.tr;
+  const tr = asOneStep(state.tr);
   // Work backwards so each body is replaced at its original position. Do not
   // dispatch a partial conversion when any selected block is incompatible.
   for (let index = targets.length - 1; index >= 0; index--) {
@@ -234,7 +235,7 @@ export function setBlockProperties(
   state: EditorState,
   properties: Record<string, unknown>,
 ) {
-  const { tr } = state;
+  const tr = asOneStep(state.tr);
   for (const { node, pos } of selectedBlocks(state)) {
     const body = node.firstChild;
     const updated = withProperties(state, node, properties);

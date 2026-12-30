@@ -368,12 +368,20 @@ export async function pickEntryAction(page: Page, date: string, name: string) {
   await page.getByRole("menuitem", { exact: true, name }).click();
 }
 
+/** The button next to a block that adds one below it. Only with a mouse. */
+export function addBlockButton(page: Page): Locator {
+  return page.getByRole("button", { exact: true, name: "Add block" });
+}
+
 /** The button next to a block that drags it and opens its menu. */
 export function blockHandle(page: Page): Locator {
   return page.getByRole("button", { exact: true, name: "Block actions" });
 }
 
-/** Wait until the handle is beside this line. */
+/**
+ * Wait until the handle is beside this line. With a mouse, it is as tall as the
+ * block with all that is inside it, so only its start tells which line it is.
+ */
 export async function expectHandleBeside(line: Locator) {
   const handle = blockHandle(line.page());
   await expect
@@ -381,7 +389,7 @@ export async function expectHandleBeside(line: Locator) {
       const grip = await handle.boundingBox();
       const row = await line.boundingBox();
       if (!grip || !row) return false;
-      const center = grip.y + grip.height / 2;
+      const center = grip.y + Math.min(grip.height, 44) / 2;
       return center >= row.y && center <= row.y + row.height;
     })
     .toBe(true);

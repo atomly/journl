@@ -58,15 +58,6 @@
   );
   margin-inline: auto;
 }
-/* Both block controls fit in the gutter, and keep off the text. */
-.journal-column .better-editor-side-menu:not([data-touch]) {
-  gap: 0;
-  padding-inline: 0;
-}
-.journal-column .better-editor-side-menu:not([data-touch]) button {
-  width: 24px;
-  min-width: 24px;
-}
 .journal-column-start {
   padding-top: 36px;
 }

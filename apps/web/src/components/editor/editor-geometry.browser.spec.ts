@@ -13,6 +13,7 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import {
+  addBlockButton,
   blockHandle,
   lines,
   pageEditor,
@@ -108,10 +109,10 @@ test("dragging a code block keeps every block when the browser ends the drag ear
     // shared handle. Wait for the code header, not the previous row's geometry.
     await expect
       .poll(async () => {
-        const grip = await handle.boundingBox();
+        const plus = await addBlockButton(page).boundingBox();
         const header = await language.boundingBox();
-        return grip && header
-          ? Math.abs(grip.y + grip.height / 2 - header.y - header.height / 2)
+        return plus && header
+          ? Math.abs(plus.y + plus.height / 2 - header.y - header.height / 2)
           : Number.POSITIVE_INFINITY;
       })
       .toBeLessThan(2);

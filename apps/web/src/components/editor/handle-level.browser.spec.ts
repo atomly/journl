@@ -1,6 +1,6 @@
 import type { DocumentBlock } from "@acme/document";
 import { tableRow } from "@acme/document/fixtures";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   block,
@@ -11,7 +11,7 @@ import {
   saveBlocks,
 } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
-import { blockHandle } from "~/testing/browser/writing";
+import { addBlockButton, blockHandle } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
@@ -151,11 +151,16 @@ async function point(target: Locator, isMobile: boolean) {
     await target.dispatchEvent(type, { isPrimary: true, pointerType: "touch" });
 }
 
+/** With a mouse, the handle is as tall as the block, and the plus is level. */
+const levelControl = (page: Page, isMobile: boolean) =>
+  isMobile ? blockHandle(page) : addBlockButton(page);
+
 /**
- * How far the middle of the dots is from the middle of the first line that is
- * drawn, in pixels. Something without text counts as a line at its top.
+ * How far the middle of the dots or the plus is from the middle of the first
+ * line that is drawn, in pixels. Something without text counts as a line at its
+ * top.
  */
-async function offLevel(handle: Locator, first: Locator) {
+async function offLevel(control: Locator, first: Locator) {
   const line = await first.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -166,9 +171,9 @@ async function offLevel(handle: Locator, first: Locator) {
     const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
     return top + (text ? height : Math.min(height, lineHeight)) / 2;
   });
-  const dots = await handle.locator("svg").boundingBox();
-  return dots
-    ? Math.abs(dots.y + dots.height / 2 - line)
+  const icon = await control.locator("svg").boundingBox();
+  return icon
+    ? Math.abs(icon.y + icon.height / 2 - line)
     : Number.POSITIVE_INFINITY;
 }
 
@@ -201,6 +206,7 @@ for (const place of ["page", "journal"] as const)
           .getByRole("textbox", { exact: true, name: "Document editor" });
         await expect(editor).toBeEditable();
       }
+      const control = levelControl(page, isMobile);
       for (const { at, first, kind } of shown) {
         const line =
           typeof first === "string"
@@ -209,7 +215,7 @@ for (const place of ["page", "journal"] as const)
         await expect(line, kind).toBeVisible();
         await point(at?.(editor) ?? line, isMobile);
         await expect
-          .poll(() => offLevel(blockHandle(page), line), { message: kind })
+          .poll(() => offLevel(control, line), { message: kind })
           .toBeLessThanOrEqual(1);
       }
     });
@@ -220,8 +226,7 @@ test("the handle is level with a table of contents that has nothing to show", as
 }) => {
   const editor = await openNote(page, [block("tableOfContents")]);
   const line = editor.getByText("Headings appear here.");
+  const control = levelControl(page, isMobile);
   await point(line, isMobile);
-  await expect
-    .poll(() => offLevel(blockHandle(page), line))
-    .toBeLessThanOrEqual(1);
+  await expect.poll(() => offLevel(control, line)).toBeLessThanOrEqual(1);
 });

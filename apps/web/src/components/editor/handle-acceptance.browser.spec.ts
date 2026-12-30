@@ -6,7 +6,12 @@ import {
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
-import { blockHandle, expectOutline, lines } from "~/testing/browser/writing";
+import {
+  addBlockButton,
+  blockHandle,
+  expectOutline,
+  lines,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
@@ -42,17 +47,20 @@ test("nested code handles align with the language picker", async ({
   else await code.hover();
   const handle = blockHandle(page);
   await expect(handle).toBeVisible();
+  // With a mouse, the handle is as tall as the block, and the plus is level.
+  const level =
+    info.project.name === "mobile-webkit" ? handle : addBlockButton(page);
   await expect
     .poll(async () => {
-      const grip = await handle.boundingBox();
+      const control = await level.boundingBox();
       const center = await editor
         .getByRole("combobox", { name: "Code language" })
         .evaluate((element) => {
           const rect = element.getBoundingClientRect();
           return rect.top + rect.height / 2;
         });
-      return grip
-        ? Math.abs(grip.y + grip.height / 2 - center)
+      return control
+        ? Math.abs(control.y + control.height / 2 - center)
         : Number.POSITIVE_INFINITY;
     })
     .toBeLessThan(2);

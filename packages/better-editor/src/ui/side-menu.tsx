@@ -16,6 +16,7 @@ import {
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { cn } from "cn";
 import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { blockDrag } from "../engine/block-drag";
@@ -30,6 +31,7 @@ import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
 import { lastPress } from "../engine/page-pointer";
 import { slashKey } from "../engine/suggestions";
+import { blockExtent } from "./block-extent";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
 import { firstLine } from "./first-line";
 import { useEditorSnapshot } from "./use-editor-snapshot";
@@ -40,17 +42,27 @@ import {
   useMeantBlock,
 } from "./use-meant-block";
 
+// React adds the row of a code block after the document changes.
+const bodyOf = (block: HTMLElement) =>
+  block.querySelector<HTMLElement>("[data-better-editor-body]") ?? block;
+
 /**
- * Keeps the block of a position together with that position. The handle moves
- * a moment after its block changes, so the two can differ.
+ * Keeps the block of a position together with that position, and what the
+ * controls can be drawn from. They move a moment after their block changes, so
+ * the two can differ.
  */
 const drawnBlock: Middleware = {
   fn({ elements: { reference } }) {
-    const node =
+    const block =
       "contextElement" in reference ? reference.contextElement : undefined;
+    if (!(block instanceof HTMLElement)) return {};
+    const { bottom, top } = blockExtent(block);
+    const line = firstLine(bodyOf(block));
     return {
       data: {
-        id: node instanceof HTMLElement ? node.dataset.blockId : undefined,
+        firstLine: (line.top + line.bottom) / 2 - top,
+        height: bottom - top,
+        id: block.dataset.blockId,
       },
     };
   },
@@ -79,6 +91,26 @@ function keepFinger(handle: HTMLElement | null) {
   return () => handle.removeEventListener("touchstart", keep);
 }
 
+/** The menu opens beside this much of a tall handle. */
+const MENU_ANCHOR_HEIGHT = 44;
+
+/**
+ * The part of a handle around a height on screen. A handle can be taller than
+ * the window, and its menu belongs where the person pressed it.
+ */
+function partOf(handle: Element, clientY: number) {
+  const at = clientY - handle.getBoundingClientRect().top;
+  return {
+    contextElement: handle,
+    getBoundingClientRect() {
+      const { height, left, top, width } = handle.getBoundingClientRect();
+      const part = Math.min(height, MENU_ANCHOR_HEIGHT);
+      const start = Math.min(Math.max(at - part / 2, 0), height - part);
+      return new DOMRect(left, top + start, width, part);
+    },
+  };
+}
+
 /** The handle of the meant block. It opens the block's menu and starts a drag. */
 export function TiptapSideMenu({
   editor,
@@ -97,6 +129,7 @@ export function TiptapSideMenu({
   const consumedClick = useRef(false);
   const dragClosedMenu = useRef(false);
   const [open, setOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<ReturnType<typeof partOf>>();
   const [press, setPress] = useHandlePress(editor, {
     onDrag() {
       dragClosedMenu.current = true;
@@ -159,28 +192,18 @@ export function TiptapSideMenu({
     floating.refs.setPositionReference({
       contextElement: node,
       getBoundingClientRect() {
-        // React adds the row of a code block after the document changes.
-        const body =
-          node.querySelector<HTMLElement>("[data-better-editor-body]") ?? node;
-        const rect = body.getBoundingClientRect();
-        const handleHeight = large ? 44 : 28;
+        const body = bodyOf(node);
         // Nested touch controls stay in the outer gutter so their 44px targets
         // cannot cover text in the following, less-indented row.
         const left = large
           ? editor.view.dom.getBoundingClientRect().left +
             (Number.parseFloat(getComputedStyle(editor.view.dom).paddingLeft) ||
               0)
-          : (body
-              .closest(".better-editor-table-wrapper")
-              ?.getBoundingClientRect().left ?? rect.left);
-        const line = firstLine(body);
-        const center = (line.top + line.bottom) / 2;
-        return new DOMRect(
-          left,
-          center - handleHeight / 2 - 2,
-          rect.width,
-          large ? Math.max(handleHeight, rect.height) : handleHeight,
-        );
+          : (
+              body.closest(".better-editor-table-wrapper") ?? body
+            ).getBoundingClientRect().left;
+        const { bottom, top } = blockExtent(node);
+        return new DOMRect(left, top, 0, bottom - top);
       },
     });
   }, [editor, id, state, large, floating.refs]);
@@ -207,10 +230,12 @@ export function TiptapSideMenu({
   };
   if (!shown || !id) return null;
   const drag = blockDrag(editor);
+  const drawn = floating.middlewareData.drawnBlock;
   const addBlock = (
     <EditorHint label="Add a block below">
       <Button
         aria-label="Add block"
+        className="better-editor-add-block"
         variant="ghost"
         size="icon-sm"
         onMouseDown={(event) => event.preventDefault()}
@@ -257,6 +282,9 @@ export function TiptapSideMenu({
       ref={floating.refs.setFloating}
       style={{
         ...floating.floatingStyles,
+        // What the styles draw the controls from.
+        "--better-editor-block-height": `${drawn?.height ?? 0}px`,
+        "--better-editor-first-line": `${drawn?.firstLine ?? 0}px`,
         // Until it has a position, it would cover whatever is now at its
         // old one, such as the arrow of a toggle.
         visibility: floating.isPositioned ? undefined : "hidden",
@@ -285,11 +313,11 @@ export function TiptapSideMenu({
             // The release opens the menu, not the click after it.
             consumedClick.current = true;
             // Take the block that the person sees the handle beside.
-            const drawn: unknown = floating.middlewareData.drawnBlock?.id;
-            const target = typeof drawn === "string" ? drawn : id;
+            const target = typeof drawn?.id === "string" ? drawn.id : id;
             setMeantBlock(editor, target);
             // Otherwise an embedded page would take the pointer during a drag.
             event.currentTarget.setPointerCapture(event.pointerId);
+            setMenuAnchor(partOf(event.currentTarget, event.clientY));
             setPress({
               id: target,
               pointerId: event.pointerId,
@@ -298,7 +326,9 @@ export function TiptapSideMenu({
             });
           }}
           onKeyDown={() => {
-            if (!press) consumedClick.current = false;
+            if (press) return;
+            consumedClick.current = false;
+            setMenuAnchor(undefined);
           }}
           onMouseDown={(event) => {
             event.preventBaseUIHandler();
@@ -320,11 +350,12 @@ export function TiptapSideMenu({
                 aria-pressed={drag ? true : undefined}
                 variant="ghost"
                 size="icon-sm"
-                className={
+                className={cn(
+                  "better-editor-block-grip",
                   drag?.copy
                     ? "cursor-copy"
-                    : "cursor-grab active:cursor-grabbing"
-                }
+                    : "cursor-grab active:cursor-grabbing",
+                )}
                 // A long press with a finger can start the browser's drag.
                 onDragStart={(event) => event.preventDefault()}
               >
@@ -334,6 +365,7 @@ export function TiptapSideMenu({
           }
         />
         <DropdownMenuContent
+          anchor={menuAnchor}
           data-tiptap-controls=""
           data-tiptap-owner={editor.instanceId}
           finalFocus={() => {

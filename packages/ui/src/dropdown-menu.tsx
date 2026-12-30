@@ -23,6 +23,7 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   sticky,
+  anchor,
   className,
   positionerClassName,
   container,
@@ -30,7 +31,7 @@ function DropdownMenuContent({
 }: MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset" | "sticky"
+    "align" | "alignOffset" | "anchor" | "side" | "sideOffset" | "sticky"
   > &
   Pick<MenuPrimitive.Portal.Props, "container"> & {
     positionerClassName?: string;
@@ -41,6 +42,7 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-positioner"
         className={cn("isolate z-50 outline-none", positionerClassName)}
         align={align}
+        anchor={anchor}
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}

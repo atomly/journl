@@ -161,7 +161,7 @@ test("an address that can't be looked up stays as it was written", async ({
   ]);
   const end = await holdLookups(page);
   // Turning a link into a mention looks its address up.
-  await placeCaret(editor.getByRole("link", { name: "my alias" }), 3);
+  await editor.getByRole("link", { name: "my alias" }).selectText();
   await page.getByRole("button", { exact: true, name: "Display as" }).click();
   await page.getByRole("menuitem", { exact: true, name: "Mention" }).click();
   await expect(editor.locator("strong")).toHaveCount(0);

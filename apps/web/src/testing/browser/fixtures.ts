@@ -295,7 +295,7 @@ export async function applyEditorLink(page: Page, href: string) {
   await expect(input).toBeFocused();
   await input.fill(href);
   await expect(input).toHaveValue(href);
-  await page.getByRole("button", { exact: true, name: "Apply link" }).click();
+  await input.press("Enter");
   await expect(input).toBeHidden();
 }
 

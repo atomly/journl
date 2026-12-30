@@ -2,7 +2,7 @@
 
 import { Toolbar } from "@base-ui/react/toolbar";
 import { Editor } from "@tiptap/core";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import {
@@ -15,6 +15,16 @@ import { BoldButton } from "./mark-button";
 import { useEditorEditable } from "./use-editor-editable";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+// jsdom has no layout to observe.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    disconnect() {}
+    observe() {}
+    unobserve() {}
+  },
+);
+
 test("independent command controls disable on destruction and recover with a replacement editor", async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -128,6 +138,52 @@ test("the link form closes after destruction and opens again with a new editor",
     await act(async () => root.unmount());
     first.destroy();
     second.destroy();
+    host.remove();
+  }
+});
+
+test("the link form doesn't come back by itself once the note can be edited again", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const editor = new Editor({
+    content: toTiptapDocument([{ id: "p", type: "paragraph" }]).toJSON(),
+    element: document.createElement("div"),
+    extensions: testDocumentExtensions(),
+  });
+  function Links() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Link
+        </button>
+        <LinkMenu editor={editor} open={open} onOpenChange={setOpen} />
+      </>
+    );
+  }
+  const form = () => document.querySelector('[role="dialog"]:not([hidden])');
+  const press = () => act(async () => host.querySelector("button")?.click());
+  const setEditable = (editable: boolean) =>
+    act(async () => editor.setEditable(editable));
+  try {
+    await act(async () => root.render(<Links />));
+    await press();
+    expect(form()).not.toBeNull();
+    await setEditable(false);
+    await vi.waitFor(() => expect(form()).toBeNull());
+    await setEditable(true);
+    expect(form()).toBeNull();
+    // Nor when someone asks for it in the meantime.
+    await setEditable(false);
+    await press();
+    await setEditable(true);
+    expect(form()).toBeNull();
+    await press();
+    expect(form()).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    editor.destroy();
     host.remove();
   }
 });

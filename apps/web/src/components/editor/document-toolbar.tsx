@@ -52,6 +52,7 @@ import { BlockActions } from "./block-actions";
 import { BlockTypeMenu } from "./block-type-menu";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { colorKinds, colorSample, editorColors } from "./editor-colors";
+import { EditLinkButton, LinkCard, PhoneLinkButtons } from "./link-card";
 import {
   type InsertReference,
   ReferenceDisplayControl,
@@ -106,6 +107,10 @@ export function DocumentToolbar({
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const editable = useEditorEditable(editor);
+  const floating = mode === "floating";
+  const editLink = () => {
+    if (editor.isEditable) setLinkOpen(true);
+  };
   return (
     <TooltipProvider>
       <EditorToolbar
@@ -121,7 +126,7 @@ export function DocumentToolbar({
           ) {
             event.preventDefault();
             event.stopPropagation();
-            setLinkOpen(true);
+            editLink();
           }
         }}
       >
@@ -131,13 +136,16 @@ export function DocumentToolbar({
           className="flex shrink-0 items-center gap-1 inert:opacity-50 inert:transition-opacity"
           inert={!editable}
         >
+          {!floating && <PhoneLinkButtons editor={editor} onEdit={editLink} />}
           <EditorToolbarItems
             services={services}
             editor={editor}
             insertReference={insertReference}
+            onEditLink={floating ? editLink : undefined}
           />
         </div>
       </EditorToolbar>
+      {floating && <LinkCard editor={editor} onEdit={editLink} />}
       <LinkMenu editor={editor} open={linkOpen} onOpenChange={setLinkOpen} />
     </TooltipProvider>
   );
@@ -146,10 +154,12 @@ export function EditorToolbarItems({
   editor,
   services = {},
   insertReference,
+  onEditLink,
 }: {
   editor: Editor;
   services?: DocumentEditorServices;
   insertReference: InsertReference;
+  onEditLink?: () => void;
 }) {
   const editable = useEditorEditable(editor);
   const capabilities = useEditorSelector((instance) => {
@@ -355,6 +365,7 @@ export function EditorToolbarItems({
         editor={editor}
         insertReference={insertReference}
       />
+      {onEditLink && <EditLinkButton editor={editor} onEdit={onEditLink} />}
       <DropdownMenu modal={false}>
         <EditorToolbarControl label="More actions">
           <DropdownMenuTrigger

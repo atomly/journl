@@ -25,7 +25,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { blockDrag } from "../engine/block-drag";
-import { captureLink } from "../engine/links";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 import { selectionBox } from "./selection-box";
 
@@ -71,7 +70,6 @@ export function EditorToolbar({
       dragging: Boolean(blockDrag(instance)),
       empty: instance.state.selection.empty,
       from: instance.state.selection.from,
-      link: Boolean(captureLink(instance.state)),
       to: instance.state.selection.to,
     }),
     editor,
@@ -94,9 +92,7 @@ export function EditorToolbar({
     visibility === "manual"
       ? Boolean(open)
       : (open ??
-        (visibility === "always" ||
-          requested ||
-          (focused && (!state?.empty || state?.link))));
+        (visibility === "always" || requested || (focused && !state?.empty)));
   const visible = requestedVisible && !(mode === "floating" && state?.dragging);
   const floating = useFloating({
     middleware:

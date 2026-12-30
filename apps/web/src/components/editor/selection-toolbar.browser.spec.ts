@@ -75,7 +75,11 @@ test("Mod+K asks for the address beside the selected words", async ({
   await page.keyboard.press("ControlOrMeta+k");
   const form = linkForm(page);
   await expect(form.getByRole("textbox", { name: "Link URL" })).toBeFocused();
-  await expect(form.getByRole("button")).toHaveText(["Apply link"]);
+  await expect(form.getByRole("textbox", { name: "Link text" })).toHaveValue(
+    "Seed list",
+  );
+  // There is no link to remove yet, and nothing to press to save one.
+  await expect(form.getByRole("button")).toHaveCount(0);
   await expectBeside(form, line);
 
   await page.keyboard.press("Escape");

@@ -151,11 +151,11 @@ test("a box, and the language of code, are steps of their own", async ({
   }
 });
 
-test("what is pasted, cut or dropped is a step of its own", async ({
+test("what is pasted or cut is a step of its own", async ({
   isMobile,
   page,
 }) => {
-  test.skip(isMobile, "Selects and drags with a mouse");
+  test.skip(isMobile, "Selects with a mouse");
   const editor = await openNote(page, [text("One"), text("Two")]);
   await placeCaret(lines(editor).first());
   await stopClock(page);
@@ -175,22 +175,31 @@ test("what is pasted, cut or dropped is a step of its own", async ({
     await page.keyboard.press("ControlOrMeta+z");
     await expectOutline(editor, undone);
   }
+});
 
-  // Words that go to another place with the mouse.
-  const words = lines(editor).last();
+test("words that are dragged to another line are a step of their own", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Drags with a mouse");
+  const content = ["One", "Two", "Three", "Four"];
+  const editor = await openNote(page, content.map(text));
+  const words = lines(editor).first();
   await words.selectText();
-  await expectSelected(page, "Two");
-  const from = await boxOf(words);
-  const to = await boxOf(lines(editor).first());
+  await expectSelected(page, "One");
+  await stopClock(page);
   await page.keyboard.press("ControlOrMeta+b");
-  await expect(words.locator("strong")).toHaveText("Two");
+  await expect(words.locator("strong")).toHaveText("One");
+  const from = await boxOf(words);
+  // The toolbar and "Quote to assistant" can cover the lines beside it.
+  const to = await boxOf(lines(editor).last());
   await page.mouse.move(from.x + 10, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 5 });
   await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
   await page.mouse.up();
-  await expectOutline(editor, ["TwoOne", ""]);
+  await expectOutline(editor, ["", "Two", "Three", "OneFour"]);
   await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, ["One", "Two"]);
-  await expect(words.locator("strong")).toHaveText("Two");
+  await expectOutline(editor, content);
+  await expect(words.locator("strong")).toHaveText("One");
 });

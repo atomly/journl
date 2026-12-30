@@ -60,8 +60,7 @@ test("selected blocks indent together and a child handle remains stable across i
   await page.mouse.move(rect.x - 16, rect.y + 12);
   const handle = blockHandle(page);
   await expect(handle).toBeVisible();
-  // On a phone it is as wide as the margin.
-  expect((await handle.boundingBox())?.width).toBe(isMobile ? 20 : 12);
+  expect((await handle.boundingBox())?.width).toBe(isMobile ? 10 : 12);
   await handle.click();
   await expect(blockAction(page, "Undo")).toBeVisible();
   // The bar of a phone has words under its icons, and no tooltips.

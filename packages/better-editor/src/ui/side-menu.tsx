@@ -17,7 +17,7 @@ import {
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
 import { cn } from "cn";
-import { EllipsisVertical, GripVertical } from "lucide-react";
+import { EllipsisVertical } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { blockDrag } from "../engine/block-drag";
 import { leftEdge } from "../engine/block-hit-test";
@@ -30,7 +30,6 @@ import { BlockBar } from "./block-bar";
 import { blockExtent } from "./block-extent";
 import { BlockMenuTarget } from "./block-menu";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
-import { firstLine } from "./first-line";
 import { useEditorSnapshot } from "./use-editor-snapshot";
 import { useHandlePress } from "./use-handle-press";
 import {
@@ -53,14 +52,14 @@ const drawnBlock: Middleware = {
     const block =
       "contextElement" in reference ? reference.contextElement : undefined;
     if (!(block instanceof HTMLElement)) return {};
-    const line = firstLine(bodyOf(block));
     return {
       data: {
-        firstLine:
-          (line.top + line.bottom) / 2 - reference.getBoundingClientRect().top,
         // All that it is for, which can be more than this block.
         height: rects.reference.height,
         id: block.dataset.blockId,
+        indent:
+          block.getBoundingClientRect().left -
+          reference.getBoundingClientRect().left,
       },
     };
   },
@@ -146,7 +145,7 @@ export function TiptapSideMenu({
   const shown = Boolean(id && (visible || open || pressed));
   const floating = useFloating({
     middleware: [
-      offset(large ? 4 : 6),
+      offset(large ? 5 : 6),
       shift({
         altBoundary: large,
         crossAxis: true,
@@ -202,8 +201,7 @@ export function TiptapSideMenu({
     floating.refs.setPositionReference({
       contextElement: first,
       getBoundingClientRect() {
-        // Nested touch controls stay in the outer gutter so their 44px targets
-        // cannot cover text in the following, less-indented row.
+        // For a finger, the handle of a nested block stays in the margin too.
         const left = large
           ? editor.view.dom.getBoundingClientRect().left +
             (Number.parseFloat(getComputedStyle(editor.view.dom).paddingLeft) ||
@@ -248,7 +246,7 @@ export function TiptapSideMenu({
           ...floating.floatingStyles,
           // What the styles draw the controls from.
           "--better-editor-block-height": `${drawn?.height ?? 0}px`,
-          "--better-editor-first-line": `${drawn?.firstLine ?? 0}px`,
+          "--better-editor-block-indent": `${drawn?.indent ?? 0}px`,
           // Until it has a position, it would cover whatever is now at its
           // old one, such as the arrow of a toggle.
           visibility: floating.isPositioned ? undefined : "hidden",
@@ -313,6 +311,7 @@ export function TiptapSideMenu({
                   aria-description="Drag to move the block. The menu can move it too."
                   aria-expanded={open}
                   aria-pressed={drag ? true : undefined}
+                  data-pressed={pressed ? "" : undefined}
                   variant="ghost"
                   size="icon-sm"
                   className={cn(
@@ -324,8 +323,9 @@ export function TiptapSideMenu({
                   // A long press with a finger can start the browser's drag.
                   onDragStart={(event) => event.preventDefault()}
                 >
-                  {renderHandle ??
-                    (large ? <GripVertical /> : <EllipsisVertical />)}
+                  <span className="better-editor-block-dots">
+                    {renderHandle ?? <EllipsisVertical />}
+                  </span>
                 </Button>
               </EditorHint>
             }

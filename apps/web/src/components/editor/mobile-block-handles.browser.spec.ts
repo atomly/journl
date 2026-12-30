@@ -83,9 +83,9 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   await beta.tap();
   const handle = blockHandle(page);
   await expect(handle).toBeVisible();
-  const size = await handle.boundingBox();
+  // Its dots have the margin of a phone for a finger.
+  const size = await handle.locator("span").boundingBox();
   if (!size) throw new Error("Missing touch handle");
-  // The margin of a phone.
   expect(size.width).toBeGreaterThanOrEqual(20);
   expect(size.height).toBeGreaterThanOrEqual(44);
   await expect.poll(async () => (await savedIds(page)).length).toBe(3);

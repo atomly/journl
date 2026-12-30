@@ -340,12 +340,12 @@ export async function expectNoDropLine(page: Page) {
   await expect.poll(() => dropLines(page)).toEqual([]);
 }
 
-/** How an element is framed. It changes when a block is selected. */
+/** The line around the block of an element. It shows when the block is selected. */
 export function frameOf(element: Locator): Promise<string> {
   return element.evaluate((node) => {
-    const { backgroundColor, borderColor, boxShadow, outline } =
-      getComputedStyle(node);
-    return [backgroundColor, borderColor, boxShadow, outline].join(" / ");
+    const block = node.closest("[data-better-editor-block]");
+    if (!block) throw new Error("It is not in a block");
+    return getComputedStyle(block).outline;
   });
 }
 

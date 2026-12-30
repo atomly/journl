@@ -2,7 +2,6 @@
 
 import { openMenu } from "@acme/better-editor/engine/keys";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
-import type { ReferencePreviewData } from "@acme/references";
 import { useIsMobile } from "@acme/ui/use-mobile";
 import {
   autoUpdate,
@@ -28,6 +27,10 @@ import {
 import { createPortal } from "react-dom";
 import { useDebounce } from "use-debounce";
 import { useAppLayout } from "~/app/_components/app-layout-provider";
+import {
+  keepPreview,
+  shownPreviewKey,
+} from "~/components/references/shown-preview";
 import { journalToday } from "~/lib/journal-date";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaces } from "~/workspaces/use-workspaces";
@@ -78,7 +81,12 @@ function OpenMenu({
       setEverywhere(!everywhere);
       return;
     }
-    search.remember(note);
+    search.remember(
+      note,
+      workspaces.find(
+        ({ id }) => id === note.workspaceId && id !== workspace?.id,
+      ),
+    );
     insertNoteLink(editor, note);
   };
 
@@ -173,11 +181,11 @@ function useNoteSearch({
   });
   const searches = everywhere ? [here, all] : [here];
   // The current workspace comes first, so asking for more never hides a note.
-  const found = new Map<string, LinkableNote>();
-  for (const { data } of searches)
+  const found = new Map<string, LinkableNote & { readAt: number }>();
+  for (const { data, dataUpdatedAt: readAt } of searches)
     for (const note of data?.items ?? [])
       if (note.documentId !== documentId && !found.has(note.documentId))
-        found.set(note.documentId, note);
+        found.set(note.documentId, { ...note, readAt });
   const notes = [...found.values()];
   const failed = searches.some(
     (search) => search.isError || search.fetchStatus === "paused",
@@ -191,20 +199,28 @@ function useNoteSearch({
     notes,
     /** The notes shown are not yet the ones for what was typed. */
     pending,
-    /** Name the new link at once. The rest of its preview loads as usual. */
-    remember({ documentId, href, kind, title }: LinkableNote) {
+    /**
+     * The new link starts with what the list says about the note.
+     *
+     * @param home - The workspace of the note, if the reader is in another.
+     */
+    remember(
+      { documentId, href, kind, readAt, title }: (typeof notes)[number],
+      home?: { icon: string; name: string },
+    ) {
       const target = { documentId, kind: "document" } as const;
-      const preview: ReferencePreviewData = {
-        href,
-        kind,
-        status: "ready",
-        title,
-      };
-      queryClient.setQueryData(
-        trpc.references.getPreviews.queryKey({ targets: [target] }),
-        (known) => known ?? { items: [{ preview, target }] },
-        { updatedAt: 0 },
-      );
+      // What another link already shows can say more than the list.
+      if (queryClient.getQueryData(shownPreviewKey(trpc, target))) return;
+      keepPreview(queryClient, trpc, target, {
+        preview: {
+          href,
+          kind,
+          status: "ready",
+          title,
+          workspace: home && { icon: home.icon, name: home.name },
+        },
+        readAt,
+      });
     },
     status: failed
       ? "failed"

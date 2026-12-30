@@ -13,7 +13,6 @@ import {
   type VirtualElement,
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
-import { CellSelection } from "@tiptap/pm/tables";
 import { cn } from "cn";
 import {
   type ComponentProps,
@@ -28,6 +27,7 @@ import { createPortal } from "react-dom";
 import { blockDrag } from "../engine/block-drag";
 import { captureLink } from "../engine/links";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
+import { selectionBox } from "./selection-box";
 
 export type EditorToolbarProps = ComponentProps<typeof Toolbar.Root> & {
   editor?: Editor;
@@ -53,7 +53,7 @@ export function EditorToolbar({
   open,
   onOpenChange,
   placement = "top",
-  sideOffset = 8,
+  sideOffset = 12,
   collisionPadding = 8,
   collisionBoundary,
   anchor,
@@ -220,38 +220,7 @@ export function EditorToolbar({
     }
     floating.refs.setPositionReference({
       contextElement: editor.view.dom,
-      getBoundingClientRect() {
-        if (editor.isDestroyed) return new DOMRect();
-        const selection = editor.state.selection;
-        if (selection instanceof CellSelection) {
-          const anchor = editor.view.nodeDOM(selection.$anchorCell.pos);
-          const table =
-            anchor instanceof HTMLElement ? anchor.closest("table") : null;
-          if (table) {
-            const rect = table.getBoundingClientRect();
-            // Keep both top and bottom placements outside the cell/axis controls.
-            return new DOMRect(
-              rect.left,
-              rect.top - 28,
-              rect.width,
-              rect.height + 56,
-            );
-          }
-        }
-
-        const start = editor.view.coordsAtPos(
-          state?.from ?? editor.state.selection.from,
-        );
-        const end = editor.view.coordsAtPos(
-          state?.to ?? editor.state.selection.to,
-        );
-        return new DOMRect(
-          Math.min(start.left, end.left),
-          Math.min(start.top, end.top),
-          Math.max(start.right, end.right) - Math.min(start.left, end.left),
-          Math.max(start.bottom, end.bottom) - Math.min(start.top, end.top),
-        );
-      },
+      getBoundingClientRect: () => selectionBox(editor),
     });
     floating.update();
   }, [editor, mode, state, floating.refs, floating.update, anchor]);

@@ -1,0 +1,118 @@
+import type { Locator, Page } from "@playwright/test";
+import { block, openNote, words } from "~/testing/browser/document-writer";
+import { applyEditorLink, expect, test } from "~/testing/browser/fixtures";
+import {
+  expectSelected,
+  lines,
+  placeCaret,
+  selectLines,
+} from "~/testing/browser/writing";
+
+test.use({ journalPagination: true });
+
+const SEEDS = "https://example.com/seeds";
+
+const linkForm = (page: Page) =>
+  page.getByRole("dialog").filter({ has: page.getByLabel("Link URL") });
+
+/** The form opens at the text, close enough to see what it is for. */
+async function expectBeside(form: Locator, text: Locator) {
+  await expect
+    .poll(async () => {
+      const [box, line] = [await form.boundingBox(), await text.boundingBox()];
+      if (!box || !line) return "missing";
+      const gap = Math.max(
+        box.y - (line.y + line.height),
+        line.y - (box.y + box.height),
+      );
+      const width = form.page().viewportSize()?.width ?? 0;
+      if (box.x < 0 || box.x + box.width > width) return "off the screen";
+      return gap >= -2 && gap < 24 ? "beside" : `${Math.round(gap)} px away`;
+    })
+    .toBe("beside");
+}
+
+for (const [name, type] of [
+  ["a paragraph", "paragraph"],
+  ["a heading", "heading"],
+] as const) {
+  test(`the toolbar leaves room above words in ${name}`, async ({
+    isMobile,
+    page,
+  }) => {
+    test.skip(isMobile, "On a phone the toolbar is at the top of the page");
+    const editor = await openNote(page, [
+      ...["One", "Two", "Three"].map((text) => block("paragraph", text)),
+      block(type, "Seed list"),
+    ]);
+    await selectLines(lines(editor).last());
+    const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
+    await expect
+      .poll(async () => {
+        const box = await toolbar.boundingBox();
+        const top = await page.evaluate(
+          () => getSelection()?.getRangeAt(0).getBoundingClientRect().top,
+        );
+        return box && top && Math.round(top - box.y - box.height);
+      })
+      .toBe(12);
+  });
+}
+
+test("Mod+K asks for the address beside the selected words", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    ...["One", "Two", "Three"].map((text) => block("paragraph", text)),
+    block("paragraph", "Seed list"),
+  ]);
+  const line = lines(editor).last();
+  await selectLines(line);
+  // Typing @ is the way to link a note. Pasting puts an address on words.
+  await expect(page.getByRole("button", { name: "Bold" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /link/i })).toHaveCount(0);
+
+  await page.keyboard.press("ControlOrMeta+k");
+  const form = linkForm(page);
+  await expect(form.getByRole("textbox", { name: "Link URL" })).toBeFocused();
+  await expect(form.getByRole("button")).toHaveText(["Apply link"]);
+  await expectBeside(form, line);
+
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expectSelected(page, "Seed list");
+
+  await applyEditorLink(page, SEEDS);
+  await expect(editor).toBeFocused();
+  await expect(editor.getByRole("link", { name: "Seed list" })).toHaveAttribute(
+    "href",
+    SEEDS,
+  );
+});
+
+test("Mod+K in a link changes its address", async ({ page }) => {
+  const link = {
+    content: [words("the seed list")],
+    href: SEEDS,
+    type: "link" as const,
+  };
+  const editor = await openNote(page, [
+    block("paragraph", [words("Read "), link, words(" today")]),
+  ]);
+  const line = lines(editor).first();
+  await placeCaret(line, "Read the".length);
+  await page.keyboard.press("ControlOrMeta+k");
+  const form = linkForm(page);
+  const address = form.getByRole("textbox", { name: "Link URL" });
+  await expect(address).toHaveValue(SEEDS);
+  await expectBeside(form, line);
+  await address.fill("https://example.com/pots");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(line).toHaveText("Read the seed list today");
+  await expect(editor.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.com/pots",
+  );
+});

@@ -98,12 +98,7 @@ test.each(["readonly", "destroyed"])(
     try {
       await act(async () =>
         root.render(
-          <EditorToolbarItems
-            editor={editor}
-            insertReference={vi.fn()}
-            linkOpen={false}
-            onLinkOpenChange={vi.fn()}
-          />,
+          <EditorToolbarItems editor={editor} insertReference={vi.fn()} />,
         ),
       );
       const retained = [
@@ -138,12 +133,7 @@ test.each(["readonly", "destroyed"])(
       await act(async () => {
         for (const action of retained) action?.("");
         root.render(
-          <EditorToolbarItems
-            editor={editor}
-            insertReference={vi.fn()}
-            linkOpen={false}
-            onLinkOpenChange={vi.fn()}
-          />,
+          <EditorToolbarItems editor={editor} insertReference={vi.fn()} />,
         );
       });
       expect(editor.state.doc).toBe(before);
@@ -188,12 +178,7 @@ test("the toolbar can undo and redo, for touch screens without shortcuts", async
   const root = createRoot(host);
   const render = () =>
     root.render(
-      <EditorToolbarItems
-        editor={editor}
-        insertReference={vi.fn()}
-        linkOpen={false}
-        onLinkOpenChange={vi.fn()}
-      />,
+      <EditorToolbarItems editor={editor} insertReference={vi.fn()} />,
     );
   const button = (label: string) =>
     host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);

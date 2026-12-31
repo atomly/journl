@@ -13,10 +13,23 @@ env:
   STRIPE_WEBHOOK_SECRET: 'whsec_build_placeholder'
 
 jobs:
-  build:
+  build-pr:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pr:
+          - { name: '854', commit: 9463fec448dc810fa060144dc6c788cd8ae2e375, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser' }
+          - { name: '857', commit: 5dabd3a59efa9f500022de62f0e426d391a01c22, files: '/block-bar\.browser' }
+          - { name: '861', commit: 03181124e882ac9aed5589759b3413da9e58681e, files: '/selection-toolbar\.browser' }
+          - { name: '863', commit: 3ef655807e64861b626f4aa372e1f8b45fdab241, files: '/undo-steps\.browser' }
+          - { name: '864', commit: d7c17496142053f9db52b9767fcf0c9853b757a3, files: '/composing\.browser' }
+          - { name: 'main', commit: 1c314541318f739004e472d13d43cbb9e04a4a5f, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser /selection-toolbar\.browser /undo-steps\.browser /composing\.browser' }
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 1c314541318f739004e472d13d43cbb9e04a4a5f
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -24,38 +37,51 @@ jobs:
       - run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev .next
       - uses: actions/upload-artifact@v7
         with:
-          name: web-preview-build
+          name: build-${{ matrix.pr.name }}
           path: web-build.tar
           retention-days: 1
 
-  # The swipe test as it was before #865 has to fail, or late redraws prove nothing.
-  control:
-    needs: build
+  pr:
+    needs: build-pr
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 14
       matrix:
-        late: [none, redraws, press, chance]
+        pr:
+          - { name: '854', commit: 9463fec448dc810fa060144dc6c788cd8ae2e375, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser' }
+          - { name: '857', commit: 5dabd3a59efa9f500022de62f0e426d391a01c22, files: '/block-bar\.browser' }
+          - { name: '861', commit: 03181124e882ac9aed5589759b3413da9e58681e, files: '/selection-toolbar\.browser' }
+          - { name: '863', commit: 3ef655807e64861b626f4aa372e1f8b45fdab241, files: '/undo-steps\.browser' }
+          - { name: '864', commit: d7c17496142053f9db52b9767fcf0c9853b757a3, files: '/composing\.browser' }
+          - { name: 'main', commit: 1c314541318f739004e472d13d43cbb9e04a4a5f, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser /selection-toolbar\.browser /undo-steps\.browser /composing\.browser' }
+        late: [press, redraws, answers]
+        target:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 1c314541318f739004e472d13d43cbb9e04a4a5f
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:
-          browser: chromium
+          browser: ${{ matrix.target.browser }}
           package: '@acme/web'
       - uses: actions/download-artifact@v8
         with:
-          name: web-preview-build
+          name: build-${{ matrix.pr.name }}
       - run: tar -C apps/web -xf web-build.tar && rm web-build.tar
-      - run: git checkout 1c3145413 -- apps/web/src/components/editor/touch-gesture.browser.spec.ts
       - env:
           BROWSER_TEST_SERVER: build
-          LATE: ${{ matrix.late }}
-        run: |
-          failed=0
-          for seed in 1 2 3; do
-            LATE_SEED=$seed pnpm --filter @acme/web test:browser --project=desktop-chromium touch-gesture.browser -g "a swipe beside" || failed=1
-          done
-          exit $failed
+          FILES: ${{ matrix.pr.files }}
+        run: bash .github/late.sh rounds ${{ matrix.target.project }} ${{ matrix.late }} $FILES
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pr-${{ matrix.pr.name }}-${{ matrix.late }}-${{ matrix.target.browser }}
+          path: rounds/
+          retention-days: 7

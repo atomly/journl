@@ -4,6 +4,7 @@
 | --- | --- |
 | Run the app or tests | [Setup and commands](../README.md) |
 | Understand why a design changed | [Architecture decision records](decisions/README.md) |
+| Learn what went wrong before, and what prevents it | [Post Incident Reviews](incidents/README.md) |
 | Compare a screen to the approved design | [December 2026 · Notebook with independent panels](design/2026-12-notebook-with-independent-panels/README.md) |
 | Compare the sidebar, header and workspace switcher | [December 2026 · Workspaces](design/2026-12-workspaces/README.md) |
 | Compare the journal and its calendar | [December 2026 · One journal with a calendar](design/2026-12-one-journal/README.md) |

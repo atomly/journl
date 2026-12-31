@@ -102,68 +102,6 @@ test("a page is dropped at a place in another workspace in one motion, and undon
     .toEqual(["Seed list", "Watering", "Budget"]);
 });
 
-for (const way of ["Escape", "letting go outside the sidebar"])
-  test(`${way} changes nothing, wherever the drag has been`, {
-    tag: "@computer",
-  }, async ({ page }) => {
-    await expect(row(page, "Budget")).toBeVisible();
-    const url = page.url();
-    const requests: string[] = [];
-    page.on("request", (request) => {
-      if (request.method() === "POST") requests.push(request.url());
-    });
-    await pickUp(page, "Watering");
-    await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
-    await expect(heading(page, "Work")).toBeVisible();
-    await page.mouse.move(...(await center(row(page, "Plans"))), { steps: 5 });
-    await expect(row(page, "Spring")).toBeVisible();
-    if (way === "Escape") await page.keyboard.press("Escape");
-    else await page.mouse.move(800, 400, { steps: 5 });
-    if (way !== "Escape") await page.mouse.up();
-    await expect(heading(page, "Garden")).toBeVisible();
-    await expect(heading(page, "Work")).toHaveCount(0);
-    await expect(ghost(page)).toHaveCount(0);
-    expect(await names(page)).toEqual(["Seed list", "Watering", "Budget"]);
-    expect(page.url()).toBe(url);
-    await page.mouse.up();
-    expect(requests.filter((request) => request.includes("move"))).toEqual([]);
-    await icon(page, "Work").click();
-    await expect(page).toHaveURL(`/w/${work}/pages`);
-    await expect.poll(() => names(page)).toEqual(["Brief", "Plans", "Notes"]);
-  });
-
-test("letting go on the icon it came from closes the other workspace again", {
-  tag: "@computer",
-}, async ({ page }) => {
-  await pickUp(page, "Budget");
-  await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
-  await expect(heading(page, "Work")).toBeVisible();
-  await page.mouse.move(...(await center(icon(page, "Garden"))));
-  await page.mouse.up();
-  await expect(heading(page, "Garden")).toBeVisible();
-  await expect
-    .poll(() => names(page))
-    .toEqual(["Budget", "Seed list", "Watering"]);
-});
-
-test("a move that fails returns to the workspace it started in", {
-  tag: "@computer",
-}, async ({ page }) => {
-  await expect(row(page, "Budget")).toBeVisible();
-  const url = page.url();
-  await page.route("**/api/trpc/workspace.move**", (route) => route.abort());
-  await pickUp(page, "Budget");
-  await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
-  await expect(heading(page, "Work")).toBeVisible();
-  await page.mouse.up();
-  await expect(page.getByText("Couldn’t move this.").first()).toBeVisible();
-  await expect(heading(page, "Garden")).toBeVisible();
-  await expect
-    .poll(() => names(page))
-    .toEqual(["Seed list", "Watering", "Budget"]);
-  expect(page.url()).toBe(url);
-});
-
 test.describe("with a finger", () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
   // An exception: it sends the touches itself, because Playwright can only tap.

@@ -60,12 +60,16 @@ test.beforeEach(async ({ page }) => {
     .getByRole("button", { exact: true, name: "Expand Beds" })
     .click();
   await expect(row(page, "Beans")).toBeVisible();
-  // The folder opens with an animation.
-  await expect(async () => {
-    const before = await rows(page);
-    await page.waitForTimeout(100);
-    expect(await rows(page)).toEqual(before);
-  }).toPass();
+  // The folder opens with an animation, which starts in the redraw after its
+  // rows are there.
+  await expect(tree(page).locator("[data-starting-style]")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      tree(page).evaluate(
+        (element) => element.getAnimations({ subtree: true }).length,
+      ),
+    )
+    .toBe(0);
 });
 
 test("one line follows the pointer, and nothing else in the tree moves", async ({

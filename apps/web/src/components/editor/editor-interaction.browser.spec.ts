@@ -12,6 +12,7 @@ import {
   placeCaretAtEnd,
   saveStatus,
   selectLines,
+  settle,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -195,15 +196,16 @@ test("a menu opened while another menu closes stays open", async ({
   });
   await page.keyboard.press("Escape");
   // Taking focus back closes the new menu only some of the time, so record
-  // whether the editor takes focus after the user focuses the new menu's
-  // button. Returning focus before that, when Escape closes the first menu,
-  // is expected.
+  // whether the editor takes focus after the new menu's button or the new menu
+  // has it. Returning focus before that, when Escape closes the first menu, is
+  // expected. On a slow page it comes while the mouse is down on the button,
+  // which then never has the focus.
   await editor.evaluate((element) => {
     const focus = { armed: false, taken: false };
     Object.assign(window, { editorFocus: focus });
     element.ownerDocument.addEventListener("focusin", (event) => {
       const target = event.target as Element;
-      if (target.matches("[aria-label='Reference actions']"))
+      if (target.closest("[aria-label='Reference actions'], [role=menu]"))
         focus.armed = true;
       else if (target === element && focus.armed) focus.taken = true;
     });
@@ -214,8 +216,9 @@ test("a menu opened while another menu closes stays open", async ({
     name: "Reference actions",
   });
   await expect(menu).toHaveAttribute("data-open");
-  // Wait past the first menu's exit animation, when it returns focus.
-  await page.waitForTimeout(600);
+  // The first menu returns the focus in the redraw after it has left.
+  await expect(page.locator("[role=menu][data-ending-style]")).toHaveCount(0);
+  await settle(page);
   // A closing menu stays visible while it fades, so check its state instead.
   await expect(menu).toHaveAttribute("data-open", "", { timeout: 0 });
   expect(

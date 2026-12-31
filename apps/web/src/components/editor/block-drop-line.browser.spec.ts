@@ -397,11 +397,17 @@ test.describe("with a mouse", () => {
       await end(page);
       await expect(blockHandle(page)).not.toHaveAttribute("aria-pressed");
       await expect(lines(editor)).toHaveText(texts);
-      // The hint of the handle shows up over the handle of the line above.
-      await page.mouse.move(x, grip.y + grip.height / 2, { steps: 4 });
-      await expect(
-        page.getByText("Drag to move", { exact: true }),
-      ).toBeVisible();
+      // The hint of the handle shows up over the handle of the line above. A hand
+      // keeps moving a little, also after the handle is ready again.
+      const middle = grip.y + grip.height / 2;
+      await page.mouse.move(x, middle, { steps: 4 });
+      await expect(async () => {
+        await page.mouse.move(x, middle + 1);
+        await page.mouse.move(x, middle);
+        await expect(
+          page.getByText("Drag to move", { exact: true }),
+        ).toBeVisible({ timeout: 1000 });
+      }).toPass();
       await page.mouse.move(x, next.y + next.height / 2, { steps: 4 });
       await expectHandleBeside(above);
     });
@@ -449,8 +455,14 @@ test.describe("with a mouse", () => {
     await expect(line.last()).not.toBeInViewport();
     await hold(page, line.first());
     await page.mouse.move(first.x + 40, 480, { steps: 8 });
-    // The mouse rests, and the page goes on.
-    await expect(line.last()).toBeInViewport();
+    // The mouse rests, and the page goes on. It doesn't stop at the last line,
+    // which can be on screen for only a moment.
+    await expect
+      .poll(
+        async () =>
+          (await line.last().boundingBox())?.y ?? Number.POSITIVE_INFINITY,
+      )
+      .toBeLessThan(480);
     // Away from the edge it stops, so the last line holds still.
     await page.mouse.move(first.x + 40, 280);
     await line

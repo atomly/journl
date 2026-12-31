@@ -15,17 +15,9 @@ export default defineConfig({
         },
       },
       {
-        // Vite would find them while the tests run, and load the page again.
-        optimizeDeps: {
-          include: [
-            "@tiptap/react",
-            "cn",
-            "react",
-            "react-dom",
-            "react-dom/client",
-            "react/jsx-dev-runtime",
-          ],
-        },
+        // Look for the packages at each start. With an old list, Vite finds a new one
+        // while the tests run, and loads the page again.
+        optimizeDeps: { force: true },
         // Real keys in a real browser, without a server.
         test: {
           browser: {

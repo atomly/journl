@@ -60,12 +60,13 @@ test.beforeEach(async ({ page }) => {
     .getByRole("button", { exact: true, name: "Expand Beds" })
     .click();
   await expect(row(page, "Beans")).toBeVisible();
-  // The folder opens with an animation.
-  await expect(async () => {
-    const before = await rows(page);
-    await page.waitForTimeout(100);
-    expect(await rows(page)).toEqual(before);
-  }).toPass();
+  // Folders open bit by bit, and move the rows below them.
+  await expect
+    .poll(async () => {
+      const last = await box(row(page, "Beans"));
+      return (await box(row(page, "Seed list"))).y - last.y - last.height;
+    })
+    .toBeGreaterThanOrEqual(0);
 });
 
 test("one line follows the pointer, and nothing else in the tree moves", async ({

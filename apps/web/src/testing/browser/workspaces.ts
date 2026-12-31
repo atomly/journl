@@ -80,5 +80,13 @@ export async function openNavigation(page: Page, isMobile: boolean) {
     .locator("header")
     .getByRole("button", { exact: true, name: "Toggle Sidebar" })
     .click();
-  await expect(sheet).toBeVisible();
+  // It slides up from below the screen. A menu that opens in it before it is up
+  // comes after it in jumps, also between a press and its release.
+  await expect
+    .poll(() =>
+      sheet.evaluate(
+        (element) => element.getBoundingClientRect().bottom - innerHeight,
+      ),
+    )
+    .toBeLessThan(1);
 }

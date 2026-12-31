@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@acme/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@acme/ui/drawer";
 import {
   Popover,
   PopoverContent,
@@ -22,7 +22,13 @@ import {
 } from "react";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 
-/** A small panel beside something, or a sheet at the bottom of a phone. */
+/**
+ * A small panel beside something, or a drawer at the bottom of a phone.
+ *
+ * Both are always there, and only one of them opens. The server doesn't know
+ * the width, and its button has to stay when the page finds out. A press on a
+ * button that is replaced is lost.
+ */
 export function ResponsivePanel({
   children,
   className,
@@ -43,10 +49,10 @@ export function ResponsivePanel({
   | "sideOffset"
 > & {
   children: ReactNode;
-  /** For the small panel. A sheet always has the width of the phone. */
+  /** For the small panel. A drawer always has the width of the phone. */
   className?: string;
   finalFocus?: ComponentProps<typeof PopoverContent>["finalFocus"];
-  /** A sheet ignores it, so the keyboard doesn't cover half of it. */
+  /** A drawer ignores it, so the keyboard doesn't cover half of it. */
   initialFocus?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -56,29 +62,37 @@ export function ResponsivePanel({
   trigger?: ReactElement;
 }) {
   const phone = useIsMobile();
-  const sheet = useRef<HTMLDivElement>(null);
-  if (phone)
-    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        {trigger && <DialogTrigger render={trigger} />}
-        <DialogContent
-          ref={sheet}
-          data-shell-menu
+  const drawer = useRef<HTMLDivElement>(null);
+  // Only the one in use may answer a press. The other one would open when the
+  // press closes this one.
+  return (
+    <Popover
+      onOpenChange={phone ? undefined : onOpenChange}
+      open={open && !phone}
+    >
+      <Drawer
+        onOpenChange={phone ? onOpenChange : undefined}
+        open={open && phone}
+      >
+        {trigger && (
+          <PopoverTrigger
+            // It only knows about the small panel, and an open button has a color.
+            aria-expanded={open}
+            render={<DrawerTrigger render={trigger} />}
+          />
+        )}
+        <DrawerContent
+          ref={drawer}
           // It can open from another dialog, such as the sidebar.
           dimNested
-          className="flex translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0"
+          className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-popover-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
           finalFocus={finalFocus}
-          initialFocus={sheet}
-          showCloseButton={false}
+          initialFocus={drawer}
         >
-          <DialogTitle className="sr-only">{title}</DialogTitle>
+          <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {children}
-        </DialogContent>
-      </Dialog>
-    );
-  return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      {trigger && <PopoverTrigger render={trigger} />}
+        </DrawerContent>
+      </Drawer>
       <PopoverContent
         {...position}
         className={cn(

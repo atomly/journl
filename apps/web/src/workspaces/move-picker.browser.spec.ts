@@ -6,6 +6,7 @@ import {
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
+import { expectPanelOpen } from "~/testing/browser/writing";
 
 const tree = (page: Page) =>
   page.locator("[data-shell-tree-root]").filter({ visible: true });
@@ -32,7 +33,7 @@ async function openPicker(scope: Page | Locator, page: Page, name: string) {
   await actions.focus();
   await actions.press("Enter");
   await page.getByRole("menuitem", { name: "Move to…" }).click();
-  await expect(search(page)).toBeVisible();
+  await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
 }
 
 let garden: string;

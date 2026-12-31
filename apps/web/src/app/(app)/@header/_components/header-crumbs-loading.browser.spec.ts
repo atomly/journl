@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
-import { pageEditor } from "~/testing/browser/writing";
+import { expectPanelOpen, pageEditor } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -311,18 +311,20 @@ test("the menu of workspaces opens when the page gets ready during the press", a
   await expect(pageEditor(page)).toBeEditable();
   await page.mouse.up();
   const menu = page.getByRole("dialog", { name: "Workspaces" });
-  await expect(menu).toBeVisible();
+  await expectPanelOpen(menu);
   // A screen reader goes on from the button afterwards.
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();
   // But not when the menu opened something else to write in.
   await button.click();
+  await expectPanelOpen(menu);
   await menu.getByRole("button", { name: "New workspace" }).click();
   await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button.click();
+  await expectPanelOpen(menu);
   await menu.getByRole("button", { exact: true, name: "Personal" }).click();
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();

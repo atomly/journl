@@ -7,7 +7,11 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import { addPages, callApi } from "~/testing/browser/workspaces";
-import { pageEditor, pickEntryAction } from "~/testing/browser/writing";
+import {
+  expectPanelOpen,
+  pageEditor,
+  pickEntryAction,
+} from "~/testing/browser/writing";
 
 const workspace = browserFixture.workspaces.owner;
 const home = `/w/${workspace}`;
@@ -65,6 +69,7 @@ test("the menu beside a page's title explores, moves and deletes that page", asy
 
   await button(page).click();
   await item(page, "Move to…").click();
+  await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
   const places = page.getByRole("listbox", { name: "Places" });
   await expect(
     places.getByRole("option", { name: `Shed ${suffix} Here now` }),
@@ -77,6 +82,7 @@ test("the menu beside a page's title explores, moves and deletes that page", asy
   // The menu knows the new place.
   await button(page).click();
   await item(page, "Move to…").click();
+  await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
   await expect(
     places.getByRole("option", { name: `${shelf} Here now` }),
   ).toBeDisabled();

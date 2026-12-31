@@ -404,6 +404,49 @@ test("an address on an empty line is looked up once for its card", async ({
   expect(seen).toEqual({ lookups: 1, previews: 0 });
 });
 
+test("a card and an embedded note are as tall while they load as afterwards", async ({
+  page,
+}) => {
+  const title = `Seed order ${crypto.randomUUID().slice(0, 4)}`;
+  await page.goto(`${home}/journal`);
+  const { documentId } = await createNote(page, title);
+  const seeds = "Peas and beans first, then the pumpkins in the big pots. ";
+  await saveBlocks(page, documentId, [block("paragraph", seeds.repeat(4))]);
+  const editor = await openNote(page, [block("paragraph", "Before")]);
+  const previews = await holdPreviews(page);
+  // Somebody else adds them, so this page doesn't know the note yet.
+  const props = pointsTo({ documentId });
+  await saveBlocks(page, await documentOf(page), [
+    block("paragraph", "Before"),
+    block("referenceCard", undefined, { props }),
+    block("paragraph", "Between"),
+    block("contentEmbed", undefined, { props }),
+    block("paragraph", "After"),
+  ]);
+  const card = editor.getByRole("article");
+  const embed = editor.getByRole("button", { expanded: false });
+  // The height of the card, and where the lines are. That tells how tall the
+  // embed between them is, too.
+  const layout = async () => [
+    (await card.boundingBox())?.height ?? 0,
+    ...(await lines(editor).evaluateAll((all) =>
+      all.map((line) => line.getBoundingClientRect().top),
+    )),
+  ];
+  await expect(lines(editor)).toHaveText(["Before", "Between", "After"]);
+  await expect(card).toHaveAccessibleName("Referenced note reference card");
+  await expect(embed.getByText("Referenced note")).toBeVisible();
+  const loading = await layout();
+  previews.release();
+  await expect(card).toContainText("Peas and beans first");
+  await expect(embed.getByText(title)).toBeVisible();
+  const loaded = await layout();
+  // Chromium rounds to parts of a pixel, which nobody sees.
+  expect(loaded).toHaveLength(loading.length);
+  for (const [index, at] of loaded.entries())
+    expect(Math.abs(at - (loading[index] ?? 0))).toBeLessThan(0.5);
+});
+
 test("writing asks again only for what it can have changed", async ({
   page,
 }) => {

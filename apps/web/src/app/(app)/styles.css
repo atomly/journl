@@ -171,6 +171,12 @@ The rest of the components are set by the Tailwind CSS classes, or by our editor
   z-index: 4500;
 }
 
+/* It can open from a dialog, such as the icon of a new workspace. */
+[data-slot="drawer-viewport"]:has(> .journl-phone-panel),
+[data-slot="drawer-overlay"]:has(~ * > .journl-phone-panel) {
+  z-index: 5500;
+}
+
 /* Keep the Sheet popup above its backdrop; the nested sidebar cannot escape
    the popup's stacking context with its own z-index. */
 [data-slot="sheet-overlay"] {
@@ -340,22 +346,6 @@ body:has([data-slot="dialog-content"][data-open])
   }
 }
 @media (width <= 700px) {
-  [data-shell-menu] {
-    position: fixed;
-    top: auto;
-    bottom: 12px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    max-width: none;
-    transform: none;
-    translate: none;
-    max-height: 65dvh;
-    border-radius: 24px;
-  }
-}
-
-@media (width <= 700px) {
   [data-slot="sidebar-inset"] {
     padding: 88px 12px 12px;
   }
@@ -487,13 +477,6 @@ body:has([data-slot="dialog-content"][data-open])
   }
 }
 
-[data-shell-menu] [data-slot="dialog-close"] {
-  width: 44px;
-  height: 44px;
-  top: 12px;
-  right: 12px;
-}
-
 /* The navigation dialog keeps its sidebar slot at every viewport. */
 [data-slot="sidebar"][data-mobile="true"] {
   z-index: 4501;
@@ -539,13 +522,6 @@ body:has([data-slot="dialog-content"][data-open])
     padding-top: 76px;
     --app-sticky-scroll-compensation: -76px;
   }
-  [data-shell-menu] [data-slot="dialog-close"] {
-    width: 52px;
-    height: 52px;
-    top: 8px;
-    right: 12px;
-    border-radius: 999px;
-  }
 }
 
 [data-shell-search] {
@@ -571,9 +547,8 @@ body:has([data-slot="dialog-content"][data-open])
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-[data-slot="dialog-overlay"]:has(
-  ~ :is([data-shell-search], [data-shell-menu])
-) {
+[data-slot="dialog-overlay"]:has(~ [data-shell-search]),
+[data-slot="drawer-overlay"] {
   background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -581,15 +556,7 @@ body:has([data-slot="dialog-content"][data-open])
 [data-slot="dialog-overlay"]:has(~ [data-shell-search]) {
   background: rgb(0 0 0 / 45%);
 }
-/* The assistant sheet dims the page with the same composed scrim as the
-   navigation sheet; the primitive's flat black default repaints the
-   header strip a different tint than the approved plate. */
-[data-slot="drawer-overlay"]:has(~ * #chat-drawer-content) {
-  background: var(--scrim);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-[data-slot="popover-content"][data-route-menu] {
+.journl-route-panel {
   background:
     linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--sidebar);
   color: var(--foreground);
@@ -598,24 +565,23 @@ body:has([data-slot="dialog-content"][data-open])
   backdrop-filter: blur(24px);
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-slot="dialog-overlay"]:has(
-    ~ :is([data-shell-search], [data-shell-menu])
-  ),
-  [data-slot="popover-content"][data-route-menu] {
+  [data-slot="dialog-overlay"]:has(~ [data-shell-search]),
+  [data-slot="drawer-overlay"],
+  .journl-route-panel {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  [data-slot="popover-content"][data-route-menu] {
+  .journl-route-panel {
     background: var(--sidebar);
   }
 }
-.opaque-mode [data-slot="popover-content"][data-route-menu] {
+.opaque-mode .journl-route-panel {
   background: var(--sidebar);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 @media (forced-colors: active) {
-  [data-slot="popover-content"][data-route-menu] {
+  .journl-route-panel {
     background: Canvas;
     color: CanvasText;
     border-color: CanvasText;
@@ -645,17 +611,14 @@ body:has([data-slot="dialog-content"][data-open])
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
 }
-.opaque-mode
-  [data-slot="dialog-overlay"]:has(
-    ~ :is([data-shell-search], [data-shell-menu])
-  ) {
+.opaque-mode [data-slot="dialog-overlay"]:has(~ [data-shell-search]),
+.opaque-mode [data-slot="drawer-overlay"] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 @media (forced-colors: active) {
-  [data-slot="dialog-overlay"]:has(
-    ~ :is([data-shell-search], [data-shell-menu])
-  ) {
+  [data-slot="dialog-overlay"]:has(~ [data-shell-search]),
+  [data-slot="drawer-overlay"] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -1584,105 +1547,18 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
   background: var(--strong-disabled);
   color: var(--muted-foreground);
 }
-/* Floating selection quote affordance (design review: the composer citation
-   chip made the composer taller and shifted the chat layout; the quote now
-   floats near the selection). Glass surface, pastel accent, v2 radius scale. */
-.journl-selection-quote-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: var(--strong);
-  color: var(--strong-foreground);
-  box-shadow: var(--depth);
-  z-index: 40;
-  cursor: pointer;
-}
-.journl-selection-quote-trigger svg {
-  width: 18px;
-  height: 18px;
-}
-.journl-selection-quote-trigger:hover {
-  filter: brightness(1.08);
-}
-.journl-selection-quote-trigger:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
+/* "Quote to assistant" floats near the selection: a glass popover, and its
+   round buttons in the strong color. */
 .journl-selection-quote {
-  display: flex;
-  width: 264px;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--glass-edge);
+  border-color: var(--glass-edge);
   border-bottom-color: var(--glass-lower);
-  border-radius: 12px;
   background:
     linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
   box-shadow: var(--depth);
-  z-index: 40;
 }
-.journl-selection-quote-text {
-  margin: 0;
-  max-height: 76px;
-  overflow: hidden;
-  border-left: 2px solid var(--accent);
-  padding-left: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--foreground);
-}
-.journl-selection-quote-comment {
-  min-height: 2.25rem;
-  padding: 0 8px;
-  border: 1px solid var(--input);
-  border-radius: 7px;
-  background: var(--paper);
-  color: var(--muted-foreground);
-  font-size: 1rem;
-}
-.journl-selection-quote-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.journl-selection-quote-cancel {
-  height: 30px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-.journl-selection-quote-cancel:hover {
-  background: var(--hover);
-}
-.journl-selection-quote-cancel:focus-visible,
-.journl-selection-quote-comment:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
-.journl-selection-quote-save {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
+.journl-quote-button {
   background: var(--strong);
   color: var(--strong-foreground);
-}
-.journl-selection-quote-save:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 @media (width <= 700px) {
   [data-slot="sidebar-inset"] > header > div {
@@ -1885,14 +1761,10 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
   background-color: var(--row-hover);
 }
 
-[data-slot="popover-content"][data-route-menu] {
+.journl-route-panel {
   width: 240px;
   max-width: var(--available-width, 100vw);
   border-radius: 14px;
-}
-[data-route-menu] .journl-route-menu {
-  padding: 6px;
-  gap: 2px;
 }
 /* The compact rail centers every control on the settled 64px centerline.
    Fixed left insets mean nothing reflows while the panel width animates. */

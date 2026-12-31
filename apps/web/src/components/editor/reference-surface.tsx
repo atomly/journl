@@ -17,9 +17,9 @@ import {
   useReferenceEmbed,
   useReferencePreview,
 } from "@acme/references/react";
+import { Button } from "@acme/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { Skeleton } from "@acme/ui/skeleton";
-import { Button as SurfaceButton } from "@base-ui/react/button";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState } from "react";
 import { journalTitle } from "~/lib/journal-date";
@@ -254,18 +254,21 @@ function ResolvedReference({
         data-block-surface={editable ? "true" : undefined}
       >
         <div className="content-embed-heading">
-          <SurfaceButton
-            type="button"
-            className="content-embed-toggle"
+          <Button
+            className="h-auto min-h-10 min-w-0 flex-1 cursor-pointer justify-start rounded-lg px-2 py-1 disabled:text-foreground dark:hover:bg-muted"
+            variant="ghost"
             aria-expanded={expanded && !targetUnavailable}
             disabled={targetUnavailable}
             onClick={() => setExpanded(!expanded)}
           >
             <ChevronRight
+              className="size-3.5"
               style={{ transform: expanded ? "rotate(90deg)" : undefined }}
             />
-            <strong>{home ? `${title} · ${home.name}` : title}</strong>
-          </SurfaceButton>
+            <strong className="truncate font-medium text-[0.9rem]">
+              {home ? `${title} · ${home.name}` : title}
+            </strong>
+          </Button>
           {menu}
           {!targetUnavailable && (
             <a

@@ -34,7 +34,6 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { TooltipProvider } from "@acme/ui/tooltip";
-import { Button as SurfaceButton } from "@base-ui/react/button";
 import type { Editor } from "@tiptap/core";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
@@ -279,12 +278,13 @@ export function EditorToolbarItems({
               <div className="flex flex-wrap gap-1">
                 {editorColors.map((value) => (
                   <EditorHint key={value} label={`${label}: ${value}`}>
-                    <SurfaceButton
-                      type="button"
+                    <Button
                       aria-label={`${shortLabel} ${value}`}
                       disabled={!editable}
-                      className="flex size-7 items-center justify-center rounded border hover:bg-muted"
+                      className="rounded border-border bg-transparent font-normal hover:bg-muted"
+                      size="icon-sm"
                       style={colorSample(name, value)}
+                      variant="outline"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
                         dispatch((state) => setTextColor(state, name, value));
@@ -292,7 +292,7 @@ export function EditorToolbarItems({
                       }}
                     >
                       A
-                    </SurfaceButton>
+                    </Button>
                   </EditorHint>
                 ))}
               </div>

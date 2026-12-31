@@ -6,6 +6,7 @@ import {
   expectSelected,
   lines,
   placeCaret,
+  selectedText,
   selectLines,
 } from "~/testing/browser/writing";
 
@@ -156,4 +157,56 @@ test("the toolbar and the quote button make way for words that are dragged", asy
   await expectOutline(editor, ["One", "Two", "Three"]);
   // They are back beside the words.
   for (const cover of above) await expect(cover).toBeVisible();
+});
+
+test.describe("with a mouse", () => {
+  test.use({
+    hasTouch: false,
+    isMobile: false,
+    viewport: { height: 900, width: 1280 },
+  });
+  // They appear while someone still selects, on the next line.
+  for (const [name, way, cover] of [
+    ["the quote button", "down", "Quote to assistant"],
+    ["the toolbar", "up", "Bold"],
+  ] as const)
+    test(`selecting goes on over ${name}`, async ({ page }) => {
+      const editor = await openNote(
+        page,
+        ["Title", "One line", "Two words", "Three lines"].map((text) =>
+          block("paragraph", text),
+        ),
+      );
+      const middle = await editor.getByText("Two words").boundingBox();
+      const next = await editor
+        .getByText(way === "down" ? "Three lines" : "One line")
+        .boundingBox();
+      if (!middle || !next) throw new Error("The lines are not on the page");
+      const y = middle.y + middle.height / 2;
+      const button = page.getByRole("button", { exact: true, name: cover });
+      // From the edge of the line, over its words.
+      const ends = await editor.getByText("Two words").evaluate((line) => {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const { left, right } = range.getBoundingClientRect();
+        return [left, right] as const;
+      });
+      const [from, to] = way === "down" ? ends : [ends[1], ends[0]];
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      await page.mouse.move(to, y, { steps: 5 });
+      await expect(button).toBeVisible();
+      await expect.poll(() => selectedText(page)).toBe("Two words");
+      const box = await button.boundingBox();
+      if (!box) throw new Error("The button is not on the page");
+      // Straight onto it, without a stop on the way.
+      await page.mouse.move(box.x + box.width / 2, next.y + next.height / 2);
+      await page.mouse.move(
+        box.x + box.width / 2 + 1,
+        next.y + next.height / 2,
+      );
+      await expect.poll(() => selectedText(page)).not.toBe("Two words");
+      await page.mouse.up();
+      expect(await selectedText(page)).toContain("Two words");
+    });
 });

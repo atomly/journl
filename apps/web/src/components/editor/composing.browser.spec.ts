@@ -119,12 +119,35 @@ for (const device of ["a computer", "Android"])
         await input.compose("k");
         await input.compose("ka");
         await input.accept("か");
-        // The word stands on a line of its own. Chromium can keep the first
-        // letter when the line is new.
+        // The word stands on a line of its own. A phone can keep the first
+        // letter: its key doesn't say whether it writes or deletes.
         await expect
           .poll(async () => (await outline(editor)).join("\n"))
-          .toMatch(/^First\nk?か\nBelow$/);
+          .toMatch(
+            device === "Android"
+              ? /^First\nk?か\nBelow$/
+              : /^First\nか\nBelow$/,
+          );
         await expect(target).toHaveCount(1);
+        await expect(saveStatus(page)).toContainText("Saved");
+      });
+
+    if (device === "Android")
+      test("the keyboard deletes selected blocks without saying Backspace", async ({
+        page,
+      }) => {
+        const editor = await openNote(page, [
+          text("First"),
+          block("divider"),
+          text("Below"),
+        ]);
+        const divider = editor.getByRole("separator");
+        await selectBlocks(lines(editor).first(), divider);
+        await expect.poll(() => copied(editor)).toContain("First");
+        const input = await InputMethod.open(page);
+        await input.erase();
+        await expect(divider).toHaveCount(0);
+        await expectOutline(editor, ["Below"]);
         await expect(saveStatus(page)).toContainText("Saved");
       });
   });

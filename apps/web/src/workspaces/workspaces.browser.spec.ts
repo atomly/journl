@@ -12,7 +12,11 @@ import {
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
-import { pickEntryAction, saveStatus } from "~/testing/browser/writing";
+import {
+  pageEditor,
+  pickEntryAction,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -59,6 +63,8 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await create.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
   await expect(page.locator("header[data-hidden]")).toContainText("Garden");
+  // Leaving before the journal is there would load it over the next page.
+  await expect(page.locator("[data-journal-day]").first()).toBeVisible();
   await expect(other).toHaveURL(personal);
 
   const garden = page.url().replace("/journal", day);
@@ -242,6 +248,8 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
   await page.goto(`${home}/journal`);
+  // Nothing in the page answers before its code is there.
+  await expect(pageEditor(page).first()).toBeEditable();
   const header = page.locator("header[data-hidden]");
   if (isMobile) {
     await header
@@ -387,6 +395,8 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   await expect(page).toHaveURL(
     `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
   );
+  // Leaving before the page is there would load it over the next one.
+  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   // A link from before the move still finds it.
   await page.goto(`/w/${work.id}/pages/${note.id}`);
   await expect(page).toHaveURL(

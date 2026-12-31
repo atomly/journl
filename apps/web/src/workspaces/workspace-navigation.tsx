@@ -4,10 +4,9 @@ import { cn } from "@acme/ui/utils";
 import { useParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigationSidebar } from "~/app/(app)/@appSidebar/_components/app-sidebar-provider";
-import { useIsHydrated } from "~/components/auth/use-is-hydrated";
 import { useIsTreeDragging } from "~/components/tree-drag";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
-import { useIsMobile } from "~/components/ui/use-shell-viewport";
+import { useShellViewport } from "~/components/ui/use-shell-viewport";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useWorkspaces } from "./use-workspaces";
 import { useSidebarWorkspace } from "./workspace-drag";
@@ -15,7 +14,6 @@ import {
   WorkspaceCrumb,
   WorkspaceHeading,
   WorkspaceMenu,
-  WorkspaceMenuButton,
 } from "./workspace-menus";
 import { useWorkspaceSwitcher } from "./workspace-provider";
 import {
@@ -69,39 +67,29 @@ export function HeaderWorkspace() {
   const { items, select, show } = useWorkspaceSwitcher();
   const { active } = useWorkspaces();
   const { state } = useNavigationSidebar();
-  const mobile = useIsMobile();
-  const hydrated = useIsHydrated();
+  const viewport = useShellViewport();
   // Account and billing belong to no workspace.
   const { workspaceId } = useParams<{ workspaceId?: string }>();
   if (!workspaceId || !active) return null;
+  // The server doesn't know the width, so CSS picks one of the two. Neither may
+  // be replaced later, or a press in that moment is lost.
   const open = state === "expanded";
-  if (!hydrated)
-    // The menu takes more room than the name. The server doesn't know the
-    // width, so CSS picks the one that stays.
-    return (
-      <>
-        <WorkspaceMenuButton
-          item={active}
-          className={cn(open && "min-[1101px]:hidden")}
-        />
-        {open && (
-          <WorkspaceCrumb item={active} className="max-[1101px]:hidden" />
-        )}
-        <CrumbSeparator />
-      </>
-    );
+  const tablet = viewport === "tablet";
   return (
     <>
-      {mobile || !open ? (
-        <WorkspaceMenu
-          items={items}
-          current={active}
-          onCreate={() => show({ kind: "create" })}
-          onEdit={(item) => show({ item, kind: "edit" })}
-          onSelect={select}
+      <WorkspaceMenu
+        className={cn(open && (tablet ? "hidden" : "min-[1101px]:hidden"))}
+        items={items}
+        current={active}
+        onCreate={() => show({ kind: "create" })}
+        onEdit={(item) => show({ item, kind: "edit" })}
+        onSelect={select}
+      />
+      {open && (
+        <WorkspaceCrumb
+          item={active}
+          className={cn(!tablet && "max-[1101px]:hidden")}
         />
-      ) : (
-        <WorkspaceCrumb item={active} />
       )}
       <CrumbSeparator />
     </>

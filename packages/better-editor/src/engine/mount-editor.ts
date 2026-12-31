@@ -18,10 +18,10 @@ import { compileExtensions } from "./compile";
 import { editableExtension } from "./editable";
 import { createEditorId } from "./id";
 import { identityExtension } from "./identity";
-import { keysExtension } from "./keys";
+import { keysExtension, writeBehindBlocks } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
-import { readCursor } from "./read-cursor";
+import { readClick, readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
 import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
@@ -171,9 +171,19 @@ export function mountEditor({
           return true;
         },
         keydown: (view, event) => {
-          if (view.composing || event.isComposing || event.keyCode === 229)
+          if (view.composing || event.isComposing) return true;
+          // A key that an input method takes. A phone doesn't name it, and it
+          // can be a deletion.
+          if (event.keyCode === 229) {
+            if (event.key !== "Unidentified")
+              writeBehindBlocks(view, createEditorId);
             return true;
+          }
           readCursor(view);
+          return false;
+        },
+        mousedown: (view) => {
+          readClick(view);
           return false;
         },
       },

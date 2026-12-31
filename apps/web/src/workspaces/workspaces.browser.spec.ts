@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
@@ -73,11 +73,23 @@ test("a workspace opens at once from the keyboard, and from the header while the
 }, async ({ page }) => {
   const { id } = await addWorkspace(page, "Garden", "Sprout");
   await addPages(page, id, ["Seed list"]);
-  const preloaded = page.waitForResponse(
-    (response) =>
-      response.url().includes("tree.getChildrenPaginated") &&
-      response.request().headers()["x-workspace-id"] === id,
-  );
+  const isPreload = (request: Request) =>
+    request.url().includes(`/w/${id}/journal`) &&
+    "next-router-prefetch" in request.headers();
+  const preloaded = Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes("tree.getChildrenPaginated") &&
+        response.request().headers()["x-workspace-id"] === id,
+    ),
+    // Next.js reads a preload to its end before it uses it. A switch that starts
+    // just before that end waits for the server's answer instead. In Chromium,
+    // Next.js cancels the request at its end, and that counts as failed.
+    Promise.race([
+      page.waitForEvent("requestfinished", isPreload),
+      page.waitForEvent("requestfailed", isPreload),
+    ]),
+  ]);
   await page.goto(`${home}/journal`);
   await expect(pageEditor(page).first()).toBeEditable();
   await preloaded;
@@ -87,13 +99,19 @@ test("a workspace opens at once from the keyboard, and from the header while the
   const held = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  await page.route("**/api/trpc/**", async (route) => {
-    await held;
-    await route.continue();
-  });
+  await page.route(
+    (url) =>
+      url.pathname.startsWith(`/w/${id}/`) ||
+      url.pathname.startsWith("/api/trpc/"),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
   await page.keyboard.press("Alt+2");
   await expect(page).toHaveURL(`/w/${id}/journal`);
   await expect(page.getByRole("link", { name: "Seed list" })).toBeVisible();
+  await expect(pageEditor(page)).toHaveCount(0);
   answer();
   await expect(pageEditor(page).first()).toBeEditable();
 

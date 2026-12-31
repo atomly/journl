@@ -38,6 +38,7 @@ export async function mountNote(initialBlocks: DocumentBlock[], name = "Note") {
       "aria-label": name,
       class: "better-editor-tiptap",
       role: "textbox",
+      style: "min-height: 8rem",
     },
     definition: testDocument,
     element: document.createElement("div"),

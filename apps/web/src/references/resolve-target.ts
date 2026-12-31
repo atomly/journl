@@ -12,7 +12,8 @@ import { z } from "zod/v4";
 import type { Db } from "~/model/db";
 import { externalPreviews } from "./external-preview";
 import { noteUrl } from "./known-references";
-import { blockSnippet, truncate } from "./note-text";
+import { readMentionedNames } from "./mentioned-names";
+import { blockSnippet, collectBlock, truncate } from "./note-text";
 
 export const zTarget = z.discriminatedUnion("kind", [
   z.object({
@@ -104,7 +105,12 @@ export async function resolveInternal(
       ),
     );
   const tree = documentBlocks(blocks, edges);
-  const content = blockSnippet(tree, target.blockId);
+  const names = await readMentionedNames(
+    db,
+    collectBlock(tree, target.blockId),
+    accessible,
+  );
+  const content = blockSnippet(tree, names, target.blockId);
   const excerpt = truncate(content, 240);
   const title = page?.title ?? entry?.date ?? "Journal entry";
   const home = accessible.find((space) => space.id === workspaceId);

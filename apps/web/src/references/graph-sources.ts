@@ -1,5 +1,5 @@
 import type { BlockNode, DocumentReference } from "@acme/db/schema";
-import { blockText, truncate } from "./note-text";
+import { blockText, type NoteNames, truncate } from "./note-text";
 
 type GraphOccurrenceRow = Pick<
   typeof DocumentReference.$inferSelect,
@@ -22,6 +22,7 @@ export function createGraphSourceExcerpt(
   block: GraphSourceBlock | undefined,
   note: GraphSourceNote | undefined,
   workspaceId: string,
+  names: NoteNames,
 ): GraphSourceExcerpt | undefined {
   if (
     !block ||
@@ -32,7 +33,7 @@ export function createGraphSourceExcerpt(
     return undefined;
   return {
     blockId: occurrence.source_block_id,
-    excerpt: truncate(blockText(block.data), 160).text,
+    excerpt: truncate(blockText(block.data, names), 160).text,
     href: `${note.href}#block=${occurrence.source_block_id}`,
   };
 }

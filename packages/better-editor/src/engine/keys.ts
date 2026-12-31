@@ -65,7 +65,8 @@ export function keysExtension(createId: IdFactory) {
         new Plugin({
           props: {
             handleDOMEvents: {
-              // An input method that starts without a key, such as a voice.
+              // An input method that doesn't name its key, or has none: the
+              // keyboard of a phone, or a voice.
               compositionstart(view) {
                 writeBehindBlocks(view, createId);
                 return false;

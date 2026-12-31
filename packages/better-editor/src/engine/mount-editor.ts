@@ -172,9 +172,11 @@ export function mountEditor({
         },
         keydown: (view, event) => {
           if (view.composing || event.isComposing) return true;
-          // A key that an input method takes.
+          // A key that an input method takes. A phone doesn't name it, and it
+          // can be a deletion.
           if (event.keyCode === 229) {
-            writeBehindBlocks(view, createEditorId);
+            if (event.key !== "Unidentified")
+              writeBehindBlocks(view, createEditorId);
             return true;
           }
           readCursor(view);

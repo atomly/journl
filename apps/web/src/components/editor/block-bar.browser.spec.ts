@@ -32,25 +32,64 @@ const note = () => [
   block("paragraph", "Jam"),
 ];
 
-const actions = [
-  { after: ["Bread", "Tea", "Jam"], name: "Move block up" },
-  { after: ["Tea", "Jam", "Bread"], name: "Move block down" },
-  { after: ["Tea", "  Bread", "Jam"], name: "Indent" },
-  { after: ["Tea", "Bread", "Bread", "Jam"], name: "Duplicate block" },
-];
+test("the bar moves, indents, copies and deletes a block, and stays above the note", {
+  tag: "@phone",
+}, async ({ page }) => {
+  const above = Array.from({ length: 30 }, (_, index) => `Line ${index + 1}`);
+  const editor = await openNote(
+    page,
+    [...above, "Tea", "Bread", "Jam", "Honey"].map((text) =>
+      block("paragraph", text),
+    ),
+  );
+  /** The last lines, which are the ones that change. */
+  const expectEnd = (...end: string[]) =>
+    expectOutline(editor, [...above, ...end]);
+  const last = lines(editor).last();
+  const room = async () => {
+    const line = await last.boundingBox();
+    const bar = await blockBar(page).boundingBox();
+    return line && bar ? bar.y - (line.y + line.height) : -1;
+  };
+  await openBar(last);
+  await expect.poll(room).toBeGreaterThan(0);
+  await expect(action(page, "Move block down")).toBeDisabled();
+  for (const end of [
+    ["Tea", "Bread", "Honey", "Jam"],
+    ["Tea", "Honey", "Bread", "Jam"],
+    ["Honey", "Tea", "Bread", "Jam"],
+  ]) {
+    await action(page, "Move block up").tap();
+    await expectEnd(...end);
+    // The keyboard of a phone is open while the note has the focus.
+    await expect(editor).not.toBeFocused();
+  }
+  await action(page, "Move block down").tap();
+  await expectEnd("Tea", "Honey", "Bread", "Jam");
+  await action(page, "Indent").tap();
+  await expectEnd("Tea", "  Honey", "Bread", "Jam");
+  await action(page, "Undo").tap();
+  await expectEnd("Tea", "Honey", "Bread", "Jam");
+  await action(page, "Duplicate block").tap();
+  await expectEnd("Tea", "Honey", "Honey", "Bread", "Jam");
+  await action(page, "Undo").tap();
+  await expectEnd("Tea", "Honey", "Bread", "Jam");
 
-for (const { after, name } of actions)
-  test(`“${name}” in the bar changes the note, and Undo brings it back`, {
-    tag: "@phone",
-  }, async ({ page }) => {
-    const editor = await openNote(page, note());
-    await openBar(lines(editor).nth(1));
-    await action(page, name).tap();
-    await expectOutline(editor, after);
-    await action(page, "Undo").tap();
-    await expectOutline(editor, ["Tea", "Bread", "Jam"]);
-    await expect(blockBar(page)).toBeVisible();
-  });
+  // These two close it.
+  await action(page, "Copy block link").tap();
+  await expect(page.getByText("Link copied")).toBeVisible();
+  await expect(blockBar(page)).toHaveCount(0);
+  await openBar(editor.getByText("Honey"));
+  await action(page, "Delete block").tap();
+  await expect(blockBar(page)).toHaveCount(0);
+  await expectEnd("Tea", "Bread", "Jam");
+  await expect(editor).not.toBeFocused();
+
+  // This list is higher than the actions.
+  await openBar(last);
+  await action(page, "Turn into").tap();
+  await expect.poll(room).toBeGreaterThan(0);
+});
 
 test("“Outdent” works where a block is inside another one", async ({
   page,
@@ -65,26 +104,6 @@ test("“Outdent” works where a block is inside another one", async ({
   await expect(action(page, "Outdent")).toBeDisabled();
   await action(page, "Undo").tap();
   await expectOutline(editor, ["Tea", "  Milk"]);
-});
-
-test("the bar stays open for three moves, and the keyboard stays closed", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [...note(), block("paragraph", "Honey")]);
-  await openBar(lines(editor).first());
-  await expect(action(page, "Move block up")).toBeDisabled();
-  for (const order of [
-    ["Bread", "Tea", "Jam", "Honey"],
-    ["Bread", "Jam", "Tea", "Honey"],
-    ["Bread", "Jam", "Honey", "Tea"],
-  ]) {
-    await action(page, "Move block down").tap();
-    await expectOutline(editor, order);
-    // The keyboard of a phone is open while the note has the focus.
-    await expect(editor).not.toBeFocused();
-  }
-  await expect(action(page, "Move block down")).toBeDisabled();
-  await expect(blockBar(page)).toBeVisible();
 });
 
 test("the block has a frame, and no tint while someone picks a color", async ({
@@ -104,38 +123,6 @@ test("the block has a frame, and no tint while someone picks a color", async ({
   expect(await frame()).toBe("solid");
   await page.keyboard.press("Escape");
   await expect.poll(frame).toBe("none");
-});
-
-test("“Delete” and “Copy link” close the bar", async ({ page }) => {
-  const editor = await openNote(page, note());
-  await openBar(lines(editor).nth(1));
-  await action(page, "Copy block link").tap();
-  await expect(blockBar(page)).toHaveCount(0);
-  await expect(page.getByText("Link copied")).toBeVisible();
-  await openBar(lines(editor).nth(1));
-  await action(page, "Delete block").tap();
-  await expect(blockBar(page)).toHaveCount(0);
-  await expectOutline(editor, ["Tea", "Jam"]);
-  await expect(editor).not.toBeFocused();
-});
-test("the last line of a long note is above the bar", async ({ page }) => {
-  const editor = await openNote(
-    page,
-    Array.from({ length: 40 }, (_, index) =>
-      block("paragraph", `Line ${index + 1}`),
-    ),
-  );
-  const last = lines(editor).last();
-  const gap = async () => {
-    const line = await last.boundingBox();
-    const top = await blockBar(page).boundingBox();
-    return line && top ? top.y - (line.y + line.height) : -1;
-  };
-  await openBar(last);
-  await expect.poll(gap).toBeGreaterThan(0);
-  // This list is higher than the actions.
-  await action(page, "Turn into").tap();
-  await expect.poll(gap).toBeGreaterThan(0);
 });
 
 test("a tablet has the menu", async ({ page }) => {

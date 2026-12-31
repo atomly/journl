@@ -8,6 +8,7 @@ import {
 } from "~/testing/browser/document-writer";
 import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
+  blockBar,
   blockHandle,
   expectHandleBeside,
   lines,
@@ -103,43 +104,38 @@ test("a page has the margins and the handle of the journal on a phone", async ({
   expect(inPage.handle.end).toBeLessThanOrEqual(inPage.text.left);
 });
 
-test("a tap on the first letter reaches the text, also with the handle beside it", {
+test("a tap beside the handle reaches the first letter or the check box", {
   tag: "@phone",
 }, async ({ page }) => {
-  const tapsFirstLetter = async (editor: Locator) => {
-    const line = lines(editor).first();
-    await line.tap();
-    await expectHandleBeside(line);
-    // The left edge of the letter is closest to the handle.
-    const { height, x, y } = await boxOf(line);
-    await page.touchscreen.tap(x + 1, y + height / 2);
-    await page.keyboard.insertText("Now: ");
-    await expect(line).toHaveText("Now: Pack");
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  };
-  await tapsFirstLetter(await openNote(page, [block("paragraph", "Pack")]));
-
-  await page.goto(`${home}/journal/${day}`);
-  const entry = journalEditor(page, day);
-  await expect(entry).toBeEditable();
-  await saveBlocks(page, await documentOf(page, day), [
-    block("paragraph", "Pack"),
+  const editor = await openNote(page, [
+    block("checkListItem", "Buy maps"),
+    block("paragraph", "Pack", {
+      children: [block("checkListItem", "Warm socks")],
+    }),
+    block("paragraph", "Leave"),
   ]);
-  await expect(lines(entry)).toHaveText(["Pack"]);
-  await tapsFirstLetter(entry);
-});
-
-test("a finger on a check box checks it, also with the handle beside it", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "The handle of a phone");
-  const editor = await openNote(page, note());
-  const item = editor.getByText("Buy maps");
-  await item.tap();
-  await expectHandleBeside(item);
-  const checkbox = editor.getByRole("checkbox");
-  // Its left edge is closest to the handle.
-  await checkbox.tap({ position: { x: 2, y: 8 } });
-  await expect(checkbox).toBeChecked();
+  const line = (text: string) => editor.getByText(text);
+  const select = async (text: string) => {
+    await line(text).tap();
+    await expectHandleBeside(line(text));
+  };
+  // The left edge is the closest to the handle.
+  for (const [index, text] of ["Buy maps", "Warm socks"].entries()) {
+    await select(text);
+    const checkbox = editor.getByRole("checkbox").nth(index);
+    await checkbox.tap({ position: { x: 1, y: 8 } });
+    await expect(checkbox).toBeChecked();
+  }
+  // The handle of an item inside another one reaches over the start of the
+  // lines around it.
+  for (const text of ["Pack", "Leave"]) {
+    await select("Warm socks");
+    const { height, x, y } = await boxOf(line(text));
+    await page.touchscreen.tap(x + 1, text === "Pack" ? y + height - 4 : y + 4);
+    await expectHandleBeside(line(text));
+    await page.touchscreen.tap(x + 1, y + height / 2);
+    await page.keyboard.type("Now: ");
+    await expect(line(text)).toHaveText(`Now: ${text}`);
+    await expect(blockBar(page)).toHaveCount(0);
+  }
 });

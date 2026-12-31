@@ -13,6 +13,7 @@ Write one when:
 
 | Review | Date | Status |
 | --- | --- | --- |
+| [0001 · Tests and CI got slow, unsteady and hard to read](0001-tests-and-ci.md) | 2026-12-31 | Open |
 
 ## How to write one
 

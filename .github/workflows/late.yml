@@ -19,13 +19,12 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: 'new', commit: d588f3a28897a79d5d63630347ba3747f3eb7d9a }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c }
+          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7 }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} bbd12b8666d3bdffbbaf1a7a086c1b2e9810a822
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} ecb8b2344c513a02e8e3fe32d6111b117afd9241
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -44,19 +43,12 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3
       matrix:
         pr:
-          - { name: 'new', commit: d588f3a28897a79d5d63630347ba3747f3eb7d9a, files: '/zz-midnight', late: none, rounds: 1 }
-          - { name: 'new', commit: d588f3a28897a79d5d63630347ba3747f3eb7d9a, files: '/zz-midnight', late: answers, rounds: 1 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/zz-midnight', late: none, rounds: 1 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/zz-midnight', late: answers, rounds: 1 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/zz-move -g a.moved.page.keeps --repeat-each 2', late: press, rounds: 3 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/zz-nav -g finger.goes.down --repeat-each 5', late: none, rounds: 1 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/zz-edge -g held.at.the.edge --repeat-each 3', late: none, rounds: 1 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/tree-drag\.browser /block-editing\.browser /editor-interaction\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/tree-drag\.browser /block-editing\.browser /editor-interaction\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
-          - { name: 'old', commit: 8d7164f3225c4443d0cd77cd5ee1b50e485ec94c, files: '/tree-drag\.browser /block-editing\.browser /editor-interaction\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
+          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: press, rounds: 3 }
+          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: redraws, rounds: 3 }
+          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: answers, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }
@@ -64,7 +56,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} bbd12b8666d3bdffbbaf1a7a086c1b2e9810a822
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} ecb8b2344c513a02e8e3fe32d6111b117afd9241
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:

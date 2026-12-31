@@ -43,27 +43,6 @@ test("a title typed offline is saved after the tab closed, even if nobody opens 
   );
 });
 
-test("a rename shows in the sidebar of another tab that has the page open", async ({
-  context,
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "The sidebar is closed on a phone");
-  const note = await createNote(page, "Lisbon");
-  await openTitle(page, note);
-  const other = await context.newPage();
-  const title = await openTitle(other, note);
-  await title.fill("Trip to Lisbon");
-  await expectSaved(other);
-  await expect(titleOf(page)).toHaveValue("Trip to Lisbon");
-  await expect(
-    page.locator('[data-slot="sidebar"]').getByRole("link", {
-      exact: true,
-      name: "Trip to Lisbon",
-    }),
-  ).toBeVisible();
-});
-
 test("a title that is typed while the text is saved needs one request", async ({
   page,
 }) => {

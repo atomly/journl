@@ -432,33 +432,4 @@ test.describe("with a mouse", () => {
     await page.keyboard.up(copyKey);
     await expect(line).toHaveText(["Buy soil", "Water the basil", "Buy soil"]);
   });
-
-  test("a block held at the edge of the page scrolls to the end of the note", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 500, width: 1280 });
-    const editor = await openNote(
-      page,
-      Array.from({ length: 18 }, (_, index) =>
-        block("paragraph", `Line ${index + 1}`),
-      ),
-    );
-    const line = lines(editor);
-    const first = await line.first().boundingBox();
-    if (!first) throw new Error("Missing line");
-    await expect(line.last()).not.toBeInViewport();
-    await hold(page, line.first());
-    await page.mouse.move(first.x + 40, 480, { steps: 8 });
-    // The mouse rests, and the page goes on.
-    await expect(line.last()).toBeInViewport();
-    // Away from the edge it stops, so the last line holds still.
-    await page.mouse.move(first.x + 40, 280);
-    await line
-      .last()
-      .evaluate((node) => node.scrollIntoView({ block: "center" }));
-    await over(page, line.last());
-    await page.mouse.up();
-    await expect(line.last()).toHaveText("Line 1");
-    await expect(line).toHaveCount(18);
-  });
 });

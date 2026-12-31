@@ -142,6 +142,8 @@ async function hold(name: string, over: string, part: number) {
 
 const line = () => document.querySelector('[data-slot="tree-drop-line"]');
 const label = () => document.querySelector('[data-slot="tree-drag-label"]');
+const left = (element: Element | null) =>
+  element?.getBoundingClientRect().left ?? Number.NaN;
 const top = (element: Element | null) =>
   element?.getBoundingClientRect().top ?? Number.NaN;
 
@@ -171,11 +173,14 @@ export const InOneMove = meta.story({
 /** The line starts further in, and the folder's icon takes its color. */
 export const IntoAFolder = meta.story({
   play: async ({ args }) => {
-    await hold("Garden", "Archive", 0.5);
+    await hold("Garden", "Archive", 0.1);
+    await waitFor(() => expect(line()).not.toBeNull());
+    const outside = left(line());
+    await fireEvent.mouseMove(document, on("Archive", 0.5));
     await waitFor(() =>
       expect(document.querySelector("[data-landing]")).not.toBeNull(),
     );
-    await expect(line()).not.toBeNull();
+    await expect(left(line()) - outside).toBeCloseTo(INDENT_PX, 0);
     await expect(args.onDrop).not.toHaveBeenCalled();
   },
 });
@@ -190,6 +195,19 @@ export const Drop = meta.story({
     await waitFor(() => expect(args.onDrop).toHaveBeenCalledOnce());
     await expect(line()).toBeNull();
     await expect(label()).toBeNull();
+  },
+});
+
+/** Escape puts the page back. */
+export const Cancelled = meta.story({
+  play: async ({ args, userEvent }) => {
+    await hold("Garden", "Pancakes", 0.9);
+    await waitFor(() => expect(line()).not.toBeNull());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(line()).toBeNull());
+    await expect(label()).toBeNull();
+    await fireEvent.mouseUp(document, on("Pancakes", 0.9));
+    await expect(args.onDrop).not.toHaveBeenCalled();
   },
 });
 

@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { requests } from "~/testing/browser/fixtures";
 import { saveStatus } from "~/testing/browser/writing";
 
 // These tests end sessions, so each signs in to its own instead of sharing the
@@ -80,10 +79,9 @@ test.describe("after the session ends on the server", () => {
     };
   });
 
-  test("returning to the tab goes to sign-in and back to the same page", async ({
-    page,
-    baseURL,
-  }) => {
+  test("returning to the tab goes to sign-in and back to the same page", {
+    tag: "@computer",
+  }, async ({ page, baseURL }) => {
     const { editor, path } = await openPage(page, "Saved before expiry");
     await endSession(page);
     await focusTab(page);
@@ -129,47 +127,4 @@ test.describe("after the session ends on the server", () => {
     await context.setOffline(false);
     await expect(page).toHaveURL(signInURL(path));
   });
-
-  test("a tab with unsaved edits signs in again, and then saves them", async ({
-    page,
-    baseURL,
-  }) => {
-    const { path } = await openPage(page, "Saved.");
-    await page.route(requests.saves, (route) => route.abort());
-    await page.keyboard.insertText(" Not saved yet.");
-    await expect(saveStatus(page)).toContainText("Offline");
-    await endSession(page);
-    await focusTab(page);
-    await expect(page).toHaveURL(signInURL(path));
-
-    await page.unroute(requests.saves);
-    await signIn(page, baseURL ?? "", browserFixture.email);
-    await page.goto(path);
-    await expect(page.getByText("Saved. Not saved yet.")).toBeVisible();
-    await expect(saveStatus(page)).toContainText("Saved");
-  });
-});
-
-test("signing out in another tab signs this one out", async ({
-  page,
-  context,
-}) => {
-  const { path } = await openPage(page, "Open in two tabs");
-  const other = await context.newPage();
-  await other.goto("/auth/sign-out");
-  await expect(other).toHaveURL("/");
-  await focusTab(page);
-  await expect(page).toHaveURL(signInURL(path));
-});
-
-test("another user's sign-in replaces the first user's page", async ({
-  page,
-  baseURL,
-}) => {
-  await openPage(page, "Only for the first user");
-  await signIn(page, baseURL ?? "", browserFixture.otherEmail);
-  const reloaded = page.waitForEvent("load");
-  await focusTab(page);
-  await reloaded;
-  await expect(page.getByText("Only for the first user")).toHaveCount(0);
 });

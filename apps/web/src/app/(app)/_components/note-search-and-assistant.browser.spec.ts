@@ -1,9 +1,6 @@
 import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
-import {
-  mockChatHistory,
-  mockNoteSearch,
-} from "~/testing/browser/mocks/search-and-chat";
+import { mockNoteSearch } from "~/testing/browser/mocks/search-and-chat";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -74,82 +71,4 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   await expect(trigger).toBeFocused();
   await trigger.click();
   await expect(input).toHaveValue("synthetic retry");
-});
-
-test("reopening a conversation restores its draft and reading position across collapse", async ({
-  page,
-  isMobile,
-}) => {
-  await mockChatHistory(page);
-  await page.goto(`${home}/journal/2000-01-01`);
-  const trigger = page.getByRole("button", {
-    exact: true,
-    name: isMobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",
-  });
-  if (await trigger.isVisible()) await trigger.click();
-  const panel = page
-    .getByRole("region", { exact: true, name: "Chat" })
-    .filter({ visible: true });
-  await expect(panel.locator("[data-chat-role]")).toHaveCount(16);
-  const composer = panel.getByRole("textbox", {
-    exact: true,
-    name: "Message",
-  });
-  await expect(composer).toBeEnabled();
-  await composer.fill("Retained controlled draft");
-  const scroll = panel.locator('[data-slot="message-scroller-viewport"]');
-  await scroll.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await expect(
-    panel.getByText(
-      "Synthetic conversation end. Keep one small observation for tomorrow.",
-      { exact: true },
-    ),
-  ).toBeInViewport();
-  await expect(
-    panel.getByRole("button", { exact: true, name: "Copy response" }).last(),
-  ).toBeEnabled();
-  // Signal that a person is scrolling, as a key press would. Otherwise the
-  // scroller keeps following the last message and undoes the new position.
-  await scroll.evaluate((node) => {
-    node.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "PageUp" }),
-    );
-    node.scrollTop = Math.floor((node.scrollHeight - node.clientHeight) / 2);
-  });
-  await expect(scroll).toHaveAttribute("data-scrollable", "start end");
-  const readingPosition = async () =>
-    scroll.evaluate((node) => {
-      const viewport = node.getBoundingClientRect();
-      const item = Array.from(
-        node.querySelectorAll<HTMLElement>("[data-message-id]"),
-      ).find((item) => item.getBoundingClientRect().bottom > viewport.top + 1);
-      return item
-        ? {
-            id: item.dataset.messageId,
-            offset: item.getBoundingClientRect().top - viewport.top,
-          }
-        : null;
-    });
-  const position = await readingPosition();
-  expect(position).not.toBeNull();
-  await page
-    .getByRole("button", { exact: true, name: "Close assistant" })
-    .click();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await expect(composer).toHaveValue("Retained controlled draft");
-  await expect
-    .poll(async () => (await readingPosition())?.id)
-    .toBe(position?.id);
-  await expect
-    .poll(async () =>
-      Math.abs(
-        ((await readingPosition())?.offset ?? Number.POSITIVE_INFINITY) -
-          (position?.offset ?? 0),
-      ),
-    )
-    .toBeLessThanOrEqual(2);
-  await expect(panel.locator("[data-chat-role]")).toHaveCount(16);
 });

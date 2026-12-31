@@ -40,7 +40,8 @@ test("the menu beside a page's title explores, moves and deletes that page", asy
   isMobile,
   page,
 }) => {
-  const suffix = isMobile ? "phone" : "computer";
+  // The page moves by the name of its folder, so each run has names of its own.
+  const suffix = `${isMobile ? "phone" : "computer"} ${crypto.randomUUID().slice(0, 8)}`;
   const shelf = `Shelf on a ${suffix}`;
   await addPages(page, workspace, [[shelf, []]]);
   const title = `Pots on a ${suffix}`;
@@ -55,6 +56,11 @@ test("the menu beside a page's title explores, moves and deletes that page", asy
   ]);
   await item(page, "Explore this note").click();
   await expect(page).toHaveURL(`${home}/explore/notes/${document_id}`);
+  // The address changes before the page is there. Leaving earlier cancels its
+  // request, and Next.js then loads Explore over the next page.
+  await expect(
+    page.getByRole("navigation", { name: "Exploration trail" }),
+  ).toBeVisible();
   await page.goto(address);
 
   await button(page).click();

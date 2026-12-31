@@ -19,7 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb }
+          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57 }
+          - { name: 'finger', commit: c9d9dfc4db78c1b6c540b7650924745c06fc0396 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +44,13 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 7
       matrix:
         pr:
-          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: press, rounds: 3 }
-          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: redraws, rounds: 3 }
-          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: answers, rounds: 3 }
+          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: redraws, rounds: 3 }
+          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: press, rounds: 3 }
+          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: answers, rounds: 3 }
+          - { name: 'finger', commit: c9d9dfc4db78c1b6c540b7650924745c06fc0396, files: '/zz-finger --repeat-each 3', late: none, rounds: 1 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

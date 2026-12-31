@@ -53,3 +53,43 @@ test("a question gets an answer from the chosen model, with links into the app",
   await expect(page).toHaveURL(/\/journal$/);
   expect(asked).toEqual(["openai/gpt-6-luna"]);
 });
+
+test("a failed answer can be asked for again, and a cancelled one stays away", {
+  tag: "@computer",
+}, async ({ page }) => {
+  let sendLateAnswer = () => {};
+  const cancelled = new Promise<void>((resolve) => {
+    sendLateAnswer = resolve;
+  });
+  const answers = [
+    (route: Route) => route.fulfill({ status: 500 }),
+    (route: Route) => answer(route, "In spring"),
+    async (route: Route) => {
+      await cancelled;
+      // The browser doesn't wait for this answer any more.
+      await answer(route, "Too late").catch(() => {});
+    },
+    (route: Route) => answer(route, "Beside the shed"),
+  ];
+  await page.route("**/api/ai/journl-agent", (route) =>
+    answers.shift()?.(route),
+  );
+  await page.goto(`${home}/pages`);
+  const chat = page.getByRole("region", { exact: true, name: "Chat" });
+  const ask = async (question: string) => {
+    await chat.getByPlaceholder("Ask anything...").fill(question);
+    await chat.getByRole("button", { name: "Send message" }).click();
+  };
+
+  await ask("When did I sow?");
+  await chat.getByRole("button", { name: "Retry response" }).click();
+  await expect(chat.getByText("In spring")).toHaveCount(1);
+  await expect(chat.getByText("When did I sow?")).toHaveCount(1);
+
+  await ask("What did I sow?");
+  await chat.getByRole("button", { exact: true, name: "Cancel" }).click();
+  sendLateAnswer();
+  await ask("Where did I sow?");
+  await expect(chat.getByText("Beside the shed")).toBeVisible();
+  await expect(chat.getByText("Too late")).toHaveCount(0);
+});

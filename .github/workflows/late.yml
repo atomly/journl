@@ -19,14 +19,13 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: 'dropold', commit: 1d7af83dc84aa4a470fc07c3e69a267dd13d0747 }
-          - { name: 'dropnew', commit: 0baf9c884caa137dcb4cb66aaab238186f64c53d }
-          - { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c }
+          - { name: 'dropold', commit: f9166b16b6181c4ee1e29846d8dd46f93a25676f }
+          - { name: 'dropnew', commit: 1ce14f12b81e5ed4b1aa08975cf3c227d6a93f9c }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} b951765380a1b457b2e6377da20a8b0096f9fca2
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 145ee6fddc68d173369720e1853e97ed5a874b15
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -48,19 +47,15 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - pr: { name: 'dropold', commit: 1d7af83dc84aa4a470fc07c3e69a267dd13d0747, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 1 }
+          - pr: { name: 'dropold', commit: f9166b16b6181c4ee1e29846d8dd46f93a25676f, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 2 }
             target: { project: desktop-chromium, browser: chromium }
-          - pr: { name: 'dropnew', commit: 0baf9c884caa137dcb4cb66aaab238186f64c53d, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 3 }
+          - pr: { name: 'dropnew', commit: 1ce14f12b81e5ed4b1aa08975cf3c227d6a93f9c, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 5 }
             target: { project: desktop-chromium, browser: chromium }
-          - pr: { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c, files: '/zz-preload', late: none, rounds: 1 }
-            target: { project: desktop-chromium, browser: chromium }
-          - pr: { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c, files: '/zz-preload', late: none, rounds: 1 }
-            target: { project: mobile-webkit, browser: webkit }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} b951765380a1b457b2e6377da20a8b0096f9fca2
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 145ee6fddc68d173369720e1853e97ed5a874b15
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:

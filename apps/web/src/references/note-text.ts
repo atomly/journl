@@ -1,5 +1,7 @@
-import type { documentBlocks } from "@acme/document";
+import { type documentBlocks, zReferenceProps } from "@acme/document";
+import { describeExternal, type ReferencePreviewData } from "@acme/references";
 import { isRecord } from "~/lib/is-record";
+import { journalTitle } from "~/lib/journal-date";
 
 export function truncate(text: string, max: number) {
   const normalized = text.replace(/\s+/g, " ").trim();
@@ -8,9 +10,34 @@ export function truncate(text: string, max: number) {
     : { text: normalized, truncated: false };
 }
 
-export function blockText(value: unknown, inCode = false): string {
-  if (Array.isArray(value))
-    return value.map((item) => blockText(item, inCode)).join(" ");
+/** What a note is called on screen. */
+export function noteTitle({
+  kind,
+  title,
+}: Pick<ReferencePreviewData, "kind" | "title">) {
+  if (kind === "journal") return title && journalTitle(title);
+  return title || (kind === "page" ? "New page" : undefined);
+}
+
+/** The names of notes, by document ID. */
+export type NoteNames = ReadonlyMap<string, string>;
+
+const inlineTypes: readonly unknown[] = ["contentReference", "link", "text"];
+
+/** The words of a block. A mention, card or embed has the name on screen. */
+export function blockText(
+  value: unknown,
+  names: NoteNames,
+  inCode = false,
+): string {
+  if (Array.isArray(value)) {
+    const inline = value.some(
+      (item) => isRecord(item) && inlineTypes.includes(item.type),
+    );
+    return value
+      .map((item) => blockText(item, names, inCode))
+      .join(inline ? "" : " ");
+  }
   if (!isRecord(value)) return "";
   const code = inCode || value.type === "codeBlock";
   if (code) return "";
@@ -21,13 +48,21 @@ export function blockText(value: unknown, inCode = false): string {
     value.type === "referenceCard" ||
     value.type === "contentEmbed"
   ) {
-    const { props } = value;
-    return isRecord(props) && typeof props.label === "string"
-      ? props.label
-      : "";
+    const props = zReferenceProps.safeParse(value.props).data;
+    if (!props) return "";
+    const { documentId, label, targetKind, url } = props;
+    if (targetKind === "external") {
+      const site = describeExternal(url);
+      return label || site?.compactLabel || site?.sourceLabel || "";
+    }
+    const name = names.get(documentId);
+    return (
+      (value.type === "contentReference" ? label || name : name || label) ||
+      "Referenced note"
+    );
   }
   return ["content", "rows", "cells", "children"]
-    .map((key) => blockText(value[key], code))
+    .map((key) => blockText(value[key], names, code))
     .filter(Boolean)
     .join(" ");
 }
@@ -69,11 +104,12 @@ export function collectBlock(
 
 export function blockSnippet(
   blocks: ReturnType<typeof documentBlocks>,
+  names: NoteNames,
   blockId?: string,
 ) {
   const selected = collectBlock(blocks, blockId);
   return selected
-    .map((block) => blockText(block))
+    .map((block) => blockText(block, names))
     .filter(Boolean)
     .join(" ");
 }

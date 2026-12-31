@@ -10,6 +10,8 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { listWorkspaces } from "~/model/workspace";
+import { readMentionedNames } from "~/references/mentioned-names";
 import { blockText, truncate } from "~/references/note-text";
 import { workspaceProcedure } from "../trpc";
 
@@ -200,6 +202,11 @@ export const referenceBacklinksProcedures = {
           title: entry.title,
         });
       }
+      const names = await readMentionedNames(
+        ctx.db,
+        sourceBlocks,
+        await listWorkspaces(ctx.db, ctx.session.user.id),
+      );
       const blockById = new Map(sourceBlocks.map((block) => [block.id, block]));
       const items = selectedIds.flatMap((sourceDocumentId) => {
         const title = sourceTitle.get(sourceDocumentId);
@@ -209,7 +216,7 @@ export const referenceBacklinksProcedures = {
           href: `${title.href}#block=${occurrence.sourceBlockId}`,
           presentation: occurrence.presentation,
           snippet: truncate(
-            blockText(blockById.get(occurrence.sourceBlockId)?.data),
+            blockText(blockById.get(occurrence.sourceBlockId)?.data, names),
             160,
           ).text,
           sourceBlockId: occurrence.sourceBlockId,
@@ -334,12 +341,20 @@ export const referenceBacklinksProcedures = {
           href: `${env.PUBLIC_WEB_URL}/w/${ctx.workspaceId}/journal/${source.date}`,
           title: source.date,
         });
+      const names = await readMentionedNames(
+        ctx.db,
+        sourceBlocks,
+        await listWorkspaces(ctx.db, ctx.session.user.id),
+      );
       const blocksById = new Map(
         sourceBlocks.map((block) => [block.id, block]),
       );
       const items = page.map((item) => {
         const source = sourceMeta.get(item.source_document_id);
-        const text = blockText(blocksById.get(item.source_block_id)?.data);
+        const text = blockText(
+          blocksById.get(item.source_block_id)?.data,
+          names,
+        );
         return {
           ...item,
           snippet: truncate(text, 160).text,

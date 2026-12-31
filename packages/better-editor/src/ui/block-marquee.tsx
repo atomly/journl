@@ -71,7 +71,7 @@ export const MarqueeContext = createContext<
  */
 export function BlockMarquee({
   children,
-  onMouseDown,
+  onMouseDownCapture,
   ...props
 }: ComponentProps<"div">) {
   const [editors] = useState(() => new Set<MarqueeEditor>());
@@ -89,15 +89,17 @@ export function BlockMarquee({
   // this panel before it has an editor.
   useEffect(() => onPagePointer(() => {}), []);
 
+  // On the way down to the editor, because ProseMirror takes every press that
+  // reaches it, and leaves one alone that is already prevented.
   function press(event: ReactMouseEvent<HTMLDivElement>) {
-    onMouseDown?.(event);
+    onMouseDownCapture?.(event);
     if (
       event.defaultPrevented ||
       !startsMarquee(event.nativeEvent, event.currentTarget, editors)
     )
       return;
-    // Keeps the browser from selecting text. It also keeps the focus, so a
-    // press without a drag has to do both by hand.
+    // Keeps the browser and ProseMirror from selecting text. It also keeps the
+    // focus, so a press without a drag has to do both by hand.
     event.preventDefault();
     stop.current?.();
     stop.current = trackMarquee(editors, event.nativeEvent, setBox);
@@ -106,7 +108,7 @@ export function BlockMarquee({
   return (
     <MarqueeContext value={register}>
       {/** biome-ignore lint/a11y/noStaticElementInteractions: It only hears presses on what is inside, and is no control itself. */}
-      <div {...props} onMouseDown={press}>
+      <div {...props} onMouseDownCapture={press}>
         {children}
       </div>
       {box &&

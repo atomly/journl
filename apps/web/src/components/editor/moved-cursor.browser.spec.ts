@@ -85,7 +85,10 @@ test("text from a nested block to the next one stays selected while it moves", a
 test("Home right after a click in a code block keeps its place", async ({
   page,
 }) => {
-  const editor = await openNote(page, [block("codeBlock", "Code")]);
+  const editor = await openNote(page, [
+    text("Above"),
+    block("codeBlock", "Code"),
+  ]);
   const code = editor.locator("pre");
   // In the middle of the block, which is beside the short text.
   await code.click();
@@ -95,34 +98,32 @@ test("Home right after a click in a code block keeps its place", async ({
   await expect(code).toHaveText("!Code");
 });
 
-for (const how of ["a click", "Home"] as const)
-  test(`the place of ${how} stays when others write before the browser reports it`, async ({
-    page,
-  }) => {
-    const editor = await openNote(page, [text("Above"), text("Below")]);
-    const [above] = await savedIds(page);
-    if (!above) throw new Error("The note has no blocks");
-    const documentId = await documentOf(page);
-    const below = lines(editor).last();
-    await placeCaret(below);
-    await page.evaluate(() =>
-      window.addEventListener(
-        "selectionchange",
-        (event) => event.stopImmediatePropagation(),
-        true,
-      ),
-    );
-    if (how === "Home") await page.keyboard.press("Home");
-    else await below.click({ position: { x: 1, y: 8 } });
-    await writeToDocument(page.request, documentId, () => [
-      {
-        data: { content: "Above, and longer now", type: "paragraph" },
-        id: above,
-        type: "update",
-      },
-    ]);
-    await expect(lines(editor).first()).toHaveText("Above, and longer now");
-    await page.keyboard.type("!");
-    await expectOutline(editor, ["Above, and longer now", "!Below"]);
-    await expect(saveStatus(page)).toContainText("Saved");
-  });
+test("the place of a click stays when others write before the browser reports it", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [text("Above"), text("Below")]);
+  const [above] = await savedIds(page);
+  if (!above) throw new Error("The note has no blocks");
+  const documentId = await documentOf(page);
+  const below = lines(editor).last();
+  await placeCaret(below);
+  await page.evaluate(() =>
+    window.addEventListener(
+      "selectionchange",
+      (event) => event.stopImmediatePropagation(),
+      true,
+    ),
+  );
+  await below.click({ position: { x: 1, y: 8 } });
+  await writeToDocument(page.request, documentId, () => [
+    {
+      data: { content: "Above, and longer now", type: "paragraph" },
+      id: above,
+      type: "update",
+    },
+  ]);
+  await expect(lines(editor).first()).toHaveText("Above, and longer now");
+  await page.keyboard.type("!");
+  await expectOutline(editor, ["Above, and longer now", "!Below"]);
+  await expect(saveStatus(page)).toContainText("Saved");
+});

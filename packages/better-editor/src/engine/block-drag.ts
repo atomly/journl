@@ -235,7 +235,7 @@ export const blockDragExtension = Extension.create({
             dragstart: (view) => change(view, "native"),
             drop: endNativeDrag,
             // The end isn't heard if somebody else removed the dragged text.
-            mousedown: endNativeDrag,
+            pointerdown: endNativeDrag,
           },
         },
         state: {

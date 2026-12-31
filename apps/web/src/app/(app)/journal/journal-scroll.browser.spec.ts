@@ -18,17 +18,16 @@ test("the line being read stays on screen while newer days load above it", {
     await held;
     await route.continue();
   });
-  const newer = page.waitForResponse(/journal\.getFeed.*after/);
   await page.goto(`${home}/journal/2018-10-14`);
-  const opened = journalEditor(page, "2018-10-14");
-  await expect(opened).toBeEditable();
-  await opened.hover();
-  await page.mouse.wheel(0, -100);
-  const line = opened.locator("p").first();
+  await expect(journalEditor(page, "2018-10-14")).toBeEditable();
+  await journalEditor(page, "2018-10-14").hover();
+  await page.mouse.wheel(0, -600);
+  const line = journalEditor(page, "2018-10-16").locator("p").first();
   await expect(line).toBeInViewport({ ratio: 1 });
+  const newer = page.locator('[data-journal-day="2018-10-22"]');
+  await expect(newer).toHaveCount(0);
 
   load();
-  await newer;
-  await expect(page.locator("[data-journal-day]").first()).toBeAttached();
+  await expect(newer).toBeAttached();
   await expect(line).toBeInViewport({ ratio: 1 });
 });

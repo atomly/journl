@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   documentOf,
+  savedBlocks,
   savedIds,
   writeToDocument,
 } from "~/testing/browser/document-writer";
@@ -187,7 +188,8 @@ test("context actions target the clicked block and tolerate its concurrent remov
     page.getByRole("menuitem", { exact: true, name: "Indent" }),
   ).toBeVisible();
   // Somebody else removes the block that the open menu is for.
-  await expect.poll(async () => (await savedIds(page)).length).toBe(2);
+  // Beta is saved beside Alpha again. Inside it, Alpha would be the last block.
+  await expect.poll(async () => (await savedBlocks(page)).length).toBe(2);
   await writeToDocument(page.request, await documentOf(page), (blocks) => {
     const beta = blocks.at(-1);
     if (!beta) throw new Error("Missing last block");

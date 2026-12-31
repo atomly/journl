@@ -2,8 +2,8 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 /**
- * Take over the cursor of the browser before a key uses the cursor of the
- * editor.
+ * Take over the cursor of the browser before something uses the cursor of the
+ * editor, such as a key or the writing of others.
  *
  * An arrow key, Home or End moves the cursor in the browser. ProseMirror hears
  * about it from `selectionchange`, and the browser may handle the next key

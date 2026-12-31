@@ -5,6 +5,8 @@ import {
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
 
+// A folder opens at once, so its rows are in their places for the drag.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 test.afterEach(({ page }) => removeAddedWorkspaces(page));
 
 // `tree-drag.stories.tsx` shows where the line is, and that no row moves.

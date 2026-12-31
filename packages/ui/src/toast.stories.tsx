@@ -13,11 +13,13 @@ function Message({
   const [toastManager] = useState(createToastManager);
   return (
     <Toaster {...props} toastManager={toastManager}>
-      <div className="grid min-h-svh place-items-center">
-        <Button onClick={() => toastManager.add({ ...message, timeout: 0 })}>
-          Show the message
-        </Button>
-      </div>
+      {/* Below the place of a message on a phone. */}
+      <Button
+        className="relative top-28 left-4"
+        onClick={() => toastManager.add({ ...message, timeout: 0 })}
+      >
+        Show the message
+      </Button>
     </Toaster>
   );
 }
@@ -103,5 +105,44 @@ export const SeveralOnPhone = meta.story({
       expect(top).toBeGreaterThanOrEqual(0);
       expect(older.getBoundingClientRect().top).toBeGreaterThan(bottom);
     });
+  },
+});
+
+/** What is behind a message takes a press as soon as the message leaves. */
+export const Leaving = meta.story({
+  decorators: [
+    (Story) => (
+      <>
+        <button className="fixed inset-0" type="button">
+          Behind the message
+        </button>
+        <div className="relative">
+          <Story />
+        </div>
+      </>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show the message" }),
+    );
+    const message = await screen.findByRole("dialog", {
+      name: "Moved to Books",
+    });
+    // It starts outside the screen.
+    await waitFor(() => expect(message.getAnimations()).toHaveLength(0));
+    const { height, left, top, width } = message.getBoundingClientRect();
+    const pressed = () =>
+      document.elementFromPoint(left + width / 2, top + height / 2);
+    await expect(message.contains(pressed())).toBe(true);
+
+    // Slow enough to stay in front of the button until the test ends.
+    message.style.transitionDuration = "60s";
+    await userEvent.click(screen.getByLabelText("Close toast"));
+    await waitFor(() => expect(message).toHaveAttribute("data-ending-style"));
+    await expect(pressed()).toBe(
+      canvas.getByRole("button", { name: "Behind the message" }),
+    );
+    await expect(message).toBeInTheDocument();
   },
 });

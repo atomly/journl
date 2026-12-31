@@ -118,8 +118,9 @@
   "scripts": {
     "check": "biome check --diagnostic-level=error",
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run --maxWorkers=4",
-    "bench": "vitest bench --run src/engine/changes.bench.ts"
+    "test:unit": "vitest run --project=unit --maxWorkers=4",
+    "test:keys": "vitest run --project='keys*'",
+    "bench": "vitest bench --run --project='unit (bench)' src/engine/changes.bench.ts"
   },
   "dependencies": {
     "@acme/ui": "workspace:*",
@@ -166,8 +167,10 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "catalog:",
+    "playwright": "catalog:",
     "prosemirror-model": "catalog:",
     "prosemirror-state": "catalog:",
     "prosemirror-view": "catalog:",

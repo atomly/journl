@@ -58,7 +58,6 @@ export function BlockActions({
           if (!url) return;
           try {
             await copyTextToClipboard(url);
-            // Short, because it covers the bar of a phone when that opens again.
             toast.add({ timeout: 2000, title: "Link copied" });
           } catch (error) {
             services.onActionError?.(error);

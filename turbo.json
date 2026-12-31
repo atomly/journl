@@ -75,6 +75,9 @@
       "cache": false,
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
     },
+    "test:keys": {
+      "cache": false
+    },
     "test:stories": {
       "cache": false
     },

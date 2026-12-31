@@ -19,9 +19,10 @@
     "supabase:status": "supabase status",
     "test:integration": "turbo run test:integration",
     "test:unit": "turbo run test:unit",
-    "test": "turbo run test:unit test:integration test:browser",
+    "test": "turbo run test:unit test:keys test:integration test:browser",
     "test:browser": "turbo run test:browser",
     "clean:cache": "node scripts/clean-cache.mjs",
+    "test:keys": "turbo run test:keys",
     "test:stories": "turbo run test:stories"
   },
   "devDependencies": {

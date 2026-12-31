@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7 }
+          - { name: '876', commit: 137fcd9ed }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +43,12 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 5
       matrix:
         pr:
-          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: press, rounds: 3 }
-          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: redraws, rounds: 3 }
-          - { name: '877', commit: 0bb83fd3b3a0cc33a74387f13f61707294d4dfd7, files: '/ai-edit-outcomes\.browser /edit-link\.browser /editor-interaction\.browser /meant-block\.browser /reference-names\.browser /keyboard-writing\.browser /heading-backspace\.browser', late: answers, rounds: 3 }
+          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: press, rounds: 3 }
+          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: redraws, rounds: 3 }
+          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: answers, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

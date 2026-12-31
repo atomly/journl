@@ -54,19 +54,30 @@ export const Switch = meta.story({
 
 export const OnlyOne = meta.story({ args: { items: items.slice(0, 1) } });
 
+const nine = [
+  ...items,
+  tab("Books", "BookOpen"),
+  tab("Music", "Music"),
+  tab("Family", "Heart"),
+  tab("Photography", "Camera"),
+  tab("Cooking", "Coffee"),
+  tab("Languages", "Globe"),
+];
+
+/** Whether an icon is in the group on screen. */
+const inView = (icon: HTMLElement) => {
+  const box = icon.getBoundingClientRect();
+  return icon.contains(
+    document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    ),
+  );
+};
+
 /** Dots appear from the fifth workspace. They look around without switching. */
 export const Groups = meta.story({
-  args: {
-    items: [
-      ...items,
-      tab("Books", "BookOpen"),
-      tab("Music", "Music"),
-      tab("Family", "Heart"),
-      tab("Photography", "Camera"),
-      tab("Cooking", "Coffee"),
-      tab("Languages", "Globe"),
-    ],
-  },
+  args: { items: nine },
   play: async ({ canvas, userEvent, args }) => {
     const group = canvas.getByRole("button", {
       name: "Show workspace group 2 of 3",
@@ -101,5 +112,49 @@ export const PageHeldOverAWorkspace = meta.story({
         .querySelector("svg > rect[pathLength]");
     await expect(ring("Work")).toBeVisible();
     await expect(ring("Personal")).toBeNull();
+  },
+});
+
+/** The dots grow while someone presses them, so a finger can slide over them. */
+export const PressedDots = meta.story({
+  args: { items: nine },
+  play: async ({ args, canvas, userEvent }) => {
+    const dot = canvas.getByRole("button", {
+      name: "Show workspace group 2 of 3",
+    });
+    const { height, left, top, width } = dot.getBoundingClientRect();
+    await userEvent.pointer({
+      coords: { clientX: left + width / 2, clientY: top + height / 2 },
+      keys: "[MouseLeft>]",
+      target: dot,
+    });
+    await waitFor(() => expect(dot).toHaveAttribute("aria-current", "true"));
+    await waitFor(() =>
+      expect(dot.getBoundingClientRect().height).toBeGreaterThan(height),
+    );
+    await expect(args.onSelect).not.toHaveBeenCalled();
+  },
+});
+
+/** A page is held over the edge, which brings up the next group of icons. */
+export const PageHeldOverTheEdge = meta.story({
+  args: { items: nine, receiving: true },
+  play: async ({ args, canvas, userEvent }) => {
+    const icon = (name: string) => canvas.getByRole("link", { name });
+    await expect(inView(icon("Books"))).toBe(true);
+    await expect(inView(icon("Family"))).toBe(false);
+    const { height, right, top } = icon("Books").getBoundingClientRect();
+    const hold = (clientX: number) =>
+      userEvent.pointer({
+        coords: { clientX, clientY: top + height / 2 },
+        target: icon("Books"),
+      });
+    await hold(right - 2);
+    await waitFor(() => expect(inView(icon("Family"))).toBe(true), {
+      timeout: 3000,
+    });
+    // Away from the edge, this group stays.
+    await hold(right - 60);
+    await expect(args.onSelect).not.toHaveBeenCalled();
   },
 });

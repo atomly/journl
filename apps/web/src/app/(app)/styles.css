@@ -535,7 +535,7 @@ body:has([data-slot="dialog-content"][data-open])
   border-radius: 0 !important;
   background: transparent;
 }
-[data-shell-search] [cmdk-group-items] > a:last-child [cmdk-item] {
+[data-shell-search] [cmdk-group-items] > [cmdk-item]:last-child {
   border-bottom: 1px solid var(--border);
 }
 [data-shell-search] [cmdk-item] > svg {

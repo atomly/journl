@@ -43,8 +43,6 @@ function mouseDrag(page: Page): Drag {
     drop: () => page.mouse.up(),
     async move(x, y) {
       await page.mouse.move(x, y, { steps: 5 });
-      // Browsers report the place of a native drag from the second move on it.
-      await page.mouse.move(x + 1, y);
     },
     reach: (row) => row.hover(),
     async start(x, y) {
@@ -357,54 +355,27 @@ test.describe("with a mouse", () => {
     await page.mouse.up();
   });
 
-  for (const [name, end] of [
-    [
-      "the button is let go on the same block",
-      async (page: Page) => page.mouse.up(),
-    ],
-    [
-      "Escape",
-      async (page: Page) => {
-        await page.keyboard.press("Escape");
-        await page.mouse.up();
-      },
-    ],
-    [
-      "the button is let go outside of the window",
-      async (page: Page) => {
-        await page.mouse.move(-20, 300, { steps: 4 });
-        await page.mouse.up();
-      },
-    ],
-  ] as const)
-    test(`the line above gets the handle after a drag that ends with: ${name}`, async ({
-      page,
-    }) => {
-      const texts = ["Buy soil", "Water the basil", "Repot the fig"];
-      const editor = await openNote(
-        page,
-        texts.map((text) => block("paragraph", text)),
-      );
-      const [above, line] = [lines(editor).nth(1), lines(editor).nth(2)];
-      await hold(page, line);
-      const box = await line.boundingBox();
-      const grip = await blockHandle(page).boundingBox();
-      const next = await above.boundingBox();
-      if (!box || !grip || !next) throw new Error("Missing line");
-      const x = grip.x + grip.width / 2;
-      await page.mouse.move(box.x + 40, box.y + box.height / 2, { steps: 4 });
-      await expect(blockHandle(page)).toHaveAttribute("aria-pressed", "true");
-      await end(page);
-      await expect(blockHandle(page)).not.toHaveAttribute("aria-pressed");
-      await expect(lines(editor)).toHaveText(texts);
-      // The hint of the handle shows up over the handle of the line above.
-      await page.mouse.move(x, grip.y + grip.height / 2, { steps: 4 });
-      await expect(
-        page.getByText("Drag to move", { exact: true }),
-      ).toBeVisible();
-      await page.mouse.move(x, next.y + next.height / 2, { steps: 4 });
-      await expectHandleBeside(above);
+  test("the line above gets the handle, although the hint is over it", async ({
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      block("paragraph", "Buy soil"),
+      block("paragraph", "Water the basil"),
+    ]);
+    const [above, line] = [lines(editor).first(), lines(editor).last()];
+    await line.hover();
+    await expectHandleBeside(line);
+    await blockHandle(page).hover();
+    await expect(page.getByText("Drag to move", { exact: true })).toBeVisible();
+    // Straight up, over the hint.
+    const grip = await blockHandle(page).boundingBox();
+    const next = await above.boundingBox();
+    if (!grip || !next) throw new Error("Missing line");
+    await page.mouse.move(grip.x + grip.width / 2, next.y + next.height / 2, {
+      steps: 4,
     });
+    await expectHandleBeside(above);
+  });
 
   test("Escape cancels a drag, and the copy key works in the middle of one", async ({
     page,

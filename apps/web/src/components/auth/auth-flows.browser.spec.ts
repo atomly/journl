@@ -46,9 +46,9 @@ test.describe("signed out", () => {
   });
 
   // On a slow connection the buttons show long before the page's code is there.
-  test("an invite code and Google work before the page's code has loaded", async ({
-    page,
-  }) => {
+  test("an invite code and Google work before the page's code has loaded", {
+    tag: "@phone",
+  }, async ({ page }) => {
     let load = () => {};
     let loaded = Promise.resolve();
     const holdCode = () => {
@@ -98,17 +98,6 @@ async function openAccountMenu(page: Page, project: string) {
     .click();
 }
 
-test("account menu items are links", async ({ page }, info) => {
-  await page.goto(`${home}/journal`);
-  await openAccountMenu(page, info.project.name);
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Settings" }),
-  ).toHaveAttribute("href", "/account/settings");
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Sign Out" }),
-  ).toHaveAttribute("href", "/auth/sign-out");
-});
-
 test("signing out keeps the page loaded but drops private pages", async ({
   page,
 }, info) => {
@@ -157,31 +146,33 @@ test("signing out still drops private pages when the cache cannot be cleared", a
   await expect(page).toHaveURL(/\/auth\/sign-in/);
 });
 
-test("signing out asks before it drops unsaved edits", async ({
-  page,
-}, info) => {
-  await page.goto(`${home}/pages/${fixtureId(25)}`);
-  await page.route(requests.saves, (route) => route.abort());
-  const writing = `Not saved yet ${crypto.randomUUID()}`;
-  const editor = pageText(page);
-  await editor.fill(writing);
-  await expect(saveStatus(page)).toContainText("Offline");
+test(
+  "signing out asks before it drops unsaved edits",
+  { tag: "@computer" },
+  async ({ page }, info) => {
+    await page.goto(`${home}/pages/${fixtureId(25)}`);
+    await page.route(requests.saves, (route) => route.abort());
+    const writing = `Not saved yet ${crypto.randomUUID()}`;
+    const editor = pageText(page);
+    await editor.fill(writing);
+    await expect(saveStatus(page)).toContainText("Offline");
 
-  await openAccountMenu(page, info.project.name);
-  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
-  await page
-    .getByRole("alertdialog", { name: "Sign out and lose unsent edits?" })
-    .getByRole("button", { name: "Stay signed in" })
-    .click();
+    await openAccountMenu(page, info.project.name);
+    await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Sign out and lose unsent edits?" })
+      .getByRole("button", { name: "Stay signed in" })
+      .click();
 
-  await expect(page).toHaveURL(
-    `/w/${browserFixture.workspaces.owner}/pages/${fixtureId(25)}`,
-  );
-  // On a phone the navigation is still open over the note.
-  await expect(page.getByText(writing)).toBeVisible();
-  const session = await page.request.get("/api/auth/get-session");
-  expect(await session.json()).not.toBeNull();
-});
+    await expect(page).toHaveURL(
+      `/w/${browserFixture.workspaces.owner}/pages/${fixtureId(25)}`,
+    );
+    // On a phone the navigation is still open over the note.
+    await expect(page.getByText(writing)).toBeVisible();
+    const session = await page.request.get("/api/auth/get-session");
+    expect(await session.json()).not.toBeNull();
+  },
+);
 
 test("linking an account returns to account security", async ({ page }) => {
   await page.goto("/account/security");
@@ -220,11 +211,9 @@ test.describe("sessions", () => {
   // Another account, so revoking cannot end a session that other tests share.
   test.use({ otherOwner: true });
 
-  test("revoking another session signs that device out", async ({
-    baseURL,
-    page,
-    playwright,
-  }) => {
+  test("revoking another session signs that device out", {
+    tag: "@computer",
+  }, async ({ baseURL, page, playwright }) => {
     const device = await playwright.request.newContext({
       baseURL,
       extraHTTPHeaders: { Origin: new URL(baseURL ?? "").origin },

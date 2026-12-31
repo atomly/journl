@@ -296,9 +296,11 @@ function trackMarquee(
     }
     // What the browser would have done with a press that was not a drag.
     clearOthers(inside);
-    if (!inside) releaseFocus();
-    else if (editors.has(inside)) inside.placeCaret(press);
+    if (inside && editors.has(inside)) inside.placeCaret(press);
   };
+  // A browser takes the focus away when the button goes down. Later would take
+  // it from a note that this press gave it to, see `focusEmptyEditor`.
+  if (!inside) releaseFocus();
   document.addEventListener("mousemove", move);
   document.addEventListener("mouseup", finish);
   document.addEventListener("scroll", scroll, true);

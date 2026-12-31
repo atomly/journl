@@ -1,14 +1,6 @@
 "use client";
-import { Alert, AlertDescription, AlertTitle } from "@acme/ui/alert";
 import { Button } from "@acme/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@acme/ui/command";
+import { Command, CommandInput } from "@acme/ui/command";
 import {
   Dialog,
   DialogClose,
@@ -27,11 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@acme/ui/select";
-import { Skeleton } from "@acme/ui/skeleton";
 import { cn } from "@acme/ui/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Layers, XIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
@@ -41,8 +31,8 @@ import { useWorkspaces } from "~/workspaces/use-workspaces";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { HeaderSearchTrigger } from "./header-search-trigger";
+import { MIN_QUERY_LENGTH, SearchResults } from "./search-results";
 
-const MIN_QUERY_LENGTH = 2;
 const DEFAULT_THRESHOLD = 0.25;
 const DEFAULT_LIMIT = 10;
 const DEFAULT_DEBOUNCE_TIME = 150;
@@ -215,117 +205,18 @@ export function HeaderSearchButton({
               />
             </Field>
           </FieldGroup>
-          {searchResults?.aiUsageLimitReached && !isError && (
-            <div className="shrink-0 px-4 pt-4 sm:px-6">
-              <Alert role="status" className="gap-1 p-3">
-                <AlertTitle>AI usage limit reached</AlertTitle>
-                <AlertDescription>
-                  Text search is still available.
-                </AlertDescription>
-              </Alert>
-            </div>
-          )}
-          {query.length > 0 && query.length <= MIN_QUERY_LENGTH && (
-            <p
-              role="status"
-              className="px-4 pb-4 text-muted-foreground text-sm sm:px-6"
-            >
-              Enter at least {MIN_QUERY_LENGTH + 1} characters.
-            </p>
-          )}
-          {query.length > MIN_QUERY_LENGTH && (
-            <CommandList className="max-h-80 min-h-0 overscroll-contain px-4 py-4 sm:px-6">
-              <CommandEmpty className="grid min-h-16 place-items-center p-0 sm:min-h-20">
-                {isLoading ? (
-                  <div className="flex w-full flex-col gap-5 py-2 sm:gap-6">
-                    <Skeleton className="h-6 w-full rounded-md sm:h-7" />
-                    <Skeleton className="h-6 w-[88%] rounded-md sm:h-7" />
-                    <Skeleton className="h-6 w-[64%] rounded-md sm:h-7" />
-                  </div>
-                ) : isError ? (
-                  <Alert
-                    variant="destructive"
-                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
-                  >
-                    <AlertTitle className="min-w-0 whitespace-normal">
-                      Couldn’t load search results.
-                    </AlertTitle>
-                    <Button variant="secondary" onClick={() => void refetch()}>
-                      Try again
-                    </Button>
-                  </Alert>
-                ) : !searchResults ? null : (
-                  <span className="text-muted-foreground">
-                    No results found.
-                  </span>
-                )}
-              </CommandEmpty>
-              <CommandGroup className="p-0">
-                {searchResults?.notes.map((note) => {
-                  const home =
-                    searchIn === "all" &&
-                    list.find((item) => item.id === note.workspaceId);
-                  const href =
-                    note.type === "journal"
-                      ? `/w/${note.workspaceId}/journal/${note.date}`
-                      : `/w/${note.workspaceId}/pages/${note.id}`;
-                  return (
-                    <Link key={note.id} href={href}>
-                      <CommandItem
-                        className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none!"
-                        onSelect={() => {
-                          setIsOpen(false);
-                          router.push(href);
-                        }}
-                      >
-                        <div className="grid min-w-0 gap-1">
-                          <div className="font-normal text-base leading-6">
-                            {note.type === "page" ? (
-                              <HighlightedText query={query}>
-                                {note.header}
-                              </HighlightedText>
-                            ) : (
-                              new Date(
-                                `${note.date}T00:00`,
-                              ).toLocaleDateString()
-                            )}
-                            {" · "}
-                            {note.type === "journal" ? "Journal" : "Page"}
-                            {home && (
-                              <span className="text-muted-foreground">
-                                {" · "}
-                                <WorkspaceIcon
-                                  icon={home.icon}
-                                  className="mr-1 inline size-3.5 align-[-2px]"
-                                />
-                                {home.name}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
-                            <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">
-                              <HighlightedText query={query} maxLength={120}>
-                                {note.content}
-                              </HighlightedText>
-                            </div>
-                            {note.type === "page" && (
-                              <time
-                                dateTime={note.updated_at}
-                                className="shrink-0 whitespace-nowrap text-[11px] leading-[1.9]"
-                              >
-                                Last updated{" "}
-                                {new Date(note.updated_at).toLocaleDateString()}
-                              </time>
-                            )}
-                          </div>
-                        </div>
-                      </CommandItem>
-                    </Link>
-                  );
-                })}
-              </CommandGroup>
-            </CommandList>
-          )}
+          <SearchResults
+            error={isError}
+            loading={isLoading}
+            onOpen={(href) => {
+              setIsOpen(false);
+              router.push(href);
+            }}
+            onRetry={() => void refetch()}
+            query={query}
+            results={searchResults}
+            workspaces={searchIn === "all" ? list : undefined}
+          />
         </Command>
         <DialogFooter className="m-0 flex shrink-0 flex-row items-center justify-end rounded-none px-4 py-3 sm:justify-between sm:px-6">
           <span className="hidden text-muted-foreground text-xs sm:inline">
@@ -337,62 +228,5 @@ export function HeaderSearchButton({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-type HighlightedTextProps = {
-  children: string;
-  query: string;
-  maxLength?: number;
-};
-
-function HighlightedText({ children, query, maxLength }: HighlightedTextProps) {
-  // Truncate text if maxLength is provided
-  const displayText =
-    maxLength && children.length > maxLength
-      ? `${children.slice(0, maxLength)}...`
-      : children;
-
-  if (!query || query.length < MIN_QUERY_LENGTH) {
-    return <>{displayText}</>;
-  }
-
-  const queryWords = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((word) => word.length > 0);
-
-  if (queryWords.length === 0) {
-    return <>{children}</>;
-  }
-
-  const regex = new RegExp(
-    `(${queryWords
-      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("|")})`,
-    "gi",
-  );
-
-  const parts = displayText.split(regex);
-
-  return (
-    <>
-      {parts.map((part, index) => {
-        const isMatch = queryWords.some(
-          (word) => part.toLowerCase() === word.toLowerCase(),
-        );
-        return isMatch ? (
-          <mark
-            // biome-ignore lint/suspicious/noArrayIndexKey: <Using the `index` is fine here.>
-            key={`${part}-${index}`}
-            className="bg-transparent font-normal text-inherit"
-          >
-            {part}
-          </mark>
-        ) : (
-          part
-        );
-      })}
-    </>
   );
 }

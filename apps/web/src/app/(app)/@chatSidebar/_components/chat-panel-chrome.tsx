@@ -1,17 +1,12 @@
 "use client";
 
-import { Button } from "@acme/ui/button";
-import { Maximize2, Minimize2, PanelRight, Sparkle } from "lucide-react";
+import { Sparkle } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
-import { useSidebar } from "~/components/ui/sidebar";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import {
-  CHAT_SIDEBAR_WIDTH_REM_DEFAULT,
-  CHAT_SIDEBAR_WIDTH_REM_MAX,
-} from "~/preferences/app-preferences";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
+import { AssistantButtons } from "./assistant-sidebar";
 
 export function AssistantIdentity() {
   const agent = useJournlAgent();
@@ -50,36 +45,16 @@ export function AssistantIdentity() {
 }
 
 export function ChatPanelChrome() {
-  const { setOpen } = useSidebar();
   const { preferences, updatePreferences } = useAppPreferences();
-  const expanded = preferences.chatSidebarWidthRem > CHAT_SIDEBAR_WIDTH_REM_MAX;
   return (
     <div className="flex h-[62px] shrink-0 items-center gap-2 border-[color:var(--glass-edge)] border-b px-4">
       <AssistantIdentity />
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={expanded ? "Default assistant width" : "Expand assistant"}
-        onClick={() =>
-          updatePreferences({
-            chatSidebarWidthRem: expanded ? CHAT_SIDEBAR_WIDTH_REM_DEFAULT : 44,
-          })
+      <AssistantButtons
+        onWidthChange={(chatSidebarWidthRem) =>
+          updatePreferences({ chatSidebarWidthRem })
         }
-      >
-        {expanded ? (
-          <Minimize2 className="size-4" />
-        ) : (
-          <Maximize2 className="size-4" />
-        )}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Close assistant"
-        onClick={() => setOpen(false)}
-      >
-        <PanelRight className="size-4" />
-      </Button>
+        widthRem={preferences.chatSidebarWidthRem}
+      />
     </div>
   );
 }

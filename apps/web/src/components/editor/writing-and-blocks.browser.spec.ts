@@ -1,181 +1,129 @@
-import type { Locator } from "@playwright/test";
-import { browserFixture } from "~/testing/browser/data";
-import { savedIds } from "~/testing/browser/document-writer";
-import {
-  expect,
-  expectSaved,
-  journalEditor,
-  test,
-} from "~/testing/browser/fixtures";
+import { block, openNote, savedIds } from "~/testing/browser/document-writer";
+import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockAction,
   blockHandle,
   closeBlockActions,
+  colorOf,
   expectHandleBeside,
   expectOutline,
   lines,
-  outline,
   placeCaret,
-  settle,
+  saveStatus,
+  selectLines,
 } from "~/testing/browser/writing";
 
-/** Where this account's notes are. */
-const home = `/w/${browserFixture.workspaces.paginationOwner}`;
-
-test.use({ journalPagination: true });
-
-test("journal slash commands, checkboxes, and collapsible writing save with stable identities", async ({
+test("the / menu adds a task, a toggle and a callout, which are there after a reload", async ({
   page,
-}, info) => {
-  const year = 2099 + info.repeatEachIndex;
-  const day = info.project.name === "desktop-chromium" ? "22" : "23";
-  const date = `${year}-11-${day}`;
-  await page.goto(`${home}/journal/${date}`);
-  const editor = journalEditor(page, date);
-  const commands = page.getByRole("listbox", { name: "Block commands" });
-  await expect(editor).toBeEditable();
-  await editor.focus();
-  await page.keyboard.type("/hea");
-  await expect(commands).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "Search notes" }).focus();
-  await expect(commands).toBeHidden();
-  await editor.focus();
-  await expect(editor).toBeFocused();
-  await page.keyboard.press("Backspace");
-  await expect(editor).toHaveText("/he");
-  await expect(commands).toBeVisible();
-  await page.keyboard.insertText("ading 4");
-  await expect(editor).toHaveText("/heading 4");
-  await expect(
-    commands.getByRole("option", { exact: true, name: "Heading 4" }),
-  ).toBeVisible();
+}) => {
+  const editor = await openNote(page, []);
+  await editor.click();
+  const add = async (name: string) => {
+    await page.keyboard.type(`/${name}`);
+    await page
+      .getByRole("listbox", { name: "Block commands" })
+      .getByRole("option", { exact: true, name })
+      .click();
+  };
+  await add("Checklist");
+  await page.keyboard.type("Buy milk");
+  const task = editor.getByRole("checkbox");
+  await task.check();
+  await placeCaret(lines(editor).last());
+  // Enter on an empty line ends a list, a section and a callout.
   await page.keyboard.press("Enter");
-  await page.keyboard.insertText(`Journal heading ${info.project.name}`);
-  await expect(editor.locator("h4")).toContainText("Journal heading");
   await page.keyboard.press("Enter");
-  // Below a heading comes ordinary text.
-  await expect(editor.getByRole("heading")).toHaveCount(1);
-  await expect(lines(editor)).toHaveCount(2);
-  await page.keyboard.type("/checklist");
+
+  await add("Toggle heading 2");
+  await page.keyboard.type("Garden");
   await page.keyboard.press("Enter");
-  await page.keyboard.insertText("A saved task");
-  const checkbox = editor.getByRole("checkbox", {
-    name: "Checklist item complete",
-  });
-  await checkbox.check();
-  await expect(checkbox).toBeChecked();
-  await editor.getByText("A saved task").click();
-  await page.keyboard.press("End");
+  await page.keyboard.type("Water the basil");
   await page.keyboard.press("Enter");
-  await expect(editor.getByRole("checkbox")).toHaveCount(2);
   await page.keyboard.press("Enter");
-  await page.keyboard.type("/toggle list");
+
+  await add("Callout");
+  await page.keyboard.type("Mind the step");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Details");
-  const toggles = editor.getByRole("button", { name: "Collapse content" });
-  await expect(toggles).toHaveCount(1);
-  await page.keyboard.press("Enter");
-  await expect(toggles).toHaveCount(2);
-  await page.keyboard.press("Tab");
-  await page.keyboard.type("Nested writing survives collapse");
-  const child = editor.getByText("Nested writing survives collapse");
-  await expect(child).toHaveCount(1);
-  await expect
-    .poll(async () => (await outline(editor)).at(-1))
-    .toBe("  Nested writing survives collapse");
-  await editor
-    .getByRole("button", { exact: true, name: "Collapse content" })
-    .first()
-    .click();
-  await expect(child).toBeHidden();
-  await editor
-    .getByRole("button", { exact: true, name: "Expand content" })
-    .first()
-    .click();
-  await expect(child).toBeVisible();
-  await expectSaved(page);
-  const shown = await outline(editor);
-  await expect
-    .poll(async () => (await savedIds(page, date)).length)
-    .toBe(shown.length);
-  const ids = await savedIds(page, date);
-  expect(new Set(ids).size).toBe(ids.length);
+  await page.keyboard.type("Goodbye");
+  const callout = editor.getByText("Mind the step", { exact: true });
+  await expect(callout).toBeVisible();
+  const written = ["Buy milk", "Garden", "  Water the basil", "Goodbye"];
+  await expectOutline(editor, written);
+
+  const inside = editor.getByText("Water the basil");
+  await editor.getByRole("button", { name: "Collapse content" }).click();
+  await expect(inside).toBeHidden();
+  await editor.getByRole("button", { name: "Expand content" }).click();
+  await expect(inside).toBeVisible();
+
+  await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
+  await expectOutline(editor, written);
+  await expect(callout).toBeVisible();
+  await expect(task).toBeChecked();
   await expect(
-    editor.getByRole("checkbox", { name: "Checklist item complete" }),
-  ).toBeChecked();
-  await expectOutline(editor, shown);
-  expect(await savedIds(page, date)).toEqual(ids);
+    editor.getByRole("heading", { level: 2, name: "Garden" }),
+  ).toBeVisible();
 });
 
-test(
-  "block menus move, copy, delete and undo the selected block while text formatting persists",
-  { tag: "@computer" },
-  async ({ isMobile, page }, info) => {
-    const date = `2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
-    await page.goto(`${home}/journal/${date}`);
-    const editor = journalEditor(page, date);
-    await editor.pressSequentially("Move me");
-    await editor.press("Enter");
-    await page.keyboard.insertText("Keep me ");
-    await page.keyboard.press("ControlOrMeta+b");
-    await page.keyboard.insertText("bold writing");
-    await expect(editor.locator("strong")).toContainText("bold writing");
-    await page.keyboard.press("Home");
-    await page.keyboard.press("Shift+End");
-    await settle(page);
-    await page
-      .getByRole("button", { exact: true, name: "Text alignment" })
-      .click();
-    await page.getByRole("menuitem", { exact: true, name: "Right" }).click();
-    await expect(page.getByRole("menu")).toBeHidden();
-    await page.keyboard.press("ArrowRight");
-    const contextMenu = page.getByRole("menu", {
-      exact: true,
-      name: "Context block actions",
-    });
-    const [first, second] = ["Move me", "Keep me bold writing"];
-    await expect.poll(async () => (await savedIds(page, date)).length).toBe(2);
-    const [firstId, secondId] = await savedIds(page, date);
-    // The bar of a phone takes the place of the keyboard, until the next tap.
-    const writeAgain = async () => {
-      if (isMobile) await placeCaret(lines(editor).first());
-    };
-    const change = async (line: Locator, name: string) => {
-      await line.hover();
-      await expectHandleBeside(line);
-      await blockHandle(page).click();
-      await blockAction(page, name).click();
-      await closeBlockActions(page);
-    };
-    await change(lines(editor).last(), "Move block up");
-    await expect(lines(editor)).toHaveText([second, first]);
-    await expect.poll(() => savedIds(page, date)).toEqual([secondId, firstId]);
-    await change(lines(editor).first(), "Duplicate block");
-    await expect(lines(editor)).toHaveText([second, second, first]);
-    await expect.poll(async () => (await savedIds(page, date)).length).toBe(3);
-    const [originalId, copyId, lastId] = await savedIds(page, date);
-    expect([originalId, lastId]).toEqual([secondId, firstId]);
-    expect(new Set([originalId, copyId, lastId]).size).toBe(3);
-    await writeAgain();
-    await page.keyboard.press("Shift+F10");
-    await expect(
-      contextMenu.getByRole("menuitem", { exact: true, name: "Delete block" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(contextMenu).toBeHidden();
-    await change(lines(editor).nth(1), "Delete block");
-    await expect(lines(editor)).toHaveText([second, first]);
-    await writeAgain();
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(lines(editor)).toHaveText([second, second, first]);
-    await expect
-      .poll(() => savedIds(page, date))
-      .toEqual([secondId, copyId, firstId]);
-    await expectSaved(page);
-    await page.reload();
-    const copy = lines(editor).nth(1);
-    await expect(copy.locator("strong")).toContainText("bold writing");
-    await expect(copy).toHaveCSS("text-align", "right");
-  },
-);
+test("the menu of a block moves, copies and deletes it with its formatting", {
+  tag: "@computer",
+}, async ({ page }) => {
+  const editor = await openNote(page, [
+    block("paragraph", "First"),
+    block("paragraph", "Second"),
+  ]);
+  const [firstId, secondId] = await savedIds(page);
+  const line = lines(editor);
+  const plain = await colorOf(line.first());
+  await selectLines(line.first(), line.last());
+  await page.getByRole("button", { exact: true, name: "Bold" }).click();
+  await page.getByRole("button", { exact: true, name: "Colors" }).click();
+  await page.getByRole("button", { exact: true, name: "Text purple" }).click();
+  await expect(editor.locator("strong")).toHaveText(["First", "Second"]);
+  await placeCaret(line.last());
+
+  const choose = async (index: number, name: string) => {
+    await line.nth(index).hover();
+    await expectHandleBeside(line.nth(index));
+    await blockHandle(page).click();
+    await blockAction(page, name).click();
+    await closeBlockActions(page);
+  };
+  await choose(1, "Move block up");
+  await expect(line).toHaveText(["Second", "First"]);
+  await choose(0, "Duplicate block");
+  await expect(line).toHaveText(["Second", "Second", "First"]);
+  await choose(2, "Delete block");
+  await expect(line).toHaveText(["Second", "Second"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  const kept = ["Second", "Second", "First"];
+  await expect(line).toHaveText(kept);
+  // Links to the blocks that were there still work.
+  await expect
+    .poll(() => savedIds(page))
+    .toEqual([secondId, expect.any(String), firstId]);
+
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expect(editor.locator("strong")).toHaveText(kept);
+  // The innermost element around the words has their color.
+  for (const words of await editor.getByText(/^(First|Second)$/).all())
+    expect(await colorOf(words)).not.toBe(plain);
+});
+
+test("Shift+F10 opens the menu of the block with the cursor", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    block("paragraph", "Buy soil"),
+    block("paragraph", "Water the basil"),
+  ]);
+  await lines(editor).last().click();
+  await page.keyboard.press("Shift+F10");
+  await page
+    .getByRole("menu", { exact: true, name: "Context block actions" })
+    .getByRole("menuitem", { exact: true, name: "Delete block" })
+    .click();
+  await expect(lines(editor)).toHaveText(["Buy soil"]);
+});

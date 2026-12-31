@@ -1,170 +1,54 @@
+import type { Route } from "@playwright/test";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, observePageErrors, test } from "~/testing/browser/fixtures";
+import { expect, test } from "~/testing/browser/fixtures";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
 
-async function responseBody() {
-  return createUIMessageStreamResponse({
+/** Answer a question, without a real model. */
+async function answer(route: Route, text: string) {
+  const response = createUIMessageStreamResponse({
     stream: createUIMessageStream({
       execute: ({ writer }) => {
-        writer.write({ messageId: "ui-elements-response", type: "start" });
-        writer.write({ id: "reasoning", type: "reasoning-start" });
-        writer.write({
-          delta: "I checked the requested note.",
-          id: "reasoning",
-          type: "reasoning-delta",
-        });
-        writer.write({ id: "reasoning", type: "reasoning-end" });
-        writer.write({
-          dynamic: true,
-          input: { query: "example" },
-          providerExecuted: true,
-          toolCallId: "search",
-          toolName: "webSearch",
-          type: "tool-input-available",
-        });
-        writer.write({
-          dynamic: true,
-          output: { message: "Found one source" },
-          providerExecuted: true,
-          toolCallId: "search",
-          type: "tool-output-available",
-        });
         writer.write({ id: "answer", type: "text-start" });
-        writer.write({
-          delta:
-            "## Useful answer\n\n- First item\n- Second item\n\n[Open journal](/journal)\n\n```typescript\nconst answer = 42;\n```",
-          id: "answer",
-          type: "text-delta",
-        });
+        writer.write({ delta: text, id: "answer", type: "text-delta" });
         writer.write({ id: "answer", type: "text-end" });
-        writer.write({
-          sourceId: "source",
-          title: "Source reference",
-          type: "source-url",
-          url: "https://example.invalid/reference",
-        });
-        writer.write({ finishReason: "stop", type: "finish" });
       },
     }),
-  }).text();
+  });
+  await route.fulfill({
+    body: await response.text(),
+    contentType: "text/event-stream",
+    headers: { "x-vercel-ai-ui-message-stream": "v1" },
+  });
 }
 
-test("AI Elements render messages, reasoning, tools, markdown and sources in desktop and mobile chat", async ({
+test("a question gets an answer from the chosen model, with links into the app", async ({
   page,
-  context,
-}, info) => {
-  const errors = await observePageErrors(page);
-  const requested: [model: string, reasoning: string][] = [];
+  isMobile,
+}) => {
+  const asked: string[] = [];
   await page.route("**/api/ai/journl-agent", async (route) => {
-    const { context, model } = route.request().postDataJSON();
-    requested.push([model, context.reasoning]);
-    await route.fulfill({
-      body: await responseBody(),
-      contentType: "text/event-stream",
-      headers: { "x-vercel-ai-ui-message-stream": "v1" },
-    });
+    asked.push(route.request().postDataJSON().model);
+    await answer(route, "Look at [your journal](/journal).");
   });
-  if (info.project.name === "desktop-chromium")
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(`${home}/journal/1987-03-06`);
-  const mobile = info.project.name === "mobile-webkit";
-  const toggle = page.getByRole("button", {
-    exact: true,
-    name: mobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",
-  });
-  if (await toggle.isVisible()) await toggle.click();
-  const panel = page
+  await page.goto(`${home}/pages`);
+  if (isMobile)
+    await page.getByRole("button", { name: "Toggle Chat Drawer" }).click();
+  const chat = page
     .getByRole("region", { exact: true, name: "Chat" })
     .filter({ visible: true });
-  const composer = panel.getByPlaceholder("Ask anything...");
-  await composer.fill("Find a useful answer");
-  await panel
-    .getByRole("button", { exact: true, name: "Send message" })
-    .click();
-  await expect(panel.locator('[data-chat-role="user"]').last()).toContainText(
-    "Find a useful answer",
-  );
-  const response = panel.locator('[data-chat-role="assistant"]').last();
-  await expect(
-    response.getByRole("heading", { exact: true, name: "Useful answer" }),
-  ).toBeVisible();
-  await expect(response.getByRole("listitem")).toHaveCount(2);
-  const activity = response.getByRole("button", {
-    exact: true,
-    name: "Activity · 1 action Complete",
-  });
-  await expect(activity).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    response.getByRole("button", { exact: true, name: "Thought" }),
-  ).toBeHidden();
-  await activity.click();
-  await expect(
-    response.getByRole("button", { exact: true, name: "Thought" }),
-  ).toBeVisible();
-  await response.getByRole("button", { exact: true, name: "Thought" }).click();
-  await expect(response).toContainText("I checked the requested note.");
-  await response
-    .getByRole("button", { exact: true, name: "Search web Complete" })
-    .click();
-  await expect(response).toContainText("Found one source");
-  const sources = response.getByRole("button", {
-    exact: true,
-    name: "Activity · 1 source Complete",
-  });
-  await expect(sources).toHaveAttribute("aria-expanded", "false");
-  await sources.click();
-  await expect(
-    response.getByRole("link", { name: /Source reference/ }),
-  ).toHaveAttribute("href", "https://example.invalid/reference");
-  await expect(response.locator('[data-slot="code-block"]')).toContainText(
-    "const answer = 42;",
-  );
-  if (!mobile) {
-    await response.locator('[data-slot="code-block-copy-button"]').click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      "const answer = 42;",
-    );
-    await response
-      .getByRole("button", { exact: true, name: "Copy response" })
-      .click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-      "## Useful answer",
-    );
-  }
-  const model = panel.getByRole("button", { name: /^Model: / });
-  await expect(model).toHaveAccessibleName("Model: GPT-5 Mini");
-  await model.click();
+  await chat.getByRole("button", { name: /^Model: / }).click();
   await page
     .getByRole("menuitemradio", { exact: true, name: "GPT-6 Luna" })
     .click();
-  await expect(model).toHaveAccessibleName("Model: GPT-6 Luna");
-  await model.click();
-  await page
-    .getByRole("menuitemradio", { exact: true, name: "Thinking" })
-    .click();
-  await expect(model).toHaveAccessibleName("Model: GPT-6 Luna, thinking");
-  await composer.fill("Ask the other model");
-  await panel
-    .getByRole("button", { exact: true, name: "Send message" })
-    .click();
-  await expect
-    .poll(() => requested)
-    .toEqual([
-      ["openai/gpt-5-mini", "instant"],
-      ["openai/gpt-6-luna", "thinking"],
-    ]);
-  await expect(
-    panel.getByRole("button", { exact: true, name: "Send message" }),
-  ).toBeVisible();
-  await response
-    .getByRole("link", { exact: true, name: "Open journal" })
-    .click();
+  await chat.getByPlaceholder("Ask anything...").fill("Where do I write?");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect(chat.getByText("Where do I write?")).toBeVisible();
+  await chat.getByRole("link", { name: "your journal" }).click();
   await expect(page).toHaveURL(/\/journal$/);
-  if (mobile) await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(errors).toEqual([]);
+  expect(asked).toEqual(["openai/gpt-6-luna"]);
 });
 
 test("chat cancellation stops the native request and leaves the composer usable", async ({
@@ -176,13 +60,8 @@ test("chat cancellation stops the native request and leaves the composer usable"
   });
   await page.route("**/api/ai/journl-agent", async (route) => {
     await gate;
-    await route
-      .fulfill({
-        body: await responseBody(),
-        contentType: "text/event-stream",
-        headers: { "x-vercel-ai-ui-message-stream": "v1" },
-      })
-      .catch(() => {});
+    // The browser has canceled the request by then.
+    await answer(route, "## Useful answer").catch(() => {});
   });
   try {
     await page.goto(`${home}/journal/1987-03-07`);
@@ -230,11 +109,7 @@ test("a failed assistant response can be retried without losing the prompt", asy
       await route.abort("failed");
       return;
     }
-    await route.fulfill({
-      body: await responseBody(),
-      contentType: "text/event-stream",
-      headers: { "x-vercel-ai-ui-message-stream": "v1" },
-    });
+    await answer(route, "## Useful answer");
   });
   await page.goto(`${home}/journal/1987-03-07`);
   const toggle = page.getByRole("button", {

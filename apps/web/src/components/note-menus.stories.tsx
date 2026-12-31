@@ -60,6 +60,9 @@ export const Entry = meta.story({
       "Move to workspace…",
       "Convert to page…",
     ]);
+    await expect(
+      screen.getByRole("menuitem", { name: "Explore this note" }),
+    ).toHaveAttribute("href", "#explore");
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Convert to page…" }),
     );

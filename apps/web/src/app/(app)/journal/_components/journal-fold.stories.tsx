@@ -16,6 +16,7 @@ const meta = preview.meta({
       type: "gap",
     },
     onPick: fn(),
+    onShowMonth: fn(),
     onToggle: fn(),
     open: false,
     today,
@@ -68,7 +69,9 @@ export const LongGap = meta.story({
     // It opens the calendar, so there is nothing here to expand.
     await expect(line).not.toHaveAttribute("aria-expanded");
     await userEvent.click(line);
-    await expect(args.onToggle).toHaveBeenCalledOnce();
+    // It opens where the gap ends, to look back from there.
+    await expect(args.onShowMonth).toHaveBeenCalledWith("2027-02");
+    await expect(args.onToggle).not.toHaveBeenCalled();
   },
 });
 

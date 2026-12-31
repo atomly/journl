@@ -79,6 +79,11 @@ export function LongList<Row extends { key: string }>({
     // Hold the row being read, also when others are added above it.
     anchorTo: "end",
     count: rows.length,
+    // Without this, rows are drawn over each other for a moment when one of them
+    // turns out to be taller than its estimate.
+    directDomUpdates: true,
+    // A transform would also move the fixed and sticky parts of an editor.
+    directDomUpdatesMode: "position",
     estimateSize: heightOf,
     getItemKey: useCallback(
       (index: number) => rows[index]?.key ?? index,
@@ -172,7 +177,7 @@ export function LongList<Row extends { key: string }>({
   });
 
   return (
-    <div className="relative" style={{ height: list.getTotalSize() }}>
+    <div className="relative" ref={list.containerRef}>
       <div className="absolute inset-x-0 top-0" ref={headerRef}>
         {header}
       </div>
@@ -180,15 +185,12 @@ export function LongList<Row extends { key: string }>({
         const row = rows[item.index];
         return (
           row && (
-            // Placed with `top`. A transform would also move the fixed and
-            // sticky parts of an editor.
             <div
               className="absolute inset-x-0"
               data-index={item.index}
               data-row={row.key}
               key={row.key}
               ref={list.measureElement}
-              style={{ top: item.start }}
             >
               {children(row)}
             </div>

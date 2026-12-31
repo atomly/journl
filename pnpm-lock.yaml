@@ -855,12 +855,18 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@vitest/browser-playwright':
+        specifier: 'catalog:'
+        version: 5.1.0(playwright@1.64.1)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.0)
       fake-indexeddb:
         specifier: ^6.2.9
         version: 6.2.9
       jsdom:
         specifier: 'catalog:'
         version: 30.1.2(@noble/hashes@2.4.0)
+      playwright:
+        specifier: 'catalog:'
+        version: 1.64.1
       prosemirror-model:
         specifier: 'catalog:'
         version: 1.25.12

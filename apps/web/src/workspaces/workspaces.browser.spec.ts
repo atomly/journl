@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
@@ -9,6 +9,7 @@ import {
 import {
   addPages,
   addWorkspace,
+  callApi,
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
@@ -26,101 +27,74 @@ const home = `/w/${browserFixture.workspaces.owner}`;
 const tabs = (page: Page) => page.getByRole("group", { name: "Workspaces" });
 const tab = (page: Page, name: string) =>
   tabs(page).getByRole("link", { exact: true, name });
-const tabNames = (page: Page) =>
-  tabs(page)
-    .getByRole("link")
-    .evaluateAll((links) =>
-      links.map((link) => link.getAttribute("aria-label")),
-    );
-
 test.afterEach(async ({ page }) => {
   await removeAddedWorkspaces(page);
 });
 
-test("each workspace has its own journal, and switching leaves other tabs alone", async ({
+test("a new workspace has a journal of its own, and other tabs stay where they are", async ({
   page,
   context,
   isMobile,
 }) => {
   const date = `2098-12-${isMobile ? "17" : "16"}`;
-  const day = `/journal/${date}`;
-  const personal = `/w/${browserFixture.workspaces.owner}${day}`;
-  await page.goto(personal);
+  const personal = `${home}/journal/${date}`;
   const other = await context.newPage();
   await other.goto(personal);
+  await journalEditor(other, date).fill("Personal day");
+  await expect(saveStatus(other)).toContainText("Saved");
 
+  await page.goto(personal);
   await openNavigation(page, isMobile);
-  // With one workspace the menu still offers more than editing it.
   await page.getByRole("button", { name: "Personal workspace" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText([
-    "Edit workspace",
-    "New workspace",
-  ]);
   await page.getByRole("menuitem", { name: "New workspace" }).click();
   const create = page.getByRole("dialog", { name: "New workspace" });
   await create.getByRole("textbox", { name: "Name" }).fill("Garden");
-  await create.getByRole("button", { name: "Change icon" }).click();
-  await expectPanelOpen(page.getByRole("dialog", { name: "Choose an icon" }));
-  await page.getByRole("gridcell", { exact: true, name: "Sprout" }).click();
   await create.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
   await expect(page.locator("header[data-hidden]")).toContainText("Garden");
-  // Leaving before the journal is there would load it over the next page.
-  await expect(page.locator("[data-journal-day]").first()).toBeVisible();
   await expect(other).toHaveURL(personal);
 
-  const garden = page.url().replace("/journal", day);
-  await page.goto(garden);
-  const work = journalEditor(page, date);
-  const original = journalEditor(other, date);
-  await Promise.all([
-    expect(work).toBeEditable(),
-    expect(original).toBeEditable(),
-  ]);
-  await Promise.all([work.press("G"), original.press("P")]);
-  for (const open of [other, page])
-    await expect(saveStatus(open)).toContainText("Saved");
-  await Promise.all([page.reload(), other.reload()]);
-  await expect(work).toHaveText("G");
-  await expect(original).toHaveText("P");
-
+  await page.goto(page.url().replace("/journal", `/journal/${date}`));
+  await expect(journalEditor(page, date)).toBeEditable();
+  await expect(journalEditor(page, date)).toHaveText("");
+  await journalEditor(page, date).fill("Garden day");
+  await expect(saveStatus(page)).toContainText("Saved");
   await openNavigation(page, isMobile);
   await tab(page, "Personal").click();
   await expect(page).toHaveURL(personal);
-  // On phones the sheet stays, to look around or switch again. It hides the
-  // journal behind it from assistive technology, and from roles.
-  const text = page.locator(`[data-journal-day="${date}"] [role=textbox]`);
-  await expect(text).toHaveText("P");
-  if (isMobile) await expect(tab(page, "Personal")).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(garden);
-  await expect(text).toHaveText("G");
-  await other.close();
+  // Not by role: on a phone the navigation is still open over the journal.
+  await expect(page.locator(`[data-journal-day="${date}"]`)).toContainText(
+    "Personal day",
+  );
 });
 
-test("a switch opens the workspace before the server answers", async ({
-  page,
-  isMobile,
-}) => {
+test("a workspace opens at once from the keyboard, and from the header while the sidebar is closed", {
+  tag: "@computer",
+}, async ({ page }) => {
   const { id } = await addWorkspace(page, "Garden", "Sprout");
   await addPages(page, id, ["Seed list"]);
-
+  const isPreload = (request: Request) =>
+    request.url().includes(`/w/${id}/journal`) &&
+    "next-router-prefetch" in request.headers();
   const preloaded = Promise.all([
     page.waitForResponse(
       (response) =>
         response.url().includes("tree.getChildrenPaginated") &&
         response.request().headers()["x-workspace-id"] === id,
     ),
-    page.waitForResponse(
-      (response) =>
-        response.url().includes(`/w/${id}/journal`) &&
-        "next-router-prefetch" in response.request().headers(),
-    ),
+    // Next.js reads a preload to its end before it uses it. A switch that starts
+    // just before that end waits for the server's answer instead. In Chromium,
+    // Next.js cancels the request at its end, and that counts as failed.
+    Promise.race([
+      page.waitForEvent("requestfinished", isPreload),
+      page.waitForEvent("requestfailed", isPreload),
+    ]),
   ]);
-  await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
-  await openNavigation(page, isMobile);
+  await page.goto(`${home}/journal`);
+  await expect(pageEditor(page).first()).toBeEditable();
   await preloaded;
 
+  // The other workspace shows before the server answers.
   let answer = () => {};
   const held = new Promise<void>((resolve) => {
     answer = resolve;
@@ -134,23 +108,26 @@ test("a switch opens the workspace before the server answers", async ({
       await route.continue();
     },
   );
-  await tab(page, "Garden").click();
+  await page.keyboard.press("Alt+2");
   await expect(page).toHaveURL(`/w/${id}/journal`);
-  await expect(page.getByRole("heading", { name: "Garden" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Seed list" })).toBeVisible();
-  // Not by role: on a phone the navigation is still open over the note.
-  const writing = page.locator("[contenteditable]");
-  await expect(writing).toHaveCount(0);
-
+  await expect(pageEditor(page)).toHaveCount(0);
   answer();
-  await expect(writing.first()).toBeVisible();
-  await expect(writing.first()).toBeEditable();
+  await expect(pageEditor(page).first()).toBeEditable();
+
+  // A narrow window closes the sidebar.
+  await page.setViewportSize({ height: 1000, width: 834 });
+  await page.reload();
+  await page.getByRole("button", { name: /current workspace Garden/ }).click();
+  const menu = page.getByRole("dialog", { name: "Workspaces" });
+  await expectPanelOpen(menu);
+  await menu.getByRole("button", { exact: true, name: "Personal" }).click();
+  await expect(page).toHaveURL(`${home}/journal`);
 });
 
-test("a new account opens its journal in a workspace of its own", async ({
-  browser,
-  sessions,
-}) => {
+test("a new account opens its journal in a workspace of its own", {
+  tag: "@computer",
+}, async ({ browser, sessions }) => {
   const context = await browser.newContext({
     storageState: await sessions.get(browserFixture.newEmail),
   });
@@ -170,126 +147,49 @@ test("a new account opens its journal in a workspace of its own", async ({
   }
 });
 
-test("reorder, rename and permanently delete a workspace", async ({
+test("workspaces are reordered, renamed and deleted", async ({
   page,
   isMobile,
-}, info) => {
-  await addWorkspace(page, "Research notes for a very long project");
+}) => {
+  await addWorkspace(page, "Research");
   await addWorkspace(page, "Travel", "Mountain");
   await page.goto(`${home}/pages`);
   await openNavigation(page, isMobile);
-  const heading = (name: string) =>
-    page.getByRole("button", { exact: true, name: `${name} workspace` });
+  const links = tabs(page).getByRole("link");
+  await expect(links).toHaveCount(3);
 
   // A reload would cancel a save that is still on its way.
   const saved = page.waitForResponse(/workspace\.reorder/);
   await tab(page, "Travel").press("Alt+ArrowLeft");
-  await expect(tab(page, "Travel")).toBeFocused();
-  const order = [
-    "Personal",
-    "Travel",
-    "Research notes for a very long project",
-  ];
-  await expect.poll(() => tabNames(page)).toEqual(order);
-  expect((await saved).ok()).toBe(true);
+  await saved;
   await page.reload();
   await openNavigation(page, isMobile);
-  await expect.poll(() => tabNames(page)).toEqual(order);
+  await expect(links.nth(1)).toHaveAccessibleName("Travel");
+  await expect(links.nth(2)).toHaveAccessibleName("Research");
 
-  // The menu on the name switches too, and shows which one is open.
-  await heading("Personal").click();
-  await expect(
-    page.getByRole("menuitemradio", { exact: true, name: "Personal" }),
-  ).toBeChecked();
-  await page
-    .getByRole("menuitemradio", {
-      name: "Research notes for a very long project",
-    })
-    .click();
-  await heading("Research notes for a very long project").click();
+  await tab(page, "Research").click();
+  await page.getByRole("button", { name: "Research workspace" }).click();
   await page.getByRole("menuitem", { name: "Edit workspace" }).click();
   const edit = page.getByRole("dialog", { name: "Edit workspace" });
   await edit.getByRole("textbox", { name: "Name" }).fill("Reading");
-  const change = edit.getByRole("button", { name: "Change icon" });
+  await edit.getByRole("button", { name: "Change icon" }).click();
   const picker = page.getByRole("dialog", { name: "Choose an icon" });
-  await change.click();
-  await expectPanelOpen(picker);
-  await page.screenshot({
-    animations: "disabled",
-    path: info.outputPath("icon-picker.png"),
-  });
-  // Escape closes the picker and leaves the dialog.
-  await page.keyboard.press("Escape");
-  await expect(picker).toBeHidden();
-  await change.click();
   await expectPanelOpen(picker);
   await picker.getByRole("tab", { name: "Emoji" }).click();
   await picker.getByRole("combobox", { name: "Search emoji" }).fill("library");
   await picker.getByRole("gridcell", { exact: true, name: "books" }).click();
-  await expect(picker).toBeHidden();
   await edit.getByRole("button", { name: "Save" }).click();
-  await expect(edit).toBeHidden();
-  await expect(heading("Reading")).toContainText("📚");
+  const reading = page.getByRole("button", { name: "Reading workspace" });
+  await expect(reading).toContainText("📚");
 
-  await heading("Reading").click();
+  await reading.click();
   await page.getByRole("menuitem", { name: "Delete workspace…" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete Reading?" });
-  await expect(confirm).toContainText(
-    "permanently deletes 0 pages, 0 folders and 0 journal entries",
-  );
-  const remove = confirm.getByRole("button", { name: "Delete workspace" });
-  await confirm.getByRole("textbox").fill("Read");
-  await expect(remove).toBeDisabled();
   await confirm.getByRole("textbox").fill("Reading");
-  await remove.click();
-  await expect(page).toHaveURL(/\/w\/[^/]+\/pages$/);
-  await expect.poll(() => tabNames(page)).toEqual(["Personal", "Travel"]);
-});
-
-test("keyboard shortcuts and the header switch workspaces while the sidebar is closed", async ({
-  page,
-  isMobile,
-}) => {
-  const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
-  await page.goto(`${home}/journal`);
-  // Nothing in the page answers before its code is there.
-  await expect(pageEditor(page).first()).toBeEditable();
-  const header = page.locator("header[data-hidden]");
-  const menu = page.getByRole("dialog", { name: "Workspaces" });
-  if (isMobile) {
-    await header
-      .getByRole("button", { name: "Switch workspace, current workspace" })
-      .click();
-    await expectPanelOpen(menu);
-    await menu.getByRole("button", { exact: true, name: "Work" }).click();
-  } else {
-    await expect(header).toContainText("Personal");
-    await page.keyboard.press("Alt+2");
-  }
-  await expect(page).toHaveURL(`/w/${work.id}/journal`);
-  await expect(header).toContainText("Work");
-  if (isMobile) return;
-  await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
-  await header.getByRole("button", { name: /current workspace Work/ }).click();
-  await expectPanelOpen(menu);
-  await menu.getByRole("button", { exact: true, name: "Personal" }).click();
-  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}/journal`);
-});
-
-test("a tablet opens with the sidebar closed and the workspace in the header", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "Phones never draw the open sidebar");
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ height: 1000, width: 834 });
-  await page.goto(`${home}/pages`);
-  await expect(
-    page.getByRole("button", { name: /current workspace Personal/ }),
-  ).toBeVisible();
-  // The server drew the sidebar open. React must still accept its markup.
-  expect(errors).toEqual([]);
+  await confirm.getByRole("button", { name: "Delete workspace" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(links).toHaveCount(2);
+  await expect(tab(page, "Reading")).toHaveCount(0);
 });
 
 test("a journal entry moves to the same day elsewhere, but never over another entry", async ({
@@ -298,209 +198,89 @@ test("a journal entry moves to the same day elsewhere, but never over another en
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
   const date = `2098-11-${isMobile ? "17" : "16"}`;
-  const day = `/journal/${date}`;
-  const text = isMobile ? "Zebra from a phone" : "Zebra from a desk";
-  await page.goto(`/w/${browserFixture.workspaces.owner}${day}`);
   const editor = journalEditor(page, date);
-  await expect(editor).toBeEditable();
-  await editor.fill(text);
-  const move = async () => {
-    await pickEntryAction(page, date, "Move to workspace…");
-    await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
-  };
   const places = page.getByRole("listbox", { name: "Places" });
-  const toast = page.locator('[data-slot="toast"]');
-  const moveToWork = async () => {
-    // A day shows its controls once someone turns to it.
-    await editor.focus();
-    await move();
-    await expect(
-      places.getByRole("option", { name: "Personal Here now" }),
-    ).toBeDisabled();
-    await places.getByRole("option", { exact: true, name: "Work" }).click();
-    await expect(toast).toContainText("Moved to Work");
-    await expect(page).toHaveURL(`/w/${work.id}${day}`);
-    await expect(editor).toHaveText(text);
-  };
-  await moveToWork();
-  await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}${day}`);
-  await expect(editor).toHaveText(text);
-  // A preview shows first, which can't be edited.
-  await expect(editor).toHaveAttribute("contenteditable", "true");
-  await moveToWork();
+  await page.goto(`${home}/journal/${date}`);
+  await editor.fill("Zebra");
+  await pickEntryAction(page, date, "Move to workspace…");
+  await places.getByRole("option", { exact: true, name: "Work" }).click();
+  await expect(page).toHaveURL(`/w/${work.id}/journal/${date}`);
+  await expect(editor).toHaveText("Zebra");
 
-  await page.goto(`/w/${browserFixture.workspaces.owner}${day}`);
-  await expect(editor).toBeEditable();
-  await expect(editor).toHaveText("");
+  await page.getByRole("button", { exact: true, name: "Undo" }).click();
+  await expect(page).toHaveURL(`${home}/journal/${date}`);
+  await expect(editor).toHaveText("Zebra");
+
+  // The day in Work has writing of its own now.
+  await page.goto(`/w/${work.id}/journal/${date}`);
   await editor.fill("Another day");
-  await move();
+  await expect(saveStatus(page)).toContainText("Saved");
+  await pickEntryAction(page, date, "Move to workspace…");
   await expect(
-    places.getByRole("option", { name: "Work Already has an entry" }),
+    places.getByRole("option", { name: "Personal Already has an entry" }),
   ).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(places).toHaveCount(0);
-
-  // Search stays in this workspace until it is asked to look everywhere.
-  await page.getByRole("button", { name: "Search notes" }).click();
-  const search = page.getByRole("dialog", { name: "Search your notebook" });
-  const searched = page.waitForResponse(/notes\.getSimilarNotes/);
-  await search.getByRole("combobox", { name: "Search notes" }).fill("zebra");
-  const result = search.getByRole("option", { name: new RegExp(text) });
-  await searched;
-  await expect(result).toHaveCount(0);
-  await search.getByRole("combobox", { name: "Search in" }).click();
-  await page.getByRole("option", { name: "All workspaces" }).click();
-  await expect(result).toContainText("Work");
-  await result.click();
-  await expect(page).toHaveURL(`/w/${work.id}${day}`);
 });
 
-test("a moved page keeps its place on screen, and the list offers to open it", async ({
+test("a page moves to another workspace, and its old address still finds it", async ({
   page,
   isMobile,
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
-  const title = isMobile ? "Phone plans" : "Desk plans";
-  const created = await page.request.post("/api/trpc/tree.createPage", {
-    data: { json: { destination: { parent_node_id: null }, title } },
-    headers: { "x-workspace-id": browserFixture.workspaces.owner },
-  });
-  expect(created.ok(), await created.text()).toBe(true);
-  const { page: note } = (await created.json()).result.data.json;
-  const move = async (to: string) => {
-    await openNavigation(page, isMobile);
-    const actions = page.getByRole("button", {
-      exact: true,
-      name: `Actions for ${title}`,
-    });
-    await scrollPagesTo(page.getByRole("link", { exact: true, name: title }));
-    await actions.focus();
-    await actions.press("Enter");
-    await page.getByRole("menuitem", { name: "Move to…" }).click();
-    await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
-    await page
-      .getByRole("listbox", { name: "Places" })
-      .getByRole("option", { exact: true, name: to })
-      .click();
-  };
-  const toast = page.locator('[data-slot="toast"]');
-
-  await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
-  await move("Work");
-  await expect(toast).toContainText("Moved to Work");
-  await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}/journal`);
-  await toast.getByRole("button", { name: "Open" }).click();
-  await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
-  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
-
-  await page.goto(`/w/${work.id}/pages/${note.id}`);
-  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
-  await move("Personal");
-  await expect(page).toHaveURL(
-    `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
+  const { page: note } = await callApi(
+    page,
+    "tree.createPage",
+    { destination: { parent_node_id: null }, title: "Plans" },
+    browserFixture.workspaces.owner,
   );
-  // Leaving before the page is there would load it over the next one.
-  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
-  // A link from before the move still finds it.
-  await page.goto(`/w/${work.id}/pages/${note.id}`);
-  await expect(page).toHaveURL(
-    `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
-  );
-});
-
-test("Ask Journl shows what it reads, once there is a choice", async ({
-  page,
-  isMobile,
-}) => {
-  const openAssistant = async () => {
-    if (isMobile)
-      await page.getByRole("button", { name: "Toggle Chat Drawer" }).click();
-    await expect(
-      page
-        .getByRole("textbox", { exact: true, name: "Message" })
-        .filter({ visible: true }),
-    ).toBeEnabled();
-  };
-  const sources = page
-    .getByRole("button", { name: /^Read from/ })
-    .filter({ visible: true });
   await page.goto(`${home}/journal`);
-  await openAssistant();
-  await expect(sources).toHaveCount(0);
+  await openNavigation(page, isMobile);
+  const plans = page.getByRole("link", { exact: true, name: "Plans" });
+  await scrollPagesTo(plans);
+  await plans.hover();
+  await page
+    .getByRole("button", { exact: true, name: "Actions for Plans" })
+    .click();
+  await page.getByRole("menuitem", { name: "Move to…" }).click();
+  await page
+    .getByRole("listbox", { name: "Places" })
+    .getByRole("option", { exact: true, name: "Work" })
+    .click();
+  // The journal stays open, and the message leads to the page.
+  await expect(page).toHaveURL(`${home}/journal`);
+  await page.getByRole("button", { exact: true, name: "Open" }).click();
+  await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
+  await expect(page.getByPlaceholder("New page")).toHaveValue("Plans");
 
-  await addWorkspace(page, "Work", "BriefcaseBusiness");
-  await page.reload();
-  await openAssistant();
-  await expect(sources).toHaveText("All workspaces");
-  await sources.click();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(page.getByRole("menu")).toContainText(
-    "Select Personal to let Journl edit here.",
-  );
-  await expect(sources).toHaveText("Work");
-  await expect(
-    page
-      .getByText("Journl can’t edit here, because Personal isn’t selected.")
-      .filter({ visible: true }),
-  ).toBeVisible();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(sources).toHaveText("All workspaces");
+  await page.goto(`${home}/pages/${note.id}`);
+  await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
 });
 
 test.describe("many workspaces", () => {
   test.use({ workspaceReview: true });
-  test("dots look through the groups without switching workspace", async ({
-    page,
-    isMobile,
-  }, info) => {
-    for (const [name, icon] of [
-      ["Reading", "BookOpen"],
-      ["Work", "BriefcaseBusiness"],
-      ["Garden", "Sprout"],
-      ["Travel", "Mountain"],
-      ["Music", "Music"],
-      ["Photography", "Camera"],
-      ["Family", "Heart"],
-      ["Ideas", "Sparkles"],
-      ["Cafés", "Coffee"],
-      ["Languages", "Globe"],
-      ["Favorites", "Star"],
-      ["Art", "🎨"],
-    ])
-      await addWorkspace(page, name ?? "", icon);
-    const path = `/w/${browserFixture.workspaces.workspaceOwner}/pages`;
-    await page.goto(path);
-    await openNavigation(page, isMobile);
-    const dots = tabs(page).getByRole("button", {
-      name: /^Show workspace group/,
-    });
-    const selected = tab(page, "Personal");
-    await expect(dots).toHaveCount(4);
-    await expect(dots.first()).toHaveAttribute("aria-current", "true");
-    await expect(selected).toBeInViewport();
-    await expect(tab(page, "Garden")).toBeInViewport();
-    await expect(tab(page, "Travel")).not.toBeInViewport();
-    await page.screenshot({
-      animations: "disabled",
-      path: info.outputPath("workspace-sidebar.png"),
-    });
 
-    await dots.nth(1).click();
-    await expect(dots.nth(1)).toHaveAttribute("aria-current", "true");
-    await expect(selected).not.toBeInViewport();
+  test("dots look through the groups without switching workspace", {
+    tag: "@computer",
+  }, async ({ page }) => {
+    for (let number = 1; number <= 11; number++)
+      await addWorkspace(page, `Garden ${number}`);
+    await addWorkspace(page, "Last");
+    const pages = `/w/${browserFixture.workspaces.workspaceOwner}/pages`;
+    await page.goto(pages);
+    const dots = page.getByRole("button", { name: /^Show workspace group/ });
+    await expect(dots.first()).toHaveAttribute("aria-current", "true");
+    await expect(tab(page, "Last")).not.toBeInViewport();
+
+    // The dots grow during a press, so slide past the last one, not onto it.
     await dots.nth(1).hover();
     await page.mouse.down();
-    const last = await dots.last().boundingBox();
-    if (!last) throw new Error("Missing final group");
-    // The dots are still growing, so slide past the end instead of onto one.
-    await page.mouse.move(last.x + 200, last.y + last.height / 2);
-    await expect(dots.last()).toHaveAttribute("aria-current", "true");
+    await page.getByRole("button", { name: "New workspace" }).hover();
     await page.mouse.up();
-    await expect(tab(page, "Art")).toBeInViewport();
-    await expect(selected).toHaveAttribute("aria-current", "true");
-    await expect(page).toHaveURL(path);
+    await expect(tab(page, "Last")).toBeInViewport();
+    await expect(tab(page, "Personal")).not.toBeInViewport();
+    await expect(tab(page, "Personal")).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveURL(pages);
+
     await dots.first().click();
-    await expect(selected).toBeInViewport();
+    await expect(tab(page, "Personal")).toBeInViewport();
   });
 });

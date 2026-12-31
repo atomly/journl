@@ -13,7 +13,11 @@ function Message({
   const [toastManager] = useState(createToastManager);
   return (
     <Toaster {...props} toastManager={toastManager}>
-      <Button onClick={() => toastManager.add({ ...message, timeout: 0 })}>
+      {/* Below the place of a message on a phone. */}
+      <Button
+        className="relative top-28 left-4"
+        onClick={() => toastManager.add({ ...message, timeout: 0 })}
+      >
         Show the message
       </Button>
     </Toaster>
@@ -60,6 +64,80 @@ export const TwoActions = meta.story({
   },
 });
 
+/** On a computer a message is in the lower right corner. */
+export const Computer = TwoActions.extend({
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    const message = await screen.findByRole("dialog", {
+      name: "Moved to Work",
+    });
+    await waitFor(() => {
+      const { bottom, left, top } = message.getBoundingClientRect();
+      expect(left).toBeGreaterThan(window.innerWidth / 2);
+      expect(top).toBeGreaterThan(window.innerHeight / 2);
+      expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+  },
+});
+
+const phone = { globals: { viewport: { value: "mobile" } } };
+
+/** On a phone a message is at the top, because drawers open from the bottom. */
+export const Phone = TwoActions.extend({
+  ...phone,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    const message = await screen.findByRole("dialog", {
+      name: "Moved to Work",
+    });
+    await waitFor(() => {
+      const { bottom, top } = message.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThan(window.innerHeight / 2);
+    });
+  },
+});
+
+/** A message about something that went wrong, which can need more lines. */
+export const LongErrorOnPhone = meta.story({
+  ...phone,
+  args: {
+    message: {
+      description:
+        "“Notes from the kitchen renovation” is still in Work. Please move it yourself.",
+      title: "Couldn’t move it back",
+      type: "error",
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    await expect(
+      await screen.findByText(/Please move it yourself/),
+    ).toBeVisible();
+  },
+});
+
+/** Older messages wait below the newest one, and open under it. */
+export const SeveralOnPhone = meta.story({
+  ...phone,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    await userEvent.click(canvas.getByRole("button"));
+    const messages = await screen.findAllByRole("dialog");
+    await expect(messages).toHaveLength(2);
+    const [newest, older] = messages;
+    if (!newest || !older) throw new Error("Two messages should show");
+    await userEvent.hover(newest);
+    // They are still on their way in.
+    await waitFor(() => {
+      const { bottom, top } = newest.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(older.getBoundingClientRect().top).toBeGreaterThan(bottom);
+    });
+  },
+});
+
 /** What is behind a message takes a press as soon as the message leaves. */
 export const Leaving = meta.story({
   decorators: [
@@ -81,7 +159,7 @@ export const Leaving = meta.story({
     const message = await screen.findByRole("dialog", {
       name: "Moved to Books",
     });
-    // It starts below the edge of the screen.
+    // It starts outside the screen.
     await waitFor(() => expect(message.getAnimations()).toHaveLength(0));
     const { height, left, top, width } = message.getBoundingClientRect();
     const pressed = () =>

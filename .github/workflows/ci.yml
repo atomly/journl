@@ -38,12 +38,18 @@ jobs:
   # A pull request that only changes documentation skips full CI. Other files in
   # docs/ still run it, because a test reads one of them. Higher stack layers
   # never skip for this reason: their run also covers the layers that deferred.
+  #
+  # The merge queue tests a commit completely before it becomes main. The push to
+  # main then skips the browser tests of that same commit. The other jobs still
+  # run, because pull requests start from the caches that main saves.
   stack-policy:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
       pull-requests: read
     outputs:
+      browser: ${{ steps.decision.outputs.browser }}
       run: ${{ steps.decision.outputs.run }}
     steps:
       - name: Select stack CI checkpoints
@@ -51,6 +57,17 @@ jobs:
         uses: actions/github-script@v8
         with:
           script: |
+            core.setOutput('browser', 'true');
+            if (context.eventName === 'push') {
+              // A commit only leaves the merge queue after this check passed.
+              const { data: { check_runs: checks } } = await github.rest.checks.listForRef({
+                ...context.repo, check_name: 'browser', ref: context.sha, status: 'completed',
+              });
+              if (checks.some((check) => check.conclusion === 'success')) {
+                core.setOutput('browser', 'false');
+                core.notice('The merge queue ran the browser tests on this commit.');
+              }
+            }
             const stack = context.payload.pull_request?.stack;
             if (stack && (
               !Number.isInteger(stack.position) ||
@@ -218,7 +235,7 @@ jobs:
 
   browser-shards:
     needs: [stack-policy, build]
-    if: needs.stack-policy.outputs.run == 'true'
+    if: needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -333,8 +350,15 @@ jobs:
         with:
           browser: chromium
           package: '@acme/ui'
+      - name: Set up WebKit
+        uses: ./tooling/github/playwright
+        with:
+          browser: webkit
+          package: '@acme/ui'
       - name: Storybook story tests
         run: pnpm exec turbo run test:stories --filter=@acme/ui --filter=@acme/web
+      - name: Editor key tests
+        run: pnpm --filter=@acme/better-editor test:keys
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -347,7 +371,7 @@ jobs:
 
   browser:
     needs: [stack-policy, browser-shards, repeat-changed-tests, component-tests]
-    if: ${{ !cancelled() && needs.stack-policy.outputs.run == 'true' }}
+    if: ${{ !cancelled() && needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Browser acceptance outcome

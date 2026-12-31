@@ -7,6 +7,7 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
+import { addPages } from "~/testing/browser/workspaces";
 import {
   lines,
   pageEditor,
@@ -52,11 +53,14 @@ async function askForPage(page: Page, date: string) {
   };
 }
 
-test("a page made from an entry has the words that were still being saved", async ({
+test("a page made from an entry has the last words, in the chosen folder", async ({
   page,
 }, info) => {
   const date = dateFor(info, "05");
-  const entry = await writeEntry(page, date);
+  const folder = `Folder of ${date}`;
+  await addPages(page, browserFixture.workspaces.owner, [[folder, []]]);
+  await writeEntry(page, date);
+  // The last words are still being saved when the entry becomes a page.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -66,66 +70,52 @@ test("a page made from an entry has the words that were still being saved", asyn
     await route.continue();
   });
   await page.keyboard.insertText(", and typed just now");
-  await expect(entry).toHaveText("Saved before, and typed just now");
   const { convert, dialog } = await askForPage(page, date);
+  await dialog
+    .getByRole("combobox", { exact: true, name: "Destination" })
+    .click();
+  await page.getByRole("option", { exact: true, name: folder }).click();
   await convert.click();
   await expect(
     dialog.getByRole("button", { exact: true, name: "Converting…" }),
   ).toBeDisabled();
   release();
+
   await expect(page).toHaveURL(/\/pages\//);
-  const text = "Saved before, and typed just now";
-  await expect(pageEditor(page)).toHaveText(text);
   await page.reload();
-  await expect(pageEditor(page)).toHaveText(text);
-});
-
-test("an entry with words that can't be saved stays an entry, and the dialog says why", async ({
-  page,
-}, info) => {
-  const date = dateFor(info, "06");
-  const entry = await writeEntry(page, date);
-  await page.route(requests.saves, (route) => route.abort());
-  await page.keyboard.insertText(", and typed offline");
-  const text = "Saved before, and typed offline";
-  await expect(entry).toHaveText(text);
-  const { convert, dialog } = await askForPage(page, date);
-  await convert.click();
-  await expect(dialog.getByRole("alert")).toContainText(/your (last )?edits/i);
-  await expect(page).toHaveURL(new RegExp(`/journal/${date}$`));
-
-  // The same button works once the words can be saved.
-  await page.unroute(requests.saves);
-  await convert.click();
-  await expect(page).toHaveURL(/\/pages\//);
-  await expect(pageEditor(page)).toHaveText(text);
-});
-
-test("a page made from an entry goes into the chosen folder", async ({
-  page,
-}, info) => {
-  const date = dateFor(info, "07");
-  const folder = `Folder of ${date}`;
-  const created = await page.request.post("/api/trpc/tree.createFolder", {
-    data: { json: { destination: { parent_node_id: null }, name: folder } },
-    headers: { "x-workspace-id": browserFixture.workspaces.owner },
-  });
-  expect(created.ok()).toBe(true);
-  await writeEntry(page, date);
-  const { convert, dialog } = await askForPage(page, date);
-  const destination = dialog.getByRole("combobox", {
-    exact: true,
-    name: "Destination",
-  });
-  await expect(destination).toContainText("Personal");
-  await destination.click();
-  await page.getByRole("option", { exact: true, name: folder }).click();
-  await expect(destination).toContainText(folder);
-  await convert.click();
-  await expect(page).toHaveURL(/\/pages\//);
-  const { folder: made } = (await created.json()).result.data.json;
-  await page.goto(`${home}/folders/${made.id}`);
+  await expect(pageEditor(page)).toHaveText("Saved before, and typed just now");
+  await page.goto(`${home}/pages`);
+  await page.getByRole("link", { exact: true, name: "Folders" }).click();
+  await page
+    .getByRole("table", { name: "Folders" })
+    .getByRole("link", { exact: true, name: folder })
+    .click();
   await expect(
     page.getByRole("main").getByRole("link", { name: `Page of ${date}` }),
   ).toBeVisible();
 });
+
+test(
+  "an entry with words that can't be saved stays an entry, and the dialog says why",
+  { tag: "@computer" },
+  async ({ page }, info) => {
+    const date = dateFor(info, "06");
+    const entry = await writeEntry(page, date);
+    await page.route(requests.saves, (route) => route.abort());
+    await page.keyboard.insertText(", and typed offline");
+    const text = "Saved before, and typed offline";
+    await expect(entry).toHaveText(text);
+    const { convert, dialog } = await askForPage(page, date);
+    await convert.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      /your (last )?edits/i,
+    );
+    await expect(page).toHaveURL(new RegExp(`/journal/${date}$`));
+
+    // The same button works once the words can be saved.
+    await page.unroute(requests.saves);
+    await convert.click();
+    await expect(page).toHaveURL(/\/pages\//);
+    await expect(pageEditor(page)).toHaveText(text);
+  },
+);

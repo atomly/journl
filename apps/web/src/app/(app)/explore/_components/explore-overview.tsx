@@ -1,26 +1,18 @@
 "use client";
 import { Button } from "@acme/ui/button";
-import { Checkbox } from "@acme/ui/checkbox";
-import { Field, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@acme/ui/select";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Compass, List, Map as MapIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import type { ExploreCamera } from "../../graph/_components/explore-flow";
 import { useExploreState } from "./explore-state";
+import { type RecentFilter, RecentNotesFilter } from "./recent-notes-filter";
 import { ThreadCard, ThreadMap } from "./thread-map";
 
 type OverviewState = {
@@ -32,16 +24,10 @@ type OverviewState = {
   search: string;
   selected: string | undefined;
 };
-type RecentNotesState = {
+type RecentNotesState = RecentFilter & {
   cursor: string | undefined;
   history: (string | undefined)[];
-  sort: "latest" | "oldest";
-  unlinkedOnly: boolean;
 };
-const RECENT_SORTS: { label: string; value: RecentNotesState["sort"] }[] = [
-  { label: "Newest first", value: "latest" },
-  { label: "Oldest first", value: "oldest" },
-];
 
 export function ExploreOverview() {
   const workspaceId = useWorkspaceId();
@@ -386,7 +372,6 @@ export function PageButtons({
 function RecentNotes() {
   const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
-  const unlinkedId = useId();
   const [view, setView] = useExploreState<RecentNotesState>("recent", {
     cursor: undefined,
     history: [],
@@ -403,62 +388,13 @@ function RecentNotes() {
   );
   return (
     <section aria-label="Recent notes" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-medium">
-            {view.unlinkedOnly ? "Unlinked notes" : "Recent notes"}
-          </h2>
-          <p className="mt-1 text-muted-foreground text-sm">
-            Choose a note to follow its connections.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <Field orientation="horizontal" className="min-h-11 w-auto">
-            <Checkbox
-              id={unlinkedId}
-              checked={view.unlinkedOnly}
-              onCheckedChange={(unlinkedOnly) =>
-                setView((v) => ({
-                  ...v,
-                  cursor: undefined,
-                  history: [],
-                  unlinkedOnly,
-                }))
-              }
-            />
-            <FieldLabel htmlFor={unlinkedId} className="font-normal">
-              Unlinked only
-            </FieldLabel>
-          </Field>
-          <Select
-            items={RECENT_SORTS}
-            value={view.sort}
-            onValueChange={(sort) =>
-              setView((v) => ({
-                ...v,
-                cursor: undefined,
-                history: [],
-                sort: sort ?? "latest",
-              }))
-            }
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Sort recent notes"
-              className="h-11 rounded-lg"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              {RECENT_SORTS.map(({ label, value }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <RecentNotesFilter
+        sort={view.sort}
+        unlinkedOnly={view.unlinkedOnly}
+        onChange={(filter) =>
+          setView((v) => ({ ...v, ...filter, cursor: undefined, history: [] }))
+        }
+      />
       {query.isPending ? (
         <Skeleton className="h-48 rounded-xl" />
       ) : query.isError ? (

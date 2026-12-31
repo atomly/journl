@@ -13,7 +13,7 @@ import {
 import type { JournalRow } from "./journal-rows";
 
 /** A longer gap opens in the calendar instead. */
-export const MAX_GAP_BUTTONS = 14;
+const MAX_GAP_BUTTONS = 14;
 
 /** One line for the days without writing between two days. */
 export function JournalGap({
@@ -22,21 +22,25 @@ export function JournalGap({
   open,
   onToggle,
   onPick,
+  onShowMonth,
 }: {
   gap: Extract<JournalRow, { type: "gap" }>;
   today: string;
   open: boolean;
   onToggle: () => void;
   onPick: (date: string) => void;
+  onShowMonth: (month: string) => void;
 }) {
+  const long = days > MAX_GAP_BUTTONS;
   return (
     <div className="journal-column journal-gap">
       <Button
         variant="link"
         size="sm"
         className="h-9 w-full justify-start gap-3 px-0 font-normal text-muted-foreground after:h-px after:flex-1 after:bg-border hover:text-foreground hover:no-underline"
-        aria-expanded={days > MAX_GAP_BUTTONS ? undefined : open}
-        onClick={onToggle}
+        aria-expanded={long ? undefined : open}
+        // It opens where the gap ends, to look back from there.
+        onClick={() => (long ? onShowMonth(to.slice(0, 7)) : onToggle())}
       >
         <span>
           <b className="font-medium">{dateRange(from, to, today)}</b>{" "}

@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.arriving.current = false;
+  fixture.movedByList.current = 0;
   fixture.isMobile = true;
   fixture.scrollElement = document.createElement("div");
   Object.defineProperties(fixture.scrollElement, {
@@ -94,6 +95,15 @@ test("scrolling to the day someone opened keeps the header", async () => {
   expect(isHidden()).toBe(false);
   fixture.arriving.current = false;
   await scrollTo(700, 800);
+  expect(isHidden()).toBe(true);
+});
+
+test("the header stays when the list moves the page itself", async () => {
+  await render();
+  fixture.movedByList.current = 600;
+  await scrollTo(600);
+  expect(isHidden()).toBe(false);
+  await scrollTo(700);
   expect(isHidden()).toBe(true);
 });
 

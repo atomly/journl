@@ -43,7 +43,10 @@ test("a question gets an answer from the chosen model, with links into the app",
   await page
     .getByRole("menuitemradio", { exact: true, name: "GPT-6 Luna" })
     .click();
-  await chat.getByPlaceholder("Ask anything...").fill("Where do I write?");
+  const composer = chat.getByPlaceholder("Ask anything...");
+  // An iPhone zooms in on smaller letters.
+  if (isMobile) await expect(composer).toHaveCSS("font-size", "16px");
+  await composer.fill("Where do I write?");
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect(chat.getByText("Where do I write?")).toBeVisible();
   await chat.getByRole("link", { name: "your journal" }).click();
@@ -51,86 +54,42 @@ test("a question gets an answer from the chosen model, with links into the app",
   expect(asked).toEqual(["openai/gpt-6-luna"]);
 });
 
-test("chat cancellation stops the native request and leaves the composer usable", async ({
-  page,
-}, info) => {
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
+test("a failed answer can be asked for again, and a cancelled one stays away", {
+  tag: "@computer",
+}, async ({ page }) => {
+  let sendLateAnswer = () => {};
+  const cancelled = new Promise<void>((resolve) => {
+    sendLateAnswer = resolve;
   });
-  await page.route("**/api/ai/journl-agent", async (route) => {
-    await gate;
-    // The browser has canceled the request by then.
-    await answer(route, "## Useful answer").catch(() => {});
-  });
-  try {
-    await page.goto(`${home}/journal/1987-03-07`);
-    const mobile = info.project.name === "mobile-webkit";
-    const toggle = page.getByRole("button", {
-      exact: true,
-      name: mobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",
-    });
-    if (await toggle.isVisible()) await toggle.click();
-    const panel = page
-      .getByRole("region", { exact: true, name: "Chat" })
-      .filter({ visible: true });
-    const composer = panel.getByPlaceholder("Ask anything...");
-    if (mobile) await expect(composer).toHaveCSS("font-size", "16px");
-    await composer.fill("A request to cancel");
-    const send = panel.getByRole("button", {
-      exact: true,
-      name: "Send message",
-    });
-    if (mobile) await send.tap();
-    else await send.click();
-    await panel.getByRole("button", { exact: true, name: "Cancel" }).click();
-    await expect(
-      panel.getByRole("button", { exact: true, name: "Send message" }),
-    ).toBeVisible();
-    release();
-    await composer.fill("Next request");
-    await expect(composer).toHaveValue("Next request");
-    await expect(
-      panel.getByRole("heading", { exact: true, name: "Useful answer" }),
-    ).toHaveCount(0);
-  } finally {
-    release();
-  }
-});
+  const answers = [
+    (route: Route) => route.fulfill({ status: 500 }),
+    (route: Route) => answer(route, "In spring"),
+    async (route: Route) => {
+      await cancelled;
+      // The browser doesn't wait for this answer any more.
+      await answer(route, "Too late").catch(() => {});
+    },
+    (route: Route) => answer(route, "Beside the shed"),
+  ];
+  await page.route("**/api/ai/journl-agent", (route) =>
+    answers.shift()?.(route),
+  );
+  await page.goto(`${home}/pages`);
+  const chat = page.getByRole("region", { exact: true, name: "Chat" });
+  const ask = async (question: string) => {
+    await chat.getByPlaceholder("Ask anything...").fill(question);
+    await chat.getByRole("button", { name: "Send message" }).click();
+  };
 
-test("a failed assistant response can be retried without losing the prompt", async ({
-  page,
-  isMobile,
-}) => {
-  let requests = 0;
-  await page.route("**/api/ai/journl-agent", async (route) => {
-    requests++;
-    if (requests === 1) {
-      await route.abort("failed");
-      return;
-    }
-    await answer(route, "## Useful answer");
-  });
-  await page.goto(`${home}/journal/1987-03-07`);
-  const toggle = page.getByRole("button", {
-    exact: true,
-    name: isMobile ? "Toggle Chat Drawer" : "Toggle Chat Sidebar",
-  });
-  if (await toggle.isVisible()) await toggle.click();
-  const panel = page
-    .getByRole("region", { exact: true, name: "Chat" })
-    .filter({ visible: true });
-  const draft = panel.getByRole("textbox", { name: "Message" });
-  await draft.fill("Find a useful note");
-  await panel.getByRole("button", { name: "Send message" }).click();
-  const failure = panel.getByRole("alert");
-  await expect(failure).toContainText("Could not complete the response");
-  await failure.getByRole("button", { name: "Retry response" }).click();
-  await expect(
-    panel.getByRole("heading", { name: "Useful answer" }),
-  ).toBeVisible();
-  await expect(failure).toHaveCount(0);
-  await expect(
-    panel.getByText("Find a useful note", { exact: true }),
-  ).toHaveCount(1);
+  await ask("When did I sow?");
+  await chat.getByRole("button", { name: "Retry response" }).click();
+  await expect(chat.getByText("In spring")).toHaveCount(1);
+  await expect(chat.getByText("When did I sow?")).toHaveCount(1);
+
+  await ask("What did I sow?");
+  await chat.getByRole("button", { exact: true, name: "Cancel" }).click();
+  sendLateAnswer();
+  await ask("Where did I sow?");
+  await expect(chat.getByText("Beside the shed")).toBeVisible();
+  await expect(chat.getByText("Too late")).toHaveCount(0);
 });

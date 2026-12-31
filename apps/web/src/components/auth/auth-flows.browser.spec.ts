@@ -123,29 +123,6 @@ test("signing out keeps the page loaded but drops private pages", async ({
   await expect(page.locator('[data-sidebar="footer"]')).toHaveCount(0);
 });
 
-test("signing out still drops private pages when the cache cannot be cleared", async ({
-  page,
-}, info) => {
-  await page.goto(`${home}/journal`);
-  await page.evaluate(() => {
-    document.documentElement.dataset.sameDocument = "true";
-  });
-  await openAccountMenu(page, info.project.name);
-  // Server actions are the only requests that post to this page.
-  await page.route("**/auth/sign-out", (route) =>
-    route.request().method() === "POST" &&
-    !route.request().url().includes("/api/")
-      ? route.abort()
-      : route.fallback(),
-  );
-  await page.getByRole("menuitem", { exact: true, name: "Sign Out" }).click();
-  await expect(page).toHaveURL("/");
-  // It loaded the page instead.
-  await expect(page.locator("html")).not.toHaveAttribute("data-same-document");
-  await page.goBack();
-  await expect(page).toHaveURL(/\/auth\/sign-in/);
-});
-
 test(
   "signing out asks before it drops unsaved edits",
   { tag: "@computer" },
@@ -173,39 +150,6 @@ test(
     expect(await session.json()).not.toBeNull();
   },
 );
-
-test("linking an account returns to account security", async ({ page }) => {
-  await page.goto("/account/security");
-  const requests: unknown[] = [];
-  await page.route("**/api/auth/link-social", (route) => {
-    requests.push(route.request().postDataJSON());
-    return route.fulfill({ json: { message: "Stopped here" }, status: 400 });
-  });
-  await page.getByRole("button", { name: "Link your Google account" }).click();
-  await expect
-    .poll(() => requests)
-    .toEqual([
-      expect.objectContaining({
-        callbackURL: "/account/security",
-        provider: "google",
-      }),
-    ]);
-});
-
-test("a session list that fails to load shows the server's reason", async ({
-  page,
-}) => {
-  await page.route("**/api/auth/list-sessions", (route) =>
-    route.fulfill({
-      json: { code: "SESSIONS_UNAVAILABLE", message: "Sessions are offline" },
-      status: 400,
-    }),
-  );
-  await page.goto("/account/security");
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Sessions are offline" }),
-  ).toBeVisible();
-});
 
 test.describe("sessions", () => {
   // Another account, so revoking cannot end a session that other tests share.

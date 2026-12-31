@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '876', commit: 137fcd9ed }
+          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +43,12 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 6
       matrix:
         pr:
-          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: press, rounds: 3 }
-          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: redraws, rounds: 3 }
-          - { name: '876', commit: 137fcd9ed, files: '/reference-names\.browser /workspaces\.browser /quote-to-assistant\.browser', late: answers, rounds: 3 }
+          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: press, rounds: 3 }
+          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: redraws, rounds: 3 }
+          - { name: '874', commit: 659c65806eafd043afc0c7351f6e643aedd864eb, files: '/journal-navigation\.browser /journal-today\.browser', late: answers, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

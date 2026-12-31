@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
@@ -104,6 +104,9 @@ test("a switch opens the workspace before the server answers", async ({
 }) => {
   const { id } = await addWorkspace(page, "Garden", "Sprout");
   await addPages(page, id, ["Seed list"]);
+  const isPreload = (request: Request) =>
+    request.url().includes(`/w/${id}/journal`) &&
+    "next-router-prefetch" in request.headers();
 
   const preloaded = Promise.all([
     page.waitForResponse(
@@ -111,11 +114,13 @@ test("a switch opens the workspace before the server answers", async ({
         response.url().includes("tree.getChildrenPaginated") &&
         response.request().headers()["x-workspace-id"] === id,
     ),
-    page.waitForResponse(
-      (response) =>
-        response.url().includes(`/w/${id}/journal`) &&
-        "next-router-prefetch" in response.request().headers(),
-    ),
+    // Next.js reads a preload to its end before it uses it. A switch that starts
+    // just before that end waits for the server's answer instead. In Chromium,
+    // Next.js cancels the request at its end, and that counts as failed.
+    Promise.race([
+      page.waitForEvent("requestfinished", isPreload),
+      page.waitForEvent("requestfailed", isPreload),
+    ]),
   ]);
   await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await openNavigation(page, isMobile);

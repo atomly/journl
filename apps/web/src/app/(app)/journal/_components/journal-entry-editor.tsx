@@ -3,13 +3,10 @@
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { goTo, read, startWriting } from "@acme/better-editor/engine/open-note";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
-import { focusEmptyEditor } from "@acme/better-editor/ui/focus-empty-editor";
 import { useEvent } from "@acme/events/react";
 import type { KnownReferences } from "@acme/references";
-import { cn } from "@acme/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
-import Link from "next/link";
 import {
   type ComponentProps,
   createContext,
@@ -29,11 +26,10 @@ import { ReferenceBacklinks } from "~/components/references/reference-backlinks"
 import { documentMoved } from "~/events/definitions";
 import { useOnline } from "~/hooks/use-online";
 import { formatDate } from "~/lib/format-date";
-import { journalTitle } from "~/lib/journal-date";
 import type { JournalListEntry } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
-import { weekday } from "./journal-dates";
+import { JournalDay, JournalDayHeading } from "./journal-day";
 import { JournalEntryActions } from "./journal-entry-actions";
 import { useJournal } from "./journal-provider";
 import { UnreadableEntry } from "./unreadable-entry";
@@ -145,74 +141,40 @@ function useJournalEntry() {
   return context;
 }
 
-export function JournalEntryWrapper({
-  className,
-  children,
-  ...rest
-}: ComponentProps<"section">) {
+export function JournalEntryWrapper(
+  props: Omit<ComponentProps<typeof JournalDay>, "date" | "editor">,
+) {
   const { date, editor } = useJournalEntry();
-
-  return (
-    <section
-      aria-label={journalTitle(date)}
-      data-journal-day={date}
-      data-journal-entry
-      data-reading-surface
-      onPointerDown={(event) =>
-        focusEmptyEditor(event, editor.current, "[data-journal-backlinks]")
-      }
-      className={cn("journal-column journal-day", className)}
-      {...rest}
-    >
-      {children}
-    </section>
-  );
+  return <JournalDay {...props} date={date} editor={editor} />;
 }
 
-export function JournalEntryHeader({
-  className,
-  ...rest
-}: Omit<ComponentProps<"div">, "children">) {
+export function JournalEntryHeader(
+  props: Omit<
+    ComponentProps<typeof JournalDayHeading>,
+    "children" | "date" | "href" | "onOpen" | "today"
+  >,
+) {
   const workspaceId = useWorkspaceId();
   const { openDay } = useJournal();
   const { date, formattedDate, today, documentId, saveNow } = useJournalEntry();
 
   return (
-    <div className={cn("journal-day-heading", className)} {...rest}>
-      <div className="min-w-0 flex-1">
-        <p>
-          {weekday(date)}
-          {date === today && " · Today"}
-          {date > today && " · Upcoming"}
-        </p>
-        <h2 className="journl-editor-title">
-          <Link
-            href={`/w/${workspaceId}/journal${date === today ? "" : `/${date}`}`}
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-              event.preventDefault();
-              openDay(date);
-            }}
-          >
-            {journalTitle(date)}
-          </Link>
-        </h2>
-      </div>
-      {/* It has its room before there is an entry, so the date stays in place. */}
-      <div
-        className="-my-1 pointer-coarse:size-11 size-10 shrink-0"
-        data-journal-day-actions
-      >
-        {documentId && (
-          <JournalEntryActions
-            date={date}
-            documentId={documentId}
-            saveNow={saveNow}
-            title={formattedDate}
-          />
-        )}
-      </div>
-    </div>
+    <JournalDayHeading
+      {...props}
+      date={date}
+      href={`/w/${workspaceId}/journal${date === today ? "" : `/${date}`}`}
+      onOpen={() => openDay(date)}
+      today={today}
+    >
+      {documentId && (
+        <JournalEntryActions
+          date={date}
+          documentId={documentId}
+          saveNow={saveNow}
+          title={formattedDate}
+        />
+      )}
+    </JournalDayHeading>
   );
 }
 

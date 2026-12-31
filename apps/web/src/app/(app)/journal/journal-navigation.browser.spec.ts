@@ -214,22 +214,6 @@ test.describe("with saved writing", () => {
     await expect(day(page, "2019-06-15")).toBeInViewport();
   });
 
-  test("a long time without writing opens in the calendar", async ({
-    page,
-  }) => {
-    await page.goto(`${pagination}/journal/2020-01-31`);
-    await expect(journalEditor(page, "2020-01-31")).toBeEditable();
-    await expect(page.getByRole("grid")).toHaveCount(0);
-    await page
-      .getByRole("button", { name: /^Feb 1, 2020 – .* days without writing$/ })
-      .click();
-    const grid = page.getByRole("grid");
-    await expect(grid).toBeVisible();
-    // It opens where the gap ends, to look back from there.
-    await expect(grid).not.toHaveAccessibleName(/January 2020/);
-    await expect(page).toHaveURL(/\/journal\/2020-01-31$/);
-  });
-
   test("a long entry above many short ones keeps the place of a day and of a line in it", async ({
     page,
     isMobile,

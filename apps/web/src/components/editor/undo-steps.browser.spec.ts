@@ -4,7 +4,6 @@ import { expect, requests, test } from "~/testing/browser/fixtures";
 import {
   cut,
   expectOutline,
-  expectSelected,
   lines,
   pageText,
   paste,
@@ -23,7 +22,8 @@ async function boxOf(line: Locator) {
 
 /**
  * Yjs puts changes within half a second together. With a clock that stands
- * still, that is every change that isn't a step of its own.
+ * still, that is every change that isn't a step of its own. Stop it before the
+ * page loads, because Yjs keeps the clock that it finds then.
  */
 const stopClock = (page: Page) => page.clock.setFixedTime(new Date());
 
@@ -79,10 +79,10 @@ test("two quick choices in the toolbar are two steps", async ({
   page,
 }) => {
   test.skip(isMobile, "A phone has these choices in the bar of a block");
+  await stopClock(page);
   const editor = await openNote(page, [text("Some words")]);
   const line = lines(editor).first();
   await selectLines(line);
-  await stopClock(page);
   const colors = page.getByRole("button", { exact: true, name: "Colors" });
   for (const color of ["Text red", "Highlight blue"]) {
     await colors.click();
@@ -118,6 +118,7 @@ test("two quick choices in the toolbar are two steps", async ({
 test("a box, and the language of code, are steps of their own", async ({
   page,
 }) => {
+  await stopClock(page);
   const editor = await openNote(page, [
     block("checkListItem", "Milk"),
     block("checkListItem", "Bread"),
@@ -132,7 +133,6 @@ test("a box, and the language of code, are steps of their own", async ({
     language: await language.innerText(),
   });
   await placeCaret(lines(editor).first());
-  await stopClock(page);
   await boxes.first().click();
   await boxes.last().click();
   await language.click();
@@ -156,9 +156,9 @@ test("what is pasted or cut is a step of its own", async ({
   page,
 }) => {
   test.skip(isMobile, "Selects with a mouse");
+  await stopClock(page);
   const editor = await openNote(page, [text("One"), text("Two")]);
   await placeCaret(lines(editor).first());
-  await stopClock(page);
   await page.keyboard.type(" and");
   await paste(editor, { "text/plain": " more" });
   await paste(editor, { "text/plain": " again" });
@@ -183,13 +183,12 @@ test("words that are dragged to another line are a step of their own", async ({
 }) => {
   test.skip(isMobile, "Drags with a mouse");
   const content = ["One", "Two", "Three", "Four"];
+  await stopClock(page);
   const editor = await openNote(page, content.map(text));
   const words = lines(editor).first();
-  await words.selectText();
-  await expectSelected(page, "One");
-  await stopClock(page);
-  await page.keyboard.press("ControlOrMeta+b");
-  await expect(words.locator("strong")).toHaveText("One");
+  await placeCaret(words);
+  await page.keyboard.type("!");
+  await selectLines(words);
   const from = await boxOf(words);
   // The toolbar and "Quote to assistant" can cover the lines beside it.
   const to = await boxOf(lines(editor).last());
@@ -198,8 +197,9 @@ test("words that are dragged to another line are a step of their own", async ({
   await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 5 });
   await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
   await page.mouse.up();
-  await expectOutline(editor, ["", "Two", "Three", "OneFour"]);
+  await expectOutline(editor, ["", "Two", "Three", "One!Four"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, ["One!", "Two", "Three", "Four"]);
   await page.keyboard.press("ControlOrMeta+z");
   await expectOutline(editor, content);
-  await expect(words.locator("strong")).toHaveText("One");
 });

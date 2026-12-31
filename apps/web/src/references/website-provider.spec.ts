@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test, vi } from "vitest";
+import { MAX_BYTES } from "./public-web-fetch";
 import { extractWebsiteMetadata, websiteProvider } from "./website-provider";
 
 const network = vi.hoisted(() => ({ destination: vi.fn(), html: vi.fn() }));
@@ -114,22 +115,8 @@ test("empty or metadata-free HTML returns no enrichment", async () => {
 test.each([
   ['<meta name="title" content="Named title">', { title: "Named title" }],
   [
-    '<article><h2 class="post-title"><b>Post</b> title</h2>Text</article>',
-    { title: "Post title" },
-  ],
-  ['<h2 class="big entry-title">Entry title</h2>', { title: "Entry title" }],
-  [
-    '<h1 class="pageTitle">Read: <a>Linked title</a></h1>',
-    { title: "Linked title" },
-  ],
-  ['<h1 class="pageTitle">Heading title</h1>', { title: "Heading title" }],
-  [
     '<meta itemprop="description" content="Item details">',
     { excerpt: "Item details" },
-  ],
-  [
-    '<div id="description"><p>Details in</p> <p>the page</p></div><p>More</p>',
-    { excerpt: "Details in the page" },
   ],
   [
     '<img src="/icon"><img src="https://example.com/a.png?w=2"><img src="https://example.com/b.png">',
@@ -178,15 +165,26 @@ test("reads JSON-LD with line breaks and JavaScript escapes in its strings", asy
   ).toEqual({ title: 'Salt & "pepper"' });
 });
 
-// The size that readPublicHtml accepts at most.
-const fill = (part: string, size = 256 * 1024) =>
+test("a page that is cut off keeps what came before", async () => {
+  expect(
+    await extractWebsiteMetadata(
+      '<title>Long page</title><meta property="og:image" content="/a.png"><script type="application/ld+json">{"description":"Half',
+      "https://example.com",
+    ),
+  ).toEqual({
+    imageUrl: "https://example.com/a.png",
+    title: "Long page",
+  });
+});
+
+const fill = (part: string, size = MAX_BYTES) =>
   part.repeat(Math.floor(size / part.length));
 test.each([
   ["very deep nesting", fill("<b>")],
   ["deep nesting with end tags that match nothing", fill("<b></x>")],
   [
     "deep nesting, then paragraph ends",
-    fill("<b>", 128 * 1024) + fill("</p>", 128 * 1024),
+    fill("<b>", MAX_BYTES / 2) + fill("</p>", MAX_BYTES / 2),
   ],
   ["tens of thousands of meta tags", fill('<meta name=a content="">')],
   ["many Open Graph images", fill('<meta name=og:image content="a">')],

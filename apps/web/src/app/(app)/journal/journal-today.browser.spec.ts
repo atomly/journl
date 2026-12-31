@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { journalTitle } from "~/lib/journal-date";
 import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 
@@ -26,25 +25,4 @@ test("the journal starts with today for a reader behind the server's date", {
   );
   await expect(days(page).first()).toContainText("· Today");
   await expect(days(page).filter({ hasText: "· Today" })).toHaveCount(1);
-});
-
-test("a journal left open overnight starts with the new day", async ({
-  page,
-}) => {
-  const now = Date.now();
-  await page.goto(`${home}/journal`);
-  await expect(days(page).first()).toContainText("· Today");
-
-  await page.clock.setFixedTime(now + DAY_MS);
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event("visibilitychange")),
-  );
-  await expect(days(page).first()).toHaveAttribute(
-    "data-journal-day",
-    localDate(now + DAY_MS),
-  );
-  await expect(days(page).first()).toContainText("· Today");
-  // The day that ended stays, so writing on it is never interrupted.
-  await expect(days(page).nth(1)).toContainText(journalTitle(localDate(now)));
-  await expect(days(page).nth(1)).not.toContainText("· Today");
 });

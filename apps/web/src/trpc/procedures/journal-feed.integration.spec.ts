@@ -108,6 +108,17 @@ test("each day that can be today for the reader comes with a document", async ()
   expect(next.empty).toEqual([]);
 });
 
+test("each day with writing comes with its document, so nobody waits for it", async () => {
+  const { entries } = await journal.getFeed({ limit: 2 });
+  expect(entries.map((entry) => entry.document)).toEqual(
+    entries.map((entry) => ({
+      documentId: entry.document_id,
+      revision: expect.any(Number),
+      state: expect.stringMatching(/./),
+    })),
+  );
+});
+
 test("a date opens with entries on both sides, and more load either way", async () => {
   const page = await journal.getFeed({ around: "2026-11-03", limit: 1 });
   expect(days(page)).toEqual([

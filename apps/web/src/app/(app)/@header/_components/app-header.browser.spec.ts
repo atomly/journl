@@ -19,6 +19,10 @@ test.describe("before the page's code has loaded", () => {
       await expect(
         header.getByRole("button", { name: "Search notes" }),
       ).toBeVisible();
+      // A phone has no room for the offer.
+      await expect(header.getByRole("button", { name: /Upgrade/ })).toHaveCount(
+        0,
+      );
       return;
     }
     await expect(header).toContainText("Personal");

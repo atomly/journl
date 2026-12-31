@@ -54,19 +54,3 @@ test("the menu beside a page's title explores and deletes that page", async ({
   await question.getByRole("button", { exact: true, name: "Delete" }).click();
   await expect(page).toHaveURL(`${home}/journal`);
 });
-
-test.describe("an account without a plan", () => {
-  test.use({ journalPagination: true });
-
-  test("sees the offer to upgrade in the header, except on a phone", async ({
-    isMobile,
-    page,
-  }) => {
-    await page.goto(`/w/${browserFixture.workspaces.paginationOwner}/pages`);
-    const offer = page
-      .locator("header")
-      .getByRole("button", { includeHidden: true, name: /Upgrade/ });
-    await expect(offer).toHaveCount(1);
-    await expect(offer).toBeVisible({ visible: !isMobile });
-  });
-});

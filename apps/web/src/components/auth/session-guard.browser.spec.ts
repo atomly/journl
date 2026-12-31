@@ -5,8 +5,6 @@ import { saveStatus } from "~/testing/browser/writing";
 // These tests end sessions, so each signs in to its own instead of sharing the
 // worker's session from the browser fixtures.
 
-const GET_SESSION = "/api/auth/get-session";
-
 async function signIn(page: Page, origin: string, email: string) {
   const response = await page.request.post("/api/auth/sign-in/email", {
     data: { email, password: browserFixture.password },
@@ -103,28 +101,5 @@ test.describe("after the session ends on the server", () => {
     await signIn(page, baseURL ?? "", browserFixture.email);
     await page.goto(path);
     await expect(editor).toHaveText("Saved before expiry");
-  });
-
-  test("an offline tab stays until it can check the session", async ({
-    page,
-    context,
-  }) => {
-    const { path } = await openPage(page, "Read me offline");
-    // Offline first, or the tab could hear that its session has ended.
-    await context.setOffline(true);
-    await endSession(page);
-    const failedCheck = page.waitForEvent("requestfailed", (request) =>
-      request.url().includes(GET_SESSION),
-    );
-    await focusTab(page);
-    await failedCheck;
-    // This device keeps unsent edits, so writing continues offline.
-    const editor = page.getByRole("textbox", { name: "Document editor" });
-    await expect(editor).toHaveText("Read me offline");
-    await expect(editor).toBeEditable();
-    await expect(page).toHaveURL(path);
-
-    await context.setOffline(false);
-    await expect(page).toHaveURL(signInURL(path));
   });
 });

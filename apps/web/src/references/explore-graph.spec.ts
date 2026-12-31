@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   type ExploreEdge,
   type ExploreNode,
+  getExploreTitle,
   getNoteClusters,
   mergeGraphPages,
 } from "./explore-graph";
@@ -215,4 +216,18 @@ test("automatic layout handles authored cycles, shared sources, and disconnected
         .size,
     ).toBe(5);
   }
+});
+
+test("a page without a title has the same name as in the other lists", () => {
+  expect(getExploreTitle({ kind: "page", title: "" })).toBe("New page");
+  expect(getExploreTitle({ kind: "page", title: "Recipes" })).toBe("Recipes");
+  const { nodes } = mergeGraphPages([
+    {
+      edges: [],
+      nextCursor: null,
+      nodes: [{ ...note("a"), title: "" }],
+      truncated: false,
+    },
+  ]);
+  expect(nodes[0]?.title).toBe("New page");
 });

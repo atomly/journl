@@ -64,10 +64,40 @@ export const TwoActions = meta.story({
   },
 });
 
+/** On a computer a message is in the lower right corner. */
+export const Computer = TwoActions.extend({
+  globals: { viewport: { value: "desktop" } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    const message = await screen.findByRole("dialog", {
+      name: "Moved to Work",
+    });
+    await waitFor(() => {
+      const { bottom, left, top } = message.getBoundingClientRect();
+      expect(left).toBeGreaterThan(window.innerWidth / 2);
+      expect(top).toBeGreaterThan(window.innerHeight / 2);
+      expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+  },
+});
+
 const phone = { globals: { viewport: { value: "mobile" } } };
 
 /** On a phone a message is at the top, because drawers open from the bottom. */
-export const Phone = TwoActions.extend(phone);
+export const Phone = TwoActions.extend({
+  ...phone,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    const message = await screen.findByRole("dialog", {
+      name: "Moved to Work",
+    });
+    await waitFor(() => {
+      const { bottom, top } = message.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThan(window.innerHeight / 2);
+    });
+  },
+});
 
 /** A message about something that went wrong, which can need more lines. */
 export const LongErrorOnPhone = meta.story({

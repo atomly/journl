@@ -18,7 +18,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { ArrowUpIcon, MessageSquareQuoteIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useComposerDraft } from "~/components/chat/chat-presentation";
 
@@ -33,6 +33,13 @@ const selectionAnchor = (editor: Editor) => ({
       ? new DOMRect()
       : textBox(editor, editor.state.selection),
 });
+
+/**
+ * At once, because the next letter would replace the selected words. The
+ * popover would wait for the next frame. It has no place yet, so don't scroll.
+ */
+const focusNow = (field: HTMLInputElement | null) =>
+  field?.focus({ preventScroll: true });
 
 /**
  * App-layer affordance anchored to the editor selection. The editor package
@@ -66,7 +73,6 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
       !dismissed &&
       (focused || open),
   );
-  const input = useRef<HTMLInputElement>(null);
   const floating = useFloating({
     middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
     open: visible && !open,
@@ -142,19 +148,25 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
     setComment("");
   }
 
+  /** At once too. The popover would wait until it is gone. */
+  function closeAndWrite() {
+    close();
+    editor.view.focus();
+  }
+
   function saveQuote() {
     const quoted = `> ${text}`;
     const addition = comment.trim() ? `${quoted}\n${comment.trim()}` : quoted;
     setDraft(draft.trim() ? `${draft.trimEnd()}\n${addition}` : addition);
     close();
     setDismissed(true);
-    // Continue in the composer when it is on screen. Else the popover gives the
-    // focus back to the note.
+    // Continue in the composer when it is on screen; otherwise keep writing.
     const chatDraft = document.querySelector<HTMLTextAreaElement>(
       CHAT_COMPOSER_DRAFT_SELECTOR,
     );
     if (chatDraft && chatDraft.getClientRects().length > 0)
       chatDraft.focus({ preventScroll: true });
+    else editor.view.focus();
   }
 
   return (
@@ -176,14 +188,18 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
           </Button>,
           document.body,
         )}
-      <Popover onOpenChange={close} open={open && visible}>
+      <Popover
+        onOpenChange={(_, { reason }) =>
+          reason === "escape-key" ? closeAndWrite() : close()
+        }
+        open={open && visible}
+      >
         <PopoverContent
           anchor={selectionAnchor(editor)}
           aria-label="Quote selection"
           className="journl-selection-quote w-66 gap-2 rounded-sm"
           collisionPadding={8}
-          finalFocus={() => restoreEditorFocus(editor)}
-          initialFocus={input}
+          finalFocus={false}
           sideOffset={8}
         >
           <blockquote className="max-h-19 overflow-hidden border-accent border-l-2 pl-2 text-foreground text-xs/normal">
@@ -194,14 +210,14 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
             className="h-9 rounded-[7px] bg-(--paper) px-2 py-0 text-muted-foreground"
             onChange={(event) => setComment(event.target.value)}
             placeholder="Add a comment (optional)"
-            ref={input}
+            ref={focusNow}
             type="text"
             value={comment}
           />
           <div className="flex items-center justify-between">
             <Button
               className="h-7.5 font-normal text-[13px] text-muted-foreground hover:bg-hover hover:text-muted-foreground dark:hover:bg-hover"
-              onClick={close}
+              onClick={closeAndWrite}
               onMouseDown={(event) => event.preventDefault()}
               size="sm"
               variant="ghost"

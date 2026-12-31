@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { parseBlock } from "../testing/contract";
-import { linesOf, openNote } from "../testing/note";
-
-const line = (id: string, content = "") =>
-  parseBlock({ content, id, type: "paragraph" });
+import { click, linesOf, openNote, text } from "../testing/note";
 
 describe.each([
   { role: "heading", typed: "# " },
@@ -28,10 +24,10 @@ describe.each([
     "$name brings it back, and the next word stays behind it",
     async ({ below, keys }) => {
       const note = await openNote([
-        line("first"),
-        ...below.map((text) => line(text, text)),
+        text(""),
+        ...below.map((line) => text(line)),
       ]);
-      await userEvent.click(note.getByRole("paragraph").first());
+      await click(note.getByRole("paragraph").first());
       await userEvent.keyboard(typed);
       await expect.element(note.getByRole(role)).toBeVisible();
       await userEvent.keyboard(`${keys}hello`);

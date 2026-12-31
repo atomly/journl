@@ -42,14 +42,9 @@ async function finger(
 }
 
 for (const width of [390, 1024]) {
-  test(`trusted touch at ${width}px moves once, closes actions, and never creates a native copy`, async ({
-    page,
-    context,
-  }, info) => {
-    test.skip(
-      info.project.name !== "desktop-chromium",
-      "CDP provides trusted touch input; WebKit has separate touch acceptance",
-    );
+  test(`trusted touch at ${width}px moves once, closes actions, and never creates a native copy`, {
+    tag: "@computer",
+  }, async ({ page, context }) => {
     await page.setViewportSize({ height: 720, width });
     if (width === 1024) {
       // Tablet chat occupies the content stage; dismiss it before editing.

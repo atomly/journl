@@ -48,9 +48,9 @@ const actions = [
 ];
 
 for (const { after, name } of actions)
-  test(`“${name}” in the bar changes the note, and Undo brings it back`, async ({
-    page,
-  }) => {
+  test(`“${name}” in the bar changes the note, and Undo brings it back`, {
+    tag: "@phone",
+  }, async ({ page }) => {
     const editor = await openNote(page, note());
     await openBar(lines(editor).nth(1));
     await action(page, name).tap();

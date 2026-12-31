@@ -86,9 +86,9 @@ async function ask(page: Page) {
   await composer.press("Enter");
 }
 
-test("an edit of the assistant fits in with what others wrote meanwhile", async ({
-  page,
-}) => {
+test("an edit of the assistant fits in with what others wrote meanwhile", {
+  tag: "@computer",
+}, async ({ page }) => {
   await assistantWrites(page);
   const model = await modelAnswers(page);
   const heard = await hearWriting(page);

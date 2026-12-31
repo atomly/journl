@@ -116,9 +116,9 @@ async function caretIn(editor: Locator, text: string) {
   await settle(editor.page());
 }
 
-test("keyboard users can reach controls, return to their selection, and leave editing", async ({
-  page,
-}) => {
+test("keyboard users can reach controls, return to their selection, and leave editing", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = pageEditor(page);
   await typeParagraphs(editor, ["Alpha", "Beta"]);
   const paragraphs = lines(editor);

@@ -19,9 +19,18 @@ export default defineConfig({
   // Mutating specs share seeded records within a server. Shard at file scope.
   fullyParallel: false,
   maxFailures: CI ? 0 : 1,
+  // A test with the tag `@computer` or `@phone` runs in that project only.
   projects: [
-    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-webkit", use: { ...devices["iPhone 13"] } },
+    {
+      grepInvert: /@phone/,
+      name: "desktop-chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      grepInvert: /@computer/,
+      name: "mobile-webkit",
+      use: { ...devices["iPhone 13"] },
+    },
   ],
   reporter,
   testDir: "./src",

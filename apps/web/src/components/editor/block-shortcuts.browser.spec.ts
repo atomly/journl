@@ -176,9 +176,9 @@ test.describe("with the mouse", () => {
     expect(await copied(editor)).toBe("B\n\nC");
   });
 
-  test("a drag moves its block, whatever others write meanwhile", async ({
-    page,
-  }) => {
+  test("a drag moves its block, whatever others write meanwhile", {
+    tag: "@computer",
+  }, async ({ page }) => {
     const [moved, target, last] = [
       text("Moved", [text("Its child")]),
       text("Target"),

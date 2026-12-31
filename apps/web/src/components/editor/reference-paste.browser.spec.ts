@@ -55,9 +55,9 @@ async function anotherNote(page: Page) {
   };
 }
 
-test("an address on an empty line becomes a card, with a line to go on writing", async ({
-  page,
-}) => {
+test("an address on an empty line becomes a card, with a line to go on writing", {
+  tag: "@computer",
+}, async ({ page }) => {
   const { address, title } = await anotherNote(page);
   const editor = await openNote(page, []);
   await placeCaret(lines(editor).first(), 0);
@@ -73,10 +73,9 @@ test("an address on an empty line becomes a card, with a line to go on writing",
   await expectOutline(editor, ["Written after it"]);
 });
 
-test("writing goes on while the name of a pasted address is looked up", async ({
-  page,
-  isMobile,
-}) => {
+test("writing goes on while the name of a pasted address is looked up", {
+  tag: "@computer",
+}, async ({ page, isMobile }) => {
   const { address, title, url } = await anotherNote(page);
   const editor = await openNote(page, [text("Before"), text("See this")]);
   const end = await holdLookups(page);

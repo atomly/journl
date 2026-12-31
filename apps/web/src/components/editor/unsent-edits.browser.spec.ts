@@ -187,11 +187,9 @@ async function keepLookingOpen(context: BrowserContext) {
   };
 }
 
-test("edits of a tab that is still closing come to the next one", async ({
-  browser,
-  context,
-  page,
-}) => {
+test("edits of a tab that is still closing come to the next one", {
+  tag: "@computer",
+}, async ({ browser, context, page }) => {
   const path = await createPage(page, "Slow to close");
   await typeUnsent(page, path, " Last words.");
   const closing = await keepLookingOpen(context);
@@ -209,11 +207,9 @@ test("edits of a tab that is still closing come to the next one", async ({
   );
 });
 
-test("what a tab kept offline shows in the tab beside it when it closes", async ({
-  browser,
-  context,
-  page,
-}) => {
+test("what a tab kept offline shows in the tab beside it when it closes", {
+  tag: "@computer",
+}, async ({ browser, context, page }) => {
   const path = await createPage(page, "Beside each other");
   const [writing, beside] = [page, await context.newPage()];
   await writing.goto(path);
@@ -238,11 +234,9 @@ test("what a tab kept offline shows in the tab beside it when it closes", async 
   );
 });
 
-test("two tabs restoring the same edits save one copy", async ({
-  browser,
-  context,
-  page,
-}) => {
+test("two tabs restoring the same edits save one copy", {
+  tag: "@computer",
+}, async ({ browser, context, page }) => {
   const path = await createPage(page, "Restored by two tabs");
   await typeUnsent(page, path, " Only once.");
   await page.close();
@@ -277,12 +271,16 @@ async function signOutAnyway(page: Page, project: string) {
   await expect(page).toHaveURL("/");
 }
 
-test("signing out removes kept edits", async ({ page }, info) => {
-  const path = await createPage(page, "Removed on sign-out");
-  await typeUnsent(page, path, " Not for the next person.");
-  await signOutAnyway(page, info.project.name);
-  await expect.poll(() => keptRecords(page)).toBe(0);
-});
+test(
+  "signing out removes kept edits",
+  { tag: "@computer" },
+  async ({ page }, info) => {
+    const path = await createPage(page, "Removed on sign-out");
+    await typeUnsent(page, path, " Not for the next person.");
+    await signOutAnyway(page, info.project.name);
+    await expect.poll(() => keptRecords(page)).toBe(0);
+  },
+);
 
 test("signing out asks only once if the device keeps no edits", async ({
   page,
@@ -301,39 +299,39 @@ test("signing out asks only once if the device keeps no edits", async ({
   expect(asked).toEqual([]);
 });
 
-test("an expired session keeps the edits for when the same account signs in", async ({
-  browser,
-  context,
-  page,
-}, info) => {
-  const path = await createPage(page, "Kept through expiry");
-  await typeUnsent(page, path, " Typed before expiry.");
-  const asked = recordLeavePrompts(page);
-  await context.clearCookies();
-  await page.reload();
-  await expect(page).toHaveURL(/\/auth\/sign-in/);
-  expect(await keptRecords(page)).toBe(1);
+test(
+  "an expired session keeps the edits for when the same account signs in",
+  { tag: "@computer" },
+  async ({ browser, context, page }, info) => {
+    const path = await createPage(page, "Kept through expiry");
+    await typeUnsent(page, path, " Typed before expiry.");
+    const asked = recordLeavePrompts(page);
+    await context.clearCookies();
+    await page.reload();
+    await expect(page).toHaveURL(/\/auth\/sign-in/);
+    expect(await keptRecords(page)).toBe(1);
 
-  const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
-    .origin;
-  const signIn = await page.request.post("/api/auth/sign-in/email", {
-    data: { email: browserFixture.email, password: browserFixture.password },
-    headers: { Origin: origin },
-  });
-  expect(signIn.ok(), await signIn.text()).toBe(true);
-  await page.unroute(COMMITS);
-  await page.goto(path);
-  await expect(body(page)).toHaveText("Saved first. Typed before expiry.");
-  await expect(status(page)).toContainText("Saved");
-  expect(asked).toEqual([]);
-  expect(await savedText(browser, context, path)).toBe(
-    "Saved first. Typed before expiry.",
-  );
-});
+    const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
+      .origin;
+    const signIn = await page.request.post("/api/auth/sign-in/email", {
+      data: { email: browserFixture.email, password: browserFixture.password },
+      headers: { Origin: origin },
+    });
+    expect(signIn.ok(), await signIn.text()).toBe(true);
+    await page.unroute(COMMITS);
+    await page.goto(path);
+    await expect(body(page)).toHaveText("Saved first. Typed before expiry.");
+    await expect(status(page)).toContainText("Saved");
+    expect(asked).toEqual([]);
+    expect(await savedText(browser, context, path)).toBe(
+      "Saved first. Typed before expiry.",
+    );
+  },
+);
 
-test("restored edits that can never be saved can be copied or discarded", async ({
-  page,
-}) => {
+test("restored edits that can never be saved can be copied or discarded", {
+  tag: "@computer",
+}, async ({ page }) => {
   const path = await createPage(page, "Refused after a reload");
   await typeUnsent(page, path, " Refused.");
   await refuseSaves(page);
@@ -350,10 +348,9 @@ test("restored edits that can never be saved can be copied or discarded", async 
   await expect.poll(() => keptRecords(page)).toBe(0);
 });
 
-test("a closed tab's edits that cannot be merged can be read, copied and discarded", async ({
-  context,
-  page,
-}) => {
+test("a closed tab's edits that cannot be merged can be read, copied and discarded", {
+  tag: "@computer",
+}, async ({ context, page }) => {
   const { documentId, url } = await createNote(page, "Guest list");
   const changeTable = (...rows: string[][]) =>
     writeToDocument(page.request, documentId, ([block]) => {
@@ -437,11 +434,9 @@ test("a closed tab's edits that cannot be merged can be read, copied and discard
   await expect(status(reopened)).toContainText("Saved");
 });
 
-test("edits of a note are saved after a restart, even if nobody opens it", async ({
-  browser,
-  context,
-  page,
-}) => {
+test("edits of a note are saved after a restart, even if nobody opens it", {
+  tag: "@computer",
+}, async ({ browser, context, page }) => {
   const path = await createPage(page, "Never opened again");
   await typeUnsent(page, path, " Sent from elsewhere.");
   await page.close();

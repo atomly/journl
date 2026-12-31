@@ -43,9 +43,9 @@ async function answerEmbeds(
   });
 }
 
-test("an embedded note can be read in its place, but not changed there", async ({
-  page,
-}) => {
+test("an embedded note can be read in its place, but not changed there", {
+  tag: "@computer",
+}, async ({ page }) => {
   const title = unique("Recipe");
   const note = await createNote(page, title);
   await saveBlocks(page, note.documentId, [

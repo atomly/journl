@@ -174,73 +174,74 @@ test("page code indentation and table navigation edit bodies without moving bloc
   await expect(editor).toContainText("Stored reference");
 });
 
-test("block menus move, copy, delete and undo the selected block while text formatting persists", async ({
-  isMobile,
-  page,
-}, info) => {
-  const date = `2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
-  await page.goto(`${home}/journal/${date}`);
-  const editor = journalEditor(page, date);
-  await editor.pressSequentially("Move me");
-  await editor.press("Enter");
-  await page.keyboard.insertText("Keep me ");
-  await page.keyboard.press("ControlOrMeta+b");
-  await page.keyboard.insertText("bold writing");
-  await expect(editor.locator("strong")).toContainText("bold writing");
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+End");
-  await settle(page);
-  await page
-    .getByRole("button", { exact: true, name: "Text alignment" })
-    .click();
-  await page.getByRole("menuitem", { exact: true, name: "Right" }).click();
-  await expect(page.getByRole("menu")).toBeHidden();
-  await page.keyboard.press("ArrowRight");
-  const contextMenu = page.getByRole("menu", {
-    exact: true,
-    name: "Context block actions",
-  });
-  const [first, second] = ["Move me", "Keep me bold writing"];
-  await expect.poll(async () => (await savedIds(page, date)).length).toBe(2);
-  const [firstId, secondId] = await savedIds(page, date);
-  // The bar of a phone takes the place of the keyboard, until the next tap.
-  const writeAgain = async () => {
-    if (isMobile) await placeCaret(lines(editor).first());
-  };
-  const change = async (line: Locator, name: string) => {
-    await line.hover();
-    await expectHandleBeside(line);
-    await blockHandle(page).click();
-    await blockAction(page, name).click();
-    await closeBlockActions(page);
-  };
-  await change(lines(editor).last(), "Move block up");
-  await expect(lines(editor)).toHaveText([second, first]);
-  await expect.poll(() => savedIds(page, date)).toEqual([secondId, firstId]);
-  await change(lines(editor).first(), "Duplicate block");
-  await expect(lines(editor)).toHaveText([second, second, first]);
-  await expect.poll(async () => (await savedIds(page, date)).length).toBe(3);
-  const [originalId, copyId, lastId] = await savedIds(page, date);
-  expect([originalId, lastId]).toEqual([secondId, firstId]);
-  expect(new Set([originalId, copyId, lastId]).size).toBe(3);
-  await writeAgain();
-  await page.keyboard.press("Shift+F10");
-  await expect(
-    contextMenu.getByRole("menuitem", { exact: true, name: "Delete block" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(contextMenu).toBeHidden();
-  await change(lines(editor).nth(1), "Delete block");
-  await expect(lines(editor)).toHaveText([second, first]);
-  await writeAgain();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(lines(editor)).toHaveText([second, second, first]);
-  await expect
-    .poll(() => savedIds(page, date))
-    .toEqual([secondId, copyId, firstId]);
-  await expectSaved(page);
-  await page.reload();
-  const copy = lines(editor).nth(1);
-  await expect(copy.locator("strong")).toContainText("bold writing");
-  await expect(copy).toHaveCSS("text-align", "right");
-});
+test(
+  "block menus move, copy, delete and undo the selected block while text formatting persists",
+  { tag: "@computer" },
+  async ({ isMobile, page }, info) => {
+    const date = `2099-11-${info.project.name === "desktop-chromium" ? "24" : "25"}`;
+    await page.goto(`${home}/journal/${date}`);
+    const editor = journalEditor(page, date);
+    await editor.pressSequentially("Move me");
+    await editor.press("Enter");
+    await page.keyboard.insertText("Keep me ");
+    await page.keyboard.press("ControlOrMeta+b");
+    await page.keyboard.insertText("bold writing");
+    await expect(editor.locator("strong")).toContainText("bold writing");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+End");
+    await settle(page);
+    await page
+      .getByRole("button", { exact: true, name: "Text alignment" })
+      .click();
+    await page.getByRole("menuitem", { exact: true, name: "Right" }).click();
+    await expect(page.getByRole("menu")).toBeHidden();
+    await page.keyboard.press("ArrowRight");
+    const contextMenu = page.getByRole("menu", {
+      exact: true,
+      name: "Context block actions",
+    });
+    const [first, second] = ["Move me", "Keep me bold writing"];
+    await expect.poll(async () => (await savedIds(page, date)).length).toBe(2);
+    const [firstId, secondId] = await savedIds(page, date);
+    // The bar of a phone takes the place of the keyboard, until the next tap.
+    const writeAgain = async () => {
+      if (isMobile) await placeCaret(lines(editor).first());
+    };
+    const change = async (line: Locator, name: string) => {
+      await line.hover();
+      await expectHandleBeside(line);
+      await blockHandle(page).click();
+      await blockAction(page, name).click();
+      await closeBlockActions(page);
+    };
+    await change(lines(editor).last(), "Move block up");
+    await expect(lines(editor)).toHaveText([second, first]);
+    await expect.poll(() => savedIds(page, date)).toEqual([secondId, firstId]);
+    await change(lines(editor).first(), "Duplicate block");
+    await expect(lines(editor)).toHaveText([second, second, first]);
+    await expect.poll(async () => (await savedIds(page, date)).length).toBe(3);
+    const [originalId, copyId, lastId] = await savedIds(page, date);
+    expect([originalId, lastId]).toEqual([secondId, firstId]);
+    expect(new Set([originalId, copyId, lastId]).size).toBe(3);
+    await writeAgain();
+    await page.keyboard.press("Shift+F10");
+    await expect(
+      contextMenu.getByRole("menuitem", { exact: true, name: "Delete block" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(contextMenu).toBeHidden();
+    await change(lines(editor).nth(1), "Delete block");
+    await expect(lines(editor)).toHaveText([second, first]);
+    await writeAgain();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(lines(editor)).toHaveText([second, second, first]);
+    await expect
+      .poll(() => savedIds(page, date))
+      .toEqual([secondId, copyId, firstId]);
+    await expectSaved(page);
+    await page.reload();
+    const copy = lines(editor).nth(1);
+    await expect(copy.locator("strong")).toContainText("bold writing");
+    await expect(copy).toHaveCSS("text-align", "right");
+  },
+);

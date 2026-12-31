@@ -61,9 +61,9 @@ for (const [name, type] of [
   });
 }
 
-test("Mod+K asks for the address beside the selected words", async ({
-  page,
-}) => {
+test("Mod+K asks for the address beside the selected words", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openNote(page, [
     ...["One", "Two", "Three"].map((text) => block("paragraph", text)),
     block("paragraph", "Seed list"),
@@ -123,11 +123,9 @@ test("Mod+K in a link changes its address", async ({ page }) => {
   );
 });
 
-test("the toolbar and the quote button make way for words that are dragged", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "Drags with a mouse");
+test("the toolbar and the quote button make way for words that are dragged", {
+  tag: "@computer",
+}, async ({ isMobile, page }) => {
   const editor = await openNote(
     page,
     ["One", "Two", "Three"].map((text) => block("paragraph", text)),
@@ -170,7 +168,9 @@ test.describe("with a mouse", () => {
     ["the quote button", "down", "Quote to assistant"],
     ["the toolbar", "up", "Bold"],
   ] as const)
-    test(`selecting goes on over ${name}`, async ({ page }) => {
+    test(`selecting goes on over ${name}`, { tag: "@phone" }, async ({
+      page,
+    }) => {
       const editor = await openNote(
         page,
         ["Title", "One line", "Two words", "Three lines"].map((text) =>

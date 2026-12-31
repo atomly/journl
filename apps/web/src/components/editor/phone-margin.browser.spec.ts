@@ -104,11 +104,9 @@ test("a page has the margins and the handle of the journal on a phone", async ({
   expect(inPage.handle.end).toBeLessThanOrEqual(inPage.text.left);
 });
 
-test("a tap on the first letter reaches the text, also with the handle beside it", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "The handle of a phone");
+test("a tap on the first letter reaches the text, also with the handle beside it", {
+  tag: "@phone",
+}, async ({ page }) => {
   const tapsFirstLetter = async (editor: Locator) => {
     const line = lines(editor).first();
     await line.tap();

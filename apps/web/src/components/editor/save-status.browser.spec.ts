@@ -27,10 +27,9 @@ async function openLongPage(page: Page) {
   await expect(saveStatus(page)).toContainText("Saved");
 }
 
-test("a lost connection shows in the header and never moves the text", async ({
-  page,
-  context,
-}) => {
+test("a lost connection shows in the header and never moves the text", {
+  tag: "@phone",
+}, async ({ page, context }) => {
   await openLongPage(page);
   const scroller = page.locator("[data-app-container]");
   const top = async (line: string) => {

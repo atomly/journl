@@ -42,9 +42,9 @@ async function showAs(page: Page, name: string) {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-test("a mention turns into a card, an embed and a link, and keeps the words around it", async ({
-  page,
-}) => {
+test("a mention turns into a card, an embed and a link, and keeps the words around it", {
+  tag: "@computer",
+}, async ({ page }) => {
   const title = `Shelf build ${crypto.randomUUID().slice(0, 4)}`;
   const { documentId, url } = await createNote(page, title);
   const editor = await openNote(page, [

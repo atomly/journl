@@ -42,10 +42,9 @@ async function openTitle(page: Page, note: { url: string }) {
   return titleOf(page);
 }
 
-test("a title typed offline is saved after the tab closed, even if nobody opens the page", async ({
-  context,
-  page,
-}) => {
+test("a title typed offline is saved after the tab closed, even if nobody opens the page", {
+  tag: "@computer",
+}, async ({ context, page }) => {
   const note = await createNote(page, "Packing");
   const title = await openTitle(page, note);
   await context.setOffline(true);

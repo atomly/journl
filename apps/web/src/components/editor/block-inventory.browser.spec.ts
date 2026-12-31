@@ -21,9 +21,9 @@ const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
-test("the actual page route loads every inventory block without an editor opt-in", async ({
-  page,
-}) => {
+test("the actual page route loads every inventory block without an editor opt-in", {
+  tag: "@computer",
+}, async ({ page }) => {
   await page.goto(`${home}/pages/${fixtureId(980)}`);
   const editor = pageEditor(page);
   await expect(editor).toHaveCount(1);

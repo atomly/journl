@@ -60,11 +60,9 @@ const selected = (editor: Locator) =>
     .locator("[data-block-selected] > * > [data-better-editor-body]")
     .filter({ visible: true });
 
-test("dragging a box from blank space selects whole blocks", async ({
-  isMobile,
-  page,
-}) => {
-  mouseOnly(isMobile);
+test("dragging a box from blank space selects whole blocks", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openPage(page);
   await writeSections(page);
   await drag(
@@ -209,11 +207,9 @@ test("a drag from an empty block or beside a short line selects blocks", async (
     .toBe("Short");
 });
 
-test("a click beside a line or in an empty block puts the caret there", async ({
-  isMobile,
-  page,
-}) => {
-  mouseOnly(isMobile);
+test("a click beside a line or in an empty block puts the caret there", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openPage(page);
   await page.keyboard.type("Short");
   await page.keyboard.press("Enter");

@@ -1,4 +1,4 @@
-import { block, openNote } from "~/testing/browser/document-writer";
+import { block, openNote, savedIds } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockAction,
@@ -73,6 +73,7 @@ test("the menu of a block moves, copies and deletes it with its formatting", {
     block("paragraph", "First"),
     block("paragraph", "Second"),
   ]);
+  const [firstId, secondId] = await savedIds(page);
   const line = lines(editor);
   const plain = await colorOf(line.first());
   await selectLines(line.first(), line.last());
@@ -98,6 +99,10 @@ test("the menu of a block moves, copies and deletes it with its formatting", {
   await page.keyboard.press("ControlOrMeta+z");
   const kept = ["Second", "Second", "First"];
   await expect(line).toHaveText(kept);
+  // Links to the blocks that were there still work.
+  await expect
+    .poll(() => savedIds(page))
+    .toEqual([secondId, expect.any(String), firstId]);
 
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
@@ -105,4 +110,20 @@ test("the menu of a block moves, copies and deletes it with its formatting", {
   // The innermost element around the words has their color.
   for (const words of await editor.getByText(/^(First|Second)$/).all())
     expect(await colorOf(words)).not.toBe(plain);
+});
+
+test("Shift+F10 opens the menu of the block with the cursor", async ({
+  page,
+}) => {
+  const editor = await openNote(page, [
+    block("paragraph", "Buy soil"),
+    block("paragraph", "Water the basil"),
+  ]);
+  await lines(editor).last().click();
+  await page.keyboard.press("Shift+F10");
+  await page
+    .getByRole("menu", { exact: true, name: "Context block actions" })
+    .getByRole("menuitem", { exact: true, name: "Delete block" })
+    .click();
+  await expect(lines(editor)).toHaveText(["Buy soil"]);
 });

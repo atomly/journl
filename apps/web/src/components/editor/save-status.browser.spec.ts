@@ -71,20 +71,6 @@ test("the journal shows a lost connection once, not for every entry", async ({
   await expect(page.getByText(/^Offline/)).toHaveCount(1); // For screen readers.
 });
 
-test("a title that was not saved can be tried again from the header", async ({
-  page,
-}) => {
-  await page.goto(PAGE);
-  await expect(body(page)).toHaveAttribute("contenteditable", "true");
-  await page.route(requests.renames, (route) => route.abort());
-  await page.getByPlaceholder("New page").fill(`Retried ${Date.now()}`);
-  await icon(page, "Title not saved").click();
-  await page.unroute(requests.renames);
-  await page.getByRole("button", { exact: true, name: "Try again" }).click();
-  await expect(saveStatus(page)).toContainText("Saved");
-  await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
-});
-
 test("typing through an editing pause leaves its dialog open, and the header opens it again", async ({
   page,
 }) => {

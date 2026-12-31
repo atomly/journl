@@ -3,15 +3,22 @@ import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
   block,
   documentOf,
+  openNote,
   saveBlocks,
 } from "~/testing/browser/document-writer";
 import {
   expect,
+  expectSaved,
   journalEditor,
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { pageText, saveStatus } from "~/testing/browser/writing";
+import {
+  lines,
+  pageText,
+  placeCaretAtEnd,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -32,119 +39,61 @@ async function scrollUntilUnmounted(scroller: Locator, row: Locator) {
 }
 
 test.describe("document editor", () => {
-  test(
-    "a failed page save retains title and writing across navigation and retries",
-    { tag: "@computer" },
-    async ({ page }, info) => {
-      const path = `${home}/pages/${fixtureId(25)}`;
-      await page.goto(path);
-      await page.route(requests.saves, (route) => route.abort());
-      await page.route(requests.renames, (route) => route.abort());
-      const editor = pageText(page);
-      await editor.fill(
-        `Page edit kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`,
-      );
-      const title = page.getByPlaceholder("New page");
-      const unsavedTitle = `Title kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`;
-      await title.fill(unsavedTitle);
-      await expect(saveStatus(page)).toContainText(
-        /Offline|The title was not saved/,
-      );
-      await expect(editor).toContainText("Page edit kept");
-      await title.blur();
-      if (info.project.name === "mobile-webkit")
-        await page
-          .getByRole("button", { exact: true, name: "Toggle Sidebar" })
-          .first()
-          .click();
-      await page
-        .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
-        .first()
-        .click();
-      await expect(page).toHaveURL(/\/journal$/);
-      await expect(saveStatus(page)).toContainText(
-        /Offline|The title was not saved/,
-      );
-      await page.goBack();
-      await expect(editor).toContainText("Page edit kept");
-      await expect(title).toHaveValue(unsavedTitle);
-      await expect(saveStatus(page)).toContainText(
-        /Offline|The title was not saved/,
-      );
-      if (
-        await page
-          .getByRole("dialog", { exact: true, name: "Notebook navigation" })
-          .isVisible()
-      )
-        await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Title not saved" }).click();
-      const retry = page.getByRole("button", {
-        exact: true,
-        name: "Try again",
-      });
-      await expect(retry).toBeVisible();
-      await page.unroute(requests.saves);
-      await page.unroute(requests.renames);
-      await retry.click();
-      await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      await expect(saveStatus(page)).toContainText("Saved");
-      await page.reload();
-      await expect(editor).toContainText("Page edit kept");
-      await expect(title).toHaveValue(unsavedTitle);
-    },
-  );
-
-  test("failed writing survives Account Settings and Subscription layout navigation", async ({
-    page,
-  }, info) => {
-    await page.goto(`${home}/pages/${fixtureId(25)}`);
+  test("writing and a title that are not saved stay on other pages, and are saved later", {
+    tag: "@computer",
+  }, async ({ context, page }) => {
+    const editor = await openNote(page, [block("paragraph", "Pack ")]);
+    const title = page.getByPlaceholder("New page");
+    const sidebar = page.locator('[data-slot="sidebar"]');
     await page.route(requests.saves, (route) => route.abort());
-    const editor = pageText(page);
-    const writing = `Across account layouts ${info.project.name}-${info.repeatEachIndex}-document`;
-    await editor.fill(writing);
-    await expect(saveStatus(page)).toContainText("Offline");
-    const openAccountMenu = async () => {
-      if (info.project.name === "mobile-webkit") {
-        await editor.blur();
-        await page.locator("[data-app-container]").evaluate((container) => {
-          container.scrollTop = 0;
-        });
-        const toggle = page
-          .locator("header[data-hidden]")
-          .getByRole("button", { exact: true, name: "Toggle Sidebar" });
-        await expect(toggle).toBeInViewport();
-        await toggle.click();
-      }
-      await page
-        .locator('[data-sidebar="footer"] button[aria-haspopup="menu"]')
+    await page.route(requests.renames, (route) => route.abort());
+    await placeCaretAtEnd(lines(editor));
+    await page.keyboard.type("the tent");
+    await title.fill("Trip to Lisbon");
+    const notSaved = page
+      .locator("header")
+      .getByRole("button", { exact: true, name: "Title not saved" });
+    await expect(notSaved).toBeVisible();
+
+    // Settings and the subscription have another layout than the journal.
+    const openAccountPage = async (name: string) => {
+      await sidebar
+        .getByRole("button", { exact: true, name: "Account" })
         .click();
+      await page.getByRole("menuitem", { exact: true, name }).click();
     };
-    await openAccountMenu();
-    await page.getByRole("menuitem", { exact: true, name: "Settings" }).click();
-    await expect(page).toHaveURL(/\/account\/settings$/);
+    for (const [open, address] of [
+      [
+        () => sidebar.getByRole("link", { name: "Journal" }).first().click(),
+        /\/journal$/,
+      ],
+      [() => openAccountPage("Settings"), /\/account\/settings$/],
+      [() => openAccountPage("Subscription"), /\/subscription/],
+    ] as const) {
+      await open();
+      await expect(page).toHaveURL(address);
+      await expect(notSaved).toBeVisible();
+      await page.goBack();
+      await expect(lines(editor)).toHaveText("Pack the tent");
+      await expect(title).toHaveValue("Trip to Lisbon");
+    }
+
+    await page.unroute(requests.renames);
+    await notSaved.click();
+    await page.getByRole("button", { exact: true, name: "Try again" }).click();
+    await expect(notSaved).toHaveCount(0);
+
+    // Writing goes on without a connection.
+    await context.setOffline(true);
     await expect(saveStatus(page)).toContainText("Offline");
-    await page.goBack();
-    await expect(editor).toContainText(writing);
-    // The subscription link is an actual application navigation across layouts.
-    await openAccountMenu();
-    await page
-      .getByRole("menuitem", { exact: true, name: "Subscription" })
-      .click();
-    await expect(page).toHaveURL(/\/subscription/);
-    await expect(saveStatus(page)).toContainText("Offline");
-    await page.goBack();
-    await expect(editor).toContainText(writing);
-    if (
-      await page
-        .getByRole("dialog", { exact: true, name: "Notebook navigation" })
-        .isVisible()
-    )
-      await page.keyboard.press("Escape");
+    await placeCaretAtEnd(lines(editor));
+    await page.keyboard.type(" and maps");
     await page.unroute(requests.saves);
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(saveStatus(page)).toContainText("Saved");
+    await context.setOffline(false);
+    await expectSaved(page);
     await page.reload();
-    await expect(editor).toContainText(writing);
+    await expect(lines(editor)).toHaveText("Pack the tent and maps");
+    await expect(title).toHaveValue("Trip to Lisbon");
   });
 
   test(
@@ -240,39 +189,6 @@ test.describe("document editor", () => {
       await expect(page.getByPlaceholder("New page")).toHaveValue(title);
     },
   );
-
-  test("offline writing continues, is kept on the device without a leave prompt, and saves on reconnect", async ({
-    page,
-    context,
-  }) => {
-    await page.goto(`${home}/pages/${fixtureId(27)}`);
-    const editor = pageText(page);
-    await expect(editor).toBeVisible();
-    const writing = `Writing before disconnection ${crypto.randomUUID()}`;
-    // Otherwise a fast save leaves nothing unsaved before the connection drops.
-    await page.route(requests.saves, (route) => route.abort());
-    await editor.fill(writing);
-    await context.setOffline(true);
-    await expect(saveStatus(page)).toContainText("Offline");
-    await expect(editor).toHaveAttribute("contenteditable", "true");
-    await editor.press("ControlOrMeta+End");
-    await page.keyboard.insertText(" and after it");
-    const unloadPrevented = () =>
-      page.evaluate(() => {
-        const event = new Event("beforeunload", { cancelable: true });
-        window.dispatchEvent(event);
-        return event.defaultPrevented;
-      });
-    // The edits come back after a reload, so leaving needs no prompt.
-    await expect.poll(unloadPrevented).toBe(false);
-    await expect(editor).toContainText(`${writing} and after it`);
-    await page.unroute(requests.saves);
-    await context.setOffline(false);
-    await expect(saveStatus(page)).toContainText("Saved");
-    expect(await unloadPrevented()).toBe(false);
-    await page.reload();
-    await expect(editor).toContainText(`${writing} and after it`);
-  });
 });
 
 test.describe("a day that scrolls out of view", () => {

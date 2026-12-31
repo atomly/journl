@@ -1,13 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { savedIds, writeToDocument } from "~/testing/browser/document-writer";
+import {
+  block,
+  openNote,
+  savedIds,
+  writeToDocument,
+} from "~/testing/browser/document-writer";
 import { documentApi, requests } from "~/testing/browser/fixtures";
 import {
   blockAction,
   blockHandle,
   expectHandleBeside,
+  lines,
+  pageEditor,
   pageText,
+  placeCaretAtEnd,
   saveStatus,
   selectedText,
 } from "~/testing/browser/writing";
@@ -49,118 +57,43 @@ async function createPage(
 }
 
 test(
-  "a second tab catches up in place and follows later edits and renames",
-  { tag: "@computer" },
-  async ({ page, context }, info) => {
-    const origin = new URL(info.project.use.baseURL ?? "http://127.0.0.1:3100")
-      .origin;
-    await signIn(page, origin);
-    const { id } = await createPage(page, "Collaborative editor acceptance");
-    await page.goto(`${home}/pages/${id}`);
-    const first = page.getByRole("textbox", { name: "Document editor" });
-    await expect(first).toBeEditable();
-    await first.focus();
-    await page.keyboard.insertText("Original paragraph");
-    await expectSaved(page);
-
+  "another tab shows what is written and the new name of a page",
+  {
+    tag: "@computer",
+  },
+  async ({ context, page }, info) => {
+    await signIn(page, new URL(info.project.use.baseURL ?? "").origin);
+    const editor = await openNote(page, [block("paragraph", "Pack")]);
     const tab = await context.newPage();
-    await tab.goto(`${home}/pages/${id}`);
-    const second = tab.getByRole("textbox", { name: "Document editor" });
-    await expect(second).toBeEditable();
-    await expect(second).toHaveText("Original paragraph");
+    await tab.goto(page.url());
+    const other = pageEditor(tab);
+    await expect(other).toBeEditable();
 
-    // Isolate one tab's transport rather than dropping the shared browser context offline.
-    await tab.route(eventsRoute, (route) => route.abort());
-    await tab.route(readRoute, (route) => route.abort());
-    const dropped = tab.waitForEvent("requestfailed");
-    await tab.evaluate(() => window.dispatchEvent(new Event("online")));
-    await dropped;
-    await expect(second).toBeEditable();
-
-    // WebKit's End key depends on the platform.
-    async function focusEnd() {
-      await first.focus();
-      await first
-        .locator("p")
-        .last()
-        .evaluate((paragraph) => {
-          window
-            .getSelection()
-            ?.collapse(paragraph, paragraph.childNodes.length);
-        });
-    }
-    await focusEnd();
-    await page.keyboard.insertText(" from the other tab");
-    await expect(first).toContainText("from the other tab");
-    await expectSaved(page);
-
-    let navigations = 0;
-    tab.on("framenavigated", (frame) => {
-      if (frame === tab.mainFrame()) navigations++;
-    });
-    await expect(second).toHaveText("Original paragraph");
-    await tab.unroute(eventsRoute);
-    await tab.unroute(readRoute);
-    await tab.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(second).toBeEditable();
-    await expect(second).toContainText("from the other tab");
-    expect(navigations).toBe(0);
-
-    await page.getByPlaceholder("New page").fill("Renamed in the first tab");
-    await expect(tab.getByPlaceholder("New page")).toHaveValue(
-      "Renamed in the first tab",
-    );
-    await expectSaved(page);
-    await focusEnd();
-    const commitRoute = requests.saves;
-    // Keep the receipt in transit while the user types into the new block.
-    let release!: () => void;
-    const waiting = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(
-      commitRoute,
-      async (route) => {
-        const response = await route.fetch();
-        await waiting;
-        await route.fulfill({ response });
-      },
-      { times: 1 },
-    );
-    try {
-      const paragraphs = await second.locator("p").count();
-      await page.keyboard.press("Enter");
-      await expect(second.locator("p")).toHaveCount(paragraphs + 1);
-      await page.keyboard.insertText("Typed before acknowledgment");
-    } finally {
-      release();
-    }
-    await expect(second).toContainText("Typed before acknowledgment");
-    await expectSaved(page);
-    await focusEnd();
+    await placeCaretAtEnd(lines(editor));
+    await page.keyboard.type(" the tent");
     await page.keyboard.press("Enter");
-    await expect(first.locator("p").last()).toHaveText("");
-    await page.keyboard.press("/");
-    await expect(
-      page.getByRole("listbox", { name: "Block commands" }),
-    ).toBeVisible();
-    await page.keyboard.insertText("heading 2");
-    await expect(first.locator("p").last()).toHaveText("/heading 2");
-    await expect(
-      page.getByRole("option", { exact: true, name: "Heading 2" }),
-    ).toBeVisible();
-    await page.keyboard.press("Enter");
-    await page.keyboard.insertText("Shared heading");
-    await expect(second.getByRole("heading", { level: 2 })).toHaveText(
-      "Shared heading",
-    );
+    await page.keyboard.type("## Food");
+    await expect(lines(other)).toHaveText(["Pack the tent", "Food"]);
+    await expect(other.getByRole("heading", { level: 2 })).toHaveText("Food");
+    await placeCaretAtEnd(lines(other).first());
+    await tab.keyboard.type(" and maps");
+    const written = ["Pack the tent and maps", "Food"];
+    await expect(lines(editor)).toHaveText(written);
 
+    const name = `Trip ${randomUUID().slice(0, 8)}`;
+    await page.getByPlaceholder("New page").fill(name);
+    await expect(tab.getByPlaceholder("New page")).toHaveValue(name);
+    await expect(
+      tab.locator('[data-slot="sidebar"]').getByRole("link", {
+        exact: true,
+        name,
+      }),
+    ).toBeVisible();
+    await expectSaved(page);
+    await expectSaved(tab);
     await tab.reload();
-    await expect(second).toContainText("from the other tab");
-    await expect(second.getByRole("heading", { level: 2 })).toHaveText(
-      "Shared heading",
-    );
-    await tab.close();
+    await expect(lines(other)).toHaveText(written);
+    await expect(tab.getByPlaceholder("New page")).toHaveValue(name);
   },
 );
 

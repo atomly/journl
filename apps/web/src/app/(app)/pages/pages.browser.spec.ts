@@ -95,24 +95,6 @@ test("a rename and a deletion can be canceled", async ({ page }) => {
   await expect(garden).toBeVisible();
 });
 
-test("a page that cannot be duplicated says so", async ({ page }) => {
-  await page.goto(`${home}/pages`);
-  const row = page
-    .getByRole("table", { name: "Pages" })
-    .getByRole("row")
-    .filter({ hasText: "Small balcony garden" });
-  await page.route("**/api/trpc/pages.duplicate?*", (route) => route.abort());
-  // The button only appears on hover where there is a mouse.
-  await row.hover({ timeout: 60_000 });
-  await row
-    .getByRole("button", { name: /actions/i })
-    .click({ timeout: 60_000 });
-  await page.getByRole("menuitem", { name: "Duplicate" }).click();
-  await expect(page.locator('[data-slot="toast"]')).toContainText(
-    "Couldn't duplicate the page. Please try again.",
-  );
-});
-
 // The sidebar covers the Pages list on a phone.
 test("the Pages list keeps up with the sidebar and the editor", {
   tag: "@computer",

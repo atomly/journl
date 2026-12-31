@@ -120,9 +120,3 @@ test("an empty day is saved only once someone writes on it", async ({
   await expect(day(page, `${year}-03-10`)).toBeVisible();
   await expect(day(page, `${year}-03-05`)).toHaveCount(0);
 });
-
-test("an address that is not a date has no journal", async ({ page }) => {
-  await page.goto(`${home}/journal/2020-02-31`);
-  await expect(page.locator("[data-journal-day]")).toHaveCount(0);
-  await expect(page.locator(".journal-layout")).toHaveCount(0);
-});

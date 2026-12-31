@@ -54,6 +54,28 @@ export const Message = meta.story({
 
 const rename = { onCancel: fn(), onRename: fn() };
 
+/** Escape gives up the new name, and leaving the field doesn't save it. */
+export const RenameCanceled = meta.story({
+  args: {
+    children: (
+      <PagesTableRow>
+        <TableCell className="journl-pages-name">
+          <PageNameInput failed={false} name="Packing list" {...rename} />
+        </TableCell>
+        <TableCell colSpan={2}>Trips</TableCell>
+      </PagesTableRow>
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    const name = canvas.getByRole("textbox", { name: "Page title" });
+    await expect(name).toHaveFocus();
+    await userEvent.type(name, " for Lisbon{Escape}");
+    await expect(name).not.toHaveFocus();
+    await expect(rename.onCancel).toHaveBeenCalledOnce();
+    await expect(rename.onRename).not.toHaveBeenCalled();
+  },
+});
+
 /** The name that someone gave stays, to try again or to give up. */
 export const RenameNotSaved = meta.story({
   args: {

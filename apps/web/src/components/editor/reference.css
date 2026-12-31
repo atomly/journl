@@ -273,10 +273,7 @@
   background-color: color-mix(in srgb, var(--ring) 4%, transparent);
 }
 
-/* Select the reference surface itself, without a second wrapper outline. */
 .better-editor-tiptap
-  :is([data-atom-selected], .ProseMirror-selectednode)
-  > :is(.content-reference-card, .content-embed) {
-  border-color: var(--ring);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ring) 45%, transparent);
+  :is([data-block-type="referenceCard"], [data-block-type="contentEmbed"]) {
+  --better-editor-block-corners: var(--radius) / calc(var(--radius) + 3px);
 }

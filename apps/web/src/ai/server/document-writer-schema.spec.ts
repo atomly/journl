@@ -1,7 +1,14 @@
 import { applyDocumentOperations } from "@acme/document";
+import {
+  standardSchemaToJSONSchema,
+  toStandardSchema,
+} from "@mastra/core/schema";
 import { expect, test } from "vitest";
 import { compileWriterOperations } from "./document-writer-operations";
-import { decodeWriterOutput } from "./document-writer-schema";
+import {
+  decodeWriterOutput,
+  writerModelSchema,
+} from "./document-writer-schema";
 
 test("strict streamed operations decode nullable options without losing table or inline metadata", async () => {
   const proposal = await decodeWriterOutput({
@@ -151,10 +158,6 @@ test("wire validation retains useful issue paths and rejects forbidden atom cont
 });
 
 test("the provider grammar selects operation type first and cannot generate null operations", async () => {
-  const { standardSchemaToJSONSchema, toStandardSchema } = await import(
-    "@mastra/core/schema"
-  );
-  const { writerModelSchema } = await import("./document-writer-schema");
   const schema = standardSchemaToJSONSchema(
     toStandardSchema(writerModelSchema),
     { io: "input" },

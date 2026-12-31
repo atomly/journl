@@ -35,9 +35,21 @@ async function openPage(page: Page, text: string) {
   return { editor, path };
 }
 
-/** Return to a tab. Playwright keeps every page focused, so send the event. */
+/**
+ * Return to a tab. Playwright keeps every page focused, so send the event.
+ *
+ * Without a session, the tab can also leave by itself, just before or while it
+ * gets the focus: when another tab signs out, or when a request is refused. A
+ * note asks for its backlinks a second after it was saved. Then the page is
+ * gone. Its new address says if it left for the right place.
+ */
 async function focusTab(page: Page) {
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page
+    .evaluate(() => window.dispatchEvent(new Event("focus")))
+    .catch((error: Error) => {
+      if (!error.message.includes("Execution context was destroyed"))
+        throw error;
+    });
 }
 
 const signInURL = (path: string) =>
@@ -100,8 +112,9 @@ test.describe("after the session ends on the server", () => {
     context,
   }) => {
     const { path } = await openPage(page, "Read me offline");
-    await endSession(page);
+    // Offline first, or the tab could hear that its session has ended.
     await context.setOffline(true);
+    await endSession(page);
     const failedCheck = page.waitForEvent("requestfailed", (request) =>
       request.url().includes(GET_SESSION),
     );
@@ -145,11 +158,7 @@ test("signing out in another tab signs this one out", async ({
   const other = await context.newPage();
   await other.goto("/auth/sign-out");
   await expect(other).toHaveURL("/");
-  // The tab can also leave by itself, just before or while it gets the focus.
-  // Then its page is gone. The address says if it really signed out.
-  await focusTab(page).catch((error: Error) => {
-    if (!error.message.includes("Execution context was destroyed")) throw error;
-  });
+  await focusTab(page);
   await expect(page).toHaveURL(signInURL(path));
 });
 

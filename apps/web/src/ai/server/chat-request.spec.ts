@@ -1,3 +1,4 @@
+import { toAISdkMessages } from "@mastra/ai-sdk/ui";
 import { describe, expect, it } from "vitest";
 import { testWorkspaceSelection } from "~/testing/workspace";
 import { InvalidChatRequest, parseJournlChatRequest } from "./chat-request";
@@ -80,7 +81,6 @@ describe("chat request boundary", () => {
 });
 
 it("accepts new input without replaying a stored Mastra error part", async () => {
-  const { toAISdkMessages } = await import("@mastra/ai-sdk/ui");
   const history = toAISdkMessages(
     [
       {

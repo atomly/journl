@@ -314,14 +314,23 @@ function openLive({
     if (automatic) scheduleEdits();
   });
 
-  const restored = shared?.left.then((all) => {
-    const records = all.get(documentId);
-    if (!records || ended) return;
-    all.delete(documentId);
+  /** Whether closed tabs left something that is not in here yet. */
+  const isAwaited = async () => (await shared?.left)?.has(documentId) ?? false;
+
+  /**
+   * Take in what closed tabs left. An edit that may have been sent has to be
+   * saved first, because it can't move onto another copy any more.
+   */
+  async function receive() {
+    const all = await shared?.left;
+    const records = all?.get(documentId);
+    if (!records || ended || left || queue.some(({ sealed }) => sealed)) return;
+    all?.delete(documentId);
     restore(records);
     keep();
     changed();
-  });
+  }
+  const restored = shared && receive();
 
   /** Show what closed tabs left, where that is possible before it is saved. */
   function restore(records: readonly UnsentEdits[]) {
@@ -533,15 +542,15 @@ function openLive({
 
   /** Send what is unsaved, or else read what is missing. */
   async function catchUp() {
-    await restored;
-    if (isStopped()) return;
-    if (left) await sendLeft(left);
-    let [edit] = queue;
-    while (edit && !isStopped()) {
-      await sendEdit(edit);
-      [edit] = queue;
+    for (let isFirst = true; ; isFirst = false) {
+      await receive();
+      if (isStopped()) return;
+      if (left) await sendLeft(left);
+      const [edit] = queue;
+      if (!edit || isStopped()) break;
       // Typing that arrived meanwhile waits for the rest of its batch.
-      if (edit && edit.dueAt > Date.now()) return;
+      if (!isFirst && edit.dueAt > Date.now()) return;
+      await sendEdit(edit);
     }
     if (isBehind() && !isStopped()) await read();
   }
@@ -660,8 +669,8 @@ function openLive({
           throw new DocumentError(
             error.kind === "unreachable" ? "refused" : error.kind,
           );
-        await (isUnsaved() ? run() : running);
-      } while (isUnsaved());
+        await (isUnsaved() || (await isAwaited()) ? run() : running);
+      } while (isUnsaved() || (await isAwaited()));
     },
     offer,
     /** @returns A function that stops listening. */

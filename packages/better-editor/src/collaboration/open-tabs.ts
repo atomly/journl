@@ -29,11 +29,28 @@ export function openTab(locks = globalThis.navigator?.locks) {
   const send = (message: Message) => channel.postMessage(message);
   const answers = new Set<(tab: string) => void>();
   const clearListeners = new Set<(account: string) => void>();
+  const closeListeners = new Set<() => void>();
+
+  /**
+   * Tell `onClosed` listeners once another tab is gone. Its lock is free then.
+   * A closed tab that is still busy keeps it until it is done. Without Web
+   * Locks nobody can tell.
+   */
+  function watch(tab: string) {
+    locks
+      ?.request(`${LOCK}${tab}`, { mode: "shared" }, () => {})
+      .then(() => {
+        for (const listener of [...closeListeners]) listener();
+      })
+      .catch(() => {});
+  }
   channel.addEventListener("message", ({ data }) => {
     if (!isMessage(data)) return;
     if (data.type === "who-is-open") send({ tab: id, type: "open" });
-    else if (data.type === "open") for (const add of answers) add(data.tab);
-    else for (const listener of clearListeners) listener(data.account);
+    else if (data.type === "open") {
+      for (const add of answers) add(data.tab);
+      watch(data.tab);
+    } else for (const listener of clearListeners) listener(data.account);
   });
 
   let release = () => {};
@@ -49,6 +66,31 @@ export function openTab(locks = globalThis.navigator?.locks) {
       .catch(() => resolve(false));
   });
 
+  /** The IDs of the other open tabs. */
+  async function others(): Promise<ReadonlySet<string>> {
+    const open = new Set<string>();
+    if (locks && (await isLocked)) {
+      const { held = [] } = await locks.query();
+      for (const { name } of held)
+        if (name?.startsWith(LOCK)) open.add(name.slice(LOCK.length));
+    } else {
+      const add = (tab: string) => open.add(tab);
+      answers.add(add);
+      send({ type: "who-is-open" });
+      await new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
+      answers.delete(add);
+    }
+    open.delete(id);
+    return open;
+  }
+
+  // Watch the tabs that are open, and let them watch this one.
+  void isLocked.then(async (locked) => {
+    if (!locked) return;
+    send({ tab: id, type: "open" });
+    for (const tab of await others()) watch(tab);
+  });
+
   return {
     /** Tell every other tab that the edits of an account are deleted. */
     announceCleared: (account: string) => send({ account, type: "cleared" }),
@@ -60,24 +102,17 @@ export function openTab(locks = globalThis.navigator?.locks) {
     onCleared(listener: (account: string) => void) {
       clearListeners.add(listener);
     },
+    /**
+     * Hear when another tab is gone.
+     *
+     * @returns A function that stops listening.
+     */
+    onClosed(listener: () => void) {
+      closeListeners.add(listener);
+      return () => void closeListeners.delete(listener);
+    },
     /** Resolves once other tabs can see this one. */
     opened: isLocked.then(() => {}),
-    /** The IDs of the other open tabs. */
-    async others(): Promise<ReadonlySet<string>> {
-      const open = new Set<string>();
-      if (locks && (await isLocked)) {
-        const { held = [] } = await locks.query();
-        for (const { name } of held)
-          if (name?.startsWith(LOCK)) open.add(name.slice(LOCK.length));
-      } else {
-        const add = (tab: string) => open.add(tab);
-        answers.add(add);
-        send({ type: "who-is-open" });
-        await new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
-        answers.delete(add);
-      }
-      open.delete(id);
-      return open;
-    },
+    others,
   };
 }

@@ -94,7 +94,8 @@ The same account always gets the same object. For another place, implement
 
 - Opening a document restores the edits that closed tabs left.
 - `sendUnsentEdits({ definition, storage, transport })` sends them for
-  documents that nobody opens again. Call it once when the app starts.
+  documents that nobody opens again, and those of a tab that is still closing.
+  Call it once when the app starts. It returns a function that stops it.
 - Before signing out, check `storage.count()` and ask first. `storage.clear()`
   deletes the edits in every tab.
 

@@ -52,14 +52,22 @@ function createServer(title: string, { keepsIds = true } = {}) {
 
 /** The tabs that are open on the device. */
 const openTabs = new Set<string>();
+const closeListeners = new Set<() => void>();
 function openTab(server: ReturnType<typeof createServer>) {
   const id = `tab ${openTabs.size}-${Math.random()}`;
   openTabs.add(id);
   const tab: Tab = {
     announceCleared: () => {},
-    close: () => void openTabs.delete(id),
+    close() {
+      openTabs.delete(id);
+      for (const listener of [...closeListeners]) listener();
+    },
     id,
     onCleared: () => {},
+    onClosed(listener) {
+      closeListeners.add(listener);
+      return () => void closeListeners.delete(listener);
+    },
     opened: Promise.resolve(),
     others: async () => new Set([...openTabs].filter((other) => other !== id)),
   };
@@ -87,6 +95,7 @@ function openTab(server: ReturnType<typeof createServer>) {
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   openTabs.clear();
+  closeListeners.clear();
   vi.restoreAllMocks();
 });
 
@@ -150,6 +159,18 @@ test("a title that was typed offline is saved after the tab closed", async () =>
 
   // Nobody opens the page.
   openTab(server);
+  await vi.waitFor(() => expect(server.title).toBe("Shopping list"));
+});
+
+test("a title of a tab that is still closing is saved by the next one", async () => {
+  const server = createServer("List");
+  const before = openTab(server);
+  server.offline = true;
+  before.open().update("Shopping list", NEVER);
+  const after = openTab(server);
+  await expect(after.titles.storage.take()).resolves.toEqual([]);
+  server.offline = false;
+  before.close();
   await vi.waitFor(() => expect(server.title).toBe("Shopping list"));
 });
 
@@ -292,6 +313,7 @@ test("signing out while another tab takes titles over leaves nothing on the devi
     close: () => {},
     id: "new",
     onCleared: () => {},
+    onClosed: () => () => {},
     opened: Promise.resolve(),
     others: () =>
       new Promise((resolve) => {

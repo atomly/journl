@@ -88,7 +88,21 @@ export async function publicWebDestination(value: string, signal: AbortSignal) {
   return { addresses, url };
 }
 
-const MAX_BYTES = 256 * 1024;
+/** What a page says about itself stands near its start. */
+export const MAX_BYTES = 256 * 1024;
+
+/** Read a response up to the limit. The rest of a longer one isn't fetched. */
+async function readStart(response: AsyncIterable<Buffer>) {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of response) {
+    chunks.push(chunk);
+    bytes += chunk.length;
+    if (bytes >= MAX_BYTES) break;
+  }
+  return Buffer.concat(chunks).subarray(0, MAX_BYTES).toString("utf8");
+}
+
 async function readPublicResponse(
   value: string,
   signal: AbortSignal,
@@ -154,20 +168,7 @@ async function readPublicResponse(
               reject(new Error("No bounded HTML preview"));
               return;
             }
-            const chunks: Buffer[] = [];
-            let bytes = 0;
-            response.on("data", (chunk: Buffer) => {
-              bytes += chunk.length;
-              if (bytes > MAX_BYTES) {
-                response.destroy(new Error("Preview response too large"));
-                return;
-              }
-              chunks.push(chunk);
-            });
-            response.on("error", reject);
-            response.on("end", () =>
-              resolve({ html: Buffer.concat(chunks).toString("utf8") }),
-            );
+            readStart(response).then((html) => resolve({ html }), reject);
           },
         );
         request.on("error", reject);
@@ -181,7 +182,7 @@ async function readPublicResponse(
   throw new Error("Too many preview redirects");
 }
 
-/** Full document, bounded by bytes and deadline, including body JSON-LD. */
+/** The start of a page, bounded by bytes and deadline, including body JSON-LD. */
 export function readPublicHtml(value: string, signal: AbortSignal) {
   return readPublicResponse(value, signal);
 }

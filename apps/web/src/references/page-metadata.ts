@@ -9,14 +9,6 @@ const MAX_DEPTH = 1000;
 const IMAGE_FILE =
   /^(?:https?:\/\/.*|[A-Za-z0-9.-]+)\.(?:apng|bmp|gif|ico|cur|jpe?g|jfif|pjpeg|pjp|png|svg|tiff?|webp)(?:\?[^.]*)?$/;
 
-type TextField =
-  | "description"
-  | "entryTitle"
-  | "heading"
-  | "headingLink"
-  | "postTitle"
-  | "title";
-
 export type PageMetadata = {
   title?: string;
   description?: string;
@@ -30,17 +22,12 @@ export type PageMetadata = {
 /** Reads what a page says about itself, without building a tree or running anything. */
 export function readPageMetadata(html: string): PageMetadata {
   const meta = new Map<string, string[]>();
-  const texts = new Map<TextField, string>();
-  /** The elements whose text is being read, with the depth they opened at. */
-  const reading = new Map<TextField, number>();
   const linkedData: unknown[] = [];
   let firstImage: string | undefined;
+  let title: string | undefined;
   let script: string | undefined;
+  let readingTitle = false;
   let depth = 0;
-
-  function read(field: TextField) {
-    if (!reading.has(field)) reading.set(field, depth);
-  }
 
   const parser = new Parser({
     onclosetag(name) {
@@ -49,8 +36,7 @@ export function readPageMetadata(html: string): PageMetadata {
         if (data !== undefined) linkedData.push(data);
         script = undefined;
       }
-      for (const [field, openedAt] of reading)
-        if (openedAt === depth) reading.delete(field);
+      if (name === "title") readingTitle = false;
       depth--;
     },
     onopentag(name, attributes) {
@@ -78,22 +64,12 @@ export function readPageMetadata(html: string): PageMetadata {
         if (attributes.src && IMAGE_FILE.test(attributes.src))
           firstImage ??= attributes.src;
       } else if (name === "title") {
-        if (!texts.has("title")) read("title");
-      } else if (name === "a" && reading.has("heading")) {
-        read("headingLink");
+        readingTitle = title === undefined;
       }
-      const classes = attributes.class;
-      if (classes) {
-        if (/(?:^|\s)post-title(?:\s|$)/.test(classes)) read("postTitle");
-        if (/(?:^|\s)entry-title(?:\s|$)/.test(classes)) read("entryTitle");
-        if (name === "h1" && /title/i.test(classes)) read("heading");
-      }
-      if (attributes.id === "description") read("description");
     },
     ontext(text) {
       if (script !== undefined) script += text;
-      for (const field of reading.keys())
-        texts.set(field, (texts.get(field) ?? "") + text);
+      if (readingTitle) title = (title ?? "") + text;
     },
   });
   parser.end(html);
@@ -118,20 +94,12 @@ export function readPageMetadata(html: string): PageMetadata {
     description:
       last("og:description") ||
       first("description") ||
-      first("itemprop:description") ||
-      texts.get("description"),
+      first("itemprop:description"),
     image:
       largest("og:image", "og:image:secure_url", "og:image", "og:image:url") ||
       firstImage,
     linkedData,
-    title:
-      last("og:title") ||
-      texts.get("title") ||
-      first("title") ||
-      texts.get("postTitle") ||
-      texts.get("entryTitle") ||
-      texts.get("headingLink") ||
-      texts.get("heading"),
+    title: last("og:title") || title || first("title"),
     twitterDescription: last("twitter:description"),
     twitterImage: largest(
       "twitter:image",

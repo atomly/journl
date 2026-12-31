@@ -33,7 +33,7 @@ export type ListStart = { key: string; offset: number };
  *
  * @param options.arriving - True while the list holds the row it opened at.
  * @param options.estimateHeight - The height of a row until it was measured.
- * @param options.heldBy - Counts how far the list moved the page by itself.
+ * @param options.movedByList - Counts how far the list moved the page by itself.
  * @param options.header - Content above the first row. It can change height too.
  * @param options.loading - More rows are on their way.
  * @param options.start - Without it, the list opens at its very top.
@@ -43,7 +43,7 @@ export function LongList<Row extends { key: string }>({
   children,
   estimateHeight,
   header,
-  heldBy,
+  movedByList,
   loading,
   rows: loaded,
   scroller,
@@ -53,7 +53,7 @@ export function LongList<Row extends { key: string }>({
   children: (row: Row) => ReactNode;
   estimateHeight: (row: Row) => number;
   header: ReactNode;
-  heldBy: RefObject<number>;
+  movedByList: RefObject<number>;
   loading: boolean;
   rows: readonly Row[];
   scroller: HTMLElement;
@@ -131,7 +131,7 @@ export function LongList<Row extends { key: string }>({
     scrollToFn: (offset, options, instance) => {
       const before = scroller.scrollTop;
       elementScroll(offset, options, instance);
-      heldBy.current += scroller.scrollTop - before;
+      movedByList.current += scroller.scrollTop - before;
     },
   });
   // The rule of the list itself, without its exception: a row above that changes
@@ -162,9 +162,9 @@ export function LongList<Row extends { key: string }>({
   // Comes last: the effects above, and those of the list, set the scroll too.
   useHoldStart({
     arriving,
-    heldBy,
     list,
     loading,
+    movedByList,
     onScroll: () => report.current?.(scroller.scrollTop, false),
     rows,
     scroller,
@@ -211,7 +211,7 @@ function indexOf(rows: readonly { key: string }[], start?: ListStart) {
  */
 function useHoldStart({
   arriving,
-  heldBy,
+  movedByList,
   list,
   loading,
   onScroll,
@@ -220,7 +220,7 @@ function useHoldStart({
   start,
 }: {
   arriving: RefObject<boolean>;
-  heldBy: RefObject<number>;
+  movedByList: RefObject<number>;
   list: Virtualizer<HTMLElement, Element>;
   loading: boolean;
   onScroll: () => void;
@@ -238,7 +238,7 @@ function useHoldStart({
     const before = scroller.scrollTop;
     if (Math.abs(before - top) < 1) return true;
     scroller.scrollTop = top;
-    heldBy.current += scroller.scrollTop - before;
+    movedByList.current += scroller.scrollTop - before;
     // The browser reports this only in the next frame. Until then, the list
     // would mount the rows around its old position, and go back there when a
     // row changes height.

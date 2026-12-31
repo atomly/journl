@@ -7,8 +7,8 @@ import { AppHeader } from "~/app/(app)/@header/_components/app-header";
 
 const fixture = vi.hoisted(() => ({
   arriving: { current: false },
-  heldBy: { current: 0 },
   isMobile: true,
+  movedByList: { current: 0 },
   scrollElement: null as HTMLDivElement | null,
 }));
 
@@ -18,7 +18,7 @@ vi.mock("~/components/ui/use-shell-viewport", () => ({
 vi.mock("~/app/(app)/journal/_components/journal-provider", () => ({
   useJournal: () => ({
     arriving: fixture.arriving,
-    heldBy: fixture.heldBy,
+    movedByList: fixture.movedByList,
   }),
 }));
 vi.mock("~/app/_components/app-layout-provider", () => ({

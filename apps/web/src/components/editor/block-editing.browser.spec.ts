@@ -15,6 +15,7 @@ import {
   closeBlockActions,
   colorOf,
   copied,
+  expectHandleBeside,
   expectOutline,
   lines,
   pageEditor,
@@ -59,7 +60,7 @@ test("selected blocks indent together and a child handle remains stable across i
   if (!rect) throw new Error("Child row missing");
   await page.mouse.move(rect.x - 16, rect.y + 12);
   const handle = blockHandle(page);
-  await expect(handle).toBeVisible();
+  await expectHandleBeside(child);
   expect((await handle.boundingBox())?.width).toBe(isMobile ? 10 : 12);
   await handle.click();
   await expect(blockAction(page, "Undo")).toBeVisible();
@@ -126,6 +127,7 @@ test("tables are discoverable and row/column edits save on the actual route", as
   await expect(table.locator("tr").first().locator("td")).toHaveCount(3);
   const change = async (axis: string, name: string) => {
     await table.locator("td").first().hover();
+    await expectHandleBeside(table);
     await blockHandle(page).click();
     // The bar of a phone has one list with everything for the table.
     if (isMobile) await blockAction(page, "Table").click();

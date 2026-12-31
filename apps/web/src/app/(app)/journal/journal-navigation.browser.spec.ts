@@ -215,7 +215,12 @@ test.describe("with saved writing", () => {
       element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
       element.scrollTop += 900;
     });
-    await page.waitForTimeout(500);
+    // The reload returns to the saved place, which follows a moment later.
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.history.state.journalPosition?.offset),
+      )
+      .toBeGreaterThan(500);
     const place = await top(page, long);
     expect(place).toBeLessThan(-500);
     await page.reload();

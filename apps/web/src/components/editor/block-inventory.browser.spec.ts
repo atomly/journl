@@ -7,6 +7,7 @@ import {
   blockAction,
   blockHandle,
   closeBlockActions,
+  expectHandleBeside,
   expectOutline,
   lines,
   outline,
@@ -57,6 +58,7 @@ test("split, duplicate, nest, undo and reload preserve committed block identitie
   await page.keyboard.insertText(marker);
   const written = lines(editor).filter({ hasText: marker });
   await written.hover();
+  await expectHandleBeside(written);
   await blockHandle(page).click();
   await blockAction(page, "Duplicate block").click();
   await closeBlockActions(page);

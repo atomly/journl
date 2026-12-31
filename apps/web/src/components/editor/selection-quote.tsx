@@ -180,7 +180,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
         <PopoverContent
           anchor={selectionAnchor(editor)}
           aria-label="Quote selection"
-          className="journl-selection-quote w-66 gap-2 rounded-xl"
+          className="journl-selection-quote w-66 gap-2 rounded-sm"
           collisionPadding={8}
           finalFocus={() => restoreEditorFocus(editor)}
           initialFocus={input}
@@ -215,7 +215,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
               onMouseDown={(event) => event.preventDefault()}
               size="icon"
             >
-              <ArrowUpIcon />
+              <ArrowUpIcon className="size-6" />
             </Button>
           </div>
         </PopoverContent>

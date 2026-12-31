@@ -450,13 +450,8 @@ test.describe("with a mouse", () => {
     await hold(page, line.first());
     await page.mouse.move(first.x + 40, 480, { steps: 8 });
     // The mouse rests, and the page goes on.
-    await expect(line.last()).toBeInViewport();
-    // Away from the edge it stops, so the last line holds still.
-    await page.mouse.move(first.x + 40, 280);
-    await line
-      .last()
-      .evaluate((node) => node.scrollIntoView({ block: "center" }));
-    await over(page, line.last());
+    await expect(line.last()).toBeInViewport({ ratio: 1 });
+    await expectDropLine(page);
     await page.mouse.up();
     await expect(line.last()).toHaveText("Line 1");
     await expect(line).toHaveCount(18);

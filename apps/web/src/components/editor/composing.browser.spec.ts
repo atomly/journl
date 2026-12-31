@@ -32,9 +32,9 @@ for (const device of ["a computer", "Android"])
       ["a line with text", "text"],
       ["an empty line", ""],
     ] as const)
-      test(`a letter that is taken back leaves the start of ${name} alone`, async ({
-        page,
-      }) => {
+      test(`a letter that is taken back leaves the start of ${name} alone`, {
+        tag: "@computer",
+      }, async ({ page }) => {
         const editor = await openNote(page, [text("Above"), text(content)]);
         await placeCaret(lines(editor).last(), 0);
         const input = await InputMethod.open(page);
@@ -72,7 +72,9 @@ for (const device of ["a computer", "Android"])
       await expectOutline(editor, ["Above nownext"]);
     });
 
-    test("a word never replaces selected blocks", async ({ page }) => {
+    test("a word never replaces selected blocks", { tag: "@computer" }, async ({
+      page,
+    }) => {
       const editor = await openNote(page, [text("First"), text("Last")]);
       await selectBlocks(lines(editor).first(), lines(editor).last());
       await expect.poll(() => copied(editor)).toContain("Last");
@@ -133,9 +135,9 @@ for (const device of ["a computer", "Android"])
       });
 
     if (device === "Android")
-      test("the keyboard deletes selected blocks without saying Backspace", async ({
-        page,
-      }) => {
+      test("the keyboard deletes selected blocks without saying Backspace", {
+        tag: "@computer",
+      }, async ({ page }) => {
         const editor = await openNote(page, [
           text("First"),
           block("divider"),

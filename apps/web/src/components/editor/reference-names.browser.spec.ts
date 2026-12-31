@@ -127,9 +127,9 @@ async function holdPreviews(page: Page) {
   return { asked: () => asked, release: () => release() };
 }
 
-test("a page shows the names of the notes it refers to from its first frame", async ({
-  page,
-}) => {
+test("a page shows the names of the notes it refers to from its first frame", {
+  tag: "@computer",
+}, async ({ page }) => {
   const title = `Small balcony garden ${crypto.randomUUID().slice(0, 4)}`;
   await page.goto(`${home}/journal`);
   const target = await createNote(page, title);
@@ -260,9 +260,9 @@ function countRenames(page: Page) {
   return () => saved;
 }
 
-test("a rename in another window reaches the chip and the card while someone types beside them", async ({
-  page,
-}) => {
+test("a rename in another window reaches the chip and the card while someone types beside them", {
+  tag: "@computer",
+}, async ({ page }) => {
   const id = crypto.randomUUID().slice(0, 4);
   const { card, chip, heading, sentence } = await openBoth(
     page,

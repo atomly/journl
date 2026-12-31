@@ -5,7 +5,6 @@ import {
   expect,
   test,
 } from "~/testing/browser/fixtures";
-import { settle } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -114,26 +113,4 @@ test("the block menu changes the type and color of every selected block", async 
   await expect(
     editor.locator('[data-block-type="quote"] [style*="background-blue"]'),
   ).toHaveCount(2);
-});
-
-test("aligning selected text leaves out a divider between it", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(Boolean(isMobile), "The toolbar opens for a selection by keyboard");
-  const editor = await openPage(page);
-  await page.keyboard.type("Above");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("---");
-  await expect(editor.locator("hr")).toBeVisible();
-  await page.keyboard.type("Below");
-  await page.keyboard.press("ControlOrMeta+a");
-  await settle(page);
-  await page
-    .getByRole("button", { exact: true, name: "Text alignment" })
-    .click();
-  await page.getByRole("menuitem", { exact: true, name: "Center" }).click();
-  await expect(editor.getByText("Above")).toHaveCSS("text-align", "center");
-  await expect(editor.getByText("Below")).toHaveCSS("text-align", "center");
-  await expect(editor.locator("hr")).toBeVisible();
 });

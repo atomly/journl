@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: 'switch', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241 }
+          - { name: 'main', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,9 +46,9 @@ jobs:
       max-parallel: 8
       matrix:
         pr:
-          - { name: 'switch', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/workspaces.browser -g a.switch.opens --repeat-each 15', late: press, rounds: 3 }
-          - { name: 'switch', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/workspaces.browser -g a.switch.opens --repeat-each 15', late: redraws, rounds: 3 }
-          - { name: 'switch', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/workspaces.browser -g a.switch.opens --repeat-each 15', late: none, rounds: 3 }
+          - { name: 'main', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
+          - { name: 'main', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
+          - { name: 'main', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

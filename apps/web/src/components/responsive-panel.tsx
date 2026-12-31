@@ -60,12 +60,17 @@ export function ResponsivePanel({
   triggerLabel?: string;
 }) {
   const phone = useIsMobile();
+  const button = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
   return (
     <>
       <Popover onOpenChange={onOpenChange} open={open && !phone}>
         {trigger && (
-          <PopoverTrigger aria-label={triggerLabel} render={trigger} />
+          <PopoverTrigger
+            ref={button}
+            aria-label={triggerLabel}
+            render={trigger}
+          />
         )}
         <PopoverContent
           {...position}
@@ -87,7 +92,18 @@ export function ResponsivePanel({
           // It can open from another dialog, such as the sidebar.
           dimNested
           className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-popover-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
-          finalFocus={finalFocus}
+          // The drawer has no button of its own, and Safari doesn't focus one
+          // that is tapped. What the panel opened can have the focus already.
+          finalFocus={
+            finalFocus ??
+            (trigger &&
+              (() => {
+                const now = document.activeElement;
+                const free =
+                  now === document.body || drawer.current?.contains(now);
+                return free ? button.current : false;
+              }))
+          }
           initialFocus={drawer}
         >
           <DrawerTitle className="sr-only">{title}</DrawerTitle>

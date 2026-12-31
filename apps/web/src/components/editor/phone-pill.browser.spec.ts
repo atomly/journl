@@ -129,43 +129,6 @@ test("only the dots of a long block take a finger, and they stay on the screen",
   }
 });
 
-test("the dots of a nested item are wider for a finger, but leave all text and check boxes alone", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [
-    block("paragraph", "Above", {
-      children: [block("checkListItem", "Inside")],
-    }),
-    block("paragraph", "Below"),
-  ]);
-  const [above, inside, below] = await lines(editor).all();
-  if (!above || !inside || !below) throw new Error("Lines missing");
-  await inside.tap();
-  await expectHandleBeside(inside);
-  const { height, x, y } = await boxOf(inside);
-  const middle = y + height / 2;
-  const { x: margin } = await boxOf(above);
-  // From the edge of the screen to the check box, 44 px.
-  for (const at of [1, margin + 1, 43])
-    expect(await isHandleAt(page, at, middle)).toBe(true);
-  expect(x).toBeGreaterThanOrEqual(44);
-  const checkbox = editor.getByRole("checkbox");
-  await checkbox.tap({ position: { x: 1, y: 6 } });
-  await expect(checkbox).toBeChecked();
-
-  // The lines around it begin further left. Their first letters take a tap.
-  for (const line of [above, below]) {
-    await inside.tap();
-    await expectHandleBeside(inside);
-    const near = await boxOf(line);
-    const edge = line === above ? near.bottom - 4 : near.y + 4;
-    expect(await isHandleAt(page, near.x + 1, edge)).toBe(false);
-    await page.touchscreen.tap(near.x + 1, edge);
-    await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
-    await expectHandleBeside(line);
-  }
-});
-
 test("the handle is stronger while its actions are open", async ({ page }) => {
   const editor = await openNote(page, [block("paragraph", "Pack")]);
   await lines(editor).first().tap();

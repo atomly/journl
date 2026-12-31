@@ -162,6 +162,7 @@ export function LongList<Row extends { key: string }>({
   // Comes last: the effects above, and those of the list, set the scroll too.
   useHoldStart({
     arriving,
+    heldBy,
     list,
     loading,
     onScroll: () => report.current?.(scroller.scrollTop, false),
@@ -210,6 +211,7 @@ function indexOf(rows: readonly { key: string }[], start?: ListStart) {
  */
 function useHoldStart({
   arriving,
+  heldBy,
   list,
   loading,
   onScroll,
@@ -218,6 +220,7 @@ function useHoldStart({
   start,
 }: {
   arriving: RefObject<boolean>;
+  heldBy: RefObject<number>;
   list: Virtualizer<HTMLElement, Element>;
   loading: boolean;
   onScroll: () => void;
@@ -232,8 +235,10 @@ function useHoldStart({
     if (!start || !row) return false;
     // A place inside a long row only exists once its text is there.
     const top = row.start + Math.min(start.offset, row.size);
-    if (Math.abs(scroller.scrollTop - top) < 1) return true;
+    const before = scroller.scrollTop;
+    if (Math.abs(before - top) < 1) return true;
     scroller.scrollTop = top;
+    heldBy.current += scroller.scrollTop - before;
     // The browser reports this only in the next frame. Until then, the list
     // would mount the rows around its old position, and go back there when a
     // row changes height.

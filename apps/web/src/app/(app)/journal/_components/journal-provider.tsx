@@ -73,8 +73,9 @@ type Journal = {
   /** The page scrolls by itself to the day someone came for. */
   arriving: React.RefObject<boolean>;
   /**
-   * How far the list moved the page to hold what is being read, for example
-   * when a new day starts above it. The header takes it out of its count.
+   * How far the list moved the page by itself: to the day someone opened, or to
+   * hold what is being read when a new day starts above it. The header takes it
+   * out of its count.
    */
   heldBy: React.RefObject<number>;
   setCalendarBeside(beside: boolean): void;

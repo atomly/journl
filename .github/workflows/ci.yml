@@ -39,7 +39,8 @@ jobs:
   # docs/ still run it, because a test reads one of them. Higher stack layers
   # never skip for this reason: their run also covers the layers that deferred.
   #
-  # The merge queue tests a commit completely before it becomes main. The push to
+  # A pull request runs only the browser tests that it changes, because the merge
+  # queue runs all of them anyway, on the commit that becomes main. The push to
   # main then skips the browser tests of that same commit. The other jobs still
   # run, because pull requests start from the caches that main saves.
   stack-policy:
@@ -63,7 +64,11 @@ jobs:
               const { data: { check_runs: checks } } = await github.rest.checks.listForRef({
                 ...context.repo, check_name: 'browser', ref: context.sha, status: 'completed',
               });
-              if (checks.some((check) => check.conclusion === 'success')) {
+              // A pull request has the same check, but without most of the browser tests.
+              const { data: { total_count: queueRuns } } = await github.rest.actions.listWorkflowRuns({
+                ...context.repo, event: 'merge_group', head_sha: context.sha, workflow_id: 'ci.yml',
+              });
+              if (queueRuns > 0 && checks.some((check) => check.conclusion === 'success')) {
                 core.setOutput('browser', 'false');
                 core.notice('The merge queue ran the browser tests on this commit.');
               }
@@ -170,8 +175,16 @@ jobs:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      changed-tests: ${{ steps.changed-tests.outputs.files }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: List the browser tests that this pull request changes
+        id: changed-tests
+        if: github.event_name == 'pull_request'
+        run: echo "files=$(git diff --name-only --diff-filter=d HEAD^1 -- '*.browser.spec.ts' | sed 's|.*/|/|' | xargs)" >> "$GITHUB_OUTPUT"
 
       - name: Setup
         uses: ./tooling/github/setup
@@ -225,9 +238,10 @@ jobs:
       - name: Database integration tests
         run: pnpm test:integration
 
+  # Not for a pull request. The merge queue runs them, and nothing merges without it.
   browser-shards:
     needs: [stack-policy, build]
-    if: needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true'
+    if: github.event_name != 'pull_request' && needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -287,6 +301,49 @@ jobs:
           path: ${{ runner.temp }}/webkit-processes.log
           retention-days: 7
 
+  # A new test can pass once by luck. This runs each changed file five times.
+  repeat-changed-tests:
+    needs: [stack-policy, build]
+    if: needs.build.outputs.changed-tests != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup
+        uses: ./tooling/github/setup
+      - name: Set up Playwright
+        uses: ./tooling/github/playwright
+        with:
+          browser: ${{ matrix.target.browser }}
+          package: '@acme/web'
+      - name: Download the app build
+        uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      - name: Unpack the app build
+        run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      - name: Changed browser tests, five times
+        env:
+          BROWSER_TEST_SERVER: build
+          TESTS: ${{ needs.build.outputs.changed-tests }}
+        run: |
+          # Some files have tests for only one of the two projects.
+          # shellcheck disable=SC2086 -- names of files, without spaces
+          pnpm --filter @acme/web test:browser $TESTS --repeat-each=5 --pass-with-no-tests --project=${{ matrix.target.project }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: repeat-results-${{ matrix.target.browser }}
+          if-no-files-found: warn
+          path: apps/web/test-results/
+          retention-days: 7
+
   component-tests:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
@@ -320,13 +377,22 @@ jobs:
           retention-days: 7
 
   browser:
-    needs: [stack-policy, browser-shards, component-tests]
+    needs: [stack-policy, browser-shards, repeat-changed-tests, component-tests]
     if: ${{ !cancelled() && needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true' }}
     runs-on: ubuntu-latest
     steps:
+      # A pull request skips the shards on purpose. Anywhere else, skipped shards mean
+      # that nobody ran the browser tests, and this check has to stop the merge.
       - name: Browser acceptance outcome
+        env:
+          EXPECTED_SHARDS: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
+          SHARDS: ${{ needs.browser-shards.result }}
+          REPEATED: ${{ needs.repeat-changed-tests.result }}
+          COMPONENTS: ${{ needs.component-tests.result }}
         run: |
-          echo "Shard matrix result: ${{ needs.browser-shards.result }}"
-          echo "Component tests result: ${{ needs.component-tests.result }}"
-          test "${{ needs.browser-shards.result }}" = "success"
-          test "${{ needs.component-tests.result }}" = "success"
+          echo "Shard matrix result: $SHARDS, expected: $EXPECTED_SHARDS"
+          echo "Repeated tests result, skipped when none changed: $REPEATED"
+          echo "Component tests result: $COMPONENTS"
+          test "$SHARDS" = "$EXPECTED_SHARDS"
+          test "$REPEATED" = "success" || test "$REPEATED" = "skipped"
+          test "$COMPONENTS" = "success"

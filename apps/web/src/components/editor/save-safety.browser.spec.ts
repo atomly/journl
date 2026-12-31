@@ -1,6 +1,11 @@
 import type { Locator } from "@playwright/test";
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import {
+  block,
+  documentOf,
+  saveBlocks,
+} from "~/testing/browser/document-writer";
+import {
   expect,
   journalEditor,
   requests,
@@ -368,6 +373,8 @@ test.describe("document editor", () => {
     release();
     await expect(saveStatus(page)).toContainText("Saved");
     expect(saves).toBeGreaterThanOrEqual(2);
+    // Leaving before the journal is there would load it over the next page.
+    await expect(page.locator("[data-journal-day]").first()).toBeVisible();
     await page.goto(path);
     await expect(editor).toContainText(body);
     await expect(page.getByPlaceholder("New page")).toHaveValue(title);
@@ -451,21 +458,18 @@ test.describe("a day that scrolls out of view", () => {
 
   test("returning to a journal row shows its cached text while merging offscreen edits", async ({
     page,
-    context,
   }) => {
     await page.goto(`${scrolling}/journal`);
     const today = page.getByRole("region").filter({ hasText: "· Today" });
     const editor = today.getByRole("textbox").first();
     const initial = `Before scrolling ${crypto.randomUUID()}`;
-    const remote = `Updated in another tab ${crypto.randomUUID()}`;
+    const remote = `Updated on another device ${crypto.randomUUID()}`;
     await expect(editor).toHaveAttribute("contenteditable", "true");
     await editor.fill(initial);
     await expect(saveStatus(page)).toContainText("Saved");
-    const path = await today
-      .locator("[data-editor-heading] a")
-      .first()
-      .getAttribute("href");
-    if (!path) throw new Error("Missing journal entry link");
+    const date = await today.getAttribute("data-journal-day");
+    if (!date) throw new Error("Missing journal date");
+    const documentId = await documentOf(page, date);
     const scroller = page
       .locator("div.overflow-auto")
       .filter({ has: page.locator("[data-journal-list]") });
@@ -474,20 +478,9 @@ test.describe("a day that scrolls out of view", () => {
     );
     await scrollUntilUnmounted(scroller, today);
 
-    const peer = await context.newPage();
-    try {
-      await peer.goto(path);
-      const other = peer
-        .getByRole("region")
-        .filter({ hasText: "· Today" })
-        .getByRole("textbox");
-      await expect(other).toHaveText(initial);
-      await expect(other).toHaveAttribute("contenteditable", "true");
-      await other.fill(remote);
-      await expect(saveStatus(peer)).toContainText("Saved");
-    } finally {
-      await peer.close();
-    }
+    // Not in a second tab: this tab takes over what a closed one leaves in the
+    // browser, and would show it without a read.
+    await saveBlocks(page, documentId, [block("paragraph", remote)]);
 
     let resume!: () => void;
     const waiting = new Promise<void>((resolve) => {

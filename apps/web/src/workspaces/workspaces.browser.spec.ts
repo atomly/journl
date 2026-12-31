@@ -63,6 +63,8 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   await create.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
   await expect(page.locator("header[data-hidden]")).toContainText("Garden");
+  // Leaving before the journal is there would load it over the next page.
+  await expect(page.locator("[data-journal-day]").first()).toBeVisible();
   await expect(other).toHaveURL(personal);
 
   const garden = page.url().replace("/journal", day);
@@ -393,6 +395,8 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   await expect(page).toHaveURL(
     `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
   );
+  // Leaving before the page is there would load it over the next one.
+  await expect(page.getByPlaceholder("New page")).toHaveValue(title);
   // A link from before the move still finds it.
   await page.goto(`/w/${work.id}/pages/${note.id}`);
   await expect(page).toHaveURL(

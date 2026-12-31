@@ -29,6 +29,31 @@ const expectTop = (page: Page, date: string, expected: number) =>
     .poll(async () => Math.abs((await top(page, date)) - expected))
     .toBeLessThanOrEqual(1.5);
 
+/**
+ * Read on, until the page remembers the place. On a phone that hides the header,
+ * which gives its space back: a place saved before that is off by its height.
+ */
+async function readOn(page: Page, isMobile: boolean, distance: number) {
+  const scroll = (by: number) =>
+    page.locator("[data-app-container]").evaluate((element, by) => {
+      element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      element.scrollTop += by;
+    }, by);
+  await scroll(distance - 20);
+  if (isMobile)
+    await expect(header(page)).toHaveAttribute("data-hidden", "true");
+  await scroll(20);
+  await expect
+    .poll(async () => {
+      const saved = await page.evaluate(
+        () => window.history.state.journalPosition,
+      );
+      if (!saved) return Number.NaN;
+      return Math.abs((await top(page, saved.date)) + saved.offset);
+    })
+    .toBeLessThanOrEqual(1.5);
+}
+
 /** The calendar opens from the date on phones, and beside Ask Journl. */
 async function openCalendar(page: Page, isMobile: boolean) {
   await header(page)
@@ -94,17 +119,7 @@ test.describe("with saved writing", () => {
     await expectTop(page, "2020-01-26", start);
 
     // A reload returns to the line being read, not only to the day.
-    const saved = () =>
-      page.evaluate(() => JSON.stringify(window.history.state.journalPosition));
-    const arrived = await saved();
-    await page.locator("[data-app-container]").evaluate((element) => {
-      element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
-      // Further than the phone header, which hides and gives its space back.
-      element.scrollTop += 160;
-    });
-    if (isMobile)
-      await expect(header(page)).toHaveAttribute("data-hidden", "true");
-    await expect.poll(saved).not.toBe(arrived);
+    await readOn(page, isMobile, 160);
     const place = await top(page, "2020-01-26");
     expect(place).toBeLessThan(start - 50);
     await page.reload();
@@ -239,16 +254,7 @@ test.describe("with saved writing", () => {
     const long = `${year}-06-10`;
     await page.goto(`${pagination}/journal/${long}`);
     await expect(journalEditor(page, long)).toBeEditable();
-    await page.locator("[data-app-container]").evaluate((element) => {
-      element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
-      element.scrollTop += 900;
-    });
-    // The reload returns to the saved place, which follows a moment later.
-    await expect
-      .poll(() =>
-        page.evaluate(() => window.history.state.journalPosition?.offset),
-      )
-      .toBeGreaterThan(500);
+    await readOn(page, isMobile, 900);
     const place = await top(page, long);
     expect(place).toBeLessThan(-500);
     await page.reload();

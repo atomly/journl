@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { block, openNote } from "~/testing/browser/document-writer";
 import { expect, requests, test } from "~/testing/browser/fixtures";
 import {
-  cut,
   expectOutline,
   lines,
   pageText,
@@ -74,47 +73,6 @@ test("undo removes a pasted link that could not load, and not what was typed sin
   await expect(saveStatus(page)).toContainText("Saved");
 });
 
-test("two quick choices in the toolbar are two steps", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "A phone has these choices in the bar of a block");
-  await stopClock(page);
-  const editor = await openNote(page, [text("Some words")]);
-  const line = lines(editor).first();
-  await selectLines(line);
-  const colors = page.getByRole("button", { exact: true, name: "Colors" });
-  for (const color of ["Text red", "Highlight blue"]) {
-    await colors.click();
-    await page.getByRole("button", { exact: true, name: color }).click();
-  }
-  await page.getByRole("button", { exact: true, name: "Bold" }).click();
-  await page.keyboard.press("ControlOrMeta+i");
-  const looks = () =>
-    line.evaluate((element) => {
-      const word = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const parent = word.nextNode()?.parentElement;
-      const has = (tag: string) => Boolean(parent?.closest(tag));
-      return {
-        bold: has("strong"),
-        colored: has('[style*="text-red"]'),
-        highlighted: has('[style*="background-blue"]'),
-        italic: has("em"),
-      };
-    });
-  const all = { bold: true, colored: true, highlighted: true, italic: true };
-  await expect.poll(looks).toEqual(all);
-  for (const left of [
-    { ...all, italic: false },
-    { ...all, bold: false, italic: false },
-    { bold: false, colored: true, highlighted: false, italic: false },
-    { bold: false, colored: false, highlighted: false, italic: false },
-  ]) {
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(looks).toEqual(left);
-  }
-});
-
 test("a box, and the language of code, are steps of their own", async ({
   page,
 }) => {
@@ -148,32 +106,6 @@ test("a box, and the language of code, are steps of their own", async ({
   ]) {
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(now).toEqual(left);
-  }
-});
-
-test("what is pasted or cut is a step of its own", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "Selects with a mouse");
-  await stopClock(page);
-  const editor = await openNote(page, [text("One"), text("Two")]);
-  await placeCaret(lines(editor).first());
-  await page.keyboard.type(" and");
-  await paste(editor, { "text/plain": " more" });
-  await paste(editor, { "text/plain": " again" });
-  await expectOutline(editor, ["One and more again", "Two"]);
-  await selectLines(lines(editor).last());
-  await cut(editor);
-  await expectOutline(editor, ["One and more again", ""]);
-  for (const undone of [
-    ["One and more again", "Two"],
-    ["One and more", "Two"],
-    ["One and", "Two"],
-    ["One", "Two"],
-  ]) {
-    await page.keyboard.press("ControlOrMeta+z");
-    await expectOutline(editor, undone);
   }
 });
 

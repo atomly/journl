@@ -23,6 +23,8 @@ export type MoveRow = {
   /** `null` means the top of the workspace. */
   folderId: string | null;
   group: MoveGroup;
+  /** Only says where the search results below it are. It isn't one of them. */
+  heading: boolean;
   here: boolean;
   id: string;
   /** The path of a folder in search results, and otherwise its name. */
@@ -87,8 +89,8 @@ export function listMoveRows({
     const matches = search
       ? all.filter(({ path }) => includes(path.join(" "), search))
       : all;
-    if (search && !matches.length && !includes(workspace.name, search))
-      return [];
+    const heading = !!search && !includes(workspace.name, search);
+    if (heading && !matches.length) return [];
     const open = !!search || expanded.has(workspace.id);
     const row = (folderId: string | null) => ({
       disabled: here === folderId || !!unavailable,
@@ -102,20 +104,15 @@ export function listMoveRows({
         ...row(null),
         depth: 0,
         expanded: !search && all.length ? open : undefined,
+        heading,
         label: workspace.name,
       },
       ...(open ? matches : []).map(({ folder, path }) => ({
         ...row(folder.node_id),
         depth: search ? 1 : path.length,
+        heading: false,
         label: search ? path.join(" / ") : nameOf(folder),
       })),
     ];
   });
-}
-
-/** The row to start on: the best match of a search, or else the first one. */
-export function firstMoveRow(rows: readonly MoveRow[], query: string) {
-  const search = query.trim().toLocaleLowerCase();
-  const free = rows.filter((row) => !row.disabled);
-  return (search && free.find((row) => includes(row.label, search))) || free[0];
 }

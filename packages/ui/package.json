@@ -56,6 +56,7 @@
     "./highlighter": "./src/highlighter.tsx",
     "./use-highlighted-code": "./src/use-highlighted-code.ts",
     "./surface": "./src/surface.tsx",
+    "./testing/popups-settled": "./src/testing/popups-settled.ts",
     "./materials.css": "./src/materials.css",
     "./theme.css": "./src/theme.css"
   },

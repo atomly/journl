@@ -255,7 +255,7 @@ export async function paste(
 }
 
 /** The cells that look selected. */
-export function selectedCells(table: Locator): Promise<string[]> {
+function selectedCells(table: Locator): Promise<string[]> {
   return table.locator("td, th").evaluateAll((cells) =>
     cells
       .filter((cell) => {
@@ -428,56 +428,4 @@ export async function expectHandleBeside(line: Locator) {
       return center >= row.y && center <= row.y + row.height;
     })
     .toBe(true);
-}
-
-type Box = { height: number; left: number; top: number; width: number };
-declare global {
-  interface Window {
-    /** Each place that a line, table or card of the note had, by its text. */
-    boxesSeen?: Record<string, Box[]>;
-  }
-}
-
-/**
- * Note where every line, table and card is, in each frame from now on.
- *
- * @returns A check that none of them moved or changed its size.
- */
-export async function watchLayout(page: Page) {
-  await page.evaluate(() => {
-    const seen: Record<string, Box[]> = {};
-    window.boxesSeen = seen;
-    const look = () => {
-      if (window.boxesSeen !== seen) return;
-      const parts = document.querySelectorAll(
-        ":is([role=textbox], [role=document]) :is(p, h1, h2, h3, h4, h5, h6, blockquote, pre, table, article, hr)",
-      );
-      for (const [index, part] of [...parts]
-        .filter((part) => part.getClientRects().length)
-        .entries()) {
-        const { height, left, top, width } = part.getBoundingClientRect();
-        const name = `${index} ${part.tagName} ${part.textContent}`;
-        seen[name] ??= [];
-        const boxes = seen[name];
-        const last = boxes.at(-1);
-        const moved =
-          !last ||
-          Math.abs(last.height - height) > 0.5 ||
-          Math.abs(last.left - left) > 0.5 ||
-          Math.abs(last.top - top) > 0.5 ||
-          Math.abs(last.width - width) > 0.5;
-        if (moved) boxes.push({ height, left, top, width });
-      }
-      requestAnimationFrame(look);
-    };
-    look();
-  });
-  return async () => {
-    // Give a late change the time to happen.
-    await page.waitForTimeout(500);
-    const seen = await page.evaluate(() => window.boxesSeen ?? {});
-    expect(Object.keys(seen).length).toBeGreaterThan(0);
-    for (const [name, boxes] of Object.entries(seen))
-      expect(boxes, `${name} moved`).toHaveLength(1);
-  };
 }

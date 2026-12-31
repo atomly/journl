@@ -13,13 +13,9 @@ import {
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
 
-test("chat creates and writes a page, edits it unfocused, then opens it and writes again", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "Desktop page/editor navigation acceptance",
-  );
+test("chat creates and writes a page, edits it unfocused, then opens it and writes again", {
+  tag: "@computer",
+}, async ({ page }) => {
   let pageId: string | undefined;
   let writes = 0;
   type ToolPart = {

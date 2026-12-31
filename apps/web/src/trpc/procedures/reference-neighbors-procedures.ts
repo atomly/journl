@@ -12,6 +12,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
 import { readableWorkspaces, zReadFrom } from "~/model/workspace";
+import { readMentionedNames } from "~/references/mentioned-names";
 import { blockText, truncate } from "~/references/note-text";
 import { externalPreview, resolveInternal } from "~/references/resolve-target";
 import { workspaceProcedure } from "../trpc";
@@ -219,6 +220,7 @@ export const referenceNeighborsProcedures = {
           kind: "journal",
           title: entry.date,
         });
+      const names = await readMentionedNames(ctx.db, sourceBlocks, workspaces);
       const blockById = new Map(sourceBlocks.map((block) => [block.id, block]));
       const resultNeighbors = await Promise.all(
         selected.map(async (group) => {
@@ -240,7 +242,10 @@ export const referenceNeighborsProcedures = {
                 {
                   presentation: occurrence.presentation,
                   snippet: truncate(
-                    blockText(blockById.get(occurrence.source_block_id)?.data),
+                    blockText(
+                      blockById.get(occurrence.source_block_id)?.data,
+                      names,
+                    ),
                     160,
                   ).text,
                   sourceBlockId: occurrence.source_block_id,

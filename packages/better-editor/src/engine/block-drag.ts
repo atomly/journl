@@ -147,7 +147,10 @@ function selectSiblings(tr: Transaction, from: number, to: number) {
   );
 }
 
-/** Find the row at the height of the pointer, and the nearer edge of it. */
+/**
+ * Find the row at the height of the pointer, and the nearer edge of it. Below
+ * the note it is the end of the note.
+ */
 function landingAt(
   editor: Editor,
   ids: readonly string[],
@@ -156,14 +159,29 @@ function landingAt(
 ): Landing | undefined {
   const root = editor.view.dom;
   const { bottom, left, right, top } = root.getBoundingClientRect();
-  if (x < left - HANDLE_ROOM || x > right + EDGE_ROOM || y < top || y > bottom)
-    return;
+  if (x < left - HANDLE_ROOM || x > right + EDGE_ROOM || y < top) return;
+  const { doc } = editor.state;
+  // The last pixel of the note can be outside of every row.
+  if (y > bottom - 1) {
+    // The room below the note is its end, unless another note is there.
+    const last = doc.lastChild && blockId(doc.lastChild);
+    if (!last || isOverNote({ x, y })) return;
+    return copy || !isInside(doc, last, ids)
+      ? { after: true, id: last }
+      : undefined;
+  }
   const body = blockBodyAtPointer(root, undefined, y);
   const id = body?.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
   if (!body || !id || !hasBlocks(editor.state, [id])) return;
-  if (!copy && isInside(editor.state.doc, id, ids)) return;
+  if (!copy && isInside(doc, id, ids)) return;
   const row = body.getBoundingClientRect();
   return { after: y >= row.top + row.height / 2, id };
+}
+
+function isOverNote({ x, y }: Point) {
+  return document
+    .elementsFromPoint(x, y)
+    .some((element) => element.closest(".better-editor-tiptap"));
 }
 
 /** Whether a block is one of these, or nested in one of them. */

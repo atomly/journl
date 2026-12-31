@@ -36,6 +36,16 @@ async function openPicker(scope: Page | Locator, page: Page, name: string) {
   await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
 }
 
+async function expectInLaunch(page: Page) {
+  await page.goto(`/w/${work}/pages`);
+  await expect(
+    page
+      .getByRole("table", { name: "Pages" })
+      .getByRole("row")
+      .filter({ hasText: "Budget" }),
+  ).toContainText("Launch");
+}
+
 let garden: string;
 let work: string;
 
@@ -101,6 +111,39 @@ test("a search finds a folder in another workspace, by keyboard alone", async ({
   await toast(page).getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${work}/pages/`));
   await expect(page.getByPlaceholder("New page")).toHaveValue("Budget");
+});
+
+test("Enter picks what a search found after the arrow keys", async ({
+  page,
+}) => {
+  await openPicker(tree(page), page, "Budget");
+  await expect(option(page, "Beds")).toBeVisible();
+  await search(page).press("Home");
+  await search(page).press("ArrowDown");
+  await expect(option(page, "Personal")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await search(page).fill("laun");
+  await expect(option(page, "Plans / Launch")).toBeVisible();
+  await search(page).press("Enter");
+  await expect(toast(page)).toContainText("Moved to Work");
+  await expectInLaunch(page);
+});
+
+test("Enter picks what a search found after the mouse", async ({ page }) => {
+  await openPicker(tree(page), page, "Budget");
+  await option(page, "Beds").hover();
+  await option(page, "Personal").hover();
+  await expect(option(page, "Personal")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await search(page).fill("laun");
+  await expect(option(page, "Plans / Launch")).toBeVisible();
+  await search(page).press("Enter");
+  await expect(toast(page)).toContainText("Moved to Work");
+  await expectInLaunch(page);
 });
 
 test("Escape changes nothing, and a folder can't go into itself", async ({

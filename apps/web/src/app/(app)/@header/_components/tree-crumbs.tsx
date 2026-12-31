@@ -89,11 +89,10 @@ export function TreeCrumbs({
   const name = here ? nameOf(here) : (editedTitle ?? "");
   const folders = path.slice(0, -1);
 
-  const menu = (label: string, trigger: React.ReactElement) => (
+  const menu = (trigger: React.ReactElement) => (
     <RouteMenu
       open={open}
       onOpenChange={setOpen}
-      label={label}
       title="Path"
       trigger={trigger}
     >
@@ -123,7 +122,7 @@ export function TreeCrumbs({
 
   if (mobile)
     return folders.length ? (
-      menu(`${name}, show path`, crumbTrigger(name))
+      menu(crumbTrigger(name, `${name}, show path`))
     ) : (
       <CurrentCrumb>{name}</CurrentCrumb>
     );
@@ -133,9 +132,9 @@ export function TreeCrumbs({
       {collapsed && (
         <>
           {menu(
-            "Show path",
             <Button
               variant="ghost"
+              aria-label="Show path"
               className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground"
             >
               <Ellipsis />

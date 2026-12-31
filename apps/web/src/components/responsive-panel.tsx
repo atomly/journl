@@ -38,7 +38,6 @@ export function ResponsivePanel({
   open,
   title,
   trigger,
-  triggerLabel,
   ...position
 }: Pick<
   ComponentProps<typeof PopoverContent>,
@@ -61,8 +60,6 @@ export function ResponsivePanel({
   title: string;
   /** The button that opens it. Use `anchor` when something else does. */
   trigger?: ReactElement;
-  /** Names the button, if it doesn't do that itself. */
-  triggerLabel?: string;
 }) {
   const phone = useIsMobile();
   const drawer = useRef<HTMLDivElement>(null);
@@ -81,7 +78,6 @@ export function ResponsivePanel({
           <PopoverTrigger
             // It only knows about the small panel, and an open button has a color.
             aria-expanded={open}
-            aria-label={triggerLabel}
             render={<DrawerTrigger render={trigger} />}
           />
         )}

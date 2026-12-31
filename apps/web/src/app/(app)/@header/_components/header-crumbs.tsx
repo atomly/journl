@@ -21,10 +21,11 @@ export function CrumbSkeleton({ className }: { className?: string }) {
 }
 
 /** The same place in the line, for `RouteMenu` to open from. */
-export function crumbTrigger(text: string) {
+export function crumbTrigger(text: string, label: string) {
   return (
     <Button
       variant="ghost"
+      aria-label={label}
       className="h-8 min-w-0 shrink gap-1.5 rounded-lg px-1.5 text-[13px] max-[701px]:h-11"
     >
       <span className="truncate">{text}</span>
@@ -37,15 +38,12 @@ export function crumbTrigger(text: string) {
 export function RouteMenu({
   open,
   onOpenChange,
-  label,
   title,
   trigger,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Names the trigger. */
-  label: string;
   title: string;
   trigger: ReactElement;
   children: ReactNode;
@@ -58,7 +56,6 @@ export function RouteMenu({
       open={open}
       title={title}
       trigger={trigger}
-      triggerLabel={label}
     >
       <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b py-1 pr-3 pl-4 max-[701px]:py-0 max-[701px]:pr-1.5">
         <span aria-hidden className="font-semibold text-sm">

@@ -18,9 +18,8 @@ function Line() {
       <RouteMenu
         open={open}
         onOpenChange={setOpen}
-        label="Trips, show path"
         title="Path"
-        trigger={crumbTrigger("Trips")}
+        trigger={crumbTrigger("Trips", "Trips, show path")}
       >
         <Button variant="ghost" className="justify-start">
           Trips

@@ -267,7 +267,6 @@ export function WorkspaceMenu({
       open={open}
       title="Workspaces"
       trigger={<WorkspaceMenuButton className={className} item={current} />}
-      triggerLabel={`Switch workspace, current workspace ${current.name}`}
     >
       <ul className="overflow-y-auto p-1.5 max-[701px]:p-2.5">
         {items.map((item, index) => (

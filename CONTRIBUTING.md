@@ -52,6 +52,10 @@ own.
 - A test that fails sometimes is a bug, in the app or in the test. Find the
   cause instead of starting the test again, and show it by making the test fail
   on demand. Don't hide it with retries, fixed waits or longer timeouts.
+- CI runs every browser test file that a pull request changes five times in each
+  browser. Each test needs data of its own for that, such as a new page, because
+  all five use the same database. To try it, add `--repeat-each=5` to
+  `pnpm --filter @acme/web test:browser <file>`.
 - Never make up results. Say which checks you ran, which failed, and which you
   skipped and why. Unit tests and static checks don't show that a browser flow
   works.

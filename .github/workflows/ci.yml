@@ -153,8 +153,16 @@ jobs:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      changed-tests: ${{ steps.changed-tests.outputs.files }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: List the browser tests that this pull request changes
+        id: changed-tests
+        if: github.event_name == 'pull_request'
+        run: echo "files=$(git diff --name-only --diff-filter=d HEAD^1 -- '*.browser.spec.ts' | sed 's|.*/|/|' | xargs)" >> "$GITHUB_OUTPUT"
 
       - name: Setup
         uses: ./tooling/github/setup
@@ -270,6 +278,48 @@ jobs:
           path: ${{ runner.temp }}/webkit-processes.log
           retention-days: 7
 
+  # A new test can pass once by luck. This runs each changed file five times.
+  repeat-changed-tests:
+    needs: [stack-policy, build]
+    if: needs.build.outputs.changed-tests != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup
+        uses: ./tooling/github/setup
+      - name: Set up Playwright
+        uses: ./tooling/github/playwright
+        with:
+          browser: ${{ matrix.target.browser }}
+          package: '@acme/web'
+      - name: Download the app build
+        uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      - name: Unpack the app build
+        run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      - name: Changed browser tests, five times
+        env:
+          BROWSER_TEST_SERVER: build
+          TESTS: ${{ needs.build.outputs.changed-tests }}
+        run: |
+          # shellcheck disable=SC2086 -- names of files, without spaces
+          pnpm --filter @acme/web test:browser $TESTS --repeat-each=5 --project=${{ matrix.target.project }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: repeat-results-${{ matrix.target.browser }}
+          if-no-files-found: warn
+          path: apps/web/test-results/
+          retention-days: 7
+
   component-tests:
     needs: stack-policy
     if: needs.stack-policy.outputs.run == 'true'
@@ -296,7 +346,7 @@ jobs:
           retention-days: 7
 
   browser:
-    needs: [stack-policy, browser-shards, component-tests]
+    needs: [stack-policy, browser-shards, repeat-changed-tests, component-tests]
     if: ${{ !cancelled() && needs.stack-policy.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -304,5 +354,7 @@ jobs:
         run: |
           echo "Shard matrix result: ${{ needs.browser-shards.result }}"
           echo "Component tests result: ${{ needs.component-tests.result }}"
+          echo "Repeated tests result, skipped when none changed: ${{ needs.repeat-changed-tests.result }}"
           test "${{ needs.browser-shards.result }}" = "success"
+          test "${{ needs.repeat-changed-tests.result }}" = "success" || test "${{ needs.repeat-changed-tests.result }}" = "skipped"
           test "${{ needs.component-tests.result }}" = "success"

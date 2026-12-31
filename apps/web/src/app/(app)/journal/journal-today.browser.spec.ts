@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import { journalTitle } from "~/lib/journal-date";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import {
+  expect,
+  expectSaved,
+  journalEditor,
+  test,
+} from "~/testing/browser/fixtures";
 import { settle } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -61,8 +66,15 @@ test("the header stays on a phone when a new day starts above the one on screen"
 }) => {
   test.skip(!isMobile, "Only a phone hides the header");
   const now = Date.now();
+  // The line of upcoming days, above the list, has to stay too.
+  const later = localDate(now + 400 * DAY_MS);
+  await page.goto(`${home}/journal/${later}`);
+  await expect(journalEditor(page, later)).toBeEditable();
+  await journalEditor(page, later).fill("Planned");
+  await expectSaved(page);
   await page.goto(`${home}/journal`);
   await expect(days(page).first()).toContainText("· Today");
+  await expect(page.getByRole("button", { name: /^Upcoming/ })).toBeVisible();
   const opened = page.locator(`[data-journal-day="${localDate(now)}"]`);
   const top = async () => (await opened.boundingBox())?.y;
   // The day moves a little while the journal opens.

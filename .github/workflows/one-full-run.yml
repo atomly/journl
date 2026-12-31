@@ -1,0 +1,107 @@
+name: One full run
+
+on:
+  workflow_call:
+    inputs:
+      commit: { required: true, type: string }
+      run: { required: true, type: number }
+
+env:
+  FORCE_COLOR: 3
+  STRIPE_SECRET_KEY: 'sk_test_placeholder_for_build'
+  STRIPE_WEBHOOK_SECRET: 'whsec_build_placeholder'
+
+jobs:
+  # The same commands as `browser-shards` in ci.yml.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: ./tooling/github/setup
+      - uses: ./tooling/github/playwright
+        with:
+          browser: ${{ matrix.target.browser }}
+          package: '@acme/web'
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      - run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      - name: Write down what WebKit does every 5 seconds
+        if: matrix.target.browser == 'webkit'
+        run: |
+          mkdir -p report
+          while sleep 5; do
+            date --utc +%FT%TZ
+            free --mebi | sed -n 2p
+            ps -eo pid,stat,cputimes,rss,wchan:32,comm | grep -E 'PID|WPE'
+          done > report/webkit-processes.log 2>&1 &
+      - name: Browser tests
+        id: tests
+        env:
+          BROWSER_TEST_SERVER: build
+        run: pnpm --filter @acme/web test:browser --project=${{ matrix.target.project }} --shard=${{ matrix.shard }}/3
+      - name: Keep the report
+        if: always()
+        run: |
+          mkdir -p report
+          echo "${{ steps.tests.outcome }}" > report/outcome
+          cp apps/web/test-results/summary.json report/browser.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-${{ inputs.run }}-${{ matrix.target.browser }}-${{ matrix.shard }}
+          path: report/
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.tests.outcome == 'failure'
+        with:
+          name: traces-${{ inputs.run }}-${{ matrix.target.browser }}-${{ matrix.shard }}
+          path: apps/web/test-results/
+          retention-days: 14
+
+  # The same tests as `component-tests` in ci.yml.
+  components:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: ./tooling/github/setup
+      - uses: ./tooling/github/playwright
+        with:
+          browser: chromium
+          package: '@acme/ui'
+      - uses: ./tooling/github/playwright
+        with:
+          browser: webkit
+          package: '@acme/ui'
+      - name: Stories and key tests
+        id: tests
+        run: |
+          mkdir -p report
+          failed=0
+          report() { pnpm --filter "$1" "$2" --reporter=default --reporter=json --outputFile.json="$PWD/report/$3.json" || failed=1; }
+          report @acme/ui test:stories stories-ui
+          report @acme/web test:stories stories-web
+          report @acme/better-editor test:keys keys
+          exit $failed
+      - name: Keep the outcome
+        if: always()
+        run: mkdir -p report && echo "${{ steps.tests.outcome }}" > report/outcome
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report-${{ inputs.run }}-components
+          path: report/
+          retention-days: 14

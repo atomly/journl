@@ -1,0 +1,71 @@
+name: Ten full runs
+
+# Runs every browser test, story and editor key test ten times on one commit of
+# main. It starts when `.github/ten-runs/commit` is pushed to this branch. That
+# file has only the hash of the commit. This branch is never merged.
+on:
+  push:
+    branches: ["ci/ten-runs"]
+    paths: [".github/ten-runs/commit"]
+
+concurrency: ten-runs
+
+env:
+  FORCE_COLOR: 3
+  STRIPE_SECRET_KEY: 'sk_test_placeholder_for_build'
+  STRIPE_WEBHOOK_SECRET: 'whsec_build_placeholder'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.commit.outputs.hash }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Read the commit, which has to be on main
+        id: commit
+        run: |
+          hash="$(git rev-parse --verify "$(cat .github/ten-runs/commit)^{commit}")"
+          git merge-base --is-ancestor "$hash" origin/main
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.commit.outputs.hash }}
+      - uses: ./tooling/github/setup
+      - run: pnpm build
+        env:
+          PUBLIC_WEB_URL: http://localhost:3000
+      - run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev .next
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-preview-build
+          path: web-build.tar
+          retention-days: 3
+
+  run:
+    name: Run ${{ matrix.run }}
+    needs: build
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    uses: ./.github/workflows/one-full-run.yml
+    with:
+      commit: ${{ needs.build.outputs.commit }}
+      run: ${{ matrix.run }}
+
+  failures:
+    name: List every failure
+    needs: [build, run]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: reports
+          pattern: report-*
+      - run: python3 .github/ten-runs/failures.py reports "${{ needs.build.outputs.commit }}" | tee -a "$GITHUB_STEP_SUMMARY"

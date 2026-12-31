@@ -220,13 +220,6 @@ export async function refuseSavesLater(page: Page) {
   return () => refuse();
 }
 
-/** The seeded "Browser folder" in the page tree, expanded or not. */
-export function browserFolder(page: Page) {
-  return page.getByRole("button", {
-    name: /^(Expand|Collapse) Browser folder$/,
-  });
-}
-
 /**
  * Scroll the open page tree until `item` has loaded, as a person would. Other
  * tests add pages above the seeded ones, and the tree loads more of them

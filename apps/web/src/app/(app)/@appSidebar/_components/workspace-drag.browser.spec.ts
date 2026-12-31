@@ -103,9 +103,9 @@ test("a page is dropped at a place in another workspace in one motion, and undon
 });
 
 for (const way of ["Escape", "letting go outside the sidebar"])
-  test(`${way} changes nothing, wherever the drag has been`, async ({
-    page,
-  }) => {
+  test(`${way} changes nothing, wherever the drag has been`, {
+    tag: "@computer",
+  }, async ({ page }) => {
     await expect(row(page, "Budget")).toBeVisible();
     const url = page.url();
     const requests: string[] = [];

@@ -1,10 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { block, openNote } from "~/testing/browser/document-writer";
-import { applyEditorLink, expect, test } from "~/testing/browser/fixtures";
+import {
+  applyEditorLink,
+  expect,
+  expectSaved,
+  test,
+} from "~/testing/browser/fixtures";
 import {
   expectOutline,
   expectSelected,
   lines,
+  placeCaret,
   selectedText,
   selectLines,
 } from "~/testing/browser/writing";
@@ -31,6 +37,20 @@ async function expectBeside(form: Locator, text: Locator) {
       return gap >= -2 && gap < 24 ? "beside" : `${Math.round(gap)} px away`;
     })
     .toBe("beside");
+}
+
+/** Drag the selected words to the start of a line. */
+async function dragSelection(words: Locator, line: Locator, covers: Locator[]) {
+  const { mouse } = words.page();
+  const from = await words.boundingBox();
+  const to = await line.boundingBox();
+  if (!from || !to) throw new Error("The lines are not on the page");
+  await mouse.move(from.x + 10, from.y + from.height / 2);
+  await mouse.down();
+  await mouse.move(to.x + 20, to.y + to.height / 2, { steps: 5 });
+  for (const cover of covers) await expect(cover).toBeHidden();
+  await mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
+  await mouse.up();
 }
 
 for (const [name, type] of [
@@ -64,7 +84,7 @@ test("Mod+K asks for the address beside the selected words", {
   tag: "@computer",
 }, async ({ page }) => {
   const editor = await openNote(page, [
-    ...["One", "Two", "Three"].map((text) => block("paragraph", text)),
+    ...["One", "Two", "Read "].map((text) => block("paragraph", text)),
     block("paragraph", "Seed list"),
   ]);
   const line = lines(editor).last();
@@ -94,40 +114,72 @@ test("Mod+K asks for the address beside the selected words", {
     "href",
     SEEDS,
   );
+
+  // Without words, the address is the text until there are other words.
+  const read = lines(editor).filter({ hasText: "Read" });
+  await placeCaret(read);
+  await page.keyboard.press("ControlOrMeta+k");
+  await form.getByLabel("Link URL").pressSequentially("example.com/pots");
+  await expect(read).toHaveText("Read example.com/pots");
+  await form.getByLabel("Link text").fill("the list");
+  await expect(read).toHaveText("Read the list");
+  await form.getByLabel("Link URL").press("Enter");
+  await expectSaved(page);
+  await page.reload();
+  await expect(read).toHaveText("Read the list");
+  await expect(read.getByRole("link", { name: "the list" })).toHaveAttribute(
+    "href",
+    "https://example.com/pots",
+  );
 });
 
-test("the toolbar and the quote button make way for words that are dragged", {
+test("selected words can be dragged, past the toolbar and the quote button", {
   tag: "@computer",
-}, async ({ isMobile, page }) => {
-  const editor = await openNote(
-    page,
-    ["One", "Two", "Three"].map((text) => block("paragraph", text)),
-  );
-  const above = [
+}, async ({ page }) => {
+  // Yjs puts changes within half a second together. With a clock that stands
+  // still, that is every change that isn't a step of its own.
+  await page.clock.setFixedTime(new Date());
+  const editor = await openNote(page, [
+    block("bulletListItem", "One", {
+      children: [block("bulletListItem", "Two")],
+    }),
+    block("paragraph", "Three"),
+  ]);
+  const words = lines(editor).nth(1);
+  const covers = [
     page.getByRole("toolbar", { name: "Editor controls" }),
     page.getByRole("button", { exact: true, name: "Quote to assistant" }),
   ];
-  /** To the start of a line that one of them lies over. */
-  const dragWordsTo = async (line: Locator) => {
-    await expectSelected(page, "Two");
-    for (const cover of above) await expect(cover).toBeVisible();
-    const from = await editor.getByText("Two").boundingBox();
-    const to = await line.boundingBox();
-    if (!from || !to) throw new Error("The lines are not on the page");
-    await page.mouse.move(from.x + 10, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + 20, to.y + to.height / 2, { steps: 5 });
-    for (const cover of above) await expect(cover).toBeHidden();
-    await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
-    await page.mouse.up();
-  };
-  await selectLines(lines(editor).nth(1));
-  await dragWordsTo(lines(editor).first());
-  await expectOutline(editor, ["TwoOne", "", "Three"]);
-  await dragWordsTo(lines(editor).nth(1));
-  await expectOutline(editor, ["One", "Two", "Three"]);
-  // They are back beside the words.
-  for (const cover of above) await expect(cover).toBeVisible();
+  const before = ["• One", "  • Two!", "Three"];
+  await placeCaret(words);
+  await page.keyboard.type("!");
+
+  // Each lies over one of the lines.
+  for (const [target, after] of [
+    ["One", ["• Two!One", "  • ", "Three"]],
+    ["Three", ["• One", "  • ", "Two!Three"]],
+  ] as const) {
+    await selectLines(words);
+    for (const cover of covers) await expect(cover).toBeVisible();
+    await dragSelection(words, editor.getByText(target), covers);
+    await expectOutline(editor, [...after]);
+    // They are back beside the words.
+    for (const cover of covers) await expect(cover).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expectOutline(editor, before);
+  }
+
+  // Also after something else got the focus.
+  await selectLines(words);
+  await page.getByRole("button", { name: "Toggle Sidebar" }).first().focus();
+  await expect(editor).not.toBeFocused();
+  await dragSelection(words, editor.getByText("Three"), covers);
+  await expectOutline(editor, ["• One", "  • ", "Two!Three"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, before);
+  // What was typed is a step before that.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, ["• One", "  • Two", "Three"]);
 });
 
 test.describe("with a mouse", () => {

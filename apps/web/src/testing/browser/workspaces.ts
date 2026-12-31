@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { browserFixture } from "./data";
 import { expect } from "./fixtures";
+import { expectPanelOpen } from "./writing";
 
 export type BrowserWorkspace = {
   id: string;
@@ -80,5 +81,7 @@ export async function openNavigation(page: Page, isMobile: boolean) {
     .locator("header")
     .getByRole("button", { exact: true, name: "Toggle Sidebar" })
     .click();
-  await expect(sheet).toBeVisible();
+  // A menu that opens while the list still slides in follows its button in
+  // jumps, also between a press and its release.
+  await expectPanelOpen(sheet);
 }

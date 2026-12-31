@@ -1,5 +1,28 @@
 Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRIBUTING.md) for scope, validation and pull requests.
 
+## Never build UI primitives by hand
+
+Every list, picker, combobox, menu, popover, dialog, drawer, tooltip, toast,
+tab, button and input comes from `@acme/ui`, which has them from
+shadcn. This holds for the app, for BetterEditor and for bug fixes.
+
+1. **Use what `@acme/ui` has.**
+2. **If it isn't there, install it from shadcn** into `@acme/ui`. Check the current Base UI registry first. [`packages/ui/README.md`](packages/ui/README.md) says how.
+3. **If it has a mistake, repair it in `@acme/ui`** or use it differently. Never replace it with your own version, not even to fix a bug.
+4. **If nothing fits, stop before you write it.** Show the user the code that blocks the shared one and wait for a yes. Passing tests, identical pixels or a small diff are not a reason to go on.
+
+You are building a primitive by hand if you write any of these outside `packages/ui`:
+
+- a `role` such as `listbox`, `option`, `combobox`, `menu`, `dialog` or `tab` on a plain element
+- your own `aria-activedescendant`, arrow keys through a list, focus trap, or placing of a popup
+- a bare `<button>`, `<input>`, `<select>` or `<textarea>`
+- an import from `@base-ui/react`, `cmdk` or `@floating-ui/react`
+- a `biome-ignore` for an accessibility rule
+
+Older code that still does this is a leftover to clean up ([#843](https://github.com/atomly/journl/issues/843)), not an example. Reviewers, people and agents, don't approve or merge a pull request that adds to it.
+
+## Working in this repository
+
 - Use mise and the pinned pnpm version. Use `virtualStoreType: project` with pnpm’s shared content store. Do not interpolate YAML enum values or relocate dependencies outside the checkout. Clear generated Next caches after layout changes.
 - Declare dependencies and peers in package manifests. Use explicit missing peer declarations instead of `addMissingPeerTypes` or `.pnpmfile.cjs`, hoisting exceptions, vendor patches, or readers of pnpm's internal metadata.
 - When more than one workspace uses a dependency, keep its version in the `catalog` in `pnpm-workspace.yaml` and write `catalog:` in each manifest, so every workspace gets the same version.

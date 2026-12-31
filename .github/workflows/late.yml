@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5 }
+          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,8 +46,9 @@ jobs:
       max-parallel: 4
       matrix:
         pr:
-          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5, files: '/quote-to-assistant\.browser /reference-names\.browser /workspaces\.browser', late: press, rounds: 3 }
-          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5, files: '/quote-to-assistant\.browser /reference-names\.browser /workspaces\.browser', late: redraws, rounds: 3 }
+          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
+          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
+          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

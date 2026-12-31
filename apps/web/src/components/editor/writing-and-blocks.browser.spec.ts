@@ -208,7 +208,8 @@ test("block menus move, copy, delete and undo the selected block while text form
     if (isMobile) await placeCaret(lines(editor).first());
   };
   const change = async (line: Locator, name: string) => {
-    await line.hover();
+    // At its start, because the button to quote a selection can be over the rest.
+    await line.hover({ position: { x: 2, y: 8 } });
     await expectHandleBeside(line);
     await blockHandle(page).click();
     await blockAction(page, name).click();

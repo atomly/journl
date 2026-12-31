@@ -12,6 +12,7 @@ import {
   placeCaretAtEnd,
   saveStatus,
   selectLines,
+  settle,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -55,7 +56,7 @@ test("handle menu opens once, add picker leaves no slash, and divider needs no s
 test("code language picker produces visible colors and survives save/reload", async ({
   page,
 }, info) => {
-  const date = `1988-08-${info.project.name === "desktop-chromium" ? "26" : "29"}`;
+  const date = `${1988 + info.repeatEachIndex}-08-${info.project.name === "desktop-chromium" ? "26" : "29"}`;
   await page.goto(`${home}/journal/${date}`);
   const editor = journalEditor(page, date);
   await editor.pressSequentially("```javascript ");
@@ -88,8 +89,9 @@ test("pasting a plain multiline list creates nested list blocks", async ({
 }, info) => {
   test.skip(info.project.name !== "desktop-chromium", "Desktop clipboard API");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(`${home}/journal/1988-08-27`);
-  const editor = journalEditor(page, "1988-08-27");
+  const date = `${1988 + info.repeatEachIndex}-08-27`;
+  await page.goto(`${home}/journal/${date}`);
+  const editor = journalEditor(page, date);
   await editor.click();
   await page.evaluate(() =>
     navigator.clipboard.writeText("- First **bold**\n  - Child\n- Second"),
@@ -195,15 +197,15 @@ test("a menu opened while another menu closes stays open", async ({
   });
   await page.keyboard.press("Escape");
   // Taking focus back closes the new menu only some of the time, so record
-  // whether the editor takes focus after the user focuses the new menu's
-  // button. Returning focus before that, when Escape closes the first menu,
-  // is expected.
+  // whether the editor takes focus after the new menu or its button has it.
+  // On a slow page the button never does: the first menu returns focus while
+  // the mouse is still down. Returning focus before that is expected.
   await editor.evaluate((element) => {
     const focus = { armed: false, taken: false };
     Object.assign(window, { editorFocus: focus });
-    element.ownerDocument.addEventListener("focusin", (event) => {
-      const target = event.target as Element;
-      if (target.matches("[aria-label='Reference actions']"))
+    element.ownerDocument.addEventListener("focusin", ({ target }) => {
+      if (!(target instanceof Element)) return;
+      if (target.closest("[aria-label='Reference actions'], [role=menu]"))
         focus.armed = true;
       else if (target === element && focus.armed) focus.taken = true;
     });
@@ -214,8 +216,9 @@ test("a menu opened while another menu closes stays open", async ({
     name: "Reference actions",
   });
   await expect(menu).toHaveAttribute("data-open");
-  // Wait past the first menu's exit animation, when it returns focus.
-  await page.waitForTimeout(600);
+  // The first menu returns the focus when it is gone.
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await settle(page);
   // A closing menu stays visible while it fades, so check its state instead.
   await expect(menu).toHaveAttribute("data-open", "", { timeout: 0 });
   expect(

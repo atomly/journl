@@ -41,8 +41,12 @@ own.
 ## Validation
 
 - Run the checks that cover what you changed before you ask for review. CI
-  runs formatting, linting, type checks, builds, and unit, integration and
-  browser tests.
+  runs formatting, linting, type checks, builds, stories, and unit, integration
+  and editor key tests.
+- If you change the app, also run the browser tests of that part on your machine
+  before you ask for review: `pnpm --filter @acme/web test:browser <file>`. A
+  pull request runs only the browser tests that it changes. The merge queue runs
+  all of them, so a failure there comes late and holds up everybody.
 - Add tests for new or changed behavior. A test should check what the user or
   caller sees, not repeat how the code works.
 - For a bug fix, first write a test that fails, then fix the bug.

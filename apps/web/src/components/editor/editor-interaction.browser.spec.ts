@@ -4,6 +4,7 @@ import {
   blockAction,
   blockHandle,
   colorOf,
+  expectHandleBeside,
   expectOutline,
   frameOf,
   lines,
@@ -125,6 +126,7 @@ test("reference selection highlights its own frame and native handles still move
   const rows = lines(editor);
   await rows.first().hover();
   const handle = blockHandle(page);
+  await expectHandleBeside(rows.first());
   await handle.dragTo(rows.last(), { targetPosition: { x: 40, y: 22 } });
   await expect(rows.first()).not.toHaveText("First");
   await expect(saveStatus(page)).toContainText("Saved");
@@ -139,6 +141,7 @@ test("reference selection highlights its own frame and native handles still move
   await expect(card).toBeVisible();
   await placeCaretAtEnd(lines(editor).last());
   await card.hover();
+  await expectHandleBeside(card);
   const unselected = await frameOf(card);
   await handle.click();
   await expect.poll(() => frameOf(card)).not.toBe(unselected);
@@ -153,6 +156,7 @@ test("reference selection highlights its own frame and native handles still move
   await expect(page.getByRole("menu")).toHaveCount(0);
   await placeCaretAtEnd(lines(editor).last());
   await embed.hover();
+  await expectHandleBeside(embed);
   const plainEmbed = await frameOf(embed);
   await handle.click();
   await expect.poll(() => frameOf(embed)).not.toBe(plainEmbed);
@@ -180,6 +184,7 @@ test("a menu opened while another menu closes stays open", async ({
   await editor.press("ControlOrMeta+v");
   const card = editor.getByRole("article");
   await card.hover();
+  await expectHandleBeside(card);
   await blockHandle(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
   // A closing menu returns focus when its exit animation ends. Make that

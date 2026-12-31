@@ -112,6 +112,7 @@ test("a menu keeps its block while the mouse is over others", async ({
   ]);
   const line = lines(editor);
   await line.nth(1).hover();
+  await expectHandleBeside(line.nth(1));
   await blockHandle(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await line.first().hover({ force: true });

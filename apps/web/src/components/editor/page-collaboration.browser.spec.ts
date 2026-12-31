@@ -6,6 +6,7 @@ import { documentApi, requests } from "~/testing/browser/fixtures";
 import {
   blockAction,
   blockHandle,
+  expectHandleBeside,
   pageText,
   saveStatus,
   selectedText,
@@ -295,6 +296,7 @@ test("two browsers converge after concurrent text and paragraph inserts", async 
     });
     try {
       await last.last().hover();
+      await expectHandleBeside(last.last());
       await blockHandle(page).click();
       await blockAction(page, "Move block up").click();
       await expect.poll(() => moveStarted).toBe(true);

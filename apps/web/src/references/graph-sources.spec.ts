@@ -33,7 +33,7 @@ test("graph excerpts include only owner-authored blocks from the source note", (
   };
 
   expect(
-    createGraphSourceExcerpt(occurrence, block, sourceNote, "owner"),
+    createGraphSourceExcerpt(occurrence, block, sourceNote, "owner", new Map()),
   ).toEqual({
     blockId: occurrence.source_block_id,
     excerpt: "A useful detail",
@@ -45,6 +45,7 @@ test("graph excerpts include only owner-authored blocks from the source note", (
       { ...block, workspace_id: "another-user" },
       sourceNote,
       "owner",
+      new Map(),
     ),
   ).toBeUndefined();
   expect(
@@ -53,6 +54,7 @@ test("graph excerpts include only owner-authored blocks from the source note", (
       { ...block, document_id: "another-document" },
       sourceNote,
       "owner",
+      new Map(),
     ),
   ).toBeUndefined();
 });

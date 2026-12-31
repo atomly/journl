@@ -1,11 +1,13 @@
 import addonA11y from "@storybook/addon-a11y";
 import addonDocs from "@storybook/addon-docs";
 import { definePreview } from "@storybook/react-vite";
+import { popupsSettled } from "../src/testing/popups-settled";
 
 import "./preview.css";
 
 export default definePreview({
   addons: [addonA11y(), addonDocs()],
+  afterEach: popupsSettled,
   decorators: [
     (Story, context) => {
       const theme = context.globals.theme;

@@ -161,9 +161,9 @@ async function forget(page: Page, api: string, requested: RegExp) {
   return () => asked;
 }
 
-test("a tab asks for a reload when the server no longer knows how it saves, and the reload saves the edits", async ({
-  page,
-}) => {
+test("a tab asks for a reload when the server no longer knows how it saves, and the reload saves the edits", {
+  tag: "@computer",
+}, async ({ page }) => {
   const { url } = await createNote(page, "Open during an update");
   await page.goto(url);
   await expect(pageEditor(page)).toBeEditable();

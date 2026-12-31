@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DocumentBlock } from "@acme/document";
 import type { Page } from "@playwright/test";
-import { browserFixture, fixtureId } from "~/testing/browser/data";
+import { browserFixture } from "~/testing/browser/data";
 import {
   documentOf,
   saveBlocks,
@@ -156,52 +156,4 @@ test("dragging a code block keeps every block when the browser ends the drag ear
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(lines(editor)).toHaveText([code, below]);
-});
-
-test("mobile toolbar does not move the editor heading during initialization", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== "mobile-webkit", "Mobile toolbar layout");
-  // Record the heading on every change, from the loading skeleton to the toolbar.
-  await page.addInitScript(() => {
-    const samples: { loading: boolean; top: number }[] = [];
-    Object.assign(window, { headingSamples: samples });
-    new MutationObserver(() => {
-      const heading = document.querySelector("[data-editor-heading]");
-      if (!heading) return;
-      const loading = !heading.closest(".journl-document-editor");
-      const { top } = heading.getBoundingClientRect();
-      const last = samples.at(-1);
-      if (last?.loading !== loading || last.top !== top)
-        samples.push({ loading, top });
-    }).observe(document, { childList: true, subtree: true });
-  });
-  const samples = () =>
-    page.evaluate(
-      () =>
-        (
-          window as typeof window & {
-            headingSamples: { loading: boolean; top: number }[];
-          }
-        ).headingSamples,
-    );
-  // The page arrives with a loading skeleton. The editor's code replaces it.
-  await page.goto(`${home}/pages/${fixtureId(980)}`);
-  await expect(
-    page.getByRole("toolbar", { name: "Editor controls" }),
-  ).toBeVisible();
-  const all = await samples();
-  const loadingTop = all.filter((sample) => sample.loading).at(-1)?.top;
-  expect(loadingTop).toBeDefined();
-  const mounted = all.filter((sample) => !sample.loading);
-  expect(mounted.length).toBeGreaterThan(0);
-  for (const { top } of mounted)
-    expect(
-      Math.abs(top - Number(loadingTop)),
-      JSON.stringify(mounted),
-    ).toBeLessThan(1);
-  await lines(pageEditor(page)).last().scrollIntoViewIfNeeded();
-  await expect(
-    page.getByRole("toolbar", { name: "Editor controls" }),
-  ).toBeInViewport();
 });

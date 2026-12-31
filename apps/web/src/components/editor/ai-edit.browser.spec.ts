@@ -35,13 +35,9 @@ const textOf = ({ content }: DocumentBlock) =>
 
 // Only model responses are replaced. Authentication, editor, and saves stay real.
 for (const mode of ["complete", "cancel", "blocks", "overlap"] as const)
-  test(`AI inline writing: ${mode}, editor locking, and persistent Undo`, async ({
-    page,
-  }, info) => {
-    test.skip(
-      info.project.name !== "desktop-chromium",
-      "Desktop chat and keyboard acceptance",
-    );
+  test(`AI inline writing: ${mode}, editor locking, and persistent Undo`, {
+    tag: "@computer",
+  }, async ({ page }) => {
     const date =
       mode === "complete"
         ? "1987-02-03"

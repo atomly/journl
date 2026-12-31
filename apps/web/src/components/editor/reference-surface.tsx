@@ -9,7 +9,7 @@ import {
   type ReferenceProps,
   zReferenceProps,
 } from "@acme/document";
-import { describeExternal, type ReferencePreviewData } from "@acme/references";
+import { describeExternal } from "@acme/references";
 import {
   PreviewIcon,
   PreviewImage,
@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@acme/ui/popover";
 import { Skeleton } from "@acme/ui/skeleton";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState } from "react";
-import { journalTitle } from "~/lib/journal-date";
+import { noteTitle } from "~/references/note-text";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 import {
   KnownReferencesContext,
@@ -45,10 +45,6 @@ function targetOf(props: ReferenceProps): Target | null {
   return props.targetKind === "external" && safeEditorUrl(props.url)
     ? { kind: "external", url: props.url }
     : null;
-}
-function noteTitle({ kind, title }: ReferencePreviewData) {
-  if (kind === "journal") return title && journalTitle(title);
-  return title || (kind === "page" ? "New page" : undefined);
 }
 function embedTree(value: unknown): DocumentBlock[] | null {
   if (!Array.isArray(value)) return null;

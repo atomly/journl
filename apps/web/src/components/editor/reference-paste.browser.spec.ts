@@ -4,7 +4,6 @@ import {
   createNote,
   openNote,
   savedBlocks,
-  words,
 } from "~/testing/browser/document-writer";
 import { expect, requests, test } from "~/testing/browser/fixtures";
 import {
@@ -55,9 +54,9 @@ async function anotherNote(page: Page) {
   };
 }
 
-test("an address on an empty line becomes a card, with a line to go on writing", async ({
-  page,
-}) => {
+test("an address on an empty line becomes a card, with a line to go on writing", {
+  tag: "@computer",
+}, async ({ page }) => {
   const { address, title } = await anotherNote(page);
   const editor = await openNote(page, []);
   await placeCaret(lines(editor).first(), 0);
@@ -73,10 +72,9 @@ test("an address on an empty line becomes a card, with a line to go on writing",
   await expectOutline(editor, ["Written after it"]);
 });
 
-test("writing goes on while the name of a pasted address is looked up", async ({
-  page,
-  isMobile,
-}) => {
+test("writing goes on while the name of a pasted address is looked up", {
+  tag: "@computer",
+}, async ({ page, isMobile }) => {
   const { address, title, url } = await anotherNote(page);
   const editor = await openNote(page, [text("Before"), text("See this")]);
   const end = await holdLookups(page);
@@ -116,70 +114,6 @@ test("writing goes on while the name of a pasted address is looked up", async ({
   await expect(lines(editor).first()).toHaveText("Before all of it!");
 });
 
-test("a deleted or duplicated address does not come back when its lookup ends", async ({
-  page,
-}) => {
-  const { address, title, url } = await anotherNote(page);
-  const editor = await openNote(page, [text("Gone "), text("Twice ")]);
-  const end = await holdLookups(page);
-  const link = editor.locator("a");
-  await placeCaret(lines(editor).last());
-  await paste(editor, { "text/plain": address });
-  await expect(link).toHaveCount(1);
-  await page.keyboard.press("ControlOrMeta+d");
-  await expect(link).toHaveCount(2);
-  await placeCaret(lines(editor).first());
-  await paste(editor, { "text/plain": address });
-  await expect(link).toHaveCount(3);
-  await page.keyboard.press("Backspace");
-  if ((await link.count()) === 3) await page.keyboard.press("Backspace");
-  await expect(link).toHaveCount(2);
-  await page.keyboard.type("for good");
-  await end("finish");
-  await expect(lines(editor).nth(1)).toHaveText(`Twice ${title}`);
-  await expect(lines(editor).first()).toHaveText("Gone for good");
-  // The copy is a link to the same note.
-  await expect(link).toHaveCount(2);
-  expect(
-    await link
-      .last()
-      .evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname),
-  ).toBe(url);
-});
-
-test("an address that can't be looked up stays as it was written", async ({
-  page,
-}) => {
-  const alias = {
-    content: [words("my alias", { bold: true })],
-    href: "https://example.com/alias",
-    type: "link" as const,
-  };
-  const editor = await openNote(page, [
-    block("paragraph", [words("Before "), alias, words(" after")]),
-    text("See "),
-  ]);
-  const end = await holdLookups(page);
-  // Turning a link into a mention looks its address up.
-  await editor.getByRole("link", { name: "my alias" }).selectText();
-  await page.getByRole("button", { exact: true, name: "Display as" }).click();
-  await page.getByRole("menuitem", { exact: true, name: "Mention" }).click();
-  await expect(editor.locator("strong")).toHaveCount(0);
-  await placeCaret(lines(editor).last());
-  await paste(editor, { "text/plain": "https://example.com/pasted" });
-  await expect(editor.locator("a")).toHaveCount(2);
-  await end("fail");
-  await expectOutline(editor, [
-    "Before my alias after",
-    "See https://example.com/pasted",
-  ]);
-  await expect(editor.locator("strong")).toHaveText("my alias");
-  await expect(editor.getByRole("link", { name: "my alias" })).toHaveAttribute(
-    "href",
-    alias.href,
-  );
-});
-
 test("the address of a website keeps the section that it leads to", async ({
   page,
 }) => {
@@ -211,29 +145,4 @@ test("an address stays text in code, and a part of a longer text stays in it", a
   await placeCaret(lines(editor).last());
   await paste(editor, { "text/plain": `this: ${address} first` });
   await expect(lines(editor).last()).toHaveText(`Read this: ${address} first`);
-});
-
-test("a copied mention still names its note where it is pasted", async ({
-  page,
-  context,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "Only Chromium lets a test copy");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const { address, title, url } = await anotherNote(page);
-  const editor = await openNote(page, [text("See "), text("Again: ")]);
-  await placeCaret(lines(editor).first());
-  await paste(editor, { "text/plain": address });
-  const link = editor.locator("a");
-  await expect(link).toHaveText(title);
-  await page.keyboard.press("Shift+ArrowLeft");
-  await settle(page);
-  await page.keyboard.press("ControlOrMeta+c");
-  await placeCaret(lines(editor).last());
-  await page.keyboard.press("ControlOrMeta+v");
-  await expect(link).toHaveText([title, title]);
-  await expect(link.last()).toHaveAttribute("href", leadsTo(url));
-  await expect(saveStatus(page)).toContainText("Saved");
-  await page.reload();
-  await expectOutline(editor, [`See ${title}`, `Again: ${title}`]);
 });

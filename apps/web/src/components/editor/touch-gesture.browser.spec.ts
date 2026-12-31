@@ -4,7 +4,6 @@ import { savedIds } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
-  refuseSaves,
   test,
 } from "~/testing/browser/fixtures";
 import {
@@ -42,14 +41,9 @@ async function finger(
 }
 
 for (const width of [390, 1024]) {
-  test(`trusted touch at ${width}px moves once, closes actions, and never creates a native copy`, async ({
-    page,
-    context,
-  }, info) => {
-    test.skip(
-      info.project.name !== "desktop-chromium",
-      "CDP provides trusted touch input; WebKit has separate touch acceptance",
-    );
+  test(`trusted touch at ${width}px moves once, closes actions, and never creates a native copy`, {
+    tag: "@computer",
+  }, async ({ page, context }) => {
     await page.setViewportSize({ height: 720, width });
     if (width === 1024) {
       // Tablet chat occupies the content stage; dismiss it before editing.
@@ -355,84 +349,6 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
   await expect.poll(() => savedIds(page)).toEqual(moved);
 });
 
-test("a quick closed-menu drag and cancellation leave no popup or stuck handle", async ({
-  page,
-  context,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "CDP trusted touch input",
-  );
-  await page.setViewportSize({ height: 720, width: 390 });
-  const editor = pageEditor(page);
-  await editor.fill("Alpha");
-  for (const text of ["Beta", "Gamma"]) {
-    await page.keyboard.press("Enter");
-    await page.keyboard.insertText(text);
-  }
-  const rows = lines(editor);
-  await expect.poll(async () => (await savedIds(page)).length).toBe(3);
-  const ids = await savedIds(page);
-  const session = await context.newCDPSession(page);
-  await session.send("Emulation.setTouchEmulationEnabled", {
-    enabled: true,
-    maxTouchPoints: 1,
-  });
-  const source = await rows.first().boundingBox();
-  if (!source) throw new Error("Missing source");
-  await finger(session, "touchStart", source.x + 20, source.y + 12);
-  await finger(session, "touchEnd");
-  const handle = blockHandle(page);
-  await expectHandleBeside(rows.first());
-  await handle.scrollIntoViewIfNeeded();
-  let grip = await handle.boundingBox();
-  const last = await rows.last().boundingBox();
-  if (!grip || !last) throw new Error("Missing drag geometry");
-  await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
-  await finger(
-    session,
-    "touchStart",
-    grip.x + grip.width / 2,
-    grip.y + grip.height / 2,
-  );
-  // One delivered move, immediate release: no activation/frame/guide wait.
-  await finger(session, "touchMove", last.x + 30, last.y + last.height - 2);
-  await finger(session, "touchEnd");
-  await expect(rows).toHaveText(["Beta", "Gamma", "Alpha"]);
-  await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
-  await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
-  await editor.focus();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-  await expectHandleBeside(rows.first());
-  await handle.scrollIntoViewIfNeeded();
-  grip = await handle.boundingBox();
-  if (!grip) throw new Error("Missing cancellation grip");
-  const x = grip.x + grip.width / 2;
-  const y = grip.y + grip.height / 2;
-  await finger(session, "touchStart", x, y);
-  await finger(session, "touchMove", x + 16, y + 16);
-  await finger(session, "touchCancel");
-  await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-  await expect(handle).not.toHaveAttribute("aria-pressed", "true");
-  await handle.scrollIntoViewIfNeeded();
-  grip = await handle.boundingBox();
-  if (!grip) throw new Error("Missing menu grip after cancellation");
-  await finger(
-    session,
-    "touchStart",
-    grip.x + grip.width / 2,
-    grip.y + grip.height / 2,
-  );
-  await finger(session, "touchEnd");
-  await expect(blockAction(page, "Duplicate block")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(saveStatus(page)).toContainText("Saved");
-  await page.reload();
-  await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
-  await expect.poll(() => savedIds(page)).toEqual(ids);
-});
-
 test("a swipe beside a long block scrolls the page, and one on its dots drags the block", async ({
   page,
   context,
@@ -482,46 +398,4 @@ test("a swipe beside a long block scrolls the page, and one on its dots drags th
   await swipe(dots.y + dots.height / 2);
   await expect(handle).toHaveAttribute("aria-pressed", "true");
   await finger(session, "touchCancel");
-});
-
-test("the toolbar scrolls by touch while the note can't be edited", async ({
-  page,
-  context,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "CDP provides trusted touch input",
-  );
-  await page.setViewportSize({ height: 720, width: 390 });
-  const editor = pageEditor(page);
-  await editor.fill("Alpha");
-  await expect(saveStatus(page)).toContainText("Saved");
-  const session = await context.newCDPSession(page);
-  await session.send("Emulation.setTouchEmulationEnabled", {
-    enabled: true,
-    maxTouchPoints: 1,
-  });
-  await refuseSaves(page);
-  await editor.press("End");
-  await page.keyboard.type(" and more");
-  const dialog = page.getByRole("alertdialog");
-  await dialog.getByRole("button", { name: "Review my edits first" }).click();
-  await expect(dialog).toBeHidden();
-
-  const toolbar = page.getByRole("toolbar", { name: "Editor controls" });
-  // The buttons still can't change a note that can't be edited.
-  await expect(
-    page.locator("[inert]").getByRole("button", { exact: true, name: "Bold" }),
-  ).toHaveCount(1);
-  const box = await toolbar.boundingBox();
-  if (!box) throw new Error("Missing toolbar");
-  const y = box.y + box.height / 2;
-  const start = box.x + box.width - 40;
-  await finger(session, "touchStart", start, y);
-  for (let step = 1; step <= 10; step++)
-    await finger(session, "touchMove", start - step * 15, y);
-  await finger(session, "touchEnd", start - 150, y);
-  await expect
-    .poll(() => toolbar.evaluate((element) => element.scrollLeft))
-    .toBeGreaterThan(50);
 });

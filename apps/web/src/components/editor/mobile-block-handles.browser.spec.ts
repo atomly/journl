@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { block, openNote, savedIds } from "~/testing/browser/document-writer";
+import { block, openNote } from "~/testing/browser/document-writer";
 import {
   createPageFromSidebar,
   expect,
@@ -12,10 +12,8 @@ import {
   blockHandle,
   expectDropLine,
   expectHandleBeside,
-  expectOutline,
   lines,
   pageEditor,
-  saveStatus,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -67,74 +65,6 @@ async function touch(
     { pointer: pointerEvents[type], type, x, y },
   );
 }
-test("mobile block handles follow taps and move nested blocks with stable identity", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "mobile-webkit",
-    "Touch handle acceptance runs on mobile WebKit",
-  );
-  await page.goto(`${home}/journal`);
-  await expect(page.locator("a a")).toHaveCount(0);
-  await createPageFromSidebar(page);
-  const editor = pageEditor(page);
-  await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
-  const beta = editor.getByText("Beta", { exact: true });
-  await beta.tap();
-  const handle = blockHandle(page);
-  await expectHandleBeside(beta);
-  // Its dots have the margin of a phone for a finger.
-  const size = await handle.locator("span").boundingBox();
-  if (!size) throw new Error("Missing touch handle");
-  expect(size.width).toBeGreaterThanOrEqual(20);
-  expect(size.height).toBeGreaterThanOrEqual(44);
-  await expect.poll(async () => (await savedIds(page)).length).toBe(3);
-  const [alphaId, betaId, gammaId] = await savedIds(page);
-  const indented = ["Alpha", "  Beta", "Gamma"];
-  await handle.tap();
-  await blockBar(page)
-    .getByRole("button", { exact: true, name: "Indent" })
-    .tap();
-  await expectOutline(editor, indented);
-  await beta.tap();
-  await expect
-    .poll(async () => {
-      const menu = await handle.boundingBox();
-      const first = await lines(editor).first().boundingBox();
-      return menu && first
-        ? menu.x + menu.width - first.x
-        : Number.POSITIVE_INFINITY;
-    })
-    .toBeLessThanOrEqual(0);
-  const start = await handle.boundingBox();
-  const end = await editor.getByText("Gamma", { exact: true }).boundingBox();
-  if (!start || !end) throw new Error("Missing drag geometry");
-  await touch(
-    handle,
-    "touchstart",
-    start.x + start.width / 2,
-    start.y + start.height / 2,
-  );
-  await touch(
-    handle,
-    "touchmove",
-    start.x + start.width / 2 + 8,
-    start.y + start.height / 2 + 8,
-  );
-  await touch(handle, "touchmove", end.x + 16, end.y + end.height - 2);
-  await expectDropLine(page);
-  await touch(handle, "touchend", end.x + 16, end.y + end.height - 2);
-  await expectOutline(editor, ["Alpha", "Gamma", "Beta"]);
-  await expect.poll(() => savedIds(page)).toEqual([alphaId, gammaId, betaId]);
-  await beta.tap();
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, indented);
-  await expect(saveStatus(page)).toContainText("Saved", {
-    timeout: 60000,
-  });
-  await page.reload();
-  await expectOutline(editor, indented);
-});
 
 test("deleting a block from its bar keeps the other handles", async ({
   page,

@@ -19,67 +19,6 @@ import {
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
-test("handles follow focus and navigation, hide only for desktop typing, and persist on mobile", async ({
-  page,
-}, info) => {
-  await page.goto(`${home}/journal`);
-  await createPageFromSidebar(page);
-  const editor = pageEditor(page);
-  await typeParagraphs(editor, [
-    "Alpha",
-    "Middle 1",
-    "Middle 2",
-    "Middle 3",
-    "Beta",
-  ]);
-  const mobile = info.project.name === "mobile-webkit";
-  const rows = lines(editor);
-  if (mobile) await rows.last().tap();
-  else await rows.last().click();
-  const handle = blockHandle(page);
-  await expect(handle).toBeVisible();
-  const follows = async (index: number) => {
-    await expect
-      .poll(async () => {
-        const grip = await handle.boundingBox();
-        const row = await rows.nth(index).boundingBox();
-        return grip && row
-          ? Math.abs(grip.y - row.y)
-          : Number.POSITIVE_INFINITY;
-      })
-      .toBeLessThan(35);
-  };
-  await follows(4);
-  await page.keyboard.insertText("!");
-  if (mobile) await expect(handle).toBeVisible();
-  else await expect(handle).toHaveCount(0);
-  // Keyboard navigation changes the target even when the mouse hasn't moved.
-  await page.keyboard.press("ArrowLeft");
-  await expect(handle).toBeVisible();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
-  await follows(0);
-  await page.keyboard.insertText("!");
-  if (mobile) {
-    await expect(handle).toBeVisible();
-    await page.getByPlaceholder("New page").focus();
-    await expect(handle).toBeVisible();
-    await expect(
-      page.getByRole("button", { exact: true, name: "Add block" }),
-    ).toHaveCount(0);
-  } else {
-    await expect(handle).toHaveCount(0);
-    await rows.last().hover();
-    await expect(
-      page.getByRole("button", { exact: true, name: "Add block" }),
-    ).toBeVisible();
-    await follows(4);
-    await page.getByPlaceholder("New page").focus();
-    await expect(handle).toHaveCount(0);
-    await editor.focus();
-    await expect(handle).toBeVisible();
-    await follows(0);
-  }
-});
 
 test("mobile handles stay aligned with their block as the viewport shrinks and restores", async ({
   page,

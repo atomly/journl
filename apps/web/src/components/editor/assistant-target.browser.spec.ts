@@ -65,57 +65,59 @@ test("the assistant hears what a page says and which words are selected", async 
   await expect(page.getByRole("region", { name: "AI writing" })).toBeVisible();
 });
 
-test("the assistant writes in the day with the cursor, and in another day once that is opened", async ({
-  page,
-}, info) => {
-  const year = 1960 + info.repeatEachIndex;
-  const [earlier, later] = [`${year}-04-01`, `${year}-04-02`];
-  await assistantWrites(page);
-  await modelAnswers(page);
-  for (const date of [earlier, later]) {
-    await page.goto(`${home}/journal/${date}`);
-    await journalEditor(page, date).fill(`Written on ${date}`);
-    await expectSaved(page);
-  }
-  const day = (date: string) =>
-    page.getByRole("region", { exact: true, name: journalTitle(date) });
-  const writingIn = (date: string) =>
-    day(date).getByRole("region", { name: "AI writing" });
-  const stop = page.getByRole("button", {
-    exact: true,
-    name: "Stop AI writing",
-  });
+test(
+  "the assistant writes in the day with the cursor, and in another day once that is opened",
+  { tag: "@computer" },
+  async ({ page }, info) => {
+    const year = 1960 + info.repeatEachIndex;
+    const [earlier, later] = [`${year}-04-01`, `${year}-04-02`];
+    await assistantWrites(page);
+    await modelAnswers(page);
+    for (const date of [earlier, later]) {
+      await page.goto(`${home}/journal/${date}`);
+      await journalEditor(page, date).fill(`Written on ${date}`);
+      await expectSaved(page);
+    }
+    const day = (date: string) =>
+      page.getByRole("region", { exact: true, name: journalTitle(date) });
+    const writingIn = (date: string) =>
+      day(date).getByRole("region", { name: "AI writing" });
+    const stop = page.getByRole("button", {
+      exact: true,
+      name: "Stop AI writing",
+    });
 
-  // The address names the later day, and the cursor is in the earlier one.
-  await page.goto(`${home}/journal/${later}`);
-  await expect(journalEditor(page, later)).toBeEditable();
-  await selectLines(lines(journalEditor(page, earlier)).first());
-  const first = await ask(page, "Improve this");
-  expect(first.view).toMatchObject({ date: earlier, name: "journal-entry" });
-  expect(first.highlightedText).toEqual([`Written on ${earlier}`]);
-  await expect(writingIn(earlier)).toBeVisible();
-  await expect(writingIn(later)).toHaveCount(0);
-  await stop.click();
-  await expect(journalEditor(page, earlier)).toBeEditable();
+    // The address names the later day, and the cursor is in the earlier one.
+    await page.goto(`${home}/journal/${later}`);
+    await expect(journalEditor(page, later)).toBeEditable();
+    await selectLines(lines(journalEditor(page, earlier)).first());
+    const first = await ask(page, "Improve this");
+    expect(first.view).toMatchObject({ date: earlier, name: "journal-entry" });
+    expect(first.highlightedText).toEqual([`Written on ${earlier}`]);
+    await expect(writingIn(earlier)).toBeVisible();
+    await expect(writingIn(later)).toHaveCount(0);
+    await stop.click();
+    await expect(journalEditor(page, earlier)).toBeEditable();
 
-  // Opening a day is enough. The reader has not put the cursor in it, and the
-  // day that had it is still on the screen.
-  await day(earlier)
-    .getByRole("link", { exact: true, name: journalTitle(earlier) })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/journal/${earlier}$`));
-  await selectLines(lines(journalEditor(page, earlier)).first());
-  await day(later)
-    .getByRole("link", { exact: true, name: journalTitle(later) })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/journal/${later}$`));
-  const second = await ask(page, "Improve this day");
-  expect(second.view).toMatchObject({ date: later, name: "journal-entry" });
-  expect(second.highlightedText).toEqual([]);
-  await expect(writingIn(later)).toBeVisible();
-  await expect(writingIn(earlier)).toHaveCount(0);
-  await expect(journalEditor(page, earlier)).toHaveText(
-    `Written on ${earlier}`,
-  );
-  await stop.click();
-});
+    // Opening a day is enough. The reader has not put the cursor in it, and the
+    // day that had it is still on the screen.
+    await day(earlier)
+      .getByRole("link", { exact: true, name: journalTitle(earlier) })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/journal/${earlier}$`));
+    await selectLines(lines(journalEditor(page, earlier)).first());
+    await day(later)
+      .getByRole("link", { exact: true, name: journalTitle(later) })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/journal/${later}$`));
+    const second = await ask(page, "Improve this day");
+    expect(second.view).toMatchObject({ date: later, name: "journal-entry" });
+    expect(second.highlightedText).toEqual([]);
+    await expect(writingIn(later)).toBeVisible();
+    await expect(writingIn(earlier)).toHaveCount(0);
+    await expect(journalEditor(page, earlier)).toHaveText(
+      `Written on ${earlier}`,
+    );
+    await stop.click();
+  },
+);

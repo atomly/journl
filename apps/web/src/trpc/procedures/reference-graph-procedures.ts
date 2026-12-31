@@ -12,6 +12,7 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { env } from "~/env";
+import { listWorkspaces } from "~/model/workspace";
 import {
   addGraphOccurrence,
   createGraphSourceExcerpt,
@@ -21,6 +22,7 @@ import {
   getExternalGraphTitle,
   getGraphDocumentTargetKey,
 } from "~/references/graph-utils";
+import { readMentionedNames } from "~/references/mentioned-names";
 import { blockText, truncate } from "~/references/note-text";
 import { workspaceProcedure } from "../trpc";
 
@@ -281,6 +283,11 @@ export const referenceGraphProcedures = {
               ),
             )
         : [];
+      const names = await readMentionedNames(
+        ctx.db,
+        graphBlocks,
+        await listWorkspaces(ctx.db, ctx.session.user.id),
+      );
       const graphBlockById = new Map(
         graphBlocks.map((block) => [block.id, block]),
       );
@@ -371,7 +378,7 @@ export const referenceGraphProcedures = {
                 kind: "block",
                 target,
                 title: truncate(
-                  `${note.title} · ${truncate(blockText(block.data), 80).text || "Block"}`,
+                  `${note.title} · ${truncate(blockText(block.data, names), 80).text || "Block"}`,
                   160,
                 ).text,
               });
@@ -478,6 +485,7 @@ export const referenceGraphProcedures = {
           graphBlockById.get(occurrence.source_block_id),
           docs.get(occurrence.source_document_id),
           ctx.workspaceId,
+          names,
         );
         addGraphOccurrence(edge, occurrence, sourceExcerpt);
         edgeMap.set(edgeKey, edge);

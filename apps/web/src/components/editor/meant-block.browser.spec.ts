@@ -181,6 +181,9 @@ test.describe("a tablet", () => {
     await expect(
       page.getByRole("menuitem", { exact: true, name: "Duplicate block" }),
     ).toBeVisible();
+    // The menu gets the focus a moment after it shows. Until then, the note
+    // gets the keys.
+    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.keyboard.type("!");

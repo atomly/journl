@@ -12,7 +12,12 @@ import {
   savedBlocks,
   writeToDocument,
 } from "~/testing/browser/document-writer";
-import { expect, requests, test } from "~/testing/browser/fixtures";
+import {
+  documentApi,
+  expect,
+  requests,
+  test,
+} from "~/testing/browser/fixtures";
 import {
   expectOutline,
   expectSelected,
@@ -44,6 +49,30 @@ async function selectWord(page: Page, text: string, word: string) {
   await expectSelected(page, word);
 }
 
+/**
+ * Count what this tab hears of new writing from now on. Call it before the
+ * page opens.
+ *
+ * @returns How often it heard of some.
+ */
+async function hearWriting(page: Page) {
+  await page.addInitScript((changes) => {
+    let times = 0;
+    const BrowserEventSource = window.EventSource;
+    window.EventSource = class extends BrowserEventSource {
+      constructor(url: string | URL, options?: EventSourceInit) {
+        super(url, options);
+        if (!String(url).startsWith(changes)) return;
+        this.addEventListener("message", ({ data }) => {
+          // The first message of a connection has no writing in it.
+          if (JSON.parse(data).update) Reflect.set(window, "heard", ++times);
+        });
+      }
+    };
+  }, `${documentApi.changes}?`);
+  return () => page.evaluate((): number => Reflect.get(window, "heard") ?? 0);
+}
+
 async function ask(page: Page) {
   const composer = page
     .getByPlaceholder("Ask anything...")
@@ -62,6 +91,7 @@ test("an edit of the assistant fits in with what others wrote meanwhile", async 
 }) => {
   await assistantWrites(page);
   const model = await modelAnswers(page);
+  const heard = await hearWriting(page);
   const other = block("paragraph", "Another line");
   const editor = await openNote(page, [
     block("paragraph", "Keep the old words"),
@@ -90,8 +120,8 @@ test("an edit of the assistant fits in with what others wrote meanwhile", async 
       type: "insert",
     },
   ]);
-  // The note shows it only when the assistant is done. Give it time to arrive.
-  await page.waitForTimeout(1000);
+  // The note shows it only when the assistant is done.
+  await expect.poll(heard).toBeGreaterThan(0);
   const shown = lines(page.getByRole("textbox", { name: "Document editor" }));
   await first.answer(...edited(update(first.id, "new")));
   await expect(shown.nth(1)).toHaveText("Keep the new words");
@@ -101,10 +131,11 @@ test("an edit of the assistant fits in with what others wrote meanwhile", async 
   await selectWord(page, "An old cell", "old");
   await ask(page);
   const second = await model.next();
+  const before = await heard();
   await writeToDocument(page.request, documentId, () => [
     update(other.id, "Another line, changed"),
   ]);
-  await page.waitForTimeout(1000);
+  await expect.poll(heard).toBeGreaterThan(before);
   await second.answer(...edited(update(second.id, "new")));
   await expect(editor.locator("td")).toHaveText([
     "An new cell",

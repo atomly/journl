@@ -134,11 +134,13 @@ test("a page shows the names of the notes it refers to from its first frame", as
 
   await watchChip(page);
   const previews = await holdPreviews(page);
+  const connected = page.waitForResponse(requests.changes);
   await page.reload();
   const chip = editor.locator("a");
   await expect(chip).toHaveText(title);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(1000);
+  // The page connects last, so any request for a preview is out by now.
+  await connected;
   expect(previews.asked()).toBe(0);
   const looks = await page.evaluate(() => window.chipLooks);
   expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));
@@ -169,9 +171,11 @@ test("journal days show the names of the notes they refer to from their first fr
 
   await watchChip(page);
   const previews = await holdPreviews(page);
+  const connected = page.waitForResponse(requests.changes);
   await page.reload();
   await expect(editor.locator("a")).toHaveText(title);
-  await page.waitForTimeout(1000);
+  // The page connects last, so any request for a preview is out by now.
+  await connected;
   expect(previews.asked()).toBe(0);
   const looks = await page.evaluate(() => window.chipLooks);
   expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));

@@ -122,6 +122,20 @@ function CodeBlock({
   );
 }
 
+/**
+ * The editor handles everything but the language menu. By default, Tiptap also
+ * keeps a press beside the code from it, and the editor then undoes a move to
+ * the start of the note that follows soon.
+ */
+function isForLanguageMenu({ event }: { event: Event }) {
+  // A dragged block can be dropped anywhere.
+  if (event.type.startsWith("drag") || event.type === "drop") return false;
+  return (
+    event.target instanceof Element &&
+    event.target.closest(".better-editor-code-controls") !== null
+  );
+}
+
 /** UI language choices are consumer input, independent of highlighting implementation. */
 export function createCodeBlockPresentation({
   languages = [],
@@ -138,6 +152,9 @@ export function createCodeBlockPresentation({
   );
   return {
     addNodeView: () =>
-      ReactNodeViewRenderer(View, { contentDOMElementTag: "code" }),
+      ReactNodeViewRenderer(View, {
+        contentDOMElementTag: "code",
+        stopEvent: isForLanguageMenu,
+      }),
   };
 }

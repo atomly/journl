@@ -1,7 +1,11 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
-import { Collapsible, CollapsibleContent } from "@acme/ui/collapsible";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@acme/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -431,13 +435,10 @@ function DraggableFolderRow({
                   />
                 </span>
               ) : (
-                <button
+                <CollapsibleTrigger
                   data-tree-drag-handle
-                  type="button"
-                  aria-expanded={isOpen}
                   aria-label={`${isOpen ? "Collapse" : "Expand"} ${folder.name || "New folder"}`}
-                  onClick={() => setFolderOpen(folder.node_id, !isOpen)}
-                  className="flex w-full min-w-0 items-center gap-1.5 text-left"
+                  className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   <TreeFolderIcon
                     className="text-link"
@@ -447,7 +448,7 @@ function DraggableFolderRow({
                   <span className="line-clamp-1 min-w-0 flex-1 truncate text-left font-medium">
                     {folder.name || "New folder"}
                   </span>
-                </button>
+                </CollapsibleTrigger>
               )}
 
               <div className="ml-1 flex shrink-0 items-center gap-0.5">

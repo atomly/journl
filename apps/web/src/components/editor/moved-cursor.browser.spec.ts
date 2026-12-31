@@ -12,6 +12,7 @@ import {
   placeCaret,
   saveStatus,
   selectedText,
+  settle,
 } from "~/testing/browser/writing";
 
 const text = (content: string, children?: ReturnType<typeof block>[]) =>
@@ -81,39 +82,57 @@ test("text from a nested block to the next one stays selected while it moves", a
   await expect(saveStatus(page)).toContainText("Saved");
 });
 
-test("a click brings the cursor when the browser reports it late", async ({
-  isMobile,
+for (const [where, type] of [
+  ["a line", "paragraph"],
+  ["a code block", "codeBlock"],
+] as const)
+  test(`a click in ${where} brings the cursor when the browser reports it late`, async ({
+    isMobile,
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      text("First"),
+      text("Second"),
+      block(type, "Third"),
+    ]);
+    await placeCaret(lines(editor).first(), 3);
+    await page.getByPlaceholder("New page").focus();
+    // WebKit can take longer than the editor waits before it writes its own
+    // cursor into the page, which is 20 ms after it gets the focus.
+    await page.evaluate(() => {
+      const hold = (event: Event) => event.stopImmediatePropagation();
+      window.addEventListener("selectionchange", hold, true);
+      document.addEventListener(
+        "focusin",
+        () =>
+          setTimeout(() => {
+            window.removeEventListener("selectionchange", hold, true);
+            document.dispatchEvent(new Event("selectionchange"));
+            document.body.dataset.cursorReported = "";
+          }, 60),
+        { once: true },
+      );
+    });
+    // In the middle of the block, which is beside the short text.
+    const last = lines(editor).last();
+    await (isMobile ? last.tap() : last.click());
+    await expect(page.locator("body[data-cursor-reported]")).toBeAttached();
+    await page.keyboard.type("!");
+    await expectOutline(editor, ["First", "Second", "Third!"]);
+    await expect(saveStatus(page)).toContainText("Saved");
+  });
+
+test("Home right after a click in a code block keeps its place", async ({
   page,
 }) => {
-  const editor = await openNote(page, [
-    text("First"),
-    text("Second"),
-    text("Third"),
-  ]);
-  await placeCaret(lines(editor).first(), 3);
-  await page.getByPlaceholder("New page").focus();
-  // WebKit can take longer than the editor waits before it writes its own
-  // cursor into the page, which is 20 ms after it gets the focus.
-  await page.evaluate(() => {
-    const hold = (event: Event) => event.stopImmediatePropagation();
-    window.addEventListener("selectionchange", hold, true);
-    document.addEventListener(
-      "focusin",
-      () =>
-        setTimeout(() => {
-          window.removeEventListener("selectionchange", hold, true);
-          document.dispatchEvent(new Event("selectionchange"));
-          document.body.dataset.cursorReported = "";
-        }, 60),
-      { once: true },
-    );
-  });
-  const last = lines(editor).last();
-  await (isMobile ? last.tap() : last.click());
-  await expect(page.locator("body[data-cursor-reported]")).toBeAttached();
+  const editor = await openNote(page, [block("codeBlock", "Code")]);
+  const code = editor.locator("pre");
+  // In the middle of the block, which is beside the short text.
+  await code.click();
+  await page.keyboard.press("Home");
+  await settle(page);
   await page.keyboard.type("!");
-  await expectOutline(editor, ["First", "Second", "Third!"]);
-  await expect(saveStatus(page)).toContainText("Saved");
+  await expect(code).toHaveText("!Code");
 });
 
 for (const how of ["a click", "Home"] as const)

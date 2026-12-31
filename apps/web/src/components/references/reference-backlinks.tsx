@@ -1,5 +1,11 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@acme/ui/collapsible";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Compass } from "lucide-react";
 import Link from "next/link";
@@ -80,32 +86,37 @@ function ReferenceBacklinksContent({
     ).values(),
   ];
   const nextCursor = pages.at(-1)?.data.nextCursor;
-  const panelId = `references-${documentId}-${blockId ?? "document"}`;
 
   if (!items.length) return null;
 
   return (
-    <section className="mt-6 w-full pr-(--workspace-gutter-end) pl-(--better-editor-gutter-start) text-sm">
+    <Collapsible
+      className="mt-6 w-full pr-(--workspace-gutter-end) pl-(--better-editor-gutter-start) text-sm"
+      open={open}
+      onOpenChange={setOpen}
+      render={<section />}
+    >
       <div className="flex min-h-11 items-center justify-between gap-3 border-border/60 border-t">
-        <button
-          type="button"
-          className="flex min-h-11 min-w-0 items-center gap-2 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
+        <CollapsibleTrigger
+          render={
+            <Button
+              variant="ghost"
+              className="min-w-0 px-0 text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent"
+            />
+          }
         >
           <ChevronDown
             aria-hidden="true"
             className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
           />
-          <span className="font-medium">Referenced by</span>
+          <span>Referenced by</span>
           {items.length > 0 && (
-            <span className="text-xs tabular-nums">
+            <span className="font-normal text-xs tabular-nums">
               {items.length}
               {nextCursor ? "+" : ""}
             </span>
           )}
-        </button>
+        </CollapsibleTrigger>
         {open && (
           <Link
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
@@ -116,65 +127,64 @@ function ReferenceBacklinksContent({
           </Link>
         )}
       </div>
-      {open && (
-        <div className="pb-3 pl-6" id={panelId} aria-live="polite">
-          {query.isPending ? (
-            <p className="text-muted-foreground text-sm">Loading references…</p>
-          ) : query.error ? (
-            <p className="text-muted-foreground text-sm">
-              References could not be loaded.
-            </p>
-          ) : items.length ? (
-            <ul className="space-y-3">
-              {items.map((source) => (
-                <li
-                  key={source.documentId}
-                  className="border-border/60 border-l-2 py-2 pl-3 first:pt-0 last:pb-0"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
-                      href={source.href}
-                    >
-                      {source.title}
-                    </Link>
-                    <span className="shrink-0 text-muted-foreground text-xs">
-                      {source.occurrenceCount} reference
-                      {source.occurrenceCount === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <ul className="mt-1 space-y-0.5">
-                    {source.snippets.map((snippet) => (
-                      <li key={`${snippet.sourceBlockId}-${snippet.snippet}`}>
-                        <Link
-                          className="block truncate text-muted-foreground text-xs hover:text-foreground"
-                          href={snippet.href}
-                        >
-                          {snippet.snippet || "Open source block"}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              No saved references point here yet.
-            </p>
-          )}
-          {nextCursor && (
-            <button
-              type="button"
-              disabled={query.isFetching}
-              className="mt-3 text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
-              onClick={() => setCursor(nextCursor)}
-            >
-              {query.isFetching ? "Loading…" : "Load more backlinks"}
-            </button>
-          )}
-        </div>
-      )}
-    </section>
+      <CollapsibleContent className="pb-3 pl-6" aria-live="polite">
+        {query.isPending ? (
+          <p className="text-muted-foreground text-sm">Loading references…</p>
+        ) : query.error ? (
+          <p className="text-muted-foreground text-sm">
+            References could not be loaded.
+          </p>
+        ) : items.length ? (
+          <ul className="space-y-3">
+            {items.map((source) => (
+              <li
+                key={source.documentId}
+                className="border-border/60 border-l-2 py-2 pl-3 first:pt-0 last:pb-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
+                    href={source.href}
+                  >
+                    {source.title}
+                  </Link>
+                  <span className="shrink-0 text-muted-foreground text-xs">
+                    {source.occurrenceCount} reference
+                    {source.occurrenceCount === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <ul className="mt-1 space-y-0.5">
+                  {source.snippets.map((snippet) => (
+                    <li key={`${snippet.sourceBlockId}-${snippet.snippet}`}>
+                      <Link
+                        className="block truncate text-muted-foreground text-xs hover:text-foreground"
+                        href={snippet.href}
+                      >
+                        {snippet.snippet || "Open source block"}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No saved references point here yet.
+          </p>
+        )}
+        {nextCursor && (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={query.isFetching}
+            className="mt-3 h-auto px-0 font-normal text-muted-foreground underline-offset-4 hover:bg-transparent hover:underline"
+            onClick={() => setCursor(nextCursor)}
+          >
+            {query.isFetching ? "Loading…" : "Load more backlinks"}
+          </Button>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

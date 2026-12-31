@@ -99,9 +99,9 @@ export function ExplorePreview({
               key={`${edge.fromKey}|${edge.toKey}`}
               className="rounded-xl border border-border/70 p-3"
             >
-              <button
-                type="button"
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-left font-medium text-sm hover:text-link focus-visible:outline-2 focus-visible:outline-ring"
+              <Button
+                variant="ghost"
+                className="h-auto min-h-11 w-full justify-between whitespace-normal border-0 px-0 text-left hover:bg-transparent hover:text-link"
                 onClick={() => onSelect(other, edge)}
               >
                 <span>{other.title}</span>
@@ -111,7 +111,7 @@ export function ExplorePreview({
                 >
                   →
                 </span>
-              </button>
+              </Button>
               {edge.sources.slice(0, 1).map((source) => (
                 <div key={source.blockId}>
                   {source.excerpt && (

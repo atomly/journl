@@ -1,11 +1,20 @@
 "use client";
 import { Button } from "@acme/ui/button";
+import { Checkbox } from "@acme/ui/checkbox";
+import { Field, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@acme/ui/select";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Compass, List, Map as MapIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getExploreTitle } from "~/references/explore-graph";
 import { exploreUpdatedLabel } from "~/references/explore-note-list";
 import { useTRPC } from "~/trpc/react";
@@ -29,6 +38,10 @@ type RecentNotesState = {
   sort: "latest" | "oldest";
   unlinkedOnly: boolean;
 };
+const RECENT_SORTS: { label: string; value: RecentNotesState["sort"] }[] = [
+  { label: "Newest first", value: "latest" },
+  { label: "Oldest first", value: "oldest" },
+];
 
 export function ExploreOverview() {
   const workspaceId = useWorkspaceId();
@@ -373,6 +386,7 @@ export function PageButtons({
 function RecentNotes() {
   const workspaceId = useWorkspaceId();
   const trpc = useTRPC();
+  const unlinkedId = useId();
   const [view, setView] = useExploreState<RecentNotesState>("recent", {
     cursor: undefined,
     history: [],
@@ -399,37 +413,50 @@ function RecentNotes() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3 text-sm">
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
+          <Field orientation="horizontal" className="min-h-11 w-auto">
+            <Checkbox
+              id={unlinkedId}
               checked={view.unlinkedOnly}
-              onChange={(e) =>
+              onCheckedChange={(unlinkedOnly) =>
                 setView((v) => ({
                   ...v,
                   cursor: undefined,
                   history: [],
-                  unlinkedOnly: e.target.checked,
+                  unlinkedOnly,
                 }))
               }
             />
-            Unlinked only
-          </label>
-          <select
-            aria-label="Sort recent notes"
+            <FieldLabel htmlFor={unlinkedId} className="font-normal">
+              Unlinked only
+            </FieldLabel>
+          </Field>
+          <Select
+            items={RECENT_SORTS}
             value={view.sort}
-            onChange={(e) =>
+            onValueChange={(sort) =>
               setView((v) => ({
                 ...v,
                 cursor: undefined,
                 history: [],
-                sort: e.target.value === "oldest" ? "oldest" : "latest",
+                sort: sort ?? "latest",
               }))
             }
-            className="min-h-11 rounded-lg border border-input bg-background px-3"
           >
-            <option value="latest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Sort recent notes"
+              className="h-11 rounded-lg"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end" alignItemWithTrigger={false}>
+              {RECENT_SORTS.map(({ label, value }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       {query.isPending ? (

@@ -102,6 +102,35 @@ test("a page is dropped at a place in another workspace in one motion, and undon
     .toEqual(["Seed list", "Watering", "Budget"]);
 });
 
+test("a page goes back to its workspace after Escape, and when the move fails", {
+  tag: "@computer",
+}, async ({ page }) => {
+  const holdOverWork = async () => {
+    await pickUp(page, "Budget");
+    await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
+    await expect(heading(page, "Work")).toBeVisible();
+  };
+  const expectBack = async () => {
+    await expect(heading(page, "Garden")).toBeVisible();
+    await expect
+      .poll(() => names(page))
+      .toEqual(["Seed list", "Watering", "Budget"]);
+    await expect(page).toHaveURL(`/w/${garden}/pages`);
+  };
+  await holdOverWork();
+  await page.keyboard.press("Escape");
+  await expectBack();
+  await page.mouse.up();
+
+  await page.route("**/api/trpc/workspace.move**", (route) => route.abort());
+  await holdOverWork();
+  await page.mouse.up();
+  await expect(page.locator('[data-slot="toast"]')).toContainText(
+    "Couldn’t move this.",
+  );
+  await expectBack();
+});
+
 test.describe("with a finger", () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
   // An exception: it sends the touches itself, because Playwright can only tap.

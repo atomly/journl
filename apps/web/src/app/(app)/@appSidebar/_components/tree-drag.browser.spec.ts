@@ -38,3 +38,25 @@ test("a page moves into an open folder", { tag: "@computer" }, async ({
   await page.reload();
   await expect(rows).toHaveText(order);
 });
+
+test("the list on a folder's own page has the same line", {
+  tag: "@computer",
+}, async ({ page }) => {
+  const { id } = await addWorkspace(page, "Garden", "Sprout");
+  await addPages(page, id, [["Beds", ["Tomatoes", "Beans"]]]);
+  await page.goto(`/w/${id}/pages`);
+  await page
+    .getByRole("region", { name: "Page tree" })
+    .getByRole("link", { exact: true, name: "Open Beds" })
+    .click();
+  await expect(page).toHaveURL(/\/folders\/[^/]+$/);
+  const list = page.getByRole("main").getByRole("link");
+  await expect(list).toHaveText([/Tomatoes/, /Beans/]);
+
+  await list.last().hover();
+  await page.mouse.down();
+  await list.first().hover({ position: { x: 20, y: 2 } });
+  await expect(page.locator('[data-slot="tree-drop-line"]')).toBeVisible();
+  await page.mouse.up();
+  await expect(list).toHaveText([/Beans/, /Tomatoes/]);
+});

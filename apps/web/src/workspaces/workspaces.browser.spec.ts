@@ -111,11 +111,15 @@ test("a switch opens the workspace before the server answers", async ({
         response.url().includes("tree.getChildrenPaginated") &&
         response.request().headers()["x-workspace-id"] === id,
     ),
-    page.waitForResponse(
-      (response) =>
-        response.url().includes(`/w/${id}/journal`) &&
-        "next-router-prefetch" in response.request().headers(),
-    ),
+    // Next.js reads a preload to its end before it uses it. A switch that starts
+    // just before that end waits for the server's answer instead.
+    page
+      .waitForResponse(
+        (response) =>
+          response.url().includes(`/w/${id}/journal`) &&
+          "next-router-prefetch" in response.request().headers(),
+      )
+      .then((response) => response.finished()),
   ]);
   await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await openNavigation(page, isMobile);

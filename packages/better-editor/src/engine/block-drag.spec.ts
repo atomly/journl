@@ -218,6 +218,35 @@ test("a block dropped on the upper half of a row lands above it", () => {
   }
 });
 
+test("a block dropped in the room below the note lands at its end", () => {
+  const f = fixture();
+  try {
+    moveBlockDrag(f.editor, { x: 10, y: 500 });
+    expect(blockDrag(f.editor)?.landing).toEqual({ after: true, id: "last" });
+    dropBlockDrag(f.editor);
+    expect(f.blocks().map((b) => b.id)).toEqual(["target", "last", "code"]);
+    // It is the last one now, so there is nowhere to go.
+    startBlockDrag(f.editor, "code");
+    moveBlockDrag(f.editor, { x: 10, y: 500 });
+    expect(blockDrag(f.editor)?.landing).toBeUndefined();
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a block isn't moved when it is dropped on another note below", () => {
+  const f = fixture();
+  const other = document.createElement("div");
+  other.className = "better-editor-tiptap";
+  document.elementsFromPoint = () => [other];
+  try {
+    moveBlockDrag(f.editor, { x: 10, y: 500 });
+    expect(blockDrag(f.editor)?.landing).toBeUndefined();
+  } finally {
+    f.cleanup();
+  }
+});
+
 test("no drag starts in a note that can't be edited", () => {
   const f = fixture();
   try {

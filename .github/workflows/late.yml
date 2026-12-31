@@ -19,7 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: 'waitsold', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241 }
+          - { name: 'waits', commit: ff5f548ef5c0906dbc2060d73720ca7c4f7ce2b4 }
+          - { name: 'slide', commit: ae30d038ef39893f43337bb79e29aeaff09b5636 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +44,13 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix:
         pr:
-          - { name: 'waitsold', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
-          - { name: 'waitsold', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
-          - { name: 'waitsold', commit: ecb8b2344c513a02e8e3fe32d6111b117afd9241, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
+          - { name: 'waits', commit: ff5f548ef5c0906dbc2060d73720ca7c4f7ce2b4, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser /workspaces\.browser /move-picker\.browser', late: press, rounds: 3 }
+          - { name: 'waits', commit: ff5f548ef5c0906dbc2060d73720ca7c4f7ce2b4, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser /workspaces\.browser /move-picker\.browser', late: redraws, rounds: 3 }
+          - { name: 'waits', commit: ff5f548ef5c0906dbc2060d73720ca7c4f7ce2b4, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser /workspaces\.browser /move-picker\.browser', late: answers, rounds: 3 }
+          - { name: 'slide', commit: ae30d038ef39893f43337bb79e29aeaff09b5636, files: '/zz-slide -g a.moved.page.keeps', late: none, rounds: 5 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

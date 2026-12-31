@@ -24,7 +24,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { blockDrag } from "../engine/block-drag";
+import { isDragging } from "../engine/block-drag";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 import { selectionBox } from "./selection-box";
 
@@ -67,7 +67,7 @@ export function EditorToolbar({
   const editor = useEditorInstance(explicit);
   const state = useEditorSelector(
     (instance) => ({
-      dragging: Boolean(blockDrag(instance)),
+      dragging: isDragging(instance),
       empty: instance.state.selection.empty,
       from: instance.state.selection.from,
       to: instance.state.selection.to,

@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { block, openNote, words } from "~/testing/browser/document-writer";
 import { applyEditorLink, expect, test } from "~/testing/browser/fixtures";
 import {
+  expectOutline,
   expectSelected,
   lines,
   placeCaret,
@@ -119,4 +120,40 @@ test("Mod+K in a link changes its address", async ({ page }) => {
     "href",
     "https://example.com/pots",
   );
+});
+
+test("the toolbar and the quote button make way for words that are dragged", async ({
+  isMobile,
+  page,
+}) => {
+  test.skip(isMobile, "Drags with a mouse");
+  const editor = await openNote(
+    page,
+    ["One", "Two", "Three"].map((text) => block("paragraph", text)),
+  );
+  const above = [
+    page.getByRole("toolbar", { name: "Editor controls" }),
+    page.getByRole("button", { exact: true, name: "Quote to assistant" }),
+  ];
+  /** To the start of a line that one of them lies over. */
+  const dragWordsTo = async (line: Locator) => {
+    await expectSelected(page, "Two");
+    for (const cover of above) await expect(cover).toBeVisible();
+    const from = await editor.getByText("Two").boundingBox();
+    const to = await line.boundingBox();
+    if (!from || !to) throw new Error("The lines are not on the page");
+    await page.mouse.move(from.x + 10, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 20, to.y + to.height / 2, { steps: 5 });
+    for (const cover of above) await expect(cover).toBeHidden();
+    await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+  };
+  await selectLines(lines(editor).nth(1));
+  await dragWordsTo(lines(editor).first());
+  await expectOutline(editor, ["TwoOne", "", "Three"]);
+  await dragWordsTo(lines(editor).nth(1));
+  await expectOutline(editor, ["One", "Two", "Three"]);
+  // They are back beside the words.
+  for (const cover of above) await expect(cover).toBeVisible();
 });

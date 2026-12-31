@@ -1,7 +1,7 @@
 import { type Editor, Extension } from "@tiptap/core";
 import { type EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { blockDrag } from "./block-drag";
+import { isDragging } from "./block-drag";
 import { blockBodyAtPointer, leftEdge } from "./block-hit-test";
 import { selectedBlock } from "./commands";
 import { blockAt } from "./identity";
@@ -44,7 +44,7 @@ function change(editor: Editor, meta: Change) {
 }
 
 const isHeld = (editor: Editor) =>
-  Boolean(key.getState(editor.state)?.holds) || Boolean(blockDrag(editor));
+  Boolean(key.getState(editor.state)?.holds) || isDragging(editor);
 
 /**
  * The ID of the block that the controls are for. It is the one that the

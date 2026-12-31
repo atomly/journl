@@ -276,6 +276,13 @@ test("edits kept for an entry that another device moves to a page come back on t
   await expect(pageEditor(back)).toHaveText("Written online and offline");
 });
 
+/**
+ * Scroll like a reader. Until then, the list keeps the opened day in its place,
+ * and undoes the scrolling that Playwright does before a click.
+ */
+const takeOver = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("wheel")));
+
 test("a link to a block names its own day, and leads there also when that day is open", async ({
   page,
 }, info) => {
@@ -314,6 +321,8 @@ test("a link to a block names its own day, and leads there also when that day is
   const line = journalEditor(page, other).getByText("The linked line", {
     exact: true,
   });
+  await expect(line).toBeAttached();
+  await takeOver(page);
   await placeCaretAtEnd(line);
   await expect(page).toHaveURL(new RegExp(`/journal/${open}$`));
   await page.keyboard.press("Alt+F10");
@@ -335,6 +344,7 @@ test("a link to a block names its own day, and leads there also when that day is
   await page.waitForTimeout(1000);
   await expect(line).toBeInViewport({ ratio: 1 });
 
+  await takeOver(page);
   await journalEditor(page, other).locator("a").click();
   await page
     .getByRole("dialog")

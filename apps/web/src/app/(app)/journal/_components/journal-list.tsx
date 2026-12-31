@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -171,7 +172,8 @@ function JournalList({
   scroller: HTMLElement;
   visit: JournalVisit;
 }) {
-  const { arriving, openDay, showMonth, showUpcoming, today } = useJournal();
+  const { arriving, movedByList, openDay, showMonth, showUpcoming, today } =
+    useJournal();
   const mobile = useIsMobile();
   const arrived = useRef(false);
   const [openGaps, setOpenGaps] = useState<ReadonlySet<string>>(new Set());
@@ -247,6 +249,7 @@ function JournalList({
     <div data-journal-list>
       <LongList
         arriving={arriving}
+        movedByList={movedByList}
         estimateHeight={(row) =>
           row.type === "gap" ? 50 : estimateHeight(row.entry)
         }
@@ -384,8 +387,10 @@ function useUpcoming(enabled: boolean) {
       limit: 2,
     }),
     enabled,
+    // When a new day starts, the line above the list stays while this loads.
+    placeholderData: keepPreviousData,
   });
-  return enabled ? data : [];
+  return enabled ? data.filter((date) => date > today) : [];
 }
 
 /** Keep the list and the calendar in step with a day that changed. */

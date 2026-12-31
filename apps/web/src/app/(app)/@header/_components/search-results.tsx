@@ -64,7 +64,7 @@ export function SearchResults({
               return (
                 <CommandItem
                   asChild
-                  className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none! pb-5.5"
+                  className="grid cursor-pointer grid-cols-1 gap-0 in-data-[slot=dialog-content]:rounded-none!"
                   key={note.id}
                   onSelect={() => onOpen(href)}
                 >

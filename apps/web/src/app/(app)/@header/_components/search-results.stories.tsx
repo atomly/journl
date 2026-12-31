@@ -39,6 +39,8 @@ const meta = preview.meta({
     return (
       <Command
         className="h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0"
+        // The search dialog styles its results with this.
+        data-shell-search
         label="Search notes"
         shouldFilter={false}
       >

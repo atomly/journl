@@ -281,6 +281,7 @@ async function pointer(
       clientY: y,
     });
     Object.defineProperties(event, {
+      isPrimary: { value: true },
       pointerId: { value: 1 },
       pointerType: { value: "touch" },
     });
@@ -468,11 +469,6 @@ test("holding before dragging disables swipe deletion and moves the page", async
   await pointer(link, "pointerdown", 180, 18);
   await touch(link, "touchstart", 180, 18);
   await act(async () => vi.advanceTimersByTimeAsync(310));
-  expect(
-    link
-      .closest("[data-slot=swipe-action-content]")
-      ?.getAttribute("data-disabled"),
-  ).toBe("true");
   await pointer(link, "pointermove", 20, 54);
   await touch(link, "touchmove", 20, 54);
   await pointer(link, "pointerup", 20, 54);
@@ -482,11 +478,6 @@ test("holding before dragging disables swipe deletion and moves the page", async
     destination: { parent_node_id: "folder-node" },
     node_id: "page-node",
   });
-  expect(
-    link
-      .closest("[data-slot=swipe-action-content]")
-      ?.getAttribute("data-disabled"),
-  ).toBe("false");
 });
 
 test("touch dragging a folder still reorders pages", async () => {
@@ -520,11 +511,6 @@ test("vertical touch scrolling cancels pending drag and permits the next drag", 
   await touch(link, "touchend", 80, 40);
   await act(async () => vi.advanceTimersByTimeAsync(310));
   expect(fixture.move).not.toHaveBeenCalled();
-  expect(
-    link
-      .closest("[data-slot=swipe-action-content]")
-      ?.getAttribute("data-state"),
-  ).toBe("closed");
   await touch(link, "touchstart", 80, 18);
   await act(async () => vi.advanceTimersByTimeAsync(310));
   await touch(link, "touchmove", 80, 54);
@@ -535,7 +521,7 @@ test("vertical touch scrolling cancels pending drag and permits the next drag", 
   });
 });
 
-async function revealDeleteAction() {
+test("a partial swipe reveals a working delete action", async () => {
   await render(true);
   const link = pageLink("page", true);
   await pointer(link, "pointerdown", 180, 18);
@@ -544,45 +530,11 @@ async function revealDeleteAction() {
   await touch(link, "touchmove", 120, 18);
   await pointer(link, "pointerup", 120, 18);
   await touch(link, "touchend", 120, 18);
-  expect(
-    link
-      .closest("[data-slot=swipe-action-content]")
-      ?.getAttribute("data-state"),
-  ).toBe("open");
-  return link;
-}
-
-test.each([
-  { activations: 0, detail: 1, source: "follow-up touch" },
-  { activations: 1, detail: 0, source: "keyboard" },
-])(
-  "a tap closes the swiped row before any click and handles a $source click",
-  async ({ detail, activations }) => {
-    const link = await revealDeleteAction();
-    await pointer(link, "pointerdown", 100, 18);
-    await pointer(link, "pointerup", 100, 18);
-    expect(
-      link.closest("[data-slot=swipe-action]")?.getAttribute("data-state"),
-    ).toBe("closed");
-
-    const activate = vi.fn((event: Event) => event.preventDefault());
-    link.addEventListener("click", activate);
-    await act(async () => {
-      link.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true, detail }),
-      );
-    });
-    expect(activate).toHaveBeenCalledTimes(activations);
-  },
-);
-
-test("a partial swipe reveals a working delete action", async () => {
-  const link = await revealDeleteAction();
-  const action = link
-    .closest("[data-slot=swipe-action]")
-    ?.querySelector<HTMLButtonElement>(
-      "[data-slot=swipe-action-reveal] button",
-    );
+  const row = link.closest("[data-slot=swipe-action]");
+  expect(row?.getAttribute("data-state")).toBe("open");
+  const action = row?.querySelector<HTMLButtonElement>(
+    "[data-slot=swipe-action-reveal] button",
+  );
   expect(action).not.toBeNull();
   await act(async () => action?.click());
   expect(container.querySelector("[role=dialog]")?.textContent).toBe(

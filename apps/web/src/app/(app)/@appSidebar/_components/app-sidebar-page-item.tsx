@@ -10,6 +10,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
+import {
+  SwipeAction,
+  SwipeActionContent,
+  SwipeActionReveal,
+} from "@acme/ui/swipe-action";
 import { cn } from "@acme/ui/utils";
 import { FileText, MoreHorizontal, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -22,11 +27,6 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "~/components/ui/sidebar";
-import {
-  SwipeAction,
-  SwipeActionContent,
-  SwipeActionReveal,
-} from "~/components/ui/swipe-action";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {
@@ -142,7 +142,7 @@ export function AppSidebarPageItem({
                 setIsDeleteDialogOpen(true);
               }}
             >
-              <SwipeActionReveal className="invisible items-center pl-1 data-[state=open]:visible">
+              <SwipeActionReveal className="pl-1">
                 <DeletePageDialogTrigger
                   onClick={() => setDeleteFromMenu(false)}
                   render={
@@ -157,7 +157,7 @@ export function AppSidebarPageItem({
               </SwipeActionReveal>
               <SwipeActionContent
                 data-active={isActive || undefined}
-                className="flex items-center rounded-md bg-transparent"
+                className="flex items-center rounded-md"
                 {...dragActivatorProps}
               >
                 <SidebarMenuSubButton

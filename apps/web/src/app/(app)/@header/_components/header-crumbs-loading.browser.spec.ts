@@ -282,3 +282,48 @@ test.describe("without a subscription", () => {
     ]);
   });
 });
+
+test("the menu of workspaces opens when the page gets ready during the press", async ({
+  context,
+  baseURL,
+  page,
+}) => {
+  await context.addCookies([
+    {
+      name: "journl:preferences",
+      url: baseURL,
+      // The header has the menu while the sidebar is closed.
+      value: encodeURIComponent(JSON.stringify({ appSidebarOpen: false })),
+    },
+  ]);
+  // Safari doesn't focus a button that is pressed, and WebKit on Linux does.
+  await page.addInitScript(() => {
+    addEventListener("mousedown", (event) => event.preventDefault(), true);
+  });
+  const run = await holdScripts(page);
+  await page.goto(`${home}/pages/${fixtureId(20)}`, { waitUntil: "commit" });
+  const button = crumbs(page).getByRole("button", {
+    name: "Switch workspace, current workspace",
+  });
+  await button.hover();
+  await page.mouse.down();
+  run();
+  await expect(pageEditor(page)).toBeEditable();
+  await page.mouse.up();
+  const menu = page.getByRole("dialog", { name: "Workspaces" });
+  await expect(menu).toBeVisible();
+  // A screen reader goes on from the button afterwards.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(button).toBeFocused();
+  // But not when the menu opened something else to write in.
+  await button.click();
+  await menu.getByRole("button", { name: "New workspace" }).click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button.click();
+  await menu.getByRole("button", { exact: true, name: "Personal" }).click();
+  await expect(menu).toBeHidden();
+  await expect(button).toBeFocused();
+});

@@ -12,6 +12,7 @@ import {
   blockAction,
   blockBar,
   blockHandle,
+  expectBarOpen,
   expectHandleBeside,
   lines,
   selectLines,
@@ -174,7 +175,7 @@ test("the handle is stronger while its actions are open", async ({ page }) => {
     handle.evaluate((grip) => getComputedStyle(grip).borderTopColor);
   const quiet = await color();
   await handle.tap();
-  await expect(blockAction(page, "Duplicate block")).toBeVisible();
+  await expectBarOpen(page);
   await expect.poll(color).not.toBe(quiet);
   await handle.tap();
   await expect(blockAction(page, "Duplicate block")).toHaveCount(0);
@@ -245,7 +246,7 @@ for (const place of ["page", "journal"])
       await text(name).tap();
       await expectHandleBeside(beside);
       await handle.tap();
-      await expect(blockBar(page)).toBeVisible();
+      await expectBarOpen(page);
       // The page scrolls the block above the bar.
       await expect
         .poll(async () => {

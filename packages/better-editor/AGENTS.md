@@ -9,5 +9,6 @@ and [ADR 0018](../../docs/decisions/0018-better-editor-definitions.md) for owner
 - Preserve draft/history, stored identities, selection, accessibility, read-only enforcement, and gesture cancellation. Resolve retained actions against current editor state.
 - Prefer narrow subscriptions, targeted transactions, bounded geometry work, and optional presentation/highlighting. Measure performance and bundle claims.
 - Test through the public leaves with an independent document definition. Keep storage and application acceptance tests in the consuming workspace.
+- Test keys, typing, pasting and the cursor in `*.keys.spec.ts`. These run in Vitest in a real Chromium and WebKit, without a server: open a note with `openNote` from `src/testing/note.ts`, press keys with `userEvent`, and check what the note shows. Don't call editor functions in them. Use a `*.spec.ts` for everything that needs no browser, and a Playwright test in the app only for what needs the whole app, such as saving or a finger.
 - Document public helpers and failure modes with JSDoc. Include an example when a constraint would be hard to infer from the signature.
 - Keep type imports at the top of the module. Separate the last import from the first declaration with a blank line, including in examples.

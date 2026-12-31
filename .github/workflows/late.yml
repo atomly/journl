@@ -19,17 +19,12 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '854', commit: 9463fec448dc810fa060144dc6c788cd8ae2e375, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser' }
-          - { name: '857', commit: 5dabd3a59efa9f500022de62f0e426d391a01c22, files: '/block-bar\.browser' }
-          - { name: '861', commit: 03181124e882ac9aed5589759b3413da9e58681e, files: '/selection-toolbar\.browser' }
-          - { name: '863', commit: 3ef655807e64861b626f4aa372e1f8b45fdab241, files: '/undo-steps\.browser' }
-          - { name: '864', commit: d7c17496142053f9db52b9767fcf0c9853b757a3, files: '/composing\.browser' }
-          - { name: 'main', commit: 1c314541318f739004e472d13d43cbb9e04a4a5f, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser /selection-toolbar\.browser /undo-steps\.browser /composing\.browser' }
+          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41 }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 1c314541318f739004e472d13d43cbb9e04a4a5f
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} afc2486a3e0cd5d716ade1109df832bd8d753607
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -48,16 +43,13 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: 5
       matrix:
         pr:
-          - { name: '854', commit: 9463fec448dc810fa060144dc6c788cd8ae2e375, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser' }
-          - { name: '857', commit: 5dabd3a59efa9f500022de62f0e426d391a01c22, files: '/block-bar\.browser' }
-          - { name: '861', commit: 03181124e882ac9aed5589759b3413da9e58681e, files: '/selection-toolbar\.browser' }
-          - { name: '863', commit: 3ef655807e64861b626f4aa372e1f8b45fdab241, files: '/undo-steps\.browser' }
-          - { name: '864', commit: d7c17496142053f9db52b9767fcf0c9853b757a3, files: '/composing\.browser' }
-          - { name: 'main', commit: 1c314541318f739004e472d13d43cbb9e04a4a5f, files: '/block-bar\.browser /keyboard-writing\.browser /moved-cursor\.browser /selection-toolbar\.browser /undo-steps\.browser /composing\.browser' }
-        late: [press, redraws, answers]
+          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: press }
+          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: redraws }
+          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: answers }
+          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/header-crumbs-loading\.browser', late: answers }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }
@@ -65,7 +57,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 1c314541318f739004e472d13d43cbb9e04a4a5f
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} afc2486a3e0cd5d716ade1109df832bd8d753607
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:
@@ -78,10 +70,10 @@ jobs:
       - env:
           BROWSER_TEST_SERVER: build
           FILES: ${{ matrix.pr.files }}
-        run: bash .github/late.sh rounds ${{ matrix.target.project }} ${{ matrix.late }} $FILES
+        run: bash .github/late.sh rounds ${{ matrix.target.project }} ${{ matrix.pr.late }} $FILES
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pr-${{ matrix.pr.name }}-${{ matrix.late }}-${{ matrix.target.browser }}
+          name: pr-${{ matrix.pr.name }}-${{ matrix.pr.late }}-${{ matrix.target.browser }}-${{ strategy.job-index }}
           path: rounds/
           retention-days: 7

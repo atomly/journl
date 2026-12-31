@@ -261,6 +261,9 @@
   [data-better-editor-body="checkListItem"][data-checked="true"] {
   text-decoration: line-through;
 }
+.better-editor-tiptap [data-block-type="codeBlock"] {
+  --better-editor-block-corners: 8px / 11px;
+}
 .better-editor-tiptap pre {
   white-space: pre;
   tab-size: 2;
@@ -280,13 +283,15 @@
 /* One box around the text of a callout and the blocks inside it. */
 .better-editor-tiptap [data-block-type="callout"] {
   border-radius: 10px;
+  --better-editor-block-corners: 10px / 14px;
 }
 .better-editor-tiptap
   [data-block-type="callout"]
   > [data-better-editor-content] {
   position: relative;
   margin-block: 4px;
-  border-radius: inherit;
+  border-radius: 10px;
+  --better-editor-block-corners: initial;
   background-color: var(--secondary);
 }
 /* A color that a person chose is on the block, around all of it. */
@@ -453,7 +458,8 @@
   background: var(--border);
 }
 /* The controls of a block. `--better-editor-block-height` is how tall the block
-   is with all that moves with it. */
+   is with all that moves with it, and `--better-editor-block-indent` is how far
+   it begins from the text of the note. */
 .better-editor-side-menu {
   /* Below a toolbar that stays while the page scrolls. */
   z-index: 35;
@@ -476,6 +482,7 @@
 .better-editor-block-grip:is(
   :hover,
   :focus-visible,
+  [data-pressed],
   [aria-expanded="true"],
   [aria-pressed="true"]
 ) {
@@ -489,11 +496,16 @@
   position: absolute;
   inset: -3px -2px;
 }
-.better-editor-block-grip svg {
+.better-editor-block-dots {
   /* In the middle, and on the screen while a long block scrolls by. */
   position: sticky;
   top: 14px;
   bottom: 14px;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.better-editor-block-dots svg {
   width: 18px;
   height: 18px;
 }
@@ -527,29 +539,43 @@
   width: 11px;
   height: 11px;
 }
-/* For a finger, dots beside the first line. */
+/* For a finger, the outline stays in the margin. Only its dots take the finger,
+   so a swipe beside a long block scrolls the page. */
 .better-editor-side-menu[data-touch="true"] {
-  height: auto;
-  margin-top: calc(var(--better-editor-first-line) - 24px);
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--card);
-  pointer-events: auto;
+  pointer-events: none;
 }
-.better-editor-side-menu[data-touch="true"] button {
-  width: 44px;
-  height: 44px;
-  border-color: transparent;
+.better-editor-side-menu[data-touch="true"] .better-editor-block-grip {
+  justify-content: flex-end;
+  width: 10px;
+  pointer-events: none;
+  touch-action: auto;
 }
-.better-editor-side-menu[data-touch="true"] button::before {
+.better-editor-side-menu[data-touch="true"] .better-editor-block-grip::before {
   content: none;
 }
-.better-editor-side-menu[data-touch="true"] button svg {
-  position: static;
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.5;
-  opacity: 1;
+/* 44px high in the margin, up to where the text of the note begins. */
+.better-editor-side-menu[data-touch="true"] .better-editor-block-dots {
+  --reach: clamp(0px, var(--better-editor-block-indent), 24px);
+  --inside: min(44px, var(--better-editor-block-height));
+  justify-items: end;
+  width: min(var(--better-editor-gutter-start, 54px), 44px - var(--reach));
+  height: 44px;
+  margin-block: calc((var(--inside) - 44px) / 2);
+  /* From the inside of the outline to the text. */
+  margin-right: -6px;
+  padding-right: 1px;
+  pointer-events: auto;
+  touch-action: none;
+}
+/* Beside a nested block there is more room. It is only as high as that block,
+   since the ones above and below can begin further left. */
+.better-editor-side-menu[data-touch="true"] .better-editor-block-dots::after {
+  content: "";
+  position: absolute;
+  top: calc((44px - var(--inside)) / 2);
+  left: 100%;
+  width: var(--reach);
+  height: var(--inside);
 }
 .better-editor-file-link {
   display: inline-flex;
@@ -755,16 +781,13 @@
   pointer-events: none;
   opacity: 0.6;
 }
+/* Selected blocks without text, and the blocks that the bar of a phone is for. */
 .better-editor-tiptap
-  :is(
-    [data-better-editor-block],
-    [data-better-editor-body]
-  ).ProseMirror-selectednode {
-  outline: none;
-}
-/* The blocks that the bar of a phone is for. */
-.better-editor-tiptap [data-better-editor-block][data-block-outline] {
-  border-radius: 6px;
+[data-better-editor-block]:is(
+  [data-block-outline],
+  :has(> * > [data-atom-selected])
+) {
+  border-radius: var(--better-editor-block-corners, 6px);
   outline: 2px solid var(--better-editor-block-outline, var(--ring));
 }
 .better-editor-tiptap [data-better-editor-block][data-block-outline="tint"] {

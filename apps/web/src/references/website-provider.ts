@@ -38,27 +38,24 @@ export async function extractWebsiteMetadata(
   if (!html.trim()) return null;
   // Keep optional extraction out of route initialization. Supply only HTML so
   // all network access stays behind our bounded, DNS-pinned public-web fetcher.
-  const { default: extract } = await import("open-graph-scraper");
-  const { result } = await extract({
-    html,
-    jsonLDOptions: { throwOnJSONParseError: false },
-  });
-  const structured = linkedData(result.jsonLD ?? []);
+  const { readPageMetadata } = await import("./page-metadata");
+  const page = readPageMetadata(html);
+  const structured = linkedData(page.linkedData);
   const title =
-    text(result.ogTitle) ||
-    text(result.twitterTitle) ||
+    text(page.title) ||
+    text(page.twitterTitle) ||
     structured
       .map((item) => text(item.headline) || text(item.name))
       .find(Boolean);
   const excerpt =
-    text(result.ogDescription) ||
-    text(result.twitterDescription) ||
+    text(page.description) ||
+    text(page.twitterDescription) ||
     structured
       .map((item) => text(item.articleBody) || text(item.description))
       .find(Boolean);
   const image =
-    result.ogImage?.[0]?.url ||
-    result.twitterImage?.[0]?.url ||
+    page.image ||
+    page.twitterImage ||
     structured.map((item) => linkedImage(item.image)).find(Boolean);
   const imageUrl = image ? safePublicWebUrl(image, url)?.href : undefined;
   return title || excerpt || imageUrl

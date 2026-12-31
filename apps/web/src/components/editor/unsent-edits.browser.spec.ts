@@ -148,6 +148,96 @@ test("edits come back after the tab closes", async ({
   );
 });
 
+/**
+ * Let a tab look open after it closed, until this is called. A browser does
+ * that by itself for a moment, if the tab is busy when it closes.
+ */
+async function keepLookingOpen(context: BrowserContext) {
+  const keeper = await context.newPage();
+  await keeper.route("**/keeper", (route) =>
+    route.fulfill({ body: "<title>Keeper</title>", contentType: "text/html" }),
+  );
+  await keeper.goto("/keeper");
+  // The browser gives a tab's lock to the next one that asks for it.
+  await keeper.evaluate(async () => {
+    const { held = [] } = await navigator.locks.query();
+    for (const { name } of held)
+      if (name)
+        void navigator.locks.request(
+          name,
+          () =>
+            new Promise((release) =>
+              addEventListener("release", release, { once: true }),
+            ),
+        );
+  });
+  return {
+    /** Wait until another tab has noticed it, then let go. */
+    async close() {
+      await expect
+        .poll(() =>
+          keeper.evaluate(async () => {
+            const { pending = [] } = await navigator.locks.query();
+            return pending.length;
+          }),
+        )
+        .toBeGreaterThan(0);
+      await keeper.evaluate(() => dispatchEvent(new Event("release")));
+    },
+  };
+}
+
+test("edits of a tab that is still closing come to the next one", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const path = await createPage(page, "Slow to close");
+  await typeUnsent(page, path, " Last words.");
+  const closing = await keepLookingOpen(context);
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto(path);
+  await expect(body(reopened)).toHaveText("Saved first.");
+  await closing.close();
+  await expect(body(reopened)).toHaveText("Saved first. Last words.");
+  await expect(status(reopened)).toContainText("Saved");
+  await expect.poll(() => keptRecords(reopened)).toBe(0);
+  expect(await savedText(browser, context, path)).toBe(
+    "Saved first. Last words.",
+  );
+});
+
+test("what a tab kept offline shows in the tab beside it when it closes", async ({
+  browser,
+  context,
+  page,
+}) => {
+  const path = await createPage(page, "Beside each other");
+  const [writing, beside] = [page, await context.newPage()];
+  await writing.goto(path);
+  await expect(body(writing)).toBeEditable();
+  await body(writing).focus();
+  await writing.keyboard.insertText("Saved first.");
+  await beside.goto(path);
+  await expect(body(beside)).toHaveText("Saved first.");
+  await expect(status(writing)).toContainText("Saved");
+
+  await context.setOffline(true);
+  await writing.keyboard.insertText(" Typed offline.");
+  await expect(status(writing)).toContainText("Offline");
+  await expect.poll(() => keptRecords(writing)).toBe(1);
+  await writing.close();
+  await context.setOffline(false);
+  await expect(body(beside)).toHaveText("Saved first. Typed offline.");
+  await expect(status(beside)).toContainText("Saved");
+  await expect.poll(() => keptRecords(beside)).toBe(0);
+  expect(await savedText(browser, context, path)).toBe(
+    "Saved first. Typed offline.",
+  );
+});
+
 test("two tabs restoring the same edits save one copy", async ({
   browser,
   context,

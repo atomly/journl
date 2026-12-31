@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { CodeBlockCopyButton } from "@acme/ui/code-block";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ChatComposer } from "./composer";
 import { safeChatLink } from "./links";
+import { ChatMarkdown } from "./markdown";
+import { ChatMessage } from "./message";
 import {
   ChatMessageParts,
   isMessageActivelyStreaming,
@@ -177,7 +180,6 @@ test("safe links retain readable navigation targets", () => {
 });
 
 test("streaming text after a fenced block retains its code and copy button DOM", async () => {
-  const { ChatMarkdown } = await import("./markdown");
   const text = "```typescript\nconst value = 1;\n```";
   await act(async () => root.render(<ChatMarkdown text={text} />));
   const code = host.querySelector('[data-slot="code-block"]');
@@ -193,8 +195,6 @@ test("streaming text after a fenced block retains its code and copy button DOM",
 test.each(["missing", "rejected"])(
   "copy buttons report %s clipboard support without an uncaught error",
   async (mode) => {
-    const { CodeBlockCopyButton } = await import("@acme/ui/code-block");
-    const { ChatMessage } = await import("./message");
     const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
     const execCommand = Object.getOwnPropertyDescriptor(
       document,

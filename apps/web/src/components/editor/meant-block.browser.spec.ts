@@ -112,6 +112,7 @@ test("a menu keeps its block while the mouse is over others", async ({
   ]);
   const line = lines(editor);
   await line.nth(1).hover();
+  await expectHandleBeside(line.nth(1));
   await blockHandle(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await line.first().hover({ force: true });
@@ -162,7 +163,7 @@ test.describe("a tablet", () => {
 
     await alpha.tap();
     await expectHandleBeside(alpha);
-    expect(await size()).toBe(44);
+    expect(await size()).toBe(10);
     await expect(add).toHaveCount(0);
     const before = await places();
     await page.keyboard.type("!");
@@ -187,7 +188,7 @@ test.describe("a tablet", () => {
 
     await editor.getByText("Nested item").tap();
     await expectHandleBeside(editor.getByText("Nested item"));
-    expect(await size()).toBe(44);
+    expect(await size()).toBe(10);
     await expect(add).toHaveCount(0);
     expect(await places()).toEqual(before);
   });

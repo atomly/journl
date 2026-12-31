@@ -4,6 +4,7 @@ import { act, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { mockFlowDom } from "../../../../testing/explore-flow-dom";
+import { waitForQueries } from "../../../../testing/wait-for-queries";
 import { ExploreStateProvider } from "../../explore/_components/explore-state-provider";
 import { GraphExplorer } from "./graph-explorer";
 
@@ -218,10 +219,8 @@ beforeEach(() => {
   mock.inputs.length = 0;
   mock.pushes.length = 0;
 });
-const settle = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  });
+let client: QueryClient;
+const settle = () => waitForQueries(client);
 function RoutedExplorer() {
   const location = useSyncExternalStore(
     (fn) => {
@@ -243,7 +242,7 @@ async function setup(loadRemaining = true) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  const client = new QueryClient({
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   await act(async () =>
@@ -255,7 +254,6 @@ async function setup(loadRemaining = true) {
       </QueryClientProvider>,
     ),
   );
-  await settle();
   await settle();
   if (loadRemaining) {
     const load = [...container.querySelectorAll("button")].find(

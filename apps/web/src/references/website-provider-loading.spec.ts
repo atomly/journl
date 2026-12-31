@@ -2,8 +2,8 @@ import { expect, test, vi } from "vitest";
 import { createPreviewPipeline } from "./preview-pipeline";
 import { websiteProvider } from "./website-provider";
 
-vi.mock("open-graph-scraper", () => {
-  throw new Error("Extractor module could not be loaded");
+vi.mock("htmlparser2", () => {
+  throw new Error("Parser module could not be loaded");
 });
 vi.mock("./public-web-fetch", async (original) => ({
   ...(await original<typeof import("./public-web-fetch")>()),
@@ -13,7 +13,7 @@ vi.mock("./public-web-fetch", async (original) => ({
   }),
 }));
 
-test("extractor loading failure stays inside enrichment and leaves a usable link", async () => {
+test("parser loading failure stays inside enrichment and leaves a usable link", async () => {
   const pipeline = createPreviewPipeline([websiteProvider]);
   expect(
     await pipeline.resolve("https://example.com/article#section", {

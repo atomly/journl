@@ -7,6 +7,7 @@ import { pageText, saveStatus } from "~/testing/browser/writing";
 const home = `/w/${browserFixture.workspaces.owner}`;
 
 const SOCIAL_SIGN_IN = "**/api/auth/sign-in/social";
+const CODE = "**/_next/static/chunks/*.js";
 
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -42,6 +43,50 @@ test.describe("signed out", () => {
     await expect(page.locator('[data-slot="toast"]')).toContainText(
       "Stopped here",
     );
+  });
+
+  // On a slow connection the buttons show long before the page's code is there.
+  test("an invite code and Google work before the page's code has loaded", async ({
+    page,
+  }) => {
+    let load = () => {};
+    let loaded = Promise.resolve();
+    const holdCode = () => {
+      loaded = new Promise((resolve) => {
+        load = resolve;
+      });
+    };
+    await page.route(CODE, async (route) => {
+      await loaded;
+      await route.continue();
+    });
+    holdCode();
+    await page.goto("/invite", { waitUntil: "commit" });
+    await page
+      .getByRole("textbox", { name: "Invite code" })
+      .fill(browserFixture.inviteCode);
+    await page.getByRole("button", { name: "Continue" }).click();
+    const loadInvite = load;
+    holdCode();
+    loadInvite();
+    await page.waitForURL(/\/auth\/sign-up\?invite=/, { waitUntil: "commit" });
+
+    const requests: unknown[] = [];
+    await page.route(SOCIAL_SIGN_IN, (route) => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ json: { message: "Stopped here" }, status: 400 });
+    });
+    await page.getByRole("button", { name: "Google" }).click();
+    expect(requests).toEqual([]);
+    load();
+    await expect
+      .poll(() => requests)
+      .toEqual([
+        expect.objectContaining({
+          additionalData: { inviteCode: browserFixture.inviteCode },
+          provider: "google",
+        }),
+      ]);
   });
 });
 

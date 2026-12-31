@@ -3,6 +3,7 @@ import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockAction,
   blockHandle,
+  expectHandleBeside,
   lines,
   pageEditor,
   pageText,
@@ -160,7 +161,7 @@ for (const theme of ["light", "dark"]) {
       // and open its preview over the block handle.
       await paragraph.tap({ position: { x: 12, y: 12 } });
     } else await paragraph.hover();
-    await expect(blockHandle(page)).toBeVisible();
+    await expectHandleBeside(paragraph);
     await blockHandle(page).click();
     await expect(blockAction(page, "Duplicate block")).toBeVisible();
   });

@@ -56,6 +56,7 @@ const nothingKept: EditStorage = {
   clear: async () => {},
   count: async () => 0,
   onClear: () => () => {},
+  onTabClosed: () => () => {},
   put: async () => {
     throw new Error("Edits can only be stored in a browser.");
   },
@@ -126,6 +127,7 @@ export function createIndexedDbStorage({
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    onTabClosed: tab.onClosed,
     async put({ documentId, edits, id }) {
       const row: Row = {
         account,

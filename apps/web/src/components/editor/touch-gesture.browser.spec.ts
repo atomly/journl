@@ -12,6 +12,7 @@ import {
   blockHandle,
   dropLines,
   expectDropLine,
+  expectHandleBeside,
   expectNoDropLine,
   lines,
   pageEditor,
@@ -120,7 +121,7 @@ for (const width of [390, 1024]) {
       if (!row) throw new Error("Missing touch source");
       await finger(session, "touchStart", row.x + 20, row.y + 12);
       await finger(session, "touchEnd");
-      await expect(handle).toBeVisible();
+      await expectHandleBeside(rows.first());
       await handle.scrollIntoViewIfNeeded();
       const box = await handle.boundingBox();
       const last = await rows.last().boundingBox();
@@ -158,6 +159,7 @@ for (const width of [390, 1024]) {
     if (!source) throw new Error("Missing source paragraph");
     await finger(session, "touchStart", source.x + 20, source.y + 12);
     await finger(session, "touchEnd");
+    await expectHandleBeside(rows.first());
     await handle.scrollIntoViewIfNeeded();
     let grip = await handle.boundingBox();
     if (!grip) throw new Error("Missing touch handle");
@@ -205,6 +207,7 @@ for (const width of [390, 1024]) {
     await expect.poll(() => savedIds(page)).toEqual([ids[1], ids[2], ids[0]]);
     // Reopen with a new touch gesture even while trailing clicks are suppressed.
     await expect(duplicate).toBeHidden();
+    await expectHandleBeside(rows.last());
     await handle.scrollIntoViewIfNeeded();
     const releasedHandle = await handle.boundingBox();
     if (!releasedHandle) throw new Error("Missing block handle after drop");
@@ -260,6 +263,7 @@ test("touch auto-scroll keeps the destination under the finger and preserves eve
   await finger(session, "touchStart", first.x + 20, first.y + 12);
   await finger(session, "touchEnd");
   const handle = blockHandle(page);
+  await expectHandleBeside(rows.first());
   await handle.scrollIntoViewIfNeeded();
   const grip = await handle.boundingBox();
   if (!grip) throw new Error("Missing drag handle");
@@ -379,6 +383,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await finger(session, "touchStart", source.x + 20, source.y + 12);
   await finger(session, "touchEnd");
   const handle = blockHandle(page);
+  await expectHandleBeside(rows.first());
   await handle.scrollIntoViewIfNeeded();
   let grip = await handle.boundingBox();
   const last = await rows.last().boundingBox();
@@ -399,6 +404,7 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
+  await expectHandleBeside(rows.first());
   await handle.scrollIntoViewIfNeeded();
   grip = await handle.boundingBox();
   if (!grip) throw new Error("Missing cancellation grip");
@@ -425,6 +431,57 @@ test("a quick closed-menu drag and cancellation leave no popup or stuck handle",
   await page.reload();
   await expect(rows).toHaveText(["Alpha", "Beta", "Gamma"]);
   await expect.poll(() => savedIds(page)).toEqual(ids);
+});
+
+test("a swipe beside a long block scrolls the page, and one on its dots drags the block", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop-chromium",
+    "CDP trusted touch input",
+  );
+  await page.setViewportSize({ height: 720, width: 390 });
+  const editor = pageEditor(page);
+  await editor.fill("A long line. ".repeat(400));
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("After");
+  const long = lines(editor).first();
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 1,
+  });
+  await long.evaluate((line) => line.scrollIntoView({ block: "start" }));
+  const text = await long.boundingBox();
+  if (!text) throw new Error("Missing block");
+  await finger(session, "touchStart", text.x + 60, 400);
+  await finger(session, "touchEnd");
+  const handle = blockHandle(page);
+  // It was beside the last line, far below the screen.
+  await expectHandleBeside(long);
+  const dots = await handle.locator("svg").boundingBox();
+  if (!dots) throw new Error("Missing dots");
+  const top = async () => (await long.boundingBox())?.y ?? 0;
+  const swipe = async (from: number) => {
+    const x = dots.x + dots.width / 2;
+    await finger(session, "touchStart", x, from);
+    for (let step = 1; step <= 10; step++)
+      await finger(session, "touchMove", x, from - step * 12);
+  };
+  const start = await top();
+  await swipe(dots.y + dots.height / 2 - 100);
+  await expect(handle).not.toHaveAttribute("aria-pressed", "true");
+  await finger(session, "touchEnd");
+  await expect.poll(async () => start - (await top())).toBeGreaterThan(80);
+
+  // The dots stayed where they were on the screen.
+  await expect
+    .poll(async () => (await handle.locator("svg").boundingBox())?.y)
+    .toBeCloseTo(dots.y, 0);
+  await swipe(dots.y + dots.height / 2);
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await finger(session, "touchCancel");
 });
 
 test("the toolbar scrolls by touch while the note can't be edited", async ({

@@ -601,6 +601,7 @@ in a plain object and spread it.
 ```ts
 type EditStorage = {
   take(): Promise<UnsentEdits[]>
+  onTabClosed(listener: () => void): () => void
   put(edits: UnsentEdits): Promise<void>
   remove(id: string): Promise<void>
   count(): Promise<number>
@@ -620,6 +621,9 @@ it was typed on, because merging it later may need that copy.
 
 - **`take`** hands over edits left by closed tabs, oldest first. Edits of a tab
   that is still open stay with that tab.
+- **`onTabClosed`** says when another tab is gone, so that `take` can be asked
+  again. In WebKit a tab that is busy when it closes looks open until it is
+  done, and the next tab can be open before that.
 - **`count`** says how many notes have unsent edits, so signing out can ask first.
 - **`clear`** deletes them in every tab. Later edits by the same account can be
   stored again.

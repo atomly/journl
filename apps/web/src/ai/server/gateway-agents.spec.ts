@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { parseBlock } from "@acme/document";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
 
 /**
  * Runs the real agents against a stand-in gateway. Mastra treats direct OpenAI
@@ -45,11 +45,16 @@ const finish = {
   },
 };
 
-beforeAll(async () => {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  mocks.env.AI_GATEWAY_URL = `http://127.0.0.1:${port}/v4/ai`;
-});
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+const { port } = server.address() as AddressInfo;
+mocks.env.AI_GATEWAY_URL = `http://127.0.0.1:${port}/v4/ai`;
+
+// The agents read the gateway's address when they load, so they load after the
+// server has one. Loading them here, and not in a test, keeps the seconds that
+// it takes on a busy computer out of a test's time limit.
+const { checkDocumentEdit } = await import("./document-writer-check");
+const { researchPublicWeb } = await import("./public-research");
+
 afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => mocks.usage.mockClear());
 
@@ -79,7 +84,6 @@ test("research returns sources and counts OpenAI's searches", async () => {
     ...text("Ferns like shade."),
     finish,
   ];
-  const { researchPublicWeb } = await import("./public-research");
   await expect(researchPublicWeb("shade plants", "owner")).resolves.toEqual({
     findings: "Ferns like shade.",
     sources: [{ title: "Shade plants", url: "https://example.com/shade" }],
@@ -106,7 +110,6 @@ test("the edit checker still asks for strict JSON", async () => {
     ...text('{"unmetRequirements":["Expected two rows."]}'),
     finish,
   ];
-  const { checkDocumentEdit } = await import("./document-writer-check");
   const block = parseBlock({ content: [], id: "a", type: "paragraph" });
   await expect(
     checkDocumentEdit({

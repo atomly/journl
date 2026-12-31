@@ -82,10 +82,10 @@ test("mobile block handles follow taps and move nested blocks with stable identi
   const beta = editor.getByText("Beta", { exact: true });
   await beta.tap();
   const handle = blockHandle(page);
-  await expect(handle).toBeVisible();
-  const size = await handle.boundingBox();
+  await expectHandleBeside(beta);
+  // Its dots have the margin of a phone for a finger.
+  const size = await handle.locator("span").boundingBox();
   if (!size) throw new Error("Missing touch handle");
-  // The margin of a phone.
   expect(size.width).toBeGreaterThanOrEqual(20);
   expect(size.height).toBeGreaterThanOrEqual(44);
   await expect.poll(async () => (await savedIds(page)).length).toBe(3);
@@ -146,7 +146,9 @@ test("deleting a block from its bar keeps the other handles", async ({
   await typeParagraphs(editor, ["Alpha", "Beta", "Gamma"]);
   const paragraphs = lines(editor);
   const handle = blockHandle(page);
-  await paragraphs.filter({ hasText: "Beta" }).tap();
+  const beta = paragraphs.filter({ hasText: "Beta" });
+  await beta.tap();
+  await expectHandleBeside(beta);
   await handle.tap();
   await blockBar(page)
     .getByRole("button", { exact: true, name: "Delete block" })

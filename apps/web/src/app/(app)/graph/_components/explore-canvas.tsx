@@ -1,7 +1,12 @@
 "use client";
 import { describeExternal } from "@acme/references";
 import { PreviewIcon } from "@acme/references/react";
-
+import { Button } from "@acme/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@acme/ui/collapsible";
 import {
   type Edge,
   Handle,
@@ -10,7 +15,7 @@ import {
   Position,
 } from "@xyflow/react";
 import { FileText, Globe, NotebookPen } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   type ExploreEdge,
   type ExploreGraph,
@@ -190,66 +195,67 @@ function CompleteConnections({
   onSelect(node: ExploreNode): void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const id = useId();
   return (
-    <div className="px-4 pb-4">
+    <Collapsible
+      open={expanded}
+      onOpenChange={setExpanded}
+      className="px-4 pb-4"
+    >
       <div className="text-center">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={expanded ? id : undefined}
-          className="min-h-11 rounded-lg px-3 text-muted-foreground text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={() => setExpanded((value) => !value)}
+        <CollapsibleTrigger
+          render={
+            <Button
+              variant="ghost"
+              className="h-auto min-h-11 whitespace-normal px-3 font-normal text-muted-foreground aria-expanded:bg-transparent"
+            />
+          }
         >
           {expanded
             ? "Hide full connection list"
             : `See all connections (${nodes.length})`}
-        </button>
+        </CollapsibleTrigger>
       </div>
-      {expanded && (
-        <section
-          id={id}
-          aria-label="All connections"
-          className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-border/70"
-        >
-          <ul className="divide-y divide-border/60">
-            {nodes.map((node) => (
-              <li key={node.key}>
-                <button
-                  type="button"
-                  aria-label={`Read ${node.title}`}
-                  className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]"
-                  onClick={() => onSelect(node)}
-                >
-                  {node.kind === "external" ? (
-                    <Globe
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-muted-foreground"
-                    />
-                  ) : (
-                    <FileText
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-muted-foreground"
-                    />
-                  )}
-                  <span className="min-w-0">
-                    <span className="block break-words font-medium text-sm">
-                      {node.title}
-                    </span>
-                    <span className="block text-muted-foreground text-xs">
-                      {node.kind === "external"
-                        ? "Linked source"
-                        : node.kind === "journal"
-                          ? "Journal"
-                          : "Note"}
-                    </span>
+      <CollapsibleContent
+        render={<section aria-label="All connections" />}
+        className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-border/70"
+      >
+        <ul className="divide-y divide-border/60">
+          {nodes.map((node) => (
+            <li key={node.key}>
+              <Button
+                variant="ghost"
+                aria-label={`Read ${node.title}`}
+                className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal rounded-none border-0 px-3 py-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0"
+                onClick={() => onSelect(node)}
+              >
+                {node.kind === "external" ? (
+                  <Globe
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <FileText
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                )}
+                <span className="min-w-0">
+                  <span className="block break-words font-medium text-sm">
+                    {node.title}
                   </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+                  <span className="block text-muted-foreground text-xs">
+                    {node.kind === "external"
+                      ? "Linked source"
+                      : node.kind === "journal"
+                        ? "Journal"
+                        : "Note"}
+                  </span>
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

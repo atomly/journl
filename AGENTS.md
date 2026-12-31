@@ -21,6 +21,26 @@ You are building a primitive by hand if you write any of these outside `packages
 
 Older code that still does this is a leftover to clean up ([#843](https://github.com/atomly/journl/issues/843)), not an example. Reviewers, people and agents, don't approve or merge a pull request that adds to it.
 
+## Write conventional tests
+
+Read the `playwright-best-practices` or the `vitest` skill before you write or
+change a test. Where a skill allows retries, quarantine or fixed waits, this
+file and [CONTRIBUTING.md](CONTRIBUTING.md#validation) win: we use none of them.
+
+1. **Test at the lowest level that can show it.** Logic belongs in Vitest, one component in its story, and only a flow through the running app in Playwright.
+2. **Do what a person does, and check what a person sees.** Find things with `getByRole`, `getByLabel` or `getByText`, and use assertions that wait by themselves, such as `toBeVisible`.
+3. **Keep it short enough to read as a description of the feature.**
+
+Don't write these in a browser test:
+
+- a script in the page that records, changes or replaces what the app does (`addInitScript`, or `evaluate` for more than reading a value)
+- made-up events (`dispatchEvent`) in place of a real click, key or scroll
+- counting frames or redraws, or comparing positions to find out if something is ready
+- a loop that repeats an action until it works (`toPass` around a click or a mouse move)
+- a click at a chosen offset, to miss something that is in the way
+
+If a test seems to need one of them, the app doesn't show a state that people need too, or the test belongs at a lower level. Fix that, or stop and ask the user. Older tests that do this are leftovers, not examples.
+
 ## Working in this repository
 
 - Use mise and the pinned pnpm version. Use `virtualStoreType: project` with pnpm’s shared content store. Do not interpolate YAML enum values or relocate dependencies outside the checkout. Clear generated Next caches after layout changes.

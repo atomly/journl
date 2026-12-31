@@ -43,6 +43,14 @@
       "source": "vercel-labs/openreview",
       "sourceType": "github"
     },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "installMode": "copy",
+      "skillPath": "playwright-best-practices/SKILL.md",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
     "prompt-engineering": {
       "computedHash": "7bdf08e30ab1f1509cf0401e1025a5166175afa69576f278e3174aecdc6ba24d",
       "skillPath": "cli-tool/components/skills/ai-research/prompt-engineering/SKILL.md",
@@ -104,6 +112,14 @@
       "ref": "v11.0.0-beta.3",
       "skillPath": "skills/ui-review/SKILL.md",
       "source": "storybookjs/skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "ede3e3c9619ba541bad4dd722d5d00cb492e8dff",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "installMode": "copy",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
       "sourceType": "github"
     },
     "workflow": {

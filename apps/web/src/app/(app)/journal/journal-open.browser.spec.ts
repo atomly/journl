@@ -24,26 +24,10 @@ const home = `/w/${browserFixture.workspaces.owner}`;
 
 const commitRoute = requests.saves;
 
-const _lookUpRoute = "**/api/trpc/*journal.getByDate*";
-
 /** A date no other test writes on, per project and repeat. */
 function dateFor(info: TestInfo, month: string) {
   const day = info.project.name === "desktop-chromium" ? "10" : "20";
   return `${2091 + info.repeatEachIndex}-${month}-${day}`;
-}
-
-/** Hold back requests of one tab until `release` is called. */
-async function _hold(page: Page, pattern: RegExp | string) {
-  let release!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(pattern, async (route) => {
-    await waiting;
-    await route.continue();
-  });
-  // Later requests pass straight through once released.
-  return { release };
 }
 
 /** The one editor of a page. A journal shows several, see `journalEditor`. */
@@ -69,42 +53,6 @@ async function typeAtEnd(editor: Locator, text: string) {
       window.getSelection()?.collapse(paragraph, paragraph.childNodes.length);
     });
   await editor.page().keyboard.insertText(text);
-}
-
-/**
- * Watch for `text` to show in an editor, and report whether that editor had
- * focus at that moment. A document switch must hand focus over as the new
- * document shows, or keys typed right after it are lost. The check runs right
- * after the change that shows the text, before any later task can add focus.
- *
- * @returns Waits for the text, then whether its editor had focus.
- */
-async function _watchFocusWhenShown(page: Page, text: string) {
-  const watch = await page.evaluateHandle(
-    (text) => ({
-      focused: new Promise<boolean>((resolve) => {
-        const observer = new MutationObserver(() => {
-          const editor = [
-            ...document.querySelectorAll<HTMLElement>("[role=textbox]"),
-          ].find(
-            (each) =>
-              !each.parentElement?.closest("[role=textbox]") &&
-              each.textContent?.includes(text),
-          );
-          if (!editor) return;
-          observer.disconnect();
-          resolve(document.activeElement === editor);
-        });
-        observer.observe(document.body, {
-          characterData: true,
-          childList: true,
-          subtree: true,
-        });
-      }),
-    }),
-    text,
-  );
-  return () => watch.evaluate(({ focused }) => focused);
 }
 
 async function expectSaved(page: Page) {

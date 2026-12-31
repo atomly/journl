@@ -16,7 +16,6 @@ test("signing in again from account security returns there", async ({
   await page.goto("/account/security");
   await page.getByRole("button", { name: "Sign in again" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in\?.*redirectTo=/);
-  // Shown once the page can handle clicks.
   await expect(
     page.getByRole("alert").filter({ hasText: "Sign in again" }),
   ).toBeVisible();
@@ -27,8 +26,12 @@ test("signing in again from account security returns there", async ({
     returnAddresses.push(route.request().postDataJSON().callbackURL);
     return route.fulfill({ json: { message: "Stopped here" }, status: 400 });
   });
-  for (const provider of ["Google", "GitHub"])
-    await page.getByRole("button", { name: provider }).click();
+  const toast = page.locator('[data-slot="toast"]');
+  await page.getByRole("button", { name: "Google" }).click();
+  // Until the answer is there, both buttons rest. A click right after the first
+  // one can still find the second button awake, and be lost.
+  await expect(toast.filter({ hasText: "Stopped here" })).toHaveCount(1);
+  await page.getByRole("button", { name: "GitHub" }).click();
   await expect
     .poll(() => returnAddresses)
     .toEqual(["/account/security", "/account/security"]);

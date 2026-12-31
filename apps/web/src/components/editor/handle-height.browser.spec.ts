@@ -20,7 +20,7 @@ import {
 
 test.use({ journalPagination: true });
 test.beforeEach(({ isMobile }) => {
-  test.skip(isMobile, "For a finger, the handle is beside the first line only");
+  test.skip(isMobile, "phone-pill.browser.spec.ts covers a phone");
 });
 
 async function boxOf(element: Locator) {

@@ -19,6 +19,7 @@ export function createTestDocumentSync({ kept = 0 } = {}) {
     clear: async () => {},
     count: async () => kept,
     onClear: () => () => {},
+    onTabClosed: () => () => {},
     put: async () => {},
     remove: async () => {},
     take: async () => [],

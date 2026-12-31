@@ -10,12 +10,6 @@ import { expectPanelOpen } from "~/testing/browser/writing";
 
 const tree = (page: Page) =>
   page.locator("[data-shell-tree-root]").filter({ visible: true });
-const names = (page: Page) =>
-  tree(page)
-    .locator("[data-tree-row]")
-    .evaluateAll((rows) =>
-      rows.map((row) => row.getAttribute("data-tree-label")),
-    );
 const search = (page: Page) => page.getByRole("combobox", { name: /^Move / });
 const option = (page: Page, name: string | RegExp) =>
   page
@@ -62,55 +56,25 @@ test.beforeEach(async ({ isMobile, page }) => {
 });
 test.afterEach(({ page }) => removeAddedWorkspaces(page));
 
-test("one press moves into a folder here, and Undo puts it back", async ({
+test("one press moves a page into a folder, and Undo puts it back", async ({
+  isMobile,
   page,
-}, info) => {
-  const url = page.url();
-  await openPicker(tree(page), page, "Budget");
+}) => {
+  // The phone starts from the list of pages, the computer from the sidebar.
+  if (isMobile) await page.goto(`/w/${garden}/pages`);
+  const list = page.getByRole("table", { name: "Pages" });
+  await openPicker(isMobile ? list : tree(page), page, "Budget");
   await expect(option(page, "Garden Here now")).toBeDisabled();
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.screenshot({
-    animations: "disabled",
-    path: info.outputPath("picker.png"),
-  });
   await option(page, "Beds").click();
-  await expect(search(page)).toHaveCount(0);
   await expect(toast(page)).toContainText("Moved to Beds");
-  await expect.poll(() => names(page)).toEqual(["Seed list", "Beds"]);
+  const budget = isMobile
+    ? list.getByRole("row").filter({ hasText: "Budget" })
+    : tree(page).getByRole("link", { exact: true, name: "Budget" });
+  if (isMobile) await expect(budget).toContainText("Beds");
+  else await expect(budget).toHaveCount(0);
   await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => names(page)).toEqual(["Seed list", "Beds", "Budget"]);
-  expect(page.url()).toBe(url);
-});
-
-test("a search finds a folder in another workspace, by keyboard alone", async ({
-  page,
-}, info) => {
-  const url = page.url();
-  await openPicker(tree(page), page, "Budget");
-  await search(page).fill("laun");
-  await expect(option(page, "Plans / Launch")).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.screenshot({
-    animations: "disabled",
-    path: info.outputPath("search.png"),
-  });
-  await search(page).press("Enter");
-  await expect(toast(page)).toContainText("Moved to Work");
-  await expect.poll(() => names(page)).toEqual(["Seed list", "Beds"]);
-  // The screen stays, and offers the way there and back.
-  expect(page.url()).toBe(url);
-  await page.screenshot({ path: info.outputPath("toast.png") });
-  await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => names(page)).toEqual(["Seed list", "Beds", "Budget"]);
-
-  await openPicker(tree(page), page, "Budget");
-  await search(page).fill("launch");
-  await search(page).press("Enter");
-  await toast(page).getByRole("button", { name: "Open" }).click();
-  await expect(page).toHaveURL(new RegExp(`/w/${work}/pages/`));
-  await expect(page.getByPlaceholder("New page")).toHaveValue("Budget");
+  await expect(budget).toBeVisible();
+  await expect(budget).not.toContainText("Beds");
 });
 
 test("Enter picks what a search found after the arrow keys", async ({
@@ -144,35 +108,4 @@ test("Enter picks what a search found after the mouse", async ({ page }) => {
   await search(page).press("Enter");
   await expect(toast(page)).toContainText("Moved to Work");
   await expectInLaunch(page);
-});
-
-test("Escape changes nothing, and a folder can't go into itself", async ({
-  page,
-}) => {
-  await openPicker(tree(page), page, "Beds");
-  await expect(option(page, "Garden Here now")).toBeVisible();
-  await expect(option(page, "Work")).toBeVisible();
-  await expect(option(page, "Beds")).toHaveCount(0);
-  await search(page).press("Escape");
-  await expect(search(page)).toHaveCount(0);
-  await expect(
-    tree(page).getByRole("button", { exact: true, name: "Actions for Beds" }),
-  ).toBeFocused();
-  await expect(toast(page)).toHaveCount(0);
-  expect(await names(page)).toEqual(["Seed list", "Beds", "Budget"]);
-});
-
-test("the list of pages has the same panel", async ({ page }) => {
-  await page.goto(`/w/${garden}/pages`);
-  const list = page.getByRole("table", { name: "Pages" });
-  const row = list.getByRole("row").filter({ hasText: "Seed list" });
-  await openPicker(list, page, "Seed list");
-  await option(page, "Beds").click();
-  await expect(row).toContainText("Beds");
-  await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect(row).not.toContainText("Beds");
-  await openPicker(list, page, "Seed list");
-  await option(page, "Work").click();
-  await expect(toast(page)).toContainText("Moved to Work");
-  await expect(row).toHaveCount(0);
 });

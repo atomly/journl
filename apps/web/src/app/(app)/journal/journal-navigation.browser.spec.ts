@@ -88,6 +88,10 @@ test.describe("with saved writing", () => {
     await day(page, "2020-01-31").hover();
     await page.mouse.wheel(0, 700);
     await expect(header(page)).toContainText("January 26, 2020");
+    // The place is remembered a moment after the scrolling stops.
+    await expect
+      .poll(() => page.evaluate(() => history.state.journalPosition?.date))
+      .toBe("2020-01-26");
     await page.reload();
     await expect(header(page)).toContainText("January 26, 2020");
   });

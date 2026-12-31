@@ -6,10 +6,9 @@ import { pageEditor } from "~/testing/browser/writing";
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
 
-test("keyboard resizing stays within bounds for each sidebar", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name === "mobile-webkit", "Desktop resize separators");
+test("keyboard resizing stays within bounds for each sidebar", {
+  tag: "@computer",
+}, async ({ page }) => {
   await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto(`${home}/explore`);
   await expect(page.locator("header[data-hidden]")).toContainText("Explore");
@@ -18,7 +17,9 @@ test("keyboard resizing stays within bounds for each sidebar", async ({
       .locator("header[data-hidden]")
       .getByRole("button", { exact: true, name: "Entries" }),
   ).toHaveCount(0);
-  const navigation = page.getByRole("separator", { name: "Resize navigation" });
+  const navigation = page.getByRole("separator", {
+    name: "Resize navigation",
+  });
   const assistant = page.getByRole("separator", { name: "Resize assistant" });
   await expect(navigation).toHaveAttribute("aria-valuenow", "216");
   await navigation.focus();
@@ -37,10 +38,9 @@ test("keyboard resizing stays within bounds for each sidebar", async ({
   await expect(navigation).toHaveAttribute("aria-valuenow", "200");
 });
 
-test("assistant controls update live width, restore focus and retain independent navigation", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== "desktop-chromium", "Desktop panel controls");
+test("assistant controls update live width, restore focus and retain independent navigation", {
+  tag: "@computer",
+}, async ({ page }) => {
   await page.setViewportSize({ height: 1000, width: 1440 });
   await page.goto(`${home}/explore`);
   const assistant = page.getByRole("separator", { name: "Resize assistant" });
@@ -73,12 +73,9 @@ test("assistant controls update live width, restore focus and retain independent
   ).toHaveAttribute("data-state", "expanded");
 });
 
-test("live pointer resize overlays before the center minimum and cancellation restores widths", async ({
-  baseURL,
-  page,
-  context,
-}, info) => {
-  test.skip(info.project.name !== "desktop-chromium", "Desktop live resize");
+test("live pointer resize overlays before the center minimum and cancellation restores widths", {
+  tag: "@computer",
+}, async ({ baseURL, page, context }) => {
   await page.setViewportSize({ height: 1000, width: 1440 });
   await context.addCookies([
     {
@@ -95,7 +92,9 @@ test("live pointer resize overlays before the center minimum and cancellation re
     },
   ]);
   await page.goto(`${home}/pages/00000000-0000-4000-8000-000000000025`);
-  const navigation = page.getByRole("separator", { name: "Resize navigation" });
+  const navigation = page.getByRole("separator", {
+    name: "Resize navigation",
+  });
   await expect(navigation).toHaveAttribute("aria-valuenow", "216");
   const handle = await navigation.boundingBox();
   if (!handle) throw new Error("Navigation resize handle unavailable");

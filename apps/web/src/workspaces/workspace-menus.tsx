@@ -217,7 +217,7 @@ function WorkspaceMenuItem({
 }
 
 /** What opens `WorkspaceMenu`. */
-export function WorkspaceMenuButton({
+function WorkspaceMenuButton({
   item,
   className,
   ...props
@@ -244,12 +244,16 @@ export function WorkspaceMenuButton({
 
 /** Switches workspace from the header while the sidebar is out of view. */
 export function WorkspaceMenu({
+  className,
   items,
   current,
   onSelect,
   onEdit,
   onCreate,
-}: WorkspaceMenuProps) {
+}: WorkspaceMenuProps & {
+  /** For the button. */
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const run = (action: () => void) => () => {
     setOpen(false);
@@ -262,7 +266,7 @@ export function WorkspaceMenu({
       onOpenChange={setOpen}
       open={open}
       title="Workspaces"
-      trigger={<WorkspaceMenuButton item={current} />}
+      trigger={<WorkspaceMenuButton className={className} item={current} />}
       triggerLabel={`Switch workspace, current workspace ${current.name}`}
     >
       <ul className="overflow-y-auto p-1.5 max-[701px]:p-2.5">

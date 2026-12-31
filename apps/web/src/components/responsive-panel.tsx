@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@acme/ui/drawer";
+import { Drawer, DrawerContent, DrawerTitle } from "@acme/ui/drawer";
 import {
   Popover,
   PopoverContent,
@@ -20,9 +15,15 @@ import {
   type RefObject,
   useRef,
 } from "react";
-import { useIsMobile, useShellReady } from "~/components/ui/use-shell-viewport";
+import { useIsMobile } from "~/components/ui/use-shell-viewport";
 
-/** A small panel beside something, or a drawer at the bottom of a phone. */
+/**
+ * A small panel beside something, or a drawer at the bottom of a phone.
+ *
+ * Both are always there, and only one of them opens. The server doesn't know
+ * the width, and its button has to stay when the page finds out. A press on a
+ * button that is replaced is lost.
+ */
 export function ResponsivePanel({
   children,
   className,
@@ -59,17 +60,28 @@ export function ResponsivePanel({
   triggerLabel?: string;
 }) {
   const phone = useIsMobile();
-  const ready = useShellReady();
   const drawer = useRef<HTMLDivElement>(null);
-  const button = trigger && {
-    ...(triggerLabel && { "aria-label": triggerLabel }),
-    disabled: !ready,
-    render: trigger,
-  };
-  if (phone)
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        {button && <DrawerTrigger {...button} />}
+  return (
+    <>
+      <Popover onOpenChange={onOpenChange} open={open && !phone}>
+        {trigger && (
+          <PopoverTrigger aria-label={triggerLabel} render={trigger} />
+        )}
+        <PopoverContent
+          {...position}
+          className={cn(
+            "flex max-h-[min(--spacing(108),var(--available-height))] flex-col gap-0 overflow-hidden p-0",
+            className,
+          )}
+          collisionPadding={12}
+          finalFocus={finalFocus}
+          initialFocus={initialFocus}
+        >
+          <PopoverTitle className="sr-only">{title}</PopoverTitle>
+          {children}
+        </PopoverContent>
+      </Popover>
+      <Drawer onOpenChange={onOpenChange} open={open && phone}>
         <DrawerContent
           ref={drawer}
           // It can open from another dialog, such as the sidebar.
@@ -82,23 +94,6 @@ export function ResponsivePanel({
           {children}
         </DrawerContent>
       </Drawer>
-    );
-  return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      {button && <PopoverTrigger {...button} />}
-      <PopoverContent
-        {...position}
-        className={cn(
-          "flex max-h-[min(--spacing(108),var(--available-height))] flex-col gap-0 overflow-hidden p-0",
-          className,
-        )}
-        collisionPadding={12}
-        finalFocus={finalFocus}
-        initialFocus={initialFocus}
-      >
-        <PopoverTitle className="sr-only">{title}</PopoverTitle>
-        {children}
-      </PopoverContent>
-    </Popover>
+    </>
   );
 }

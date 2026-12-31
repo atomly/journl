@@ -282,3 +282,28 @@ test.describe("without a subscription", () => {
     ]);
   });
 });
+
+test("the menu of workspaces opens when the page gets ready during the press", async ({
+  context,
+  baseURL,
+  page,
+}) => {
+  await context.addCookies([
+    {
+      name: "journl:preferences",
+      url: baseURL,
+      // The header has the menu while the sidebar is closed.
+      value: encodeURIComponent(JSON.stringify({ appSidebarOpen: false })),
+    },
+  ]);
+  const run = await holdScripts(page);
+  await page.goto(`${home}/pages/${fixtureId(20)}`, { waitUntil: "commit" });
+  await crumbs(page)
+    .getByRole("button", { name: "Switch workspace, current workspace" })
+    .hover();
+  await page.mouse.down();
+  run();
+  await expect(pageEditor(page)).toBeEditable();
+  await page.mouse.up();
+  await expect(page.getByRole("dialog", { name: "Workspaces" })).toBeVisible();
+});

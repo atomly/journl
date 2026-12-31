@@ -414,13 +414,14 @@ test("a card and an embedded note are as tall while they load as afterwards", as
   ]);
   const card = editor.getByRole("article");
   const embed = editor.getByRole("button", { expanded: false });
-  // Where the lines are tells how tall the embed between them is, too.
-  const layout = async () => ({
-    card: (await card.boundingBox())?.height,
-    lines: await lines(editor).evaluateAll((all) =>
+  // The height of the card, and where the lines are. That tells how tall the
+  // embed between them is, too.
+  const layout = async () => [
+    (await card.boundingBox())?.height ?? 0,
+    ...(await lines(editor).evaluateAll((all) =>
       all.map((line) => line.getBoundingClientRect().top),
-    ),
-  });
+    )),
+  ];
   await expect(lines(editor)).toHaveText(["Before", "Between", "After"]);
   await expect(card).toHaveAccessibleName("Referenced note reference card");
   await expect(embed.getByText("Referenced note")).toBeVisible();
@@ -428,7 +429,11 @@ test("a card and an embedded note are as tall while they load as afterwards", as
   previews.release();
   await expect(card).toContainText("Peas and beans first");
   await expect(embed.getByText(title)).toBeVisible();
-  expect(await layout()).toEqual(loading);
+  const loaded = await layout();
+  // Chromium rounds to parts of a pixel, which nobody sees.
+  expect(loaded).toHaveLength(loading.length);
+  for (const [index, at] of loaded.entries())
+    expect(Math.abs(at - (loading[index] ?? 0))).toBeLessThan(0.5);
 });
 
 test("writing asks again only for what it can have changed", async ({

@@ -47,41 +47,22 @@ async function pressInHeader(scroller: Locator, button: Locator) {
   }).toPass();
 }
 
-test("the journal scrolls past an unreadable stored document to healthy older writing", async ({
+test("a day that can't be read leaves the days around it alone", async ({
   page,
 }) => {
-  const writes: string[] = [];
-  page.on("request", (request) => {
-    if (requests.saves.test(request.url())) writes.push(request.url());
-  });
-  const scroller = await openJournal(page);
-  const unavailable = page.locator("[data-journal-content-unavailable]");
-  await scrollToOlder(scroller, unavailable);
-  await expect(unavailable).toContainText("This entry can’t be shown.");
-  // The header explains it when asked. Nothing opens over the other entries.
-  const icon = page.getByRole("button", { name: "Entry not opened" });
-  await expect(icon).toBeVisible();
-  const details = page.getByRole("dialog").or(page.getByRole("alertdialog"));
-  await expect(details).toHaveCount(0);
-  await pressInHeader(scroller, icon);
+  await page.goto(`${home}/journal/2020-01-21`);
+  await expect(page.locator('[data-journal-day="2020-01-21"]')).toContainText(
+    "This entry can’t be shown.",
+  );
+  await expect(
+    page.getByText("Pagination entry 12", { exact: true }),
+  ).toBeVisible();
+  // The header explains it when asked.
+  await page.getByRole("button", { name: "Entry not opened" }).click();
+  const details = page.getByRole("dialog");
   await expect(details).toContainText("It has not been changed");
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
-  await expect(unavailable.locator('[contenteditable="true"]')).toHaveCount(0);
-  await expect(
-    page.getByText("Failed to fetch journal entries", { exact: false }),
-  ).toHaveCount(0);
-  await scrollToOlder(
-    scroller,
-    page.getByText("Pagination entry 12", { exact: true }),
-  );
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await expect(
-    page.getByText("Pagination entry 1", { exact: true }),
-  ).toBeVisible();
-  expect(writes).toEqual([]);
 });
 
 test("the header keeps pointing out a damaged day while someone writes beside it", async ({

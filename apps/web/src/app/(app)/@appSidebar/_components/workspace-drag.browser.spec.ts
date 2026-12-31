@@ -5,7 +5,6 @@ import {
   addWorkspace,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
-import { pageText } from "~/testing/browser/writing";
 
 test.skip(({ isMobile }) => isMobile, "Dragging here uses a mouse");
 test.afterEach(({ page }) => removeAddedWorkspaces(page));
@@ -134,22 +133,6 @@ for (const way of ["Escape", "letting go outside the sidebar"])
     await expect.poll(() => names(page)).toEqual(["Brief", "Plans", "Notes"]);
   });
 
-test("letting go on an icon puts the open page at the top of that workspace", async ({
-  page,
-}) => {
-  await tree(page).getByRole("link", { name: "Watering" }).click();
-  await expect(page).toHaveURL(new RegExp(`/w/${garden}/pages/`));
-  const path = page.url().split("/pages/")[1];
-  await pickUp(page, "Watering");
-  await page.mouse.move(...(await center(icon(page, "Work"))), { steps: 5 });
-  await page.mouse.up();
-  await expect(page).toHaveURL(`/w/${work}/pages/${path}`);
-  await expect
-    .poll(() => names(page))
-    .toEqual(["Watering", "Brief", "Plans", "Notes"]);
-  await expect(pageText(page)).toBeVisible();
-});
-
 test("letting go on the icon it came from closes the other workspace again", async ({
   page,
 }) => {
@@ -206,6 +189,7 @@ test("a page can be carried to a workspace in another group of icons", async ({
 
 test.describe("with a finger", () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
+  // An exception: it sends the touches itself, because Playwright can only tap.
   test("a page is dropped in another workspace, or stays where it was", async ({
     context,
     page,

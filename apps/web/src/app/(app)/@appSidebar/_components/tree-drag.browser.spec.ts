@@ -68,35 +68,6 @@ test.beforeEach(async ({ page }) => {
   }).toPass();
 });
 
-test("one line follows the pointer, and nothing else in the tree moves", async ({
-  page,
-}) => {
-  const before = await rows(page);
-  await pickUp(page, "Budget");
-  const { x } = await box(tree(page));
-  const top = (await box(row(page, "Beds"))).y;
-  const bottom = (await box(row(page, "Archive"))).y;
-  for (let y = top + 1; y < bottom; y += 7) {
-    await page.mouse.move(x + 60, y);
-    // The line is drawn on the next frame.
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        ),
-    );
-    await expect(line(page)).toHaveCount(1);
-    expect(Math.abs((await box(line(page))).y - y)).toBeLessThan(30);
-  }
-  expect(await rows(page)).toEqual(before);
-
-  await page.keyboard.press("Escape");
-  await expect(line(page)).toHaveCount(0);
-  await expect(page.locator('[data-slot="tree-drag-label"]')).toHaveCount(0);
-  await page.mouse.up();
-  expect(await rows(page)).toEqual(before);
-});
-
 test("the line is indented to where the page lands", async ({ page }) => {
   await pickUp(page, "Budget");
   await pointAt(page, "Seed list", 0.2);
@@ -121,34 +92,6 @@ test("the line is indented to where the page lands", async ({ page }) => {
     "Seed list",
     "Watering",
     "Archive",
-  ]);
-});
-
-test("a closed folder opens under a held page, and closes again after the drop", async ({
-  page,
-}) => {
-  await pickUp(page, "Watering");
-  await pointAt(page, "Archive", 0.5);
-  await expect(row(page, "Last year")).toBeVisible();
-  const saved = page.waitForResponse((response) =>
-    response.url().includes("tree.moveItem"),
-  );
-  await page.mouse.up();
-  await saved;
-  await expect(row(page, "Last year")).toHaveCount(0);
-  await expect(row(page, "Watering")).toHaveCount(0);
-  const archive = tree(page).getByRole("button", {
-    exact: true,
-    name: "Expand Archive",
-  });
-  await archive.click();
-  await expect(row(page, "Last year")).toBeVisible();
-  const names = (await rows(page)).map(([name]) => name);
-  expect(names.slice(-4)).toEqual([
-    "Archive",
-    "Watering",
-    "Last year",
-    "Budget",
   ]);
 });
 

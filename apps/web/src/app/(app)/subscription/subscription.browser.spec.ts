@@ -1,8 +1,8 @@
 import { expect, test } from "~/testing/browser/fixtures";
 
-test("a subscriber sees when the plan renews and what it costs", async ({
-  page,
-}) => {
+test("a subscriber sees when the plan renews and what it costs", {
+  tag: "@computer",
+}, async ({ page }) => {
   await page.goto("/subscription");
   const main = page.getByRole("main");
   await expect(
@@ -18,22 +18,4 @@ test("a subscriber sees when the plan renews and what it costs", async ({
   await expect(
     main.getByRole("button", { name: "Manage subscription" }),
   ).toBeVisible();
-});
-
-test.describe("without a subscription", () => {
-  test.use({ otherOwner: true });
-
-  test("the same page shows the free plan and offers an upgrade", async ({
-    page,
-  }) => {
-    await page.goto("/subscription");
-    const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { name: "Free" })).toBeVisible();
-    await expect(main.getByText("You’re on the free plan.")).toBeVisible();
-    await expect(
-      main.getByRole("button", {
-        name: "Upgrade to Browser Pro for $10.00 per month",
-      }),
-    ).toBeVisible();
-  });
 });

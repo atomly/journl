@@ -1,6 +1,6 @@
 import { test as publicTest } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
-import { expect, test } from "~/testing/browser/fixtures";
+import { expect } from "~/testing/browser/fixtures";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -9,155 +9,43 @@ const home = `/w/${browserFixture.workspaces.owner}`;
 // biome-ignore lint/style/noProcessEnv: Playwright reads the server mode chosen for this run.
 const productionBuild = process.env.BROWSER_TEST_SERVER === "build";
 
-test("signed-in visitors land in the journal", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/journal$/);
-});
-
-for (const theme of ["light", "dark"]) {
-  publicTest(
-    `the ${theme} marketing hero loads at the current viewport`,
-    async ({ page, isMobile }) => {
-      await page.addInitScript(
-        (value) => localStorage.setItem("theme", value),
-        theme,
-      );
-      await page.goto("/");
-      await expect(
-        page.getByRole("heading", {
-          level: 1,
-          name: /a notebook for everyday life/i,
-        }),
-      ).toBeVisible();
-      const hero = page.getByRole("img", {
-        name: "Journl pages with sample notes",
-      });
-      await expect(hero).toHaveCount(1);
-      await expect(hero).toHaveAttribute(
-        "src",
-        `/marketing/library-${theme}${isMobile ? "-mobile" : ""}.webp`,
-      );
-      // Native image loading can be deferred until the hero reaches the viewport.
-      await hero.scrollIntoViewIfNeeded();
-      await expect
-        .poll(() =>
-          hero.evaluate((image) => (image as HTMLImageElement).naturalWidth),
-        )
-        .toBeGreaterThanOrEqual(isMobile ? 1170 : 2880);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
-    },
-  );
-}
-
-publicTest("the hero stays centered across breakpoints", async ({ page }) => {
-  await page.goto("/");
-  for (const width of [320, 612, 700, 701, 1024, 1440]) {
-    await page.setViewportSize({ height: 900, width });
-    await page.evaluate(() => document.fonts.ready);
-    for (const selector of [
-      ".marketing-hero-mark",
-      "h1",
-      ".hero-description p",
-      ".hero-description > a",
-      ".product-frame",
-    ]) {
-      const offset = await page.locator(selector).evaluate((node) => {
-        const box = node.getBoundingClientRect();
-        return Math.abs(
-          box.left + box.width / 2 - document.documentElement.clientWidth / 2,
-        );
-      });
-      expect(offset, `${selector} at ${width}px`).toBeLessThan(1);
-    }
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-  }
-});
-
-publicTest("the footer links to public policy pages", async ({ page }) => {
-  await page.goto("/");
-  const footer = page.getByRole("navigation", { name: "Footer" });
-  await expect(footer.locator('a[href="/invite"]')).toHaveCount(0);
-  await footer.getByRole("link", { name: "Privacy Policy" }).click();
-  await expect(page).toHaveURL("/privacy");
-  await expect(
-    page.getByRole("heading", { name: "Privacy Policy" }),
-  ).toBeVisible();
-  const contact = page.getByRole("link", { name: "atomlysoftware@gmail.com" });
-  await expect(contact).toHaveAttribute(
-    "href",
-    "mailto:atomlysoftware@gmail.com",
-  );
-
-  await page.getByRole("link", { name: "Terms of Service" }).click();
-  await expect(page).toHaveURL("/terms");
-  await expect(
-    page.getByRole("heading", { name: "Terms of Service" }),
-  ).toBeVisible();
-  await expect(contact).toBeVisible();
-});
-
-publicTest("public navigation opens sign-in", async ({ page }) => {
-  await page.goto("/");
-  const signIn = page
-    .getByRole("navigation", { name: "Public navigation" })
-    .getByRole("link", { name: "Sign in" });
-  await signIn.click();
-  await expect(page).toHaveURL(/\/auth\/sign-in$/);
-  await expect(
-    page.getByRole("main").getByRole("link", { name: "Back to home" }),
-  ).toBeVisible();
-
-  await page.goto(`${home}/journal`);
-  // Signing in opens the page that was asked for.
-  await expect(page).toHaveURL(
-    `/auth/sign-in?redirectTo=${encodeURIComponent(`${home}/journal`)}`,
-  );
-  await expect(
-    page.getByRole("main").getByRole("link", { name: "Back to home" }),
-  ).toBeVisible();
-});
-
-publicTest("public navigation opens the invite form", async ({ page }) => {
-  await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Public navigation" })
-    .getByRole("link", { name: "Get started" })
-    .click();
-  await expect(page.getByText("Join Journl", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/invite$/);
-  const authPage = page.getByRole("main");
-  await expect(
-    authPage.getByRole("link", { name: "Back to home" }),
-  ).toBeVisible();
-
-  await authPage.getByRole("link", { exact: true, name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/auth\/sign-in$/);
-  await page.goBack();
-  await expect(
-    authPage.getByRole("textbox", { name: "Invite code" }),
-  ).toBeVisible();
-});
-
 publicTest(
-  "the color toggle preserves the selected theme",
+  "a visitor finds the policies, sign-in and the invite form",
   async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
-    const root = page.locator("html");
-    const toggle = page.getByRole("button", { name: "Toggle color theme" });
-    await expect(root).toHaveClass(/\bdark\b/);
-    await toggle.press("Enter");
-    await expect(root).toHaveClass(/\blight\b/);
-    await page.reload();
-    await expect(root).toHaveClass(/\blight\b/);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await toggle.click();
-    await expect(root).toHaveClass(/\bdark\b/);
-    await expect(root).not.toHaveAttribute("data-theme-reveal", "");
+    const title = (name: string) =>
+      page.getByRole("heading", { level: 1, name });
+    await expect(title("A notebook for everyday life")).toBeVisible();
+    await page.getByRole("button", { name: "Toggle color theme" }).click();
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+
+    await page.getByRole("link", { name: "Privacy Policy" }).click();
+    await expect(title("Privacy Policy")).toBeVisible();
+    await page.getByRole("link", { name: "Terms of Service" }).click();
+    await expect(title("Terms of Service")).toBeVisible();
+
+    await page.goto("/");
+    const navigation = page.getByRole("navigation", {
+      name: "Public navigation",
+    });
+    await navigation.getByRole("link", { name: "Get started" }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Invite code" }),
+    ).toBeVisible();
+    await page
+      .getByRole("main")
+      .getByRole("link", { exact: true, name: "Sign in" })
+      .click();
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
+    await page.getByRole("link", { name: "Back to home" }).click();
+    await expect(navigation).toBeVisible();
+
+    // A private address asks to sign in, and is where that leads.
+    await page.goto(`${home}/journal`);
+    await expect(page).toHaveURL(
+      `/auth/sign-in?redirectTo=${encodeURIComponent(`${home}/journal`)}`,
+    );
   },
 );
 

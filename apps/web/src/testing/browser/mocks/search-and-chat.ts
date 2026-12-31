@@ -1,7 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import type { UIMessage } from "ai";
 import superjson from "superjson";
 import { z } from "zod/v4";
 import type { RouterOutputs } from "~/trpc";
@@ -31,23 +30,6 @@ export const noteSearchResults: RouterOutputs["notes"]["getSimilarNotes"]["notes
       workspaceId: browserFixture.workspaces.owner,
     },
   ];
-export const chatHistory: UIMessage[] = Array.from(
-  { length: 16 },
-  (_, index) => ({
-    id: `shell-synthetic-message-${index}`,
-    parts: [
-      {
-        text:
-          index === 15
-            ? "Synthetic conversation end. Keep one small observation for tomorrow."
-            : `Synthetic ${index % 2 ? "answer" : "question"} ${index + 1}.\n\n${"This controlled conversation checks native scrolling and reachable message actions. ".repeat(4)}`,
-        type: "text",
-      },
-    ],
-    role: index % 2 ? "assistant" : "user",
-  }),
-);
-
 const t = initTRPC.create({ transformer: superjson });
 async function respond(
   route: Route,
@@ -141,48 +123,4 @@ export async function mockNoteSearch(page: Page) {
       }
     },
   };
-}
-
-export async function mockChatHistory(
-  page: Page,
-  messages: UIMessage[] = chatHistory,
-) {
-  await page.route("**/api/trpc/chat.create**", async (route) => {
-    const response = await route.fetch({
-      headers: {
-        ...route.request().headers(),
-        "trpc-accept": "application/json",
-      },
-    });
-    const data = await response.json();
-    const entries = Array.isArray(data) ? data : [data];
-    // Other requests can share the batch, such as the one that opens a day.
-    // They keep the answer of the real server.
-    const names = new URL(route.request().url()).pathname
-      .split("/trpc/")[1]
-      ?.split(",");
-    // A batch can ask the same procedure twice, to open two days.
-    const answers = new Map<string, unknown[]>();
-    names?.forEach((name, index) => {
-      const result = superjson.deserialize(entries[index].result.data);
-      answers.set(name, [...(answers.get(name) ?? []), result]);
-    });
-    const procedures = [...answers].map(([name, results]) => {
-      if (name !== "chat.create")
-        return t.router({
-          [name]: t.procedure.mutation(() => results.shift()),
-        });
-      const history = results[0] as RouterOutputs["chat"]["create"];
-      if (!history.threadId || !Array.isArray(history.messages))
-        throw new Error("Unexpected chat.create response schema");
-      return t.router({
-        [name]: t.procedure.mutation(() => ({
-          ...history,
-          hasMore: false,
-          messages,
-        })),
-      });
-    });
-    await respond(route, t.mergeRouters(...procedures));
-  });
 }

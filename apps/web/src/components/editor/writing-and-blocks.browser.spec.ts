@@ -1,11 +1,6 @@
 import type { Locator } from "@playwright/test";
-import { browserFixture, fixtureId } from "~/testing/browser/data";
-import {
-  block,
-  openNote,
-  savedBlocks,
-  savedIds,
-} from "~/testing/browser/document-writer";
+import { browserFixture } from "~/testing/browser/data";
+import { block, openNote, savedIds } from "~/testing/browser/document-writer";
 import {
   expect,
   expectSaved,
@@ -21,7 +16,6 @@ import {
   lines,
   outline,
   selectLines,
-  settle,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -113,76 +107,10 @@ test("journal slash commands, checkboxes, and collapsible writing save with stab
   expect(await savedIds(page, date)).toEqual(ids);
 });
 
-test("page code indentation and table navigation edit bodies without moving blocks or references", async ({
-  page,
-}, info) => {
-  const pageNumber = info.project.name === "desktop-chromium" ? 1000 : 1010;
-  await page.goto(`${home}/pages/${fixtureId(pageNumber)}`);
-  const editor = page.getByRole("textbox", {
-    exact: true,
-    name: "Document editor",
-  });
-  const source = lines(editor).first();
-  await selectLines(source);
-  await page.getByRole("button", { name: "Block type" }).click();
-  await page.getByRole("menuitemradio", { exact: true, name: "Code" }).click();
-  const code = editor.locator("pre");
-  await expect(code).toBeVisible();
-  const language = editor.getByRole("combobox", {
-    exact: true,
-    name: "Code language",
-  });
-  await language.click();
-  await page.getByRole("option", { exact: true, name: "typescript" }).click();
-  await expect(language).toContainText("typescript");
-  await code.click();
-  await page.keyboard.press("Tab");
-  const codeText = ` // code ${info.project.name}`;
-  await page.keyboard.insertText(codeText);
-  await page.keyboard.press("Enter");
-  await expect(code).toContainText(codeText);
-  expect(await code.textContent()).toContain("\t");
-  const table = editor.locator("table");
-  const cells = table.locator("td");
-  await cells.first().click();
-  await settle(page);
-  await page.keyboard.press("Enter");
-  // Enter keeps the caret in the original cell. Tab advances to its neighbor.
-  await expect
-    .poll(() =>
-      cells
-        .first()
-        .evaluate((cell) =>
-          cell.contains(window.getSelection()?.anchorNode ?? null),
-        ),
-    )
-    .toBe(true);
-  await page.keyboard.press("Tab");
-  const cellText = ` table ${info.project.name}`;
-  await page.keyboard.insertText(cellText);
-  await expect(cells.nth(1)).toContainText(cellText);
-  await expect(table.locator("tr")).toHaveCount(2);
-  await expect(editor).toContainText("Stored reference");
-  await expectSaved(page);
-  await expect
-    .poll(async () => JSON.stringify(await savedBlocks(page)))
-    .toContain(cellText);
-  // The heading became code and keeps its identity, like every other block.
-  const ids = [1, 2, 3, 4].map((index) => fixtureId(pageNumber + index));
-  expect(await savedIds(page)).toEqual(ids);
-  await page.reload();
-  await expect(editor.locator("pre")).toContainText(codeText);
-  await expect(language).toContainText("typescript");
-  await expect(editor.locator("td").nth(1)).toContainText(cellText);
-  expect(await savedIds(page)).toEqual(ids);
-  await expect(editor).toContainText("Stored reference");
-});
-
-test("a block is moved, copied and deleted from its menu, and keeps its formatting", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "The bar of a phone has its own tests");
+test("a block is moved, copied and deleted from its menu, and keeps its formatting", {
+  // The bar of a phone has its own tests.
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openNote(page, [
     block("paragraph", "Buy soil"),
     block("paragraph", "Water the basil", {

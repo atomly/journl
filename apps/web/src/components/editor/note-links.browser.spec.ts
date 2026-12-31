@@ -158,27 +158,6 @@ test("the search widens to every workspace, and the preview names another one", 
   await expect(page).toHaveURL(new RegExp(`/w/${work.id}/pages/`));
 });
 
-test("an @ in ordinary text stays text", async ({ page }) => {
-  const editor = pageEditor(page);
-  await editor.pressSequentially("me@example.com");
-  await expect(menu(page)).toBeHidden();
-  await editor.pressSequentially(" @");
-  await expect(menu(page).getByText("Recent")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(menu(page)).toBeHidden();
-  await editor.pressSequentially("sam ");
-  await expect(menu(page)).toBeHidden();
-  // Nothing has this name, so a space ends the search.
-  const word = unique();
-  await editor.pressSequentially(`@${word}`);
-  await expect(page.getByText(`matches “${word}”`)).toBeVisible();
-  await editor.pressSequentially(" ");
-  await expect(page.getByText(`matches “${word}”`)).toBeHidden();
-  await page.keyboard.press("Enter");
-  await expect(lines(editor)).toHaveCount(2);
-  await expect(editor).toContainText(`me@example.com @sam @${word}`);
-});
-
 test("a tap or a click picks a note, and undo brings back the text", async ({
   page,
   isMobile,

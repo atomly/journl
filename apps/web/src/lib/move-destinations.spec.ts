@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  firstMoveRow,
-  listMoveRows,
-  type MoveGroup,
-} from "./move-destinations";
+import { listMoveRows, type MoveGroup } from "./move-destinations";
 
 const folder = (node_id: string, parent_node_id: string | null = null) => ({
   name: node_id,
@@ -83,16 +79,12 @@ test("search finds folders in every workspace, with their path", () => {
   expect(list({ query: "nothing" })).toEqual([]);
 });
 
-test("starts on what was searched for, and never on a disabled row", () => {
-  const first = (query: string) => firstMoveRow(list({ query }), query)?.label;
-  expect(first("")).toBe("Garden");
-  expect(first("spring")).toBe("Beds / Spring");
-  expect(first("work")).toBe("Work");
-  const taken = [
-    { here: null, workspace: garden.workspace },
-    { unavailable: "Already has an entry", workspace: work.workspace },
-  ];
-  expect(firstMoveRow(list({ groups: taken }), "")).toBeUndefined();
+test("a workspace is only a heading, unless the search finds its name", () => {
+  const headings = (query: string) =>
+    list({ query }).flatMap((row) => (row.heading ? [row.label] : []));
+  expect(headings("")).toEqual([]);
+  expect(headings("spring")).toEqual(["Garden", "Work"]);
+  expect(headings("work")).toEqual([]);
 });
 
 test("broken parents don't repeat or hang", () => {

@@ -1,3 +1,4 @@
+import { Button } from "@acme/ui/button";
 import { type ComponentProps, useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import type { MoveFolder } from "~/lib/move-destinations";
@@ -105,6 +106,55 @@ export const Searching = meta.story({
   },
 });
 
+/** A search takes the selected row away. Enter picks what it found. */
+export const SearchingAfterSelectingARow = meta.story({
+  play: async ({ args, userEvent }) => {
+    const search = await screen.findByRole("combobox");
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.keyboard("{End}");
+    await expect(await option("Garden club")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await userEvent.type(search, "laun");
+    await expect(await option("Clients / Launch")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onChoose).toHaveBeenCalledExactlyOnceWith({
+      folderId: "Launch",
+      workspace: work,
+    });
+  },
+});
+
+/** Enter never picks a folder that the list doesn't show any more. */
+export const HidingTheSelectedFolder = meta.story({
+  play: async ({ args, userEvent }) => {
+    const search = await screen.findByRole("combobox");
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(await option("Recipes")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const toggle = document.querySelector('[data-toggle-folders="Personal"]');
+    if (!toggle) throw new Error("Missing the button of Personal");
+    await userEvent.click(toggle);
+    await waitFor(() =>
+      expect(screen.queryByRole("option", { name: "Recipes" })).toBeNull(),
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onChoose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(await option("Personal")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  },
+});
+
 export const NothingFound = meta.story({
   play: async ({ args, userEvent }) => {
     const search = await screen.findByRole("combobox");
@@ -150,6 +200,41 @@ export const LoadingFolders = meta.story({
   play: async () => {
     await expect(await screen.findByRole("status")).toHaveTextContent(
       "Loading folders…",
+    );
+  },
+});
+
+/** The folders of other workspaces can arrive while someone is choosing. */
+export const FoldersArriveLater = meta.story({
+  play: async ({ args, userEvent }) => {
+    const search = await screen.findByRole("combobox");
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(await option("Work")).toHaveAttribute("aria-selected", "true");
+    // Nothing is found yet, so there is nothing to pick.
+    await userEvent.type(search, "laun{Enter}");
+    await expect(args.onChoose).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Load the folders" }),
+    );
+    await expect(await option("Clients / Launch")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await userEvent.type(search, "{Enter}");
+    await expect(args.onChoose).toHaveBeenCalledExactlyOnceWith({
+      folderId: "Launch",
+      workspace: work,
+    });
+  },
+  render: function Render(args) {
+    const [loaded, setLoaded] = useState(false);
+    const groups = args.groups.map((group) => ({ ...group, folders: [] }));
+    return (
+      <>
+        <Beside {...args} groups={loaded ? args.groups : groups} />
+        <Button onClick={() => setLoaded(true)}>Load the folders</Button>
+      </>
     );
   },
 });

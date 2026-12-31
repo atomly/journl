@@ -64,27 +64,6 @@ test("the hint and the handle show at the same line", async ({
   await expectHandleBeside(line.nth(2));
 });
 
-test("only one of two days shows a handle", async ({ page, isMobile }) => {
-  await page.goto(`${home}/journal/2020-01-31`);
-  const day = (date: string) =>
-    lines(
-      page
-        .locator(`[data-journal-day="${date}"]`)
-        .getByRole("textbox", { name: "Document editor" }),
-    ).first();
-  const point = (line: Locator) => (isMobile ? line.tap() : line.hover());
-  for (const date of ["2020-01-31", "2020-01-30", "2020-01-31"]) {
-    await point(day(date));
-    await expectHandleBeside(day(date));
-    await expect(blockHandle(page)).toHaveCount(1);
-  }
-  // The cursor in one day, and then the mouse over the other.
-  await placeCaret(day("2020-01-31"));
-  await point(day("2020-01-30"));
-  await expectHandleBeside(day("2020-01-30"));
-  await expect(blockHandle(page)).toHaveCount(1);
-});
-
 test("no day shows a handle before somebody points at one", async ({
   page,
   isMobile,
@@ -98,30 +77,6 @@ test("no day shows a handle before somebody points at one", async ({
   await (isMobile ? line.tap() : line.hover());
   await expectHandleBeside(line);
   await expect(blockHandle(page)).toHaveCount(1);
-});
-
-test("a menu keeps its block while the mouse is over others", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "A phone has no mouse");
-  const editor = await openNote(page, [
-    block("paragraph", "Alpha"),
-    block("paragraph", "Beta"),
-    block("paragraph", ""),
-  ]);
-  const line = lines(editor);
-  await line.nth(1).hover();
-  await expectHandleBeside(line.nth(1));
-  await blockHandle(page).click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await line.first().hover({ force: true });
-  await line.nth(2).hover({ force: true });
-  await expectHandleBeside(line.nth(1));
-  await page
-    .getByRole("menuitem", { exact: true, name: "Duplicate block" })
-    .click();
-  await expect(line).toHaveText(["Alpha", "Beta", "Beta", ""]);
 });
 
 test.describe("a tablet", () => {

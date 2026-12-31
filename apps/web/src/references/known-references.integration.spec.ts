@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
+import { mention, words } from "~/testing/browser/document-writer";
 import { createPostgresFixture } from "~/testing/postgres";
 import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
@@ -241,4 +243,36 @@ test("journal days and embedded notes come with names too", async () => {
     targets: [{ documentId: first.documentId }],
   });
   expect(embed.items[0]?.references?.items[0]?.preview.title).toBe("Garden");
+});
+
+test("the line under a backlink has the names of the notes in it", async () => {
+  const target = await addNote({ title: "Lisbon" });
+  const day = await addNote({ date: "2026-12-18" }, { workspace: WORK });
+  const secret = await addNote({ title: "Secret" }, { owner: STRANGER });
+  const source = await addNote({ title: "Plan" });
+  await refer(source, target);
+  await db
+    .update(schema.BlockNode)
+    .set({
+      data: {
+        content: [
+          mention({ documentId: target.documentId }),
+          words(" on "),
+          mention({ documentId: day.documentId }),
+          words(", not "),
+          mention({ documentId: secret.documentId }),
+        ],
+        props: {},
+        type: "paragraph",
+      },
+    })
+    .where(eq(schema.BlockNode.id, source.blockId));
+
+  const { items } = await caller.references.listBacklinks({
+    documentId: target.documentId,
+  });
+
+  expect(items[0]?.snippets[0]?.snippet).toBe(
+    "Lisbon on December 18, 2026, not Referenced note",
+  );
 });

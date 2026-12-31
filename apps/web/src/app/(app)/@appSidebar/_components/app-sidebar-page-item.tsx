@@ -175,7 +175,7 @@ export function AppSidebarPageItem({
                     >
                       <FileText
                         aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground group-focus-within/page-item:opacity-0 group-hover/page-item:opacity-0"
+                        className="size-4 shrink-0 text-muted-foreground"
                       />
                       <span className="truncate">{pageName(page?.title)}</span>
                     </Link>
@@ -190,43 +190,22 @@ export function AppSidebarPageItem({
               render={
                 <div
                   {...dragActivatorProps}
-                  className="group/page-item hidden select-none items-center md:flex"
+                  className="hidden select-none items-center md:flex"
                 >
-                  <div className="relative min-w-0 flex-1">
-                    <Link
-                      draggable={false}
-                      data-tree-drag-handle
-                      aria-current={isActive ? "page" : undefined}
-                      href={pageHref}
-                      onClick={handlePageNavigationClick}
-                      className="flex w-full min-w-0 items-center gap-2 truncate"
-                    >
-                      <FileText
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground group-focus-within/page-item:opacity-0 group-hover/page-item:opacity-0"
-                      />
-                      <span className="truncate">{pageName(page?.title)}</span>
-                    </Link>
-                    {!!page && (
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        draggable
-                        aria-label={`Drag reference to ${pageName(page.title)}`}
-                        title="Drag into an editor to add a reference"
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = "copy";
-                          event.dataTransfer.setData(
-                            "application/x-journl-page-reference",
-                            JSON.stringify({ pageId: page.id }),
-                          );
-                        }}
-                        className="pointer-events-none invisible absolute inset-y-0 -left-1 my-auto text-muted-foreground opacity-0 transition-opacity group-focus-within/page-item:pointer-events-auto group-focus-within/page-item:visible group-focus-within/page-item:opacity-100 group-hover/page-item:pointer-events-auto group-hover/page-item:visible group-hover/page-item:opacity-100"
-                      >
-                        ↗
-                      </Button>
-                    )}
-                  </div>
+                  <Link
+                    draggable={false}
+                    data-tree-drag-handle
+                    aria-current={isActive ? "page" : undefined}
+                    href={pageHref}
+                    onClick={handlePageNavigationClick}
+                    className="flex min-w-0 flex-1 items-center gap-2 truncate"
+                  >
+                    <FileText
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span className="truncate">{pageName(page?.title)}</span>
+                  </Link>
                   {actionsMenu}
                 </div>
               }

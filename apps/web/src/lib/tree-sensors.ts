@@ -6,7 +6,7 @@ function canStartTreeDrag(target: EventTarget | null) {
   }
 
   const control = target.closest(
-    "button, a, input, textarea, select, [contenteditable=true], [draggable=true]",
+    "button, a, input, textarea, select, [contenteditable=true]",
   );
   return !control || control.hasAttribute("data-tree-drag-handle");
 }

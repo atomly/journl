@@ -34,11 +34,7 @@ function unavailableConversation(node: HTMLElement) {
     !node.isConnected ||
     !node.clientWidth ||
     !node.clientHeight ||
-    Boolean(
-      node.closest(
-        '[inert], [data-slot="drawer-content"][data-state="closed"]',
-      ),
-    )
+    Boolean(node.closest('[inert], [data-slot="drawer-popup"][data-closed]'))
   );
 }
 
@@ -165,10 +161,10 @@ function ConversationViewport({
         attributeFilter: ["inert"],
         attributes: true,
       });
-    const drawer = node.closest('[data-slot="drawer-content"]');
+    const drawer = node.closest('[data-slot="drawer-popup"]');
     if (drawer)
       attributes.observe(drawer, {
-        attributeFilter: ["data-state"],
+        attributeFilter: ["data-closed"],
         attributes: true,
       });
     const resize = new ResizeObserver(schedule);

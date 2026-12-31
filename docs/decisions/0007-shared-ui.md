@@ -21,8 +21,8 @@ the project owned.
 Put reusable primitives in `@acme/ui` with explicit exports. Compose owned
 controls through Base UI’s `render` prop. Identify non-native button targets
 explicitly and use styled links for navigation. Keep product behavior, such as
-sidebar persistence and form integration, in the app. Keep third-party APIs such
-as Vaul’s drawer trigger where those libraries still own the control.
+sidebar persistence and form integration, in the app. Keep a third-party API
+where that library still owns the control.
 
 ## From wrapper migration to shared controls
 

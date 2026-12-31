@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  BottomSheet,
-  BottomSheetContent,
-  BottomSheetTitle,
-} from "@acme/ui/bottom-sheet";
+import { Drawer, DrawerContent, DrawerTitle } from "@acme/ui/drawer";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { isInTable } from "@tiptap/pm/tables";
@@ -81,7 +77,9 @@ export function BlockBar({
   };
   return (
     <>
-      <BottomSheet
+      <Drawer
+        modal={false}
+        showSwipeHandle
         open={open}
         onOpenChange={(value, { cancel, event, reason }) => {
           if (value) return;
@@ -94,8 +92,9 @@ export function BlockBar({
           if (!value) setList(undefined);
         }}
       >
-        <BottomSheetContent
+        <DrawerContent
           ref={sheet}
+          className="max-h-[min(26rem,60dvh)] select-none border-popover-edge pb-[env(safe-area-inset-bottom,0px)] text-base shadow-lg data-[swipe-direction=down]:rounded-t-2xl motion-reduce:transition-none"
           data-better-editor-block-bar=""
           data-tiptap-controls=""
           data-tiptap-owner={editor.instanceId}
@@ -104,7 +103,7 @@ export function BlockBar({
           initialFocus={sheet}
           finalFocus={(how) => (how === "keyboard" ? handleOf(editor) : false)}
         >
-          <BottomSheetTitle className="sr-only">Block actions</BottomSheetTitle>
+          <DrawerTitle className="sr-only">Block actions</DrawerTitle>
           <BlockBarContext value={bar}>
             <div className="overflow-y-auto" hidden={Boolean(list)}>
               <div ref={setAbove} className="px-2.5" />
@@ -115,8 +114,8 @@ export function BlockBar({
             </div>
             <div ref={setLists} className="flex min-h-0 flex-col" />
           </BlockBarContext>
-        </BottomSheetContent>
-      </BottomSheet>
+        </DrawerContent>
+      </Drawer>
       {/* Room to scroll the last lines of the note above the bar. */}
       {open && <div aria-hidden style={{ height }} />}
     </>

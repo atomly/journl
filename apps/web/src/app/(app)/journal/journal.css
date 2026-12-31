@@ -372,21 +372,17 @@
   > :not([data-journal-date]) {
     display: none;
   }
-  .journal-sheet[data-slot="drawer-content"] {
-    padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  .journal-sheet[data-slot="drawer-popup"] {
+    padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
     border: 0;
     background: var(--popover);
   }
-  .journal-sheet::before {
-    width: 36px;
-    height: 4px;
-    flex: none;
-    margin: 0 auto 8px;
-    border-radius: 9px;
-    background: var(--border);
-    content: "";
+  [data-slot="drawer-overlay"]:has(~ * .journal-sheet) {
+    background: rgb(0 0 0 / 50%);
+    backdrop-filter: none;
   }
   .journal-calendar {
+    margin-top: 10px;
     --cell-size: 44px;
   }
   .journal-calendar .rdp-dropdowns {

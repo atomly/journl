@@ -52,7 +52,7 @@ export function ChatComposer() {
   return (
     <form
       aria-label="Chat composer"
-      data-vaul-no-drag
+      data-base-ui-swipe-ignore
       onSubmit={(event) => {
         event.preventDefault();
         submit();

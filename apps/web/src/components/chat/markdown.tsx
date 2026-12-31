@@ -9,7 +9,6 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from "@acme/ui/code-block";
-import { useDrawer } from "@acme/ui/drawer";
 import { useHighlightedCode } from "@acme/ui/use-highlighted-code";
 import Link from "next/link";
 import { isValidElement, memo, type ReactNode } from "react";
@@ -17,6 +16,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { stripOpenAICitationTokens } from "~/ai/utils/openai-utils";
 import { copyTextToClipboard } from "~/lib/clipboard";
+import { chatDrawer } from "./chat-drawer";
 
 function MarkdownCode({
   value,
@@ -49,14 +49,13 @@ function MarkdownLink({
   href?: string;
   children?: ReactNode;
 }) {
-  const { closeDrawer } = useDrawer();
   if (!href) return <span>{children}</span>;
   const local =
     (href.startsWith("/") && !href.startsWith("//")) ||
     (typeof window !== "undefined" &&
       href.startsWith(`${window.location.origin}/`));
   return local ? (
-    <Link href={href} onClick={() => closeDrawer()}>
+    <Link href={href} onClick={() => chatDrawer.close()}>
       {children}
     </Link>
   ) : (

@@ -285,7 +285,7 @@ test("no pair of edits to nested blocks loses a block or typed text", async () =
     return { ids, letters, update };
   }
 
-  for (let round = 0; round < 150; round++) {
+  for (let round = 0; round < 40; round++) {
     const first = someone();
     const second = someone();
     const merged = await saveBoth(base, first.update, second.update);

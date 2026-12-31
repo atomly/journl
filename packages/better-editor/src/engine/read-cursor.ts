@@ -13,10 +13,31 @@ import type { EditorView } from "@tiptap/pm/view";
  * selection of whole nodes, and moves that one itself.
  */
 export function readCursor(view: EditorView) {
+  if (view.state.selection instanceof TextSelection) takeOver(view);
+}
+
+/** How long ProseMirror waits after the focus, before it writes its cursor. */
+const WRITES_CURSOR_AFTER = 20;
+
+/**
+ * Take over the place that somebody clicks in a note without the focus.
+ *
+ * ProseMirror writes its own cursor into the page soon after the focus, unless
+ * it has heard of the new one by then. WebKit can be later, and the click would
+ * be lost. So this reads the new one right before that.
+ */
+export function readClick(view: EditorView) {
+  const { selection } = view.state;
+  if (view.hasFocus()) return;
+  setTimeout(() => {
+    if (!view.isDestroyed && view.state.selection.eq(selection)) takeOver(view);
+  }, WRITES_CURSOR_AFTER);
+}
+
+function takeOver(view: EditorView) {
   const { doc, selection, tr } = view.state;
   const browser = view.dom.ownerDocument.getSelection();
-  if (!(selection instanceof TextSelection) || !browser || !view.hasFocus())
-    return;
+  if (!browser || !view.hasFocus()) return;
   const { anchorNode, anchorOffset, focusNode, focusOffset } = browser;
   if (!inText(view, anchorNode) || !inText(view, focusNode)) return;
   const anchor = view.posAtDOM(anchorNode, anchorOffset, 1);

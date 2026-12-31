@@ -15,6 +15,7 @@ import {
   closeBlockActions,
   colorOf,
   copied,
+  expectBarOpen,
   expectHandleBeside,
   expectOutline,
   lines,
@@ -63,6 +64,7 @@ test("selected blocks indent together and a child handle remains stable across i
   await expectHandleBeside(child);
   expect((await handle.boundingBox())?.width).toBe(isMobile ? 10 : 12);
   await handle.click();
+  if (isMobile) await expectBarOpen(page);
   await expect(blockAction(page, "Undo")).toBeVisible();
   // The bar of a phone has words under its icons, and no tooltips.
   if (!isMobile) {
@@ -130,8 +132,10 @@ test("tables are discoverable and row/column edits save on the actual route", as
     await expectHandleBeside(table);
     await blockHandle(page).click();
     // The bar of a phone has one list with everything for the table.
-    if (isMobile) await blockAction(page, "Table").click();
-    else await blockAction(page, axis).hover();
+    if (isMobile) {
+      await expectBarOpen(page);
+      await blockAction(page, "Table").click();
+    } else await blockAction(page, axis).hover();
     await blockAction(page, name).click();
     await closeBlockActions(page);
   };

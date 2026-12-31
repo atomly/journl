@@ -10,6 +10,7 @@ import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockBar,
   blockHandle,
+  expectBarOpen,
   expectHandleBeside,
   expectOutline,
   lines,
@@ -30,7 +31,7 @@ async function openBar(line: Locator) {
   await line.tap();
   await expectHandleBeside(line);
   await blockHandle(page).tap();
-  await expect(blockBar(page)).toBeVisible();
+  await expectBarOpen(page);
 }
 
 const note = () => [
@@ -232,10 +233,6 @@ test("the bar goes on below the screen when a finger pulls it up", async ({
   const pageColors = await colorsAtBottom(page);
   await openBar(lines(editor).nth(1));
   const top = async () => (await blockBar(page).boundingBox())?.y ?? 0;
-  // It is on its way up for a moment.
-  await blockBar(page).evaluate((bar) =>
-    Promise.all(bar.getAnimations().map(({ finished }) => finished)),
-  );
   const [color, ...others] = await colorsAtBottom(page);
   expect(others).toEqual([]);
   expect(pageColors).not.toContain(color);
@@ -309,6 +306,7 @@ test("a table and a card have a button of their own", async ({ page }) => {
   await expect(blockBar(page)).toHaveCount(0);
   await expectHandleBeside(editor.getByRole("table"));
   await blockHandle(page).tap();
+  await expectBarOpen(page);
   await action(page, "Table").tap();
   await expect(
     blockBar(page).getByRole("group", { name: "Rows" }),
@@ -331,6 +329,7 @@ test("a table and a card have a button of their own", async ({ page }) => {
   await page.touchscreen.tap(place.x + place.width - 4, place.y + 4);
   await expectHandleBeside(card);
   await blockHandle(page).tap();
+  await expectBarOpen(page);
   await action(page, "Display as").tap();
   await expect(action(page, "Card")).toHaveAttribute("aria-pressed", "true");
   await action(page, "Mention").tap();
@@ -346,6 +345,7 @@ test("the bar works on every selected block", async ({ page }) => {
   await selectLines(lines(editor).nth(1), lines(editor).nth(2));
   await expectHandleBeside(lines(editor).nth(1));
   await blockHandle(page).tap();
+  await expectBarOpen(page);
   await action(page, "Move blocks up").tap();
   await expectOutline(editor, ["Bread", "Jam", "Tea", "Honey"]);
   await action(page, "Undo").tap();

@@ -19,8 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57 }
-          - { name: 'finger', commit: c9d9dfc4db78c1b6c540b7650924745c06fc0396 }
+          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,13 +43,11 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 7
+      max-parallel: 4
       matrix:
         pr:
-          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: redraws, rounds: 3 }
-          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: press, rounds: 3 }
-          - { name: '874', commit: fcb9c0e0fb640fb1234776dfb2d204da8b8f5d57, files: '/journal-navigation\.browser /journal-today\.browser', late: answers, rounds: 3 }
-          - { name: 'finger', commit: c9d9dfc4db78c1b6c540b7650924745c06fc0396, files: '/zz-finger --repeat-each 3', late: none, rounds: 1 }
+          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5, files: '/quote-to-assistant\.browser /reference-names\.browser /workspaces\.browser', late: press, rounds: 3 }
+          - { name: '876b', commit: fa34e8e3214e2ca6f49407816673285cb24bfeb5, files: '/quote-to-assistant\.browser /reference-names\.browser /workspaces\.browser', late: redraws, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

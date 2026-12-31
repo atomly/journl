@@ -7,7 +7,7 @@ import {
   observePageErrors,
   test,
 } from "~/testing/browser/fixtures";
-import { saveStatus } from "~/testing/browser/writing";
+import { saveStatus, settle } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -102,6 +102,8 @@ test.describe("with saved writing", () => {
       // Further than the phone header, which hides and gives its space back.
       element.scrollTop += 160;
     });
+    if (isMobile)
+      await expect(header(page)).toHaveAttribute("data-hidden", "true");
     await expect.poll(saved).not.toBe(arrived);
     const place = await top(page, "2020-01-26");
     expect(place).toBeLessThan(start - 50);
@@ -109,6 +111,32 @@ test.describe("with saved writing", () => {
     await expect(journalEditor(page, "2020-01-26")).toBeEditable();
     await expectTop(page, "2020-01-26", place);
     expect(errors).toEqual([]);
+  });
+
+  test("the header stays on a phone when a finger goes down as a day opens", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "Only a phone hides the header");
+    // The list has just moved the page to the day, and the header hasn't
+    // counted that yet.
+    await page.addInitScript(() => {
+      const touch = (event: Event) => {
+        const { target } = event;
+        if (!(target instanceof Element)) return;
+        if (!target.matches("[data-app-container]") || !target.scrollTop)
+          return;
+        window.removeEventListener("scroll", touch, true);
+        window.dispatchEvent(new Event("pointerdown"));
+        document.documentElement.dataset.touched = "true";
+      };
+      window.addEventListener("scroll", touch, true);
+    });
+    await page.goto(`${pagination}/journal/2020-01-31`);
+    await expect(page.locator("html[data-touched]")).toBeAttached();
+    await expect(journalEditor(page, "2020-01-31")).toBeEditable();
+    await settle(page);
+    await expect(header(page)).toHaveAttribute("data-hidden", "false");
   });
 
   test("days on both sides of an opened date load while scrolling", async ({

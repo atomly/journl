@@ -12,7 +12,11 @@ import {
   openNavigation,
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
-import { pickEntryAction, saveStatus } from "~/testing/browser/writing";
+import {
+  pageEditor,
+  pickEntryAction,
+  saveStatus,
+} from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -242,6 +246,8 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
 }) => {
   const work = await addWorkspace(page, "Work", "BriefcaseBusiness");
   await page.goto(`${home}/journal`);
+  // Nothing in the page answers before its code is there.
+  await expect(pageEditor(page).first()).toBeEditable();
   const header = page.locator("header[data-hidden]");
   if (isMobile) {
     await header

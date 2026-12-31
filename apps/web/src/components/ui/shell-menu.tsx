@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@acme/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@acme/ui/dialog";
 import {
   Popover,
   PopoverContent,
@@ -14,7 +9,7 @@ import {
 } from "@acme/ui/popover";
 import { cn } from "@acme/ui/utils";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { useIsMobile, useShellReady } from "./use-shell-viewport";
+import { useIsMobile } from "./use-shell-viewport";
 
 type ShellMenuProps = {
   open: boolean;
@@ -22,9 +17,22 @@ type ShellMenuProps = {
   children: ReactNode;
 };
 
-/** A menu in the header: a popover, or a dialog where a phone has no room. */
-export function ShellMenu(props: ShellMenuProps) {
-  return useIsMobile() ? <Dialog {...props} /> : <Popover {...props} />;
+/**
+ * A menu in the header: a popover, or a dialog where a phone has no room.
+ *
+ * Both are always there, and only one of them opens. The server doesn't know
+ * the width, and its button has to stay when the page finds out. A press on a
+ * button that is replaced is lost.
+ */
+export function ShellMenu({ open, onOpenChange, children }: ShellMenuProps) {
+  const phone = useIsMobile();
+  return (
+    <Popover onOpenChange={onOpenChange} open={open && !phone}>
+      <Dialog onOpenChange={onOpenChange} open={open && phone}>
+        {children}
+      </Dialog>
+    </Popover>
+  );
 }
 
 export function ShellMenuTrigger(props: {
@@ -32,8 +40,7 @@ export function ShellMenuTrigger(props: {
   render: ReactElement;
   children?: ReactNode;
 }) {
-  const Trigger = useIsMobile() ? DialogTrigger : PopoverTrigger;
-  return <Trigger {...props} disabled={!useShellReady()} />;
+  return <PopoverTrigger {...props} />;
 }
 
 export function ShellMenuContent({

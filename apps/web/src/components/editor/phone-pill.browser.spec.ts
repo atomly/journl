@@ -233,16 +233,17 @@ for (const place of ["page", "journal"])
       await expect(editor).toBeEditable();
     }
     const handle = blockHandle(page);
-    for (const [name, above, below] of [
+    const text = (name: string) => editor.getByText(name, { exact: true });
+    for (const [name, beside, above, below] of [
       // The frame has the empty space around a heading and a table too.
-      ["Heading", 18, 4],
-      ["Outer", 4, 4],
-      ["Inner", 4, 4],
-      ["Water", 12, 24],
+      ["Heading", text("Heading"), 18, 4],
+      ["Outer", text("Outer"), 4, 4],
+      ["Inner", text("Inner"), 4, 4],
+      // In the second row. The handle is beside the first.
+      ["Water", editor.getByRole("table"), 12, 24],
     ] as const) {
-      const line = editor.getByText(name, { exact: true });
-      await line.tap();
-      await expectHandleBeside(line);
+      await text(name).tap();
+      await expectHandleBeside(beside);
       await handle.tap();
       await expect(blockBar(page)).toBeVisible();
       // The page scrolls the block above the bar.

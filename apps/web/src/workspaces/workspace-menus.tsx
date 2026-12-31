@@ -22,12 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ComponentProps, useState } from "react";
-import {
-  ShellMenu,
-  ShellMenuContent,
-  ShellMenuTitle,
-  ShellMenuTrigger,
-} from "~/components/ui/shell-menu";
+import { ResponsivePanel } from "~/components/responsive-panel";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
 
@@ -265,32 +260,32 @@ export function WorkspaceMenu({
     action();
   };
   return (
-    <ShellMenu open={open} onOpenChange={setOpen}>
-      <ShellMenuTrigger
-        aria-label={`Switch workspace, current workspace ${current.name}`}
-        render={<WorkspaceMenuButton className={className} item={current} />}
-      />
-      <ShellMenuContent className="min-[701px]:max-h-(--available-height) min-[701px]:w-64 min-[701px]:rounded-md">
-        <ShellMenuTitle className="sr-only">Workspaces</ShellMenuTitle>
-        <ul className="overflow-y-auto p-1.5 max-[701px]:p-2.5">
-          {items.map((item, index) => (
-            <WorkspaceMenuItem
-              key={item.id}
-              item={item}
-              index={index}
-              active={item.id === current.id}
-              onSelect={run(() => onSelect(item.id))}
-              onEdit={run(() => onEdit(item))}
-            />
-          ))}
-        </ul>
-        <div className="flex border-t p-1.5 max-[701px]:p-2.5">
-          <MenuRow onClick={run(onCreate)}>
-            <Plus aria-hidden />
-            New workspace
-          </MenuRow>
-        </div>
-      </ShellMenuContent>
-    </ShellMenu>
+    <ResponsivePanel
+      align="start"
+      className="max-h-(--available-height) w-64 rounded-md"
+      onOpenChange={setOpen}
+      open={open}
+      title="Workspaces"
+      trigger={<WorkspaceMenuButton className={className} item={current} />}
+    >
+      <ul className="overflow-y-auto p-1.5 max-[701px]:p-2.5">
+        {items.map((item, index) => (
+          <WorkspaceMenuItem
+            key={item.id}
+            item={item}
+            index={index}
+            active={item.id === current.id}
+            onSelect={run(() => onSelect(item.id))}
+            onEdit={run(() => onEdit(item))}
+          />
+        ))}
+      </ul>
+      <div className="flex border-t p-1.5 max-[701px]:p-2.5">
+        <MenuRow onClick={run(onCreate)}>
+          <Plus aria-hidden />
+          New workspace
+        </MenuRow>
+      </div>
+    </ResponsivePanel>
   );
 }

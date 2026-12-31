@@ -99,8 +99,12 @@ function DrawerSwipeHandle({
 function DrawerContent({
   className,
   children,
+  dimNested = false,
   ...props
-}: DrawerPrimitive.Popup.Props) {
+}: DrawerPrimitive.Popup.Props & {
+  /** Dim what is behind it, also when that is a dialog. */
+  dimNested?: boolean;
+}) {
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer();
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x";
@@ -108,7 +112,10 @@ function DrawerContent({
   return (
     <DrawerPortal data-slot="drawer-portal">
       {modal === true && (
-        <DrawerOverlay data-snap-points={hasSnapPoints ? "" : undefined} />
+        <DrawerOverlay
+          data-snap-points={hasSnapPoints ? "" : undefined}
+          forceRender={dimNested}
+        />
       )}
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"

@@ -124,7 +124,7 @@ test("an embedded note that cannot open says so inline and leaves the host edita
     </ReferenceClientContext.Provider>,
   );
   const toggle = container.querySelector<HTMLButtonElement>(
-    ".content-embed-toggle",
+    ".content-embed button",
   );
   if (!toggle) throw new Error("Missing embed toggle");
   await act(async () => toggle.click());

@@ -83,3 +83,24 @@ test("selected text can be quoted to the assistant, with a comment", async ({
   await expect(quote).toHaveCount(0);
   await expect(editor).toHaveText("First thoughtSecond thought");
 });
+
+for (const way of ["Escape", "Cancel"])
+  test(`letters typed right after ${way} in “Quote to assistant” go into the note`, async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "desktop-chromium",
+      "The assistant is next to the note on a desktop only",
+    );
+    const editor = await openNote(page, [block("paragraph", "First thought")]);
+    await selectLines(lines(editor).first());
+    await page.getByRole("button", { name: "Quote to assistant" }).click();
+    const dialog = page.getByRole("dialog", { name: "Quote selection" });
+    await page.keyboard.type("Never mind");
+    await expect(dialog.getByRole("textbox")).toHaveValue("Never mind");
+    if (way === "Escape") await page.keyboard.press("Escape");
+    else await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type("!");
+    await expect(editor).toHaveText("First thought!");
+  });

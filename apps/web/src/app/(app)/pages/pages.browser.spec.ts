@@ -1,5 +1,6 @@
 import { browserFixture, fixtureId } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
+import { expectPanelOpen } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.workspaceOwner}`;
@@ -59,6 +60,7 @@ test("the header leads from a page to its folder", async ({
     await header
       .getByRole("button", { name: "Small balcony garden, show path" })
       .click({ timeout: 60_000 });
+    await expectPanelOpen(path);
     await expect(
       path.getByRole("link", { name: "Small balcony garden" }),
     ).toHaveAttribute("aria-current", "page");

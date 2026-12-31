@@ -53,6 +53,7 @@ export function isNote(node: ExploreNode) {
 }
 
 export function getExploreTitle(node: Pick<ExploreNode, "kind" | "title">) {
+  if (node.kind === "page") return node.title || "New page";
   if (node.kind !== "journal" || !/^\d{4}-\d{2}-\d{2}$/.test(node.title))
     return node.title;
   const date = new Date(`${node.title}T00:00:00Z`);

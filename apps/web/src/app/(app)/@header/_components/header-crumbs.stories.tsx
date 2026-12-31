@@ -18,9 +18,8 @@ function Line() {
       <RouteMenu
         open={open}
         onOpenChange={setOpen}
-        label="Trips, show path"
         title="Path"
-        trigger={crumbTrigger("Trips")}
+        trigger={crumbTrigger("Trips", "Trips, show path")}
       >
         <Button variant="ghost" className="justify-start">
           Trips
@@ -47,8 +46,8 @@ export const Open = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Trips, show path" }),
     );
-    const title = await screen.findByText("Path");
-    await waitFor(() => expect(title).toBeVisible());
+    const menu = await screen.findByRole("dialog", { name: "Path" });
+    await waitFor(() => expect(menu).toBeVisible());
   },
 });
 

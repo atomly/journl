@@ -100,3 +100,32 @@ test("an entry with words that can't be saved stays an entry, and the dialog say
   await expect(page).toHaveURL(/\/pages\//);
   await expect(pageEditor(page)).toHaveText(text);
 });
+
+test("a page made from an entry goes into the chosen folder", async ({
+  page,
+}, info) => {
+  const date = dateFor(info, "07");
+  const folder = `Folder of ${date}`;
+  const created = await page.request.post("/api/trpc/tree.createFolder", {
+    data: { json: { destination: { parent_node_id: null }, name: folder } },
+    headers: { "x-workspace-id": browserFixture.workspaces.owner },
+  });
+  expect(created.ok()).toBe(true);
+  await writeEntry(page, date);
+  const { convert, dialog } = await askForPage(page, date);
+  const destination = dialog.getByRole("combobox", {
+    exact: true,
+    name: "Destination",
+  });
+  await expect(destination).toContainText("Personal");
+  await destination.click();
+  await page.getByRole("option", { exact: true, name: folder }).click();
+  await expect(destination).toContainText(folder);
+  await convert.click();
+  await expect(page).toHaveURL(/\/pages\//);
+  const { folder: made } = (await created.json()).result.data.json;
+  await page.goto(`${home}/folders/${made.id}`);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: `Page of ${date}` }),
+  ).toBeVisible();
+});

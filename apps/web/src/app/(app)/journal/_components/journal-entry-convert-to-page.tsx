@@ -8,9 +8,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@acme/ui/dialog";
+import { Field, FieldLabel } from "@acme/ui/field";
+import { Input } from "@acme/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@acme/ui/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { type RefObject, useState } from "react";
+import { type RefObject, useId, useState } from "react";
 import { folderDestinationLabels } from "~/lib/tree-model";
 import { useTRPC } from "~/trpc/react";
 import { useTopLevelName } from "~/workspaces/use-workspaces";
@@ -46,6 +55,17 @@ export function JournalEntryConvertToPage({
   });
   const labels = folderDestinationLabels(folders.data ?? []);
   const topLevel = useTopLevelName();
+  const destinations: { label: string; value: string | null }[] = [
+    { label: topLevel, value: null },
+    ...(folders.data ?? [])
+      .filter((folder) => folder.node_id && folder.edge_id)
+      .map((folder) => ({
+        label: labels.get(folder.node_id ?? "") ?? folder.name,
+        value: folder.node_id,
+      })),
+  ];
+  const titleId = useId();
+  const destinationId = useId();
   const router = useRouter();
   const convert = useMutation(trpc.journal.convertToPage.mutationOptions());
   const close = () => {
@@ -101,37 +121,42 @@ export function JournalEntryConvertToPage({
             }
           }}
         >
-          <label className="flex flex-col gap-2 text-sm">
-            Page title
-            <input
+          <Field>
+            <FieldLabel htmlFor={titleId}>Page title</FieldLabel>
+            <Input
+              id={titleId}
               autoFocus
               required
               maxLength={255}
               value={name}
               onChange={(event) => setName(event.target.value)}
               disabled={busy}
-              className="rounded-md border border-input bg-background px-3 py-2"
             />
-          </label>
-          <label className="flex flex-col gap-2 text-sm">
-            Destination
-            <select
-              aria-label="Destination"
-              value={parentNodeId ?? ""}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={destinationId}>Destination</FieldLabel>
+            <Select
+              items={destinations}
+              value={parentNodeId}
+              onValueChange={setParentNodeId}
               disabled={busy || folders.isPending}
-              onChange={(event) => setParentNodeId(event.target.value || null)}
-              className="rounded-md border border-input bg-background px-3 py-2"
             >
-              <option value="">{topLevel}</option>
-              {(folders.data ?? [])
-                .filter((folder) => folder.node_id && folder.edge_id)
-                .map((folder) => (
-                  <option key={folder.node_id} value={folder.node_id ?? ""}>
-                    {labels.get(folder.node_id ?? "") ?? folder.name}
-                  </option>
+              <SelectTrigger
+                id={destinationId}
+                // Base UI reads null as nothing chosen. Here it is the top level.
+                className="w-full data-placeholder:text-foreground"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {destinations.map(({ label, value }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
                 ))}
-            </select>
-          </label>
+              </SelectContent>
+            </Select>
+          </Field>
           {error && (
             <p role="alert" className="text-destructive text-sm">
               {error}

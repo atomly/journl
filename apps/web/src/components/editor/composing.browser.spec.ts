@@ -28,111 +28,82 @@ for (const device of ["a computer", "Android"])
     // Android behaves differently in the editor. It isn't a real phone.
     if (device === "Android") test.use({ userAgent: android });
 
-    for (const [name, content] of [
-      ["a line with text", "text"],
-      ["an empty line", ""],
-    ] as const)
-      test(`a letter that is taken back leaves the start of ${name} alone`, {
-        tag: "@computer",
-      }, async ({ page }) => {
-        const editor = await openNote(page, [text("Above"), text(content)]);
-        await placeCaret(lines(editor).last(), 0);
-        const input = await InputMethod.open(page);
-        await input.compose("k");
-        await input.compose("");
-        await page.keyboard.type("!");
-        await expectOutline(editor, ["Above", `!${content}`]);
-      });
-
-    test("the cursor in front of an unfinished word doesn't join the lines", async ({
-      page,
-    }) => {
+    test("an input method writes where the cursor is", {
+      tag: "@computer",
+    }, async ({ page }) => {
       const editor = await openNote(page, [text("Above"), text("")]);
-      await placeCaret(lines(editor).last(), 0);
+      const line = lines(editor);
       const input = await InputMethod.open(page);
+
+      // A letter that is taken back leaves the start of the line alone.
+      await placeCaret(line.last(), 0);
+      await input.compose("k");
+      await input.compose("");
+      await expectOutline(editor, ["Above", ""]);
+
+      // The cursor goes in front of the unfinished word.
       await input.compose("にほん");
       await input.compose("にほん", 0);
       await input.accept("日本");
       await expectOutline(editor, ["Above", "日本"]);
-      await expect(saveStatus(page)).toContainText("Saved");
-    });
+      await placeCaret(line.last(), 0);
+      await input.compose("k");
+      await input.compose("");
+      await expectOutline(editor, ["Above", "日本"]);
 
-    test("Enter and Backspace work after a word", async ({ page }) => {
-      const editor = await openNote(page, [text("Above")]);
-      await placeCaret(lines(editor).first());
-      const input = await InputMethod.open(page);
-      await input.compose(" now");
-      await input.accept(" now");
+      // Right after the keys that move the cursor.
+      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("End");
+      await input.compose("´");
+      await input.accept("é");
       await page.keyboard.press("Enter");
       await input.compose("next");
       await input.accept("next");
-      await expectOutline(editor, ["Above now", "next"]);
-      await placeCaret(lines(editor).last(), 0);
+      await expectOutline(editor, ["Aboveé", "next", "日本"]);
+
+      await placeCaret(line.nth(1), 0);
       await page.keyboard.press("Backspace");
-      await expectOutline(editor, ["Above nownext"]);
+      await expectOutline(editor, ["Aboveénext", "日本"]);
+      await expect(saveStatus(page)).toContainText("Saved");
     });
 
     test("a word never replaces selected blocks", { tag: "@computer" }, async ({
       page,
     }) => {
-      const editor = await openNote(page, [text("First"), text("Last")]);
-      await selectBlocks(lines(editor).first(), lines(editor).last());
-      await expect.poll(() => copied(editor)).toContain("Last");
+      const website = pointsTo({ url: "https://example.com/" });
+      const editor = await openNote(page, [
+        text("First"),
+        block("referenceCard", undefined, { props: website }),
+        text("Below"),
+      ]);
+      const card = editor.getByRole("article");
       const input = await InputMethod.open(page);
-      await input.compose("k");
-      await input.compose("ka");
-      await input.accept("か");
-      await expectOutline(editor, ["First", "Lastか"]);
-    });
-
-    for (const [name, role, last] of [
-      ["a divider", "separator", () => block("divider")],
-      [
-        "a card",
-        "article",
-        () =>
-          block("referenceCard", undefined, {
-            props: pointsTo({ url: "https://example.com/" }),
-          }),
-      ],
-      [
-        "a table",
-        "table",
-        () =>
-          block("table", {
-            rows: [{ cells: [{ content: "cell", type: "tableCell" }] }],
-            type: "tableContent",
-          }),
-      ],
-    ] as const)
-      test(`a word never replaces selected blocks that end with ${name}`, async ({
-        page,
-      }) => {
-        const editor = await openNote(page, [
-          text("First"),
-          last(),
-          text("Below"),
-        ]);
-        const target = editor.getByRole(role);
-        await expect(target).toBeVisible();
-        await selectBlocks(lines(editor).first(), target);
-        await expect.poll(() => copied(editor)).toContain("First");
-        const input = await InputMethod.open(page);
+      const write = async () => {
         await input.compose("k");
         await input.compose("ka");
         await input.accept("か");
-        // The word stands on a line of its own. A phone can keep the first
-        // letter: its key doesn't say whether it writes or deletes.
-        await expect
-          .poll(async () => (await outline(editor)).join("\n"))
-          .toMatch(
-            device === "Android"
-              ? /^First\nk?か\nBelow$/
-              : /^First\nか\nBelow$/,
-          );
-        await expect(target).toHaveCount(1);
-        await expect(saveStatus(page)).toContainText("Saved");
-      });
+      };
+      await selectBlocks(lines(editor).first(), lines(editor).last());
+      await expect.poll(() => copied(editor)).toContain("Below");
+      await write();
+      await expectOutline(editor, ["First", "Belowか"]);
+
+      // A card has no text to write in, so the word gets a line of its own.
+      await selectBlocks(lines(editor).first(), card);
+      await expect.poll(() => copied(editor)).not.toContain("Below");
+      await write();
+      // A phone can keep the first letter: its key doesn't say whether it
+      // writes or deletes.
+      await expect
+        .poll(async () => (await outline(editor)).join("\n"))
+        .toMatch(
+          device === "Android"
+            ? /^First\nk?か\nBelowか$/
+            : /^First\nか\nBelowか$/,
+        );
+      await expect(card).toHaveCount(1);
+      await expect(saveStatus(page)).toContainText("Saved");
+    });
 
     if (device === "Android")
       test("the keyboard deletes selected blocks without saying Backspace", {

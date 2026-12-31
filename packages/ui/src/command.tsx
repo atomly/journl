@@ -8,11 +8,15 @@ import {
   DialogTitle,
 } from "@acme/ui/dialog";
 import { Input } from "@acme/ui/input";
-import { InputGroup, InputGroupAddon } from "@acme/ui/input-group";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@acme/ui/input-group";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
 import { CheckIcon, SearchIcon } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 
 function Command({
   className,
@@ -68,12 +72,21 @@ function CommandInput({
   className,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input> & {
-  appearance?: "compact" | "field";
+  /** `group` goes into an `InputGroup` of your own. */
+  appearance?: "compact" | "field" | "group";
 }) {
   if (appearance === "field") {
     return (
       <CommandPrimitive.Input asChild {...props}>
         <Input className={className} />
+      </CommandPrimitive.Input>
+    );
+  }
+
+  if (appearance === "group") {
+    return (
+      <CommandPrimitive.Input asChild {...props}>
+        <InputGroupInput className={className} />
       </CommandPrimitive.Input>
     );
   }
@@ -101,6 +114,7 @@ function CommandList({
   className,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
+  const mouse = React.useRef<string>(undefined);
   return (
     <CommandPrimitive.List
       data-slot="command-list"
@@ -108,6 +122,17 @@ function CommandList({
         "no-scrollbar max-h-72 scroll-py-1 overflow-y-auto overflow-x-hidden outline-none",
         className,
       )}
+      // The list can open under a mouse that rests.
+      onPointerEnter={(event) => {
+        mouse.current ??= `${event.clientX} ${event.clientY}`;
+      }}
+      // WebKit also says that the mouse moved when the list scrolls under it.
+      // cmdk would select the row that is there now.
+      onPointerMoveCapture={(event) => {
+        const place = `${event.clientX} ${event.clientY}`;
+        if (place === mouse.current) event.stopPropagation();
+        mouse.current = place;
+      }}
       {...props}
     />
   );

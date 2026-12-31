@@ -66,6 +66,7 @@ dark value, so a rule needs no `.dark` copy:
 | A small raised control's shadow | `shadow-xs` or `shadow-sm` |
 | A neutral background or line | `--secondary`, `--muted`, `--border` |
 | Corners | `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-xl` |
+| Text between Tailwind's sizes | `text-2xs` (11 px) and `text-2sm` (13 px) |
 
 Neutral backgrounds and lines are see-through, so they stay visible on a page, a
 card or a popup. Don't use them to cover what is behind; use a surface such as

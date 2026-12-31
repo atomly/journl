@@ -18,7 +18,7 @@ export function JournalEntrySkeleton({
         {/* The weekday and the date, as tall as in `JournalEntryHeader`. */}
         <div data-editor-heading className="journal-day-heading">
           <div className="min-w-0 flex-1">
-            <div className="flex h-[1lh] items-center text-[11px] leading-[1.45]">
+            <div className="flex h-[1lh] items-center text-2xs leading-[1.45]">
               <Skeleton className="h-[0.8em] w-20" />
             </div>
             <div className="journl-editor-title flex h-[1lh] items-center">

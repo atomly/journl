@@ -32,7 +32,7 @@ function ChatLauncher({
       variant="assistant"
       size="default"
       className={cn(
-        "journl-agent-launcher relative h-11 cursor-pointer rounded-[22px] border-0 px-[15px] font-medium text-sm shadow-sm",
+        "journl-agent-launcher relative h-11 cursor-pointer rounded-full border-0 px-[15px] font-medium text-sm shadow-sm",
         hasUnreadMessages ? "animate-chat-trigger-wiggle" : undefined,
         className,
       )}

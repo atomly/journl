@@ -261,7 +261,7 @@ function ResolvedReference({
               className="size-3.5"
               style={{ transform: expanded ? "rotate(90deg)" : undefined }}
             />
-            <strong className="truncate font-medium text-[0.9rem]">
+            <strong className="truncate font-medium text-sm">
               {home ? `${title} · ${home.name}` : title}
             </strong>
           </Button>

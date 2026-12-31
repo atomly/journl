@@ -70,7 +70,7 @@ export function HeaderRouteActions({
     >
       <div
         data-slot="header-crumbs"
-        className="flex min-w-0 flex-1 items-center gap-2 text-[13px] max-[701px]:gap-1 min-[701px]:pl-1.5"
+        className="flex min-w-0 flex-1 items-center gap-2 text-2sm max-[701px]:gap-1 min-[701px]:pl-1.5"
       >
         {workspace}
         {crumbs()}

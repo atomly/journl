@@ -112,7 +112,7 @@ export function ReadFrom({
               <WorkspaceIcon icon={item.icon} />
               <span className="truncate">{item.name}</span>
               {item === active && (
-                <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
+                <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
                   Current
                 </span>
               )}

@@ -44,7 +44,7 @@ export function PagesTable({
 }) {
   return (
     <div className="mt-3.5 overflow-hidden rounded-xs border">
-      <Table aria-label={label} className="table-fixed text-[13px]">
+      <Table aria-label={label} className="table-fixed text-2sm">
         <TableHeader>
           <TableRow className="hover:bg-transparent [&>th]:h-9 [&>th]:text-muted-foreground [&>th]:text-xs">
             <TableHead className="w-3/5 pl-3">{first}</TableHead>

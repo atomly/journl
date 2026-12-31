@@ -208,7 +208,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
           </blockquote>
           <Input
             aria-label="Comment (optional)"
-            className="h-9 rounded-[7px] bg-(--paper) px-2 py-0 text-muted-foreground"
+            className="h-9 rounded-xs bg-(--paper) px-2 py-0 text-muted-foreground"
             onChange={(event) => setComment(event.target.value)}
             placeholder="Add a comment (optional)"
             ref={focusNow}
@@ -217,7 +217,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
           />
           <div className="flex items-center justify-between">
             <Button
-              className="h-7.5 font-normal text-[13px] text-muted-foreground hover:bg-hover hover:text-muted-foreground dark:hover:bg-hover"
+              className="h-7.5 font-normal text-2sm text-muted-foreground hover:bg-hover hover:text-muted-foreground dark:hover:bg-hover"
               onClick={closeAndWrite}
               onMouseDown={(event) => event.preventDefault()}
               size="sm"

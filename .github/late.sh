@@ -14,7 +14,7 @@ merge)
   ;;
 rounds)
   project=$2; export LATE=$3; shift 3; failed=0
-  for round in 1 2 3; do
+  for round in $(seq ${ROUNDS:-3}); do
     LATE_SEED=$round pnpm --filter @acme/web test:browser --project="$project" "$@" || failed=1
     mkdir -p "rounds/$round"; cp -r apps/web/test-results/. "rounds/$round"
   done

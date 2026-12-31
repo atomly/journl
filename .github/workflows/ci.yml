@@ -327,8 +327,9 @@ jobs:
           BROWSER_TEST_SERVER: build
           TESTS: ${{ needs.build.outputs.changed-tests }}
         run: |
+          # Some files have tests for only one of the two projects.
           # shellcheck disable=SC2086 -- names of files, without spaces
-          pnpm --filter @acme/web test:browser $TESTS --repeat-each=5 --project=${{ matrix.target.project }}
+          pnpm --filter @acme/web test:browser $TESTS --repeat-each=5 --pass-with-no-tests --project=${{ matrix.target.project }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

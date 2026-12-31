@@ -186,8 +186,9 @@ test("context actions target the clicked block and tolerate its concurrent remov
   await expect(
     page.getByRole("menuitem", { exact: true, name: "Indent" }),
   ).toBeVisible();
-  // Somebody else removes the block that the open menu is for.
-  await expect.poll(async () => (await savedIds(page)).length).toBe(2);
+  // Somebody else removes the block that the open menu is for. Until the page
+  // has saved that Beta stands beside Alpha again, the last block is Alpha.
+  await expect(saveStatus(page)).toContainText("Saved");
   await writeToDocument(page.request, await documentOf(page), (blocks) => {
     const beta = blocks.at(-1);
     if (!beta) throw new Error("Missing last block");

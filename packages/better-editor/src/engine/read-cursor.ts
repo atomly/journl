@@ -1,4 +1,4 @@
-import { TextSelection } from "@tiptap/pm/state";
+import { type Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 /**
@@ -19,18 +19,35 @@ export function readCursor(view: EditorView) {
 /** How long ProseMirror waits after the focus, before it writes its cursor. */
 const WRITES_CURSOR_AFTER = 20;
 
+/** The editor's selection when somebody last pressed a key or the mouse. */
+const pressed = new WeakMap<EditorView, Selection>();
+
+/** Note that somebody presses in the text, which can move the browser's cursor. */
+export function notePress(view: EditorView) {
+  pressed.set(view, view.state.selection);
+}
+
+/** Forget the last press when the note loses the focus. */
+export function forgetPress(view: EditorView) {
+  pressed.delete(view);
+}
+
 /**
- * Take over the place that somebody clicks in a note without the focus.
+ * Keep the place of a press around the time that the note gets the focus.
  *
- * ProseMirror writes its own cursor into the page soon after the focus, unless
- * it has heard of the new one by then. WebKit can be later, and the click would
- * be lost. So this reads the new one right before that.
+ * Soon after the focus, ProseMirror writes its own cursor into the page, unless
+ * it has heard of a newer one by then. A browser can be later than that, and
+ * the click or the key would be lost. So this reads the newer one right before.
+ *
+ * Call it before ProseMirror handles the focus, so that its timer runs first.
+ * Without a press, the editor's cursor is the right one: a browser puts its own
+ * at the start of a note that gets the focus from the Tab key.
  */
-export function readClick(view: EditorView) {
-  const { selection } = view.state;
-  if (view.hasFocus()) return;
+export function keepPress(view: EditorView) {
   setTimeout(() => {
-    if (!view.isDestroyed && view.state.selection.eq(selection)) takeOver(view);
+    const before = pressed.get(view);
+    if (before && !view.isDestroyed && view.state.selection.eq(before))
+      takeOver(view);
   }, WRITES_CURSOR_AFTER);
 }
 

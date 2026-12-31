@@ -69,7 +69,10 @@ test("selected blocks indent together and a child handle remains stable across i
   // The bar of a phone has words under its icons, and no tooltips.
   if (!isMobile) {
     await blockAction(page, "Duplicate block").hover();
-    await expect(page.getByRole("tooltip")).toContainText("Duplicate");
+    // The hint of the handle can still be fading out beside this one.
+    await expect(
+      page.getByRole("tooltip").filter({ hasText: "Duplicate" }),
+    ).toBeVisible();
     // The first Escape can close the tooltip only.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);

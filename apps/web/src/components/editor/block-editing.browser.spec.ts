@@ -69,7 +69,10 @@ test("selected blocks indent together and a child handle remains stable across i
   // The bar of a phone has words under its icons, and no tooltips.
   if (!isMobile) {
     await blockAction(page, "Duplicate block").hover();
-    await expect(page.getByRole("tooltip")).toContainText("Duplicate");
+    // The hint of the handle can still be fading out beside this one.
+    await expect(
+      page.getByRole("tooltip").filter({ hasText: "Duplicate" }),
+    ).toBeVisible();
     // The first Escape can close the tooltip only.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -145,6 +148,8 @@ test("tables are discoverable and row/column edits save on the actual route", as
   await expect(table.locator("tr").first().locator("td")).toHaveCount(4);
   const wrapper = await tableScroller(table);
   await wrapper.evaluate(async (element) => {
+    // A new column scrolls into view, until the reader scrolls.
+    element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
     element.scrollLeft = element.scrollWidth;
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);

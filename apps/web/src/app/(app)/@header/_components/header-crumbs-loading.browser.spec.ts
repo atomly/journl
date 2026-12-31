@@ -83,6 +83,10 @@ async function recordHeader(page: Page) {
     await page.evaluate(() => Reflect.get(window, "drawn"));
 }
 
+/** Wait until the header is noted as the server drew it. */
+const expectNoted = (header: () => Promise<Drawn>) =>
+  expect.poll(async () => (await header()).crumbs.length).toBe(1);
+
 const texts = (line: Part[] | undefined) =>
   line?.map((part) => part.text).filter((text) => text !== "/");
 
@@ -128,7 +132,7 @@ test("a page in a folder loads its whole path at once", async ({
   const header = await recordHeader(page);
   const run = await holdScripts(page);
   await page.goto(`${home}/pages/${fixtureId(20)}`, { waitUntil: "commit" });
-  await expect(crumbs(page)).toBeVisible();
+  await expectNoted(header);
   run();
   await expect(pageEditor(page)).toBeEditable();
   await expect.poll(async () => (await header()).crumbs.length).toBe(2);
@@ -159,7 +163,10 @@ test("the path that the sidebar shows appears without loading", async ({
       .getByRole("region", { name: "Page tree" })
       .filter({ visible: true });
     await tree.getByRole("link", { exact: true, name: link }).first().click();
-    await expect(crumbs(page)).toContainText(name);
+    // The next page can replace this one before it was drawn.
+    await expect
+      .poll(async () => texts((await header()).crumbs.at(-1)))
+      .toContain(name);
   };
   await open("Browser folder", "Open Browser folder");
   await open("Browser note 01");
@@ -202,7 +209,7 @@ for (const { day, long, phone } of [
     const header = await recordHeader(page);
     const run = await holdScripts(page);
     await page.goto(`${home}/journal/${day}`, { waitUntil: "commit" });
-    await expect(crumbs(page)).toBeVisible();
+    await expectNoted(header);
     run();
     await expect(journalEditor(page, day)).toBeEditable();
     const lines = isMobile ? phone : [["Personal", "Journal", long]];
@@ -233,7 +240,7 @@ test.describe("without a subscription", () => {
       const header = await recordHeader(page);
       const run = await holdScripts(page);
       await page.goto(`${free}/journal`, { waitUntil: "commit" });
-      await expect(crumbs(page)).toBeVisible();
+      await expectNoted(header);
       run();
       await expect.poll(async () => (await header()).crumbs.length).toBe(2);
       const { actions, crumbs: lines } = await header();
@@ -266,7 +273,9 @@ test.describe("without a subscription", () => {
   }) => {
     const header = await recordHeader(page);
     await page.goto(`${free}/journal`);
-    await expect(crumbs(page)).toContainText(/\d/);
+    await expect
+      .poll(async () => texts((await header()).crumbs.at(-1))?.at(-1))
+      .toMatch(/\d/);
     const { actions, crumbs: lines, navigation } = await header();
     expect(moved(lines)).toEqual([]);
     expect(moved(actions)).toEqual([]);

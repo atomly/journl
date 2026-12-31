@@ -44,8 +44,13 @@ async function recordDay(page: Page, date?: string) {
     };
     look();
   }, date);
-  return () => page.evaluate(() => Reflect.get(window, "places"));
+  return (): Promise<string[]> =>
+    page.evaluate(() => Reflect.get(window, "places"));
 }
+
+/** Wait until a day is noted. It then has one place, and may not get another. */
+const expectNoted = (places: () => Promise<string[]>) =>
+  expect.poll(async () => (await places()).length).toBe(1);
 
 /** Keep the page as the server drew it, until `run` is called. */
 async function holdScripts(page: Page) {
@@ -106,7 +111,7 @@ for (const { beside, chat, sidebar, width } of WIDTHS)
     const places = await recordDay(page);
     const run = await holdScripts(page);
     await page.goto(`${home}/journal`, { waitUntil: "commit" });
-    await expect(page.locator(".journal-day").first()).toBeVisible();
+    await expectNoted(places);
     if (beside) await expect(calendar(page)).toBeVisible();
     else await expect(calendar(page)).toBeHidden();
     run();
@@ -124,7 +129,7 @@ test("the days stay where they are while the journal loads on a phone", async ({
   const places = await recordDay(page);
   const run = await holdScripts(page);
   await page.goto(`${home}/journal`, { waitUntil: "commit" });
-  await expect(page.locator(".journal-day").first()).toBeVisible();
+  await expectNoted(places);
   run();
   await expect(journalEditor(page, date)).toBeEditable();
   await expect(calendar(page)).toBeHidden();
@@ -138,7 +143,7 @@ test("a linked day stays where it is while the journal loads", async ({
   const places = await recordDay(page, linked);
   const run = await holdScripts(page);
   await page.goto(`${home}/journal/${linked}`, { waitUntil: "commit" });
-  await expect(page.locator(".journal-day").first()).toBeVisible();
+  await expectNoted(places);
   run();
   await expect(journalEditor(page, linked)).toBeEditable();
   expect(await places()).toHaveLength(1);

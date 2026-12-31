@@ -242,7 +242,7 @@ for (const place of ["page", "journal"])
     ] as const) {
       const line = editor.getByText(name, { exact: true });
       await line.tap();
-      await expect(handle).toBeVisible();
+      await expectHandleBeside(line);
       await handle.tap();
       await expect(blockBar(page)).toBeVisible();
       // The page scrolls the block above the bar.

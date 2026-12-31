@@ -8,7 +8,15 @@ import {
   PopoverTrigger,
 } from "@acme/ui/popover";
 import { cn } from "@acme/ui/utils";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  use,
+  useRef,
+} from "react";
 import { useIsMobile } from "./use-shell-viewport";
 
 type ShellMenuProps = {
@@ -16,6 +24,11 @@ type ShellMenuProps = {
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 };
+
+/** The button of the menu. */
+const MenuButton = createContext<RefObject<HTMLButtonElement | null> | null>(
+  null,
+);
 
 /**
  * A menu in the header: a popover, or a dialog where a phone has no room.
@@ -26,12 +39,15 @@ type ShellMenuProps = {
  */
 export function ShellMenu({ open, onOpenChange, children }: ShellMenuProps) {
   const phone = useIsMobile();
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <Popover onOpenChange={onOpenChange} open={open && !phone}>
-      <Dialog onOpenChange={onOpenChange} open={open && phone}>
-        {children}
-      </Dialog>
-    </Popover>
+    <MenuButton value={button}>
+      <Popover onOpenChange={onOpenChange} open={open && !phone}>
+        <Dialog onOpenChange={onOpenChange} open={open && phone}>
+          {children}
+        </Dialog>
+      </Popover>
+    </MenuButton>
   );
 }
 
@@ -40,7 +56,7 @@ export function ShellMenuTrigger(props: {
   render: ReactElement;
   children?: ReactNode;
 }) {
-  return <PopoverTrigger {...props} />;
+  return <PopoverTrigger ref={use(MenuButton)} {...props} />;
 }
 
 export function ShellMenuContent({
@@ -48,9 +64,19 @@ export function ShellMenuContent({
   ...props
 }: Pick<ComponentProps<"div">, "children" | "className">) {
   const shared = cn("flex flex-col gap-0 overflow-hidden p-0", className);
+  const button = use(MenuButton);
+  const dialog = useRef<HTMLDivElement>(null);
   return useIsMobile() ? (
     <DialogContent
+      ref={dialog}
       data-shell-menu
+      // The dialog has no button of its own, and Safari doesn't focus one that
+      // is tapped. What the menu opened can have the focus already.
+      finalFocus={() => {
+        const now = document.activeElement;
+        const free = now === document.body || dialog.current?.contains(now);
+        return free ? button?.current : false;
+      }}
       className={cn("translate-x-0 translate-y-0", shared)}
       showCloseButton={false}
       {...props}

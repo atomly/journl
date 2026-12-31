@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { Calendar, FileText, Layers } from "lucide-react";
 import type { ComponentProps } from "react";
 import { journalDay, journalTitle } from "~/lib/journal-date";
+import { pageName } from "~/lib/page-name";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 
 export type LinkableNote = {
@@ -85,7 +86,7 @@ export function NoteLinkList({
             const title =
               note.kind === "journal"
                 ? journalTitle(note.title)
-                : note.title || "New page";
+                : pageName(note.title);
             return (
               <CommandItem
                 key={note.documentId}

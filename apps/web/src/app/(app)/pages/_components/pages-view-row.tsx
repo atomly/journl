@@ -24,6 +24,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { useNamed, useRename } from "~/components/editor/use-page-title";
+import { pageName } from "~/lib/page-name";
 import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import type { MovingItem } from "~/workspaces/tree-move-picker";
@@ -84,7 +85,7 @@ export function PagesViewRow({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`Actions for ${page.title || "New page"}`}
+            aria-label={`Actions for ${pageName(page.title)}`}
             className="journl-pages-actions group-focus-within/pages-row:pointer-events-auto group-focus-within/pages-row:opacity-100 group-hover/pages-row:pointer-events-auto group-hover/pages-row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
           >
             <MoreHorizontal />
@@ -103,7 +104,7 @@ export function PagesViewRow({
               if (!page.node_id) return;
               onMove(
                 {
-                  label: page.title || "New page",
+                  label: pageName(page.title),
                   node_id: page.node_id,
                   parent_node_id: page.parent_node_id ?? null,
                 },
@@ -146,7 +147,7 @@ export function PagesViewRow({
       aria-current={isActive ? "page" : undefined}
     >
       <FileText aria-hidden="true" />
-      <strong className="truncate">{page.title || "New page"}</strong>
+      <strong className="truncate">{pageName(page.title)}</strong>
     </Link>
   );
 

@@ -51,6 +51,7 @@ import {
   TreeMoveProvider,
   useTreeItemMoves,
 } from "~/hooks/use-tree-item-moves";
+import { pageName } from "~/lib/page-name";
 import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import { updateNode } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
@@ -134,7 +135,7 @@ function DraggablePageRow({
   const pathname = usePathname();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const moves = useTreeItemMoves({
-    label: page.title || "New page",
+    label: pageName(page.title),
     node_id: page.node_id,
     parent_node_id: parentNodeId,
   });
@@ -144,7 +145,7 @@ function DraggablePageRow({
     disabled: input !== undefined,
     edgeId: page.edge_id,
     item: { kind: "page", nodeId: page.node_id },
-    label: page.title || "New page",
+    label: pageName(page.title),
     parentNodeId,
   });
 
@@ -189,7 +190,7 @@ function DraggablePageRow({
                     <FileText className="size-3 text-muted-foreground" />
                   </span>
                   <span className="truncate font-medium">
-                    {page.title || "New page"}
+                    {pageName(page.title)}
                   </span>
                 </span>
                 <span className="shrink-0 text-muted-foreground text-xs">

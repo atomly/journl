@@ -2,6 +2,7 @@ import { type documentBlocks, zReferenceProps } from "@acme/document";
 import { describeExternal, type ReferencePreviewData } from "@acme/references";
 import { isRecord } from "~/lib/is-record";
 import { journalTitle } from "~/lib/journal-date";
+import { pageName } from "~/lib/page-name";
 
 export function truncate(text: string, max: number) {
   const normalized = text.replace(/\s+/g, " ").trim();
@@ -16,7 +17,7 @@ export function noteTitle({
   title,
 }: Pick<ReferencePreviewData, "kind" | "title">) {
   if (kind === "journal") return title && journalTitle(title);
-  return title || (kind === "page" ? "New page" : undefined);
+  return kind === "page" ? pageName(title) : title || undefined;
 }
 
 /** The names of notes, by document ID. */

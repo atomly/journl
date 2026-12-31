@@ -29,6 +29,7 @@ import { TreeDropLine } from "~/components/tree-drag-marks";
 import { useSidebarExpansion } from "~/hooks/use-sidebar-expansion";
 import { useTreeChildren } from "~/hooks/use-tree-children";
 import { TreeMoveProvider } from "~/hooks/use-tree-item-moves";
+import { pageName } from "~/lib/page-name";
 import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
@@ -73,7 +74,7 @@ function DraggablePageRow({
   const { handleProps, isDragging, itemProps, rowProps } = useTreeItem({
     edgeId: page.edge_id,
     item: { kind: "page", nodeId: page.node_id },
-    label: page.title || "New page",
+    label: pageName(page.title),
     parentNodeId,
   });
   return (

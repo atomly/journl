@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Compass } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { noteTitle } from "~/references/note-text";
 import type { RouterOutputs } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
@@ -146,7 +147,7 @@ function ReferenceBacklinksContent({
                     className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
                     href={source.href}
                   >
-                    {source.title}
+                    {noteTitle(source)}
                   </Link>
                   <span className="shrink-0 text-muted-foreground text-xs">
                     {source.occurrenceCount} reference

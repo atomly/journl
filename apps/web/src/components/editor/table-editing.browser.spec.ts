@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { tableRow } from "@acme/document/fixtures";
 import type { Locator, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
+  block,
   documentOf,
+  openNote,
   savedBlocks,
   savedIds,
   writeToDocument,
@@ -14,10 +17,16 @@ import {
   test,
 } from "~/testing/browser/fixtures";
 import {
+  blockAction,
+  blockHandle,
+  closeBlockActions,
+  expectBarOpen,
+  expectHandleBeside,
   expectNoDropLine,
   expectOutline,
   expectSelectedCells,
   pageEditor,
+  placeCaret,
   saveStatus,
   settle,
   tableScroller,
@@ -27,6 +36,10 @@ import {
 const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
+
+const table = (...rows: ReturnType<typeof tableRow>[]) =>
+  block("table", { rows, type: "tableContent" });
+
 async function createTable(page: Page, projectName: string) {
   await page.goto(`${home}/journal`);
   if (projectName === "desktop-chromium") {
@@ -84,148 +97,153 @@ test("table controls first appear at their table edge without a geometry transit
   }
 });
 
-test("table edge rails and border menus add, select, delete and undo the intended axes", async ({
+test("Enter stays in a cell, and Tab in the last one adds a row", async ({
   page,
-}, info) => {
-  await createTable(page, info.project.name);
-  const table = pageEditor(page).locator("table");
-  const rows = table.locator("tr");
-  await expect
-    .poll(async () => (await savedBlocks(page)).map(({ type }) => type))
-    .toContain("table");
-  const id = (await savedBlocks(page)).find(({ type }) => type === "table")?.id;
-  await rows.nth(2).locator("td").nth(2).hover();
-  await page.getByRole("button", { exact: true, name: "Add row" }).click();
+}) => {
+  const editor = await openNote(page, [table(tableRow("A", "B"))]);
+  const cells = editor.getByRole("cell");
+  await placeCaret(cells.last().getByRole("paragraph"));
+  await page.keyboard.press("Enter");
+  // A cell holds text only, so a shortcut for a list stays text.
+  await page.keyboard.type("- Second line");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("E");
+  const written = ["A", /^B\s?- Second line$/, "E", ""];
+  await expect(cells).toHaveText(written);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expect(cells).toHaveText(written);
+});
+
+test("a table gets rows and columns, and loses them", async ({
+  isMobile,
+  page,
+}) => {
+  const editor = await openNote(page, [
+    table(tableRow("A", "B"), tableRow("C", "D")),
+  ]);
+  const grid = editor.getByRole("table");
+  const rows = grid.getByRole("row");
+  const cells = grid.getByRole("cell");
+  const across = rows.first().getByRole("cell");
+  const button = (name: string) =>
+    page.getByRole("button", { exact: true, name });
+  const [id] = await savedIds(page);
+
+  // At the edges of the table.
+  await cells.last().hover();
+  await button("Add row").click();
+  await expect(rows).toHaveCount(3);
+  await across.last().click();
+  await button("Add column").click();
+  await expect(across).toHaveCount(3);
+  await rows.nth(1).getByRole("cell").nth(1).hover();
+  await expectAcross(button("Row actions"), rows.nth(1), "y");
+  await button("Row actions").click();
+  await expectSelectedCells(grid, 3);
+  await blockAction(page, "Insert row below").click();
   await expect(rows).toHaveCount(4);
-  await rows.last().locator("td").last().hover();
-  await page.getByRole("button", { exact: true, name: "Add column" }).click();
-  await expect(rows.first().locator("td")).toHaveCount(4);
-  await rows.nth(1).locator("td").nth(1).hover();
-  const rowHandle = page.getByRole("button", {
-    exact: true,
-    name: "Row actions",
-  });
-  await expectAcross(rowHandle, rows.nth(1), "y");
-  await rowHandle.click();
-  await expectSelectedCells(table, 4);
-  await expect(
-    page.getByRole("menuitem", { exact: true, name: "Delete column" }),
-  ).toBeHidden();
-  await page
-    .getByRole("menuitem", { exact: true, name: "Insert row below" })
-    .click();
-  await expect(rows).toHaveCount(5);
-  await rows.nth(1).locator("td").nth(1).click();
-  const columnHandle = page.getByRole("button", {
-    exact: true,
-    name: "Column actions",
-  });
-  await expectAcross(columnHandle, rows.first().locator("td").nth(1), "x");
-  await columnHandle.click();
-  await expectSelectedCells(table, 5);
-  await page
-    .getByRole("menuitem", { exact: true, name: "Delete column" })
-    .click();
-  await expect(rows.first().locator("td")).toHaveCount(3);
-  await expect(pageEditor(page)).toBeFocused();
+  await rows.nth(1).getByRole("cell").nth(1).click();
+  await expectAcross(button("Column actions"), across.nth(1), "x");
+  await button("Column actions").click();
+  await expectSelectedCells(grid, 4);
+  await blockAction(page, "Delete column").click();
+  await expect(across).toHaveText(["A", ""]);
+  await expect(editor).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(rows.first().locator("td")).toHaveCount(4);
+  await expect(across).toHaveText(["A", "B", ""]);
+
+  // With the handle of the whole table.
+  for (const [axis, name] of [
+    ["Rows", "Insert row below"],
+    ["Columns", "Insert column right"],
+  ] as const) {
+    await cells.first().hover();
+    await expectHandleBeside(grid);
+    await blockHandle(page).click();
+    // The bar of a phone has one list with everything for the table.
+    if (isMobile) {
+      await expectBarOpen(page);
+      await blockAction(page, "Table").click();
+    } else await blockAction(page, axis).hover();
+    await blockAction(page, name).click();
+    await closeBlockActions(page);
+  }
   await expect(rows).toHaveCount(5);
+  await expect(across).toHaveCount(4);
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
   await expect(rows).toHaveCount(5);
+  await expect(across).toHaveCount(4);
   // It is still the same block, so links to the table work.
   expect(await savedIds(page)).toContain(id);
 });
 
-test(
-  "row dragging preserves cell contents and an extension drag undoes as one action",
-  { tag: "@computer" },
-  async ({ page }, info) => {
-    await createTable(page, info.project.name);
-    const table = pageEditor(page).locator("table");
-    const rows = table.locator("tr");
-    for (let i = 0; i < 3; i++) {
-      await rows.nth(i).locator("td").first().click();
-      await page.keyboard.insertText(`Row ${i + 1}`);
-    }
-    await rows.first().locator("td").first().hover();
-    const handle = page.getByRole("button", {
-      exact: true,
-      name: "Row actions",
-    });
-    await expectAcross(handle, rows.nth(0), "y");
-    await expect
-      .poll(async () => {
-        const grip = await handle.boundingBox();
-        const cell = await rows.first().locator("td").first().boundingBox();
-        return grip && cell
-          ? Math.abs(grip.y + grip.height / 2 - cell.y - cell.height / 2)
-          : Number.POSITIVE_INFINITY;
-      })
-      .toBeLessThan(2);
-    await handle.dragTo(rows.last().locator("td").first());
-    await expect(rows.last()).toContainText("Row 1");
-    // Give the first column a distinct width before moving it.
-    const first = rows.first().locator("td").first();
-    const firstBox = await first.boundingBox();
-    if (!firstBox) throw new Error("Missing first cell");
-    await page.mouse.move(
-      firstBox.x + firstBox.width - 1,
-      firstBox.y + firstBox.height / 2,
-    );
-    await page.mouse.down();
-    await page.mouse.move(
-      firstBox.x + firstBox.width + 49,
-      firstBox.y + firstBox.height / 2,
-      { steps: 8 },
-    );
-    await page.mouse.up();
-    await expect
-      .poll(async () => (await first.boundingBox())?.width ?? 0)
-      .toBeGreaterThan(firstBox.width + 20);
-    const width = (await first.boundingBox())?.width ?? 0;
-    await first.hover();
-    const column = page.getByRole("button", {
-      exact: true,
-      name: "Column actions",
-    });
-    await expectAcross(column, rows.first().locator("td").nth(0), "x");
-    await expect
-      .poll(async () => {
-        const grip = await column.boundingBox();
-        const cell = await first.boundingBox();
-        return grip && cell
-          ? Math.abs(grip.x + grip.width / 2 - cell.x - cell.width / 2)
-          : Number.POSITIVE_INFINITY;
-      })
-      .toBeLessThan(2);
-    await column.dragTo(rows.first().locator("td").last());
-    await expect(rows.last().locator("td").last()).toContainText("Row 1");
-    await expect
-      .poll(
-        async () =>
-          (await rows.first().locator("td").last().boundingBox())?.width ?? 0,
-      )
-      .toBeCloseTo(width, 0);
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(rows.last().locator("td").first()).toContainText("Row 1");
-    await rows.last().locator("td").last().hover();
-    const rail = page.getByRole("button", { exact: true, name: "Add row" });
-    // Wait for Floating UI to position the rail before taking gesture coordinates.
-    await rail.hover();
-    const box = await rail.boundingBox();
-    if (!box) throw new Error("Missing table extension rail");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + 90, { steps: 12 });
-    await page.mouse.up();
-    await expect.poll(() => rows.count()).toBeGreaterThan(3);
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(rows).toHaveCount(3);
-    await expect(rows.last()).toContainText("Row 1");
-  },
-);
+test("rows and columns can be dragged, made wider and added with the mouse", {
+  tag: "@computer",
+}, async ({ page }) => {
+  const editor = await openNote(page, [
+    table(
+      tableRow("Row 1", "", ""),
+      tableRow("Row 2", "", ""),
+      tableRow("Row 3", "", ""),
+    ),
+  ]);
+  // Room for a wider table. Otherwise Playwright scrolls it during a drag.
+  await page
+    .getByRole("button", { exact: true, name: "Close assistant" })
+    .click();
+  const rows = editor.getByRole("row");
+  const across = rows.first().getByRole("cell");
+  const first = across.first();
+  const button = (name: string) =>
+    page.getByRole("button", { exact: true, name });
+  const widthOf = async (cell: Locator) =>
+    Math.round((await cell.boundingBox())?.width ?? 0);
+
+  await first.hover();
+  await expectAcross(button("Row actions"), rows.first(), "y");
+  await button("Row actions").dragTo(rows.last().getByRole("cell").first());
+  await expect(rows).toHaveText(["Row 2", "Row 3", "Row 1"]);
+
+  const cell = await first.boundingBox();
+  if (!cell) throw new Error("Missing cell");
+  const edge = cell.x + cell.width - 1;
+  const middle = cell.y + cell.height / 2;
+  await page.mouse.move(edge, middle);
+  await page.mouse.down();
+  await page.mouse.move(edge + 50, middle, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => widthOf(first)).toBeGreaterThan(cell.width + 20);
+  const width = await widthOf(first);
+
+  // A column takes its width along.
+  await first.hover();
+  await expectAcross(button("Column actions"), first, "x");
+  await button("Column actions").dragTo(across.last());
+  await expect(across).toHaveText(["", "", "Row 2"]);
+  await expect.poll(() => widthOf(across.last())).toBe(width);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(across).toHaveText(["Row 2", "", ""]);
+
+  // All the rows that one drag adds are one step.
+  await rows.last().getByRole("cell").last().hover();
+  await button("Add row").hover();
+  const rail = await button("Add row").boundingBox();
+  if (!rail) throw new Error("Missing button");
+  const x = rail.x + rail.width / 2;
+  await page.mouse.down();
+  await page.mouse.move(x, rail.y + 90, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => rows.count()).toBeGreaterThan(3);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(rows).toHaveText(["Row 2", "Row 3", "Row 1"]);
+
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expect(rows).toHaveText(["Row 2", "Row 3", "Row 1"]);
+  await expect.poll(() => widthOf(first)).toBe(width);
+});
 
 test("scrolled table gutters resolve drops and extension gestures cancel cleanly", async ({
   page,

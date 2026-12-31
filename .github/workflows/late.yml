@@ -19,15 +19,16 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '881', commit: 0a924317dc9e43d91e51305e928b970dcff0a3fc }
-          - { name: '882', commit: c39411f1deb9edcabbe50bd84364e629847c0c5c }
-          - { name: '879', commit: 1d181801a4dc939ac6d4d5eab7f01d8eb28c35ae }
-          - { name: 'sweep', commit: c41275d6df884e51ab85533be9f10f533b22cd48 }
+          - { name: 'toast', commit: 7634376d4b424ad0f1a418b1e74ece133618cb7d }
+          - { name: 'waitsA', commit: 286d87db0182e80c50d5edd6c0053d194277746e }
+          - { name: 'waitsB', commit: 286d87db0182e80c50d5edd6c0053d194277746e }
+          - { name: 'scroll', commit: 286d87db0182e80c50d5edd6c0053d194277746e }
+          - { name: 'forced', commit: e1953006892066fea0ec10190d6e206dd843c49a }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} ce991f1e311bf72329a472f3a177d27e4e6010f4
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 43e76507354f49032518f13bdac50593b5cc8241
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -49,17 +50,18 @@ jobs:
       max-parallel: 8
       matrix:
         pr:
-          - { name: '881', commit: 0a924317dc9e43d91e51305e928b970dcff0a3fc, files: '/explore/page\.browser /convert-entry\.browser /note-search-and-assistant\.browser', late: press, rounds: 3 }
-          - { name: '881', commit: 0a924317dc9e43d91e51305e928b970dcff0a3fc, files: '/explore/page\.browser /convert-entry\.browser /note-search-and-assistant\.browser', late: redraws, rounds: 3 }
-          - { name: '881', commit: 0a924317dc9e43d91e51305e928b970dcff0a3fc, files: '/explore/page\.browser /convert-entry\.browser /note-search-and-assistant\.browser', late: answers, rounds: 3 }
-          - { name: '882', commit: c39411f1deb9edcabbe50bd84364e629847c0c5c, files: '/page-titles\.browser', late: press, rounds: 3 }
-          - { name: '882', commit: c39411f1deb9edcabbe50bd84364e629847c0c5c, files: '/page-titles\.browser', late: redraws, rounds: 3 }
-          - { name: '882', commit: c39411f1deb9edcabbe50bd84364e629847c0c5c, files: '/page-titles\.browser', late: answers, rounds: 3 }
-          - { name: '879', commit: 1d181801a4dc939ac6d4d5eab7f01d8eb28c35ae, files: '/moved-cursor\.browser /keyboard-writing\.browser /link-selected-words\.browser /touch-gesture\.browser /block-marquee\.browser', late: press, rounds: 3 }
-          - { name: '879', commit: 1d181801a4dc939ac6d4d5eab7f01d8eb28c35ae, files: '/moved-cursor\.browser /keyboard-writing\.browser /link-selected-words\.browser /touch-gesture\.browser /block-marquee\.browser', late: redraws, rounds: 3 }
-          - { name: '879', commit: 1d181801a4dc939ac6d4d5eab7f01d8eb28c35ae, files: '/moved-cursor\.browser /keyboard-writing\.browser /link-selected-words\.browser /touch-gesture\.browser /block-marquee\.browser', late: answers, rounds: 3 }
-          - { name: 'sweep', commit: c41275d6df884e51ab85533be9f10f533b22cd48, files: '/zz-sweep', late: none, rounds: 1 }
-          - { name: 'sweep', commit: c41275d6df884e51ab85533be9f10f533b22cd48, files: '/zz-sweep', late: press, rounds: 1 }
+          - { name: 'toast', commit: 7634376d4b424ad0f1a418b1e74ece133618cb7d, files: '/block-bar\.browser', late: press, rounds: 3 }
+          - { name: 'toast', commit: 7634376d4b424ad0f1a418b1e74ece133618cb7d, files: '/block-bar\.browser', late: redraws, rounds: 3 }
+          - { name: 'toast', commit: 7634376d4b424ad0f1a418b1e74ece133618cb7d, files: '/block-bar\.browser', late: answers, rounds: 3 }
+          - { name: 'waitsA', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/tree-drag\.browser /block-drop-line\.browser /block-editing\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
+          - { name: 'waitsA', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/tree-drag\.browser /block-drop-line\.browser /block-editing\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
+          - { name: 'waitsA', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/tree-drag\.browser /block-drop-line\.browser /block-editing\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
+          - { name: 'waitsB', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/workspaces\.browser /move-picker\.browser /header-crumbs-loading\.browser /journal-loading\.browser', late: press, rounds: 3 }
+          - { name: 'waitsB', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/workspaces\.browser /move-picker\.browser /header-crumbs-loading\.browser /journal-loading\.browser', late: redraws, rounds: 3 }
+          - { name: 'waitsB', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/workspaces\.browser /move-picker\.browser /header-crumbs-loading\.browser /journal-loading\.browser', late: answers, rounds: 3 }
+          - { name: 'scroll', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/journal-scroll\.browser', late: redraws, rounds: 3 }
+          - { name: 'scroll', commit: 286d87db0182e80c50d5edd6c0053d194277746e, files: '/journal-scroll\.browser', late: press, rounds: 3 }
+          - { name: 'forced', commit: e1953006892066fea0ec10190d6e206dd843c49a, files: '/zz-slide /zz-header /zz-journal -g a.moved.page.keeps|loads.its.whole|sidebar.shows|first.drawing|waits.only|first.frame|days.stay|linked.day|first.day.stays', late: none, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }
@@ -67,7 +69,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} ce991f1e311bf72329a472f3a177d27e4e6010f4
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 43e76507354f49032518f13bdac50593b5cc8241
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:

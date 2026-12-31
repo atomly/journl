@@ -77,13 +77,6 @@ async function watchChip(page: Page) {
   }, CHIP);
 }
 
-/** How the first chip has looked, once a frame has shown it. */
-async function looksOfChip(page: Page) {
-  const looks = () => page.evaluate(() => window.chipLooks);
-  await expect.poll(async () => (await looks()).length).toBeGreaterThan(0);
-  return looks();
-}
-
 /** What the first chip has said since {@link watchChip}, in order. */
 const chipNames = (page: Page) =>
   page.evaluate(() =>
@@ -127,67 +120,42 @@ async function holdPreviews(page: Page) {
   return { asked: () => asked, release: () => release() };
 }
 
-test("a page shows the names of the notes it refers to from its first frame", {
-  tag: "@computer",
-}, async ({ page }) => {
-  const title = `Small balcony garden ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto(`${home}/journal`);
-  const target = await createNote(page, title);
-  await createPageFromSidebar(page);
-  const editor = pageEditor(page);
-  await saveMention(page, target.documentId);
-  // This tab asks for the name too. Let it finish before counting.
-  await expect(editor.locator("a")).toHaveText(title);
+test(
+  "a page and a day bring the names of the notes they refer to",
+  {
+    tag: "@computer",
+  },
+  async ({ browser, page }, info) => {
+    const title = `Small balcony garden ${randomUUID().slice(0, 4)}`;
+    const date = `${1960 + info.repeatEachIndex}-05-10`;
+    const target = await createNote(page, title);
+    await openNote(page, []);
+    await saveMention(page, target.documentId);
+    const note = page.url();
+    await page.goto(`${home}/journal/${date}`);
+    await expect(journalEditor(page, date)).toBeEditable();
+    await saveMention(page, target.documentId, date);
 
-  await watchChip(page);
-  const previews = await holdPreviews(page);
-  const connected = page.waitForResponse(requests.changes);
-  await page.reload();
-  const chip = editor.locator("a");
-  await expect(chip).toHaveText(title);
-  await page.evaluate(() => document.fonts.ready);
-  // The page connects last, so any request for a preview is out by now.
-  await connected;
-  expect(previews.asked()).toBe(0);
-  const looks = await looksOfChip(page);
-  expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));
-  expect(new Set(looks.map(({ width }) => width)).size).toBe(1);
-
-  // What the chip does not show loads once someone asks for it.
-  await chip.click();
-  const card = page.getByRole("dialog");
-  await expect(card.getByRole("status")).toHaveText("Loading preview…");
-  previews.release();
-  await expect(card.getByRole("status")).toHaveText("No description yet.");
-  await expect(chip).toHaveText(title);
-});
-
-test("journal days show the names of the notes they refer to from their first frame", async ({
-  page,
-}, info) => {
-  const day = info.project.name === "desktop-chromium" ? "10" : "20";
-  const date = `${1960 + info.repeatEachIndex}-05-${day}`;
-  const title = `Seed packet notes ${crypto.randomUUID().slice(0, 4)}`;
-  await page.goto(`${home}/journal/${date}`);
-  const target = await createNote(page, title);
-  const editor = journalEditor(page, date);
-  await expect(editor).toBeEditable();
-  await saveMention(page, target.documentId, date);
-  // This tab asks for the name too. Let it finish before counting.
-  await expect(editor.locator("a")).toHaveText(title);
-
-  await watchChip(page);
-  const previews = await holdPreviews(page);
-  const connected = page.waitForResponse(requests.changes);
-  await page.reload();
-  await expect(editor.locator("a")).toHaveText(title);
-  // The page connects last, so any request for a preview is out by now.
-  await connected;
-  expect(previews.asked()).toBe(0);
-  const looks = await looksOfChip(page);
-  expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));
-  expect(new Set(looks.map(({ width }) => width)).size).toBe(1);
-});
+    // A new device knows no names, and here it can't ask for them.
+    const device = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const reader = await device.newPage();
+      await reader.route(requests.previews, (route) => route.abort());
+      await reader.route(requests.lookups, (route) => route.abort());
+      for (const address of [note, page.url()]) {
+        await reader.goto(address);
+        await expect(
+          reader.getByText(`Buy soil for ${title} before the weekend.`),
+        ).toBeVisible();
+      }
+    } finally {
+      await device.close();
+    }
+  },
+);
 
 test("a link that was just pasted keeps its width while its name loads", async ({
   page,
@@ -366,7 +334,7 @@ test("a pasted address is looked up once, and its name stays", async ({
   for (const [address, name] of [
     [note.url, `Seedlings ${id}`],
     [`${blocks.url}#block=${noteBlock.id}`, `Repotting ${id}`],
-    [`${home}/journal/${date}`, /1960|1961|1962/],
+    [`${home}/journal/${date}`, new RegExp(date.slice(0, 4))],
   ] as const)
     await test.step(`${address}`, async () => {
       const editor = await openNote(page, [block("paragraph", "See ")]);

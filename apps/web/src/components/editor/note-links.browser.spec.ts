@@ -39,6 +39,7 @@ test.afterEach(async ({ page }) => {
 });
 
 test("typing @ finds a page by its name and leaves a link that survives a reload", async ({
+  isMobile,
   page,
 }) => {
   const errors = await observePageErrors(page);
@@ -58,9 +59,23 @@ test("typing @ finds a page by its name and leaves a link that survives a reload
     "aria-activedescendant",
     (await options.last().getAttribute("id")) ?? "",
   );
-  await page.keyboard.press("Enter");
+  await options.last().click();
   await expect(menu(page)).toBeHidden();
   const link = editor.locator("a");
+  await expect(link).toHaveText(`${word} balcony`);
+  await expect(editor).toBeFocused();
+  // Undo brings back what was typed. The list opens again for the next @.
+  if (isMobile)
+    await page.getByRole("button", { exact: true, name: "Undo" }).click();
+  else await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor).toHaveText(`See @${word}`);
+  await expect(menu(page)).toBeHidden();
+  for (const _ of `@${word}`) await page.keyboard.press("Backspace");
+  await editor.pressSequentially(`@${word}`);
+  await expect(options).toHaveCount(2);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(menu(page)).toBeHidden();
   await expect(link).toHaveText(`${word} balcony`);
   await editor.pressSequentially("today");
   await expect(editor).toHaveText(`See ${word} balcony today`);
@@ -156,30 +171,6 @@ test("the search widens to every workspace, and the preview names another one", 
   await expect(preview.getByText("Work", { exact: true })).toBeVisible();
   await preview.getByRole("link", { name: "Open source" }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${work.id}/pages/`));
-});
-
-test("a tap or a click picks a note, and undo brings back the text", async ({
-  page,
-  isMobile,
-}) => {
-  const word = unique();
-  await addPage(page, `${word} balcony`);
-  const editor = pageEditor(page);
-  await editor.pressSequentially(`See @${word}`);
-  // Until the last answer is there, older ones show more notes, and the rows
-  // still move.
-  await expect(menu(page).getByRole("option")).toHaveCount(1);
-  await menu(page)
-    .getByRole("option", { name: `${word} balcony` })
-    .click();
-  await expect(editor.locator("a")).toHaveText(`${word} balcony`);
-  await expect(editor).toBeFocused();
-  await expect(editor).toHaveText(`See ${word} balcony `);
-  if (isMobile)
-    await page.getByRole("button", { exact: true, name: "Undo" }).click();
-  else await page.keyboard.press("ControlOrMeta+z");
-  await expect(editor).toHaveText(`See @${word}`);
-  await expect(menu(page)).toBeHidden();
 });
 
 test("the list stays on the screen", async ({ page, isMobile }) => {

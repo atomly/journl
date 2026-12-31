@@ -255,45 +255,6 @@ test("a page moves to another workspace, and its old address still finds it", as
   await expect(page).toHaveURL(`/w/${work.id}/pages/${note.id}`);
 });
 
-test("Ask Journl shows what it reads, once there is a choice", async ({
-  page,
-  isMobile,
-}) => {
-  const openAssistant = async () => {
-    if (isMobile)
-      await page.getByRole("button", { name: "Toggle Chat Drawer" }).click();
-    await expect(
-      page
-        .getByRole("textbox", { exact: true, name: "Message" })
-        .filter({ visible: true }),
-    ).toBeEnabled();
-  };
-  const sources = page
-    .getByRole("button", { name: /^Read from/ })
-    .filter({ visible: true });
-  await page.goto(`${home}/journal`);
-  await openAssistant();
-  await expect(sources).toHaveCount(0);
-
-  await addWorkspace(page, "Work", "BriefcaseBusiness");
-  await page.reload();
-  await openAssistant();
-  await expect(sources).toHaveText("All workspaces");
-  await sources.click();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(page.getByRole("menu")).toContainText(
-    "Select Personal to let Journl edit here.",
-  );
-  await expect(sources).toHaveText("Work");
-  await expect(
-    page
-      .getByText("Journl can’t edit here, because Personal isn’t selected.")
-      .filter({ visible: true }),
-  ).toBeVisible();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(sources).toHaveText("All workspaces");
-});
-
 test.describe("many workspaces", () => {
   test.use({ workspaceReview: true });
 

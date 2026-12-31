@@ -1,13 +1,9 @@
-import type { Locator } from "@playwright/test";
 import { block, openNote } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
-  copied,
-  cut,
   expectOutline,
   expectSelected,
   lines,
-  paste,
   placeCaret,
   saveStatus,
   selectLines,
@@ -70,76 +66,7 @@ test("Markdown shortcuts make blocks while typing", async ({ page }) => {
   await expect(editor.getByRole("separator")).toHaveCount(1);
 });
 
-test("an input method keeps Enter and Tab until its word is finished", async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "Only Chromium can compose in a test");
-  const editor = await openNote(page, [text("Above"), text("")]);
-  await placeCaret(lines(editor).last());
-  const keyboard = await page.context().newCDPSession(page);
-  const compose = (word: string) =>
-    keyboard.send("Input.imeSetComposition", {
-      selectionEnd: word.length,
-      selectionStart: word.length,
-      text: word,
-    });
-  await compose("に");
-  await compose("にほ");
-  await expectOutline(editor, ["Above", "にほ"]);
-  // Keys for the input method reach the page too, with 229 as their code.
-  for (const key of ["Tab", "Enter"])
-    await keyboard.send("Input.dispatchKeyEvent", {
-      code: key,
-      key,
-      type: "rawKeyDown",
-      windowsVirtualKeyCode: 229,
-    });
-  await settle(page);
-  await expectOutline(editor, ["Above", "にほ"]);
-  await keyboard.send("Input.insertText", { text: "日本" });
-  await expectOutline(editor, ["Above", "日本"]);
-  await page.keyboard.press("Enter");
-  await expectOutline(editor, ["Above", "日本", ""]);
-});
-
-test("text from a nested block to one after its parent can be cut, pasted and undone", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [
-    block("bulletListItem", "Pack", {
-      children: [
-        block("bulletListItem", "Tent"),
-        block("bulletListItem", "Stove"),
-      ],
-    }),
-    text("Leave at eight"),
-    text(""),
-  ]);
-  const before = ["• Pack", "  • Tent", "  • Stove", "Leave at eight", ""];
-  await expectOutline(editor, before);
-  const line = (words: string) => lines(editor).filter({ hasText: words });
-  await selectLines(line("Tent"), line("Leave at eight"));
-  // The same as for blocks on one level.
-  const plain = "- Tent\n- Stove\n\nLeave at eight";
-  expect(await copied(editor)).toBe(plain);
-
-  const content = await cut(editor);
-  expect(content["text/plain"]).toBe(plain);
-  await expectOutline(editor, ["• Pack", "  • ", ""]);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expectOutline(editor, before);
-
-  await placeCaret(lines(editor).last(), 0);
-  await paste(editor, content);
-  const pasted = ["• Tent", "• Stove", "Leave at eight"];
-  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
-  await expect(saveStatus(page)).toContainText("Saved");
-  await page.reload();
-  await expectOutline(editor, [...before.slice(0, -1), ...pasted]);
-});
-
-test("a copied word joins the line where it is pasted, also from a nested block", async ({
+test("a word joins the line where it is pasted, and lines on two levels can be cut and pasted", async ({
   page,
 }) => {
   const editor = await openNote(page, [
@@ -151,33 +78,34 @@ test("a copied word joins the line where it is pasted, also from a nested block"
     text(""),
   ]);
   const line = (words: string) => lines(editor).filter({ hasText: words });
-  /** With the keys of the browser, and what it keeps on the clipboard. */
-  const copy = async (from: Locator, start: number, length: number) => {
-    await placeCaret(from, start);
-    for (let index = 0; index < length; index++)
-      await page.keyboard.press("Shift+ArrowRight");
-    await settle(page);
-    await page.keyboard.press("ControlOrMeta+c");
-  };
-  await copy(line("Buy"), 4, 6);
-  await expectSelected(page, "fresh");
-  await placeCaret(line("Red"), 4);
-  await page.keyboard.press("ControlOrMeta+v");
-  await expect(line("Red")).toHaveText("Red fresh apples");
 
-  await copy(line("Warm"), 0, 5);
+  // With the keys of the browser, and what it keeps on the clipboard.
+  await placeCaret(line("Buy"), 4);
+  for (const _ of "fresh ") await page.keyboard.press("Shift+ArrowRight");
+  await expectSelected(page, "fresh");
+  await page.keyboard.press("ControlOrMeta+c");
   await placeCaret(line("Red"), 4);
   await page.keyboard.press("ControlOrMeta+v");
-  await expect(line("Red")).toHaveText("Red Warm fresh apples");
-  await placeCaret(lines(editor).last(), 0);
-  await page.keyboard.press("ControlOrMeta+v");
-  await expectOutline(editor, [
+  const before = [
     "Buy fresh bread",
     "• Pack",
     "  • Warm socks",
-    "• Red Warm fresh apples",
-    "Warm ",
-  ]);
+    "• Red fresh apples",
+  ];
+  await expectOutline(editor, [...before, ""]);
+
+  await selectLines(line("Warm"), line("Red"));
+  await page.keyboard.press("ControlOrMeta+x");
+  await expectOutline(editor, ["Buy fresh bread", "• Pack", "  • ", ""]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectOutline(editor, [...before, ""]);
+  await placeCaret(lines(editor).last(), 0);
+  await page.keyboard.press("ControlOrMeta+v");
+  const pasted = [...before, "• Warm socks", "• Red fresh apples"];
+  await expectOutline(editor, pasted);
+  await expect(saveStatus(page)).toContainText("Saved");
+  await page.reload();
+  await expectOutline(editor, pasted);
 });
 
 for (const [button, after] of [

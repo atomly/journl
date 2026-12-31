@@ -35,6 +35,11 @@ async function showAs(page: Page, name: string) {
 test("a mention turns into a card, an embed and a link, and keeps the words around it", {
   tag: "@computer",
 }, async ({ page }) => {
+  const website = {
+    content: [words("The website")],
+    href: "https://example.com/",
+    type: "link" as const,
+  };
   const title = `Shelf build ${crypto.randomUUID().slice(0, 4)}`;
   const { documentId, url } = await createNote(page, title);
   const editor = await openNote(page, [
@@ -47,6 +52,7 @@ test("a mention turns into a card, an embed and a link, and keeps the words arou
       ],
       { children: [block("paragraph", "Under it")] },
     ),
+    block("paragraph", [website]),
   ]);
   const chip = editor.locator("a").filter({ hasText: title });
   await chip.click();
@@ -55,13 +61,13 @@ test("a mention turns into a card, an embed and a link, and keeps the words arou
   await choices(page).filter({ hasText: "Card" }).click();
   const card = editor.getByRole("article", { name: `${title} reference card` });
   await expect(card).toBeVisible();
-  const around = ["Before ", "  Under it", " after"];
+  const around = ["Before ", "  Under it", " after", "The website"];
   await expectOutline(editor, around);
   await expect(editor.locator("strong")).toHaveText(["Before", "after"]);
   // The card is between the two halves of the line.
   await expect
     .poll(async () => (await savedBlocks(page)).map(({ type }) => type))
-    .toEqual(["paragraph", "referenceCard", "paragraph"]);
+    .toEqual(["paragraph", "referenceCard", "paragraph", "paragraph"]);
 
   await showAs(page, "Embedded content");
   await expect(card).toHaveCount(0);
@@ -75,9 +81,18 @@ test("a mention turns into a card, an embed and a link, and keeps the words arou
     editor.getByRole("link", { exact: true, name: "Open source" }),
   ).toHaveCount(0);
   await expect(chip).toHaveCount(1);
-  await expectOutline(editor, ["Before ", title, "  Under it", " after"]);
+  const written = ["Before ", title, "  Under it", " after"];
+  await expectOutline(editor, [...written, "The website"]);
+
+  // A link to a website has the same choices in the toolbar.
+  await editor.getByRole("link", { name: "The website" }).selectText();
+  await page.getByRole("button", { exact: true, name: "Display as" }).click();
+  await page.getByRole("menuitem", { exact: true, name: "Card" }).click();
+  await expect(editor.getByRole("article")).toBeVisible();
   await expect(saveStatus(page)).toContainText("Saved");
   await page.reload();
-  await expectOutline(editor, ["Before ", title, "  Under it", " after"]);
+  // A card at the end of a note has a line below it.
+  await expectOutline(editor, [...written, ""]);
+  await expect(editor.getByRole("article")).toBeVisible();
   await expect(chip).toHaveAttribute("href", leadsTo(url));
 });

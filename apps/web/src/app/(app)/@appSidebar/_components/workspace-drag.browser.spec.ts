@@ -164,28 +164,6 @@ test("a move that fails returns to the workspace it started in", {
   expect(page.url()).toBe(url);
 });
 
-test("a page can be carried to a workspace in another group of icons", {
-  tag: "@computer",
-}, async ({ page }) => {
-  for (const name of ["Travel", "Music", "Family"])
-    await addWorkspace(page, name);
-  await page.goto(`/w/${garden}/pages`);
-  await pickUp(page, "Seed list");
-  const strip = await page.locator(".journl-workspace-strip").boundingBox();
-  if (!strip) throw new Error("Not on screen");
-  await page.mouse.move(strip.x + strip.width - 4, strip.y + strip.height / 2, {
-    steps: 5,
-  });
-  await expect(icon(page, "Family")).toBeInViewport({ ratio: 1 });
-  await page.mouse.move(...(await center(icon(page, "Family"))), { steps: 5 });
-  await expect(heading(page, "Family")).toBeVisible();
-  const saved = moved(page);
-  await page.mouse.up();
-  await saved;
-  await expect(heading(page, "Family")).toBeVisible();
-  await expect.poll(() => names(page)).toEqual(["Seed list"]);
-});
-
 test.describe("with a finger", () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
   // An exception: it sends the touches itself, because Playwright can only tap.

@@ -29,7 +29,7 @@ import {
   JournalEntryWrapper,
 } from "./journal-entry-editor";
 import { JournalEntrySkeleton } from "./journal-entry-skeleton";
-import { JournalGap, JournalUpcoming, MAX_GAP_BUTTONS } from "./journal-fold";
+import { JournalGap, JournalUpcoming } from "./journal-fold";
 import { JournalListSkeleton } from "./journal-list-skeleton";
 import { JournalLoadFailed } from "./journal-load-failed";
 import {
@@ -227,7 +227,6 @@ function JournalList({
   }, [failed, loadNewer, loadOlder, loading, needsNewer, older, scroller]);
 
   function toggleGap(gap: Extract<JournalRow, { type: "gap" }>) {
-    if (gap.days > MAX_GAP_BUTTONS) return showMonth(gap.to.slice(0, 7));
     setOpenGaps((open) => {
       const next = new Set(open);
       if (!next.delete(gap.key)) next.add(gap.key);
@@ -268,6 +267,7 @@ function JournalList({
             <JournalGap
               gap={row}
               onPick={openDay}
+              onShowMonth={showMonth}
               onToggle={() => toggleGap(row)}
               open={openGaps.has(row.key)}
               today={today}

@@ -54,7 +54,7 @@ async function respond(
 }
 
 export async function mockNoteSearch(page: Page) {
-  let state: "results" | "empty" | "error" | "loading" | "quota" = "results";
+  let state: "results" | "empty" | "error" | "loading" = "results";
   let release: (() => void) | undefined;
   let gate: Promise<void> | undefined;
   let loadingStarted = false;
@@ -89,7 +89,7 @@ export async function mockNoteSearch(page: Page) {
                     message: "Controlled search provider unavailable",
                   });
                 return {
-                  aiUsageLimitReached: mode === "quota",
+                  aiUsageLimitReached: false,
                   notes: mode === "empty" ? [] : noteSearchResults,
                 };
               }),

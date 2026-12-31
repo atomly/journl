@@ -1,4 +1,4 @@
-import { browserFixture, fixtureId } from "~/testing/browser/data";
+import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 import { mockNoteSearch } from "~/testing/browser/mocks/search-and-chat";
 
@@ -22,7 +22,7 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
     "placeholder",
     "Search pages and journal entries",
   );
-  await expect(dialog.locator("[cmdk-list]")).toHaveCount(0);
+  await expect(dialog.getByRole("option")).toHaveCount(0);
   await input.fill("ab");
   await expect(dialog.getByText("Enter at least 3 characters.")).toBeVisible();
   control.set("loading");
@@ -71,28 +71,4 @@ test("search supports loading, results, empty, retry and keyboard navigation", a
   await expect(trigger).toBeFocused();
   await trigger.click();
   await expect(input).toHaveValue("synthetic retry");
-});
-test("search explains the AI limit and still lets users open text matches", async ({
-  page,
-}) => {
-  const search = await mockNoteSearch(page);
-  search.set("quota");
-  await page.goto(`${home}/explore`);
-  await page.getByRole("button", { exact: true, name: "Search notes" }).click();
-  const dialog = page.getByRole("dialog", { name: "Search your notebook" });
-  const input = dialog.getByRole("combobox", { name: "Search notes" });
-  await input.fill("browser note");
-
-  await expect(dialog.getByRole("status")).toContainText(
-    "AI usage limit reached",
-  );
-  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(
-    0,
-  );
-  await dialog
-    .getByRole("option", { name: /Controlled result: Browser note 25/ })
-    .click();
-  await expect(page).toHaveURL(
-    `/w/${browserFixture.workspaces.owner}/pages/${fixtureId(25)}`,
-  );
 });

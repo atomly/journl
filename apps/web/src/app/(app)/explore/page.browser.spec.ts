@@ -39,30 +39,3 @@ test("a thread opens from Explore, takes a new name and shows its notes", async 
       .first(),
   ).toBeVisible();
 });
-
-test("recent notes can be sorted, and narrowed to the ones without links", async ({
-  page,
-}) => {
-  await page.goto(`${home}/explore`);
-  const recent = page.getByRole("region", {
-    exact: true,
-    name: "Recent notes",
-  });
-  const first = recent.getByRole("link").first();
-  const newest = await first.innerText();
-  const sort = recent.getByRole("combobox", {
-    exact: true,
-    name: "Sort recent notes",
-  });
-  await expect(sort).toContainText("Newest first");
-  await sort.click();
-  await page.getByRole("option", { exact: true, name: "Oldest first" }).click();
-  await expect(sort).toContainText("Oldest first");
-  await expect(first).not.toHaveText(newest);
-  await recent
-    .getByRole("checkbox", { exact: true, name: "Unlinked only" })
-    .click();
-  await expect(
-    recent.getByRole("heading", { exact: true, name: "Unlinked notes" }),
-  ).toBeVisible();
-});

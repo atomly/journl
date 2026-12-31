@@ -274,7 +274,12 @@ export function EditorToolbar({
       data-tiptap-controls=""
       data-tiptap-owner={editor.instanceId}
       data-better-editor-toolbar-mode={mode}
-      className={cn("better-editor-formatting-toolbar", className)}
+      className={cn(
+        "better-editor-formatting-toolbar",
+        // In Safari, selecting text stops on a button that can't be selected.
+        "[&_button]:select-auto",
+        className,
+      )}
       style={{
         ...(mode === "floating"
           ? floating.floatingStyles

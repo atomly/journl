@@ -177,7 +177,8 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
           <Button
             aria-haspopup="dialog"
             aria-label="Quote to assistant"
-            className="journl-quote-button z-40 size-8.5 cursor-pointer rounded-full shadow-(--depth) hover:brightness-108"
+            // In Safari, selecting text stops on a button that can't be selected.
+            className="journl-quote-button z-40 size-8.5 cursor-pointer select-auto rounded-full shadow-(--depth) hover:brightness-108"
             onClick={() => setOpen(true)}
             onMouseDown={(event) => event.preventDefault()}
             ref={floating.refs.setFloating}

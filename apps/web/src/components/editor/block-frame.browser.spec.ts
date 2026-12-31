@@ -55,6 +55,7 @@ for (const type of ["referenceCard", "contentEmbed"] as const)
       await editor.getByText("After").click();
       await expect.poll(() => framed(editor)).toEqual([]);
       await card.hover(corner);
+      await expectHandleBeside(card);
       await blockHandle(page).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await expect.poll(() => framed(editor)).toEqual([type]);

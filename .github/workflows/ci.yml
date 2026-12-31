@@ -300,8 +300,15 @@ jobs:
         with:
           browser: chromium
           package: '@acme/ui'
+      - name: Set up WebKit
+        uses: ./tooling/github/playwright
+        with:
+          browser: webkit
+          package: '@acme/ui'
       - name: Storybook story tests
         run: pnpm exec turbo run test:stories --filter=@acme/ui --filter=@acme/web
+      - name: Editor key tests
+        run: pnpm --filter=@acme/better-editor test:keys
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

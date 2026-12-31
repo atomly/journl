@@ -21,7 +21,7 @@ import { identityExtension } from "./identity";
 import { keysExtension, writeBehindBlocks } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
-import { readCursor } from "./read-cursor";
+import { readClick, readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
 import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
@@ -180,6 +180,10 @@ export function mountEditor({
             return true;
           }
           readCursor(view);
+          return false;
+        },
+        mousedown: (view) => {
+          readClick(view);
           return false;
         },
       },

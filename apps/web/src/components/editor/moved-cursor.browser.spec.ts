@@ -80,3 +80,38 @@ test("text from a nested block to the next one stays selected while it moves", a
   expect(await selectedText(page)).toBe(selected);
   await expect(saveStatus(page)).toContainText("Saved");
 });
+
+test("a click brings the cursor when the browser reports it late", async ({
+  isMobile,
+  page,
+}) => {
+  const editor = await openNote(page, [
+    text("First"),
+    text("Second"),
+    text("Third"),
+  ]);
+  await placeCaret(lines(editor).first(), 3);
+  await page.getByPlaceholder("New page").focus();
+  // WebKit can take longer than the editor waits before it writes its own
+  // cursor into the page, which is 20 ms after it gets the focus.
+  await page.evaluate(() => {
+    const hold = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("selectionchange", hold, true);
+    document.addEventListener(
+      "focusin",
+      () =>
+        setTimeout(() => {
+          window.removeEventListener("selectionchange", hold, true);
+          document.dispatchEvent(new Event("selectionchange"));
+          document.body.dataset.cursorReported = "";
+        }, 60),
+      { once: true },
+    );
+  });
+  const last = lines(editor).last();
+  await (isMobile ? last.tap() : last.click());
+  await expect(page.locator("body[data-cursor-reported]")).toBeAttached();
+  await page.keyboard.type("!");
+  await expectOutline(editor, ["First", "Second", "Third!"]);
+  await expect(saveStatus(page)).toContainText("Saved");
+});

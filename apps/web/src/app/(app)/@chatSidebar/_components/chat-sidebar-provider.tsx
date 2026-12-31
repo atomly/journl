@@ -1,11 +1,16 @@
 "use client";
 
+import { useSidebar } from "@acme/ui/sidebar";
 import * as React from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
-import { SidebarProvider, useSidebar } from "~/components/ui/sidebar";
+import {
+  ResizableSidebarProvider,
+  useSidebarWidth,
+} from "~/components/ui/resizable-sidebar-provider";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 
 import { useNavigationSidebar } from "../../@appSidebar/_components/app-sidebar-provider";
+import { AssistantShortcuts } from "./assistant-sidebar";
 
 const AssistantPanelOpen = React.createContext(false);
 const AssistantOverlay = React.createContext(false);
@@ -21,8 +26,8 @@ export function useAssistantPanelOpen() {
 }
 
 type ChatSidebarProviderProps = Omit<
-  React.ComponentProps<typeof SidebarProvider>,
-  "open" | "onOpenChange" | "initialWidthRem" | "onResizeEnd"
+  React.ComponentProps<typeof ResizableSidebarProvider>,
+  "onOpenChange" | "onWidthCommit" | "open" | "savedWidth"
 >;
 
 export function ChatSidebarProvider({
@@ -51,7 +56,7 @@ export function ChatSidebarProvider({
     [isMobile, updatePreferences],
   );
 
-  const handleResizeEnd = React.useCallback(
+  const handleWidthCommit = React.useCallback(
     (widthRem: number) => {
       if (isMobile) {
         return;
@@ -64,15 +69,16 @@ export function ChatSidebarProvider({
 
   return (
     <AssistantPanelOpen value={open}>
-      <SidebarProvider
+      <ResizableSidebarProvider
         {...props}
         open={open}
         onOpenChange={handleOpenChange}
-        initialWidthRem={preferences.chatSidebarWidthRem}
-        onResizeEnd={handleResizeEnd}
+        savedWidth={preferences.chatSidebarWidthRem}
+        onWidthCommit={handleWidthCommit}
       >
+        <AssistantShortcuts />
         <AssistantGeometry>{children}</AssistantGeometry>
-      </SidebarProvider>
+      </ResizableSidebarProvider>
     </AssistantPanelOpen>
   );
 }
@@ -80,6 +86,7 @@ export function ChatSidebarProvider({
 function AssistantGeometry({ children }: { children: React.ReactNode }) {
   const navigation = useNavigationSidebar();
   const assistant = useSidebar();
+  const { width: assistantWidth } = useSidebarWidth();
   const width = React.useSyncExternalStore(
     subscribeViewport,
     () => window.innerWidth,
@@ -88,11 +95,10 @@ function AssistantGeometry({ children }: { children: React.ReactNode }) {
   const navigationWidth =
     width <= 1100 || navigation.state === "collapsed"
       ? 64
-      : navigation.widthRem * 16;
+      : navigation.width * 16;
   const overlay =
     !assistant.isMobile &&
-    (width <= 1100 ||
-      width - navigationWidth - assistant.widthRem * 16 - 64 < 560);
+    (width <= 1100 || width - navigationWidth - assistantWidth * 16 - 64 < 560);
   return (
     <AssistantOverlay value={overlay}>
       <div className="contents" data-assistant-overlay={overlay}>

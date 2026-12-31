@@ -1,24 +1,27 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
+import { useSidebar } from "@acme/ui/sidebar";
+import { TooltipProvider } from "@acme/ui/tooltip";
 import { PanelLeft } from "lucide-react";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useAppPreferences } from "~/components/preferences/app-preferences-provider";
 import {
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from "~/components/ui/sidebar";
+  ResizableSidebarProvider,
+  useSidebarWidth,
+} from "~/components/ui/resizable-sidebar-provider";
 import {
   useIsMobile,
+  useShellReady,
   useShellViewport,
 } from "~/components/ui/use-shell-viewport";
 import { WorkspaceDragProvider } from "~/workspaces/workspace-drag";
 import { WorkspaceProvider } from "~/workspaces/workspace-provider";
 
-const NavigationSidebar = React.createContext<ReturnType<
-  typeof useSidebar
-> | null>(null);
+const NavigationSidebar = React.createContext<
+  (ReturnType<typeof useSidebar> & { width: number }) | null
+>(null);
 function NavigationScope({
   children,
   owner,
@@ -27,6 +30,7 @@ function NavigationScope({
   owner: string;
 }) {
   const sidebar = useSidebar();
+  const { width } = useSidebarWidth();
   const pathname = usePathname();
   const { setOpenMobile } = sidebar;
   // Account links used to unmount the workspace and its navigation sheet.
@@ -36,7 +40,7 @@ function NavigationScope({
     }
   }, [pathname, setOpenMobile]);
   return (
-    <NavigationSidebar value={sidebar}>
+    <NavigationSidebar value={{ ...sidebar, width }}>
       <WorkspaceProvider owner={owner}>
         <WorkspaceDragProvider>{children}</WorkspaceDragProvider>
       </WorkspaceProvider>
@@ -53,8 +57,8 @@ export function useNavigationSidebar() {
 }
 
 type AppSidebarProviderProps = Omit<
-  React.ComponentProps<typeof SidebarProvider>,
-  "open" | "onOpenChange" | "initialWidthRem" | "onResizeEnd"
+  React.ComponentProps<typeof ResizableSidebarProvider>,
+  "onOpenChange" | "onWidthCommit" | "open" | "savedWidth"
 > & { owner: string };
 
 export function AppSidebarProvider({
@@ -90,7 +94,7 @@ export function AppSidebarProvider({
     [isMobile, updatePreferences, viewport],
   );
 
-  const handleResizeEnd = React.useCallback(
+  const handleWidthCommit = React.useCallback(
     (widthRem: number) => {
       if (isMobile) {
         return;
@@ -102,28 +106,36 @@ export function AppSidebarProvider({
   );
 
   return (
-    <SidebarProvider
+    <ResizableSidebarProvider
       {...props}
       open={viewport === "tablet" ? tabletOpen : open}
       onOpenChange={handleOpenChange}
-      initialWidthRem={preferences.appSidebarWidthRem}
-      onResizeEnd={handleResizeEnd}
+      savedWidth={preferences.appSidebarWidthRem}
+      onWidthCommit={handleWidthCommit}
     >
-      <NavigationScope owner={owner}>{children}</NavigationScope>
-    </SidebarProvider>
+      <TooltipProvider>
+        <NavigationScope owner={owner}>{children}</NavigationScope>
+      </TooltipProvider>
+    </ResizableSidebarProvider>
   );
 }
 
 export function NavigationSidebarClose() {
-  const { state } = useSidebar();
+  const { state, toggleSidebar } = useSidebar();
+  const ready = useShellReady();
   return (
-    <SidebarTrigger
+    <Button
+      data-sidebar="trigger"
+      disabled={!ready}
+      variant="ghost"
+      size="icon"
+      onClick={toggleSidebar}
       aria-label="Toggle Sidebar"
       aria-expanded={state === "expanded"}
       title={state === "collapsed" ? "Expand navigation" : "Close navigation"}
-      className="journl-navigation-toggle hidden min-[701px]:inline-flex"
+      className="journl-navigation-toggle hidden size-11 touch-manipulation rounded-full min-[701px]:inline-flex"
     >
       <PanelLeft className="size-4" />
-    </SidebarTrigger>
+    </Button>
   );
 }

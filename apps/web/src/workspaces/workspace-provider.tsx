@@ -1,5 +1,6 @@
 "use client";
 
+import { useSidebar } from "@acme/ui/sidebar";
 import { toast } from "@acme/ui/toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,7 +21,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSidebar } from "~/components/ui/sidebar";
 import { useAccountTRPC, useTRPC } from "~/trpc/react";
 import { sameView } from "./same-view";
 import { usePreloadTrees } from "./use-preload-trees";

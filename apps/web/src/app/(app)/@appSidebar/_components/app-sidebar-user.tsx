@@ -1,8 +1,8 @@
 "use client";
 
+import { useSidebar } from "@acme/ui/sidebar";
 import { CreditCard } from "lucide-react";
 import { UserButton } from "~/components/auth/user/user-button";
-import { useSidebar } from "~/components/ui/sidebar";
 
 export function AppSidebarUser() {
   const { isMobile } = useSidebar();

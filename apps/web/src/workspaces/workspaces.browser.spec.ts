@@ -13,6 +13,7 @@ import {
   removeAddedWorkspaces,
 } from "~/testing/browser/workspaces";
 import {
+  expectPanelOpen,
   pageEditor,
   pickEntryAction,
   saveStatus,
@@ -59,6 +60,7 @@ test("each workspace has its own journal, and switching leaves other tabs alone"
   const create = page.getByRole("dialog", { name: "New workspace" });
   await create.getByRole("textbox", { name: "Name" }).fill("Garden");
   await create.getByRole("button", { name: "Change icon" }).click();
+  await expectPanelOpen(page.getByRole("dialog", { name: "Choose an icon" }));
   await page.getByRole("gridcell", { exact: true, name: "Sprout" }).click();
   await create.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/w\/[\da-f-]{36}\/journal$/);
@@ -211,6 +213,7 @@ test("reorder, rename and permanently delete a workspace", async ({
   const change = edit.getByRole("button", { name: "Change icon" });
   const picker = page.getByRole("dialog", { name: "Choose an icon" });
   await change.click();
+  await expectPanelOpen(picker);
   await page.screenshot({
     animations: "disabled",
     path: info.outputPath("icon-picker.png"),
@@ -219,6 +222,7 @@ test("reorder, rename and permanently delete a workspace", async ({
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
   await change.click();
+  await expectPanelOpen(picker);
   await picker.getByRole("tab", { name: "Emoji" }).click();
   await picker.getByRole("combobox", { name: "Search emoji" }).fill("library");
   await picker.getByRole("gridcell", { exact: true, name: "books" }).click();
@@ -251,14 +255,13 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
   // Nothing in the page answers before its code is there.
   await expect(pageEditor(page).first()).toBeEditable();
   const header = page.locator("header[data-hidden]");
+  const menu = page.getByRole("dialog", { name: "Workspaces" });
   if (isMobile) {
     await header
       .getByRole("button", { name: "Switch workspace, current workspace" })
       .click();
-    await page
-      .getByRole("dialog", { name: "Workspaces" })
-      .getByRole("button", { exact: true, name: "Work" })
-      .click();
+    await expectPanelOpen(menu);
+    await menu.getByRole("button", { exact: true, name: "Work" }).click();
   } else {
     await expect(header).toContainText("Personal");
     await page.keyboard.press("Alt+2");
@@ -268,10 +271,8 @@ test("keyboard shortcuts and the header switch workspaces while the sidebar is c
   if (isMobile) return;
   await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
   await header.getByRole("button", { name: /current workspace Work/ }).click();
-  await page
-    .getByRole("dialog", { name: "Workspaces" })
-    .getByRole("button", { exact: true, name: "Personal" })
-    .click();
+  await expectPanelOpen(menu);
+  await menu.getByRole("button", { exact: true, name: "Personal" }).click();
   await expect(page).toHaveURL(`/w/${browserFixture.workspaces.owner}/journal`);
 });
 
@@ -303,7 +304,10 @@ test("a journal entry moves to the same day elsewhere, but never over another en
   const editor = journalEditor(page, date);
   await expect(editor).toBeEditable();
   await editor.fill(text);
-  const move = () => pickEntryAction(page, date, "Move to workspace…");
+  const move = async () => {
+    await pickEntryAction(page, date, "Move to workspace…");
+    await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
+  };
   const places = page.getByRole("listbox", { name: "Places" });
   const toast = page.locator('[data-slot="toast"]');
   const moveToWork = async () => {
@@ -374,6 +378,7 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
     await actions.focus();
     await actions.press("Enter");
     await page.getByRole("menuitem", { name: "Move to…" }).click();
+    await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
     await page
       .getByRole("listbox", { name: "Places" })
       .getByRole("option", { exact: true, name: to })

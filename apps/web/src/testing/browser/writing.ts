@@ -384,18 +384,24 @@ export function blockBar(page: Page): Locator {
 }
 
 /**
- * Wait until the bar can be used. It is visible as soon as it starts to slide in
- * from below the screen, and it takes the focus a moment later. A tap before
- * that can land on another action, and Escape can miss the bar.
+ * Wait until a panel can be used. On a phone it is visible as soon as it starts
+ * to slide in from below the screen, and it takes the focus a moment later. A
+ * tap before that can miss what it is for, and Escape can miss the panel.
  */
-export async function expectBarOpen(page: Page) {
-  const bar = blockBar(page);
-  await expect(bar).toBeInViewport({ ratio: 1 });
+export async function expectPanelOpen(panel: Locator) {
+  await expect(panel).toBeInViewport({ ratio: 1 });
   await expect
-    .poll(() => bar.evaluate((sheet) => sheet.getAnimations().length))
-    .toBe(0);
-  await expect(bar).toBeFocused();
+    .poll(() =>
+      panel.evaluate((element) => ({
+        focused: element.contains(document.activeElement),
+        moving: element.getAnimations().length > 0,
+      })),
+    )
+    .toEqual({ focused: true, moving: false });
 }
+
+/** Wait until the bar with the actions for a block can be used. */
+export const expectBarOpen = (page: Page) => expectPanelOpen(blockBar(page));
 
 /**
  * An action for a block, in what its handle opened: a menu, or the bar of a

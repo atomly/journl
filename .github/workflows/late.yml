@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41 }
+          - { name: '867', commit: c8c99e16f158c0c5bc6aa19af4381f70ab32137d }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,10 +46,10 @@ jobs:
       max-parallel: 5
       matrix:
         pr:
-          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: press }
-          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: redraws }
-          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/workspaces\.browser', late: answers }
-          - { name: '867', commit: 7311b1ad99d3d16a23f2ecc42e6bd87e809b7f41, files: '/header-crumbs-loading\.browser', late: answers }
+          - { name: '867', commit: c8c99e16f158c0c5bc6aa19af4381f70ab32137d, files: '/workspaces\.browser', late: press }
+          - { name: '867', commit: c8c99e16f158c0c5bc6aa19af4381f70ab32137d, files: '/workspaces\.browser', late: redraws }
+          - { name: '867', commit: c8c99e16f158c0c5bc6aa19af4381f70ab32137d, files: '/workspaces\.browser', late: answers }
+          - { name: '867', commit: c8c99e16f158c0c5bc6aa19af4381f70ab32137d, files: '/header-crumbs-loading\.browser', late: answers }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

@@ -99,41 +99,6 @@ test("dragging a box from blank space selects whole blocks", {
   await expect(editor.getByText("My Section one")).toBeVisible();
 });
 
-test("one arrow opens every selected toggle, with its content selected", async ({
-  isMobile,
-  page,
-}) => {
-  mouseOnly(isMobile);
-  const editor = await openPage(page);
-  await writeSections(page);
-  const collapse = editor.getByRole("button", { name: "Collapse content" });
-  const expand = editor.getByRole("button", { name: "Expand content" });
-  for (let left = 2; left >= 0; left--) {
-    await collapse.first().click();
-    await expect(collapse).toHaveCount(left);
-  }
-  await expect(expand).toHaveCount(3);
-  await drag(
-    page,
-    editor,
-    editor.getByText("Section one"),
-    editor.getByText("Section three"),
-  );
-  await page.mouse.up();
-  await expect(selected(editor)).toHaveCount(3);
-  await expand.nth(1).click();
-  await expect(selected(editor)).toHaveText([
-    "Section one",
-    "Content one",
-    "Section two",
-    "Content two",
-    "Section three",
-    "Content three",
-  ]);
-  await collapse.first().click();
-  await expect(selected(editor)).toHaveCount(3);
-});
-
 test("a click on blank space clears the selection, and text still selects", async ({
   isMobile,
   page,

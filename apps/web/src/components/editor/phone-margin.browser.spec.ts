@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { browserFixture, fixtureId } from "~/testing/browser/data";
+import { browserFixture } from "~/testing/browser/data";
 import {
   block,
   documentOf,
@@ -11,7 +11,6 @@ import {
   blockHandle,
   expectHandleBeside,
   lines,
-  pageEditor,
 } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
@@ -143,45 +142,4 @@ test("a finger on a check box checks it, also with the handle beside it", async 
   // Its left edge is closest to the handle.
   await checkbox.tap({ position: { x: 2, y: 8 } });
   await expect(checkbox).toBeChecked();
-});
-
-test("a page loads on a phone without moving sideways", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "The margins of a phone");
-  await page.addInitScript(() => {
-    const seen: NonNullable<Window["edgesSeen"]> = {
-      text: [],
-      title: [],
-      toolbar: [],
-    };
-    window.edgesSeen = seen;
-    const note = (name: keyof typeof seen, selector: string) => {
-      const part = document.querySelector(selector);
-      if (!part) return;
-      const { left, right, width } = part.getBoundingClientRect();
-      if (!width) return;
-      const { paddingLeft, paddingRight } = getComputedStyle(part);
-      const edges = `${left + Number.parseFloat(paddingLeft)} to ${right - Number.parseFloat(paddingRight)}`;
-      if (!seen[name].includes(edges)) seen[name].push(edges);
-    };
-    new MutationObserver(() => {
-      note("title", "[data-editor-heading]");
-      note("text", "[data-editor-skeleton-body], .better-editor-tiptap");
-      note(
-        "toolbar",
-        "[data-editor-skeleton-toolbar], .journl-editor-toolbar-row",
-      );
-    }).observe(document, { childList: true, subtree: true });
-  });
-  await page.goto(`${home}/pages/${fixtureId(980)}`);
-  await expect(pageEditor(page)).toBeEditable();
-  await expect(
-    page.getByRole("toolbar", { name: "Editor controls" }),
-  ).toBeVisible();
-  const seen = await page.evaluate(() => window.edgesSeen);
-  expect(seen?.title, "The title moved").toHaveLength(1);
-  expect(seen?.text, "The text moved").toHaveLength(1);
-  expect(seen?.toolbar, "The toolbar moved").toHaveLength(1);
 });

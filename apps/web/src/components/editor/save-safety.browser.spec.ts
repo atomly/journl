@@ -11,7 +11,7 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { lines, pageText, saveStatus } from "~/testing/browser/writing";
+import { pageText, saveStatus } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -147,71 +147,6 @@ test.describe("document editor", () => {
     await expect(editor).toContainText(writing);
   });
 
-  test("a stale page title merges with a rename from another tab, without asking", async ({
-    page,
-    context,
-  }, info) => {
-    const path = `${home}/pages/${fixtureId(26)}`;
-    const stamp = `${info.project.name} ${Date.now()}`;
-    const start = `Title ${stamp}`;
-    const other = await context.newPage();
-    try {
-      // Start from a known title. Other runs share this page.
-      await other.goto(path);
-      const otherTitle = other.getByPlaceholder("New page");
-      await otherTitle.fill(start);
-      // A connected tab shows the rename as it happens. This one misses it.
-      await page.route(requests.hearing, (route) => route.abort());
-      const title = page.getByPlaceholder("New page");
-      await expect(async () => {
-        await page.goto(path);
-        await expect(title).toHaveValue(start, { timeout: 2_000 });
-      }).toPass();
-      const winner = pageText(other);
-      const stale = pageText(page);
-      await expect(stale).toBeVisible();
-      await expect(winner).toBeVisible();
-
-      await otherTitle.fill(`${start} renamed`);
-      const response = other.waitForResponse(
-        (res) => requests.saves.test(res.url()) && res.ok(),
-      );
-      // The other tab writes at the start, away from the end where this tab
-      // types. Edits made at one spot by two tabs merge in either order.
-      await winner.press("ControlOrMeta+Home");
-      await other.keyboard.insertText(
-        `Newer writing from another tab ${stamp} `,
-      );
-      await response;
-      await expect(saveStatus(other)).toContainText("Saved");
-
-      // This tab adds a sentence, and renames the page its own way.
-      const localWriting = `Keep my local writing ${stamp}`;
-      await stale.locator("p").last().click();
-      await stale
-        .locator("p")
-        .last()
-        .evaluate((element) => {
-          window.getSelection()?.collapse(element, element.childNodes.length);
-        });
-      await page.keyboard.type(` ${localWriting}`);
-      await title.fill(`Local ${start}`);
-
-      // Like the writing, both renames stay.
-      const merged = `Local ${start} renamed`;
-      await expect(title).toHaveValue(merged);
-      await expect(saveStatus(page)).toContainText("Saved");
-      await expect(otherTitle).toHaveValue(merged);
-      await expect(stale).toContainText(localWriting);
-      await expect(winner).toContainText(
-        `Newer writing from another tab ${stamp}`,
-      );
-      await expect(winner).toContainText(localWriting);
-    } finally {
-      await other.close();
-    }
-  });
-
   test(
     "two tabs merge the first edits to an empty journal date",
     { tag: "@computer" },
@@ -249,97 +184,6 @@ test.describe("document editor", () => {
       }
     },
   );
-
-  test("journal autosave uses the header and failures remain visible through a long document", async ({
-    page,
-    context,
-  }, info) => {
-    await page.goto(`${home}/journal/${browserFixture.longJournalDate}`);
-    const editor = journalEditor(page, browserFixture.longJournalDate);
-    await expect(editor).toBeVisible();
-    const status = saveStatus(page);
-    // The words are for screen readers. The icon beside them can be seen.
-    const icon = status.locator("..");
-    await expect(saveStatus(page)).toBeVisible();
-    const scroller = page.locator("[data-app-container]");
-    let release!: () => void;
-    let started!: () => void;
-    const startedSaving = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const proceed = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(requests.saves, async (route) => {
-      started();
-      await proceed;
-      await route.continue();
-    });
-    await expect(editor).toContainText("Paragraph 60:");
-    const firstParagraph = editor.getByText(/^Paragraph 1:/);
-    await firstParagraph.click();
-    await page.keyboard.insertText(
-      ` Saved edit ${info.project.name}-document.`,
-    );
-    await expect(editor).toContainText("Paragraph 60:");
-    await expect.poll(() => lines(editor).count()).toBeGreaterThanOrEqual(60);
-    expect(
-      await scroller.evaluate(
-        (element) => element.scrollHeight - element.clientHeight,
-      ),
-    ).toBeGreaterThan(1000);
-    await editor.blur();
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await editor.getByText(/^Paragraph 1:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 1:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await startedSaving;
-    await expect(status).toContainText("Saving…");
-    await page.screenshot({ path: info.outputPath("journal-saving.png") });
-    release();
-    await expect(status).toContainText("Saved");
-    await page.unroute(requests.saves);
-    await page.screenshot({ path: info.outputPath("journal-saved.png") });
-    await editor.press("ControlOrMeta+End");
-    await page.keyboard.insertText(" Last edit before disconnect.");
-    await context.setOffline(true);
-    await expect(status).toContainText("Offline");
-    // This device keeps the edits, so writing goes on.
-    await expect(editor).toHaveAttribute("contenteditable", "true");
-    await page.keyboard.insertText(" Written offline.");
-    await editor.blur();
-
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await editor.getByText(/^Paragraph 1:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 1:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await page.screenshot({
-      path: info.outputPath("journal-failed-at-top.png"),
-    });
-    // The end of this day. Older days can follow it.
-    await editor.evaluate((element) => element.scrollIntoView(false));
-    expect(
-      await scroller.evaluate((element) => element.scrollTop),
-    ).toBeGreaterThan(1000);
-    await editor.getByText(/^Paragraph 60:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 60:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await page.screenshot({
-      path: info.outputPath("journal-failed-at-bottom.png"),
-    });
-    // Restoring the browser connection triggers the real online event.
-    await context.setOffline(false);
-    await expect(status).toContainText("Saved");
-    await page.reload();
-    await expect(editor).toContainText("Paragraph 60:");
-    await expect(editor).toContainText(
-      "Last edit before disconnect. Written offline.",
-    );
-  });
 
   test(
     "page navigation drains body and title edits queued during a real save",

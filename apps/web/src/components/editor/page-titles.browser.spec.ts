@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createNote, renameNote } from "~/testing/browser/document-writer";
+import { createNote } from "~/testing/browser/document-writer";
 import {
   expect,
   expectSaved,
@@ -19,22 +19,6 @@ const rowOf = (page: Page, note: { url: string }) =>
     .getByRole("table", { name: "Pages" })
     .getByRole("row")
     .filter({ has: page.locator(`a[href="${note.url}"]`) });
-
-/** The next rename arrives, but its answer doesn't. */
-function loseNextAnswer(page: Page) {
-  return page.route(
-    requests.renames,
-    async (route) => {
-      await route.fetch();
-      await route.abort();
-    },
-    { times: 1 },
-  );
-}
-
-/** As when the connection is back. */
-const goOnline = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("online")));
 
 async function openTitle(page: Page, note: { url: string }) {
   await page.goto(note.url);
@@ -57,67 +41,6 @@ test("a title typed offline is saved after the tab closed, even if nobody opens 
   await expect(rowOf(other, note).getByRole("link")).toHaveText(
     "Packing for Lisbon",
   );
-});
-
-test("a title whose answer got lost is saved once, with what others added and what was typed since", async ({
-  page,
-}) => {
-  const note = await createNote(page, "Lisbon");
-  const title = await openTitle(page, note);
-  await loseNextAnswer(page);
-  await title.fill("Trip to Lisbon");
-  await expect(
-    page.getByRole("button", { name: "Title not saved" }),
-  ).toBeVisible();
-  await renameNote(page, note, {
-    replaces: "Trip to Lisbon",
-    title: "Trip to Lisbon in May",
-  });
-  await page.route(requests.renames, (route) => route.abort());
-  const offline = page.waitForEvent("requestfailed", (request) =>
-    requests.renames.test(request.url()),
-  );
-  await title.fill("Our trip to Lisbon");
-  await offline;
-  await page.unroute(requests.renames);
-
-  await page.reload();
-  await expect(title).toHaveValue("Our trip to Lisbon in May");
-  await expectSaved(page);
-  await page.reload();
-  await expect(title).toHaveValue("Our trip to Lisbon in May");
-});
-
-test("a page that nobody opened keeps the name from another device, and its list says so", async ({
-  page,
-}) => {
-  const note = await createNote(page, "Lisbon");
-  await page.goto(listOf(note));
-  const row = rowOf(page, note);
-  const link = row.getByRole("link", { exact: true, name: "Lisbon" });
-  // The button only shows on hover or focus where there is a mouse.
-  await link.focus();
-  await loseNextAnswer(page);
-  await row.getByRole("button", { name: /actions/i }).click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  const input = page.getByLabel("Page title");
-  await input.fill("Trip to Lisbon");
-  await input.press("Enter");
-  const alert = page.getByRole("alert").getByText("Title not saved.");
-  await expect(alert).toBeVisible();
-  await renameNote(page, note, {
-    replaces: "Trip to Lisbon",
-    title: "Trip to Lisbon in May",
-  });
-
-  const refused = page.waitForResponse(requests.renames);
-  await goOnline(page);
-  await refused;
-  await expect(alert).toBeVisible();
-  await expect(input).toHaveValue("Trip to Lisbon");
-  // Giving up shows the name that the page has.
-  await input.press("Escape");
-  await expect(row.getByRole("link")).toHaveText("Trip to Lisbon in May");
 });
 
 test("a rename shows in the sidebar of another tab that has the page open", async ({

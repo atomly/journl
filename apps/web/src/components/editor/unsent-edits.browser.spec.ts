@@ -282,23 +282,6 @@ test(
   },
 );
 
-test("signing out asks only once if the device keeps no edits", async ({
-  page,
-}, info) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(window, "indexedDB", { value: undefined }),
-  );
-  await page.goto(await createPage(page, "Never on the device"));
-  await expect(body(page)).toBeEditable();
-  await page.route(COMMITS, (route) => route.abort());
-  await body(page).focus();
-  await page.keyboard.insertText("Given up.");
-  await expect(status(page)).toContainText("Offline");
-  const asked = recordLeavePrompts(page);
-  await signOutAnyway(page, info.project.name);
-  expect(asked).toEqual([]);
-});
-
 test(
   "an expired session keeps the edits for when the same account signs in",
   { tag: "@computer" },

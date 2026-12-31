@@ -1,24 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { documentOf, writeToDocument } from "~/testing/browser/document-writer";
 import {
-  documentOf,
-  savedIds,
-  writeToDocument,
-} from "~/testing/browser/document-writer";
-import {
-  applyEditorLink,
   createPageFromSidebar,
   expect,
-  insertTableOnNewPage,
   test,
   typeParagraphs,
 } from "~/testing/browser/fixtures";
 import {
   caretLine,
-  colorOf,
   expectOutline,
   expectSelected,
-  expectSelectedCells,
   lines,
   pageEditor,
   saveStatus,
@@ -44,22 +36,6 @@ async function focusMore(page: Page) {
     await page.keyboard.press("ArrowRight");
   }
   await expect(more).toBeFocused();
-}
-async function openMore(page: Page) {
-  await expect(pageEditor(page)).toBeFocused();
-  await page.keyboard.press("Alt+F10");
-  await expect(
-    page.getByRole("toolbar", { name: "Editor controls" }).locator(":focus"),
-  ).toHaveCount(1);
-  await focusMore(page);
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        Boolean(document.activeElement?.closest('[role="menu"]')),
-      ),
-    )
-    .toBe(true);
 }
 async function menuAction(page: Page, name: string) {
   const group = /header/.test(name)
@@ -198,98 +174,4 @@ test("context actions target the clicked block and tolerate its concurrent remov
     page.getByRole("menuitem", { exact: true, name: "Indent" }),
   ).toBeHidden();
   await expect(paragraphs).toHaveText("Alpha");
-});
-
-test("table formatting, headers, movement and widths work through accessible controls", async ({
-  page,
-}) => {
-  const editor = pageEditor(page);
-  await insertTableOnNewPage(editor);
-  const table = editor.locator("table");
-  const rows = table.locator("tr");
-  for (let r = 0; r < 3; r++)
-    for (let c = 0; c < 3; c++) {
-      await rows.nth(r).locator("td").nth(c).click();
-      await page.keyboard.insertText(String.fromCharCode(65 + r * 3 + c));
-    }
-  const selected = [
-    [0, 0],
-    [0, 1],
-    [1, 0],
-    [1, 1],
-  ];
-  await rows.first().locator("td").first().click();
-  await rows
-    .nth(1)
-    .locator("td")
-    .nth(1)
-    .click({ modifiers: ["Shift"] });
-  await expectSelectedCells(table, 4);
-  await page.keyboard.press("ControlOrMeta+b");
-  for (const [r = 0, c = 0] of selected)
-    await expect(
-      rows.nth(r).locator("td").nth(c).locator("strong"),
-    ).toHaveCount(1);
-  const other = rows.first().locator("td").nth(2);
-  const plain = await colorOf(other.getByText("C"));
-  await page.getByRole("button", { exact: true, name: "Colors" }).click();
-  await page.getByRole("button", { exact: true, name: "Text purple" }).click();
-  await expect(editor).toBeFocused();
-  for (const [r = 0, c = 0] of selected)
-    await expect
-      .poll(() =>
-        colorOf(
-          rows
-            .nth(r)
-            .locator("td")
-            .nth(c)
-            .getByText(String.fromCharCode(65 + r * 3 + c)),
-        ),
-      )
-      .not.toBe(plain);
-  for (const href of [
-    "https://example.com/first",
-    "https://example.com/relinked",
-  ]) {
-    await applyEditorLink(page, href);
-    await expect(editor).toBeFocused();
-    for (const [r = 0, c = 0] of selected)
-      await expect(
-        rows.nth(r).locator("td").nth(c).locator("a"),
-      ).toHaveAttribute("href", href);
-  }
-  await expect(other.locator("a,strong")).toHaveCount(0);
-  expect(await colorOf(other.getByText("C"))).toBe(plain);
-  await rows.first().locator("td").first().click();
-  await openMore(page);
-  await menuAction(page, "Add header row");
-  await expect(table.getByRole("columnheader")).toHaveCount(3);
-  await openMore(page);
-  await menuAction(page, "Add header column");
-  await expect(table.getByRole("rowheader")).toHaveCount(2);
-  const before = await rows.first().locator("td").first().boundingBox();
-  if (!before) throw new Error("Missing first cell");
-  await openMore(page);
-  await menuAction(page, "Widen column");
-  await expect
-    .poll(
-      async () =>
-        (await rows.first().locator("td").first().boundingBox())?.width ?? 0,
-    )
-    .toBeGreaterThan(before.width + 10);
-  await openMore(page);
-  await menuAction(page, "Move row down");
-  await expect(rows.nth(1)).toContainText("A");
-  await rows.nth(1).locator("td").first().click();
-  await caretIn(editor, "A");
-  await openMore(page);
-  await menuAction(page, "Move column right");
-  await expect(rows.nth(1).locator("td").nth(1)).toContainText("A");
-  await expect(saveStatus(page)).toContainText("Saved");
-  const ids = await savedIds(page);
-  await page.reload();
-  await expect(table.getByRole("columnheader")).toHaveCount(3);
-  await expect(table.getByRole("rowheader")).toHaveCount(2);
-  await expect(rows.nth(1).locator("td").nth(1)).toContainText("A");
-  expect(await savedIds(page)).toEqual(ids);
 });

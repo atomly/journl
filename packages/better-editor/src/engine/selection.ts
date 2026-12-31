@@ -12,6 +12,7 @@ import {
 } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { Mappable } from "@tiptap/pm/transform";
+import type { EditorView } from "@tiptap/pm/view";
 import { blockId } from "./block-id";
 import { findBlock } from "./identity";
 
@@ -144,6 +145,21 @@ export function nearestCursor($pos: ResolvedPos): Selection | undefined {
     Selection.findFrom($pos, -1, true) ??
     gapCursorAtEnd($pos.doc)
   );
+}
+
+/**
+ * The cursor for a press below the last block, if that block has no text, such
+ * as a card or a divider. A new line can start there.
+ */
+export function cursorBelowNote(
+  view: EditorView,
+  clientY: number,
+): Selection | undefined {
+  const { doc } = view.state;
+  const last = view.nodeDOM(doc.content.size - (doc.lastChild?.nodeSize ?? 0));
+  if (!(last instanceof Element)) return;
+  if (clientY <= last.getBoundingClientRect().bottom) return;
+  return gapCursorAtEnd(doc);
 }
 
 /**

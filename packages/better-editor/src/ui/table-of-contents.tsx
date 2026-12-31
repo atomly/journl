@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
 import type { Editor } from "@tiptap/core";
 import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
@@ -42,14 +43,15 @@ export function TableOfContents({
     >
       {headings.length ? (
         headings.map(({ id, level, text }) => (
-          <button
+          <Button
             key={id}
-            type="button"
+            variant="ghost"
+            className="wrap-anywhere h-auto max-w-full whitespace-normal border-0 px-0 py-[3px] text-start font-normal text-[length:inherit] hover:bg-transparent"
             style={{ paddingInlineStart: `${(level - top) * 14}px` }}
             onClick={() => editor && bringIntoView(editor, id, "smooth")}
           >
             {text.trim() || untitled}
-          </button>
+          </Button>
         ))
       ) : (
         <p>{empty}</p>

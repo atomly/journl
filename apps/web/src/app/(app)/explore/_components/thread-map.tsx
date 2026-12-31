@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@acme/ui/button";
 import {
   type Edge,
   Handle,
@@ -30,15 +31,15 @@ export function ThreadCard({
   return (
     <div className="group flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card/80 p-4 transition-colors hover:border-primary/60 hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-ring">
       <div>
-        <h2 className="line-clamp-2 font-medium text-base">
-          <button
-            type="button"
-            className="text-left hover:text-link focus-visible:outline-2 focus-visible:outline-ring"
+        <h2>
+          <Button
+            variant="ghost"
+            className="line-clamp-2 h-auto whitespace-normal border-0 px-0 text-left text-base hover:bg-transparent hover:text-link"
             onClick={() => onSelect?.(thread.id)}
             aria-label={`Show connections for ${thread.name}`}
           >
             {thread.name}
-          </button>
+          </Button>
         </h2>
         <p className="mt-1 text-muted-foreground text-xs">
           {thread.primaryCount} notes · {thread.sourceCount}{" "}
@@ -82,15 +83,15 @@ function MapThreadCard({
       className={`h-[230px] rounded-[2.5rem] border p-4 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/50" : data.linked ? "border-primary/50 bg-card" : "border-border/70 bg-card/60"}`}
     >
       <Handle type="target" position={targetPosition ?? Position.Left} />
-      <h2 className="line-clamp-2 font-medium text-base">
-        <button
-          type="button"
+      <h2>
+        <Button
+          variant="ghost"
           aria-pressed={selected}
           aria-label={`Show connections for ${data.thread.name}`}
-          className="min-h-11 text-left focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 h-auto min-h-11 whitespace-normal border-0 px-0 text-left text-base hover:bg-transparent"
         >
           {data.thread.name}
-        </button>
+        </Button>
       </h2>
       <p className="text-muted-foreground text-xs">
         {data.thread.primaryCount} notes · {data.thread.sourceCount}{" "}

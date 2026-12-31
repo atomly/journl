@@ -250,13 +250,13 @@ export function ExploreView({
                   to this thread.
                 </p>
                 {root && (
-                  <button
-                    type="button"
-                    className="min-h-11 text-left font-medium text-sm hover:underline"
+                  <Button
+                    variant="link"
+                    className="px-0 text-foreground"
                     onClick={() => select(root)}
                   >
                     Preview the starting note →
-                  </button>
+                  </Button>
                 )}
               </div>
             )}

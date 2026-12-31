@@ -163,8 +163,9 @@ export function HeaderSearchButton({
                 onValueChange={setSelected}
               >
                 <SelectTrigger
+                  size="sm"
                   aria-label="Search in"
-                  className="pointer-coarse:h-11! min-w-0 max-w-44 max-sm:mr-auto sm:ml-auto"
+                  className="pointer-coarse:h-11 min-w-0 max-w-44 max-sm:mr-auto sm:ml-auto"
                 >
                   <SelectValue />
                 </SelectTrigger>

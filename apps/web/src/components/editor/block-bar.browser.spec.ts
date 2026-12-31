@@ -164,6 +164,29 @@ test("“Delete” and “Copy link” close the bar", async ({ page }) => {
   await expect(editor).not.toBeFocused();
 });
 
+test("a message leaves the bar free", async ({ page }) => {
+  const editor = await openNote(page, note());
+  await openBar(lines(editor).nth(1));
+  // Wait inside the page, because the message only shows for two seconds.
+  const message = page.waitForFunction(() => {
+    const element = document.querySelector('[data-slot="toast"]');
+    if (!element || element.hasAttribute("data-starting-style")) return;
+    if (element.getAnimations().length) return;
+    const { bottom, height, top } = element.getBoundingClientRect();
+    return { bottom, height, top };
+  });
+  await action(page, "Copy block link").tap();
+  const place = await (await message).jsonValue();
+  if (!place) throw new Error("The message is not on screen");
+  expect(place.height).toBeGreaterThan(0);
+  expect(place.top).toBeGreaterThanOrEqual(0);
+  await openBar(lines(editor).nth(1));
+  const bar = await blockBar(page).boundingBox();
+  expect(bar?.y).toBeGreaterThan(place.bottom);
+  await action(page, "Delete block").tap();
+  await expectOutline(editor, ["Tea", "Jam"]);
+});
+
 /** A finger on the bar that goes this far down, or up. It stays there, or lets go. */
 async function swipe(page: Page, to: number, end: "hold" | "let go") {
   const box = await blockBar(page).boundingBox();

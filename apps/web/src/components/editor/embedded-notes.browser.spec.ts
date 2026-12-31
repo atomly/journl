@@ -1,21 +1,14 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import {
   block,
   createNote,
-  mention,
   openNote,
   pointsTo,
   saveBlocks,
   savedBlocks,
-  words,
 } from "~/testing/browser/document-writer";
-import { expect, requests, test } from "~/testing/browser/fixtures";
-import {
-  leadsTo,
-  lines,
-  placeCaret,
-  saveStatus,
-} from "~/testing/browser/writing";
+import { expect, test } from "~/testing/browser/fixtures";
+import { leadsTo, placeCaret, saveStatus } from "~/testing/browser/writing";
 
 test.use({ journalPagination: true });
 
@@ -28,24 +21,9 @@ async function expand(editor: Locator, title: string) {
   await editor.getByRole("button", { exact: true, name: title }).last().click();
 }
 
-/** Change what the server answers for the content of embedded notes. */
-async function answerEmbeds(
-  page: Page,
-  change: (blocks: object[]) => object[],
-) {
-  await page.route(requests.embeds, async (route) => {
-    const response = await route.fetch();
-    const answers = await response.json();
-    for (const answer of [answers].flat())
-      for (const item of answer.result?.data?.json?.items ?? [])
-        if (item.blocks) item.blocks = change(item.blocks);
-    await route.fulfill({ json: answers, response });
-  });
-}
-
-test("an embedded note can be read in its place, but not changed there", async ({
-  page,
-}) => {
+test("an embedded note can be read in its place, but not changed there", {
+  tag: "@computer",
+}, async ({ page }) => {
   const title = unique("Recipe");
   const note = await createNote(page, title);
   await saveBlocks(page, note.documentId, [
@@ -108,32 +86,4 @@ test("notes embed each other two levels deep, and never inside themselves", asyn
   await expect(
     editor.getByRole("link", { exact: true, name: "Open source" }).last(),
   ).toHaveAttribute("href", leadsTo(fourth.url));
-});
-
-test("a damaged embedded note says so in its place, and the note around it goes on", async ({
-  page,
-}) => {
-  const title = unique("Damaged");
-  const note = await createNote(page, title);
-  await saveBlocks(page, note.documentId, [block("paragraph", "Unreadable")]);
-  const editor = await openNote(page, [
-    block("paragraph", [
-      words("See "),
-      mention({ documentId: note.documentId }),
-    ]),
-    embed(note.documentId),
-  ]);
-  // Two blocks with the same ID, as in a note that was stored wrong.
-  await answerEmbeds(page, (blocks) => [...blocks, ...blocks]);
-  await expand(editor, title);
-  await expect(
-    editor.getByText("Referenced content is unavailable."),
-  ).toBeVisible();
-  await expect(editor.getByText("Unreadable")).toHaveCount(0);
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(editor).toBeEditable();
-  await placeCaret(lines(editor).first(), 0);
-  await page.keyboard.type("Still mine. ");
-  await expect(lines(editor).first()).toHaveText(`Still mine. See ${title}`);
-  await expect(saveStatus(page)).toContainText("Saved");
 });

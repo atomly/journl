@@ -52,7 +52,9 @@ async function select(line: Locator, text: string) {
   await expectSelected(line.page(), text);
 }
 
-test("an address pasted over words becomes their link", async ({ page }) => {
+test("an address pasted over words becomes their link", {
+  tag: "@computer",
+}, async ({ page }) => {
   let lookups = 0;
   page.on("request", (request) => {
     if (requests.lookups.test(request.url())) lookups++;

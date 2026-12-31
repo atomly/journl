@@ -11,6 +11,7 @@ import {
   mergeCells,
   selectedRect,
   splitCell,
+  type TableRect,
 } from "@tiptap/pm/tables";
 import { selectedBlock } from "../engine/commands";
 import {
@@ -22,6 +23,7 @@ import {
   type TableAxis,
   tableAxisSelection,
   tableColumnWidth,
+  writeInAddedAxis,
 } from "../engine/table-actions";
 import { TABLE_MIN_COLUMN_WIDTH } from "../engine/tables";
 import { changeBlockType } from "../engine/writing";
@@ -35,6 +37,25 @@ export type TableMenuAction = {
   /** It leaves the focus where it is. */
   run: () => void;
 };
+
+/** The row or column that a command adds beside the selected cells. */
+function addedBy(
+  command: Command,
+  rect: TableRect,
+): { axis: TableAxis; index: number } | null {
+  switch (command) {
+    case addRowBefore:
+      return { axis: "row", index: rect.top };
+    case addRowAfter:
+      return { axis: "row", index: rect.bottom };
+    case addColumnBefore:
+      return { axis: "column", index: rect.left };
+    case addColumnAfter:
+      return { axis: "column", index: rect.right };
+    default:
+      return null;
+  }
+}
 
 /** Commands and availability are independent of menu primitives. */
 export function tableMenuActions(
@@ -87,15 +108,18 @@ export function tableMenuActions(
       );
   const run = (command: Command) => {
     if (!prepare()) return;
-    const rect = selectedRect(editor.state);
-    const added = command === addColumnBefore ? rect.left : rect.right;
+    const added = addedBy(command, selectedRect(editor.state));
     const changed = command(
       editor.state,
-      (tr) => applyTableEdit(editor, tr),
+      (tr) =>
+        applyTableEdit(
+          editor,
+          added ? writeInAddedAxis(tr, target.id, added.axis, added.index) : tr,
+        ),
       editor.view,
     );
-    if (changed && (command === addColumnBefore || command === addColumnAfter))
-      revealTableColumn(editor, target.id, added);
+    if (changed && added?.axis === "column")
+      revealTableColumn(editor, target.id, added.index);
   };
   const commands: [string, string, Command, TableAxis?][] = [
     [

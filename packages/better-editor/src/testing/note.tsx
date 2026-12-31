@@ -8,6 +8,8 @@ import { BlockMarquee } from "../ui/block-marquee";
 import { EditorContent } from "../ui/editor-content";
 import { EditorRoot } from "../ui/editor-root";
 import { focusEmptyEditor } from "../ui/focus-empty-editor";
+import { TableMenuItems } from "../ui/table-controls";
+import { TableControls } from "../ui/table-controls-root";
 import { type DocumentBlock, parseBlock, testDocument } from "./contract";
 
 type Details = {
@@ -23,7 +25,7 @@ export const text = (content: string, children?: DocumentBlock[]) =>
 
 /**
  * Show a note to write in, until the test ends. It is on a page with empty room
- * below the note, as in an app. For `*.keys.spec.ts`.
+ * below and beside the note, as in an app. For `*.keys.spec.ts`.
  */
 export async function openNote(blocks: DocumentBlock[]): Promise<Locator> {
   return (await mountNote(blocks)).note;
@@ -51,10 +53,13 @@ export async function mountNote(initialBlocks: DocumentBlock[], name = "Note") {
         aria-label="Page"
         onPointerDown={(event) => focusEmptyEditor(event, editor)}
         role="region"
-        style={{ paddingBottom: "10rem" }}
+        style={{ paddingBottom: "10rem", paddingRight: "5rem" }}
       >
         <EditorRoot editor={editor}>
           <EditorContent />
+          <TableControls
+            renderMenu={(table) => <TableMenuItems {...table} />}
+          />
         </EditorRoot>
       </BlockMarquee>,
     ),

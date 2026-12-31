@@ -38,6 +38,7 @@ import {
   type TableAxis,
   tableAxisSelection,
   tableContext,
+  writeInAddedAxis,
 } from "../engine/table-actions";
 import { asOneStep, stepOf } from "../engine/undo-step";
 import { EditorHint, isPointerClick, restoreEditorFocus } from "./controls";
@@ -711,6 +712,13 @@ function TableExtendRail({
       end();
     };
   }, [editor, end, extending]);
+  /** Up to `count`, where the table had `before` when the person began. */
+  const resize = (count: number, before: number) => {
+    const tr = resizeTableAxis(editor.state, active.id, axis, count);
+    return tr && count > before
+      ? writeInAddedAxis(tr, active.id, axis, before)
+      : tr;
+  };
   return (
     <EditorHint label={axis === "row" ? "Add row" : "Add column"}>
       <Button
@@ -763,7 +771,7 @@ function TableExtendRail({
             current.min,
             current.count + Math.round(delta / current.step),
           );
-          const tr = resizeTableAxis(editor.state, active.id, axis, count);
+          const tr = resize(count, current.count);
           if (tr) {
             current.changed = true;
             editor.view.dispatch(asOneStep(tr, current));
@@ -779,12 +787,7 @@ function TableExtendRail({
             return;
           }
           if (!current.changed) {
-            const tr = resizeTableAxis(
-              editor.state,
-              active.id,
-              axis,
-              current.count + 1,
-            );
+            const tr = resize(current.count + 1, current.count);
             if (tr) {
               editor.view.dispatch(asOneStep(tr, current));
               if (axis === "column")
@@ -806,12 +809,7 @@ function TableExtendRail({
             if (context) {
               const count =
                 axis === "row" ? context.map.height : context.map.width;
-              const tr = resizeTableAxis(
-                editor.state,
-                active.id,
-                axis,
-                count + 1,
-              );
+              const tr = resize(count + 1, count);
               if (tr) {
                 applyTableEdit(editor, tr);
                 if (axis === "column")

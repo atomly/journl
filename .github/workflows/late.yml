@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df }
+          - { name: 'finger', commit: a91c0cecc464b30a8d2e5f189f5420c84b8ce837 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,12 +43,10 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         pr:
-          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: press, rounds: 3 }
-          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: redraws, rounds: 3 }
-          - { name: 'waits', commit: 77e51cb64d4b5a4e8c125ed97f3ad5bf289df6df, files: '/tree-drag\.browser /block-editing\.browser /block-drop-line\.browser /editor-keyboard\.browser /writing-and-blocks\.browser', late: answers, rounds: 3 }
+          - { name: 'finger', commit: a91c0cecc464b30a8d2e5f189f5420c84b8ce837, files: '/zz-finger\.browser', late: none, rounds: 3 }
         target:
           - { project: desktop-chromium, browser: chromium }
           - { project: mobile-webkit, browser: webkit }

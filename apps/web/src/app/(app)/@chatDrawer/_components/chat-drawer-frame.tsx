@@ -36,7 +36,7 @@ export function ChatDrawerFrame({ children }: { children: React.ReactNode }) {
   return (
     <DrawerContent
       id="chat-drawer-content"
-      className="journl-agent-sheet inset-x-0! overflow-hidden rounded-t-[18px] rounded-b-none border border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)] motion-reduce:transition-none"
+      className="journl-agent-sheet border border-border bg-sidebar pb-[env(safe-area-inset-bottom,0px)] text-base [--drawer-bleed-background:var(--sidebar)] data-[swipe-direction=down]:rounded-t-[18px] motion-reduce:transition-none"
       style={
         viewport
           ? {

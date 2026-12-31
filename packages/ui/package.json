@@ -28,7 +28,6 @@
     "./radio-group": "./src/radio-group.tsx",
     "./skeleton": "./src/skeleton.tsx",
     "./sheet": "./src/sheet.tsx",
-    "./bottom-sheet": "./src/bottom-sheet.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./calendar": "./src/calendar.tsx",
     "./hover-card": "./src/hover-card.tsx",
@@ -78,8 +77,7 @@
     "lucide-react": "catalog:",
     "react-day-picker": "~10.0.2",
     "shiki": "^4.6.0",
-    "tailwind-merge": "~3.7.0",
-    "vaul": "~1.1.2"
+    "tailwind-merge": "~3.7.0"
   },
   "peerDependencies": {
     "@types/react": "catalog:peers",

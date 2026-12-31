@@ -226,12 +226,6 @@ packageExtensions:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-  'vaul@1.1.2':
-    peerDependencies:
-      '@types/react': '*'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 autoInstallPeers: false
 nodeLinker: isolated
 linkWorkspacePackages: true

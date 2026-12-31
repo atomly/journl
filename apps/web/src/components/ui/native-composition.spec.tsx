@@ -251,7 +251,7 @@ test("FormControl composes field refs, labels, descriptions and validation state
   ).toContain("Name is required");
 });
 
-test("the retained Vaul drawer respects explicit controlled open state", async () => {
+test("the drawer respects explicit controlled open state", async () => {
   const render = async (open: boolean) =>
     act(() =>
       root.render(

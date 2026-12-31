@@ -1,8 +1,9 @@
 import { EventEmitter } from "node:events";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   isPublicWebAddress,
+  MAX_BYTES,
   publicWebDestination,
   readPublicHtml,
   safePublicWebUrl,
@@ -97,15 +98,39 @@ test("revalidates redirects and never follows a redirect into a private network"
   expect(network.request).toHaveBeenCalledTimes(1);
 });
 
-test("rejects non-HTML and oversized responses", async () => {
+test("rejects responses that are not HTML", async () => {
   response(200, { "content-type": "application/json" }, "{}");
   await expect(
     readPublicHtml("https://example.com", new AbortController().signal),
   ).rejects.toThrow("No bounded HTML preview");
-  response(200, { "content-type": "text/html" }, "a".repeat(256 * 1024 + 1));
-  await expect(
-    readPublicHtml("https://example.com", new AbortController().signal),
-  ).rejects.toThrow("Preview response too large");
+});
+
+test("reads a long page up to the limit and doesn't fetch the rest", async () => {
+  let sent = 0;
+  const page = Readable.from(
+    (function* () {
+      for (; sent < 100; sent++) yield Buffer.alloc(MAX_BYTES / 4 + 1, "a");
+    })(),
+    { highWaterMark: 1 },
+  );
+  network.request.mockImplementationOnce((_url, _options, receive) =>
+    Object.assign(new EventEmitter(), {
+      end: () =>
+        receive(
+          Object.assign(page, {
+            headers: { "content-type": "text/html" },
+            statusCode: 200,
+          }),
+        ),
+    }),
+  );
+  const { html } = await readPublicHtml(
+    "https://example.com",
+    new AbortController().signal,
+  );
+  expect(html).toBe("a".repeat(MAX_BYTES));
+  expect(page.destroyed).toBe(true);
+  expect(sent).toBeLessThan(10);
 });
 
 test("deadline aborts a stalled DNS lookup", async () => {

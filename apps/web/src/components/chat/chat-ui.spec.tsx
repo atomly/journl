@@ -43,9 +43,6 @@ vi.mock("./composer-context", () => ({
   ComposerReadOnlyNote: () => null,
   ComposerSources: () => null,
 }));
-vi.mock("@acme/ui/drawer", () => ({
-  useDrawer: () => ({ closeDrawer: vi.fn() }),
-}));
 vi.mock("@acme/ui/use-highlighted-code", () => ({
   useHighlightedCode: (value: string) => value.split("\n"),
 }));

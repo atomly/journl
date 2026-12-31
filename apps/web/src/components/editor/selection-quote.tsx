@@ -1,5 +1,6 @@
 "use client";
 
+import { isDragging } from "@acme/better-editor/engine/block-drag";
 import { clearBlockSelection } from "@acme/better-editor/engine/block-selection";
 import { restoreEditorFocus } from "@acme/better-editor/ui/controls";
 import { useEditorSelector } from "@acme/better-editor/ui/editor-root";
@@ -31,6 +32,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
     if (instance.isDestroyed) return undefined;
     const { empty, from, to } = instance.state.selection;
     return {
+      dragging: isDragging(instance),
       editable: instance.isEditable,
       empty,
       from,
@@ -45,6 +47,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
   const text = selection?.text ?? "";
   const visible = Boolean(
     selection?.editable &&
+      !selection.dragging &&
       !selection.empty &&
       text &&
       !dismissed &&

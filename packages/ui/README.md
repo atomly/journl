@@ -89,6 +89,8 @@ mise exec -- pnpm test:stories
 ```
 
 `test:stories` runs every story in Chromium, with blocking accessibility checks.
+Before that check, both Storybooks wait until no popup, drawer, menu or message is
+still opening or closing (`popupsSettled`), so a story does not have to.
 Stories tagged `forced-colors` run only with Windows high-contrast colors.
 Install Chromium with `mise exec -- pnpm exec playwright install --with-deps chromium`
 when needed.

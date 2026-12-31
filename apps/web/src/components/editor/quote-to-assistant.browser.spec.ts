@@ -9,13 +9,9 @@ import {
 
 test.use({ journalPagination: true });
 
-test("selected text can be quoted to the assistant, with a comment", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "The assistant is next to the note on a desktop only",
-  );
+test("selected text can be quoted to the assistant, with a comment", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openNote(page, [
     block("paragraph", "First thought"),
     block("paragraph", "Second thought"),

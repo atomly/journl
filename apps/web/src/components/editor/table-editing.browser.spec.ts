@@ -138,93 +138,94 @@ test("table edge rails and border menus add, select, delete and undo the intende
   expect(await savedIds(page)).toContain(id);
 });
 
-test("row dragging preserves cell contents and an extension drag undoes as one action", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop-chromium",
-    "Native mouse dragging is a desktop interaction",
-  );
-  await createTable(page, info.project.name);
-  const table = pageEditor(page).locator("table");
-  const rows = table.locator("tr");
-  for (let i = 0; i < 3; i++) {
-    await rows.nth(i).locator("td").first().click();
-    await page.keyboard.insertText(`Row ${i + 1}`);
-  }
-  await rows.first().locator("td").first().hover();
-  const handle = page.getByRole("button", { exact: true, name: "Row actions" });
-  await expectAcross(handle, rows.nth(0), "y");
-  await expect
-    .poll(async () => {
-      const grip = await handle.boundingBox();
-      const cell = await rows.first().locator("td").first().boundingBox();
-      return grip && cell
-        ? Math.abs(grip.y + grip.height / 2 - cell.y - cell.height / 2)
-        : Number.POSITIVE_INFINITY;
-    })
-    .toBeLessThan(2);
-  await handle.dragTo(rows.last().locator("td").first());
-  await expect(rows.last()).toContainText("Row 1");
-  // Give the first column a distinct width before moving it.
-  const first = rows.first().locator("td").first();
-  const firstBox = await first.boundingBox();
-  if (!firstBox) throw new Error("Missing first cell");
-  await page.mouse.move(
-    firstBox.x + firstBox.width - 1,
-    firstBox.y + firstBox.height / 2,
-  );
-  await page.mouse.down();
-  await page.mouse.move(
-    firstBox.x + firstBox.width + 49,
-    firstBox.y + firstBox.height / 2,
-    { steps: 8 },
-  );
-  await page.mouse.up();
-  await expect
-    .poll(async () => (await first.boundingBox())?.width ?? 0)
-    .toBeGreaterThan(firstBox.width + 20);
-  const width = (await first.boundingBox())?.width ?? 0;
-  await first.hover();
-  const column = page.getByRole("button", {
-    exact: true,
-    name: "Column actions",
-  });
-  await expectAcross(column, rows.first().locator("td").nth(0), "x");
-  await expect
-    .poll(async () => {
-      const grip = await column.boundingBox();
-      const cell = await first.boundingBox();
-      return grip && cell
-        ? Math.abs(grip.x + grip.width / 2 - cell.x - cell.width / 2)
-        : Number.POSITIVE_INFINITY;
-    })
-    .toBeLessThan(2);
-  await column.dragTo(rows.first().locator("td").last());
-  await expect(rows.last().locator("td").last()).toContainText("Row 1");
-  await expect
-    .poll(
-      async () =>
-        (await rows.first().locator("td").last().boundingBox())?.width ?? 0,
-    )
-    .toBeCloseTo(width, 0);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(rows.last().locator("td").first()).toContainText("Row 1");
-  await rows.last().locator("td").last().hover();
-  const rail = page.getByRole("button", { exact: true, name: "Add row" });
-  // Wait for Floating UI to position the rail before taking gesture coordinates.
-  await rail.hover();
-  const box = await rail.boundingBox();
-  if (!box) throw new Error("Missing table extension rail");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y + 90, { steps: 12 });
-  await page.mouse.up();
-  await expect.poll(() => rows.count()).toBeGreaterThan(3);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(rows).toHaveCount(3);
-  await expect(rows.last()).toContainText("Row 1");
-});
+test(
+  "row dragging preserves cell contents and an extension drag undoes as one action",
+  { tag: "@computer" },
+  async ({ page }, info) => {
+    await createTable(page, info.project.name);
+    const table = pageEditor(page).locator("table");
+    const rows = table.locator("tr");
+    for (let i = 0; i < 3; i++) {
+      await rows.nth(i).locator("td").first().click();
+      await page.keyboard.insertText(`Row ${i + 1}`);
+    }
+    await rows.first().locator("td").first().hover();
+    const handle = page.getByRole("button", {
+      exact: true,
+      name: "Row actions",
+    });
+    await expectAcross(handle, rows.nth(0), "y");
+    await expect
+      .poll(async () => {
+        const grip = await handle.boundingBox();
+        const cell = await rows.first().locator("td").first().boundingBox();
+        return grip && cell
+          ? Math.abs(grip.y + grip.height / 2 - cell.y - cell.height / 2)
+          : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(2);
+    await handle.dragTo(rows.last().locator("td").first());
+    await expect(rows.last()).toContainText("Row 1");
+    // Give the first column a distinct width before moving it.
+    const first = rows.first().locator("td").first();
+    const firstBox = await first.boundingBox();
+    if (!firstBox) throw new Error("Missing first cell");
+    await page.mouse.move(
+      firstBox.x + firstBox.width - 1,
+      firstBox.y + firstBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      firstBox.x + firstBox.width + 49,
+      firstBox.y + firstBox.height / 2,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await first.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(firstBox.width + 20);
+    const width = (await first.boundingBox())?.width ?? 0;
+    await first.hover();
+    const column = page.getByRole("button", {
+      exact: true,
+      name: "Column actions",
+    });
+    await expectAcross(column, rows.first().locator("td").nth(0), "x");
+    await expect
+      .poll(async () => {
+        const grip = await column.boundingBox();
+        const cell = await first.boundingBox();
+        return grip && cell
+          ? Math.abs(grip.x + grip.width / 2 - cell.x - cell.width / 2)
+          : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(2);
+    await column.dragTo(rows.first().locator("td").last());
+    await expect(rows.last().locator("td").last()).toContainText("Row 1");
+    await expect
+      .poll(
+        async () =>
+          (await rows.first().locator("td").last().boundingBox())?.width ?? 0,
+      )
+      .toBeCloseTo(width, 0);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(rows.last().locator("td").first()).toContainText("Row 1");
+    await rows.last().locator("td").last().hover();
+    const rail = page.getByRole("button", { exact: true, name: "Add row" });
+    // Wait for Floating UI to position the rail before taking gesture coordinates.
+    await rail.hover();
+    const box = await rail.boundingBox();
+    if (!box) throw new Error("Missing table extension rail");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + 90, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(() => rows.count()).toBeGreaterThan(3);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.last()).toContainText("Row 1");
+  },
+);
 
 test("scrolled table gutters resolve drops and extension gestures cancel cleanly", async ({
   page,

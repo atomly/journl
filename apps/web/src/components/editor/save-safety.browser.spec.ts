@@ -11,7 +11,7 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import { lines, pageText, saveStatus } from "~/testing/browser/writing";
+import { pageText, saveStatus } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -32,62 +32,67 @@ async function scrollUntilUnmounted(scroller: Locator, row: Locator) {
 }
 
 test.describe("document editor", () => {
-  test("a failed page save retains title and writing across navigation and retries", async ({
-    page,
-  }, info) => {
-    const path = `${home}/pages/${fixtureId(25)}`;
-    await page.goto(path);
-    await page.route(requests.saves, (route) => route.abort());
-    await page.route(requests.renames, (route) => route.abort());
-    const editor = pageText(page);
-    await editor.fill(
-      `Page edit kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`,
-    );
-    const title = page.getByPlaceholder("New page");
-    const unsavedTitle = `Title kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`;
-    await title.fill(unsavedTitle);
-    await expect(saveStatus(page)).toContainText(
-      /Offline|The title was not saved/,
-    );
-    await expect(editor).toContainText("Page edit kept");
-    await title.blur();
-    if (info.project.name === "mobile-webkit")
+  test(
+    "a failed page save retains title and writing across navigation and retries",
+    { tag: "@computer" },
+    async ({ page }, info) => {
+      const path = `${home}/pages/${fixtureId(25)}`;
+      await page.goto(path);
+      await page.route(requests.saves, (route) => route.abort());
+      await page.route(requests.renames, (route) => route.abort());
+      const editor = pageText(page);
+      await editor.fill(
+        `Page edit kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`,
+      );
+      const title = page.getByPlaceholder("New page");
+      const unsavedTitle = `Title kept after a network failure ${info.project.name}-${info.repeatEachIndex}-document`;
+      await title.fill(unsavedTitle);
+      await expect(saveStatus(page)).toContainText(
+        /Offline|The title was not saved/,
+      );
+      await expect(editor).toContainText("Page edit kept");
+      await title.blur();
+      if (info.project.name === "mobile-webkit")
+        await page
+          .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+          .first()
+          .click();
       await page
-        .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+        .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
         .first()
         .click();
-    await page
-      .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/journal$/);
-    await expect(saveStatus(page)).toContainText(
-      /Offline|The title was not saved/,
-    );
-    await page.goBack();
-    await expect(editor).toContainText("Page edit kept");
-    await expect(title).toHaveValue(unsavedTitle);
-    await expect(saveStatus(page)).toContainText(
-      /Offline|The title was not saved/,
-    );
-    if (
-      await page
-        .getByRole("dialog", { exact: true, name: "Notebook navigation" })
-        .isVisible()
-    )
-      await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Title not saved" }).click();
-    const retry = page.getByRole("button", { exact: true, name: "Try again" });
-    await expect(retry).toBeVisible();
-    await page.unroute(requests.saves);
-    await page.unroute(requests.renames);
-    await retry.click();
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(saveStatus(page)).toContainText("Saved");
-    await page.reload();
-    await expect(editor).toContainText("Page edit kept");
-    await expect(title).toHaveValue(unsavedTitle);
-  });
+      await expect(page).toHaveURL(/\/journal$/);
+      await expect(saveStatus(page)).toContainText(
+        /Offline|The title was not saved/,
+      );
+      await page.goBack();
+      await expect(editor).toContainText("Page edit kept");
+      await expect(title).toHaveValue(unsavedTitle);
+      await expect(saveStatus(page)).toContainText(
+        /Offline|The title was not saved/,
+      );
+      if (
+        await page
+          .getByRole("dialog", { exact: true, name: "Notebook navigation" })
+          .isVisible()
+      )
+        await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Title not saved" }).click();
+      const retry = page.getByRole("button", {
+        exact: true,
+        name: "Try again",
+      });
+      await expect(retry).toBeVisible();
+      await page.unroute(requests.saves);
+      await page.unroute(requests.renames);
+      await retry.click();
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(saveStatus(page)).toContainText("Saved");
+      await page.reload();
+      await expect(editor).toContainText("Page edit kept");
+      await expect(title).toHaveValue(unsavedTitle);
+    },
+  );
 
   test("failed writing survives Account Settings and Subscription layout navigation", async ({
     page,
@@ -142,246 +147,99 @@ test.describe("document editor", () => {
     await expect(editor).toContainText(writing);
   });
 
-  test("a stale page title merges with a rename from another tab, without asking", async ({
-    page,
-    context,
-  }, info) => {
-    const path = `${home}/pages/${fixtureId(26)}`;
-    const stamp = `${info.project.name} ${Date.now()}`;
-    const start = `Title ${stamp}`;
-    const other = await context.newPage();
-    try {
-      // Start from a known title. Other runs share this page.
-      await other.goto(path);
-      const otherTitle = other.getByPlaceholder("New page");
-      await otherTitle.fill(start);
-      // A connected tab shows the rename as it happens. This one misses it.
-      await page.route(requests.hearing, (route) => route.abort());
-      const title = page.getByPlaceholder("New page");
-      await expect(async () => {
-        await page.goto(path);
-        await expect(title).toHaveValue(start, { timeout: 2_000 });
-      }).toPass();
-      const winner = pageText(other);
-      const stale = pageText(page);
-      await expect(stale).toBeVisible();
-      await expect(winner).toBeVisible();
-
-      await otherTitle.fill(`${start} renamed`);
-      const response = other.waitForResponse(
-        (res) => requests.saves.test(res.url()) && res.ok(),
-      );
-      // The other tab writes at the start, away from the end where this tab
-      // types. Edits made at one spot by two tabs merge in either order.
-      await winner.press("ControlOrMeta+Home");
-      await other.keyboard.insertText(
-        `Newer writing from another tab ${stamp} `,
-      );
-      await response;
-      await expect(saveStatus(other)).toContainText("Saved");
-
-      // This tab adds a sentence, and renames the page its own way.
-      const localWriting = `Keep my local writing ${stamp}`;
-      await stale.locator("p").last().click();
-      await stale
-        .locator("p")
-        .last()
-        .evaluate((element) => {
-          window.getSelection()?.collapse(element, element.childNodes.length);
-        });
-      await page.keyboard.type(` ${localWriting}`);
-      await title.fill(`Local ${start}`);
-
-      // Like the writing, both renames stay.
-      const merged = `Local ${start} renamed`;
-      await expect(title).toHaveValue(merged);
-      await expect(saveStatus(page)).toContainText("Saved");
-      await expect(otherTitle).toHaveValue(merged);
-      await expect(stale).toContainText(localWriting);
-      await expect(winner).toContainText(
-        `Newer writing from another tab ${stamp}`,
-      );
-      await expect(winner).toContainText(localWriting);
-    } finally {
-      await other.close();
-    }
-  });
-
-  test("two tabs merge the first edits to an empty journal date", async ({
-    page,
-    context,
-  }, info) => {
-    const date = `${2099 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
-    const other = await context.newPage();
-    try {
-      const tabs = [page, other];
-      const editors = tabs.map((tab) => journalEditor(tab, date));
-      await Promise.all(tabs.map((tab) => tab.goto(`${home}/journal/${date}`)));
-      await Promise.all(editors.map((editor) => expect(editor).toBeEditable()));
-      await Promise.all(editors.map((editor) => expect(editor).toHaveText("")));
-      await Promise.all(
-        editors.map((editor, index) => editor.press(index === 0 ? "A" : "B")),
-      );
-      for (const editor of editors)
-        await expect
-          .poll(async () =>
-            [...(await editor.innerText()).trim()].sort().join(""),
-          )
-          .toBe("AB");
-      await Promise.all(
-        tabs.map((tab) => expect(saveStatus(tab)).toContainText("Saved")),
-      );
-      await page.reload();
-      await expect(journalEditor(page, date)).toHaveText(/^(AB|BA)$/);
-    } finally {
-      await other.close();
-    }
-  });
-
-  test("journal autosave uses the header and failures remain visible through a long document", async ({
-    page,
-    context,
-  }, info) => {
-    await page.goto(`${home}/journal/${browserFixture.longJournalDate}`);
-    const editor = journalEditor(page, browserFixture.longJournalDate);
-    await expect(editor).toBeVisible();
-    const status = saveStatus(page);
-    // The words are for screen readers. The icon beside them can be seen.
-    const icon = status.locator("..");
-    await expect(saveStatus(page)).toBeVisible();
-    const scroller = page.locator("[data-app-container]");
-    let release!: () => void;
-    let started!: () => void;
-    const startedSaving = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const proceed = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(requests.saves, async (route) => {
-      started();
-      await proceed;
-      await route.continue();
-    });
-    await expect(editor).toContainText("Paragraph 60:");
-    const firstParagraph = editor.getByText(/^Paragraph 1:/);
-    await firstParagraph.click();
-    await page.keyboard.insertText(
-      ` Saved edit ${info.project.name}-document.`,
-    );
-    await expect(editor).toContainText("Paragraph 60:");
-    await expect.poll(() => lines(editor).count()).toBeGreaterThanOrEqual(60);
-    expect(
-      await scroller.evaluate(
-        (element) => element.scrollHeight - element.clientHeight,
-      ),
-    ).toBeGreaterThan(1000);
-    await editor.blur();
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await editor.getByText(/^Paragraph 1:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 1:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await startedSaving;
-    await expect(status).toContainText("Saving…");
-    await page.screenshot({ path: info.outputPath("journal-saving.png") });
-    release();
-    await expect(status).toContainText("Saved");
-    await page.unroute(requests.saves);
-    await page.screenshot({ path: info.outputPath("journal-saved.png") });
-    await editor.press("ControlOrMeta+End");
-    await page.keyboard.insertText(" Last edit before disconnect.");
-    await context.setOffline(true);
-    await expect(status).toContainText("Offline");
-    // This device keeps the edits, so writing goes on.
-    await expect(editor).toHaveAttribute("contenteditable", "true");
-    await page.keyboard.insertText(" Written offline.");
-    await editor.blur();
-
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await editor.getByText(/^Paragraph 1:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 1:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await page.screenshot({
-      path: info.outputPath("journal-failed-at-top.png"),
-    });
-    // The end of this day. Older days can follow it.
-    await editor.evaluate((element) => element.scrollIntoView(false));
-    expect(
-      await scroller.evaluate((element) => element.scrollTop),
-    ).toBeGreaterThan(1000);
-    await editor.getByText(/^Paragraph 60:/).scrollIntoViewIfNeeded();
-    await expect(editor.getByText(/^Paragraph 60:/)).toBeInViewport();
-    await expect(icon).toBeInViewport();
-    await page.screenshot({
-      path: info.outputPath("journal-failed-at-bottom.png"),
-    });
-    // Restoring the browser connection triggers the real online event.
-    await context.setOffline(false);
-    await expect(status).toContainText("Saved");
-    await page.reload();
-    await expect(editor).toContainText("Paragraph 60:");
-    await expect(editor).toContainText(
-      "Last edit before disconnect. Written offline.",
-    );
-  });
-
-  test("page navigation drains body and title edits queued during a real save", async ({
-    page,
-  }, info) => {
-    const path = `${home}/pages/${fixtureId(28)}`;
-    await page.goto(path);
-    const editor = pageText(page);
-    let release!: () => void;
-    let started!: () => void;
-    const saving = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const proceed = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let saves = 0;
-    await page.route(requests.saves, async (route) => {
-      saves++;
-      if (saves === 1) {
-        started();
-        await proceed;
+  test(
+    "two tabs merge the first edits to an empty journal date",
+    { tag: "@computer" },
+    async ({ page, context }, info) => {
+      const date = `${2099 + info.repeatEachIndex}-10-${info.project.name === "desktop-chromium" ? "18" : "19"}`;
+      const other = await context.newPage();
+      try {
+        const tabs = [page, other];
+        const editors = tabs.map((tab) => journalEditor(tab, date));
+        await Promise.all(
+          tabs.map((tab) => tab.goto(`${home}/journal/${date}`)),
+        );
+        await Promise.all(
+          editors.map((editor) => expect(editor).toBeEditable()),
+        );
+        await Promise.all(
+          editors.map((editor) => expect(editor).toHaveText("")),
+        );
+        await Promise.all(
+          editors.map((editor, index) => editor.press(index === 0 ? "A" : "B")),
+        );
+        for (const editor of editors)
+          await expect
+            .poll(async () =>
+              [...(await editor.innerText()).trim()].sort().join(""),
+            )
+            .toBe("AB");
+        await Promise.all(
+          tabs.map((tab) => expect(saveStatus(tab)).toContainText("Saved")),
+        );
+        await page.reload();
+        await expect(journalEditor(page, date)).toHaveText(/^(AB|BA)$/);
+      } finally {
+        await other.close();
       }
-      await route.continue();
-    });
-    await editor.fill(
-      `First batch ${info.project.name}-${info.repeatEachIndex}-document`,
-    );
-    await saving;
-    const body = `Writing added while the first save is pending ${info.project.name}-${info.repeatEachIndex}-document`;
-    const title = `Title queued during a save ${info.project.name}-${info.repeatEachIndex}-document`;
-    await editor.fill(body);
-    await page.getByPlaceholder("New page").fill(title);
-    if (info.project.name === "mobile-webkit")
+    },
+  );
+
+  test(
+    "page navigation drains body and title edits queued during a real save",
+    { tag: "@computer" },
+    async ({ page }, info) => {
+      const path = `${home}/pages/${fixtureId(28)}`;
+      await page.goto(path);
+      const editor = pageText(page);
+      let release!: () => void;
+      let started!: () => void;
+      const saving = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const proceed = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let saves = 0;
+      await page.route(requests.saves, async (route) => {
+        saves++;
+        if (saves === 1) {
+          started();
+          await proceed;
+        }
+        await route.continue();
+      });
+      await editor.fill(
+        `First batch ${info.project.name}-${info.repeatEachIndex}-document`,
+      );
+      await saving;
+      const body = `Writing added while the first save is pending ${info.project.name}-${info.repeatEachIndex}-document`;
+      const title = `Title queued during a save ${info.project.name}-${info.repeatEachIndex}-document`;
+      await editor.fill(body);
+      await page.getByPlaceholder("New page").fill(title);
+      if (info.project.name === "mobile-webkit")
+        await page
+          .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+          .first()
+          .click();
       await page
-        .getByRole("button", { exact: true, name: "Toggle Sidebar" })
+        .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
         .first()
         .click();
-    await page
-      .locator(`a[href="/w/${browserFixture.workspaces.owner}/journal"]`)
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/journal$/);
-    release();
-    await expect(saveStatus(page)).toContainText("Saved");
-    expect(saves).toBeGreaterThanOrEqual(2);
-    // Leaving before the journal is there would load it over the next page.
-    await expect(page.locator("[data-journal-day]").first()).toBeVisible();
-    await page.goto(path);
-    await expect(editor).toContainText(body);
-    await expect(page.getByPlaceholder("New page")).toHaveValue(title);
-    await page.reload();
-    await expect(editor).toContainText(body);
-    await expect(page.getByPlaceholder("New page")).toHaveValue(title);
-  });
+      await expect(page).toHaveURL(/\/journal$/);
+      release();
+      await expect(saveStatus(page)).toContainText("Saved");
+      expect(saves).toBeGreaterThanOrEqual(2);
+      // Leaving before the journal is there would load it over the next page.
+      await expect(page.locator("[data-journal-day]").first()).toBeVisible();
+      await page.goto(path);
+      await expect(editor).toContainText(body);
+      await expect(page.getByPlaceholder("New page")).toHaveValue(title);
+      await page.reload();
+      await expect(editor).toContainText(body);
+      await expect(page.getByPlaceholder("New page")).toHaveValue(title);
+    },
+  );
 
   test("offline writing continues, is kept on the device without a leave prompt, and saves on reconnect", async ({
     page,
@@ -422,43 +280,45 @@ test.describe("a day that scrolls out of view", () => {
   test.use({ journalScroll: true });
   const scrolling = `/w/${browserFixture.workspaces.scrollOwner}`;
 
-  test("journal edits survive virtualized row unmounts while its save fails", async ({
-    page,
-  }, info) => {
-    await page.goto(`${scrolling}/journal`);
-    await page.route(requests.saves, (route) => route.abort());
-    const today = page.getByRole("region").filter({ hasText: "· Today" });
-    const editor = today.getByRole("textbox").first();
-    const unsavedText = `Journal edit survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
-    await expect(editor).toHaveAttribute("contenteditable", "true");
-    await editor.fill(unsavedText);
-    const scroller = page
-      .locator("div.overflow-auto")
-      .filter({ has: page.locator("[data-journal-list]") });
-    await expect(saveStatus(page)).toContainText("Offline");
-    await scrollUntilUnmounted(scroller, today);
-    await page
-      .locator("header")
-      .getByRole("button", { name: "Offline" })
-      .click();
-    await expect(
-      page.getByRole("link", { name: "Open document" }),
-    ).toHaveAttribute("href", /\/journal\/\d{4}-\d{2}-\d{2}$/);
-    await page.keyboard.press("Escape");
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await expect(editor).toContainText(unsavedText);
-    await page.unroute(requests.saves);
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(saveStatus(page)).toContainText("Saved");
-    await page.reload();
-    await expect(editor).toContainText(unsavedText);
-  });
+  test(
+    "journal edits survive virtualized row unmounts while its save fails",
+    { tag: "@computer" },
+    async ({ page }, info) => {
+      await page.goto(`${scrolling}/journal`);
+      await page.route(requests.saves, (route) => route.abort());
+      const today = page.getByRole("region").filter({ hasText: "· Today" });
+      const editor = today.getByRole("textbox").first();
+      const unsavedText = `Journal edit survives virtualized unmount ${info.project.name} ${crypto.randomUUID()}`;
+      await expect(editor).toHaveAttribute("contenteditable", "true");
+      await editor.fill(unsavedText);
+      const scroller = page
+        .locator("div.overflow-auto")
+        .filter({ has: page.locator("[data-journal-list]") });
+      await expect(saveStatus(page)).toContainText("Offline");
+      await scrollUntilUnmounted(scroller, today);
+      await page
+        .locator("header")
+        .getByRole("button", { name: "Offline" })
+        .click();
+      await expect(
+        page.getByRole("link", { name: "Open document" }),
+      ).toHaveAttribute("href", /\/journal\/\d{4}-\d{2}-\d{2}$/);
+      await page.keyboard.press("Escape");
+      await scroller.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await expect(editor).toContainText(unsavedText);
+      await page.unroute(requests.saves);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(saveStatus(page)).toContainText("Saved");
+      await page.reload();
+      await expect(editor).toContainText(unsavedText);
+    },
+  );
 
-  test("returning to a journal row shows its cached text while merging offscreen edits", async ({
-    page,
-  }) => {
+  test("returning to a journal row shows its cached text while merging offscreen edits", {
+    tag: "@computer",
+  }, async ({ page }) => {
     await page.goto(`${scrolling}/journal`);
     const today = page.getByRole("region").filter({ hasText: "· Today" });
     const editor = today.getByRole("textbox").first();

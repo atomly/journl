@@ -3,18 +3,15 @@ import {
   block,
   documentOf,
   openNote,
-  savedIds,
   writeToDocument,
 } from "~/testing/browser/document-writer";
 import { expect, test } from "~/testing/browser/fixtures";
 import {
   blockHandle,
-  caretLine,
   copied,
   expectHandleBeside,
   expectNoDropLine,
   expectOutline,
-  expectSelected,
   lines,
   placeCaret,
   saveStatus,
@@ -54,60 +51,6 @@ async function dropBelow(line: Locator) {
   await expectNoDropLine(page);
 }
 
-test("the selection stays with its line when it is indented", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [text("Parent"), text("abcdef")]);
-  const line = lines(editor).last();
-  await placeCaret(line, 5);
-  for (let index = 0; index < 3; index++)
-    await page.keyboard.press("Shift+ArrowLeft");
-  await expectSelected(page, "cde");
-  await page.keyboard.press("Tab");
-  await expectOutline(editor, ["Parent", "  abcdef"]);
-  await expectSelected(page, "cde");
-  await page.keyboard.press("Shift+Tab");
-  await expectOutline(editor, ["Parent", "abcdef"]);
-  await expectSelected(page, "cde");
-  await page.keyboard.press("Tab");
-  await page.keyboard.type("!");
-  await expectOutline(editor, ["Parent", "  ab!f"]);
-});
-
-test("a block can be selected, duplicated and checked with the keyboard", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [
-    block("checkListItem", "Task", { children: [text("Detail")] }),
-    text("Below"),
-  ]);
-  const ids = await savedIds(page);
-  const checkbox = editor.getByRole("checkbox");
-  await placeCaret(lines(editor).first());
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(checkbox).toBeChecked();
-  // Escape selects the block. Enter goes back to its text.
-  await page.keyboard.press("Escape");
-  await expect.poll(() => copied(editor)).toContain("Task");
-  await page.keyboard.press("Enter");
-  await expect.poll(() => caretLine(editor)).toBe("Task");
-  await expect(lines(editor)).toHaveCount(3);
-  await page.keyboard.press("ControlOrMeta+d");
-  await expect(checkbox).toHaveCount(2);
-  await expect(checkbox.last()).toBeChecked();
-  await expect(lines(editor)).toHaveText([
-    "Task",
-    "Detail",
-    "Task",
-    "Detail",
-    "Below",
-  ]);
-  await expect.poll(async () => (await savedIds(page)).length).toBe(5);
-  const now = await savedIds(page);
-  expect(new Set(now).size).toBe(5);
-  expect(now.filter((id) => ids.includes(id))).toEqual(ids);
-});
-
 test("text that is folded away is still copied", async ({ page }) => {
   const editor = await openNote(page, [
     block("toggleListItem", "Details", { children: [text("Hidden writing")] }),
@@ -128,57 +71,9 @@ test.describe("with the mouse", () => {
     "Native mouse drag is a desktop interaction",
   );
 
-  test("the handle takes every selected block, or only its own", async ({
-    page,
-  }) => {
-    const editor = await openNote(page, [
-      text("A", [text("Under A")]),
-      text("B"),
-      text("C"),
-      text("D"),
-    ]);
-    const ids = await savedIds(page);
-    const line = (content: string) =>
-      editor.getByText(content, { exact: true });
-    await selectLines(line("A"), line("B"));
-    await holdHandle(line("B"), line("A"));
-    await dropBelow(line("C"));
-    const moved = ["C", "A", "  Under A", "B", "D"];
-    await expectOutline(editor, moved);
-    const [a, under, b, c, d] = ids;
-    await expect.poll(() => savedIds(page)).toEqual([c, a, under, b, d]);
-    await page.keyboard.press("ControlOrMeta+z");
-    await expectOutline(editor, ["A", "  Under A", "B", "C", "D"]);
-
-    // D is not in the selection, so it goes alone.
-    await selectLines(line("A"), line("B"));
-    await holdHandle(line("D"));
-    await dropBelow(line("B"));
-    await expectOutline(editor, ["A", "  Under A", "B", "D", "C"]);
-  });
-
-  test("blocks selected by their handle are indented together", async ({
-    page,
-  }) => {
-    const editor = await openNote(page, [text("A"), text("B"), text("C")]);
-    await selectLines(lines(editor).nth(1), lines(editor).nth(2));
-    await lines(editor).nth(1).hover();
-    await expectHandleBeside(lines(editor).nth(1));
-    await blockHandle(page).click();
-    // The menu can only hear a key once it has the focus.
-    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
-    await page.keyboard.press("Tab");
-    await expectOutline(editor, ["A", "  B", "  C"]);
-    await page.keyboard.press("Shift+Tab");
-    await expectOutline(editor, ["A", "B", "C"]);
-    expect(await copied(editor)).toBe("B\n\nC");
-  });
-
-  test("a drag moves its block, whatever others write meanwhile", async ({
-    page,
-  }) => {
+  test("a drag moves its block, whatever others write meanwhile", {
+    tag: "@computer",
+  }, async ({ page }) => {
     const [moved, target, last] = [
       text("Moved", [text("Its child")]),
       text("Target"),

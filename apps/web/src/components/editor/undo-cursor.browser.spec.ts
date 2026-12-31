@@ -50,9 +50,9 @@ test("the next word after an undo or a redo goes where the step was", async ({
   await expectSaved(page);
 });
 
-test("an undo finds its place in a line that someone else changed", async ({
-  page,
-}) => {
+test("an undo finds its place in a line that someone else changed", {
+  tag: "@computer",
+}, async ({ page }) => {
   const { documentId, line, lineId } = await openTea(page);
   await page.keyboard.type(" and a cake");
   await expectSaved(page);

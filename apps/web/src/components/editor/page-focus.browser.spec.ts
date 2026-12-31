@@ -16,10 +16,9 @@ test.beforeEach(async ({ page }) => {
   await createPageFromSidebar(page);
 });
 
-test("page keyboard order follows header, title and document without changing toolbar access", async ({
-  page,
-  isMobile,
-}) => {
+test("page keyboard order follows header, title and document without changing toolbar access", {
+  tag: "@computer",
+}, async ({ page, isMobile }) => {
   const title = page.getByPlaceholder("New page");
   const editor = page.getByRole("textbox", {
     exact: true,

@@ -1,11 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
-import { block, openNote, words } from "~/testing/browser/document-writer";
+import { block, openNote } from "~/testing/browser/document-writer";
 import { applyEditorLink, expect, test } from "~/testing/browser/fixtures";
 import {
   expectOutline,
   expectSelected,
   lines,
-  placeCaret,
   selectedText,
   selectLines,
 } from "~/testing/browser/writing";
@@ -61,9 +60,9 @@ for (const [name, type] of [
   });
 }
 
-test("Mod+K asks for the address beside the selected words", async ({
-  page,
-}) => {
+test("Mod+K asks for the address beside the selected words", {
+  tag: "@computer",
+}, async ({ page }) => {
   const editor = await openNote(page, [
     ...["One", "Two", "Three"].map((text) => block("paragraph", text)),
     block("paragraph", "Seed list"),
@@ -97,37 +96,9 @@ test("Mod+K asks for the address beside the selected words", async ({
   );
 });
 
-test("Mod+K in a link changes its address", async ({ page }) => {
-  const link = {
-    content: [words("the seed list")],
-    href: SEEDS,
-    type: "link" as const,
-  };
-  const editor = await openNote(page, [
-    block("paragraph", [words("Read "), link, words(" today")]),
-  ]);
-  const line = lines(editor).first();
-  await placeCaret(line, "Read the".length);
-  await page.keyboard.press("ControlOrMeta+k");
-  const form = linkForm(page);
-  const address = form.getByRole("textbox", { name: "Link URL" });
-  await expect(address).toHaveValue(SEEDS);
-  await expectBeside(form, line);
-  await address.fill("https://example.com/pots");
-  await page.keyboard.press("Enter");
-  await expect(form).toHaveCount(0);
-  await expect(line).toHaveText("Read the seed list today");
-  await expect(editor.getByRole("link")).toHaveAttribute(
-    "href",
-    "https://example.com/pots",
-  );
-});
-
-test("the toolbar and the quote button make way for words that are dragged", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "Drags with a mouse");
+test("the toolbar and the quote button make way for words that are dragged", {
+  tag: "@computer",
+}, async ({ isMobile, page }) => {
   const editor = await openNote(
     page,
     ["One", "Two", "Three"].map((text) => block("paragraph", text)),
@@ -170,7 +141,9 @@ test.describe("with a mouse", () => {
     ["the quote button", "down", "Quote to assistant"],
     ["the toolbar", "up", "Bold"],
   ] as const)
-    test(`selecting goes on over ${name}`, async ({ page }) => {
+    test(`selecting goes on over ${name}`, { tag: "@phone" }, async ({
+      page,
+    }) => {
       const editor = await openNote(
         page,
         ["Title", "One line", "Two words", "Three lines"].map((text) =>

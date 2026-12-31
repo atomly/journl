@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "~/testing/browser/late";
 import { browserFixture } from "~/testing/browser/data";
 import { requests } from "~/testing/browser/fixtures";
 import { saveStatus } from "~/testing/browser/writing";

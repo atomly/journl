@@ -1,4 +1,4 @@
-import { test as publicTest } from "@playwright/test";
+import { test as publicTest } from "~/testing/browser/late";
 import { browserFixture } from "~/testing/browser/data";
 import { expect, test } from "~/testing/browser/fixtures";
 

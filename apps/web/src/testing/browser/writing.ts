@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "~/testing/browser/late";
 
 /**
  * What a person sees and does in an editor.

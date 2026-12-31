@@ -4,7 +4,7 @@ import {
   expect,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "~/testing/browser/late";
 import { journalTitle } from "~/lib/journal-date";
 import { browserFixture, fixtureId } from "./data";
 import { expectSelected, lines, selectLines } from "./writing";

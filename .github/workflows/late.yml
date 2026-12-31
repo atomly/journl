@@ -1,0 +1,86 @@
+name: Late pages
+
+# Only for one search: which browser tests fail when redraws or answers are late.
+on:
+  push:
+    branches: ["test/late-pages"]
+
+env:
+  FORCE_COLOR: 3
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  STRIPE_SECRET_KEY: 'sk_test_placeholder_for_build'
+  STRIPE_WEBHOOK_SECRET: 'whsec_build_placeholder'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./tooling/github/setup
+      - run: pnpm build
+        env:
+          PUBLIC_WEB_URL: http://localhost:3000
+      - run: tar -C apps/web -cf web-build.tar --exclude=.next/cache --exclude=.next/dev .next
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-preview-build
+          path: web-build.tar
+          retention-days: 1
+
+  late:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        late: [redraws, answers]
+        target:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-webkit, browser: webkit }
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./tooling/github/setup
+      - uses: ./tooling/github/playwright
+        with:
+          browser: ${{ matrix.target.browser }}
+          package: '@acme/web'
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      - run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      - env:
+          BROWSER_TEST_SERVER: build
+          LATE: ${{ matrix.late }}
+        run: pnpm --filter @acme/web test:browser --project=${{ matrix.target.project }} --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: late-${{ matrix.late }}-${{ matrix.target.browser }}-${{ matrix.shard }}
+          path: apps/web/test-results/
+          retention-days: 7
+
+  # The swipe test as it was before #865 has to fail, or late redraws prove nothing.
+  control:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./tooling/github/setup
+      - uses: ./tooling/github/playwright
+        with:
+          browser: chromium
+          package: '@acme/web'
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-preview-build
+      - run: tar -C apps/web -xf web-build.tar && rm web-build.tar
+      - run: git checkout 1c3145413 -- apps/web/src/components/editor/touch-gesture.browser.spec.ts
+      - env:
+          BROWSER_TEST_SERVER: build
+          LATE: redraws
+        run: pnpm --filter @acme/web test:browser --project=desktop-chromium touch-gesture

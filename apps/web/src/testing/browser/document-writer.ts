@@ -15,7 +15,7 @@ import {
   type APIResponse,
   expect,
   type Page,
-} from "@playwright/test";
+} from "~/testing/browser/late";
 import { documentProtocol } from "~/documents/protocol";
 import { browserFixture } from "./data";
 import { documentApi } from "./fixtures";

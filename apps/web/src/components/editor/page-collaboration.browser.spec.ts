@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "~/testing/browser/late";
 import { browserFixture } from "~/testing/browser/data";
 import { savedIds, writeToDocument } from "~/testing/browser/document-writer";
 import { documentApi, requests } from "~/testing/browser/fixtures";

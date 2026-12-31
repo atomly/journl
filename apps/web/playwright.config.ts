@@ -33,7 +33,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm exec jiti src/testing/browser/server.ts",
+    command:
+      "NODE_OPTIONS=\"--require $PWD/late-answers.cjs\" pnpm exec jiti src/testing/browser/server.ts",
     gracefulShutdown: { signal: "SIGTERM", timeout: 30_000 },
     reuseExistingServer: false,
     timeout: 240_000,

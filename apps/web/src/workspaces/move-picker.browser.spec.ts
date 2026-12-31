@@ -36,6 +36,23 @@ async function openPicker(scope: Page | Locator, page: Page, name: string) {
   await expectPanelOpen(page.getByRole("dialog", { name: /^Move / }));
 }
 
+/** A mouse that arrives moves more than once. */
+async function point(page: Page, name: string) {
+  await option(page, name).hover({ position: { x: 30, y: 10 } });
+  await option(page, name).hover({ position: { x: 40, y: 12 } });
+  await expect(option(page, name)).toHaveAttribute("aria-selected", "true");
+}
+
+async function expectInLaunch(page: Page) {
+  await page.goto(`/w/${work}/pages`);
+  await expect(
+    page
+      .getByRole("table", { name: "Pages" })
+      .getByRole("row")
+      .filter({ hasText: "Budget" }),
+  ).toContainText("Launch");
+}
+
 let garden: string;
 let work: string;
 
@@ -101,6 +118,45 @@ test("a search finds a folder in another workspace, by keyboard alone", async ({
   await toast(page).getByRole("button", { name: "Open" }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${work}/pages/`));
   await expect(page.getByPlaceholder("New page")).toHaveValue("Budget");
+});
+
+for (const [name, mark] of Object.entries({
+  "the arrow keys": (page: Page) => search(page).press("ArrowDown"),
+  "the mouse": (page: Page) => point(page, "Personal"),
+}))
+  test(`Enter picks what a search found, not a row marked with ${name}`, async ({
+    page,
+  }) => {
+    await openPicker(tree(page), page, "Budget");
+    await mark(page);
+    // It's the last of the rows that the search takes away.
+    await expect(option(page, "Personal")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await search(page).fill("laun");
+    await search(page).press("Enter");
+    await expect(toast(page)).toContainText("Moved to Work");
+    await expectInLaunch(page);
+  });
+
+test("the arrow keys go on when the list scrolls under the mouse", async ({
+  page,
+}) => {
+  const beds = Array.from({ length: 24 }, (_, index) => `Row ${index + 10}`);
+  await addPages(
+    page,
+    garden,
+    beds.map((name): [string, string[]] => [name, ["Tulips"]]),
+  );
+  await page.goto(`/w/${garden}/pages`);
+  await openPicker(page.getByRole("table", { name: "Pages" }), page, "Budget");
+  await point(page, "Row 11");
+  for (const name of beds.slice(2)) {
+    await search(page).press("ArrowDown");
+    await expect(option(page, name)).toHaveAttribute("aria-selected", "true");
+    await expect(option(page, name)).toBeInViewport();
+  }
 });
 
 test("Escape changes nothing, and a folder can't go into itself", async ({

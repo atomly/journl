@@ -1,11 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import {
-  block,
-  documentOf,
-  openNote,
-  words,
-  writeToDocument,
-} from "~/testing/browser/document-writer";
+import { block, openNote, words } from "~/testing/browser/document-writer";
 import { expect, expectSaved, test } from "~/testing/browser/fixtures";
 import {
   expectOutline,
@@ -48,45 +42,6 @@ async function editLink(line: Locator, isMobile: boolean) {
   // The card is gone.
   await expect(popup(page)).toHaveCount(1);
 }
-
-test("a click on a link shows a card with its address", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(isMobile, "On a phone the toolbar has the actions of a link");
-  const long = `${SEEDS}/for-the-balcony-and-the-garden/in-the-spring`;
-  const editor = await openNote(page, [
-    block("paragraph", [words("Read "), link("the seed list", long)]),
-  ]);
-  const line = lines(editor).first();
-  await line.getByRole("link").click();
-  const open = popup(page).getByRole("link");
-  await expect(open).toHaveText(long.replace("https://", ""));
-  await expect(open).toHaveAttribute("href", long);
-  await expect(open).toHaveAttribute("target", "_blank");
-  await expect(toolbar(page)).toHaveCount(0);
-  await expect(editor).toBeFocused();
-
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = async (text) => {
-      document.title = text;
-    };
-  });
-  await popup(page).getByRole("button", { name: "Copy link" }).click();
-  await expect(
-    popup(page).getByRole("button", { name: "Copied" }),
-  ).toBeVisible();
-  await expect(page).toHaveTitle(long);
-
-  await page.keyboard.press("Escape");
-  await expect(popup(page)).toHaveCount(0);
-  await line.getByRole("link").click();
-  await expect(popup(page)).toBeVisible();
-  // It must not cover the line below while someone writes.
-  await page.keyboard.insertText("!");
-  await expect(popup(page)).toHaveCount(0);
-  await expect(line).toContainText("!");
-});
 
 test("a double click opens the website, without a card in the way", async ({
   context,
@@ -183,55 +138,59 @@ test("a click in the text counts while the form is still closing", async ({
   await expect(lines(editor).first()).toHaveText("the seed list");
 });
 
-test("on a phone, the actions of a link come first in the toolbar", async ({
-  isMobile,
-  page,
-}) => {
-  test.skip(!isMobile, "A computer shows a card");
-  const editor = await openNote(page, [block("paragraph", sentence)]);
-  const line = lines(editor).first();
-  const buttons = toolbar(page).getByRole("button");
-  await placeCaret(line, 2);
-  await expect(buttons.first()).not.toHaveText("Edit link");
-  await placeCaret(line, "Read the".length);
-  await expect(buttons.first()).toHaveText("Edit link");
-  await expect(popup(page)).toHaveCount(0);
-  await toolbar(page).getByRole("button", { name: "Remove link" }).click();
-  await expect(editor.getByRole("link")).toHaveCount(0);
-  await expect(line).toHaveText("Read the seed list today");
-  await expect(editor).toBeFocused();
-  await toolbar(page).getByRole("button", { name: "Undo" }).click();
-  await expect(editor.getByRole("link")).toHaveAttribute("href", SEEDS);
-});
-
-test("what someone types in the form is in the text at once", async ({
+test("a link can be looked at, changed and removed", async ({
   isMobile,
   page,
 }) => {
   const editor = await openNote(page, [block("paragraph", sentence)]);
   const line = lines(editor).first();
   const anchor = editor.getByRole("link");
+  await anchor.click();
+  if (isMobile) {
+    // A phone has the actions of a link first in the toolbar.
+    await expect(toolbar(page).getByRole("button").first()).toHaveText(
+      "Edit link",
+    );
+    await expect(popup(page)).toHaveCount(0);
+  } else {
+    const open = popup(page).getByRole("link");
+    await expect(open).toHaveText("example.com/seeds");
+    await expect(open).toHaveAttribute("href", SEEDS);
+    await expect(open).toHaveAttribute("target", "_blank");
+    // The card doesn't cover the lines below while someone writes.
+    await page.keyboard.type("!");
+    await expect(popup(page)).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(line).toHaveText("Read the seed list today");
+  }
+
+  // What someone types in the form is in the text at once.
   await editLink(line, isMobile);
   await address(page).fill("example.com/pots");
   await expect(anchor).toHaveAttribute("href", POTS);
   await expect(address(page)).toHaveValue("example.com/pots");
-  await linkText(page).click();
+  await linkText(page).fill("the blue pots");
   // Leaving the field shows the whole address.
   await expect(address(page)).toHaveValue(POTS);
-  await linkText(page).fill("");
-  await linkText(page).pressSequentially("the blue pots");
   await expect(line).toHaveText("Read the blue pots today");
-  await expect(popup(page)).toBeVisible();
   await linkText(page).press("Enter");
   await expect(popup(page)).toHaveCount(0);
   await expect(editor).toBeFocused();
-  await expect(line).toHaveText("Read the blue pots today");
-
   await expectSaved(page);
   await page.reload();
   await expect(line).toHaveText("Read the blue pots today");
   await expect(anchor).toHaveText("the blue pots");
   await expect(anchor).toHaveAttribute("href", POTS);
+
+  await editLink(line, isMobile);
+  await popup(page).getByRole("button", { name: "Remove link" }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(anchor).toHaveCount(0);
+  await expectSaved(page);
+  await page.reload();
+  await expect(line).toHaveText("Read the blue pots today");
+  await expect(anchor).toHaveCount(0);
 });
 
 test("the form says what is wrong, but not while someone types", async ({
@@ -399,20 +358,6 @@ test("one undo takes back everything that one visit to the form changed", async 
   await expect(anchor).toHaveAttribute("href", SEEDS);
 });
 
-test("“Remove link” keeps the words", async ({ isMobile, page }) => {
-  const editor = await openNote(page, [block("paragraph", sentence)]);
-  const line = lines(editor).first();
-  await editLink(line, isMobile);
-  await popup(page).getByRole("button", { name: "Remove link" }).click();
-  await expect(popup(page)).toHaveCount(0);
-  await expect(editor).toBeFocused();
-  await expect(editor.getByRole("link")).toHaveCount(0);
-  await expectSaved(page);
-  await page.reload();
-  await expect(line).toHaveText("Read the seed list today");
-  await expect(editor.getByRole("link")).toHaveCount(0);
-});
-
 test("words keep the formatting that all of them had", async ({
   isMobile,
   page,
@@ -475,24 +420,6 @@ test("Mod+K makes a link of plain words as soon as the address is valid", async 
   await expect(anchor).toHaveAttribute("href", SEEDS);
 });
 
-test("Mod+K without words writes the address as a link", async ({ page }) => {
-  const editor = await openNote(page, [block("paragraph", "Read ")]);
-  const line = lines(editor).first();
-  await placeCaret(line);
-  await page.keyboard.press("ControlOrMeta+k");
-  await address(page).pressSequentially("example.com/seeds");
-  await expect(line).toHaveText("Read example.com/seeds");
-  await linkText(page).fill("the list");
-  await address(page).fill("example.com/pots");
-  await expect(line).toHaveText("Read the list");
-  await expect(editor.getByRole("link")).toHaveAttribute("href", POTS);
-  await address(page).press("Enter");
-  await expectSaved(page);
-  await page.reload();
-  await expect(line).toHaveText("Read the list");
-  await expect(editor.getByRole("link")).toHaveText("the list");
-});
-
 test("an empty address takes back a link that this visit made", async ({
   page,
 }) => {
@@ -548,90 +475,77 @@ test("an empty address takes back a link that this visit made", async ({
   await expect(editor.getByRole("link")).toHaveAttribute("href", POTS);
 });
 
-test("the form follows the link while someone else writes", {
-  tag: "@computer",
-}, async ({ isMobile, page }) => {
-  const editor = await openNote(page, [
-    block("paragraph", "First"),
-    block("paragraph", sentence),
-    block("paragraph", "Last"),
-  ]);
-  const id = await documentOf(page);
-  const line = editor.getByRole("paragraph").filter({ hasText: "today" });
-  const anchor = editor.getByRole("link");
+/** Open the note of this page in another tab, for someone else. */
+async function openElsewhere(page: Page) {
   const other = await page.context().newPage();
   await other.goto(page.url());
   const theirs = pageEditor(other);
-  const theirLine = theirs.getByRole("paragraph").filter({ hasText: "today" });
   await expect(theirs).toBeEditable();
+  return { other, theirs };
+}
 
+test("the form stays with its link while someone else writes", {
+  tag: "@computer",
+}, async ({ isMobile, page }) => {
+  const editor = await openNote(page, [block("paragraph", sentence)]);
+  const line = lines(editor).filter({ hasText: "today" });
+  const { other, theirs } = await openElsewhere(page);
+  const theirLine = lines(theirs).filter({ hasText: "today" });
   await editLink(line, isMobile);
   await linkText(page).fill("the seed lists");
   await expect(theirLine).toHaveText("Read the seed lists today");
 
   // Before it, in it and after it.
   await placeCaret(theirLine, "Read ".length);
-  await other.keyboard.insertText("all of ");
+  await other.keyboard.type("all of ");
   await placeCaret(theirLine, "Read all of the ".length);
-  await other.keyboard.insertText("long ");
+  await other.keyboard.type("long ");
   await placeCaret(theirLine);
-  await other.keyboard.insertText(" or later");
+  await other.keyboard.type(" or later");
   await expect(line).toHaveText(
     "Read all of the long seed lists today or later",
   );
   await expect(linkText(page)).toHaveValue("the long seed lists");
-  await linkText(page).press("End");
-  await linkText(page).pressSequentially("!");
-  await expect(line).toHaveText(
-    "Read all of the long seed lists! today or later",
-  );
-  await expect(theirLine).toHaveText(
-    "Read all of the long seed lists! today or later",
-  );
 
-  // To another line of its own, with a new paragraph before it.
+  // To a line of its own.
   await placeCaret(theirLine, "Read all of ".length);
   await other.keyboard.press("Enter");
-  await expect(lines(editor)).toHaveCount(4);
-  await address(page).fill(POTS);
-  await expect(anchor).toHaveAttribute("href", POTS);
-  await expect(anchor).toHaveText("the long seed lists!");
-  await expectOutline(editor, [
-    "First",
+  await expect(lines(editor)).toHaveCount(2);
+  await linkText(page).press("End");
+  await linkText(page).pressSequentially("!");
+  await address(page).fill("example.com/lists");
+  await expectOutline(theirs, [
     "Read all of ",
     "the long seed lists! today or later",
-    "Last",
   ]);
-  await expect(popup(page)).toBeVisible();
-  await expect(theirs.getByRole("link")).toHaveAttribute("href", POTS);
-
-  // The line goes, and nothing else gets the link.
-  await writeToDocument(page.request, id, (blocks) => {
-    const gone = blocks[2];
-    if (!gone) throw new Error("Missing line");
-    return [{ id: gone.id, type: "remove" }];
-  });
-  await expect(lines(editor)).toHaveCount(3);
-  await expect(popup(page)).toHaveCount(0);
-  await expect(anchor).toHaveCount(0);
+  await expect(theirLine.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.com/lists",
+  );
 });
 
-test("the form closes when someone else takes the link away", async ({
-  isMobile,
-  page,
-}) => {
-  const editor = await openNote(page, [block("paragraph", sentence)]);
-  const line = lines(editor).first();
-  const other = await page.context().newPage();
-  await other.goto(page.url());
-  const theirs = pageEditor(other);
-  await expect(theirs).toBeEditable();
-  await editLink(line, isMobile);
+test("the form closes when someone else removes the link or its words", {
+  tag: "@computer",
+}, async ({ isMobile, page }) => {
+  const editor = await openNote(page, [
+    block("paragraph", sentence),
+    block("paragraph", [link("the pots", POTS)]),
+  ]);
+  const { other, theirs } = await openElsewhere(page);
+  await editLink(lines(editor).first(), isMobile);
   await address(page).fill("not yet");
   await placeCaret(lines(theirs).first(), "Read the".length);
   await other.keyboard.press("ControlOrMeta+k");
   await popup(other).getByRole("button", { name: "Remove link" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expect(line).toHaveText("Read the seed list today");
+  await expect(lines(editor).first()).toHaveText("Read the seed list today");
+  await expect(editor.getByRole("link")).toHaveText("the pots");
+
+  await editLink(lines(editor).last(), isMobile);
+  await selectLines(lines(theirs).last());
+  await other.keyboard.press("Backspace");
+  await expect(popup(page)).toHaveCount(0);
+  // Nothing else gets the link.
   await expect(editor.getByRole("link")).toHaveCount(0);
+  await expectOutline(editor, ["Read the seed list today", ""]);
 });

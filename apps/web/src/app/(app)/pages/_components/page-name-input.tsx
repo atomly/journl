@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import { useRef, useState } from "react";
 import { maxTitleLength } from "~/documents/protocol";
@@ -24,7 +25,7 @@ export function PageNameInput({
   const [from] = useState(name);
   const leftWith = useRef<string>(undefined);
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       <Input
         // A name that failed comes back by itself. It must not take the focus.
         autoFocus={!failed}
@@ -51,10 +52,10 @@ export function PageNameInput({
         className="h-8 w-full"
       />
       {failed && (
-        <span role="alert" className="text-destructive text-xs">
+        <FieldError className="text-xs">
           Title not saved. Your draft is kept.
-        </span>
+        </FieldError>
       )}
-    </span>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@acme/ui/dialog";
-import { Field, FieldLabel } from "@acme/ui/field";
+import { Field, FieldError, FieldLabel } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import {
   Select,
@@ -157,11 +157,7 @@ export function JournalEntryConvertToPage({
               </SelectContent>
             </Select>
           </Field>
-          {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
+          <FieldError>{error}</FieldError>
           <div className="flex justify-end gap-2">
             <Button
               type="button"

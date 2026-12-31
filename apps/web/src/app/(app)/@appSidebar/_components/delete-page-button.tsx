@@ -11,8 +11,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@acme/ui/dialog";
+import { Spinner } from "@acme/ui/spinner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useMemo, useState, useTransition } from "react";
@@ -191,7 +192,7 @@ export function DeletePageDialog({
           >
             {showLoading ? (
               <>
-                <Loader2 className="animate-spin" />
+                <Spinner data-icon="inline-start" aria-hidden="true" />
                 Deleting...
               </>
             ) : (

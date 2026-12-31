@@ -3,10 +3,10 @@
 import { startWriting } from "@acme/better-editor/engine/open-note";
 import { useEditorInstance } from "@acme/better-editor/ui/editor-root";
 import type { Page } from "@acme/db/schema";
+import { Textarea } from "@acme/ui/textarea";
 import { cn } from "@acme/ui/utils";
 import { useRef, useSyncExternalStore } from "react";
 import type { PageTitle } from "~/components/editor/page-titles";
-import { ExpandingTextarea } from "~/components/ui/expanding-textarea";
 import { PageCreatedEvent } from "~/events/page-created-event";
 import { useAppEventHandler } from "~/hooks/use-app-event-handler";
 
@@ -77,7 +77,7 @@ export function PageTitleTextarea({
   );
 
   return (
-    <ExpandingTextarea
+    <Textarea
       ref={ref}
       value={snapshot.title}
       rows={1}
@@ -86,7 +86,7 @@ export function PageTitleTextarea({
       onKeyDown={handleKeyDown}
       placeholder={placeholder}
       className={cn(
-        "journl-editor-title border-0 bg-transparent px-0 outline-none placeholder:text-muted-foreground/60 forced-colors:focus-visible:outline-2",
+        "journl-editor-title block min-h-0 resize-none rounded-none border-0 bg-transparent px-0 placeholder:text-muted-foreground/60 focus-visible:ring-0 focus-visible:ring-offset-0 forced-colors:focus-visible:outline-2",
         className,
       )}
       {...rest}

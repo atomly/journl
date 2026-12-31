@@ -13,9 +13,10 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@acme/ui/sidebar";
+import { Spinner } from "@acme/ui/spinner";
 import { cn } from "@acme/ui/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, Files, Loader2 } from "lucide-react";
+import { ArrowRight, ChevronDown, Files } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useState } from "react";
@@ -151,27 +152,26 @@ function DraggableFolderRow({
               isActive={isActive}
               className="w-full pr-12"
               render={
-                <button
-                  type="button"
+                <CollapsibleTrigger
                   data-tree-drag-handle
-                  aria-expanded={isOpen}
                   aria-label={`${isOpen ? "Collapse" : "Expand"} ${folderName(folder.name)}`}
-                  onClick={() => setFolderOpen(folder.node_id, !isOpen)}
                   className="flex w-full min-w-0 items-center gap-1"
                 >
                   <TreeFolderIcon nodeId={folder.node_id} open={isOpen} />
                   <span className="line-clamp-1 min-w-0 flex-1 truncate text-left">
                     {folderName(folder.name)}
                   </span>
-                </button>
+                </CollapsibleTrigger>
               }
             />
 
             {isPending ? (
-              <output className="absolute top-1/2 right-7 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-sidebar-foreground/70 opacity-100">
-                <Loader2 className="size-3.5 animate-spin" />
-                <span className="sr-only">Folder is still being created</span>
-              </output>
+              <span className="absolute top-1/2 right-7 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-sidebar-foreground/70 opacity-100">
+                <Spinner
+                  aria-label="Folder is still being created"
+                  className="size-3.5"
+                />
+              </span>
             ) : (
               <Link
                 href={folderHref}

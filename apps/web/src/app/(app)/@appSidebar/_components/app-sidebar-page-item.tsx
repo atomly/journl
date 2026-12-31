@@ -208,8 +208,9 @@ export function AppSidebarPageItem({
                       <span className="truncate">{pageName(page?.title)}</span>
                     </Link>
                     {!!page && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
                         draggable
                         aria-label={`Drag reference to ${pageName(page.title)}`}
                         title="Drag into an editor to add a reference"
@@ -220,10 +221,10 @@ export function AppSidebarPageItem({
                             JSON.stringify({ pageId: page.id }),
                           );
                         }}
-                        className="pointer-events-none invisible absolute top-1/2 -left-1 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity group-focus-within/page-item:pointer-events-auto group-focus-within/page-item:visible group-focus-within/page-item:opacity-100 group-hover/page-item:pointer-events-auto group-hover/page-item:visible group-hover/page-item:opacity-100"
+                        className="pointer-events-none invisible absolute inset-y-0 -left-1 my-auto text-muted-foreground opacity-0 transition-opacity group-focus-within/page-item:pointer-events-auto group-focus-within/page-item:visible group-focus-within/page-item:opacity-100 group-hover/page-item:pointer-events-auto group-hover/page-item:visible group-hover/page-item:opacity-100"
                       >
                         ↗
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {actionsMenu}

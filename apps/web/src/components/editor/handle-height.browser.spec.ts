@@ -13,7 +13,7 @@ import { expect, journalEditor, test } from "~/testing/browser/fixtures";
 import {
   addBlockButton,
   blockHandle,
-  dropLines,
+  expectDropLine,
   expectOutline,
   lines,
 } from "~/testing/browser/writing";
@@ -225,20 +225,12 @@ test("the middle of a long block drags it and opens its menu", async ({
 
   await page.mouse.move(middle, y);
   await page.mouse.down();
-  const below = lines(editor).last();
   await page.mouse.move(middle + 10, y + 10, { steps: 4 });
   await expect(handle).toHaveAttribute("aria-pressed", "true");
-  // The page scrolls while the mouse rests near its edge.
+  // The page scrolls to its end while the mouse rests near the edge.
   await page.mouse.move(middle + 40, view.height - 8, { steps: 4 });
-  await expect(below).toBeInViewport({ ratio: 1 });
-  // It goes on for as long as there is something below.
-  await expect
-    .poll(async () => {
-      const end = await boxOf(below);
-      await page.mouse.move(end.x + 40, end.bottom - 3);
-      return (await dropLines(page)).length;
-    })
-    .toBe(1);
+  await expect(lines(editor).last()).toBeInViewport({ ratio: 1 });
+  await expectDropLine(page);
   await page.mouse.up();
   await expect(lines(editor).first()).toHaveText("Below");
 });

@@ -195,6 +195,13 @@ write a new ADR, link back to the old one and mark the old record and its
 index row `Superseded by` with a link to the replacement. Keep the original
 reasoning and number. See [the former save queue](docs/decisions/0006-save-queue.md).
 
+### Post Incident Reviews
+
+Write one when a problem shows that a check, a rule or a habit was missing, such as
+a red main or a fault that comes back. The [reviews](docs/incidents/README.md) say
+when, how and from which template. An ADR records what we chose. A review records
+what went wrong and what prevents it.
+
 ## Agent contributions
 
 - Follow the AGENTS.md files that apply to the code you change.

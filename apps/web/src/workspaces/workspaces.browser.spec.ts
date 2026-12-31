@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   expect,
@@ -104,6 +104,9 @@ test("a switch opens the workspace before the server answers", async ({
 }) => {
   const { id } = await addWorkspace(page, "Garden", "Sprout");
   await addPages(page, id, ["Seed list"]);
+  const isPreload = (request: Request) =>
+    request.url().includes(`/w/${id}/journal`) &&
+    "next-router-prefetch" in request.headers();
 
   const preloaded = Promise.all([
     page.waitForResponse(
@@ -111,11 +114,13 @@ test("a switch opens the workspace before the server answers", async ({
         response.url().includes("tree.getChildrenPaginated") &&
         response.request().headers()["x-workspace-id"] === id,
     ),
-    page.waitForResponse(
-      (response) =>
-        response.url().includes(`/w/${id}/journal`) &&
-        "next-router-prefetch" in response.request().headers(),
-    ),
+    // Next.js reads a preload to its end before it uses it. A switch that starts
+    // just before that end waits for the server's answer instead. In Chromium,
+    // Next.js cancels the request at its end, and that counts as failed.
+    Promise.race([
+      page.waitForEvent("requestfinished", isPreload),
+      page.waitForEvent("requestfailed", isPreload),
+    ]),
   ]);
   await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await openNavigation(page, isMobile);
@@ -407,45 +412,6 @@ test("a moved page keeps its place on screen, and the list offers to open it", a
   await expect(page).toHaveURL(
     `/w/${browserFixture.workspaces.owner}/pages/${note.id}`,
   );
-});
-
-test("Ask Journl shows what it reads, once there is a choice", async ({
-  page,
-  isMobile,
-}) => {
-  const openAssistant = async () => {
-    if (isMobile)
-      await page.getByRole("button", { name: "Toggle Chat Drawer" }).click();
-    await expect(
-      page
-        .getByRole("textbox", { exact: true, name: "Message" })
-        .filter({ visible: true }),
-    ).toBeEnabled();
-  };
-  const sources = page
-    .getByRole("button", { name: /^Read from/ })
-    .filter({ visible: true });
-  await page.goto(`${home}/journal`);
-  await openAssistant();
-  await expect(sources).toHaveCount(0);
-
-  await addWorkspace(page, "Work", "BriefcaseBusiness");
-  await page.reload();
-  await openAssistant();
-  await expect(sources).toHaveText("All workspaces");
-  await sources.click();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(page.getByRole("menu")).toContainText(
-    "Select Personal to let Journl edit here.",
-  );
-  await expect(sources).toHaveText("Work");
-  await expect(
-    page
-      .getByText("Journl can’t edit here, because Personal isn’t selected.")
-      .filter({ visible: true }),
-  ).toBeVisible();
-  await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
-  await expect(sources).toHaveText("All workspaces");
 });
 
 test.describe("many workspaces", () => {

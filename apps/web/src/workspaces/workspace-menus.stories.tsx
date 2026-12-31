@@ -1,4 +1,5 @@
-import type { ComponentProps } from "react";
+import { Input } from "@acme/ui/input";
+import { type ComponentProps, useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import preview from "../../.storybook/preview";
 import { WorkspaceHeading, WorkspaceMenu } from "./workspace-menus";
@@ -33,6 +34,44 @@ export const HeaderMenu = meta.story({
     await userEvent.click(trigger);
     await waitFor(() =>
       expect(screen.getByRole("dialog", { name: "Workspaces" })).toBeVisible(),
+    );
+  },
+});
+
+/** The button has the focus again, so a screen reader goes on from there. */
+export const HeaderMenuFocus = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", {
+      name: "Switch workspace, current workspace Personal",
+    });
+    const gone = () =>
+      waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(trigger);
+    await screen.findByRole("dialog", { name: "Workspaces" });
+    await userEvent.keyboard("{Escape}");
+    await gone();
+    await expect(trigger).toHaveFocus();
+    await userEvent.click(trigger);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Personal" }),
+    );
+    await gone();
+    await expect(trigger).toHaveFocus();
+    // But not when the menu opened something else to write in.
+    await userEvent.click(trigger);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "New workspace" }),
+    );
+    await gone();
+    await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveFocus();
+  },
+  render: function Render(args) {
+    const [creating, setCreating] = useState(false);
+    return (
+      <>
+        <WorkspaceMenu {...args} onCreate={() => setCreating(true)} />
+        {creating && <Input aria-label="Name" autoFocus />}
+      </>
     );
   },
 });

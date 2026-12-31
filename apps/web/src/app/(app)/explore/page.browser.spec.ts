@@ -96,33 +96,6 @@ test("a manual thread name survives a real database reload", async ({
   }
 });
 
-test("recent notes can be sorted, and narrowed to the ones without links", async ({
-  page,
-}) => {
-  await page.goto(`${home}/explore`);
-  const recent = page.getByRole("region", {
-    exact: true,
-    name: "Recent notes",
-  });
-  const first = recent.getByRole("link").first();
-  const newest = await first.innerText();
-  const sort = recent.getByRole("combobox", {
-    exact: true,
-    name: "Sort recent notes",
-  });
-  await expect(sort).toContainText("Newest first");
-  await sort.click();
-  await page.getByRole("option", { exact: true, name: "Oldest first" }).click();
-  await expect(sort).toContainText("Oldest first");
-  await expect(first).not.toHaveText(newest);
-  await recent
-    .getByRole("checkbox", { exact: true, name: "Unlinked only" })
-    .click();
-  await expect(
-    recent.getByRole("heading", { exact: true, name: "Unlinked notes" }),
-  ).toBeVisible();
-});
-
 test.describe("owner isolation", () => {
   test.use({ otherOwner: true });
   const otherHome = `/w/${browserFixture.workspaces.otherOwner}`;

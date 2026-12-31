@@ -263,6 +263,7 @@ test("a table and a card have a button of their own", async ({ page }) => {
 
   await editor.getByRole("cell", { name: "Tea" }).tap();
   await expect(blockBar(page)).toHaveCount(0);
+  await expectHandleBeside(editor.getByRole("table"));
   await blockHandle(page).tap();
   await action(page, "Table").tap();
   await expect(
@@ -299,6 +300,7 @@ test("a table and a card have a button of their own", async ({ page }) => {
 test("the bar works on every selected block", async ({ page }) => {
   const editor = await openNote(page, [...note(), block("paragraph", "Honey")]);
   await selectLines(lines(editor).nth(1), lines(editor).nth(2));
+  await expectHandleBeside(lines(editor).nth(1));
   await blockHandle(page).tap();
   await action(page, "Move blocks up").tap();
   await expectOutline(editor, ["Bread", "Jam", "Tea", "Honey"]);
@@ -318,6 +320,7 @@ test("a tablet has the menu", async ({ page }) => {
     .tap();
   await expect(editor).toBeEditable();
   await lines(editor).nth(1).tap();
+  await expectHandleBeside(lines(editor).nth(1));
   await blockHandle(page).tap();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(blockBar(page)).toHaveCount(0);

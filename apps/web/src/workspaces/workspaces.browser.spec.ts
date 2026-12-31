@@ -275,3 +275,33 @@ test("Ask Journl shows what it reads, once there is a choice", async ({
   await page.getByRole("menuitemcheckbox", { name: /^Personal/ }).click();
   await expect(sources).toHaveText("All workspaces");
 });
+
+test.describe("many workspaces", () => {
+  test.use({ workspaceReview: true });
+
+  test("dots look through the groups without switching workspace", {
+    tag: "@computer",
+  }, async ({ page }) => {
+    for (let number = 1; number <= 11; number++)
+      await addWorkspace(page, `Garden ${number}`);
+    await addWorkspace(page, "Last");
+    const pages = `/w/${browserFixture.workspaces.workspaceOwner}/pages`;
+    await page.goto(pages);
+    const dots = page.getByRole("button", { name: /^Show workspace group/ });
+    await expect(dots.first()).toHaveAttribute("aria-current", "true");
+    await expect(tab(page, "Last")).not.toBeInViewport();
+
+    // The dots grow during a press, so slide past the last one, not onto it.
+    await dots.nth(1).hover();
+    await page.mouse.down();
+    await page.getByRole("button", { name: "New workspace" }).hover();
+    await page.mouse.up();
+    await expect(tab(page, "Last")).toBeInViewport();
+    await expect(tab(page, "Personal")).not.toBeInViewport();
+    await expect(tab(page, "Personal")).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveURL(pages);
+
+    await dots.first().click();
+    await expect(tab(page, "Personal")).toBeInViewport();
+  });
+});

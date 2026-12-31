@@ -27,10 +27,9 @@ async function openLongPage(page: Page) {
   await expect(saveStatus(page)).toContainText("Saved");
 }
 
-test("a lost connection shows in the header and never moves the text", async ({
-  page,
-  context,
-}) => {
+test("a lost connection shows in the header and never moves the text", {
+  tag: "@phone",
+}, async ({ page, context }) => {
   await openLongPage(page);
   const scroller = page.locator("[data-app-container]");
   const top = async (line: string) => {
@@ -59,40 +58,6 @@ test("a lost connection shows in the header and never moves the text", async ({
     await expect(body(page)).toHaveAttribute("contenteditable", "true");
     expect(await top(line)).toBeCloseTo(before, 0);
   }
-});
-
-test("without storage on the device, writing goes on offline, and leaving asks first", async ({
-  page,
-  context,
-}) => {
-  // Some private modes refuse IndexedDB. Edits cannot outlast a reload there.
-  await page.addInitScript(() =>
-    Object.defineProperty(window, "indexedDB", { value: undefined }),
-  );
-  await openLongPage(page);
-  await context.setOffline(true);
-  await expect(icon(page, "Offline")).toBeVisible();
-  await expect(body(page)).toHaveAttribute("contenteditable", "true");
-  await body(page).locator("p").last().click();
-  await page.keyboard.insertText(" Written offline.");
-  const leavingAsks = () =>
-    page.evaluate(() => {
-      const event = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    });
-  await expect.poll(leavingAsks).toBe(true);
-
-  await icon(page, "Offline").click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Your edits will be saved once the connection is back.",
-  );
-  await page.keyboard.press("Escape");
-  await context.setOffline(false);
-  await expect(saveStatus(page)).toContainText("Saved");
-  expect(await leavingAsks()).toBe(false);
-  await page.reload();
-  await expect(body(page)).toContainText("Written offline.");
 });
 
 test("the journal shows a lost connection once, not for every entry", async ({

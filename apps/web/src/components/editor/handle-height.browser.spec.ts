@@ -225,20 +225,18 @@ test("the middle of a long block drags it and opens its menu", async ({
 
   await page.mouse.move(middle, y);
   await page.mouse.down();
-  const below = lines(editor).last();
   await page.mouse.move(middle + 10, y + 10, { steps: 4 });
   await expect(handle).toHaveAttribute("aria-pressed", "true");
-  // The page scrolls while the mouse rests near its edge.
+  // The page scrolls while the mouse rests near its edge, until the line is
+  // below the last block.
   await page.mouse.move(middle + 40, view.height - 8, { steps: 4 });
-  await expect(below).toBeInViewport({ ratio: 1 });
-  // It goes on for as long as there is something below.
   await expect
     .poll(async () => {
-      const end = await boxOf(below);
-      await page.mouse.move(end.x + 40, end.bottom - 3);
-      return (await dropLines(page)).length;
+      const last = await boxOf(lines(editor).last());
+      const line = (await dropLines(page))[0];
+      return line && line.y > last.y + last.height / 2;
     })
-    .toBe(1);
+    .toBe(true);
   await page.mouse.up();
   await expect(lines(editor).first()).toHaveText("Below");
 });

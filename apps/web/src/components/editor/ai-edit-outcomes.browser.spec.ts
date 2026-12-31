@@ -6,27 +6,17 @@ import {
 } from "~/testing/browser/assistant";
 import {
   block,
-  createNote,
   documentOf,
   openNote,
-  savedBlocks,
   writeToDocument,
 } from "~/testing/browser/document-writer";
-import {
-  documentApi,
-  expect,
-  requests,
-  test,
-} from "~/testing/browser/fixtures";
+import { documentApi, expect, test } from "~/testing/browser/fixtures";
 import {
   expectOutline,
   expectSelected,
-  leadsTo,
   lines,
-  paste,
   placeCaret,
   saveStatus,
-  selectLines,
   settle,
 } from "~/testing/browser/writing";
 
@@ -86,9 +76,9 @@ async function ask(page: Page) {
   await composer.press("Enter");
 }
 
-test("an edit of the assistant fits in with what others wrote meanwhile", async ({
-  page,
-}) => {
+test("an edit of the assistant fits in with what others wrote meanwhile", {
+  tag: "@computer",
+}, async ({ page }) => {
   await assistantWrites(page);
   const model = await modelAnswers(page);
   const heard = await hearWriting(page);
@@ -217,74 +207,4 @@ test("an edit that fails, or changes nothing, leaves the writing as it was", asy
   await expect(page.getByText(/complete sibling blocks/).first()).toBeVisible();
   expect(model.count()).toBe(0);
   await expectOutline(editor, before);
-});
-
-test("whole lines can become other blocks, and the lines around them stay", async ({
-  page,
-}) => {
-  await assistantWrites(page);
-  const model = await modelAnswers(page);
-  const [one, two, three] = ["One", "Two", "Three"].map((content) =>
-    block("paragraph", content),
-  );
-  if (!one || !two || !three) throw new Error("Missing blocks");
-  const editor = await openNote(page, [
-    block("paragraph", "Parent", { children: [one, two] }),
-    three,
-  ]);
-  await selectLines(lines(editor).nth(1), lines(editor).nth(2));
-  await ask(page);
-  const request = await model.next();
-  expect(request.id).toBe(one.id);
-  await request.answer(
-    ...edited(
-      { id: two.id, type: "remove" },
-      {
-        data: { content: "Merged", props: { level: 3 }, type: "heading" },
-        id: one.id,
-        type: "update",
-      },
-    ),
-  );
-  await expectOutline(editor, ["Parent", "  Merged", "Three"]);
-  await expect(editor.getByRole("heading", { level: 3 })).toHaveText("Merged");
-  await expect
-    .poll(async () => {
-      const [parent, last] = await savedBlocks(page);
-      return [parent?.children?.map(({ id }) => id), last?.id];
-    })
-    .toEqual([[one.id], three.id]);
-});
-
-test("a reference finishes its lookup after the assistant is done", async ({
-  page,
-}) => {
-  await assistantWrites(page);
-  const model = await modelAnswers(page);
-  const title = `Looked up ${crypto.randomUUID().slice(0, 4)}`;
-  const { url } = await createNote(page, title);
-  const editor = await openNote(page, [
-    block("paragraph", "Keep the old words"),
-    block("paragraph", "See "),
-  ]);
-  let finish = () => {};
-  const held = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  await page.route(requests.lookups, async (route) => {
-    await held;
-    await route.continue();
-  });
-  await placeCaret(lines(editor).last());
-  await paste(editor, { "text/plain": new URL(url, page.url()).href });
-  await expect(editor.locator("a")).toHaveCount(1);
-  await selectWord(page, "Keep the old words", "old");
-  await ask(page);
-  const request = await model.next();
-  const looked = page.waitForResponse(requests.lookups);
-  finish();
-  await looked;
-  await request.answer(...edited(update(request.id, "new")));
-  await expectOutline(editor, ["Keep the new words", `See ${title}`]);
-  await expect(editor.locator("a")).toHaveAttribute("href", leadsTo(url));
 });

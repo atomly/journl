@@ -11,13 +11,9 @@ const home = `/w/${browserFixture.workspaces.paginationOwner}`;
 
 test.use({ journalPagination: true });
 
-test("undo and redo appear when there is history and never close the phone keyboard", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "mobile-webkit",
-    "Only phones show the toolbar without a selection",
-  );
+test("undo and redo appear when there is history and never close the phone keyboard", {
+  tag: "@phone",
+}, async ({ page }) => {
   await page.goto(`${home}/explore`);
   await createPageFromSidebar(page);
   const editor = pageEditor(page);

@@ -39,9 +39,9 @@ async function follow(page: Page, mention: Locator) {
   await expect(card).toBeHidden();
 }
 
-test("a link to a block opens its note at that block, and marks it", async ({
-  page,
-}) => {
+test("a link to a block opens its note at that block, and marks it", {
+  tag: "@computer",
+}, async ({ page }) => {
   const target = block("paragraph", "The linked line");
   const note = await createNote(page, "A long note");
   await saveBlocks(page, note.documentId, [

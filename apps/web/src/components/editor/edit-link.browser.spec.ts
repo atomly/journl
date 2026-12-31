@@ -548,10 +548,9 @@ test("an empty address takes back a link that this visit made", async ({
   await expect(editor.getByRole("link")).toHaveAttribute("href", POTS);
 });
 
-test("the form follows the link while someone else writes", async ({
-  isMobile,
-  page,
-}) => {
+test("the form follows the link while someone else writes", {
+  tag: "@computer",
+}, async ({ isMobile, page }) => {
   const editor = await openNote(page, [
     block("paragraph", "First"),
     block("paragraph", sentence),

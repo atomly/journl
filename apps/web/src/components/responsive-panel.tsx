@@ -1,6 +1,11 @@
 "use client";
 
-import { Drawer, DrawerContent, DrawerTitle } from "@acme/ui/drawer";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@acme/ui/drawer";
 import {
   Popover,
   PopoverContent,
@@ -60,56 +65,51 @@ export function ResponsivePanel({
   triggerLabel?: string;
 }) {
   const phone = useIsMobile();
-  const button = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
+  // Only the one in use may answer a press. The other one would open when the
+  // press closes this one.
   return (
-    <>
-      <Popover onOpenChange={onOpenChange} open={open && !phone}>
+    <Popover
+      onOpenChange={phone ? undefined : onOpenChange}
+      open={open && !phone}
+    >
+      <Drawer
+        onOpenChange={phone ? onOpenChange : undefined}
+        open={open && phone}
+      >
         {trigger && (
           <PopoverTrigger
-            ref={button}
+            // It only knows about the small panel, and an open button has a color.
+            aria-expanded={open}
             aria-label={triggerLabel}
-            render={trigger}
+            render={<DrawerTrigger render={trigger} />}
           />
         )}
-        <PopoverContent
-          {...position}
-          className={cn(
-            "flex max-h-[min(--spacing(108),var(--available-height))] flex-col gap-0 overflow-hidden p-0",
-            className,
-          )}
-          collisionPadding={12}
-          finalFocus={finalFocus}
-          initialFocus={initialFocus}
-        >
-          <PopoverTitle className="sr-only">{title}</PopoverTitle>
-          {children}
-        </PopoverContent>
-      </Popover>
-      <Drawer onOpenChange={onOpenChange} open={open && phone}>
         <DrawerContent
           ref={drawer}
           // It can open from another dialog, such as the sidebar.
           dimNested
           className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-popover-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
-          // The drawer has no button of its own, and Safari doesn't focus one
-          // that is tapped. What the panel opened can have the focus already.
-          finalFocus={
-            finalFocus ??
-            (trigger &&
-              (() => {
-                const now = document.activeElement;
-                const free =
-                  now === document.body || drawer.current?.contains(now);
-                return free ? button.current : false;
-              }))
-          }
+          finalFocus={finalFocus}
           initialFocus={drawer}
         >
           <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {children}
         </DrawerContent>
       </Drawer>
-    </>
+      <PopoverContent
+        {...position}
+        className={cn(
+          "flex max-h-[min(--spacing(108),var(--available-height))] flex-col gap-0 overflow-hidden p-0",
+          className,
+        )}
+        collisionPadding={12}
+        finalFocus={finalFocus}
+        initialFocus={initialFocus}
+      >
+        <PopoverTitle className="sr-only">{title}</PopoverTitle>
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }

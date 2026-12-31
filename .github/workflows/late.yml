@@ -19,15 +19,14 @@ jobs:
       fail-fast: false
       matrix:
         pr:
-          - { name: '886', commit: 3e104a0c9512477b71c44db44278b8c2edb8ad90 }
-          - { name: '884', commit: 20b496fe3939d51e42a90ede361fd371ac3af167 }
+          - { name: 'dropold', commit: 1d7af83dc84aa4a470fc07c3e69a267dd13d0747 }
+          - { name: 'dropnew', commit: 0baf9c884caa137dcb4cb66aaab238186f64c53d }
           - { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c }
-          - { name: 'waitsC', commit: 53f69f03a6903794dd204948dec1ff66a6b8434c }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 41d96360e9c55c0e574991c73a07ac9cc76e70c0
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} b951765380a1b457b2e6377da20a8b0096f9fca2
       - uses: ./tooling/github/setup
       - run: pnpm build
         env:
@@ -46,26 +45,22 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 4
       matrix:
-        pr:
-          - { name: '886', commit: 3e104a0c9512477b71c44db44278b8c2edb8ad90, files: '/workspaces/move-picker\.browser', late: press, rounds: 3 }
-          - { name: '886', commit: 3e104a0c9512477b71c44db44278b8c2edb8ad90, files: '/workspaces/move-picker\.browser', late: redraws, rounds: 3 }
-          - { name: '886', commit: 3e104a0c9512477b71c44db44278b8c2edb8ad90, files: '/workspaces/move-picker\.browser', late: answers, rounds: 3 }
-          - { name: '884', commit: 20b496fe3939d51e42a90ede361fd371ac3af167, files: '/components/editor/block-bar\.browser /workspaces/workspaces\.browser /workspaces/move-picker\.browser /components/title-menus\.browser', late: press, rounds: 3 }
-          - { name: '884', commit: 20b496fe3939d51e42a90ede361fd371ac3af167, files: '/components/editor/block-bar\.browser /workspaces/workspaces\.browser /workspaces/move-picker\.browser /components/title-menus\.browser', late: redraws, rounds: 3 }
-          - { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c, files: '/zz-preload', late: none, rounds: 1 }
-          - { name: 'waitsC', commit: 53f69f03a6903794dd204948dec1ff66a6b8434c, files: '/workspaces/workspaces\.browser', late: press, rounds: 3 }
-          - { name: 'waitsC', commit: 53f69f03a6903794dd204948dec1ff66a6b8434c, files: '/workspaces/workspaces\.browser', late: redraws, rounds: 3 }
-          - { name: 'waitsC', commit: 53f69f03a6903794dd204948dec1ff66a6b8434c, files: '/workspaces/workspaces\.browser', late: answers, rounds: 3 }
-        target:
-          - { project: desktop-chromium, browser: chromium }
-          - { project: mobile-webkit, browser: webkit }
+        include:
+          - pr: { name: 'dropold', commit: 1d7af83dc84aa4a470fc07c3e69a267dd13d0747, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 1 }
+            target: { project: desktop-chromium, browser: chromium }
+          - pr: { name: 'dropnew', commit: 0baf9c884caa137dcb4cb66aaab238186f64c53d, files: '/editor/handle-height\.browser /editor/block-drop-line\.browser /zz-drop', late: none, rounds: 3 }
+            target: { project: desktop-chromium, browser: chromium }
+          - pr: { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c, files: '/zz-preload', late: none, rounds: 1 }
+            target: { project: desktop-chromium, browser: chromium }
+          - pr: { name: 'preload', commit: 567d7f89426d0d09a3987a2dbc3e31d7a6334b9c, files: '/zz-preload', late: none, rounds: 1 }
+            target: { project: mobile-webkit, browser: webkit }
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} 41d96360e9c55c0e574991c73a07ac9cc76e70c0
+      - run: bash .github/late.sh merge ${{ matrix.pr.commit }} b951765380a1b457b2e6377da20a8b0096f9fca2
       - uses: ./tooling/github/setup
       - uses: ./tooling/github/playwright
         with:

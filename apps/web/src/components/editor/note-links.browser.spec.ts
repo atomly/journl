@@ -187,6 +187,9 @@ test("a tap or a click picks a note, and undo brings back the text", async ({
   await addPage(page, `${word} balcony`);
   const editor = pageEditor(page);
   await editor.pressSequentially(`See @${word}`);
+  // Until the last answer is there, older ones show more notes, and the rows
+  // still move.
+  await expect(menu(page).getByRole("option")).toHaveCount(1);
   await menu(page)
     .getByRole("option", { name: `${word} balcony` })
     .click();

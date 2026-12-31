@@ -132,6 +132,9 @@ test("the link button is beside “Display as” while only a link is selected",
   await button.click();
   await expect(address(page)).toHaveValue(SEEDS);
   await expect(linkText(page)).toHaveValue("the seed list");
+  // The form gets the focus a moment after it shows. Until then, the note
+  // gets the keys.
+  await expect(address(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await selectLines(lines(editor).last());
   await expect(toolbar(page)).toBeVisible();

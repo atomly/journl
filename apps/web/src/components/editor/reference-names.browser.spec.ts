@@ -77,6 +77,13 @@ async function watchChip(page: Page) {
   }, CHIP);
 }
 
+/** How the first chip has looked, once a frame has shown it. */
+async function looksOfChip(page: Page) {
+  const looks = () => page.evaluate(() => window.chipLooks);
+  await expect.poll(async () => (await looks()).length).toBeGreaterThan(0);
+  return looks();
+}
+
 /** What the first chip has said since {@link watchChip}, in order. */
 const chipNames = (page: Page) =>
   page.evaluate(() =>
@@ -134,13 +141,15 @@ test("a page shows the names of the notes it refers to from its first frame", as
 
   await watchChip(page);
   const previews = await holdPreviews(page);
+  const connected = page.waitForResponse(requests.changes);
   await page.reload();
   const chip = editor.locator("a");
   await expect(chip).toHaveText(title);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(1000);
+  // The page connects last, so any request for a preview is out by now.
+  await connected;
   expect(previews.asked()).toBe(0);
-  const looks = await page.evaluate(() => window.chipLooks);
+  const looks = await looksOfChip(page);
   expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));
   expect(new Set(looks.map(({ width }) => width)).size).toBe(1);
 
@@ -169,11 +178,13 @@ test("journal days show the names of the notes they refer to from their first fr
 
   await watchChip(page);
   const previews = await holdPreviews(page);
+  const connected = page.waitForResponse(requests.changes);
   await page.reload();
   await expect(editor.locator("a")).toHaveText(title);
-  await page.waitForTimeout(1000);
+  // The page connects last, so any request for a preview is out by now.
+  await connected;
   expect(previews.asked()).toBe(0);
-  const looks = await page.evaluate(() => window.chipLooks);
+  const looks = await looksOfChip(page);
   expect(new Set(looks.map(({ text }) => text))).toEqual(new Set([title]));
   expect(new Set(looks.map(({ width }) => width)).size).toBe(1);
 });

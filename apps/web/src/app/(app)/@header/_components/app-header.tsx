@@ -16,7 +16,7 @@ const SHOW_SCROLL_DELTA = SHOW_AT_SCROLL_TOP * 6;
 export function AppHeader({ className, ...props }: AppHeaderProps) {
   const isMobile = useIsMobile();
   const { scrollElement } = useAppLayout();
-  const { arriving } = useJournal();
+  const { arriving, movedByList } = useJournal();
   const [scrolledAway, setScrolledAway] = useState(false);
   const hasSaveProblem = useHasSaveProblem();
   const isHidden = scrolledAway && !hasSaveProblem;
@@ -41,14 +41,16 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
     };
 
     let lastScrollY = getScrollTop();
+    movedByList.current = 0;
     let directionDistance = 0;
     let animationFrameId: number | null = null;
     setScrolledAway(false);
 
     const updateVisibility = () => {
       const currentScrollY = getScrollTop();
-      const delta = currentScrollY - lastScrollY;
+      const delta = currentScrollY - lastScrollY - movedByList.current;
       lastScrollY = currentScrollY;
+      movedByList.current = 0;
 
       // Only the reader's own scrolling hides the header.
       if (currentScrollY <= SHOW_AT_SCROLL_TOP || arriving.current) {
@@ -94,7 +96,7 @@ export function AppHeader({ className, ...props }: AppHeaderProps) {
         window.cancelAnimationFrame(animationFrameId);
       }
     };
-  }, [arriving, isMobile, scrollElement]);
+  }, [arriving, movedByList, isMobile, scrollElement]);
 
   // Client navigation retains pointer focus; only keyboard focus should keep
   // the header visible while the content scrolls.

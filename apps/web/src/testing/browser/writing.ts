@@ -156,15 +156,8 @@ export async function selectLines(from: Locator, to: Locator = from) {
  * goes to the end. The Home and End keys differ per platform.
  */
 export async function placeCaret(line: Locator, characters?: number) {
-  const hadFocus = await line.evaluate(
-    (element) =>
-      document.activeElement === element.closest("[contenteditable=true]"),
-  );
   await line.click();
   await settle(line.page());
-  // For 200 ms after it gets the focus, the editor can take a caret at the very
-  // start for one that the browser put there, and moves it back.
-  if (!hadFocus) await line.page().waitForTimeout(200);
   await line.evaluate((element, characters) => {
     if (characters === undefined) {
       getSelection()?.collapse(element, element.childNodes.length);

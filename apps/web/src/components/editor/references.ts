@@ -1,10 +1,10 @@
 import { selectedBlock } from "@acme/better-editor/engine/commands";
 import { blockAt, type IdFactory } from "@acme/better-editor/engine/identity";
 import { required } from "@acme/better-editor/engine/required";
+import { BlockSelection } from "@acme/better-editor/engine/selection";
 import { asOneStep } from "@acme/better-editor/engine/undo-step";
 import type { ReferenceProps } from "@acme/document";
 import type { EditorState } from "@tiptap/pm/state";
-import { NodeSelection } from "@tiptap/pm/state";
 
 /** A cell can contain inline forms; document embeds require owned document targets. */
 export function referenceDisplayAllowed(
@@ -107,9 +107,6 @@ export function convertReference(
   }
   const cardPos =
     target.pos +
-    (nodes.length && before.size ? required(nodes[0]).nodeSize : 0) +
-    1;
-  return transaction.setSelection(
-    NodeSelection.create(transaction.doc, cardPos),
-  );
+    (nodes.length && before.size ? required(nodes[0]).nodeSize : 0);
+  return transaction.setSelection(BlockSelection.at(transaction.doc, cardPos));
 }

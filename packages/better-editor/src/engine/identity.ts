@@ -1,7 +1,6 @@
 import { Extension } from "@tiptap/core";
 import { Fragment, type Node, Slice } from "@tiptap/pm/model";
 import {
-  NodeSelection,
   Plugin,
   Selection,
   TextSelection,
@@ -17,6 +16,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { pastedSlice } from "../serialization/copied-slice";
 import { defaultBody } from "./compile";
 import { required } from "./required";
+import { BlockSelection } from "./selection";
 
 export type IdFactory = () => string;
 
@@ -222,7 +222,7 @@ export function identityPlugin(createId: IdFactory): Plugin {
           if (!target.node.firstChild?.isAtom) return false;
           view.dispatch(
             view.state.tr.setSelection(
-              NodeSelection.create(view.state.doc, target.pos),
+              BlockSelection.at(view.state.doc, target.pos),
             ),
           );
           return false;

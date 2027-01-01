@@ -9,6 +9,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { type ReactNode, useEffect, useState } from "react";
 import { blockBodyAtPointer } from "../engine/block-hit-test";
+import { hasBlockSelection } from "../engine/block-selection";
 import { selectedBlock } from "../engine/commands";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
@@ -47,7 +48,8 @@ export function EditorContextMenu({
         (!keyboard && lastPress() !== "mouse") ||
         target.closest("a[href],button,input,select,textarea") ||
         (!editor.state.selection.empty &&
-          !(editor.state.selection instanceof NodeSelection))
+          !(editor.state.selection instanceof NodeSelection) &&
+          !hasBlockSelection(editor.state))
       )
         return;
       const clicked = target.closest<HTMLElement>("[data-block-id]");

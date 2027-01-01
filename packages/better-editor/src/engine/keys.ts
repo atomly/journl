@@ -7,7 +7,11 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { clearBlockSelection, hasBlockSelection } from "./block-selection";
+import {
+  extendBlockSelection,
+  hasBlockSelection,
+  leaveBlockSelection,
+} from "./block-selection";
 import {
   duplicateSelectedBlock,
   selectedBlock,
@@ -21,12 +25,11 @@ import {
   change,
   deleteForward,
   enter,
-  hasWholeBlocks,
+  escapeKey,
   indent,
   indentSelected,
   leavesWhenEmpty,
   lineBreak,
-  selectBlock,
 } from "./key-rules";
 import { pressInSlashMenu } from "./suggestions";
 import { takeBackFormatting } from "./take-back-formatting";
@@ -84,8 +87,7 @@ export function keysExtension(createId: IdFactory) {
               );
             },
             // A stray letter never replaces whole blocks.
-            handleTextInput: ({ composing, state }) =>
-              composing ? hasBlockSelection(state) : hasWholeBlocks(state),
+            handleTextInput: ({ state }) => hasBlockSelection(state),
           },
         }),
       ];
@@ -104,7 +106,7 @@ export function keysExtension(createId: IdFactory) {
  * again in a line that is new by then, and the first letter would stay.
  */
 export function writeBehindBlocks(view: EditorView, createId: IdFactory) {
-  if (!view.editable || !hasWholeBlocks(view.state)) return;
+  if (!view.editable || !hasBlockSelection(view.state)) return;
   const end = enter(view.state, createId);
   if (typeof end !== "string") view.dispatch(end);
 }
@@ -146,7 +148,13 @@ function bindings(
     say(backspace)(state, dispatch, view);
   const eraseForward = say(deleteForward);
   const leave = (at: "start" | "end") =>
-    say((state) => clearBlockSelection(state, at) ?? "browser");
+    say((state) => leaveBlockSelection(state, at) ?? "browser");
+  const extend = (direction: -1 | 1) =>
+    say((state) =>
+      hasBlockSelection(state)
+        ? (extendBlockSelection(state, direction) ?? "nothing")
+        : "browser",
+    );
   return {
     // First, because a shortcut below can use the same keys, such as Ctrl+D.
     ...((isMacOS() || isiOS()) && {
@@ -165,7 +173,7 @@ function bindings(
     Delete: eraseForward,
     Enter: say((state) => enter(state, createId)),
     Escape: run((state) => {
-      const answer = clearBlockSelection(state) ?? selectBlock(state);
+      const answer = escapeKey(state);
       return typeof answer === "string" ? null : answer;
     }),
     "Mod-Alt-0": type(defaultName(editor.schema)),
@@ -202,6 +210,8 @@ function bindings(
     ),
     "Mod-Shift-s": mark("strike"),
     "Mod-u": mark("underline"),
+    "Shift-ArrowDown": extend(1),
+    "Shift-ArrowUp": extend(-1),
     "Shift-Backspace": erase,
     "Shift-Enter": say(lineBreak),
     "Shift-Tab": say((state) => indent(state, true)),

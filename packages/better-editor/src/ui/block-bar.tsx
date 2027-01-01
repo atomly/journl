@@ -2,7 +2,6 @@
 
 import { Drawer, DrawerContent, DrawerTitle } from "@acme/ui/drawer";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 import { isInTable } from "@tiptap/pm/tables";
 import { Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -175,13 +174,7 @@ function selectAgain(editor: Editor, ids: readonly string[] = []) {
   if (!first || !last) return;
   // The next action for a table can be for the same cells.
   if (isInTable(state) && now.length === 1 && now[0] === first) return first;
-  editor.view.dispatch(
-    first === last
-      ? state.tr.setSelection(
-          NodeSelection.create(state.doc, blockAt(state.doc, first).pos),
-        )
-      : selectBlocks(state, first, last),
-  );
+  editor.view.dispatch(selectBlocks(state, first, last));
   return first;
 }
 

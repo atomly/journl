@@ -13,7 +13,7 @@ import {
 } from "./block-drag";
 import { createEditor } from "./editor";
 import { blockAt } from "./identity";
-import { BlockRangeSelection } from "./selection";
+import { BlockSelection } from "./selection";
 
 function fixture() {
   const element = document.createElement("div");
@@ -192,7 +192,7 @@ test("selected sibling ranges move together and keep their descendants", () => {
     const last = blockAt(f.editor.state.doc, "last");
     f.editor.view.dispatch(
       f.editor.state.tr.setSelection(
-        BlockRangeSelection.create(f.editor.state.doc, 0, last.pos),
+        BlockSelection.create(f.editor.state.doc, 0, last.pos),
       ),
     );
     startBlockDrag(f.editor, "code");

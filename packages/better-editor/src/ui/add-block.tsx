@@ -2,7 +2,7 @@
 
 import { Button } from "@acme/ui/button";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { TextSelection } from "@tiptap/pm/state";
 import { Plus } from "lucide-react";
 import {
   useCallback,
@@ -17,6 +17,7 @@ import { editBlocks, selectedBlock } from "../engine/commands";
 import { createEditorId } from "../engine/id";
 import { blockAt } from "../engine/identity";
 import { onPagePointer } from "../engine/page-pointer";
+import { BlockSelection } from "../engine/selection";
 import { slashKey } from "../engine/suggestions";
 import { EditorHint, isPointerClick } from "./controls";
 
@@ -28,9 +29,7 @@ function addBlock(editor: Editor, id: string, above: boolean) {
   if (editor.isDestroyed || !editor.isEditable) return;
   const { doc } = editor.state;
   editor.view.dispatch(
-    editor.state.tr.setSelection(
-      NodeSelection.create(doc, blockAt(doc, id).pos),
-    ),
+    editor.state.tr.setSelection(BlockSelection.at(doc, blockAt(doc, id).pos)),
   );
   const target = selectedBlock(editor.state);
   if (!target) return;

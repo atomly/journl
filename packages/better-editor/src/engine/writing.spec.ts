@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { clipboardText } from "../serialization/clipboard";
 import { fromTiptapDocument } from "../serialization/tiptap";
@@ -17,6 +17,7 @@ import { selectedBlock } from "./commands";
 import { openPrivateDocument } from "./editor";
 import { blockAt, identityExtension } from "./identity";
 import { keysExtension } from "./keys";
+import { BlockSelection } from "./selection";
 import { defaultSlashItems, setSlashItems } from "./slash-items";
 import { slashKey, suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
@@ -245,7 +246,7 @@ test("block changes, colors, and moves preserve descendants and citation targets
     const child = blockAt(editor.state.doc, "child");
     editor.view.dispatch(
       editor.state.tr.setSelection(
-        NodeSelection.create(editor.state.doc, child.pos),
+        BlockSelection.at(editor.state.doc, child.pos),
       ),
     );
     expect(selectedBlock(editor.state)).toMatchObject({

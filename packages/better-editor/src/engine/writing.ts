@@ -1,7 +1,6 @@
 import type { Node, Schema } from "@tiptap/pm/model";
 import {
   type EditorState,
-  NodeSelection,
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
@@ -10,7 +9,7 @@ import { type DocumentBlock, readBlock } from "../spec/reader";
 import { editBlocks, selectedBlocks, setTextMark } from "./commands";
 import { definitionOf, firstBlock } from "./compile";
 import type { IdFactory } from "./identity";
-import { restoreSelection } from "./selection";
+import { BlockSelection, restoreSelection } from "./selection";
 import { isToggle, nestSection, setCollapsed } from "./toggle";
 import { asOneStep } from "./undo-step";
 
@@ -120,7 +119,7 @@ export function turnInto(
                 : 0),
           ),
         )
-      : NodeSelection.create(transaction.doc, pos),
+      : BlockSelection.at(transaction.doc, pos),
   );
   if (isToggle(replacement) && !(isToggle(body) && body.type.name === type)) {
     setCollapsed(transaction, [id], false);

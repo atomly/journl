@@ -1,12 +1,6 @@
 import { type Editor, Extension } from "@tiptap/core";
 import { Fragment, type Node, Slice } from "@tiptap/pm/model";
-import {
-  type EditorState,
-  NodeSelection,
-  Plugin,
-  PluginKey,
-  type Transaction,
-} from "@tiptap/pm/state";
+import { type EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { BlockDropLine } from "./block-drop-line";
 import { blockBodyAtPointer } from "./block-hit-test";
@@ -14,7 +8,7 @@ import { blockId } from "./block-id";
 import { blocksOfHandle, editBlocks } from "./commands";
 import { createEditorId } from "./id";
 import { blockAt, copySlice } from "./identity";
-import { BlockRangeSelection } from "./selection";
+import { BlockSelection } from "./selection";
 import { asOneStep } from "./undo-step";
 
 /** The handle of a block is beside the text, this far from it at most. */
@@ -116,7 +110,7 @@ export function dropBlockDrag(editor: Editor): void {
       createEditorId,
     );
     tr.insert(at, content);
-    selectSiblings(tr, at, at + content.size);
+    tr.setSelection(BlockSelection.create(tr.doc, at, at + content.size));
   } else {
     let { afterId, parentId } = placeOf(state.doc, drag.landing, drag.ids);
     const moves = drag.ids.map((id) => {
@@ -128,23 +122,16 @@ export function dropBlockDrag(editor: Editor): void {
     const [first, last] = [drag.ids[0], drag.ids.at(-1)];
     if (first && last && first !== last) {
       const end = blockAt(tr.doc, last);
-      selectSiblings(
-        tr,
-        blockAt(tr.doc, first).pos,
-        end.pos + end.node.nodeSize,
+      tr.setSelection(
+        BlockSelection.create(
+          tr.doc,
+          blockAt(tr.doc, first).pos,
+          end.pos + end.node.nodeSize,
+        ),
       );
     }
   }
   view.dispatch(tr.scrollIntoView());
-}
-
-/** Select the block that starts at `from`, or all blocks up to `to`. */
-function selectSiblings(tr: Transaction, from: number, to: number) {
-  tr.setSelection(
-    tr.doc.nodeAt(from)?.nodeSize === to - from
-      ? NodeSelection.create(tr.doc, from)
-      : BlockRangeSelection.create(tr.doc, from, to),
-  );
 }
 
 /**

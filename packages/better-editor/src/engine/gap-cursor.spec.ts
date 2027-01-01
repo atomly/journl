@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import { GapCursor } from "@tiptap/pm/gapcursor";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { TextSelection } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { decodeBlocks } from "../serialization/tiptap";
 import { parseBlock, testDocument } from "../testing/contract";
-import { applyAcceptedOperations } from "./commands";
+import { applyAcceptedOperations, selectedBlock } from "./commands";
 import { createEditor } from "./editor";
+import { BlockSelection } from "./selection";
 
 const divider = parseBlock({ id: "divider", type: "divider" });
 const image = parseBlock({
@@ -140,17 +141,15 @@ test("read-only Enter cannot insert writing and explicit node selections remain 
     expect(onCommit).not.toHaveBeenCalled();
     editor.setEditable(true);
     editor.view.dispatch(
-      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)),
+      editor.state.tr.setSelection(BlockSelection.at(editor.state.doc, 0)),
     );
     expect(
       applyAcceptedOperations(editor, [
         { afterId: "image", id: "divider", parentId: null, type: "move" },
       ]),
     ).toBe(true);
-    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
-    expect((editor.state.selection as NodeSelection).node.attrs.id).toBe(
-      "divider",
-    );
+    expect(editor.state.selection).toBeInstanceOf(BlockSelection);
+    expect(selectedBlock(editor.state)?.id).toBe("divider");
   } finally {
     editor.destroy();
   }

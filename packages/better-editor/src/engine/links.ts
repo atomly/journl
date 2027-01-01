@@ -1,6 +1,8 @@
 import { getMarkRange } from "@tiptap/core";
-import { type EditorState, NodeSelection } from "@tiptap/pm/state";
+import type { EditorState } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
+import { hasBlockSelection } from "./block-selection";
+import { selectedBlocks } from "./commands";
 import { safeEditorUrl } from "./schema";
 
 /** A website without its scheme, such as `example.com/seeds`. */
@@ -27,18 +29,14 @@ export function captureLink(state: EditorState) {
   const mark = state.schema.marks.link;
   const range =
     selection.empty && mark ? getMarkRange(selection.$from, mark) : null;
-  const wrapper =
-    selection instanceof NodeSelection
-      ? state.doc.nodeAt(selection.from)
-      : null;
-  const wholeText =
-    wrapper?.type.name === "betterEditorBlock" &&
-    wrapper.firstChild?.isTextblock;
-  if (wrapper?.type.name === "betterEditorBlock" && !wholeText) return null;
-  const from = wholeText ? selection.from + 2 : (range?.from ?? selection.from);
-  const to = wholeText
-    ? from + (wrapper?.firstChild?.content.size ?? 0)
-    : (range?.to ?? selection.to);
+  let { from, to } = range ?? selection;
+  if (hasBlockSelection(state)) {
+    const [block, other] = selectedBlocks(state);
+    const body = block?.node.firstChild;
+    if (!block || other || !body?.isTextblock) return null;
+    from = block.pos + 2;
+    to = from + body.content.size;
+  }
   if (from === to || !selection.$from.sameParent(selection.$to)) return null;
   let href: string | undefined;
   let valid = true;

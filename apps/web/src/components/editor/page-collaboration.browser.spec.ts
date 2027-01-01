@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
 import {
   block,
@@ -98,32 +98,41 @@ test(
   },
 );
 
-test(
-  "a line that another tab adds below the selected blocks survives Delete",
-  {
-    tag: "@computer",
+const waysToSelect = {
+  "a box": selectBlocks,
+  async "the keyboard"(first: Locator) {
+    await placeCaretAtEnd(first);
+    await first.page().keyboard.press("Escape");
+    await first.page().keyboard.press("Shift+ArrowDown");
   },
-  async ({ context, page }, info) => {
-    await signIn(page, new URL(info.project.use.baseURL ?? "").origin);
-    const editor = await openNote(
-      page,
-      ["Tea", "Bread", "Jam"].map((text) => block("paragraph", text)),
-    );
-    const tab = await context.newPage();
-    await tab.goto(page.url());
-    const other = pageEditor(tab);
-    await expect(other).toBeEditable();
+};
+for (const [way, select] of Object.entries(waysToSelect))
+  test(
+    `a line that another tab adds below blocks selected with ${way} survives Delete`,
+    {
+      tag: "@computer",
+    },
+    async ({ context, page }, info) => {
+      await signIn(page, new URL(info.project.use.baseURL ?? "").origin);
+      const editor = await openNote(
+        page,
+        ["Tea", "Bread", "Jam"].map((text) => block("paragraph", text)),
+      );
+      const tab = await context.newPage();
+      await tab.goto(page.url());
+      const other = pageEditor(tab);
+      await expect(other).toBeEditable();
 
-    await selectBlocks(editor.getByText("Tea"), editor.getByText("Bread"));
-    await placeCaretAtEnd(other.getByText("Bread"));
-    await tab.keyboard.press("Enter");
-    await tab.keyboard.type("Honey");
-    await expect(lines(editor)).toHaveText(["Tea", "Bread", "Honey", "Jam"]);
-    await page.keyboard.press("Delete");
-    await expect(lines(editor)).toHaveText(["Honey", "Jam"]);
-    await expect(lines(other)).toHaveText(["Honey", "Jam"]);
-  },
-);
+      await select(editor.getByText("Tea"), editor.getByText("Bread"));
+      await placeCaretAtEnd(other.getByText("Bread"));
+      await tab.keyboard.press("Enter");
+      await tab.keyboard.type("Honey");
+      await expect(lines(editor)).toHaveText(["Tea", "Bread", "Honey", "Jam"]);
+      await page.keyboard.press("Delete");
+      await expect(lines(editor)).toHaveText(["Honey", "Jam"]);
+      await expect(lines(other)).toHaveText(["Honey", "Jam"]);
+    },
+  );
 
 test(
   "two browsers converge after concurrent text and paragraph inserts",

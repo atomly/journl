@@ -64,3 +64,6 @@ apps/web/AGENTS.md
 
 *storybook.log
 storybook-static
+
+# APM dependencies
+apm_modules/

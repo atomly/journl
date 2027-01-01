@@ -23,8 +23,8 @@ Older code that still does this is a leftover to clean up ([#843](https://github
 
 ## Write conventional tests
 
-Read the `playwright-best-practices` or the `vitest` skill before you write or
-change a test. Where a skill allows retries, quarantine or fixed waits, this
+Read the `playwright-cli` skill before you write or change a browser test, and
+`write-stories` before a story. Where a skill allows retries or fixed waits, this
 file and [CONTRIBUTING.md](CONTRIBUTING.md#validation) win: we use none of them.
 
 1. **Test at the lowest level that can show it.** Logic belongs in Vitest, one component in its story, and only a flow through the running app in Playwright.
@@ -66,7 +66,7 @@ If a test seems to need one of them, the app doesn't show a state that people ne
 
 - Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.
 
-- Manage project skills with `mise exec -- pnpm skills add <source> --skill <name> --agent codex --copy --yes`. Let the CLI generate `skills-lock.json`; do not edit it manually.
+- Manage project skills in `apm.yml`, then run `mise exec -- apm install`. Only add skills that the project they are about publishes itself. Don't edit installed skills or `apm.lock.yaml` by hand. Claude finds them through the link `.claude/skills`, and our own skills live in the same folder.
 
 ## Component stories
 

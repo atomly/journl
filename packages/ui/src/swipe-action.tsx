@@ -7,8 +7,6 @@ import * as React from "react";
 const ACTION_WIDTH = 80;
 /** A finger that moves less than this taps. */
 const START_DISTANCE = 8;
-/** Swiped over more of the row than this, the action runs. */
-const FULL_SWIPE = 0.68;
 
 type Press = {
   /** How far the content was aside when it was pressed. */
@@ -22,7 +20,14 @@ type Press = {
 type SwipeActionProps = React.ComponentProps<"div"> & {
   /** Closes the row, and keeps it closed. */
   disabled?: boolean;
-  /** Someone swiped over most of the row. Ask before you delete something. */
+  /**
+   * How much of the row someone swipes over before letting go calls
+   * `onFullSwipe`. 0.5 is half of it.
+   *
+   * @default 0.4
+   */
+  fullSwipeThreshold?: number;
+  /** Someone let go past the threshold. Ask before you delete something. */
   onFullSwipe: () => void;
 };
 
@@ -30,17 +35,22 @@ type SwipeActionProps = React.ComponentProps<"div"> & {
  * A row that is swiped to the left, with a finger or a mouse, to show an action
  * behind it. A tap on the row closes it again.
  *
+ * It has `data-full-swipe` while letting go would call `onFullSwipe`, so that
+ * the action can show it.
+ *
  * A finger can't be the only way to an action. Offer it in a menu too.
  */
 function SwipeAction({
   className,
   disabled = false,
+  fullSwipeThreshold = 0.4,
   onFullSwipe,
   style,
   ...props
 }: SwipeActionProps) {
   const [offset, setOffset] = React.useState(0);
   const [swiping, setSwiping] = React.useState(false);
+  const [full, setFull] = React.useState(false);
   const press = React.useRef<Press | null>(null);
   const endedPress = React.useRef(false);
   if (disabled && offset > 0) setOffset(0);
@@ -48,6 +58,7 @@ function SwipeAction({
   function settle(next: number) {
     press.current = null;
     setSwiping(false);
+    setFull(false);
     setOffset(next);
   }
 
@@ -60,8 +71,9 @@ function SwipeAction({
       return;
     }
     const width = event.currentTarget.clientWidth;
-    const aside = start.from + start.x - event.clientX;
-    return { aside: Math.min(width, Math.max(0, aside)), start, width };
+    const moved = start.from + start.x - event.clientX;
+    const aside = Math.min(width, Math.max(0, moved));
+    return { aside, full: aside >= width * fullSwipeThreshold, start };
   }
 
   return (
@@ -70,6 +82,7 @@ function SwipeAction({
       data-slot="swipe-action"
       // A drawer around it leaves the swipes that go sideways to this row.
       data-base-ui-swipe-ignore="x"
+      data-full-swipe={full || undefined}
       data-state={offset > 0 ? "open" : "closed"}
       data-swiping={swiping || undefined}
       className={cn("relative overflow-hidden", className)}
@@ -89,7 +102,7 @@ function SwipeAction({
       onPointerMove={(event) => {
         const now = follow(event);
         if (!now) return;
-        const { aside, start } = now;
+        const { aside, full, start } = now;
         if (!start.swiping) {
           const x = Math.abs(event.clientX - start.x);
           const y = Math.abs(event.clientY - start.y);
@@ -106,14 +119,14 @@ function SwipeAction({
             event.currentTarget.setPointerCapture(event.pointerId);
         }
         setOffset(aside);
+        setFull(full);
       }}
       onPointerUp={(event) => {
         const now = follow(event);
         if (!now) return;
-        const { aside, start, width } = now;
+        const { aside, full, start } = now;
         endedPress.current = start.swiping || start.from > 0;
         if (!start.swiping) return settle(0);
-        const full = aside >= width * FULL_SWIPE;
         settle(!full && aside > ACTION_WIDTH / 2 ? ACTION_WIDTH : 0);
         if (full) onFullSwipe();
       }}

@@ -10,19 +10,30 @@ import {
 /** A page in a list. Swipe it to the left to delete it. */
 function Row({
   disabled,
+  fullSwipeThreshold,
   onAsk,
   onDelete,
   onOpen,
 }: {
   disabled?: boolean;
+  fullSwipeThreshold?: number;
   onAsk: () => void;
   onDelete: () => void;
   onOpen: () => void;
 }) {
   return (
-    <SwipeAction className="w-80" disabled={disabled} onFullSwipe={onAsk}>
+    <SwipeAction
+      className="w-80"
+      disabled={disabled}
+      fullSwipeThreshold={fullSwipeThreshold}
+      onFullSwipe={onAsk}
+    >
       <SwipeActionReveal className="pl-1">
-        <Button className="flex-1" onClick={onDelete} variant="destructive">
+        <Button
+          className="h-10 flex-1 rounded-lg bg-destructive/10 in-data-full-swipe:bg-destructive in-data-full-swipe:text-destructive-foreground text-destructive hover:bg-destructive/15 hover:text-destructive"
+          onClick={onDelete}
+          variant="ghost"
+        >
           Delete
         </Button>
       </SwipeActionReveal>
@@ -47,7 +58,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          "Swipe a part of the way to show the action, or over most of the row to run it. A tap on the row closes it.",
+          "Swipe a part of the way to show the action, or past a threshold to run it. A tap on the row closes it.",
       },
     },
   },
@@ -105,7 +116,7 @@ export const Mouse = meta.story({
   },
 });
 
-/** Over most of the row, it runs the action and closes. */
+/** Past the threshold, it runs the action and closes. */
 export const FullSwipe = meta.story({
   play: async ({ args, canvas }) => {
     await swipe(canvas, "finger", { x: -20 }, { x: -240 });
@@ -120,6 +131,44 @@ export const FullSwipeWithAMouse = meta.story({
     await expect(args.onAsk).toHaveBeenCalledOnce();
     await expect(action(canvas)).toBeNull();
     await expect(args.onOpen).not.toHaveBeenCalled();
+  },
+});
+
+/** A swipe that ends just below the threshold only shows the action. */
+export const BelowTheThreshold = meta.story({
+  play: async ({ args, canvas }) => {
+    // The row is 320 pixels wide, and the threshold is at 128.
+    await swipe(canvas, "finger", { x: -20 }, { x: -124 });
+    await expect(args.onAsk).not.toHaveBeenCalled();
+    await expect(action(canvas)).toBeVisible();
+  },
+});
+
+export const AboveTheThreshold = meta.story({
+  play: async ({ args, canvas }) => {
+    await swipe(canvas, "finger", { x: -20 }, { x: -132 });
+    await expect(args.onAsk).toHaveBeenCalledOnce();
+    await expect(action(canvas)).toBeNull();
+  },
+});
+
+/** Someone who changes their mind goes back below the threshold. */
+export const BackBelowTheThreshold = meta.story({
+  play: async ({ args, canvas }) => {
+    await swipe(canvas, "finger", { x: -200 }, { x: -124 });
+    await expect(args.onAsk).not.toHaveBeenCalled();
+    await expect(action(canvas)).toBeVisible();
+  },
+});
+
+/** A row can ask for a longer swipe. */
+export const OwnThreshold = meta.story({
+  args: { fullSwipeThreshold: 0.7 },
+  play: async ({ args, canvas }) => {
+    await swipe(canvas, "finger", { x: -20 }, { x: -200 });
+    await expect(args.onAsk).not.toHaveBeenCalled();
+    await swipe(canvas, "finger", { x: -60 }, { x: -150 });
+    await expect(args.onAsk).toHaveBeenCalledOnce();
   },
 });
 

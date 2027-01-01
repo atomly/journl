@@ -149,7 +149,7 @@ export function AppSidebarPageItem({
                   render={
                     <DeletePageButton
                       variant="ghost"
-                      className="h-10 w-full rounded-lg bg-destructive/10 px-3 text-destructive hover:bg-destructive/15 hover:text-destructive"
+                      className="h-10 w-full rounded-lg bg-destructive/10 in-data-full-swipe:bg-destructive px-3 in-data-full-swipe:text-destructive-foreground text-destructive hover:bg-destructive/15 hover:text-destructive"
                     >
                       Delete
                     </DeletePageButton>

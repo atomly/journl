@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, AlertTitle } from "@acme/ui/alert";
 import { Button } from "@acme/ui/button";
 import {
   Sheet,
@@ -169,16 +170,12 @@ export function ExploreView({
         </div>
       </header>
       {graphQuery.isError ? (
-        <section role="alert" className="rounded-xl border p-8 text-center">
-          <p>Could not load your connections.</p>
-          <Button
-            variant="outline"
-            className="mt-3"
-            onClick={() => void graphQuery.refetch()}
-          >
+        <Alert className="justify-items-center gap-3 rounded-xl p-8">
+          <AlertTitle>Could not load your connections.</AlertTitle>
+          <Button variant="outline" onClick={() => void graphQuery.refetch()}>
             Try again
           </Button>
-        </section>
+        </Alert>
       ) : !complete ? (
         <div
           className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"

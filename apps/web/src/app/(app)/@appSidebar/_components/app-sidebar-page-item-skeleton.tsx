@@ -16,7 +16,7 @@ export function AppSidebarPageItemSkeleton({
         <SidebarMenuSubButton
           className="min-h-7 rounded-md"
           render={
-            <div className="group/page-item flex items-center hover:bg-transparent">
+            <div className="flex items-center hover:bg-transparent">
               <Skeleton className="h-7 w-full rounded-md" />
             </div>
           }

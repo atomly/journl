@@ -1,4 +1,5 @@
-import { CloudCheckIcon, LoaderCircleIcon } from "lucide-react";
+import { Spinner } from "@acme/ui/spinner";
+import { CloudCheckIcon } from "lucide-react";
 
 type SaveIndicatorProps = {
   /** Says it in words, for a tooltip and for assistive technology. */
@@ -21,7 +22,6 @@ export function SaveIndicator({
   label,
   saving = false,
 }: SaveIndicatorProps) {
-  const Icon = saving ? LoaderCircleIcon : CloudCheckIcon;
   return (
     <div
       data-save-status={saving ? "unsaved" : "saved"}
@@ -31,16 +31,18 @@ export function SaveIndicator({
       <span role="status" aria-atomic="true" className="sr-only">
         {label}
       </span>
-      {children || (
-        <Icon
-          aria-hidden="true"
-          className={
-            saving
-              ? "size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
-              : "size-4 text-muted-foreground"
-          }
-        />
-      )}
+      {children ||
+        (saving ? (
+          <Spinner
+            aria-hidden="true"
+            className="text-muted-foreground motion-reduce:animate-none"
+          />
+        ) : (
+          <CloudCheckIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+        ))}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@acme/ui/dialog";
+import { FieldError } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import {
   Sheet,
@@ -396,9 +397,7 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
               autoFocus
             />
             {rename.isError && (
-              <p role="alert" className="text-destructive text-sm">
-                Could not rename this thread. Try again.
-              </p>
+              <FieldError>Could not rename this thread. Try again.</FieldError>
             )}
             <Button type="submit" disabled={!name.trim() || rename.isPending}>
               Save name

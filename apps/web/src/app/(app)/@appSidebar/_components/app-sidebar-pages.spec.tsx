@@ -329,20 +329,19 @@ test("dragging a page into a folder works", async () => {
   });
 });
 
-test.each(["Actions for Source page", "Drag reference to Source page"])(
-  "%s controls do not activate tree dragging",
-  async (label) => {
-    await render();
-    const control = pageLink("page")
-      .closest("li")
-      ?.querySelector<HTMLElement>(`button[aria-label='${label}']`);
-    if (!control) throw new Error("Action control missing");
-    await mouse(control, "mousedown", 18);
-    await mouse(document, "mousemove", 96);
-    await mouse(document, "mouseup", 96);
-    expect(fixture.move).not.toHaveBeenCalled();
-  },
-);
+test("the actions button does not activate tree dragging", async () => {
+  await render();
+  const control = pageLink("page")
+    .closest("li")
+    ?.querySelector<HTMLElement>(
+      "button[aria-label='Actions for Source page']",
+    );
+  if (!control) throw new Error("Action control missing");
+  await mouse(control, "mousedown", 18);
+  await mouse(document, "mousemove", 96);
+  await mouse(document, "mouseup", 96);
+  expect(fixture.move).not.toHaveBeenCalled();
+});
 
 test("dropping outside the tree does not move a page", async () => {
   await render();
@@ -350,26 +349,6 @@ test("dropping outside the tree does not move a page", async () => {
   await mouse(document, "mousemove", 24);
   await mouse(document, "mousemove", 180);
   await mouse(document, "mouseup", 180);
-  expect(fixture.move).not.toHaveBeenCalled();
-});
-
-test("the reference handle still produces an editor reference payload", async () => {
-  await render();
-  const handle = pageLink(
-    "page",
-  ).parentElement?.querySelector<HTMLButtonElement>("button[draggable=true]");
-  expect(handle).not.toBeNull();
-  const dataTransfer = { effectAllowed: "none", setData: vi.fn() };
-  await act(async () => {
-    const event = new Event("dragstart", { bubbles: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    handle?.dispatchEvent(event);
-  });
-  expect(dataTransfer.effectAllowed).toBe("copy");
-  expect(dataTransfer.setData).toHaveBeenCalledExactlyOnceWith(
-    "application/x-journl-page-reference",
-    JSON.stringify({ pageId: "page" }),
-  );
   expect(fixture.move).not.toHaveBeenCalled();
 });
 

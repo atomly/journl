@@ -1,4 +1,4 @@
-import { Drawer } from "@base-ui/react/drawer";
+import { createDrawerHandle } from "@acme/ui/drawer";
 
 /** The drawer that has the chat on a phone. Its links close it. */
-export const chatDrawer = Drawer.createHandle();
+export const chatDrawer = createDrawerHandle();

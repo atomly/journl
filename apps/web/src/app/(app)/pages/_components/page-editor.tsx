@@ -50,11 +50,7 @@ export function PageEditor({
 
   const heading = (
     <div data-editor-heading className="flex items-start gap-3">
-      <PageTitleTextarea
-        write={title}
-        page={page}
-        className="min-w-0 flex-1 py-2"
-      />
+      <PageTitleTextarea write={title} page={page} className="min-w-0 flex-1" />
       <div className="mt-2 pointer-coarse:mt-1.5 shrink-0">
         <PageActions page={page} title={title} />
       </div>

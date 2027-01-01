@@ -109,7 +109,7 @@ export async function streamDocumentEvents(options: {
   // Edits have a limit, so a slow browser cannot make this grow.
   let waiting = new Map<string, WaitingEdits>();
   const wake = new EventTarget();
-  const { ready, lost, unsubscribe } = subscribeToDocuments(
+  const { ready, missed, unsubscribe } = subscribeToDocuments(
     documentIds,
     (event) => {
       const { documentId } = event;
@@ -120,7 +120,11 @@ export async function streamDocumentEvents(options: {
     },
   );
   const canceled = new AbortController();
-  const disconnected = AbortSignal.any([options.signal, canceled.signal, lost]);
+  const disconnected = AbortSignal.any([
+    options.signal,
+    canceled.signal,
+    missed,
+  ]);
   const rotation = AbortSignal.timeout(STREAM_LIFETIME_MS);
   const signal = AbortSignal.any([disconnected, rotation]);
   signal.addEventListener("abort", unsubscribe, { once: true });
@@ -133,7 +137,8 @@ export async function streamDocumentEvents(options: {
   let baseline: DocumentEvent[];
   const sent = new Map<string, number>();
   try {
-    await ready;
+    await Promise.race([ready, once(signal, "abort")]);
+    if (signal.aborted) return 503;
     const revisions = await readRevisions(userId, documentIds);
     if (signal.aborted) return 503;
     if (!revisions.length) {

@@ -8,16 +8,15 @@ export type { StreamMessage };
 export type Broker<Tx = unknown> = {
   /** Deliver the message only if the transaction commits. */
   publish(message: string, tx: Tx): Promise<void>;
-  /**
-   * Receive every message from now on.
-   *
-   * @param lost - Call it once when the connection ends.
-   * @returns Resolves once messages arrive.
-   */
-  subscribe(
-    receive: (message: string) => void,
-    lost: () => void,
-  ): Promise<void>;
+  /** Called once for each process. Pass on every message from now on. */
+  subscribe(listener: {
+    onMessage(message: string): void;
+    /**
+     * Call it whenever the connection is there, so also after it was gone. What
+     * was sent in the meantime is lost, and browsers read their data again.
+     */
+    onConnect(): void;
+  }): Promise<void>;
 };
 
 /** Hosts such as Vercel end a request after 60 seconds. */
@@ -26,7 +25,6 @@ const LIFETIME_MS = 50_000;
 const OVERLAP_MS = 5_000;
 /** A browser that falls further behind reads its data again. */
 const MAX_WAITING = 1_000;
-const RECONNECT_MS = 1_000;
 
 /**
  * Tell other processes and browsers what happened.
@@ -51,32 +49,18 @@ export function createEvents<Tx>({ broker }: { broker: Broker<Tx> }) {
       event: EventDefinition<Data>,
       handler: (data: Data) => void | Promise<void>,
     ) {
-      let stop = () => {};
-      let timer: ReturnType<typeof setTimeout> | undefined;
       const report = (error: unknown) =>
         console.error(`A listener of "${event.name}" failed`, error);
-      const start = () => {
-        const listening = listen({
-          heard({ data, name }) {
-            if (name !== event.name) return;
-            const result = validate(event, data);
-            if (result.issues) return;
-            void (async () => handler(result.value))().catch(report);
-          },
-          lost() {
-            stop();
-            timer = setTimeout(start, RECONNECT_MS);
-          },
-        });
-        stop = listening.stop;
-        // The hub calls `lost` too, which tries again.
-        listening.ready.catch(() => {});
-      };
-      start();
-      return () => {
-        clearTimeout(timer);
-        stop();
-      };
+      const { ready, stop } = listen({
+        heard({ data, name }) {
+          if (name !== event.name) return;
+          const result = validate(event, data);
+          if (result.issues) return;
+          void (async () => handler(result.value))().catch(report);
+        },
+      });
+      ready.catch(report);
+      return stop;
     },
 
     /**
@@ -138,7 +122,7 @@ export function createEvents<Tx>({ broker }: { broker: Broker<Tx> }) {
           if (waiting.length > MAX_WAITING) end();
           wake();
         },
-        lost: end,
+        missed: end,
       });
       let isOld = false;
       const rotation = setTimeout(() => {
@@ -149,7 +133,11 @@ export function createEvents<Tx>({ broker }: { broker: Broker<Tx> }) {
       signal.addEventListener("abort", end);
       if (signal.aborted) end();
       try {
-        await ready;
+        const left = new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        await Promise.race([ready, left]);
+        if (ended) return;
         known = new Set(await topics());
         if (ended || !known.size) return;
         yield { type: "ready" };

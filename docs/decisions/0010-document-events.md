@@ -68,8 +68,11 @@ shares a database listener across those streams.
 A browser connection can end during a platform timeout. Heartbeats expose a
 silent stream and a rotation event requests a new one. Separately, the server
 can lose its database connection while its browser sockets still look healthy.
-The dedicated listener reports that loss so affected streams can close. A
-fresh subscription reads current state and covers missed notifications.
+The [listener](../../packages/db/src/client.ts) connects again by itself, with
+a pause that grows to 15 seconds, and says so each time. The streams then
+close, and each tab opens a new one, which reads the current state. Until then
+a tab doesn't know of the gap: its own writing is saved, and what others write
+comes once the connection is back.
 
 A Yjs state vector describes which changes the client already knows. When a
 sync request supplies one, the server can send the missing update if it is
@@ -117,15 +120,14 @@ the code that publishes. See
 ## Consequences
 
 The database holds the saved state needed to recover after a gap. The listener
-must expose disconnects so clients can catch up. A transaction pool cannot hold
-a `LISTEN` subscription, so that deployment needs a direct or session-mode
-connection to the same database.
+must say when it is back after a gap, so clients can catch up. A transaction
+pool cannot hold a `LISTEN` subscription, so that deployment needs a direct or
+session-mode connection to the same database.
 
 The original listener could reconnect without telling the caller. A healthy
-socket after that gap gave no evidence that the tab had seen every edit.
-Using a connection that reports loss trades transparent reconnection for an
-explicit recovery path. Verify a dropped listener, two open documents and an
-event arriving before its own write acknowledgement.
+socket after that gap gave no evidence that the tab had seen every edit. So a
+listener has to report each new connection. Verify a dropped listener, two open
+documents and an event arriving before its own write acknowledgement.
 
 ## Evidence
 

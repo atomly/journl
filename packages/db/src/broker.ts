@@ -1,15 +1,24 @@
 import { sql } from "drizzle-orm";
-import { type db, listenForNotifications } from "./client.ts";
+import { type db, listen } from "./client.ts";
 
 /** The document stream and the events of the application share it. */
 const CHANNEL = "journl_document_event";
 
-type Receiver = { receive: (message: string) => void; lost: () => void };
-let connection: { ready: Promise<void>; receivers: Set<Receiver> } | undefined;
+type Listener = {
+  onMessage(message: string): void;
+  /**
+   * Messages arrive from now on. Called again each time that the connection is
+   * back. What was sent in the meantime is lost, so read it again then.
+   */
+  onConnect(): void;
+};
+const listeners = new Set<Listener>();
+let isListening = false;
+let isConnected = false;
 
 /**
  * Carries messages between the processes of the server, through PostgreSQL.
- * Receivers share one connection, and ignore messages that are not for them.
+ * Listeners share one connection, and ignore messages that are not for them.
  */
 export const broker = {
   /** PostgreSQL refuses a message of 8000 bytes or more. */
@@ -20,34 +29,21 @@ export const broker = {
     await tx.execute(sql`select pg_notify(${CHANNEL}, ${message})`);
   },
 
-  /**
-   * Receive every message from now on.
-   *
-   * @param lost - Called once when the connection ends. Messages can be missed
-   *   until the next subscription.
-   * @returns Resolves once messages arrive.
-   */
-  subscribe(receive: (message: string) => void, lost: () => void) {
-    connection ??= connect();
-    connection.receivers.add({ lost, receive });
-    return connection.ready;
-  },
-};
-
-function connect() {
-  const receivers = new Set<Receiver>();
-  const current = {
-    ready: listenForNotifications(
+  /** Receive every message, for as long as this process runs. */
+  async subscribe(listener: Listener) {
+    listeners.add(listener);
+    if (isConnected) listener.onConnect();
+    if (isListening) return;
+    isListening = true;
+    listen(
       CHANNEL,
       (message) => {
-        for (const { receive } of receivers) receive(message);
+        for (const { onMessage } of listeners) onMessage(message);
       },
       () => {
-        if (connection === current) connection = undefined;
-        for (const { lost } of receivers) lost();
+        isConnected = true;
+        for (const { onConnect } of listeners) onConnect();
       },
-    ),
-    receivers,
-  };
-  return current;
-}
+    );
+  },
+};

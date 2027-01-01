@@ -2,29 +2,33 @@ import type { Broker } from "./server";
 
 /** Carries messages inside one process, and can lose its connection. */
 export function memoryBroker() {
-  const connections = new Set<{
-    receive: (message: string) => void;
-    lost: () => void;
-  }>();
+  const listeners = new Set<Parameters<Broker["subscribe"]>[0]>();
+  let isConnected = true;
   const broker: Broker<{ commit?: (deliver: () => void) => void }> = {
     async publish(message, tx) {
       const deliver = () => {
-        for (const { receive } of [...connections]) receive(message);
+        if (!isConnected) return;
+        for (const { onMessage } of listeners) onMessage(message);
       };
       if (tx.commit) tx.commit(deliver);
       else deliver();
     },
-    async subscribe(receive, lost) {
-      connections.add({ lost, receive });
+    async subscribe(listener) {
+      listeners.add(listener);
+      if (isConnected) listener.onConnect();
     },
   };
   return {
     broker,
-    connections,
-    lose() {
-      const lost = [...connections];
-      connections.clear();
-      for (const connection of lost) connection.lost();
+    /** The connection is back. */
+    connect() {
+      isConnected = true;
+      for (const { onConnect } of listeners) onConnect();
     },
+    /** What is published from now on is lost. */
+    disconnect() {
+      isConnected = false;
+    },
+    listeners,
   };
 }

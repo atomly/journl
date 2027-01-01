@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "@acme/db";
+import { broker } from "@acme/db/broker";
 import type * as DatabaseClient from "@acme/db/client";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import type { StreamMessage } from "@acme/events/server";
 import {
+  afterAll,
   afterEach,
   beforeEach,
   expect,
@@ -25,6 +27,8 @@ import { events } from "./server";
 
 const mocks = vi.hoisted(() => ({
   database: {} as { db: unknown; url: string },
+  /** They would try to connect again once the database is gone. */
+  stops: [] as (() => void)[],
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("~/env", () => ({
@@ -42,20 +46,21 @@ vi.mock("@acme/db/client", () => ({
   get db() {
     return mocks.database.db;
   },
-  async listenForNotifications(
-    ...args: Parameters<typeof DatabaseClient.listenForNotifications>
-  ) {
+  listen(...args: Parameters<typeof DatabaseClient.listen>) {
     vi.stubEnv("POSTGRES_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_LISTEN_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_SSL_MODE", "disable");
-    const client =
-      await vi.importActual<typeof DatabaseClient>("@acme/db/client");
-    return client.listenForNotifications(...args);
+    void vi
+      .importActual<typeof DatabaseClient>("@acme/db/client")
+      .then((client) => mocks.stops.push(client.listen(...args)));
   },
 }));
 
 const { db, client, url } = createPostgresFixture(schema);
 mocks.database = { db, url };
+afterAll(() => {
+  for (const stop of mocks.stops) stop();
+});
 
 const router = createTRPCRouter({
   events: eventsRouter,
@@ -294,14 +299,31 @@ test.each([
   expect(heard()).toEqual([]);
 });
 
+/** End the connection that brings the messages, like a restart does. */
+const cutConnection = () => client`
+  select pg_terminate_backend(pid) from pg_stat_activity
+  where datname = current_database()
+    and application_name = 'journl_notifications'
+`;
+
+test("the broker connects again by itself, and says so", async () => {
+  const onConnect = vi.fn();
+  const received: string[] = [];
+  await broker.subscribe({
+    onConnect,
+    onMessage: (message) => received.push(message),
+  });
+  await expect.poll(() => onConnect.mock.calls.length).toBe(1);
+  await cutConnection();
+  await expect.poll(() => onConnect.mock.calls.length).toBe(2);
+  await broker.publish("after the cut", db);
+  await expect.poll(() => received).toEqual(["after the cut"]);
+});
+
 test("a lost database connection ends the stream, and the next one works", async () => {
   const { page } = await createPage("Garden");
   const { ended } = await openTab("sam");
-  await client`
-    select pg_terminate_backend(pid) from pg_stat_activity
-    where datname = current_database()
-      and application_name = 'journl_notifications'
-  `;
+  await cutConnection();
   await ended;
   const { heard } = await openTab("sam");
   await rename(page, "Balcony garden");

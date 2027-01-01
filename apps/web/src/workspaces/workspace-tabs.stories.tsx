@@ -133,9 +133,7 @@ export const PageHeldOverTheEdge = meta.story({
         target: icon("Books"),
       });
     await hold(right - 2);
-    await waitFor(() => expect(inView(icon("Family"))).toBe(true), {
-      timeout: 3000,
-    });
+    await waitFor(() => expect(inView(icon("Family"))).toBe(true));
     // Away from the edge, this group stays.
     await hold(right - 60);
     await expect(args.onSelect).not.toHaveBeenCalled();

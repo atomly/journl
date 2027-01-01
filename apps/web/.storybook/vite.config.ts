@@ -14,6 +14,9 @@ function storyProject(
 ) {
   return {
     extends: true,
+    // Look for the packages at each start. With an old list, Vite finds a new one
+    // while the stories run, and loads the page again.
+    optimizeDeps: { force: true },
     plugins: [
       storybookTest({
         configDir: import.meta.dirname,

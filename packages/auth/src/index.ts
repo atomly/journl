@@ -111,13 +111,7 @@ export function initAuth(options: {
           },
         },
       }),
-      oAuthProxy({
-        /**
-         * Auto-inference blocked by https://github.com/better-auth/better-auth/pull/2891
-         */
-        currentURL: options.baseUrl,
-        productionURL: options.productionUrl,
-      }),
+      oAuthProxy({ productionURL: options.productionUrl }),
       organization(),
     ],
     secret: options.secret,

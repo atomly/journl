@@ -65,6 +65,13 @@ export class BlockSelection extends Selection {
     return BlockSelection.create(doc, pos, pos + block.nodeSize);
   }
 
+  /** Select the blocks between two positions, in the same direction as these. */
+  reselect(doc: Node, start: number, end: number) {
+    return this.anchor > this.head
+      ? BlockSelection.create(doc, end, start)
+      : BlockSelection.create(doc, start, end);
+  }
+
   static override fromJSON(doc: Node, json: { anchor: number; head: number }) {
     return BlockSelection.create(doc, json.anchor, json.head);
   }
@@ -199,14 +206,7 @@ export function restoreSelection(
     const end = last && findBlock(tr.doc, blockId(last));
     if (start && end && start.pos <= end.pos) {
       const to = end.pos + end.node.nodeSize;
-      const backward = selection.anchor > selection.head;
-      tr.setSelection(
-        BlockSelection.create(
-          tr.doc,
-          backward ? to : start.pos,
-          backward ? start.pos : to,
-        ),
-      );
+      tr.setSelection(selection.reselect(tr.doc, start.pos, to));
       return;
     }
   }

@@ -30,17 +30,14 @@ import {
 import { editTree } from "../spec/tree";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { blockId } from "./block-id";
-import {
-  clearBlockSelection,
-  hasBlockSelection,
-  selectBlocks,
-} from "./block-selection";
+import { clearBlockSelection, hasBlockSelection } from "./block-selection";
 import { diffDocumentSnapshots } from "./changes";
 import { editBlocks, selectedBlocks } from "./commands";
 import { compileSchema } from "./compile";
 import { findBlock } from "./identity";
 import { matchingLetters } from "./matching-letters";
 import { readCursor } from "./read-cursor";
+import { BlockSelection } from "./selection";
 import { STEP, stepOf } from "./undo-step";
 
 // Yjs tags every change with an origin, so listeners can tell who made it.
@@ -160,14 +157,17 @@ const keepCursorInRebuiltBlock = new Plugin({
 const keepNewBlocksOutOfSelection = new Plugin({
   appendTransaction(transactions, before, after) {
     if (!transactions.some((tr) => tr.docChanged && isRemoteChange(tr))) return;
-    if (!hasBlockSelection(before) || !hasBlockSelection(after)) return;
+    const { selection } = before;
+    if (!(selection instanceof BlockSelection)) return;
+    if (!hasBlockSelection(after)) return;
     const ids = new Set(selectedBlocks(before).map(({ id }) => id));
     const now = selectedBlocks(after);
     const kept = now.filter(({ id }) => ids.has(id));
     const [first, last] = [kept[0], kept.at(-1)];
     if (!first || !last) return clearBlockSelection(after);
     if (first === now[0] && last === now.at(-1)) return;
-    return selectBlocks(after, first.id, last.id);
+    const end = last.pos + last.node.nodeSize;
+    return after.tr.setSelection(selection.reselect(after.doc, first.pos, end));
   },
 });
 

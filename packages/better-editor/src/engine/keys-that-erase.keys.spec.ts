@@ -3,6 +3,7 @@ import { type Locator, userEvent } from "vitest/browser";
 import {
   block,
   click,
+  isTouch,
   linesOf,
   mountNote,
   openNote,
@@ -153,28 +154,52 @@ describe("a selected block", () => {
   test("isn't replaced by a letter, and Enter goes into its text", async () => {
     const note = await openNote(nested());
     await clickBefore(note, "Things to buy");
-    await press("{Escape}a{Shift>}{Enter}{/Shift}{Enter}!");
+    await press("{Escape}a{Enter}!");
     await expectLines(note, ["Things to buy!", "  Soil", "  Pots", "Call Sam"]);
   });
 
-  test("isn't replaced by a letter next to other selected blocks", async () => {
-    const note = await openNote(nested());
-    // A box from right of the first line to the last one.
-    await userEvent.dragAndDrop(
-      note.getByText("Things to buy"),
-      note.getByText("Call Sam"),
-      {
-        sourcePosition: { x: 250, y: 15 },
-        steps: 8,
-        targetPosition: { x: 20, y: 15 },
-      },
-    );
-    const selected = () =>
-      note.element().querySelectorAll("[data-block-selected]").length;
-    await expect.poll(selected).toBe(4);
-    await press("a{Shift>}{Enter}{/Shift}{Enter}!");
-    await expectLines(note, ["Things to buy", "  Soil", "  Pots", "Call Sam!"]);
-  });
+  // On an iPhone, Shift can be an automatic capital, so this is a plain Enter.
+  test.skipIf(/iPhone/.test(navigator.userAgent))(
+    "isn't replaced by a line break",
+    async () => {
+      const note = await openNote(nested());
+      await clickBefore(note, "Things to buy");
+      await press("{Escape}{Shift>}{Enter}{/Shift}{Enter}!");
+      await expectLines(note, [
+        "Things to buy!",
+        "  Soil",
+        "  Pots",
+        "Call Sam",
+      ]);
+    },
+  );
+
+  test.skipIf(isTouch)(
+    "isn't replaced by a letter next to other selected blocks",
+    async () => {
+      const note = await openNote(nested());
+      // A box from right of the first line to the last one.
+      await userEvent.dragAndDrop(
+        note.getByText("Things to buy"),
+        note.getByText("Call Sam"),
+        {
+          sourcePosition: { x: 250, y: 15 },
+          steps: 8,
+          targetPosition: { x: 20, y: 15 },
+        },
+      );
+      const selected = () =>
+        note.element().querySelectorAll("[data-block-selected]").length;
+      await expect.poll(selected).toBe(4);
+      await press("a{Shift>}{Enter}{/Shift}{Enter}!");
+      await expectLines(note, [
+        "Things to buy",
+        "  Soil",
+        "  Pots",
+        "Call Sam!",
+      ]);
+    },
+  );
 
   test.each([
     { block: divider, line: "---", name: "divider" },

@@ -85,7 +85,7 @@ export function ResponsivePanel({
           ref={drawer}
           // It can open from another dialog, such as the sidebar.
           dimNested
-          className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-popover-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
+          className="journl-phone-panel max-h-[65dvh] shadow-lg ring-1 ring-glass-popup-edge [--bleed:0px] [--drawer-inset:12px] data-[swipe-direction=down]:rounded-3xl data-[swipe-direction=down]:border-t-0"
           finalFocus={finalFocus}
           initialFocus={drawer}
         >

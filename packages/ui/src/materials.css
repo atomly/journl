@@ -5,24 +5,6 @@
 [data-slot="surface"][data-material="solid"] {
   background: var(--sidebar);
 }
-[data-slot="surface"][data-material="glass"] {
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
-  border-color: var(--glass-edge);
-  border-bottom-color: var(--glass-lower);
-  box-shadow: var(--depth);
-  backdrop-filter: blur(24px) saturate(1.15);
-}
-.opaque-mode [data-slot="surface"][data-material="glass"] {
-  background: var(--sidebar);
-  backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-slot="surface"][data-material="glass"] {
-    background: var(--sidebar);
-    backdrop-filter: none;
-  }
-}
 @media (pointer: coarse) {
   [data-slot="button"] {
     min-width: 44px;

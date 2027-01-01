@@ -13,6 +13,8 @@ function Surface({
       data-material={material}
       className={cn(
         "rounded-3xl border border-border text-foreground",
+        material === "glass" &&
+          "border-glass-edge border-b-(--glass-lower) bg-glass shadow-glass",
         className,
       )}
       {...props}

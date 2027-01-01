@@ -21,7 +21,7 @@
   --card: #ffffff;
   /* Neutral fills and lines are see-through, so they show on any surface. */
   --secondary: #17191e0f;
-  --muted-foreground: #575a60;
+  --muted-foreground: #4c4f58;
   --input: #858990;
   --field: #f3f3f4;
   --border: #17191e29;
@@ -36,12 +36,22 @@
   --disabled-foreground: #59677e;
   --sidebar: #f3f3f4;
   --hover: #dce5f6;
-  --glass: rgb(252 252 253 / 66%);
+  /* Glass takes its color from what is behind it. A filter first brings that
+     close to the color of the glass, so a bright picture can't hide the text. */
+  --glass: rgb(252 252 255 / 56%);
+  --glass-header: rgb(252 252 255 / 52%);
+  --glass-popup: rgb(254 254 255 / 87%);
+  --glass-filter: blur(28px) saturate(1.4);
+  --glass-filter-header: blur(22px) saturate(2.4) contrast(0.5) brightness(1.33);
+  --glass-filter-popup: blur(24px) saturate(2.2) contrast(0.5) brightness(1.33);
   --glass-edge: rgba(255, 255, 255, 0.93);
-  --glass-lower: rgb(105 109 117 / 32%);
+  --glass-popup-edge: var(--glass-edge);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 90%);
+  --glass-lower: rgb(80 95 160 / 30%);
   --glass-glint: rgba(255, 255, 255, 0.55);
-  --ambient: #f6f6f6;
-  --ambient-secondary: #cacacc;
+  /* The light behind the glass. */
+  --ambient: #9fb0ff;
+  --ambient-secondary: #8fe0c4;
   --depth: 0 12px 32px #17191e24, 0 2px 6px #17191e12;
   --depth-small: 0 1px 3px #17191e1a, 0 1px 2px #17191e0f;
   --scrim: rgb(5 15 32 / 45%);
@@ -66,7 +76,7 @@
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-edge: var(--border);
-  --popover-foreground: var(--foreground);
+  --popover-foreground: #050609;
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
   --destructive-foreground: var(--background);
@@ -103,7 +113,7 @@
   --foreground: #f2f2f3;
   --card: #0e0e0f;
   --secondary: #ffffff1c;
-  --muted-foreground: #aeb0b6;
+  --muted-foreground: #bdc0cc;
   --input: #757880;
   --field: #101011;
   --border: #ffffff26;
@@ -115,12 +125,19 @@
   --disabled-foreground: #c2cde1;
   --sidebar: #101011;
   --hover: #304361;
-  --glass: rgb(9 9 10 / 80%);
-  --glass-edge: rgb(255 255 255 / 23%);
-  --glass-lower: rgb(7 7 8 / 82%);
-  --glass-glint: rgb(255 255 255 / 5%);
-  --ambient: #262626;
-  --ambient-secondary: #343434;
+  --glass: rgb(10 11 18 / 62%);
+  --glass-header: rgb(10 11 18 / 54%);
+  --glass-popup: rgb(15 16 24 / 76%);
+  --glass-filter: blur(28px) saturate(1.3);
+  --glass-filter-header: blur(22px) saturate(2.2) brightness(0.42);
+  --glass-filter-popup: blur(24px) saturate(2.2) brightness(0.32);
+  --glass-edge: rgb(205 215 255 / 30%);
+  --glass-popup-edge: var(--glass-edge);
+  --glass-rim: inset 0 1px 0 rgb(205 215 255 / 16%);
+  --glass-lower: rgb(205 215 255 / 10%);
+  --glass-glint: rgb(196 203 255 / 7%);
+  --ambient: #3f5bd0;
+  --ambient-secondary: #1f8f72;
   --depth: 0 12px 32px #000c, 0 2px 8px #0009;
   --depth-small: 0 1px 3px #0006;
   --selected: #303f72;
@@ -144,7 +161,7 @@
      brighter edge raise a popup. */
   --popover: #1a1a1d;
   --popover-edge: var(--glass-edge);
-  --popover-foreground: var(--foreground);
+  --popover-foreground: #ffffff;
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
   --destructive-foreground: var(--background);
@@ -160,6 +177,33 @@
   --chart-3: var(--reference);
   --chart-4: var(--assistant);
   --chart-5: var(--feedback);
+}
+
+/* Solid surfaces, and no light behind them, for people who ask for less
+   transparency or more contrast. */
+@custom-variant solid {
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more),
+    (forced-colors: active) {
+    @slot;
+  }
+  &:has(> .opaque-mode) {
+    @slot;
+  }
+}
+:root {
+  @variant solid {
+    --glass: var(--sidebar);
+    --glass-header: var(--sidebar);
+    --glass-popup: var(--popover);
+    --glass-filter: none;
+    --glass-filter-header: none;
+    --glass-filter-popup: none;
+    --glass-popup-edge: var(--popover-edge);
+    --glass-rim: 0 0 transparent;
+    --glass-glint: transparent;
+    --ambient: transparent;
+    --ambient-secondary: transparent;
+  }
 }
 
 @theme inline {
@@ -180,6 +224,8 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover-edge: var(--popover-edge);
+  --color-glass-edge: var(--glass-edge);
+  --color-glass-popup-edge: var(--glass-popup-edge);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -229,11 +275,32 @@
   --shadow-md: var(--depth);
   --shadow-lg: var(--depth);
   --shadow-xl: var(--depth);
+  --shadow-glass: var(--glass-rim), var(--depth);
 }
 
 /* Focus rings inside a popup leave the popup's color in their gap. */
 @utility bg-popover {
   --ring-gap: var(--popover);
+}
+
+/* Glass. Another background, such as `bg-sidebar`, makes the part solid. */
+@utility bg-glass {
+  background:
+    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
+  backdrop-filter: var(--glass-filter);
+}
+/* For a bar that text scrolls under. */
+@utility bg-glass-header {
+  background:
+    linear-gradient(135deg, var(--glass-glint), transparent 52%),
+    var(--glass-header);
+  backdrop-filter: var(--glass-filter-header);
+}
+/* For a menu or a panel that opens over text. */
+@utility bg-glass-popup {
+  --ring-gap: var(--popover);
+  background: var(--glass-popup);
+  backdrop-filter: var(--glass-filter-popup);
 }
 
 @layer base {

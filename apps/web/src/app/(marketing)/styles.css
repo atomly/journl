@@ -82,7 +82,7 @@ body {
 /* Glass navigation bar: 32px marketing lockup, 1312px material column. */
 .marketing .marketing-nav {
   align-items: center;
-  backdrop-filter: blur(24px);
+  backdrop-filter: var(--glass-filter);
   background:
     linear-gradient(120deg, var(--glass-glint), transparent 58%), var(--glass);
   border-radius: 24px;
@@ -221,7 +221,7 @@ body:has(.marketing .marketing-hero)::before {
   border-bottom-color: var(--glass-lower);
   border-radius: 32px;
   box-shadow: var(--depth);
-  backdrop-filter: blur(24px);
+  backdrop-filter: var(--glass-filter);
   margin: 0 auto;
   max-width: 1312px;
   overflow: hidden;

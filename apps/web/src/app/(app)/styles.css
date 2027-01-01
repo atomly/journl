@@ -310,44 +310,6 @@ body:has([data-slot="dialog-content"][data-open])
   box-shadow: var(--panel-depth);
 }
 
-/* Translucent chrome samples the original page gradient in both themes. */
-[data-slot="sidebar-inner"],
-[data-slot="sidebar-inset"] > header > div {
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
-  border-color: var(--glass-edge);
-  box-shadow: var(--depth);
-  backdrop-filter: blur(20px);
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-slot="sidebar-inner"],
-  [data-slot="sidebar-inset"] > header > div {
-    background: var(--sidebar);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-.opaque-mode [data-slot="sidebar-inner"],
-.opaque-mode [data-slot="sidebar-inset"] > header > div {
-  background: var(--sidebar);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-@media (forced-colors: active) {
-  [data-slot="sidebar-inner"],
-  [data-slot="sidebar-inset"] > header > div {
-    background: Canvas;
-    color: CanvasText;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  [data-slot="sidebar-inset"] [data-app-container] {
-    border-color: CanvasText;
-  }
-}
-
 [data-app-container]:not(:has([data-journal-list]))::after {
   content: "";
   display: block;
@@ -565,39 +527,14 @@ body:has([data-slot="dialog-content"][data-open])
 [data-slot="dialog-overlay"]:has(~ [data-shell-search]) {
   background: rgb(0 0 0 / 45%);
 }
-.journl-route-panel {
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--sidebar);
-  color: var(--foreground);
-  border-color: var(--glass-edge);
-  box-shadow: var(--depth);
-  backdrop-filter: blur(24px);
-}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   [data-slot="dialog-overlay"]:has(~ [data-shell-search]),
-  [data-slot="drawer-overlay"],
-  .journl-route-panel {
+  [data-slot="drawer-overlay"] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .journl-route-panel {
-    background: var(--sidebar);
-  }
-}
-.opaque-mode .journl-route-panel {
-  background: var(--sidebar);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 @media (forced-colors: active) {
-  .journl-route-panel {
-    background: Canvas;
-    color: CanvasText;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   [data-shell-search]
     [data-keyboard-navigation="true"]
     [cmdk-item][data-selected="true"] {
@@ -1427,15 +1364,6 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
 .journl-chat-input .journl-chat-send:disabled {
   background: var(--strong-disabled);
   color: var(--muted-foreground);
-}
-/* "Quote to assistant" floats near the selection: a glass popover, and its
-   round buttons in the strong color. */
-.journl-selection-quote {
-  border-color: var(--glass-edge);
-  border-bottom-color: var(--glass-lower);
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
-  box-shadow: var(--depth);
 }
 .journl-quote-button {
   background: var(--strong);

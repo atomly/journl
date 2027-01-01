@@ -53,30 +53,20 @@ body::before {
   pointer-events: none;
   background:
     radial-gradient(
-      ellipse 90.5% 70.8% at 10.6% 9.4%,
-      color-mix(in srgb, var(--ambient) 46%, transparent),
-      transparent 55%
+      ellipse 60% 62% at 2% 4%,
+      color-mix(in srgb, var(--ambient) 78%, transparent),
+      transparent 72%
     ),
     radial-gradient(
-      ellipse 97.4% 60.3% at 89.4% 58.1%,
-      color-mix(in srgb, var(--ambient-secondary) 32%, transparent),
-      transparent 54%
+      ellipse 62% 60% at 100% 62%,
+      color-mix(in srgb, var(--ambient-secondary) 62%, transparent),
+      transparent 70%
     ),
     radial-gradient(
-      ellipse 81.2% 51% at 41.9% 108%,
-      color-mix(in srgb, var(--ambient) 23%, transparent),
-      transparent 50%
+      ellipse 60% 46% at 20% 106%,
+      color-mix(in srgb, var(--ambient-secondary) 70%, transparent),
+      transparent 72%
     );
-}
-
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body::before {
-    display: none;
-  }
-}
-
-.opaque-mode body::before {
-  display: none;
 }
 
 /* Reveal the new color scheme over the previous snapshot. */

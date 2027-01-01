@@ -94,7 +94,7 @@ export function BlockBar({
       >
         <DrawerContent
           ref={sheet}
-          className="max-h-[min(26rem,60dvh)] select-none border-popover-edge pb-[env(safe-area-inset-bottom,0px)] text-base shadow-lg data-[swipe-direction=down]:rounded-t-2xl motion-reduce:transition-none"
+          className="max-h-[min(26rem,60dvh)] select-none pb-[env(safe-area-inset-bottom,0px)] text-base shadow-lg data-[swipe-direction=down]:rounded-t-2xl motion-reduce:transition-none"
           data-better-editor-block-bar=""
           data-tiptap-controls=""
           data-tiptap-owner={editor.instanceId}

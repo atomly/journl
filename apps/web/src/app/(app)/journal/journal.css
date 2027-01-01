@@ -378,7 +378,6 @@
   .journal-sheet[data-slot="drawer-popup"] {
     padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px));
     border: 0;
-    background: var(--popover);
   }
   [data-slot="drawer-overlay"]:has(~ * .journal-sheet) {
     background: rgb(0 0 0 / 50%);

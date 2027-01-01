@@ -42,6 +42,18 @@
       },
       "correctness": {
         "noNestedComponentDefinitions": "off",
+        "noRestrictedElements": {
+          "level": "error",
+          "options": {
+            "elements": {
+              "button": "Use Button from @acme/ui.",
+              "dialog": "Use Dialog from @acme/ui.",
+              "input": "Use Input from @acme/ui.",
+              "select": "Use Select from @acme/ui.",
+              "textarea": "Use Textarea from @acme/ui."
+            }
+          }
+        },
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
         "useUniqueElementIds": "off"
@@ -58,6 +70,17 @@
         "noInferrableTypes": "error",
         "noParameterAssign": "error",
         "noProcessEnv": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["@base-ui/**", "@floating-ui/**", "cmdk"],
+                "message": "Use the parts of @acme/ui. If one is missing, add it there from shadcn."
+              }
+            ]
+          }
+        },
         "noUnusedTemplateLiteral": "error",
         "useAsConstAssertion": "error",
         "useDefaultParameterLast": "error",
@@ -118,6 +141,54 @@
         "rules": {
           "nursery": {
             "noUnsafeTypeAssertion": "warn"
+          }
+        }
+      }
+    },
+    {
+      // A test may use plain elements to stand in for our components.
+      "includes": ["**/*.spec.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noRestrictedElements": "off"
+          }
+        }
+      }
+    },
+    {
+      // Copied from Better Auth UI and kept as they are there. Both inputs are hidden.
+      "includes": [
+        "**/components/auth/additional-field.tsx",
+        "**/components/auth/settings/account/change-avatar.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noRestrictedElements": "off"
+          }
+        }
+      }
+    },
+    {
+      // Parts of the editor from before @acme/ui had them. The redesign empties
+      // this list (#843). It may only get shorter.
+      "includes": [
+        "**/components/editor/note-link-menu.tsx",
+        "**/components/editor/selection-quote.tsx",
+        "**/better-editor/src/ui/command-button.tsx",
+        "**/better-editor/src/ui/controls.tsx",
+        "**/better-editor/src/ui/editor-toolbar.tsx",
+        "**/better-editor/src/ui/side-menu.tsx",
+        "**/better-editor/src/ui/slash-menu.tsx",
+        "**/better-editor/src/ui/table-handles.tsx",
+        "**/better-editor/src/ui/toolbar-separator.tsx",
+        "**/better-editor/src/ui/use-editor-editable.spec.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
           }
         }
       }

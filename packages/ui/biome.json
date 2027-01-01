@@ -6,5 +6,15 @@
     }
   },
   "extends": "//",
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noRestrictedElements": "off"
+      },
+      "style": {
+        "noRestrictedImports": "off"
+      }
+    }
+  },
   "root": false
 }

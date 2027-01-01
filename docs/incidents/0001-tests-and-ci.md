@@ -127,15 +127,15 @@ visible to us earlier, in run lists, in reviews and in the state of main.
 | --- | --- | --- | --- |
 | The merge queue tests each change with the newest main | 4 | Check | Done, 2026-12-31 |
 | Each changed browser test runs five times (#891) | 2 | Check | Done |
-| The browser jobs end after 15 minutes instead of 40, so a suite that grows fails by itself | 1, 6 | Check | Proposed |
+| The browser jobs end after 15 minutes instead of 40, so a suite that grows fails by itself | 1, 6 | Check | Done, 2027-01-01 (#945) |
 | Keys, cursor and pasting are tested in a real browser without the app (#901) | 1, 3 | Remove | Done |
 | The test helpers click like a person, for 100 ms (#905) | 3 | Check | Done for key tests |
 | The skills for Playwright and Vitest are in the repository (#890) | 5 | Guideline | Done, and replaced by the next two rows. Neither comes from the project itself |
-| Only official skills, and Renovate updates them. It can't read `skills-lock.json`, so Microsoft's `apm` takes its place: Renovate supports it and updates the skill files too | 5 | Check | In progress |
-| A `contributing` skill of our own, with one page each for writing tests, finding the cause of a failure, and debugging | 1, 3, 5, 6 | Guideline | In progress |
-| `AGENTS.md`: which test belongs where, with "don't fake the browser" | 1, 5 | Guideline | After this review |
-| `AGENTS.md`: a fault on main comes first, and nothing else merges | 4 | Guideline | After this review |
-| Review question in the pull request template: what does this replace, and is it simpler? | 1, 5 | Guideline | Proposed |
+| Only official skills, and Renovate updates them. It can't read `skills-lock.json`, so Microsoft's `apm` takes its place: Renovate supports it and updates the skill files too | 5 | Check | Done, 2027-01-01 (#939). Which tool updates them is still open (#917) |
+| A `contributing` skill of our own, with one page each for writing tests, finding the cause of a failure, and debugging | 1, 3, 5, 6 | Guideline | Done, 2027-01-01 (#935) |
+| `AGENTS.md`: which test belongs where, with "don't fake the browser" | 1, 5 | Guideline | Done, 2027-01-01 |
+| `AGENTS.md`: a fault on main comes first, and nothing else merges | 4 | Guideline | Done, 2027-01-01 |
+| Review question in the pull request template: what does this replace, and is it simpler? | 1, 5 | Guideline | Done, 2027-01-01 |
 | The editor's remaining browser tests go with the redesign | 1 | Remove | Planned |
 
 ## Where the accounts differ

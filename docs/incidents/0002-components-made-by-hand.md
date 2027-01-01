@@ -107,10 +107,10 @@ of the parts, and a comparison with the registry would have found the rest.
 | Lint fails on bare controls, and on imports of `@base-ui/react`, `cmdk` and `@floating-ui/react` outside `packages/ui` | 1, 2 | Check | In progress (#843) |
 | Replace the parts made by hand, so nobody can copy them | 2 | Remove | In progress (#843) |
 | `packages/ui/README.md` lists what is ours on purpose, each with its reason | 2, 5 | Guideline | In progress |
-| `.claude/skills` has the same skills as `.agents/skills`, so Claude finds them | 6 | Check | In progress |
-| A page in the `contributing` skill: when to use a part of `@acme/ui`, when to install one from shadcn, and when to stop and ask for a new one | 1, 3, 5 | Guideline | In progress |
-| The pull request template asks: is there a new control or popup, and what does the registry have? | 5 | Guideline | Proposed |
-| The rule in `AGENTS.md` without the number of an issue that will close | 1 | Guideline | After this review |
+| `.claude/skills` has the same skills as `.agents/skills`, so Claude finds them | 6 | Check | Done, 2027-01-01 (#939) |
+| A page in the `contributing` skill: when to use a part of `@acme/ui`, when to install one from shadcn, and when to stop and ask for a new one | 1, 3, 5 | Guideline | Done, 2027-01-01 (#935) |
+| The pull request template asks: is there a new control or popup, and what does the registry have? | 5 | Guideline | Done, 2027-01-01 |
+| The rule in `AGENTS.md` without the number of an issue that will close | 1 | Guideline | Done, 2027-01-01 |
 
 ## Where the accounts differ
 

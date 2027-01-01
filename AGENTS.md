@@ -1,15 +1,22 @@
-Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRIBUTING.md) for scope, validation and pull requests.
+Read [README.md](README.md) for setup and commands, and [CONTRIBUTING.md](CONTRIBUTING.md) for scope, validation, documentation and pull requests. Before you start, read the page for your task in the [`contributing` skill](.agents/skills/contributing/SKILL.md): tests, debugging, UI components, libraries or the editor.
+
+If the code around you goes against a rule here, follow the rule. Old code isn't an example.
+
+## Always
+
+- **Look before you build.** Our packages, shadcn's registry or a newer version of a library may have it already.
+- **Keep one owner for each fact.** If a repair needs a second copy of some state, find the first one and repair that.
+- **Say what failed and what you skipped.** Unit tests and static checks don't show that something works in a browser. Never hide the errors of a command whose answer decides something, such as with `2>/dev/null` or `| tail`.
+- **Stop and ask when a rule is in your way.** A passing test, identical pixels or a small diff are not a reason to go past it.
 
 ## Never build UI primitives by hand
 
-Every list, picker, combobox, menu, popover, dialog, drawer, tooltip, toast,
-tab, button and input comes from `@acme/ui`, which has them from
-shadcn. This holds for the app, for BetterEditor and for bug fixes.
+Every list, picker, combobox, menu, popover, dialog, drawer, tooltip, toast, tab, button and input comes from `@acme/ui`, which has them from shadcn. This holds for the app, for BetterEditor and for bug fixes.
 
 1. **Use what `@acme/ui` has.**
 2. **If it isn't there, install it from shadcn** into `@acme/ui`. Check the current Base UI registry first. [`packages/ui/README.md`](packages/ui/README.md) says how.
 3. **If it has a mistake, repair it in `@acme/ui`** or use it differently. Never replace it with your own version, not even to fix a bug.
-4. **If nothing fits, stop before you write it.** Show the user the code that blocks the shared one and wait for a yes. Passing tests, identical pixels or a small diff are not a reason to go on.
+4. **If nothing fits, stop before you write it.** Show the user the code that blocks the shared one and wait for a yes.
 
 You are building a primitive by hand if you write any of these outside `packages/ui`:
 
@@ -19,17 +26,16 @@ You are building a primitive by hand if you write any of these outside `packages
 - an import from `@base-ui/react`, `cmdk` or `@floating-ui/react`
 - a `biome-ignore` for an accessibility rule
 
-Older code that still does this is a leftover to clean up ([#843](https://github.com/atomly/journl/issues/843)), not an example. Reviewers, people and agents, don't approve or merge a pull request that adds to it.
+Reviewers, people and agents, don't approve or merge a pull request that adds one.
 
-## Write conventional tests
+Compose parts with Base UI's `render`, and use real links for navigation. What belongs to Journl, such as the behavior of the chat, stays in the app.
 
-Read the `playwright-cli` skill before you write or change a browser test, and
-`write-stories` before a story. Where a skill allows retries or fixed waits, this
-file and [CONTRIBUTING.md](CONTRIBUTING.md#validation) win: we use none of them.
+## Tests
 
-1. **Test at the lowest level that can show it.** Logic belongs in Vitest, one component in its story, and only a flow through the running app in Playwright.
-2. **Do what a person does, and check what a person sees.** Find things with `getByRole`, `getByLabel` or `getByText`, and use assertions that wait by themselves, such as `toBeVisible`.
+1. **Choose the level first.** A rule is a unit test. Keys, the cursor and pasting in a note are key tests. One component is a story. Several parts together, or anything that could lose text, is a browser test. If a test has to fake the browser, it belongs one level up.
+2. **Do what a person does, and check what a person sees.** Find things with `getByRole`, `getByLabel` or `getByText`, and use assertions that wait by themselves.
 3. **Keep it short enough to read as a description of the feature.**
+4. **Find the cause of every failure.** Never start a test again to get it green.
 
 Don't write these in a browser test:
 
@@ -38,45 +44,44 @@ Don't write these in a browser test:
 - counting frames or redraws, or comparing positions to find out if something is ready
 - a loop that repeats an action until it works (`toPass` around a click or a mouse move)
 - a click at a chosen offset, to miss something that is in the way
+- retries or fixed waits, also where a skill or a guide allows them
 
-If a test seems to need one of them, the app doesn't show a state that people need too, or the test belongs at a lower level. Fix that, or stop and ask the user. Older tests that do this are leftovers, not examples.
+If a test seems to need one of them, the app doesn't show a state that people need too, or the test belongs at another level. Fix that, or stop and ask.
 
-## Working in this repository
+Run the Playwright tests directly, and install their browsers when needed. Don't wrap them in Docker images or copies of the repository.
 
-- Use mise and the pinned pnpm version. Use `virtualStoreType: project` with pnpm’s shared content store. Do not interpolate YAML enum values or relocate dependencies outside the checkout. Clear generated Next caches after layout changes.
-- Declare dependencies and peers in package manifests. Use explicit missing peer declarations instead of `addMissingPeerTypes` or `.pnpmfile.cjs`, hoisting exceptions, vendor patches, or readers of pnpm's internal metadata.
-- When more than one workspace uses a dependency, keep its version in the `catalog` in `pnpm-workspace.yaml` and write `catalog:` in each manifest, so every workspace gets the same version.
-- Change a database's structure only through the Drizzle schema and `pnpm db:push`. Don't run hand-written SQL that changes tables, columns, indexes or constraints, and don't edit them in Supabase or Drizzle Studio. Preview with `pnpm --filter @acme/db push --explain` first, and don't use `--force` on a database with real data. If push can't make a change, fix the schema or open an issue. [#636](https://github.com/atomly/journl/issues/636) tracks the move to committed migrations.
-- Read the `drizzle` skill before changing schemas, queries or `drizzle.config.ts`. Reinstall it from the matching tag when you upgrade `drizzle-kit`.
+A story renders one component, next to its file, without routes, providers or credentials. Read the `write-stories` skill first. Repair a fault in the component, not in the story.
+
+## When main or the merge queue is red
+
+Repair it first. Nothing else merges until it's green, and nobody cancels a run of main.
+
+## Libraries and tools
+
+- **Before you work around a fault in a library,** run the failing test on its newest version, and search its tracker and change list. Ask with `pnpm view <package> version` and read the whole answer. `npm` doesn't run here.
+- **Mark a workaround that stays:** `Workaround for <package> <version>: <address of the issue>`, and one sentence on what goes wrong. Each upgrade searches for it.
+- Don't patch packages, read their private fields, or hide a wrong dependency with `.pnpmfile.cjs`, `addMissingPeerTypes` or hoisting. Declare what is missing in the manifest.
+- Use mise and the pinned pnpm. If more than one workspace uses a dependency, its version goes into the `catalog` in `pnpm-workspace.yaml`.
+- Read a tool's installed guides before you change how we use it: `apps/web/node_modules/next/dist/docs` for Next.js, and the skills for the rest. We build with Turbopack, without Webpack settings. After a change of tools, check a production build.
+- Cache only production output in Turborepo, not `.next/dev` or the state of Workflow.
+- Add a skill only if the project that it is about publishes it. List it in `apm.yml`, run `mise exec -- apm install`, and don't edit the installed files.
+
+## Database and settings
+
+- Change a database's structure only through the Drizzle schema and `pnpm db:push`. Don't run hand-written SQL that changes tables, columns, indexes or constraints, and don't edit them in Supabase or Drizzle Studio. Preview with `pnpm --filter @acme/db push --explain` first, and don't use `--force` on a database with real data. If push can't make a change, fix the schema or open an issue.
+- Read the `drizzle` skill before you change schemas, queries or `drizzle.config.ts`.
 - Each app and package exports one `env` from its `env.ts`. Other code reads settings from it and never chooses between them. Pass values worked out from other settings through `runtimeEnv` and declare them in the schema.
-- Run the existing Playwright tests directly. Install their browser binaries and OS dependencies when needed. Do not create Docker validation wrappers, copied CI workspaces, custom test images, or global npm tool installs.
-- Use Docker only for test services that need it. Preserve running workloads, database volumes, Workflow data, and useful failure evidence. Inspect stopped containers before removing them; never blanket-prune volumes.
-- Stop builds and servers before cleaning caches. Keep persistent Workflow state outside `.next`. Preserve `.workflow-data` during cleanup. Keep reports once, avoid nested artifact copies, and remove temporary resources after success, failure, or cancellation.
-- Cache production output only. Exclude `.next/dev` and Workflow state from Turbo caches and build artifacts.
-- Before Next.js changes, read the installed guides in `apps/web/node_modules/next/dist/docs`. Keep Next-generated guidance out of the change set.
-- Use Turbopack. Do not add Webpack overrides or loader/watch-path patches to conceal unsupported dependency layouts. Verify production builds after toolchain changes.
-- Report actual failures and skips; never imply browser acceptance passed from unit tests or static checks.
-- For editor work, follow [BetterEditor guidance](packages/better-editor/AGENTS.md) and the [web app guidance](apps/web/src/AGENTS.md). See [the document contract](packages/document/README.md) before changing stored content.
-- Follow the [documentation conventions](CONTRIBUTING.md#documentation). Write lasting decisions as high-level designs in [docs/decisions](docs/decisions/README.md). Trace a concrete case and its failure modes, explain trade-offs and cite the evidence. Use Mermaid when it clarifies the design. Keep temporary logs outside tracked source.
-- Keep reusable UI primitives in `@acme/ui` and app compositions in Journl. Use native Base UI `render`, explicit non-native button semantics, and real styled links for navigation. Do not reintroduce owned `asChild` shims or Slot adapters. Verify shadcn install destinations with a dry run.
 
-- Avoid type casts (`value as Type`). Narrow with `instanceof` or `in`, validate with Zod, annotate, or use `satisfies`. Biome reports casts as errors, except in tests and stories, where they are warnings. If a cast can't be avoided, add a `biome-ignore` comment that says why.
+## Code
 
-- Name source files in `kebab-case`, including components, stories, and specs: `document-notice.stories.tsx`, not `DocumentNotice.stories.tsx`. Keep names that a tool requires, such as `README.md`, `SKILL.md`, and Next.js route files.
+- Don't silence Biome to get past it. Instead of a type cast, narrow with `instanceof` or `in`, validate with Zod, annotate, or use `satisfies`. If a `biome-ignore` can't be avoided, it says why.
+- Read the guidelines of the part you change: [BetterEditor](packages/better-editor/AGENTS.md) and the [web app](apps/web/src/AGENTS.md). Read [the document contract](packages/document/README.md) before you change stored content.
 
-- Compose chat with Base UI AI Elements and native AI SDK state. Keep application chat behavior out of shared UI primitives; do not restore assistant-ui runtime adapters.
+## You share this computer and this repository
 
-- Manage project skills in `apm.yml`, then run `mise exec -- apm install`. Only add skills that the project they are about publishes itself. Don't edit installed skills or `apm.lock.yaml` by hand. Claude finds them through the link `.claude/skills`, and our own skills live in the same folder.
-
-## Component stories
-
-Keep stories next to the component they cover. Stories for `@acme/ui`
-primitives live in `packages/ui/src` and use its Storybook; stories for Journl
-components live in `apps/web/src` and use the app's Storybook. Stories render
-components only: keep routes, providers and service credentials out of them.
-Read `packages/ui/README.md` and the official project-level Storybook skills
-before editing stories. Fix component defects in the component; do not mask
-them in stories.
+- Leave other people's servers, containers, database volumes, uncommitted files and `.workflow-data` alone. Look into a stopped container before you remove it, and never prune volumes.
+- Use Docker only for test services that need it.
+- Stop your own builds and servers before you clean a cache. Remove your temporary files when you are done, also after a failure, and keep logs out of the repository.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

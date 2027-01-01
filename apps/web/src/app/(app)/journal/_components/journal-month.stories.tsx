@@ -1,3 +1,4 @@
+import { Button } from "@acme/ui/button";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
@@ -103,9 +104,7 @@ export const Loads = meta.story({
           }}
           written={loading ? [] : [`${month}-06`, `${month}-13`]}
         />
-        <button onClick={() => setLoading(false)} type="button">
-          Finish
-        </button>
+        <Button onClick={() => setLoading(false)}>Finish</Button>
       </>
     );
   },

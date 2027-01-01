@@ -31,7 +31,9 @@ says when to read the current data, at first and after each pause.
 ## Set it up
 
 `createEvents({ broker })` needs a [broker](src/server.ts): `publish` sends a
-message when a transaction commits, and `subscribe` receives every message.
+message when a transaction commits, and `subscribe` receives every message. It
+also says when the connection is back after a gap. The open streams then end, and
+each browser opens a new one and reads its data again.
 
 A browser reads `events.stream({ signal, topics })` over any connection that
 carries an async iterable, such as a tRPC subscription:

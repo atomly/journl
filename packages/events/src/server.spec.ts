@@ -117,11 +117,14 @@ test("a stream asks to be replaced, and goes on until it is", async () => {
   expect(ada.end).toHaveBeenCalled();
 });
 
-test("streams end when the broker loses its connection, and new ones work", async () => {
-  const { events, follow, lose } = setUp();
+test("streams end once the connection is back after a gap, and new ones work", async () => {
+  const { connect, disconnect, events, follow } = setUp();
   const before = await follow(async () => ["home"]);
-  lose();
+  disconnect();
+  await events.publish(renamed, { page: "missed" }, { to: "home", tx });
+  connect();
   await settle();
+  expect(before.pages()).toEqual([]);
   expect(before.end).toHaveBeenCalled();
 
   const after = await follow(async () => ["home"]);
@@ -131,18 +134,32 @@ test("streams end when the broker loses its connection, and new ones work", asyn
 });
 
 test("streams share one connection, and a closed one gets nothing", async () => {
-  const { connections, events, follow } = setUp();
+  const { events, follow, listeners } = setUp();
   const [ada, bob] = await Promise.all([
     follow(async () => ["home"]),
     follow(async () => ["home"]),
   ]);
-  expect(connections.size).toBe(1);
+  expect(listeners.size).toBe(1);
   ada?.leave();
   await settle();
   await events.publish(renamed, { page: "a" }, { to: "home", tx });
   await settle();
   expect(ada?.pages()).toEqual([]);
   expect(bob?.pages()).toEqual([{ page: "a" }]);
+});
+
+test("a stream waits for the first connection, unless the browser leaves", async () => {
+  const { connect, disconnect, follow } = setUp();
+  disconnect();
+  const ada = await follow(async () => ["home"]);
+  const bob = await follow(async () => ["home"]);
+  bob.leave();
+  await settle();
+  expect(ada.types()).toEqual([]);
+  expect(bob.end).toHaveBeenCalled();
+  connect();
+  await settle();
+  expect(ada.types()).toEqual(["ready"]);
 });
 
 test("a browser that is far behind has to read again", async () => {
@@ -162,14 +179,14 @@ test("a browser that is far behind has to read again", async () => {
 });
 
 test("a listener on the server hears its event again after a lost connection", async () => {
-  const { events, lose } = setUp();
+  const { connect, disconnect, events } = setUp();
   const heard: string[] = [];
   const stop = events.on(renamed, ({ page }) => void heard.push(page));
   await events.publish(renamed, { page: "a" }, { to: "home", tx });
   await events.publish(moved, { page: "b" }, { to: "home", tx });
   await settle();
-  lose();
-  await vi.advanceTimersByTimeAsync(1_000);
+  disconnect();
+  connect();
   await events.publish(renamed, { page: "c" }, { to: "home", tx });
   await settle();
   stop();

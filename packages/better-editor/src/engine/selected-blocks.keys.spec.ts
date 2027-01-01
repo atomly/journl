@@ -137,6 +137,14 @@ describe.skipIf(isTouch)("Shift+Up and Shift+Down", () => {
     await expectSelected(note, ["Bread", "Jam", "Honey"]);
   });
 
+  test("keep the blocks when somebody types", async () => {
+    const note = await openNote(shopping());
+    await selectWithKeys(note, "Bread", "Jam");
+    await press("!");
+    await expectSelected(note, ["Bread", "Jam"]);
+    await expectLines(note, names);
+  });
+
   test("select nested blocks like a box does", async () => {
     const note = await openNote([
       text("Shopping", [text("Tea"), text("Bread")]),

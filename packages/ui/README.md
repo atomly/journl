@@ -77,6 +77,21 @@ and a brighter edge. The `Contrast` stories check controls on every surface.
 
 Add a token when none fits.
 
+## Grouped strip
+
+`grouped-strip.tsx` is our own: a row of small things, a group at a time, with
+dots below it. Workspaces use it. It doesn't use `Carousel`, for two reasons:
+
+1. `Carousel` ignores a swipe with two fingers on a trackpad. It needs one more
+   package for that. Our row scrolls like a page, so every kind of scroll works.
+2. `Carousel` moves its items with CSS and doesn't scroll. dnd-kit then looks for
+   them at their old places, so an icon can't be carried to another group.
+
+The row knows nothing about dragging. That is part of the app.
+
+The dots are our `Slider` with `variant="dots"`. A finger can press them and slide
+over them, and a screen reader hears one slider, such as "2 of 3".
+
 ## Stories
 
 Each primitive's stories sit next to it, such as `src/button.stories.tsx`.

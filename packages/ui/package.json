@@ -30,6 +30,7 @@
     "./sheet": "./src/sheet.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./calendar": "./src/calendar.tsx",
+    "./grouped-strip": "./src/grouped-strip.tsx",
     "./hover-card": "./src/hover-card.tsx",
     "./badge": "./src/badge.tsx",
     "./switch": "./src/switch.tsx",

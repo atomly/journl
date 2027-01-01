@@ -447,7 +447,7 @@ body:has([data-slot="dialog-content"][data-open])
 
 @media (pointer: coarse) {
   [data-slot="header-actions"] button,
-  [data-sidebar="footer"] button:not(.journl-workspace-dots button),
+  [data-sidebar="footer"] button,
   [data-sidebar="menu-button"] {
     min-width: 44px;
     min-height: 44px;
@@ -845,41 +845,6 @@ body:has([data-slot="dialog-content"][data-open])
   align-items: flex-start;
   justify-content: space-between;
 }
-.journl-workspace-strip-area {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-}
-.journl-workspace-strip {
-  position: relative;
-  display: flex;
-  width: 100%;
-  max-width: calc(var(--visible) * var(--tab));
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.journl-workspace-strip[data-dragging] {
-  scroll-snap-type: none;
-}
-.journl-workspace-slot,
-.journl-workspace-spacer {
-  --slot: calc(100% / var(--visible));
-  flex: 0 0 var(--slot);
-}
-.journl-workspace-slot {
-  margin-left: calc(var(--offset, 0) * var(--slot));
-}
-.journl-workspace-slot[data-group-start] {
-  scroll-margin-left: calc(var(--offset, 0) * var(--tab));
-  scroll-snap-align: start;
-}
-.journl-workspace-spacer {
-  flex-basis: calc(var(--offset, 0) * var(--slot));
-}
 .journl-workspace-tab {
   display: grid;
   width: 100%;
@@ -971,70 +936,6 @@ body:has([data-slot="dialog-content"][data-open])
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.journl-workspace-dots {
-  display: grid;
-  height: 14px;
-  place-items: center;
-}
-.journl-workspace-dots > div {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  touch-action: none;
-  transition:
-    height 0.18s,
-    padding 0.18s,
-    background 0.18s;
-}
-/* A finger needs more room than the dots show. */
-.journl-workspace-dots > div::before {
-  position: absolute;
-  inset: -6px -10px;
-  content: "";
-}
-.journl-workspace-dots button {
-  position: relative;
-  display: grid;
-  height: 100%;
-  padding: 0 3px;
-  place-items: center;
-  border-radius: 999px;
-  transition: padding 0.18s;
-}
-.journl-workspace-dots button::before {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--foreground);
-  content: "";
-  opacity: 0.3;
-  transition:
-    width 0.18s,
-    height 0.18s,
-    opacity 0.12s;
-}
-.journl-workspace-dots button[aria-current]::before {
-  opacity: 1;
-}
-.journl-workspace-dots button:focus-visible {
-  outline: 2px solid var(--ring);
-}
-.journl-workspace-dots[data-pressed] > div {
-  height: 24px;
-  padding: 0 8px;
-  background: color-mix(in srgb, var(--foreground) 16%, var(--popover));
-  box-shadow: var(--depth);
-}
-.journl-workspace-dots[data-pressed] button {
-  padding: 0 4.5px;
-}
-.journl-workspace-dots[data-pressed] button::before {
-  width: 7px;
-  height: 7px;
-}
 
 /* The rail has room for the main links and the account only. */
 [data-state="collapsed"]
@@ -1068,38 +969,14 @@ body:has([data-slot="dialog-content"][data-open])
     width: 18px;
     height: 18px;
   }
-  .journl-workspace-dots {
-    height: 18px;
-  }
-  .journl-workspace-dots > div {
-    height: 28px;
-  }
-  .journl-workspace-dots button {
-    padding: 0 4px;
-  }
-  .journl-workspace-dots button::before {
-    width: 6px;
-    height: 6px;
-  }
-  .journl-workspace-dots[data-pressed] button {
-    padding: 0 6px;
-  }
-  .journl-workspace-dots[data-pressed] button::before {
-    width: 8px;
-    height: 8px;
-  }
 }
 @media (forced-colors: active) {
   .journl-workspace-tab[aria-current] .journl-workspace-tile {
     outline: 2px solid Highlight;
   }
-  .journl-workspace-dots button::before {
-    background: ButtonText;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journl-workspace-tile,
-  .journl-workspace-dots :is(div, button, button::before) {
+  .journl-workspace-tile {
     transition: none;
   }
 }

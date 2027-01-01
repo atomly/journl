@@ -79,12 +79,16 @@ const inView = (icon: HTMLElement) => {
 export const Groups = meta.story({
   args: { items: nine },
   play: async ({ canvas, userEvent, args }) => {
-    const group = canvas.getByRole("button", {
-      name: "Show workspace group 2 of 3",
-    });
-    group.focus();
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(group).toHaveAttribute("aria-current", "true"));
+    const dots = canvas.getByRole("slider", { name: "Workspace groups" });
+    await expect(dots).toHaveAttribute("aria-valuetext", "1 of 3");
+    dots.focus();
+    await userEvent.keyboard("{End}");
+    await waitFor(() =>
+      expect(inView(canvas.getByRole("link", { name: "Languages" }))).toBe(
+        true,
+      ),
+    );
+    await expect(dots).toHaveAttribute("aria-valuetext", "3 of 3");
     await expect(args.onSelect).not.toHaveBeenCalled();
   },
 });
@@ -112,27 +116,6 @@ export const PageHeldOverAWorkspace = meta.story({
         .querySelector("svg > rect[pathLength]");
     await expect(ring("Work")).toBeVisible();
     await expect(ring("Personal")).toBeNull();
-  },
-});
-
-/** The dots grow while someone presses them, so a finger can slide over them. */
-export const PressedDots = meta.story({
-  args: { items: nine },
-  play: async ({ args, canvas, userEvent }) => {
-    const dot = canvas.getByRole("button", {
-      name: "Show workspace group 2 of 3",
-    });
-    const { height, left, top, width } = dot.getBoundingClientRect();
-    await userEvent.pointer({
-      coords: { clientX: left + width / 2, clientY: top + height / 2 },
-      keys: "[MouseLeft>]",
-      target: dot,
-    });
-    await waitFor(() => expect(dot).toHaveAttribute("aria-current", "true"));
-    await waitFor(() =>
-      expect(dot.getBoundingClientRect().height).toBeGreaterThan(height),
-    );
-    await expect(args.onSelect).not.toHaveBeenCalled();
   },
 });
 

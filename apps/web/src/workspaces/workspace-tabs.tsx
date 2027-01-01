@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
+import { GroupedStrip, showGroup } from "@acme/ui/grouped-strip";
 import { Kbd } from "@acme/ui/kbd";
 import {
   Tooltip,
@@ -27,7 +28,7 @@ import Link from "next/link";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { dropSpot } from "~/components/tree-drag";
 import { ignoreClickAfterDrag } from "~/lib/pointer";
-import { useGroupedStrip } from "./use-grouped-strip";
+import { useFlipAtEdge } from "./use-flip-at-edge";
 import { shortcutFor, useIsMac } from "./use-shortcuts";
 import { WorkspaceIcon } from "./workspace-icon";
 
@@ -132,57 +133,6 @@ function Tab({
   );
 }
 
-/** Page dots. Press and slide to look through the groups, like on a phone. */
-function Dots({
-  count,
-  current,
-  onShow,
-}: {
-  count: number;
-  current: number;
-  onShow: (group: number) => void;
-}) {
-  const [pressed, setPressed] = useState(false);
-  const row = useRef<HTMLDivElement>(null);
-  const showAt = (x: number) => {
-    const box = row.current?.getBoundingClientRect();
-    if (!box) return;
-    const group = Math.floor(((x - box.left) / box.width) * count);
-    onShow(Math.max(0, Math.min(count - 1, group)));
-  };
-  return (
-    <div className="journl-workspace-dots" data-pressed={pressed || undefined}>
-      <div
-        ref={row}
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          setPressed(true);
-          showAt(event.clientX);
-        }}
-        onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId))
-            showAt(event.clientX);
-        }}
-        onLostPointerCapture={() => setPressed(false)}
-      >
-        {Array.from({ length: count }, (_, group) => (
-          <button
-            type="button"
-            key={`group-${group + 1}`}
-            aria-label={`Show workspace group ${group + 1} of ${count}`}
-            aria-current={group === current ? "true" : undefined}
-            onClick={(event) => {
-              // A pointer already chose a group when it was pressed.
-              if (event.detail === 0) onShow(group);
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** The account's workspaces at the bottom of the sidebar. */
 export function WorkspaceTabs({ children }: { children: ReactNode }) {
   return (
@@ -246,16 +196,16 @@ export function WorkspaceStrip({
   const ids = preview ?? items.map((item) => item.id);
   const shown = ids.flatMap((id) => byId.get(id) ?? []);
   const groups = Math.ceil(shown.length / GROUP);
-  const visible = Math.min(GROUP, Math.max(1, shown.length));
   const currentGroup = Math.max(
     0,
     Math.floor(items.findIndex((item) => item.id === currentId) / GROUP),
   );
-  // A last group that isn't full still scrolls into its own view, centered.
-  const spare = groups > 1 ? groups * GROUP - shown.length : 0;
-
-  const { followEdge, group, leaveEdge, measureGroup, pointerX, show, strip } =
-    useGroupedStrip({ currentGroup, groups, receiving });
+  const strip = useRef<HTMLDivElement>(null);
+  const { followEdge, leaveEdge, pointerX } = useFlipAtEdge({
+    groups,
+    receiving,
+    strip,
+  });
   const collisionDetection: CollisionDetection = (args) => {
     pointerX.current = args.pointerCoordinates?.x;
     const box = strip.current?.getBoundingClientRect();
@@ -277,89 +227,69 @@ export function WorkspaceStrip({
   const dragged = draggedId === undefined ? undefined : byId.get(draggedId);
 
   return (
-    <div className="journl-workspace-strip-area">
-      <DndContext
-        id={dndId}
-        autoScroll={false}
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-        onDragStart={({ active }) => {
-          ignoreClickAfterDrag();
-          setDraggedId(String(active.id));
-          setPreview(items.map((item) => item.id));
-        }}
-        onDragMove={followEdge}
-        onDragOver={({ active, over }) => {
-          if (!over || over.id === active.id) return;
-          setPreview((order) => {
-            if (!order) return order;
-            const from = order.indexOf(String(active.id));
-            const to = order.indexOf(String(over.id));
-            return from < 0 || to < 0 ? order : moved(order, from, to);
-          });
-        }}
-        onDragCancel={finishDrag}
-        onDragEnd={() => {
-          finishDrag();
-          if (preview?.some((id, index) => id !== items[index]?.id))
-            onReorder(preview);
-        }}
-      >
-        <TooltipProvider delay={500}>
-          <div
-            ref={strip}
-            className="journl-workspace-strip"
-            data-dragging={dragged || receiving ? "" : undefined}
-            onScroll={measureGroup}
-            style={{ "--visible": visible }}
-          >
-            {shown.map((item, index) => (
-              <div
-                key={item.id}
-                className="journl-workspace-slot"
-                data-group-start={index % GROUP === 0 || undefined}
-                style={
-                  spare && index === (groups - 1) * GROUP
-                    ? { "--offset": spare / 2 }
-                    : undefined
-                }
-              >
-                <Tab
-                  item={item}
-                  index={index}
-                  active={item.id === currentId}
-                  opening={item.id === openingId}
-                  onIntent={() => onIntent?.(item.id)}
-                  onSelect={() => onSelect(item.id)}
-                  onStep={(delta) => {
-                    const to = index + delta;
-                    if (to < 0 || to >= shown.length) return;
-                    onReorder(moved(ids, index, to));
-                    if (Math.floor(to / GROUP) !== group)
-                      show(Math.floor(to / GROUP));
-                  }}
-                />
-              </div>
-            ))}
-            {spare > 0 && (
-              <span
-                aria-hidden
-                className="journl-workspace-spacer"
-                style={{ "--offset": spare / 2 }}
-              />
-            )}
-          </div>
-        </TooltipProvider>
-        <DragOverlay dropAnimation={null}>
-          {dragged && (
-            <span className="journl-workspace-lifted">
-              <WorkspaceIcon icon={dragged.icon} />
-            </span>
-          )}
-        </DragOverlay>
-      </DndContext>
-      {groups > 1 && <Dots count={groups} current={group} onShow={show} />}
-    </div>
+    <DndContext
+      id={dndId}
+      autoScroll={false}
+      sensors={sensors}
+      collisionDetection={collisionDetection}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      onDragStart={({ active }) => {
+        ignoreClickAfterDrag();
+        setDraggedId(String(active.id));
+        setPreview(items.map((item) => item.id));
+      }}
+      onDragMove={followEdge}
+      onDragOver={({ active, over }) => {
+        if (!over || over.id === active.id) return;
+        setPreview((order) => {
+          if (!order) return order;
+          const from = order.indexOf(String(active.id));
+          const to = order.indexOf(String(over.id));
+          return from < 0 || to < 0 ? order : moved(order, from, to);
+        });
+      }}
+      onDragCancel={finishDrag}
+      onDragEnd={() => {
+        finishDrag();
+        if (preview?.some((id, index) => id !== items[index]?.id))
+          onReorder(preview);
+      }}
+    >
+      <TooltipProvider delay={500}>
+        <GroupedStrip
+          ref={strip}
+          aria-label="Workspace groups"
+          className="flex-1 [--item-size:var(--tab)]"
+          free={dragged !== undefined || receiving}
+          group={currentGroup}
+          groupSize={GROUP}
+        >
+          {shown.map((item, index) => (
+            <Tab
+              key={item.id}
+              item={item}
+              index={index}
+              active={item.id === currentId}
+              opening={item.id === openingId}
+              onIntent={() => onIntent?.(item.id)}
+              onSelect={() => onSelect(item.id)}
+              onStep={(delta) => {
+                const to = index + delta;
+                if (to < 0 || to >= shown.length) return;
+                onReorder(moved(ids, index, to));
+                showGroup(strip.current, Math.floor(to / GROUP));
+              }}
+            />
+          ))}
+        </GroupedStrip>
+      </TooltipProvider>
+      <DragOverlay dropAnimation={null}>
+        {dragged && (
+          <span className="journl-workspace-lifted">
+            <WorkspaceIcon icon={dragged.icon} />
+          </span>
+        )}
+      </DragOverlay>
+    </DndContext>
   );
 }

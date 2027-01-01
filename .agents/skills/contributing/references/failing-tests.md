@@ -37,8 +37,10 @@ same thing, such as closing a tab. They may have relied on the old behavior.
 
 Some failures come from the computer, not from the code:
 
-- Chromium drops its requests when a Docker container starts or stops
-  (`ERR_NETWORK_CHANGED`).
+- Chromium drops its requests when a Docker container or network starts or stops
+  (`ERR_NETWORK_CHANGED`). Stories then fail with `Failed to import test file` or
+  `did not become ready within 60000ms`. Compare the time with
+  `journalctl -k | grep veth`.
 - A test that is too slow under load isn't proven slow. Use the number of workers
   that our scripts set.
 - Stop a process by its number, never by its name. Others work here too.

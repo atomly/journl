@@ -71,6 +71,14 @@ changes: its drawer was new. Looking takes a minute.
 
 **Missing:** the look into the registry as a fixed step, for the author and for the reviewer.
 
+### 6. The shadcn skill was there, and our agents couldn't find it
+
+shadcn's own skill is in the repository since November 4. It says to search the registry before writing a
+part. Our skills are in `.agents/skills`, and Claude Code looks in `.claude/skills`, which we don't have. All
+our agents are Claude, so none of them was ever offered it.
+
+**Missing:** skills in the place where each agent looks.
+
 ## How we noticed
 
 The maintainer noticed it, both times. A lint rule for bare controls and direct imports would have found most
@@ -99,6 +107,8 @@ of the parts, and a comparison with the registry would have found the rest.
 | Lint fails on bare controls, and on imports of `@base-ui/react`, `cmdk` and `@floating-ui/react` outside `packages/ui` | 1, 2 | Check | In progress (#843) |
 | Replace the parts made by hand, so nobody can copy them | 2 | Remove | In progress (#843) |
 | `packages/ui/README.md` lists what is ours on purpose, each with its reason | 2, 5 | Guideline | In progress |
+| `.claude/skills` has the same skills as `.agents/skills`, so Claude finds them | 6 | Check | In progress |
+| A page in the `contributing` skill: when to use a part of `@acme/ui`, when to install one from shadcn, and when to stop and ask for a new one | 1, 3, 5 | Guideline | In progress |
 | The pull request template asks: is there a new control or popup, and what does the registry have? | 5 | Guideline | Proposed |
 | The rule in `AGENTS.md` without the number of an issue that will close | 1 | Guideline | After this review |
 

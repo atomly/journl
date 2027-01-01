@@ -82,6 +82,8 @@ export const Edit = meta.story({
 
 /** Every emoji, found by its name or by a related word. */
 export const ChooseEmoji = meta.story({
+  // The picker loads them on the first click. They are big, so have them ready.
+  loaders: [() => import("./emoji")],
   play: async ({ userEvent, args }) => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Change icon" }),

@@ -7,6 +7,7 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import {
   initProseMirrorDoc,
   prosemirrorToYXmlFragment,
@@ -34,6 +35,7 @@ import { editBlocks } from "./commands";
 import { compileSchema } from "./compile";
 import { findBlock } from "./identity";
 import { matchingLetters } from "./matching-letters";
+import { readCursor } from "./read-cursor";
 import { STEP, stepOf } from "./undo-step";
 
 // Yjs tags every change with an origin, so listeners can tell who made it.
@@ -805,6 +807,18 @@ export function createReplica(
     return update;
   }
 
+  /** The editors that show this document. */
+  const views = new Set<EditorView>();
+  /**
+   * Workaround for prosemirror-view 1.46.0: https://code.haverbeke.berlin/prosemirror/prosemirror/issues/1608
+   * It writes its own cursor into the page after each change. When others write
+   * before the browser has reported a key such as an arrow, that is the old
+   * cursor, and the next letter lands on the old line.
+   */
+  const readCursors = () => {
+    for (const view of views) if (!view.composing) readCursor(view);
+  };
+
   const replica = {
     /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
@@ -814,6 +828,7 @@ export function createReplica(
      * @throws If the update is damaged or depends on edits this copy lacks.
      */
     applyUpdate: (update: CollaborationUpdate) => {
+      readCursors();
       let writesInTable = false;
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
         writesInTable ||= events.some(({ target }) => isInTable(target));
@@ -834,11 +849,23 @@ export function createReplica(
     destroy: () => doc.destroy(),
     edit,
     /** Tiptap extension that shows and edits this document, with its own undo history. */
-    extension: editorCollaboration.configure({
-      fragment,
-      // Undo must remove the empty text along with its paragraph.
-      yUndoOptions: { trackedOrigins: [local] },
-    }),
+    extension: editorCollaboration
+      .extend({
+        addProseMirrorPlugins() {
+          const watchView = new Plugin({
+            view(view) {
+              views.add(view);
+              return { destroy: () => views.delete(view) };
+            },
+          });
+          return [...(this.parent?.() ?? []), watchView];
+        },
+      })
+      .configure({
+        fragment,
+        // Undo must remove the empty text along with its paragraph.
+        yUndoOptions: { trackedOrigins: [local] },
+      }),
     /**
      * Change the content to the blocks that `run` returns.
      *

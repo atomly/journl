@@ -98,32 +98,42 @@ test("Home right after a click in a code block keeps its place", async ({
   await expect(code).toHaveText("!Code");
 });
 
-test("the place of a click stays when others write before the browser reports it", async ({
-  page,
-}) => {
-  const editor = await openNote(page, [text("Above"), text("Below")]);
-  const [above] = await savedIds(page);
-  if (!above) throw new Error("The note has no blocks");
-  const documentId = await documentOf(page);
-  const below = lines(editor).last();
-  await placeCaret(below);
-  await page.evaluate(() =>
-    window.addEventListener(
-      "selectionchange",
-      (event) => event.stopImmediatePropagation(),
-      true,
-    ),
-  );
-  await below.click({ position: { x: 1, y: 8 } });
-  await writeToDocument(page.request, documentId, () => [
-    {
-      data: { content: "Above, and longer now", type: "paragraph" },
-      id: above,
-      type: "update",
-    },
-  ]);
-  await expect(lines(editor).first()).toHaveText("Above, and longer now");
-  await page.keyboard.type("!");
-  await expectOutline(editor, ["Above, and longer now", "!Below"]);
-  await expect(saveStatus(page)).toContainText("Saved");
-});
+for (const { from, how, result } of [
+  { from: 5, how: "a click", result: ["Middle", "!Below"] },
+  { from: 5, how: "Home", result: ["Middle", "!Below"] },
+  { from: 0, how: "ArrowUp", result: ["!Middle", "Below"] },
+])
+  test(`the place of ${how} stays when others write before the browser reports it`, async ({
+    page,
+  }) => {
+    const editor = await openNote(page, [
+      text("Above"),
+      text("Middle"),
+      text("Below"),
+    ]);
+    const [above] = await savedIds(page);
+    if (!above) throw new Error("The note has no blocks");
+    const documentId = await documentOf(page);
+    const below = lines(editor).last();
+    await placeCaret(below, from);
+    await page.evaluate(() =>
+      window.addEventListener(
+        "selectionchange",
+        (event) => event.stopImmediatePropagation(),
+        true,
+      ),
+    );
+    if (how === "a click") await below.click({ position: { x: 1, y: 8 } });
+    else await page.keyboard.press(how);
+    await writeToDocument(page.request, documentId, () => [
+      {
+        data: { content: "Above, and longer now", type: "paragraph" },
+        id: above,
+        type: "update",
+      },
+    ]);
+    await expect(lines(editor).first()).toHaveText("Above, and longer now");
+    await page.keyboard.type("!");
+    await expectOutline(editor, ["Above, and longer now", ...result]);
+    await expect(saveStatus(page)).toContainText("Saved");
+  });

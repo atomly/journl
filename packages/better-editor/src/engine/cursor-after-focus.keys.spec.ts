@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { click, linesOf, mountNote, pageAround, text } from "../testing/note";
 
@@ -49,4 +49,21 @@ test("Enter right after End splits the line at its end", async () => {
   await userEvent.click(note.getByText("First"), { position: { x: 1, y: 8 } });
   await userEvent.keyboard("{End}{Enter}!");
   await expect.poll(() => linesOf(note)).toEqual(["First", "!", "Last"]);
+});
+
+/** On a busy page, the browser reports a new cursor only after the next keys. */
+function holdReports() {
+  const hold = (event: Event) => event.stopImmediatePropagation();
+  window.addEventListener("selectionchange", hold, true);
+  onTestFinished(() =>
+    window.removeEventListener("selectionchange", hold, true),
+  );
+}
+
+test("Enter splits the line where the keys before it went", async () => {
+  const { note } = await mountNote([text("Outer"), text("Inner")]);
+  await click(note.getByText("Inner"));
+  holdReports();
+  await userEvent.keyboard("{ArrowUp}{End}{Enter}Below");
+  await expect.poll(() => linesOf(note)).toEqual(["Outer", "Below", "Inner"]);
 });

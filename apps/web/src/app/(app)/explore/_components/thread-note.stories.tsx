@@ -1,3 +1,4 @@
+import { popupsSettled } from "@acme/ui/testing/popups-settled";
 import { type ComponentProps, useState } from "react";
 import { expect } from "storybook/test";
 import preview from "../../../../../.storybook/preview";
@@ -50,6 +51,8 @@ export const WhyHere = meta.story({
     await expect(
       canvas.getByText("The tomatoes need the same bed as last year."),
     ).toBeVisible();
+    // Base UI leaves its mark of the opening when the fold closes in the same frame.
+    await popupsSettled();
     await userEvent.keyboard("{Enter}");
     await expect(why).toHaveAttribute("aria-expanded", "false");
     await expect(canvas.queryByRole("blockquote")).toBeNull();

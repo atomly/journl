@@ -7,7 +7,6 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { selectedBlocks } from "./commands";
 import { blockAt } from "./identity";
 import { BlockSelection, nearestCursor } from "./selection";
@@ -124,8 +123,7 @@ function wholeBlock({ selection }: EditorState) {
 }
 
 /**
- * Makes each selection of whole blocks a `BlockSelection`, and marks these
- * blocks and the ones inside them with `data-block-selected`.
+ * Makes each selection of whole blocks a `BlockSelection`, and scrolls to it.
  */
 export const blockSelectionExtension = Extension.create({
   addProseMirrorPlugins: () => [
@@ -137,25 +135,6 @@ export const blockSelectionExtension = Extension.create({
         return selection && state.tr.setSelection(selection);
       },
       props: {
-        decorations(state) {
-          if (!hasBlockSelection(state)) return null;
-          const { from, to } = state.selection;
-          const selected: Decoration[] = [];
-          state.doc.nodesBetween(from, to, (node, pos) => {
-            if (
-              node.type.name === "betterEditorBlock" &&
-              pos >= from &&
-              pos + node.nodeSize <= to
-            )
-              selected.push(
-                Decoration.node(pos, pos + node.nodeSize, {
-                  "data-block-selected": "",
-                }),
-              );
-            return !node.isTextblock;
-          });
-          return DecorationSet.create(state.doc, selected);
-        },
         // ProseMirror would only show the line where the selection ends.
         handleScrollToSelection(view) {
           if (!hasBlockSelection(view.state)) return false;

@@ -38,11 +38,9 @@ function setup() {
   return {
     editor,
     highlighted: () =>
-      [
-        ...editor.view.dom.querySelectorAll<HTMLElement>(
-          "[data-block-selected]",
-        ),
-      ].map((block) => block.dataset.blockId),
+      [...editor.view.dom.querySelectorAll<HTMLElement>("[data-selected]")].map(
+        (block) => block.dataset.blockId,
+      ),
     press: (key: string) =>
       editor.view.dom.dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }),
@@ -54,13 +52,13 @@ function setup() {
   };
 }
 
-test("blocks are selected and highlighted with everything inside them", () => {
+test("one mark covers each selected block with everything inside it", () => {
   const f = setup();
   expect(f.select("a", "b")).toEqual(["a", "b"]);
-  expect(f.highlighted()).toEqual(["a", "a1", "a2", "a2x", "b"]);
+  expect(f.highlighted()).toEqual(["a", "b"]);
   expect(f.select("b", "a")).toEqual(["a", "b"]);
   expect(f.select("a2", "a2")).toEqual(["a2"]);
-  expect(f.highlighted()).toEqual(["a2", "a2x"]);
+  expect(f.highlighted()).toEqual(["a2"]);
 });
 
 test("a selection across depths uses the nearest shared level", () => {
@@ -126,5 +124,5 @@ test("a removed selection comes back with undo", () => {
   f.select("a", "b");
   f.press("Backspace");
   f.editor.commands.undo();
-  expect(f.highlighted()).toEqual(["a", "a1", "a2", "a2x", "b"]);
+  expect(f.highlighted()).toEqual(["a", "b"]);
 });

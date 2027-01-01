@@ -3,20 +3,15 @@ import "./reference.css";
 
 import type { CollaborativeDocument } from "@acme/better-editor/collaboration/collaborative-document";
 import { atomSelectionPlugin } from "@acme/better-editor/engine/atom-selection";
-import { createSyntaxHighlighting } from "@acme/better-editor/engine/code-block";
 import { dropCursorExtension } from "@acme/better-editor/engine/drop-cursor";
 import { placeholderExtension } from "@acme/better-editor/engine/placeholder";
-import { documentExtensions } from "@acme/better-editor/engine/schema";
 import type { SlashItemSource } from "@acme/better-editor/engine/slash-items";
 import { BlockHandle } from "@acme/better-editor/ui/block-handle";
-import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
-import { createCodeBlockPresentation } from "@acme/better-editor/ui/code-block";
 import { EditorContextMenu } from "@acme/better-editor/ui/context-menu";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
 import { TableControls } from "@acme/better-editor/ui/table-controls-root";
-import { tablePresentationExtensions } from "@acme/better-editor/ui/table-presentation";
 import { useCollaborativeEditor } from "@acme/better-editor/ui/use-collaborative-editor";
 import { useEditor } from "@acme/better-editor/ui/use-editor";
 import { useEditorEditable } from "@acme/better-editor/ui/use-editor-editable";
@@ -27,7 +22,6 @@ import { useIsMobile } from "@acme/ui/use-mobile";
 import type { AnyExtension, Editor } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
 import { cn } from "cn";
-import { common } from "lowlight";
 import {
   createContext,
   useContext,
@@ -38,6 +32,7 @@ import {
   useState,
 } from "react";
 import { BlockActions } from "./block-actions";
+import { blockViews } from "./block-views";
 import type { DocumentEditorServices } from "./document-editor-services";
 import { BlockMenuContent, DocumentToolbar } from "./document-toolbar";
 import { useDocumentReadError } from "./editor-writes";
@@ -47,11 +42,6 @@ import { insertTiptapReference } from "./reference-insertion";
 import { referencePaste } from "./reference-paste";
 import { ReferenceViews, useReferenceViews } from "./reference-views";
 import { DocumentTableMenu } from "./table-menu";
-
-const highlighting = createSyntaxHighlighting(common);
-const codePresentation = createCodeBlockPresentation({
-  languages: highlighting.languages,
-});
 
 type ViewProps = {
   extensions?: readonly AnyExtension[];
@@ -138,16 +128,11 @@ function useDocumentOptions({
         name: "journlReferenceSelection",
       }),
       referencePaste(() => lookup.current),
-      ...tablePresentationExtensions(),
-      highlighting.extension,
-      ...blockPresentationExtensions(),
+      ...blockViews(),
       placeholderExtension.configure({
         emptyDocument: () => lookup.current.placeholder,
       }),
       dropCursorExtension.configure({ color: "var(--ring)", width: 2 }),
-      ...documentExtensions()
-        .filter((extension) => extension.name === "codeBlock")
-        .map((extension) => extension.extend(codePresentation)),
       referenceViews.extension,
     ],
     [referenceViews.extension],

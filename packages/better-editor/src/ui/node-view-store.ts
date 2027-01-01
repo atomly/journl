@@ -69,8 +69,8 @@ export function nodeViewStore(names: readonly string[]) {
             sync(node);
             return {
               contentDOM,
-              deselectNode: () =>
-                dom.classList.remove("ProseMirror-selectednode"),
+              // Our own mark shows it. Without these two, ProseMirror adds one.
+              deselectNode() {},
               destroy() {
                 views.delete(id);
                 keys = [...views.keys()];
@@ -80,7 +80,7 @@ export function nodeViewStore(names: readonly string[]) {
               dom,
               ignoreMutation: (mutation) =>
                 !contentDOM || portal.contains(mutation.target),
-              selectNode: () => dom.classList.add("ProseMirror-selectednode"),
+              selectNode() {},
               stopEvent: (event) =>
                 event.target instanceof Element &&
                 Boolean(event.target.closest('a,button,input,[role="menu"]')),

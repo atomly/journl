@@ -28,7 +28,7 @@ const divider = () => block("divider");
 const selectedIn = (note: Locator) =>
   linesOf(note).filter((_, index) => {
     const line = note.element().querySelectorAll("[data-better-editor-body]");
-    return line[index]?.closest("[data-block-selected]");
+    return line[index]?.closest("[data-selected]");
   });
 const expectSelected = (note: Locator, lines: string[]) =>
   expect.poll(() => selectedIn(note)).toEqual(lines);

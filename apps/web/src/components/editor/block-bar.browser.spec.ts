@@ -106,23 +106,19 @@ test("“Outdent” works where a block is inside another one", async ({
   await expectOutline(editor, ["Tea", "  Milk"]);
 });
 
-test("the block has a frame, and no tint while someone picks a color", async ({
+test("the block is marked, except while someone picks a color", async ({
   page,
 }) => {
   const editor = await openNote(page, note());
-  const box = editor.locator('[data-block-type="paragraph"]').nth(1);
-  const frame = () =>
-    box.evaluate((node) => getComputedStyle(node).outlineStyle);
-  const tint = () =>
-    box.evaluate((node) => getComputedStyle(node).backgroundImage);
+  const marked = editor.locator("[data-selected]");
   await openBar(lines(editor).nth(1));
-  await expect.poll(frame).toBe("solid");
-  await expect.poll(tint).not.toBe("none");
+  await expect(marked).toHaveText("Bread");
   await action(page, "Color").tap();
-  await expect.poll(tint).toBe("none");
-  expect(await frame()).toBe("solid");
+  await expect(marked).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect.poll(frame).toBe("none");
+  // It is still selected after that.
+  await expect(blockBar(page)).toHaveCount(0);
+  await expect(marked).toHaveText("Bread");
 });
 
 test("a tablet has the menu", async ({ page }) => {

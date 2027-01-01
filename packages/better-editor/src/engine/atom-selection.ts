@@ -1,5 +1,4 @@
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 /** Shared by both frontends; depends only on semantic node names and selections. */
 export function atomSelectionPlugin(): Plugin {
@@ -19,25 +18,6 @@ export function atomSelectionPlugin(): Plugin {
       return state.tr.setSelection(NodeSelection.create(doc, selection.from));
     },
     props: {
-      decorations({ doc, selection }) {
-        if (selection.empty) return DecorationSet.empty;
-        const decorations: Decoration[] = [];
-        doc.nodesBetween(selection.from, selection.to, (node, pos) => {
-          if (
-            node.isAtom &&
-            !node.isText &&
-            pos >= selection.from &&
-            pos + node.nodeSize <= selection.to
-          ) {
-            decorations.push(
-              Decoration.node(pos, pos + node.nodeSize, {
-                "data-atom-selected": "true",
-              }),
-            );
-          }
-        });
-        return DecorationSet.create(doc, decorations);
-      },
       handleDOMEvents: {
         keydown(view, event) {
           // A handled DOM event does not cancel browser focus traversal.

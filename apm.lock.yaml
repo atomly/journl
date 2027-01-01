@@ -126,8 +126,8 @@ dependencies:
 - repo_url: microsoft/playwright
   name: playwright-cli
   host: github.com
-  resolved_commit: cfe490d941f992655948eee8fd4fd94e1c4234bf
-  resolved_ref: v1.64.1
+  resolved_commit: 4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd
+  resolved_ref: v1.66.1
   version: unknown
   virtual_path: packages/playwright-core/src/tools/skills/playwright-cli
   is_virtual: true
@@ -148,18 +148,18 @@ dependencies:
   - .agents/skills/playwright-cli/references/video-recording.md
   deployed_file_hashes:
     .agents/skills/playwright-cli/LICENSE: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
-    .agents/skills/playwright-cli/SKILL.md: sha256:49bebc4b652d58860e91d6478fa446645e349ba8556667cc02702645d7ffde0b
+    .agents/skills/playwright-cli/SKILL.md: sha256:d0b07a4ff700c3033baa6316ac9b4171265432cb9ea57ede47dec1922861a413
     .agents/skills/playwright-cli/references/element-attributes.md: sha256:bf19aa4671e0a50a0fefa9c790f39124e803060eefe395042b723c29fcb7faa2
     .agents/skills/playwright-cli/references/playwright-tests.md: sha256:c5b0719fef2cfdff50bd744051b2f9afc119775db4b48e9b2882c1cf3886797c
     .agents/skills/playwright-cli/references/pr-attachments.md: sha256:24b118e74598be72e73e24fe223d295b9099c85b1860a7c8f6e5690c9038fa2a
-    .agents/skills/playwright-cli/references/request-mocking.md: sha256:54e801c9663fc2b6d68ceb058cb1c360724c2499f42acc7852a68e83e5b5f37c
-    .agents/skills/playwright-cli/references/running-code.md: sha256:3029569ed6ddaeffc0b87badde967efdc2973b1677f078830098146eb3b78ebe
-    .agents/skills/playwright-cli/references/session-management.md: sha256:a4f16271f95d3eec7bc56e659d8adbb8f6ad7d603a6fa15efdcdd071a50c6ce3
-    .agents/skills/playwright-cli/references/storage-state.md: sha256:9ac47f9ae4a1aedcd2077f8ac9ab1ba6bee1962cb83ff51adcd36fb6d83b5ec6
-    .agents/skills/playwright-cli/references/test-generation.md: sha256:27ecb11ef647999bd7486695bb1aacc3682097e6bb5742804cb6c8769c2b5364
-    .agents/skills/playwright-cli/references/tracing.md: sha256:ef73e71bee792e341df9cd4f60529c929ade48b538ac76e033f4f20843e8dbda
-    .agents/skills/playwright-cli/references/video-recording.md: sha256:1c800b897824cb54394c34265d8ebffdbb530adfc8d612c5d798b667a1799f48
-  content_hash: sha256:6d5ce3f67ac0c101a85cd4d2b96a9ad2bece15286292f08851af499f558dbd6a
+    .agents/skills/playwright-cli/references/request-mocking.md: sha256:659d700e0bdf3aab40ae6cdfc2fc79448e442d60314594b68ebc2e80deb3a16c
+    .agents/skills/playwright-cli/references/running-code.md: sha256:eac97e0b77e723f8b1d7b64f276f92efa72f74453f45a805352d27ea1853a495
+    .agents/skills/playwright-cli/references/session-management.md: sha256:227cb426f0f8aa4421917140dcb7631a621b15181584a38cf5b11ababf895b9e
+    .agents/skills/playwright-cli/references/storage-state.md: sha256:71e90f774b5a7d61367f2336940f30be7c5693d43197b63d1154634b99ae5045
+    .agents/skills/playwright-cli/references/test-generation.md: sha256:b9c5dda349a469b9abf9f10f3787135e6521f433f5743de399a164e14e76f7ce
+    .agents/skills/playwright-cli/references/tracing.md: sha256:4e397e16e6bd92d8696cb815c4ee6dc4ce0be1da9e760e261a9c30b44c7857c7
+    .agents/skills/playwright-cli/references/video-recording.md: sha256:3d20658567df37fdb35139a8a855e3d5595247aa5888daadd8635a1f56fcf5cd
+  content_hash: sha256:ae5ebbc1f2ae066943187e4b8cb7d728ce7389c014ac1b73faa0abd98f82e3d8
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -167,8 +167,8 @@ dependencies:
 - repo_url: microsoft/playwright
   name: playwright-trace
   host: github.com
-  resolved_commit: cfe490d941f992655948eee8fd4fd94e1c4234bf
-  resolved_ref: v1.64.1
+  resolved_commit: 4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd
+  resolved_ref: v1.66.1
   version: unknown
   virtual_path: packages/playwright-core/src/tools/skills/playwright-trace
   is_virtual: true
@@ -179,8 +179,8 @@ dependencies:
   - .agents/skills/playwright-trace/SKILL.md
   deployed_file_hashes:
     .agents/skills/playwright-trace/LICENSE: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
-    .agents/skills/playwright-trace/SKILL.md: sha256:c76d28244c05a6474f6030213127cd62253208b06430ea2378576f0669db2c9a
-  content_hash: sha256:2a6da495c0ca2590ae447ed91b5dc6efa51a6218ab20f1c21db4ca6bda4c729a
+    .agents/skills/playwright-trace/SKILL.md: sha256:e8d7534236f3fd8cc14f3a9441f3da5bf1ba024d88fa40b5a1d6fc8219e0cc5d
+  content_hash: sha256:a90b60b427f91655e80768d656dec6251d362895bd80a7bb575950a98be59131
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -251,8 +251,8 @@ dependencies:
 - repo_url: storybookjs/skills
   name: component-docs
   host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
+  resolved_commit: c762419363d8e9ae275a147aeffb5528756d4a27
+  resolved_ref: v11.1.2
   version: unknown
   virtual_path: skills/component-docs
   is_virtual: true
@@ -266,8 +266,8 @@ dependencies:
 - repo_url: storybookjs/skills
   name: storybook-setup
   host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
+  resolved_commit: c762419363d8e9ae275a147aeffb5528756d4a27
+  resolved_ref: v11.1.2
   version: unknown
   virtual_path: skills/storybook-setup
   is_virtual: true
@@ -276,13 +276,13 @@ dependencies:
   - .agents/skills/storybook-setup
   - .agents/skills/storybook-setup/SKILL.md
   deployed_file_hashes:
-    .agents/skills/storybook-setup/SKILL.md: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
-  content_hash: sha256:d2d716877854fc014ba5bee13f449efe2c04e503592c5dccf64fb991e266578b
+    .agents/skills/storybook-setup/SKILL.md: sha256:65c282c88dff054bb991e853432ecd5284fc30c5d4780eded70b81bba02447a9
+  content_hash: sha256:c9a778e54b4ff51674dd192533ad0072c5350e5ae4b2d0db05205fcd06149c0e
 - repo_url: storybookjs/skills
   name: test-stories
   host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
+  resolved_commit: c762419363d8e9ae275a147aeffb5528756d4a27
+  resolved_ref: v11.1.2
   version: unknown
   virtual_path: skills/test-stories
   is_virtual: true
@@ -291,13 +291,13 @@ dependencies:
   - .agents/skills/test-stories
   - .agents/skills/test-stories/SKILL.md
   deployed_file_hashes:
-    .agents/skills/test-stories/SKILL.md: sha256:3feb28b1b7cc9c2d5e3a28eeeb26be5bf23ea09623f02a3c8f1730950e1a6cdb
-  content_hash: sha256:d79e9487e8fc1cf649387e93ce3bb122da2abfe93045e609ae07b4ef7f13f885
+    .agents/skills/test-stories/SKILL.md: sha256:589589fc568f7b05e1674f533d8ccd649f903dc4634afa276658f3f2053f6a9e
+  content_hash: sha256:c54e9b045978bd00fef20e3eb7dfaa0823bacc800af1bd35942443a3358abe48
 - repo_url: storybookjs/skills
   name: ui-review
   host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
+  resolved_commit: c762419363d8e9ae275a147aeffb5528756d4a27
+  resolved_ref: v11.1.2
   version: unknown
   virtual_path: skills/ui-review
   is_virtual: true
@@ -311,8 +311,8 @@ dependencies:
 - repo_url: storybookjs/skills
   name: write-stories
   host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
+  resolved_commit: c762419363d8e9ae275a147aeffb5528756d4a27
+  resolved_ref: v11.1.2
   version: unknown
   virtual_path: skills/write-stories
   is_virtual: true
@@ -759,7 +759,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:49bebc4b652d58860e91d6478fa446645e349ba8556667cc02702645d7ffde0b
+  content_hash: sha256:d0b07a4ff700c3033baa6316ac9b4171265432cb9ea57ede47dec1922861a413
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/element-attributes.md
@@ -795,7 +795,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:54e801c9663fc2b6d68ceb058cb1c360724c2499f42acc7852a68e83e5b5f37c
+  content_hash: sha256:659d700e0bdf3aab40ae6cdfc2fc79448e442d60314594b68ebc2e80deb3a16c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/running-code.md
@@ -804,7 +804,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:3029569ed6ddaeffc0b87badde967efdc2973b1677f078830098146eb3b78ebe
+  content_hash: sha256:eac97e0b77e723f8b1d7b64f276f92efa72f74453f45a805352d27ea1853a495
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/session-management.md
@@ -813,7 +813,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:a4f16271f95d3eec7bc56e659d8adbb8f6ad7d603a6fa15efdcdd071a50c6ce3
+  content_hash: sha256:227cb426f0f8aa4421917140dcb7631a621b15181584a38cf5b11ababf895b9e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/storage-state.md
@@ -822,7 +822,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:9ac47f9ae4a1aedcd2077f8ac9ab1ba6bee1962cb83ff51adcd36fb6d83b5ec6
+  content_hash: sha256:71e90f774b5a7d61367f2336940f30be7c5693d43197b63d1154634b99ae5045
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/test-generation.md
@@ -831,7 +831,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:27ecb11ef647999bd7486695bb1aacc3682097e6bb5742804cb6c8769c2b5364
+  content_hash: sha256:b9c5dda349a469b9abf9f10f3787135e6521f433f5743de399a164e14e76f7ce
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/tracing.md
@@ -840,7 +840,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:ef73e71bee792e341df9cd4f60529c929ade48b538ac76e033f4f20843e8dbda
+  content_hash: sha256:4e397e16e6bd92d8696cb815c4ee6dc4ce0be1da9e760e261a9c30b44c7857c7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-cli/references/video-recording.md
@@ -849,7 +849,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
-  content_hash: sha256:1c800b897824cb54394c34265d8ebffdbb530adfc8d612c5d798b667a1799f48
+  content_hash: sha256:3d20658567df37fdb35139a8a855e3d5595247aa5888daadd8635a1f56fcf5cd
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/playwright-trace
@@ -876,7 +876,7 @@ deployments:
   owners:
   - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
   active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
-  content_hash: sha256:c76d28244c05a6474f6030213127cd62253208b06430ea2378576f0669db2c9a
+  content_hash: sha256:e8d7534236f3fd8cc14f3a9441f3da5bf1ba024d88fa40b5a1d6fc8219e0cc5d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/shadcn
@@ -1110,7 +1110,7 @@ deployments:
   owners:
   - storybookjs/skills/skills/storybook-setup
   active_owner: storybookjs/skills/skills/storybook-setup
-  content_hash: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
+  content_hash: sha256:65c282c88dff054bb991e853432ecd5284fc30c5d4780eded70b81bba02447a9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/test-stories
@@ -1128,7 +1128,7 @@ deployments:
   owners:
   - storybookjs/skills/skills/test-stories
   active_owner: storybookjs/skills/skills/test-stories
-  content_hash: sha256:3feb28b1b7cc9c2d5e3a28eeeb26be5bf23ea09623f02a3c8f1730950e1a6cdb
+  content_hash: sha256:589589fc568f7b05e1674f533d8ccd649f903dc4634afa276658f3f2053f6a9e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/tiptap

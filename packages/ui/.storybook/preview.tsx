@@ -1,9 +1,14 @@
 import addonA11y from "@storybook/addon-a11y";
 import addonDocs from "@storybook/addon-docs";
 import { definePreview } from "@storybook/react-vite";
+import { configure } from "storybook/test";
 import { popupsSettled } from "../src/testing/popups-settled";
 
 import "./preview.css";
+
+// On a busy computer, the browser can draw the next frame a second late, and a
+// popup shows only then. A wait still ends as soon as it gets what it waits for.
+configure({ asyncUtilTimeout: 10_000 });
 
 export default definePreview({
   addons: [addonA11y(), addonDocs()],

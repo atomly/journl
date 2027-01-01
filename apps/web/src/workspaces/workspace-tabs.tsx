@@ -26,6 +26,7 @@ import {
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { dropSpot } from "~/components/tree-drag";
 import { ignoreClickAfterDrag } from "~/lib/pointer";
 import { useFlipAtEdge } from "./use-flip-at-edge";
@@ -283,13 +284,16 @@ export function WorkspaceStrip({
           ))}
         </GroupedStrip>
       </TooltipProvider>
-      <DragOverlay dropAnimation={null}>
-        {dragged && (
-          <span className="journl-workspace-lifted">
-            <WorkspaceIcon icon={dragged.icon} />
-          </span>
+      {dragged &&
+        // A drawer moves with a transform, and would take this along.
+        createPortal(
+          <DragOverlay dropAnimation={null} zIndex={5000}>
+            <span className="journl-workspace-lifted">
+              <WorkspaceIcon icon={dragged.icon} />
+            </span>
+          </DragOverlay>,
+          document.body,
         )}
-      </DragOverlay>
     </DndContext>
   );
 }

@@ -27,8 +27,8 @@
   "dependencies": {
     "@acme/db": "workspace:*",
     "@acme/env": "workspace:*",
-    "@better-auth/core": "1.7.7",
-    "@better-auth/drizzle-adapter": "1.7.7",
+    "@better-auth/core": "1.7.32",
+    "@better-auth/drizzle-adapter": "1.7.32",
     "@better-auth/stripe": "catalog:",
     "@better-auth/utils": "catalog:",
     "drizzle-orm": "catalog:",

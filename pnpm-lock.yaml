@@ -224,9 +224,6 @@ catalogs:
     '@types/react-dom':
       specifier: ~19.3.0
       version: 19.3.0
-    '@typescript/typescript6':
-      specifier: ^6.0.2
-      version: 6.0.2
     '@vitejs/plugin-react':
       specifier: ^6.3.0
       version: 6.3.0
@@ -295,13 +292,13 @@ catalogs:
       version: 22.6.2
     tailwindcss:
       specifier: ~4.3.3
-      version: 4.3.5
+      version: 4.3.3
     tw-animate-css:
       specifier: ~1.4.0
       version: 1.4.0
     typescript:
-      specifier: ~7.0.2
-      version: 7.0.2
+      specifier: ~7.1.2
+      version: 7.1.2
     vite:
       specifier: ^8.3.4
       version: 8.3.7
@@ -318,7 +315,7 @@ catalogs:
       specifier: ~4.6.6
       version: 4.6.7
 
-packageExtensionsChecksum: sha256-btVqNVMTTaSGyIYQDU4ggYooJOzZP0peVPItj4uydLY=
+packageExtensionsChecksum: sha256-Qq91O/G7g7C1m/8O0Mbm49x2I7re2FzmcFMFtGZTljI=
 
 importers:
 
@@ -365,7 +362,7 @@ importers:
         version: 11.0.0
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -446,25 +443,25 @@ importers:
         version: 1.6.1(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@mastra/ai-sdk':
         specifier: ~1.11.3
-        version: 1.11.3(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)
+        version: 1.11.3(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)
       '@mastra/core':
         specifier: ~1.82.0
-        version: 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+        version: 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       '@mastra/libsql':
         specifier: ~1.29.0
-        version: 1.29.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))
+        version: 1.29.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))
       '@mastra/loggers':
         specifier: ~1.3.10
-        version: 1.3.10(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))
+        version: 1.3.10(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))
       '@mastra/memory':
         specifier: ~1.41.0
-        version: 1.41.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(supports-color@8.1.1)
+        version: 1.41.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(supports-color@8.1.1)
       '@mastra/pg':
         specifier: ~1.35.0
-        version: 1.35.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))
+        version: 1.35.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))
       '@mastra/rag':
         specifier: ~2.7.2
-        version: 2.7.2(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)
+        version: 2.7.2(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)
       '@mastra/schema-compat':
         specifier: ~1.3.17
         version: 1.3.17(zod@4.6.7)
@@ -506,13 +503,13 @@ importers:
         version: 3.3.1(prosemirror-model@1.26.0)(prosemirror-state@1.4.4)(prosemirror-view@1.46.0)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@trpc/client':
         specifier: ~11.19.0
-        version: 11.19.0(@trpc/server@11.19.0(typescript@7.0.2))(typescript@7.0.2)
+        version: 11.19.0(@trpc/server@11.19.0(typescript@7.1.2))(typescript@7.1.2)
       '@trpc/server':
         specifier: ~11.19.0
-        version: 11.19.0(typescript@7.0.2)
+        version: 11.19.0(typescript@7.1.2)
       '@trpc/tanstack-react-query':
         specifier: ~11.19.0
-        version: 11.19.0(@tanstack/react-query@5.104.1(@types/react@19.3.0)(react@19.3.0))(@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.19.0(typescript@7.0.2))(react@19.3.0)(typescript@7.0.2)
+        version: 11.19.0(@tanstack/react-query@5.104.1(@types/react@19.3.0)(react@19.3.0))(@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.19.0(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2)
       '@xyflow/react':
         specifier: ^12.12.0
         version: 12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -620,7 +617,7 @@ importers:
         version: 10.1.1(@types/react@19.3.0)(react@19.3.0)
       workflow:
         specifier: 5.13.2
-        version: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4)
+        version: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4)
       y-protocols:
         specifier: 'catalog:'
         version: 1.0.7(yjs@13.6.33)
@@ -648,7 +645,7 @@ importers:
         version: 11.1.2(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(vitest@5.1.2)
       '@storybook/react-vite':
         specifier: 'catalog:'
-        version: 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.1.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tailwindcss/postcss':
         specifier: ~4.3.3
         version: 4.3.3
@@ -670,9 +667,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
-      '@typescript/typescript6':
-        specifier: 'catalog:'
-        version: 6.0.2
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.0(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -708,7 +702,7 @@ importers:
         version: 4.3.3
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vite:
         specifier: 'catalog:'
         version: 8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
@@ -766,7 +760,7 @@ importers:
         version: 22.6.2(@types/node@26.6.5)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   packages/better-editor:
     dependencies:
@@ -881,7 +875,7 @@ importers:
         version: 19.3.0(react@19.3.0)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -933,7 +927,7 @@ importers:
         version: 22.6.2(@types/node@26.6.5)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -952,7 +946,7 @@ importers:
         version: link:../../tooling/tsconfig
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -971,7 +965,7 @@ importers:
         version: 26.6.5
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1005,7 +999,7 @@ importers:
         version: 19.3.0(react@19.3.0)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1030,7 +1024,7 @@ importers:
         version: 26.6.5
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1052,7 +1046,7 @@ importers:
         version: 19.3.0
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1107,7 +1101,7 @@ importers:
         version: 11.1.2(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(vitest@5.1.2)
       '@storybook/react-vite':
         specifier: 'catalog:'
-        version: 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.1.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1120,9 +1114,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
-      '@typescript/typescript6':
-        specifier: 'catalog:'
-        version: 6.0.2
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.3.0(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1149,7 +1140,7 @@ importers:
         version: 1.4.0
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vite:
         specifier: 'catalog:'
         version: 8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
@@ -4483,129 +4474,131 @@ packages:
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
-    resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
-    resolution: {integrity: sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA==}
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.0.2':
-    resolution: {integrity: sha512-SZ9xZInqApNlNGc9s0W1VSsktYSOe9cFqNOIqmN1Gs8SmkjKZYFt017G4VwPxASInODuAdbTW7sXiFUf893RgA==}
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-freebsd-arm64@7.0.2':
-    resolution: {integrity: sha512-W5NH4y/J0plIIS5b2xvTEkU7JFxyqdMAOgf+Ilhl0vHQXKO5dZoxd+C/jEtq56c4F3wk71RB4BMRQ2XdI+bwYQ==}
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-x64@7.0.2':
-    resolution: {integrity: sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw==}
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
 
-  '@typescript/typescript-linux-arm64@7.0.2':
-    resolution: {integrity: sha512-Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ==}
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.0.2':
-    resolution: {integrity: sha512-gffT3xPz9sR7j/YJExkyPntrI0P2EP9XbOyWzth2/Gs0RstK+90RBcO0ncXoXy/beYll1SXw846Nf2zdnEz0QQ==}
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-loong64@7.0.2':
-    resolution: {integrity: sha512-uEHck9i8hoAzXPiYRib1O7miOnz23SxIeVl6F4LXox+qov1K35jHcEW6VHKvZI+pyvl7fZEP4MCU5LYvIq1GuQ==}
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
 
-  '@typescript/typescript-linux-mips64el@7.0.2':
-    resolution: {integrity: sha512-R4KvAMnE43W5Qeqb0Ly56O3mWMWIAgsMyz36DCaycd5nbg/9kzm0liw3JocfRqyJY0KPmzFjbswozXyW0DnIYA==}
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
 
-  '@typescript/typescript-linux-ppc64@7.0.2':
-    resolution: {integrity: sha512-DORx5b3sd/4S7eayxm4FQv+A7CrkUIGRaHiwI8oiHTAI1fAPWhF4J0vAlkC8biAlHSVVwxMQ3tjZ2/DVbnQiiA==}
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
 
-  '@typescript/typescript-linux-riscv64@7.0.2':
-    resolution: {integrity: sha512-wf0jqEDOjrPRnKwYRyyJDRo11KMbvMFrU+q4zqKyChODBzvlkbhNQfKvLxQCcwTpdDaXSHZTVuh0JoCrKCUMHQ==}
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
 
-  '@typescript/typescript-linux-s390x@7.0.2':
-    resolution: {integrity: sha512-IkwJc3L7yhytWd/ewjyxNDfOmswCm9GWMJT/ue/dU4aZNbwZeYAetq42VyLmsmSjvoX7z74X6ZaYCtzAr0EuGw==}
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.0.2':
-    resolution: {integrity: sha512-EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A==}
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-netbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-+polYF4MF04aPpO5FTkHran9yUQDSXqy5GiSDKpsll5jy3l3+g9QLhpf39T+ePtefhXLOGrLl0QIjkQP6VnelA==}
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-x64@7.0.2':
-    resolution: {integrity: sha512-8YIT0EHM/3dq10ZOVF/A7pc/YSMtbcecct4rWtexrnSCHOPcpC2KTLXfTCR6vDpnSiY12heNb1GiN/wu+T/FyA==}
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
 
-  '@typescript/typescript-openbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-APT8+ClYnuYm1u9+kgGXoMj2VzWzcymwh2gNSQVySHfkRDGOTVkoWLjCmOQSaO+PoqQ57B0flRp9SA+7GnnkzQ==}
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-x64@7.0.2':
-    resolution: {integrity: sha512-yX7s+Q0Dln0Dt9tEzZsAjXXR/+ytBM7AlglaqyeMPxQszJ1JhlJdZ6jLA+IzldHtflX81em7lDao1xXu+aRRkg==}
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
 
-  '@typescript/typescript-sunos-x64@7.0.2':
-    resolution: {integrity: sha512-dLJDGaLZ1D4HPQn62u1n8mBDkJREwMsAkCdkwd4Ieqw+x3TUyTsqY0YiBCtE6H6OzzgGk3iuZ3vFWRS+E8/d1g==}
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
 
-  '@typescript/typescript-win32-arm64@7.0.2':
-    resolution: {integrity: sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ==}
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-x64@7.0.2':
-    resolution: {integrity: sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==}
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
-
-  '@typescript/typescript6@6.0.2':
-    resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
-    hasBin: true
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -7923,13 +7916,8 @@ packages:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
     engines: {node: '>=16'}
 
-  typescript@6.0.3:
-    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
-    engines: {node: '>=14.17'}
-    hasBin: true
-
-  typescript@7.0.2:
-    resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -9605,12 +9593,12 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@mastra/ai-sdk@1.11.3(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/ai-sdk@1.11.3(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)':
+  '@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14(@grpc/grpc-js@1.14.6)'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1(@grpc/grpc-js@1.14.6)'
@@ -9623,7 +9611,7 @@ snapshots:
       '@lukeed/uuid': 2.0.1
       '@mastra/schema-compat': 1.3.17(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
-      chat: 4.44.0(ai@7.0.162(zod@4.6.7))(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      chat: 4.44.0(ai@7.0.162(zod@4.6.7))(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       croner: 10.0.1
       dotenv: 17.4.2
       execa: 9.6.1
@@ -9663,23 +9651,23 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/libsql@1.29.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))':
+  '@mastra/libsql@1.29.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))':
     dependencies:
       '@libsql/client': 0.18.0
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@mastra/loggers@1.3.10(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))':
+  '@mastra/loggers@1.3.10(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       pino: 10.4.0
       pino-pretty: 13.2.0
 
-  '@mastra/memory@1.41.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(supports-color@8.1.1)':
+  '@mastra/memory@1.41.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(supports-color@8.1.1)':
     dependencies:
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       '@mastra/schema-compat': 1.3.17(zod@4.6.7)
       async-mutex: 0.5.0
       diff: 9.0.0
@@ -9691,9 +9679,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mastra/pg@1.35.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))':
+  '@mastra/pg@1.35.0(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       async-mutex: 0.5.0
       pg: 8.23.1
       pg-connection-string: 2.14.1
@@ -9701,10 +9689,10 @@ snapshots:
     transitivePeerDependencies:
       - pg-native
 
-  '@mastra/rag@2.7.2(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/rag@2.7.2(@mastra/core@1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@aws-sdk/client-bedrock-agent-runtime': 3.1161.0
-      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7)
+      '@mastra/core': 1.82.0(@grpc/grpc-js@1.14.6)(@opentelemetry/api@1.9.1)(ai@7.0.162(zod@4.6.7))(rxjs@7.8.2)(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7)
       big.js: 7.0.1
       js-tiktoken: 1.0.21
       node-html-better-parser: 1.5.9
@@ -10649,14 +10637,14 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@storybook/react-vite@11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@storybook/react-vite@11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.1.2)(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@storybook/builder-vite': 11.1.2(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(vite@8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@storybook/react': 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)
+      '@storybook/react': 11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.1.2)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
       storybook: 11.1.2(@types/react@19.3.0)(react@19.3.0)
-      typescript: 7.0.2
+      typescript: 7.1.2
       vite: 8.3.7(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
     optionalDependencies:
       react-docgen: 8.0.4(supports-color@8.1.1)
@@ -10664,12 +10652,12 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@storybook/react@11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.0.2)':
+  '@storybook/react@11.1.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-docgen@8.0.4(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(storybook@11.1.2(@types/react@19.3.0)(react@19.3.0))(typescript@7.1.2)':
     dependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
       storybook: 11.1.2(@types/react@19.3.0)(react@19.3.0)
-      typescript: 7.0.2
+      typescript: 7.1.2
     optionalDependencies:
       '@types/react': 19.3.0
       '@types/react-dom': 19.3.0(@types/react@19.3.0)
@@ -11105,22 +11093,22 @@ snapshots:
   '@tokenizer/token@0.3.0':
     optional: true
 
-  '@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.0.2))(typescript@7.0.2)':
+  '@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.1.2))(typescript@7.1.2)':
     dependencies:
-      '@trpc/server': 11.19.0(typescript@7.0.2)
-      typescript: 7.0.2
+      '@trpc/server': 11.19.0(typescript@7.1.2)
+      typescript: 7.1.2
 
-  '@trpc/server@11.19.0(typescript@7.0.2)':
+  '@trpc/server@11.19.0(typescript@7.1.2)':
     dependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
-  '@trpc/tanstack-react-query@11.19.0(@tanstack/react-query@5.104.1(@types/react@19.3.0)(react@19.3.0))(@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.19.0(typescript@7.0.2))(react@19.3.0)(typescript@7.0.2)':
+  '@trpc/tanstack-react-query@11.19.0(@tanstack/react-query@5.104.1(@types/react@19.3.0)(react@19.3.0))(@trpc/client@11.19.0(@trpc/server@11.19.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.19.0(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2)':
     dependencies:
       '@tanstack/react-query': 5.104.1(@types/react@19.3.0)(react@19.3.0)
-      '@trpc/client': 11.19.0(@trpc/server@11.19.0(typescript@7.0.2))(typescript@7.0.2)
-      '@trpc/server': 11.19.0(typescript@7.0.2)
+      '@trpc/client': 11.19.0(@trpc/server@11.19.0(typescript@7.1.2))(typescript@7.1.2)
+      '@trpc/server': 11.19.0(typescript@7.1.2)
       react: 19.3.0
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@turbo/darwin-64@2.11.7':
     optional: true
@@ -11290,69 +11278,68 @@ snapshots:
     dependencies:
       '@types/node': 26.6.5
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
+  '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
+  '@typescript/typescript-android-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.0.2':
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.0.2':
+  '@typescript/typescript-darwin-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.0.2':
+  '@typescript/typescript-freebsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.0.2':
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.0.2':
+  '@typescript/typescript-linux-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.0.2':
+  '@typescript/typescript-linux-arm@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.0.2':
+  '@typescript/typescript-linux-loong64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.0.2':
+  '@typescript/typescript-linux-mips64el@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-riscv64@7.0.2':
+  '@typescript/typescript-linux-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-s390x@7.0.2':
+  '@typescript/typescript-linux-riscv64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.0.2':
+  '@typescript/typescript-linux-s390x@7.1.2':
     optional: true
 
-  '@typescript/typescript-netbsd-arm64@7.0.2':
+  '@typescript/typescript-linux-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-netbsd-x64@7.0.2':
+  '@typescript/typescript-netbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-openbsd-arm64@7.0.2':
+  '@typescript/typescript-netbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-openbsd-x64@7.0.2':
+  '@typescript/typescript-openbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-sunos-x64@7.0.2':
+  '@typescript/typescript-openbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-win32-arm64@7.0.2':
+  '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-win32-x64@7.0.2':
+  '@typescript/typescript-win32-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript6@6.0.2':
-    dependencies:
-      '@typescript/old': typescript@6.0.3
+  '@typescript/typescript-win32-x64@7.1.2':
+    optional: true
 
   '@ungap/structured-clone@1.4.0': {}
 
@@ -11477,11 +11464,11 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@workflow/astro@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/astro@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -11491,7 +11478,7 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/builders@5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/builders@5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.23)
       '@workflow/core': 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(ws@8.23.4)
@@ -11506,7 +11493,7 @@ snapshots:
       find-up: 7.0.0
       json5: 2.2.3
       tinyglobby: 0.2.17
-      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4)
+      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -11515,13 +11502,13 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/cli@5.5.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(typescript@7.0.2)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/cli@5.5.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(typescript@7.1.2)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
       '@oclif/core': 4.11.4
       '@oclif/plugin-help': 6.2.37
       '@vercel/cli-auth': 0.4.4
       '@vercel/cli-config': 0.5.0
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/core': 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(ws@8.23.4)
       '@workflow/errors': 5.3.3
       '@workflow/utils': 5.2.2
@@ -11539,7 +11526,7 @@ snapshots:
       xdg-app-paths: 5.5.1
       zod: 4.6.7
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -11584,10 +11571,10 @@ snapshots:
       '@workflow/world': 5.5.3
       ms: 2.1.3
 
-  '@workflow/nest@5.2.10(b547326a05df66c9cb0fc39f2a1ea3b1)':
+  '@workflow/nest@5.2.10(f4f673869276a5ac1ef68ce6d265f5ef)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.23)
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/swc-plugin': 5.1.3(@swc/core@1.16.30(@swc/helpers@0.5.23))
       '@workflow/utils': 5.2.2
       esbuild: 0.28.2
@@ -11605,16 +11592,16 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/next@5.1.19(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/next@5.1.19(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.23)
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/core': 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(ws@8.23.4)
       '@workflow/swc-plugin': 5.1.3(@swc/core@1.16.30(@swc/helpers@0.5.23))
       ignore: 7.0.17
       semver: 7.8.6
       watchpack: 2.6.4
-      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4)
+      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4)
     optionalDependencies:
       next: 16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     transitivePeerDependencies:
@@ -11625,12 +11612,12 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/nitro@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/nitro@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/core': 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(ws@8.23.4)
-      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/web': 5.6.10(@opentelemetry/api@1.9.1)
       pathe: 2.0.3
     transitivePeerDependencies:
@@ -11642,9 +11629,9 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/nuxt@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/nuxt@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
-      '@workflow/nitro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/nitro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
     optionalDependencies:
       '@nuxt/kit': 4.4.8(magicast@0.5.5)
     transitivePeerDependencies:
@@ -11656,10 +11643,10 @@ snapshots:
       - workflow
       - ws
 
-  '@workflow/rollup@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/rollup@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.23)
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/swc-plugin': 5.1.3(@swc/core@1.16.30(@swc/helpers@0.5.23))
       exsolve: 1.2.0
     transitivePeerDependencies:
@@ -11677,12 +11664,12 @@ snapshots:
 
   '@workflow/serde@5.0.1': {}
 
-  '@workflow/sveltekit@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/sveltekit@5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
       '@sveltejs/load-config': 0.2.3
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/vite': 5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       fs-extra: 11.4.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -11697,17 +11684,17 @@ snapshots:
     dependencies:
       '@swc/core': 1.16.30(@swc/helpers@0.5.23)
 
-  '@workflow/typescript-plugin@5.0.1(typescript@7.0.2)':
+  '@workflow/typescript-plugin@5.0.1(typescript@7.1.2)':
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@workflow/utils@5.2.2':
     dependencies:
       ms: 2.1.3
 
-  '@workflow/vite@5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)':
+  '@workflow/vite@5.1.3(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)':
     dependencies:
-      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/builders': 5.4.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -12216,7 +12203,7 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  chat@4.44.0(ai@7.0.162(zod@4.6.7))(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(zod@4.6.7):
+  chat@4.44.0(ai@7.0.162(zod@4.6.7))(supports-color@8.1.1)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(zod@4.6.7):
     dependencies:
       '@chat-adapter/catalog': 4.44.0
       '@workflow/serde': 4.1.0-beta.2
@@ -12228,7 +12215,7 @@ snapshots:
       unified: 11.0.5
     optionalDependencies:
       ai: 7.0.162(zod@4.6.7)
-      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4)
+      workflow: 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4)
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
@@ -15153,30 +15140,29 @@ snapshots:
 
   type-fest@4.41.0: {}
 
-  typescript@6.0.3: {}
-
-  typescript@7.0.2:
+  typescript@7.1.2:
     optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.0.2
-      '@typescript/typescript-darwin-arm64': 7.0.2
-      '@typescript/typescript-darwin-x64': 7.0.2
-      '@typescript/typescript-freebsd-arm64': 7.0.2
-      '@typescript/typescript-freebsd-x64': 7.0.2
-      '@typescript/typescript-linux-arm': 7.0.2
-      '@typescript/typescript-linux-arm64': 7.0.2
-      '@typescript/typescript-linux-loong64': 7.0.2
-      '@typescript/typescript-linux-mips64el': 7.0.2
-      '@typescript/typescript-linux-ppc64': 7.0.2
-      '@typescript/typescript-linux-riscv64': 7.0.2
-      '@typescript/typescript-linux-s390x': 7.0.2
-      '@typescript/typescript-linux-x64': 7.0.2
-      '@typescript/typescript-netbsd-arm64': 7.0.2
-      '@typescript/typescript-netbsd-x64': 7.0.2
-      '@typescript/typescript-openbsd-arm64': 7.0.2
-      '@typescript/typescript-openbsd-x64': 7.0.2
-      '@typescript/typescript-sunos-x64': 7.0.2
-      '@typescript/typescript-win32-arm64': 7.0.2
-      '@typescript/typescript-win32-x64': 7.0.2
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   ufo@1.6.4:
     optional: true
@@ -15415,19 +15401,19 @@ snapshots:
 
   wordwrap@1.0.0: {}
 
-  workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4):
+  workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4):
     dependencies:
-      '@workflow/astro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/cli': 5.5.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(typescript@7.0.2)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/astro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/cli': 5.5.0(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(typescript@7.1.2)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
       '@workflow/core': 5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(ws@8.23.4)
       '@workflow/errors': 5.3.3
-      '@workflow/nest': 5.2.10(b547326a05df66c9cb0fc39f2a1ea3b1)
-      '@workflow/next': 5.1.19(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/nitro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/nuxt': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/sveltekit': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.0.2)(ws@8.23.4))(ws@8.23.4)
-      '@workflow/typescript-plugin': 5.0.1(typescript@7.0.2)
+      '@workflow/nest': 5.2.10(f4f673869276a5ac1ef68ce6d265f5ef)
+      '@workflow/next': 5.1.19(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/nitro': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/nuxt': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/rollup': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/sveltekit': 5.0.28(@aws-sdk/credential-provider-web-identity@3.972.86)(@opentelemetry/api@1.9.1)(@swc/helpers@0.5.23)(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.972.86)(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.2(@nestjs/common@12.3.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.4.8(magicast@0.5.5))(@opentelemetry/api@1.9.1)(@swc/cli@0.8.1(@swc/core@1.16.30(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.5)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@7.1.2)(ws@8.23.4))(ws@8.23.4)
+      '@workflow/typescript-plugin': 5.0.1(typescript@7.1.2)
       '@workflow/utils': 5.2.2
       ms: 2.1.3
     optionalDependencies:

@@ -182,8 +182,9 @@ export async function streamJournlChat({
         openai: {
           include: ["reasoning.encrypted_content"],
           reasoningEffort: getOpenAIReasoningEffort(reasoning),
-          // When using OpenAI, the `store` has to be turned off to avoid this
-          // issue with Mastra's message history: https://github.com/vercel/ai/issues/7099#issuecomment-3567630392
+          // OpenAI keeps no copy, so each request carries the whole conversation,
+          // with the reasoning encrypted. With a copy, the history points at
+          // reasoning by its id, and OpenAI refuses it without what came after.
           store: false,
         },
       },

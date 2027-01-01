@@ -143,10 +143,9 @@ export function createApiClient(options: {
         : []),
       splitLink({
         condition: ({ type }) => type === "subscription",
-        // Read batches as plain JSON. The streaming link releases a stream
-        // reader for every result, and WebKit can deadlock the page when a
-        // garbage collection starts inside releaseLock():
-        // https://bugs.webkit.org/show_bug.cgi?id=326046
+        // Workaround for WebKit in Safari 26.6 and 27: https://bugs.webkit.org/show_bug.cgi?id=326046
+        // The page can stop for good inside releaseLock(), which the streaming
+        // link calls for every result. Read batches as plain JSON.
         false: httpBatchLink({
           headers() {
             const headers = new Headers();

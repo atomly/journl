@@ -48,11 +48,6 @@ function Note({ phone = false }: { phone?: boolean }) {
 
 const meta = preview.meta({
   component: Note,
-  parameters: {
-    // Base UI puts these at the ends of an open popup on purpose. They catch the
-    // Tab key, so they can have the focus and are hidden from screen readers.
-    a11y: { context: { exclude: ["[data-base-ui-focus-guard]"] } },
-  },
 });
 
 const dark = { globals: { theme: "dark" } };

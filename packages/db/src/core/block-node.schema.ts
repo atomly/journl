@@ -39,10 +39,8 @@ export const BlockNode = snakeCase.table.withRLS(
       .$onUpdateFn(() => sql`now()`),
   }),
   (t) => [
-    /**
-     * We have to write self-references in here, otherwise drizzle runs into TypeScript errors.
-     * @see {@link https://github.com/drizzle-team/drizzle-orm/issues/4308 | [BUG]: Self referencing Foreign Key causes any type}
-     */
+    // References to this same table belong here. On a column, TypeScript can't
+    // work out the table's type, because it would need that type first.
     foreignKey({
       columns: [t.parent_id],
       foreignColumns: [t.id],

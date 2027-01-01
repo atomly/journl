@@ -4,7 +4,7 @@
     "noEmit": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["node"]
+    "types": ["node", "@vitest/browser-playwright"]
   },
   "include": ["src"]
 }

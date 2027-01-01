@@ -82,6 +82,9 @@ type ClickOptions = Parameters<Locator["click"]>[0];
 export const click = (target: Locator, options?: ClickOptions) =>
   target.click({ delay: 100, ...options });
 
+/** A finger scrolls the page, so it can't draw a box around blocks. */
+export const isTouch = matchMedia("(pointer: coarse)").matches;
+
 /** The page around the note, with its empty room. */
 export const pageAround = () => page.getByRole("region", { name: "Page" });
 

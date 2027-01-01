@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import {
   block,
   click,
+  isTouch,
   linesOf,
   openNote,
   pageAround,
@@ -43,7 +44,7 @@ test("a click below a note with text takes the focus and the selection away", as
   expect(getSelection()?.toString()).toBe("");
 });
 
-test.each([
+test.skipIf(isTouch).each([
   { last: text("Third"), name: "text" },
   { last: block("divider"), name: "a divider" },
 ])(

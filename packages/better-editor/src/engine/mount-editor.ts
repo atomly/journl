@@ -21,7 +21,7 @@ import { identityExtension } from "./identity";
 import { keysExtension, writeBehindBlocks } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
-import { readCursor } from "./read-cursor";
+import { phoneEnterExtension } from "./phone-enter";
 import { safeEditorUrl } from "./schema";
 import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
@@ -179,11 +179,6 @@ export function mountEditor({
               writeBehindBlocks(view, createEditorId);
             return true;
           }
-          // Workaround for prosemirror-view 1.46.0: https://code.haverbeke.berlin/prosemirror/prosemirror/issues/1631
-          // Its repair reads the cursor before each key, but not before Enter on
-          // a phone, which then splits the line at the old place. Nobody has
-          // reported that part.
-          if (event.key === "Enter") readCursor(view);
           return false;
         },
       },
@@ -210,6 +205,7 @@ export function mountEditor({
       clipboardPasteExtension(() => createEditorId()),
       gapCursorExtension,
       writingExtension(() => createEditorId()),
+      phoneEnterExtension,
       keysExtension(() => createEditorId()),
       suggestionExtension(),
       identityExtension(() => createEditorId()),

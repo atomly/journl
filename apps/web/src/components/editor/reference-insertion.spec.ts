@@ -427,7 +427,11 @@ test.each([true, false])(
       // The user changes the modifier after dragstart. ProseMirror recomputes
       // whether to move from the final Ctrl (Option on macOS) key state.
       view.dragging = { move: copy, slice: view.state.selection.content() };
-      vi.spyOn(view, "posAtCoords").mockReturnValue({ inside: 2, pos: 5 });
+      vi.spyOn(view, "posAtCoords").mockReturnValue({
+        affinity: 1,
+        inside: 2,
+        pos: 5,
+      });
       view.dom.dispatchEvent(
         Object.assign(
           new MouseEvent("drop", {

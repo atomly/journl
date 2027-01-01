@@ -1,5 +1,6 @@
 import type { Folder, Page } from "@acme/db/schema";
 import { isRecord } from "./is-record";
+import { folderName } from "./page-and-folder-names";
 
 export type TreeFolder = Folder & {
   edge_id: string;
@@ -79,7 +80,7 @@ export function folderDestinationLabels(
       visited.add(current);
       const parent = byId.get(current);
       if (!parent) break;
-      names.unshift(parent.name || "New folder");
+      names.unshift(folderName(parent.name));
       current = parent.parent_node_id;
     }
     labels.set(folder.node_id, names.join(" / "));

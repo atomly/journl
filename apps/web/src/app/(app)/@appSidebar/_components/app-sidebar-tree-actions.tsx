@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 import { useCreateTreeItem } from "~/hooks/use-create-tree-item";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
+import { folderName } from "~/lib/page-and-folder-names";
 import { useNavigationSidebar } from "./app-sidebar-provider";
 import { DeleteFolderDialog } from "./delete-folder-button";
 
@@ -60,7 +61,7 @@ export function AppSidebarTreeActions({
   const moves = useTreeItemMoves(
     folder?.node_id
       ? {
-          label: folder.name || "New folder",
+          label: folderName(folder.name),
           node_id: folder.node_id,
           parent_node_id: folder.parent_node_id ?? null,
         }
@@ -72,7 +73,7 @@ export function AppSidebarTreeActions({
         render={
           <Button
             aria-label={
-              folder ? `Actions for ${folder.name || "New folder"}` : "Add item"
+              folder ? `Actions for ${folderName(folder.name)}` : "Add item"
             }
             variant="ghost"
             className={TRIGGER_STYLES[triggerVariant]}

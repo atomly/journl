@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "enabledManagers": ["npm", "github-actions", "mise"],
+  "enabledManagers": ["npm", "github-actions", "mise", "apm"],
   "extends": ["config:recommended"],
   "lockFileMaintenance": {
     "description": "Refresh transitive dependencies weekly. Vulnerability alerts only cover direct ones.",
@@ -14,6 +14,30 @@
       "groupName": "other packages",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "description": "Skills for agents. The rules below put those of Playwright, Storybook, Drizzle, Turborepo and Workflow in the group of the library itself, so both get the same version.",
+      "groupName": "skills",
+      "matchManagers": ["apm"],
+      "prBodyNotes": [
+        "Read the changes in `.agents/skills`. A skill must not tell agents to send data somewhere, sign in, or run commands outside of the repository without a yes."
+      ]
+    },
+    {
+      "description": "These repositories have tags of many packages, such as `workflow@5.13.2` and `world@5.5.4`.",
+      "matchManagers": ["apm"],
+      "matchPackageNames": ["shadcn-ui/ui", "vercel/workflow"],
+      "versionCompatibility": "^(?<compatibility>.+@)(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "groupName": "other packages",
+      "matchPackageNames": ["drizzle-team/drizzle-orm", "vercel/turborepo"]
+    },
+    {
+      "description": "The versioning of apm can't tell one release candidate from the next.",
+      "matchManagers": ["apm"],
+      "matchPackageNames": ["drizzle-team/drizzle-orm"],
+      "versioning": "semver"
     },
     {
       "groupName": "next and react",
@@ -53,13 +77,21 @@
         "storybook",
         "@storybook/*",
         "jsdom",
-        "msw"
+        "msw",
+        "microsoft/playwright",
+        "storybookjs/skills"
       ],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
     },
     {
       "groupName": "assistant",
-      "matchPackageNames": ["ai", "@ai-sdk/*", "@mastra/*", "workflow"],
+      "matchPackageNames": [
+        "ai",
+        "@ai-sdk/*",
+        "@mastra/*",
+        "workflow",
+        "vercel/workflow"
+      ],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
     },
     {

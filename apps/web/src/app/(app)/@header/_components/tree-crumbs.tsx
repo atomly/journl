@@ -10,6 +10,7 @@ import { usePageTitles } from "~/components/editor/use-page-title";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { folderName, pageName } from "~/lib/page-and-folder-names";
 import { findLoadedPath, getLoadedTreeItems } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
@@ -81,8 +82,12 @@ export function TreeCrumbs({
     }),
     placeholderData: loadedPath,
   });
-  const nameOf = (item: { id: string; name: string | null }) =>
-    (item.id === pageId ? (editedTitle ?? item.name) : item.name) || "Untitled";
+  const nameOf = (item: (typeof path)[number]) => {
+    if (item.node_type === "folder") return folderName(item.name);
+    return pageName(
+      item.id === pageId ? (editedTitle ?? item.name) : item.name,
+    );
+  };
   // The folders come before the name, so a name alone would move later.
   if (isLoading) return <CrumbSkeleton />;
   const here = path.at(-1);

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
+import { folderName } from "~/lib/page-and-folder-names";
 import { getPageListQueryOptions } from "~/trpc/options/page-list-query-options";
 import { useTRPC } from "~/trpc/react";
 import { type MovingItem, TreeMovePicker } from "~/workspaces/tree-move-picker";
@@ -174,7 +175,7 @@ export function PagesView({ tab }: { tab: "pages" | "folders" }) {
                   <Link href={`/w/${workspaceId}/folders/${folder.id}`}>
                     <FolderClosed aria-hidden="true" />
                     <strong className="truncate">
-                      {folder.name || "New folder"}
+                      {folderName(folder.name)}
                     </strong>
                   </Link>
                 </TableCell>

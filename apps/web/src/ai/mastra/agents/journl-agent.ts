@@ -1,3 +1,4 @@
+import { pageName } from "~/lib/page-and-folder-names";
 import type { WorkspaceScope } from "../../workspace-scope";
 import "server-only";
 
@@ -71,7 +72,7 @@ If instructions conflict, follow the highest-priority item.
       : context.view.name === "journal-entry"
         ? `- Currently at the journal entry of date ${context.view.date}.`
         : context.view.name === "page"
-          ? `- Currently viewing an existing page titled ${JSON.stringify(context.view.title || "Untitled")}. Its current route is ${JSON.stringify(`/w/${workspace.active.id}/pages/${context.view.id}`)}. This page is already created, even if its body is empty.`
+          ? `- Currently viewing an existing page titled ${JSON.stringify(pageName(context.view.title))}. Its current route is ${JSON.stringify(`/w/${workspace.active.id}/pages/${context.view.id}`)}. This page is already created, even if its body is empty.`
           : "- Currently at a different view without editors."
   }
   ${

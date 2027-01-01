@@ -69,12 +69,7 @@ export async function mountNote(initialBlocks: DocumentBlock[], name = "Note") {
     editor.destroy();
     element.remove();
   });
-  // ProseMirror writes its cursor into the page 20 ms after the focus, and the
-  // editor reads the newer one of the browser just before (`keepPress`). A key
-  // between the two would act on the old line. Timers of the same length run in
-  // the order in which they were set, so this one ends after both.
   editor.view.dom.focus();
-  await new Promise((resolve) => setTimeout(resolve, 20));
   return { editor, note: page.getByRole("textbox", { name }) };
 }
 

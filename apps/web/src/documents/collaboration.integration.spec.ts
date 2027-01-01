@@ -10,7 +10,7 @@ import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { emptyDocument, emptyParagraphId } from "@acme/document/empty-document";
 import { initTRPC } from "@trpc/server";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { saveBlocks } from "~/model/blocks";
 import { createPostgresFixture } from "~/testing/postgres";
 import { storedBlocks } from "~/testing/stored-blocks";
@@ -27,6 +27,8 @@ import { documentProtocol } from "./protocol";
 const mocks = vi.hoisted(() => ({
   database: {} as { db: unknown; url: string },
   startEmbedding: vi.fn(),
+  /** They would try to connect again once the database is gone. */
+  stops: [] as (() => void)[],
 }));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/workflows/document-embedding", () => ({
@@ -47,15 +49,13 @@ vi.mock("@acme/db/client", () => ({
   get db() {
     return mocks.database.db;
   },
-  async listenForNotifications(
-    ...args: Parameters<typeof DatabaseClient.listenForNotifications>
-  ) {
+  listen(...args: Parameters<typeof DatabaseClient.listen>) {
     vi.stubEnv("POSTGRES_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_LISTEN_URL", mocks.database.url);
     vi.stubEnv("POSTGRES_SSL_MODE", "disable");
-    const client =
-      await vi.importActual<typeof DatabaseClient>("@acme/db/client");
-    return client.listenForNotifications(...args);
+    void vi
+      .importActual<typeof DatabaseClient>("@acme/db/client")
+      .then((client) => mocks.stops.push(client.listen(...args)));
   },
 }));
 
@@ -85,6 +85,9 @@ const { db, client, url } = createPostgresFixture(
   ),
 );
 mocks.database = { db, url };
+afterAll(() => {
+  for (const stop of mocks.stops) stop();
+});
 
 const owner = "owner";
 const stranger = "stranger";

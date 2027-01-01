@@ -17,61 +17,81 @@ function createPostgresClient() {
 
 const client = createPostgresClient();
 
+/** First pause before connecting again. It doubles after each failure. */
+const FIRST_RETRY_MS = 500;
+const MAX_RETRY_MS = 15_000;
+
 /**
- * Open a dedicated connection and LISTEN on a channel.
+ * Receive every notification of a channel, on a connection of its own. It
+ * connects again by itself, as often as needed.
  *
- * This uses `pg` because `postgres` reconnects its listeners without telling
- * the caller. Notifications sent during that gap would be lost unnoticed.
+ * Workaround for postgres 3.4.9 to 4.4.0: https://github.com/porsager/postgres/issues/1434
+ * Its own `listen` does the same, but tries again without a pause while the
+ * database restarts.
  *
- * @param channel - PostgreSQL notification channel.
- * @param receive - Called with the payload of each notification.
- * @param disconnected - Called once when the connection ends for any reason.
- *   The caller decides when to reconnect and must reread whatever it missed.
- * @returns A promise that resolves once PostgreSQL is delivering notifications.
+ * @param onConnect - Called each time that notifications start to arrive. What
+ *   was sent since the connection before is lost.
+ * @returns A function that stops.
  */
-export async function listenForNotifications(
+export function listen(
   channel: string,
-  receive: (payload: string) => void,
-  disconnected: () => void,
+  onMessage: (message: string) => void,
+  onConnect: () => void,
 ) {
   const url = new URL(env.POSTGRES_LISTEN_URL);
   // Read `sslmode` in the URL as libpq and the write connection do: `require`
   // encrypts, and `verify-full` also checks the server certificate.
   url.searchParams.set("uselibpqcompat", "true");
-  const listener = new Client({
-    application_name: "journl_notifications",
-    connectionString: url.href,
-    connectionTimeoutMillis: 5_000,
-    keepAlive: true,
-    keepAliveInitialDelayMillis: 10_000,
-    query_timeout: 5_000,
-    ssl: env.POSTGRES_LISTEN_SSL && { rejectUnauthorized: false },
-  });
+  let stop = () => {};
+  let retryMs = FIRST_RETRY_MS;
 
-  let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    disconnected();
-    void listener.end().catch(() => {});
-  };
-  listener.on("error", close);
-  listener.once("end", close);
-  listener.on("notification", (event) => {
-    if (!closed && event.channel === channel && event.payload)
-      receive(event.payload);
-  });
-
-  try {
-    await listener.connect();
-    await listener.query(`LISTEN ${escapeIdentifier(channel)}`);
-  } catch (error) {
-    console.error("Could not listen for PostgreSQL notifications", {
-      code: error instanceof Error && "code" in error ? error.code : undefined,
+  async function connect() {
+    const client = new Client({
+      application_name: "journl_notifications",
+      connectionString: url.href,
+      connectionTimeoutMillis: 5_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+      query_timeout: 5_000,
+      ssl: env.POSTGRES_LISTEN_SSL && { rejectUnauthorized: false },
     });
-    close();
-    throw error;
+    let isOpen = true;
+    const close = () => {
+      isOpen = false;
+      void client.end().catch(() => {});
+    };
+    stop = close;
+    const connectAgain = () => {
+      if (!isOpen) return;
+      close();
+      // Not all servers at the same moment.
+      const timer = setTimeout(connect, retryMs * (0.5 + Math.random() / 2));
+      retryMs = Math.min(MAX_RETRY_MS, retryMs * 2);
+      stop = () => clearTimeout(timer);
+    };
+    client.on("error", connectAgain);
+    client.once("end", connectAgain);
+    client.on("notification", ({ payload }) => {
+      if (isOpen && payload) onMessage(payload);
+    });
+    try {
+      await client.connect();
+      await client.query(`LISTEN ${escapeIdentifier(channel)}`);
+      if (!isOpen) return;
+      retryMs = FIRST_RETRY_MS;
+      onConnect();
+    } catch (error) {
+      if (isOpen)
+        console.error("Could not listen for PostgreSQL notifications", {
+          code:
+            error instanceof Error && "code" in error ? error.code : undefined,
+        });
+      connectAgain();
+    }
   }
+
+  void connect();
+  return () => stop();
 }
 
 export const db = drizzle({ client, relations });

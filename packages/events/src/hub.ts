@@ -3,38 +3,39 @@ import type { Broker } from "./server";
 
 type Listener = {
   heard(envelope: Envelope): void;
-  /** The connection ended. Events may have been missed after that. */
-  lost(): void;
+  /** The connection was gone and is back. Events can have been missed. */
+  missed?(): void;
 };
 
 /** Share one subscription of the broker among all listeners of this process. */
 export function createHub({ subscribe }: Pick<Broker<never>, "subscribe">) {
   const listeners = new Set<Listener>();
-  let connection: Promise<void> | undefined;
+  let connected: Promise<void> | undefined;
 
-  function connect() {
-    if (connection) return connection;
-    const end = () => {
-      if (connection !== current) return;
-      connection = undefined;
-      for (const listener of [...listeners]) listener.lost();
-    };
-    const current = subscribe((message) => {
-      const envelope = readEnvelope(message);
-      if (envelope)
-        for (const listener of [...listeners]) listener.heard(envelope);
-    }, end);
-    // A failed attempt must not be used by the next listener.
-    current.catch(end);
-    connection = current;
-    return current;
-  }
+  const connect = () =>
+    new Promise<void>((resolve, reject) => {
+      let isFirst = true;
+      subscribe({
+        onConnect() {
+          if (!isFirst)
+            for (const listener of [...listeners]) listener.missed?.();
+          isFirst = false;
+          resolve();
+        },
+        onMessage(message) {
+          const envelope = readEnvelope(message);
+          if (envelope)
+            for (const listener of [...listeners]) listener.heard(envelope);
+        },
+      }).catch(reject);
+    });
 
   /** `ready` resolves once events arrive. */
   return function listen(listener: Listener) {
     listeners.add(listener);
+    connected ??= connect();
     return {
-      ready: connect(),
+      ready: connected,
       stop: () => void listeners.delete(listener),
     };
   };

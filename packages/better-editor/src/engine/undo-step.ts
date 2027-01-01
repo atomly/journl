@@ -16,8 +16,11 @@ export function asOneStep(tr: Transaction, step: string | object = {}) {
 /**
  * The step that a change belongs to. Typing has none.
  *
- * ProseMirror says what was pasted, cut or dropped, and each is its own step.
+ * ProseMirror says what was typed, pasted, cut or dropped. Each but the typing
+ * is its own step.
  */
 export const stepOf = (tr: Transaction): string | object | undefined =>
   tr.getMeta(STEP) ??
-  (tr.getMeta("paste") || tr.getMeta("uiEvent") ? {} : undefined);
+  (tr.getMeta("paste") || !["input", undefined].includes(tr.getMeta("uiEvent"))
+    ? {}
+    : undefined);

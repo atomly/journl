@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { PageTitle } from "~/components/editor/page-titles";
 import { PageMenu } from "~/components/note-menus";
+import { pageName } from "~/lib/page-and-folder-names";
 import { useTRPC } from "~/trpc/react";
 import { TreeMovePicker } from "~/workspaces/tree-move-picker";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
@@ -45,7 +46,7 @@ export function PageActions({ page, title }: { page: Page; title: PageTitle }) {
       {place && (
         <TreeMovePicker
           anchor={button.current}
-          item={{ ...place, label: name || "New page" }}
+          item={{ ...place, label: pageName(name) }}
           listRef={button}
           onOpenChange={close}
           open={asking === "move"}

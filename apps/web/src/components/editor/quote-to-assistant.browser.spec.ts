@@ -43,7 +43,8 @@ test("selected text can be quoted to the assistant, with a comment", {
   await page.keyboard.press("Escape");
   await expect(quote).toHaveCount(0);
   await expect(editor).toBeFocused();
-  await selectLines(lines(editor).first());
+  await lines(editor).first().click({ clickCount: 3 });
+  await expectSelected(page, "First thought");
   await quote.click();
   await expect(dialog).toContainText("First thought");
   await expect(comment).toBeFocused();

@@ -281,7 +281,7 @@ export function TreeDragProvider({
       {dragged &&
         createPortal(
           <TreeDragLabel ref={ghost} kind={dragged.item.kind}>
-            {dragged.label || "New page"}
+            {dragged.label}
           </TreeDragLabel>,
           document.body,
         )}

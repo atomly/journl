@@ -12,14 +12,14 @@ dependencies:
     # The last version that doesn't tell agents to send bug reports to Mastra
     # without asking. It has no branch behind it, so Renovate leaves it alone.
     - mastra-ai/skills/skills/mastra#6be9da94ec689ced099a19c471db2ef0a8187a65
-    - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli#v1.64.1
-    - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace#v1.64.1
+    - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli#v1.66.1
+    - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace#v1.66.1
     - shadcn-ui/ui/skills/shadcn#shadcn@4.24.1
-    - storybookjs/skills/skills/component-docs#v11.0.7
-    - storybookjs/skills/skills/storybook-setup#v11.0.7
-    - storybookjs/skills/skills/test-stories#v11.0.7
-    - storybookjs/skills/skills/ui-review#v11.0.7
-    - storybookjs/skills/skills/write-stories#v11.0.7
+    - storybookjs/skills/skills/component-docs#v11.1.2
+    - storybookjs/skills/skills/storybook-setup#v11.1.2
+    - storybookjs/skills/skills/test-stories#v11.1.2
+    - storybookjs/skills/skills/ui-review#v11.1.2
+    - storybookjs/skills/skills/write-stories#v11.1.2
     - ueberdosis/tiptap/.agents/skills/tiptap#f5ef544f7884a5972f4d8d184f1cb88be8bd243c # main
     - vercel/turborepo/skills/turborepo#v2.11.7
     - vercel/workflow/skills/workflow#workflow@5.13.2

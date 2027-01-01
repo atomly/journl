@@ -1,11 +1,12 @@
-# Journl editor integration
+# Journl web app
 
-Read the [BetterEditor skill](../../../packages/better-editor/skills/better-editor/SKILL.md)
-or run `mise exec -- pnpm --workspace-root exec intent load @acme/better-editor#better-editor`.
+## The editor in the app
 
-- Compose the document with the contract package. Keep URL resolution, navigation, permissions, persistence, menus and styling in the app.
-- Keep unsaved edits in the live document when a view closes. Preserve history, selection, accessibility, read-only behavior and gesture cancellation.
-- Resolve delayed actions against the current selection or stable target. Check that a copy cannot receive a pending update intended for the original.
+Read the [BetterEditor skill](../../../packages/better-editor/skills/better-editor/SKILL.md) first.
+
+- Keep URL resolution, navigation, permissions, persistence, menus and styling in the app.
+- Keep unsaved edits in the live document when a view closes. Keep undo, the selection, accessibility and read-only behavior working.
+- An action that comes late acts on the current selection or on a block that it knows by its ID. An edit for the original must never reach a copy.
 
 ## Rules about records
 

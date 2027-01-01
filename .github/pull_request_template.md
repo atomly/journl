@@ -9,6 +9,7 @@ sections that don't apply, and these comments. -->
 Each image must show the thing this pull request is about.
 Link the stories that show it, in the Storybook of this pull request. A comment
 has the address. If the change has no story, say why.
+Is there a new control or popup? Say what shadcn's registry has for it.
 
 ## How it looks
 
@@ -34,7 +35,9 @@ Something new:
 
 <!-- Where to start reading, and in what order. Show the few lines that matter
 and explain the decisions behind them. For an API change, show the code that
-uses it, before and after. Link the ADR of a lasting decision. -->
+uses it, before and after. Link the ADR of a lasting decision.
+What does this replace, and is the result simpler?
+Does it work around a library? Name our version, the newest one, and the issue. -->
 
 ## Validation
 

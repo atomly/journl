@@ -21,18 +21,6 @@ always apply are in the root `AGENTS.md`.
 | Upgrade a library, or work around its fault | [libraries.md](references/libraries.md) |
 | Change how the editor types, selects, pastes or saves | [editor.md](references/editor.md), and the `better-editor` skill for its API |
 
-## For every task
-
-1. **Look at what exists first:** the code nearby, our packages, the registry of
-   shadcn, the newest version of the library.
-2. **Prefer to take something away.** If a repair adds a second owner of the same
-   fact, look for the first one.
-3. **Prove it, and say what you didn't check.** Write the full output of a command
-   to a file and read its exit code. Never add `2>/dev/null` or `| tail` to a
-   command whose answer decides something.
-4. **Stop and ask** if a rule is in your way. Good results aren't a reason to go
-   past it.
-
 ## Change these pages
 
 A page holds what somebody learned the hard way and would need again. Add a

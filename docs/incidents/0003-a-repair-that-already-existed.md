@@ -5,14 +5,15 @@ Date: 2026-12-31 · Status: Open
 ## Summary
 
 Between December 26 and 31, four pull requests worked around two faults of `prosemirror-view`, the
-library that draws our notes. Both had been repaired for weeks: in 1.42.9 and in 1.43.0. We used
+library that draws our notes. Repairs for both had been out for weeks: in 1.42.9 and in 1.43.0. We used
 1.42.6. Nobody tried the newest version, and Renovate, which should have offered it, had not opened a
-regular pull request since October. We are now upgrading and deleting the workaround. Renovate gets a
-whole day each week to do its work, and "try the newest version" becomes the first step.
+regular pull request since October. We are now upgrading and deleting most of the workaround. Two cases
+that the newest version doesn't cover keep a small part of it. Renovate gets a whole day each week to do
+its work, and "try the newest version" becomes the first step.
 
 ## Impact
 
-- **Work that wasn't needed.** #776, #854, #875 and #893 added 499 lines with their tests. Three of them
+- **Work that mostly wasn't needed.** #776, #854, #875 and #893 added 499 lines with their tests. Three of them
   were part of the repairs of our unsteady tests on December 30 and 31, when everything else waited.
 - **Lost keys and clicks for longer than needed.** People could lose a click or type in the wrong place.
   The repair was available before we wrote ours.
@@ -36,6 +37,7 @@ whole day each week to do its work, and "try the newest version" becomes the fir
 | December 30, 21:01 | Before #854, another worker asks `npm` in the same way, and gets the same empty answer |
 | December 31, 03:32 to 11:48 | #854, #875 and #893 extend the workaround three times |
 | December 31, about 23:00 | While preparing the report for ProseMirror, the coordinator finds both faults in its tracker, closed |
+| January 1, 04:15 | The upgrade (#936) deletes the whole workaround. The merge queue stops it: on a phone, Enter splits a line at the wrong place |
 
 ## Root causes
 
@@ -94,17 +96,23 @@ Renovate pull request in November should have found it before we wrote anything.
 
 - In a small editor with plain ProseMirror, the first fault appears in 20 of 20 tries on 1.42.6 and in 0 of
   20 on 1.46.0. The second appears in 3 of 30 and in 0 of 30.
-- The upgrade to 1.46.0 deletes `read-cursor.ts`. Our tests found what the new version does differently:
-  one undo took back only one letter (repaired), and three rare cases where the cursor or a very fast drag
-  goes wrong for a moment. No text is lost in them, and we won't write workarounds. The pull request names
-  each one.
+- The upgrade to 1.46.0 (#936) first deleted all of `read-cursor.ts`. That was too much. ProseMirror reads
+  the browser's cursor on every key now, but not for Enter on a phone, and not before someone else's words
+  are added. In both cases, letters can land on the wrong line. So about 40 lines stay, marked with the
+  version and the addresses. The rest goes.
+- Our tests found three more differences. One undo took back only one letter, which is repaired. The other
+  two are rare: the cursor after Home right after a click, and a drag that starts very fast. The pull
+  request names them, and we won't write workarounds for them.
 - Renovate has new settings (#933). A trial run on a computer made one branch for each group.
 
 ## What went well, what went wrong, where we were lucky
 
 - **Well:** security updates always came through. The proof with plain ProseMirror could be run again on
   the new version within minutes.
+- **Well:** the merge queue caught the upgrade that deleted too much, before it reached main.
 - **Wrong:** we read the installed copy of the library closely, three times, and never the newest one.
+- **Wrong:** we tested "the new version is enough" only with the browser of a computer. A closed issue says
+  that its author's case is repaired, not that all of ours are.
 - **Wrong:** the longer we wait, the larger the step. The new version brings a small fault of its own, and we
   meet it together with three months of other changes.
 - **Lucky:** the maintainer asked us to follow ProseMirror's rules. Without that, we would have reported it.
@@ -113,7 +121,8 @@ Renovate pull request in November should have found it before we wrote anything.
 
 | Action | Prevents | Kind | Status |
 | --- | --- | --- | --- |
-| Upgrade `prosemirror-view` and delete the workaround | 5 | Remove | In progress |
+| Upgrade `prosemirror-view`, delete what it makes unnecessary, and mark what stays (#936) | 5 | Remove | In progress |
+| Run the key tests where a phone can differ with an iPhone's and an Android's settings too (#936) | 4 | Check | In progress |
 | Renovate works all Monday, in small groups. Major versions wait for a tick in #80 (#933) | 1, 2 | Check | Done, 2026-12-31 |
 | Each Renovate pull request reminds the reviewer to search for `Workaround for` and delete what the new version makes unnecessary (#933) | 5 | Guideline | Done, 2026-12-31 |
 | `AGENTS.md`: before a workaround for a library, run the failing test on its newest version (`pnpm view <package> version`), and search its tracker and change list | 3, 4 | Guideline | After this review |

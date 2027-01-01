@@ -1,8 +1,8 @@
+import { SidebarMenuSub } from "@acme/ui/sidebar";
 import { cn } from "@acme/ui/utils";
 import { FileText } from "lucide-react";
 import { useCallback, useState } from "react";
 import { expect, fireEvent, fn, screen, waitFor } from "storybook/test";
-import { SidebarMenuSub } from "~/components/ui/sidebar";
 import type { TreeItemRef } from "~/lib/tree-model";
 import preview from "../../.storybook/preview";
 import {

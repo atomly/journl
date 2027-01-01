@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { MouseEvent, ReactNode } from "react";
-import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "~/components/ui/sidebar";
+} from "@acme/ui/sidebar";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { MouseEvent, ReactNode } from "react";
+import { useJournal } from "~/app/(app)/journal/_components/journal-provider";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 
 type AppSidebarNavigationProps = {

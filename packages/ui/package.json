@@ -28,6 +28,8 @@
     "./radio-group": "./src/radio-group.tsx",
     "./skeleton": "./src/skeleton.tsx",
     "./sheet": "./src/sheet.tsx",
+    "./sidebar": "./src/sidebar.tsx",
+    "./sidebar-resize-handle": "./src/sidebar-resize-handle.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./calendar": "./src/calendar.tsx",
     "./grouped-strip": "./src/grouped-strip.tsx",

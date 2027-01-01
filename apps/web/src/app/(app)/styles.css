@@ -256,10 +256,39 @@ body:has([data-slot="dialog-content"][data-open])
   position: relative;
   isolation: isolate;
 }
-[data-slot="sidebar-inner"] {
-  overflow: hidden;
+/* Both sidebars float beside the page, with the same space around them. */
+.journl-sidebar-panel {
+  inset-block: 16px;
+  z-index: 2;
+  width: var(--sidebar-width);
+  max-width: 70vw;
+  height: calc(100dvh - 32px);
+  padding: 0;
 }
-:is([data-side="left"], [data-mobile="true"]) [data-active="true"] {
+[data-collapsible="icon"] > .journl-sidebar-panel {
+  width: var(--sidebar-width-icon);
+}
+:where([data-slot="sidebar"] > [data-slot="sidebar-gap"]) {
+  max-width: 70vw;
+}
+:where([data-slot="sidebar"][data-side="left"] > [data-slot="sidebar-gap"]) {
+  margin-right: 32px;
+}
+:where([data-slot="sidebar"][data-side="right"] > [data-slot="sidebar-gap"]) {
+  margin-right: 16px;
+}
+:where(
+  [data-slot="sidebar"][data-collapsible="icon"] > [data-slot="sidebar-gap"]
+) {
+  width: var(--sidebar-width-icon);
+}
+[data-slot="sidebar-inner"] {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  border-radius: 24px;
+}
+:is([data-side="left"], [data-mobile="true"]) [data-active] {
   font-weight: 650;
 }
 /* Shell geometry is independent of the route's scroll owner and editor session. */
@@ -470,7 +499,7 @@ body:has([data-slot="dialog-content"][data-open])
 }
 
 @media (forced-colors: active) {
-  [data-sidebar="menu-button"][data-active="true"] {
+  [data-sidebar="menu-button"][data-active] {
     background: Highlight;
     color: HighlightText !important;
     forced-color-adjust: none;
@@ -594,20 +623,20 @@ body:has([data-slot="dialog-content"][data-open])
     [cmdk-item][data-selected="true"] {
     outline-color: Highlight;
   }
-  [data-sidebar="menu-button"][data-active="true"],
-  [data-sidebar="menu-sub-button"][data-active="true"] {
+  [data-sidebar="menu-button"][data-active],
+  [data-sidebar="menu-sub-button"][data-active] {
     background: Highlight !important;
     color: HighlightText !important;
     forced-color-adjust: none;
   }
-  :is([data-side="left"], [data-mobile="true"]) [data-active="true"] svg {
+  :is([data-side="left"], [data-mobile="true"]) [data-active] svg {
     color: HighlightText;
   }
 }
 
 /* Tooltips also set data-popup-open on navigation links. Their hover rules
    must not replace the selected pastel fill or its dark ink. */
-[data-sidebar="menu-button"][data-active="true"] {
+[data-sidebar="menu-button"][data-active] {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);
 }
@@ -693,7 +722,7 @@ body:has([data-slot="dialog-content"][data-open])
     padding-inline: 8px;
   }
 }
-[data-sidebar="menu-button"][data-active="true"]:hover {
+[data-sidebar="menu-button"][data-active]:hover {
   background: color-mix(in srgb, var(--sidebar-accent) 85%, var(--ring));
   color: var(--sidebar-accent-foreground);
 }
@@ -705,11 +734,11 @@ body:has([data-slot="dialog-content"][data-open])
 [data-side="left"] [data-sidebar="menu-sub-button"]:hover {
   background: var(--row-hover);
 }
-[data-side="left"] [data-active="true"] {
+[data-side="left"] [data-active] {
   background: var(--selected);
   color: var(--selected-foreground);
 }
-[data-side="left"] [data-active="true"]:hover {
+[data-side="left"] [data-active]:hover {
   background: var(--selected-hover);
   color: var(--selected-foreground);
 }
@@ -762,7 +791,7 @@ body:has([data-slot="dialog-content"][data-open])
 [data-sidebar="menu-button"].journl-navigation-row > svg {
   color: var(--muted-foreground);
 }
-[data-sidebar="menu-button"][data-active="true"].journl-navigation-row > svg {
+[data-sidebar="menu-button"][data-active].journl-navigation-row > svg {
   color: inherit;
 }
 .journl-navigation-pages-row,
@@ -807,7 +836,7 @@ body:has([data-slot="dialog-content"][data-open])
   width: 14px;
   height: 14px;
 }
-[data-active="true"] + .journl-navigation-row-action {
+[data-active] + .journl-navigation-row-action {
   color: var(--sidebar-accent-foreground);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1140,7 +1169,7 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
   [data-mobile="true"] [data-shell-tree-root] {
     overflow: visible;
   }
-  [data-mobile="true"] [data-active="true"] {
+  [data-mobile="true"] [data-active] {
     background: var(--selected);
     color: var(--selected-foreground);
   }
@@ -1483,7 +1512,7 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
 :is(
   [data-sidebar="menu-button"],
   [data-sidebar="menu-sub-button"]
-)[data-active="true"] {
+)[data-active] {
   font-weight: 650;
 }
 

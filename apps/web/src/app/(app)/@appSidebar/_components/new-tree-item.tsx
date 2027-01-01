@@ -1,10 +1,10 @@
 "use client";
 
 import { Button } from "@acme/ui/button";
+import { SidebarMenuAction, SidebarMenuButton } from "@acme/ui/sidebar";
 import { cn } from "@acme/ui/utils";
 import { FolderPlus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { SidebarMenuAction, SidebarMenuButton } from "~/components/ui/sidebar";
 import { useCreateTreeItem } from "~/hooks/use-create-tree-item";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { useNavigationSidebar } from "./app-sidebar-provider";

@@ -16,10 +16,12 @@ Review diffs before overwriting intentional theme classes, sizes or animations.
 The wrappers follow the [official Base UI sources](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/bases/base/ui).
 Intentional exceptions:
 
-- Journl's sidebar, form helpers, document overlay, expanding textarea and swipe
-  actions remain in `apps/web/src/components/ui`. The sidebar retains resizing,
-  persistence and swipe behavior. FormControl retains React Hook Form field IDs,
-  descriptions, validation and focus through native `render` composition.
+- Journl's form helpers, document overlay, expanding textarea and swipe actions
+  remain in `apps/web/src/components/ui`. FormControl retains React Hook Form
+  field IDs, descriptions, validation and focus through native `render`
+  composition.
+- Sidebar is shadcn's, with our colors and sizes. See [Sidebar](#sidebar) for
+  what else differs, and why its edge is a part of our own.
 - Drawer is shadcn's, with a smaller swipe handle in our color. It also goes on
   further below the screen, so that nothing shows when someone pulls it up.
 - Calendar, carousel, command palette and notifications retain React Day Picker,
@@ -27,7 +29,7 @@ Intentional exceptions:
 - The shared Button retains Journl's `background` variant. Popup wrappers retain
   explicit portal containers, positioning options and intentional theme tokens.
 
-Do not reinstall the app's custom sidebar or form helpers from the registry.
+Do not reinstall the app's form helpers from the registry.
 Chat uses the [Base UI AI Elements patterns](https://ui.shadcn.com/docs/ai-elements)
 through `message-scroller`, `message`, `bubble`, `trace`, `code-block`, and
 `input-group` leaf exports. The app owns its AI SDK connection and chat composition.
@@ -38,6 +40,47 @@ demand. Registry copies retain native Base UI composition and existing app theme
 materials. Import `@acme/ui/materials.css` once in the consumer stylesheet. The
 component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
 uses the solid fallback; system transparency and contrast preferences do the same.
+
+## Sidebar
+
+`sidebar.tsx` is shadcn's file. A plain `shadcn add sidebar` also overwrites our
+button, input, separator, sheet, skeleton, tooltip and `use-mobile`, so take over
+this one file by hand. Apart from colors and sizes, keep these differences:
+
+1. No shortcut. shadcn uses Cmd+B and Ctrl+B, which make text bold in a note.
+2. No cookie. The app remembers whether a sidebar is open, and there are two.
+3. The phone layout starts below 701 pixels, as in the rest of the app, and not
+   below 768.
+4. No animation while someone drags the edge (`group-has-data-resizing`).
+
+`SidebarResizeHandle` is our own. It goes inside a `Sidebar`, where shadcn puts
+`SidebarRail`. It changes a width that the app keeps and gives to
+`SidebarProvider` as `--sidebar-width`:
+
+```tsx
+<SidebarProvider style={{ "--sidebar-width": `${width}rem` }}>
+  <Sidebar collapsible="icon">
+    …
+    <SidebarResizeHandle
+      aria-label="Resize navigation"
+      width={width}
+      min={12.5}
+      max={20}
+      onWidthChange={setWidth}
+      onWidthCommit={remember}
+    />
+  </Sidebar>
+</SidebarProvider>
+```
+
+shadcn's `resizable` can't do this, checked with `react-resizable-panels` 4.28.2:
+
+- Its panels share the space side by side. The assistant lies on top of the note
+  in a narrow window.
+- Escape doesn't cancel a drag, and leaving the window keeps the new width.
+- A click on the edge doesn't close or open a panel.
+- It wants to own the size and the closed state. shadcn's sidebar has a fixed
+  place on the screen and its own `open`, so both would have to be kept equal.
 
 ## Theme
 

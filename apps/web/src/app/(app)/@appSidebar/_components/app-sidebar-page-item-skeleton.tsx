@@ -1,10 +1,7 @@
 "use client";
 
+import { SidebarMenuSubButton, SidebarMenuSubItem } from "@acme/ui/sidebar";
 import { Skeleton } from "@acme/ui/skeleton";
-import {
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-} from "~/components/ui/sidebar";
 
 type AppSidebarPageItemSkeletonProps = {
   className?: string;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { openReplica, seedCollaborationState } from "../engine/collaboration";
+import type { InlineContent } from "../spec/reader";
 import {
   type DocumentOperation,
   parseBlock,
@@ -264,6 +265,34 @@ const merged: [...Case, string][] = [
     "Name|City / Bob|Oslo",
   ],
 ];
+
+/** Type in the first cell, which can hold a reference as well. */
+const fillFirstCell = (
+  ...content: Exclude<InlineContent, string>
+): DocumentOperation => {
+  const data = table(BASE);
+  const [first] = data.content.rows[0]?.cells ?? [];
+  if (first) Object.assign(first, { content });
+  return { data, id: "table", type: "update" };
+};
+const reference = {
+  props: { label: "Ann", source: "ann" },
+  type: "citation" as const,
+};
+const words = (text: string) => ({ styles: {}, text, type: "text" as const });
+
+refused.push(
+  [
+    "one types in a cell, the other puts a reference in front",
+    fillFirstCell(words("Name of each")),
+    fillFirstCell(reference, words("Name")),
+  ],
+  [
+    "one types in a cell, the other puts a reference in the middle",
+    fillFirstCell(words("Name of each")),
+    fillFirstCell(words("Na"), reference, words("me")),
+  ],
+);
 
 const bothOrders = <Rest extends unknown[]>([name, one, two, ...rest]: [
   string,

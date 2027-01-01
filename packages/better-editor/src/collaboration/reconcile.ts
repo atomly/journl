@@ -6,7 +6,8 @@ import type {
   TableContent,
 } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
-import { contentKind, mergeBlocks } from "./merge-blocks";
+import { movedSources } from "./follow-text";
+import { contentKind, mergeBlocks, textsOf } from "./merge-blocks";
 import { mergesTable, type TableVersion } from "./merge-tables";
 
 type SharedDocument = ReturnType<typeof createReplica>;
@@ -119,6 +120,10 @@ export function reconcileConcurrentStructure(options: {
   const definition = current.definition;
   if (candidate.definition !== definition)
     throw new Error("Cannot reconcile distinct definitions");
+  const movedFrom = (
+    before: readonly DocumentBlock[],
+    after: readonly DocumentBlock[],
+  ) => movedSources(textsOf(before, definition), textsOf(after, definition));
   const replay = createReplica({ definition, update: ancestor });
   try {
     const original = replay.blocks();
@@ -148,6 +153,8 @@ export function reconcileConcurrentStructure(options: {
       discarded ||
       [...remote.replaced].some((id) => local.touched.has(id)) ||
       [...local.replaced].some((id) => remote.touched.has(id)) ||
+      movedFrom(original, saved).some((id) => local.touched.has(id)) ||
+      movedFrom(base, incoming).some((id) => remote.touched.has(id)) ||
       !keepsBlocks(originalRows, saved, incoming, candidate);
     const ours = tablesOf(current, saved);
     const theirs = tablesOf(replay, incoming);
@@ -218,8 +225,16 @@ const isTable = (content: BlockData["content"]): content is TableContent =>
 function tablesOf(document: SharedDocument, blocks: readonly DocumentBlock[]) {
   const tables = new Map<string, TableVersion>();
   for (const { id, data } of ordered(blocks))
-    if (isTable(data.content))
-      tables.set(id, { content: data.content, ids: document.tableCells(id) });
+    if (isTable(data.content)) {
+      const cells = document.tableCells(id);
+      tables.set(id, {
+        content: data.content,
+        ids: cells.map((row) => row.map((cell) => cell.id)),
+        textNodes: new Map(
+          cells.flat().map((cell) => [cell.id, cell.textNodes]),
+        ),
+      });
+    }
   return tables;
 }
 
@@ -284,6 +299,7 @@ function typedContent(options: {
     const change = createReplica({ definition, update: start });
     const merged = createReplica({ definition, update: typist.snapshot() });
     try {
+      const node = change.blockIdentities().get(id);
       const update = change.edit([
         {
           data: {
@@ -294,6 +310,8 @@ function typedContent(options: {
           type: "update",
         },
       ]);
+      // The change replaced the text that the typing is in.
+      if (change.blockIdentities().get(id) !== node) continue;
       if (update) merged.applyUpdate(update);
       const result = rows(merged.blocks()).get(id);
       const content = textOf(result);
@@ -340,15 +358,18 @@ function mergedTable(options: {
 }
 
 /**
- * Whether an edit moved, removed, retyped or rebuilt any existing block.
+ * Whether an edit moved, removed, retyped, rebuilt or split any existing block.
  * Typing and inserting new blocks do not count, because Yjs merges those. Any
  * change of a table does.
+ *
+ * @param deletes - Whether the edit also deleted something.
  */
 export function changedStructure(
   before: readonly DocumentBlock[],
   identities: ReadonlyMap<string, string>,
   candidate: SharedDocument,
   after: readonly DocumentBlock[],
+  deletes: boolean,
 ) {
   const previousRows = ordered(before);
   const { replaced, touched } = changesSince(
@@ -363,5 +384,13 @@ export function changedStructure(
   if (replaced.size || previousRows.some(isTouchedTable)) return true;
   const previousIds = new Set(previousRows.map((row) => row.id));
   const surviving = ordered(after).filter((row) => previousIds.has(row.id));
-  return blockOrder(previousRows) !== blockOrder(surviving);
+  if (blockOrder(previousRows) !== blockOrder(surviving)) return true;
+  // Yjs merges a new block. But one with text, in an edit that also deleted
+  // some, can hold the end of a block that was split.
+  return (
+    deletes &&
+    ordered(after).some(
+      ({ data, id }) => !previousIds.has(id) && !!textOf(data)?.length,
+    )
+  );
 }

@@ -5,7 +5,12 @@ const sameJson = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** One version of a table. Cells keep their IDs while people type in them. */
-export type TableVersion = { ids: string[][]; content: TableContent };
+export type TableVersion = {
+  ids: string[][];
+  content: TableContent;
+  /** The Yjs nodes of the text in each cell, by the ID of the cell. */
+  textNodes: ReadonlyMap<string, string>;
+};
 
 /** One row or column, with the IDs and texts of its cells. */
 type Line = { ids: string[]; texts: string[] };
@@ -16,7 +21,8 @@ type Line = { ids: string[]; texts: string[] };
  * It does when people type, and when they add or remove rows or columns. It
  * cannot follow a row or column that was moved, because a move writes the text
  * of one cell into another. It also gives a new row the columns that its writer
- * saw, and drops writing in a row or column that the other side removed.
+ * saw, and drops writing in a row or column that the other side removed. A
+ * reference in a cell can replace the text that the other side types in.
  *
  * @param merged - The result of Yjs.
  */
@@ -44,11 +50,17 @@ export function mergesTable(
   // rows or columns added or removed, one cell can then stand for two.
   const isReshaped =
     !sameJson(ours.ids, base.ids) || !sameJson(theirs.ids, base.ids);
-  const changedByBoth = [...known].some(
-    ([id, text]) =>
-      (mine.get(id) ?? text) !== text && (other.get(id) ?? text) !== text,
-  );
-  if (isReshaped && changedByBoth) return false;
+  const changedByBoth = [...known]
+    .filter(
+      ([id, text]) =>
+        (mine.get(id) ?? text) !== text && (other.get(id) ?? text) !== text,
+    )
+    .map(([id]) => id);
+  if (isReshaped && changedByBoth.length) return false;
+  // One inserted a reference where the other typed, which replaced the text.
+  const hasNewText = ({ textNodes }: TableVersion) =>
+    changedByBoth.some((id) => textNodes.get(id) !== base.textNodes.get(id));
+  if (hasNewText(ours) || hasNewText(theirs)) return false;
   const [columns, otherColumns] = [ours, theirs].map((side) =>
     columnsOf(base, side),
   );

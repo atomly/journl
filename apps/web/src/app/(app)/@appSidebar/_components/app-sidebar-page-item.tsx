@@ -10,6 +10,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
+import {
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
+} from "@acme/ui/sidebar";
 import { cn } from "@acme/ui/utils";
 import { FileText, MoreHorizontal, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -17,11 +22,6 @@ import { usePathname } from "next/navigation";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { useRef, useState } from "react";
 import type { useTreeItem } from "~/components/tree-drag";
-import {
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  useSidebar,
-} from "~/components/ui/sidebar";
 import {
   SwipeAction,
   SwipeActionContent,

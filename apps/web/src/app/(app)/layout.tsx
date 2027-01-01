@@ -1,6 +1,6 @@
+import { SidebarInset } from "@acme/ui/sidebar";
 import { withAuth } from "~/app/_guards/page-guards";
 import { getUser } from "~/auth/server";
-import { SidebarInset } from "~/components/ui/sidebar";
 import { getAppPreferences } from "~/preferences/get-preferences";
 import { getWorkspaces } from "~/workspaces/routes";
 import "./styles.css";

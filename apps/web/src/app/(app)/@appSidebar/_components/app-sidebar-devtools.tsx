@@ -6,10 +6,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@acme/ui/dialog";
+import { SidebarMenu, SidebarMenuButton } from "@acme/ui/sidebar";
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
 import { Bug, TicketPlus } from "lucide-react";
 import { InviteDeveloperTool } from "~/components/auth/invite-developer-tool";
-import { SidebarMenu, SidebarMenuButton } from "~/components/ui/sidebar";
 
 export function AppSidebarDevtools() {
   return (

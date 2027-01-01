@@ -1,22 +1,17 @@
 import { Separator } from "@acme/ui/separator";
+import {
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenuButton,
+} from "@acme/ui/sidebar";
 import { Skeleton } from "@acme/ui/skeleton";
 import { Calendar, Compass, Search, Wrench } from "lucide-react";
 import Image from "next/image";
 import { type ComponentProps, Suspense } from "react";
 import { getUser } from "~/auth/server";
 import { Brand } from "~/components/brand";
-import {
-  Sidebar,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarHeader,
-  SidebarMenuButton,
-} from "~/components/ui/sidebar";
 import { env } from "~/env";
-import {
-  APP_SIDEBAR_WIDTH_REM_MAX,
-  APP_SIDEBAR_WIDTH_REM_MIN,
-} from "~/preferences/app-preferences";
 import {
   SidebarWorkspaceHeading,
   SidebarWorkspaceTabs,
@@ -30,6 +25,7 @@ import { NavigationSidebarClose } from "./_components/app-sidebar-provider";
 import { AppSidebarSlide } from "./_components/app-sidebar-slide";
 import { AppSidebarUser } from "./_components/app-sidebar-user";
 import { AppSidebarUserSkeleton } from "./_components/app-sidebar-user-skeleton";
+import { NavigationSidebar } from "./_components/navigation-sidebar";
 import { SearchShortcut } from "./_components/search-shortcut";
 
 const navigationItems = [
@@ -40,9 +36,7 @@ const navigationItems = [
 export default async function AppSidebar() {
   const owner = await getUser();
   return (
-    <Sidebar
-      collapsible="icon"
-      variant="floating"
+    <NavigationSidebar
       footer={
         <SidebarFooter className="shrink-0 gap-2 px-2 pt-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <div className="flex min-w-0 items-start group-data-[collapsible=icon]:justify-center">
@@ -53,8 +47,6 @@ export default async function AppSidebar() {
           </div>
         </SidebarFooter>
       }
-      minWidth={`${APP_SIDEBAR_WIDTH_REM_MIN}rem`}
-      maxWidth={`${APP_SIDEBAR_WIDTH_REM_MAX}rem`}
     >
       <SidebarHeader className="journl-navigation-header">
         <NavigationSidebarClose />
@@ -145,6 +137,6 @@ export default async function AppSidebar() {
           </SidebarFooter>
         </>
       )}
-    </Sidebar>
+    </NavigationSidebar>
   );
 }

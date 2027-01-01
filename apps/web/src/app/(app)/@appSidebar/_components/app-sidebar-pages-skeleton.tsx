@@ -1,5 +1,5 @@
+import { SidebarMenuButton } from "@acme/ui/sidebar";
 import { Files } from "lucide-react";
-import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { AppSidebarPageItemSkeleton } from "./app-sidebar-page-item-skeleton";
 
 export const AppSidebarPagesSkeleton = () => {

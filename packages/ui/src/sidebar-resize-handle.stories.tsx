@@ -1,40 +1,54 @@
-import { expect, fn, userEvent, waitFor, type within } from "storybook/test";
-import preview from "../../../.storybook/preview";
+import { useState } from "react";
+import {
+  expect,
+  fireEvent,
+  fn,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
+import preview from "../.storybook/preview";
 import { Sidebar, SidebarProvider } from "./sidebar";
+import { SidebarResizeHandle } from "./sidebar-resize-handle";
+import { TooltipProvider } from "./tooltip";
 
 /** A sidebar that can be 200 to 320 pixels wide, beside a page. */
 function App({
-  initialWidthRem = 13.5,
-  onResizeEnd,
+  onWidthCommit,
+  savedWidth = 13.5,
   side = "left",
 }: {
-  initialWidthRem?: number;
-  onResizeEnd: (widthRem: number) => void;
+  onWidthCommit: (width: number) => void;
+  /** In rem. */
+  savedWidth?: number;
   side?: "left" | "right";
 }) {
+  const [width, setWidth] = useState(savedWidth);
   return (
-    <SidebarProvider
-      initialWidthRem={initialWidthRem}
-      onResizeEnd={onResizeEnd}
-    >
-      {side === "right" && <section className="flex-1" />}
-      <Sidebar
-        collapsible="icon"
-        maxWidth="20rem"
-        minWidth="12.5rem"
-        side={side}
-        variant="floating"
-      >
-        <nav aria-label="Notebook" className="overflow-hidden p-4">
-          Pages
-        </nav>
-      </Sidebar>
-    </SidebarProvider>
+    <TooltipProvider>
+      <SidebarProvider style={{ "--sidebar-width": `${width}rem` }}>
+        {side === "right" && <section className="flex-1" />}
+        <Sidebar collapsible="icon" side={side}>
+          <nav aria-label="Notebook" className="overflow-hidden p-4">
+            Pages
+          </nav>
+          <SidebarResizeHandle
+            aria-label="Resize notebook"
+            max={20}
+            min={12.5}
+            onWidthChange={setWidth}
+            onWidthCommit={onWidthCommit}
+            side={side}
+            width={width}
+          />
+        </Sidebar>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
 
 const meta = preview.meta({
-  args: { onResizeEnd: fn() },
+  args: { onWidthCommit: fn() },
   component: App,
   globals: { viewport: { value: "desktop" } },
   parameters: {
@@ -77,7 +91,7 @@ async function drag(edge: HTMLElement, ...steps: number[]) {
 
 export const Keyboard = meta.story({
   play: async ({ args, canvas }) => {
-    const edge = canvas.getByRole("separator", { name: "Resize navigation" });
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
     await expectWidth(canvas, 216);
     edge.focus();
     await userEvent.keyboard("{End}");
@@ -89,7 +103,7 @@ export const Keyboard = meta.story({
     await userEvent.keyboard("{Home}{ArrowLeft}");
     await expectWidth(canvas, 200);
     await expect(edge).toHaveAttribute("aria-valuenow", "200");
-    await expect(args.onResizeEnd).toHaveBeenLastCalledWith(12.5);
+    await expect(args.onWidthCommit).toHaveBeenLastCalledWith(12.5);
   },
 });
 
@@ -97,7 +111,7 @@ export const Keyboard = meta.story({
 export const KeyboardOnTheRight = meta.story({
   args: { side: "right" },
   play: async ({ canvas }) => {
-    canvas.getByRole("separator", { name: "Resize assistant" }).focus();
+    canvas.getByRole("separator", { name: "Resize notebook" }).focus();
     await userEvent.keyboard("{ArrowLeft}");
     await expectWidth(canvas, 224);
   },
@@ -106,27 +120,27 @@ export const KeyboardOnTheRight = meta.story({
 /** The width follows the mouse, up to its limit. The app hears it at the end. */
 export const Drag = meta.story({
   play: async ({ args, canvas }) => {
-    const edge = canvas.getByRole("separator", { name: "Resize navigation" });
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
     const { move, release } = await drag(edge, 40, 80);
     await expectWidth(canvas, 296);
     await move(600);
     await expectWidth(canvas, 320);
-    await expect(args.onResizeEnd).not.toHaveBeenCalled();
+    await expect(args.onWidthCommit).not.toHaveBeenCalled();
     await release();
-    await expect(args.onResizeEnd).toHaveBeenCalledExactlyOnceWith(20);
+    await expect(args.onWidthCommit).toHaveBeenCalledExactlyOnceWith(20);
   },
 });
 
 /** Escape brings back the width from before, and the app hears nothing. */
 export const CancelDrag = meta.story({
   play: async ({ args, canvas }) => {
-    const edge = canvas.getByRole("separator", { name: "Resize navigation" });
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
     const { release } = await drag(edge, 50, 100);
     await expectWidth(canvas, 316);
     await userEvent.keyboard("{Escape}");
     await release();
     await expectWidth(canvas, 216);
-    await expect(args.onResizeEnd).not.toHaveBeenCalled();
+    await expect(args.onWidthCommit).not.toHaveBeenCalled();
   },
 });
 
@@ -134,11 +148,17 @@ export const CancelDrag = meta.story({
 export const Click = meta.story({
   play: async ({ canvas }) => {
     const edge = () =>
-      canvas.getByRole("separator", { name: "Resize navigation" });
+      canvas.getByRole("separator", { name: "Resize notebook" });
     edge().focus();
     await userEvent.keyboard("{End}");
     await expectWidth(canvas, 320);
-    await userEvent.click(edge());
+    // The mouse may report that it moved, and be at the same place.
+    const { release } = await drag(edge());
+    fireEvent.pointerMove(edge(), {
+      clientX: edge().getBoundingClientRect().left + edge().offsetWidth / 2,
+      pointerId: 1,
+    });
+    await release();
     await expectWidth(canvas, 64);
     await userEvent.click(edge());
     await expectWidth(canvas, 320);
@@ -148,9 +168,48 @@ export const Click = meta.story({
 /** Pulled far past its smallest width, it closes. */
 export const DragToClose = meta.story({
   play: async ({ canvas }) => {
-    const edge = canvas.getByRole("separator", { name: "Resize navigation" });
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
     const { release } = await drag(edge, -40, -120);
     await release();
     await expectWidth(canvas, 64);
+  },
+});
+
+/** On the right, it follows the mouse to the left. */
+export const DragOnTheRight = meta.story({
+  args: { side: "right" },
+  play: async ({ args, canvas }) => {
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
+    const { release } = await drag(edge, -20, -64);
+    await expectWidth(canvas, 280);
+    await release();
+    await expect(args.onWidthCommit).toHaveBeenCalledExactlyOnceWith(17.5);
+  },
+});
+
+/** Someone goes to another window with the button still down. */
+export const LeaveWhileDragging = meta.story({
+  play: async ({ args, canvas }) => {
+    const edge = canvas.getByRole("separator", { name: "Resize notebook" });
+    const { release } = await drag(edge, 50, 100);
+    await expectWidth(canvas, 316);
+    fireEvent.blur(window);
+    await expectWidth(canvas, 216);
+    await release();
+    await expect(args.onWidthCommit).not.toHaveBeenCalled();
+  },
+});
+
+/** It says what the edge does, and never takes a press meant for the edge. */
+export const Hint = meta.story({
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.hover(
+      canvas.getByRole("separator", { name: "Resize notebook" }),
+    );
+    const hint = await within(canvasElement.ownerDocument.body).findByText(
+      "to resize sidebar",
+    );
+    await waitFor(() => expect(hint).toBeVisible());
+    await expect(hint).toHaveStyle({ pointerEvents: "none" });
   },
 });

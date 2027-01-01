@@ -111,9 +111,7 @@ export function TreeDragProvider({
   const ghost = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(TreeMouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TreeTouchSensor, {
-      activationConstraint: { delay: 300, tolerance: 8 },
-    }),
+    useSensor(TreeTouchSensor, { delay: 300, tolerance: 8 }),
   );
 
   const register = useCallback((tree: Tree) => {

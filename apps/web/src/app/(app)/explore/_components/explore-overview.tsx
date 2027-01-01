@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@acme/ui/button";
+import { Empty, EmptyDescription } from "@acme/ui/empty";
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
@@ -324,15 +325,14 @@ export function ExploreOverview() {
 }
 export function ExploreError({ retry }: { retry(): void }) {
   return (
-    <div
-      role="alert"
-      className="flex min-h-80 flex-col items-center justify-center gap-3 p-6"
-    >
-      <p>Could not load this exploration.</p>
+    <Empty role="alert" className="min-h-80 gap-3">
+      <EmptyDescription className="text-base text-foreground">
+        Could not load this exploration.
+      </EmptyDescription>
       <Button variant="outline" onClick={retry}>
         Try again
       </Button>
-    </div>
+    </Empty>
   );
 }
 export function PageButtons({

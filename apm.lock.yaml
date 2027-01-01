@@ -1,0 +1,1509 @@
+lockfile_version: '4'
+apm_version: 1.0.2
+manifest_targets:
+- agent-skills
+dependencies:
+- repo_url: better-auth/skills
+  name: better-auth-best-practices
+  host: github.com
+  resolved_commit: 20c9e88a5c007461a703f1c213572b073196113e
+  resolved_ref: 20c9e88a5c007461a703f1c213572b073196113e
+  version: unknown
+  virtual_path: better-auth/best-practices
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/best-practices
+  - .agents/skills/best-practices/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/best-practices/SKILL.md: sha256:a5337f186300d187fea2c8f7af339e091afdd130d36c070d0a2dcb8ca04dd413
+  content_hash: sha256:c44a114207970990ad2983a1e46e4b0c23f7f3532f4fa36752a207acd8b1d8d4
+- repo_url: drizzle-team/drizzle-orm
+  name: drizzle
+  host: github.com
+  resolved_commit: f163324decffcc67b47c6f3dda43ca7bb5aaec49
+  resolved_ref: v1.0.0-rc.6
+  version: unknown
+  virtual_path: drizzle-kit/skills/drizzle
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/drizzle
+  - .agents/skills/drizzle/LICENSE
+  - .agents/skills/drizzle/SKILL.md
+  - .agents/skills/drizzle/generate.md
+  - .agents/skills/drizzle/hints.md
+  - .agents/skills/drizzle/migrations.md
+  - .agents/skills/drizzle/output-modes.md
+  - .agents/skills/drizzle/pull.md
+  - .agents/skills/drizzle/push.md
+  - .agents/skills/drizzle/responses-and-errors.md
+  deployed_file_hashes:
+    .agents/skills/drizzle/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+    .agents/skills/drizzle/SKILL.md: sha256:0040b8d09888d89a3e93b0f56fb24cf28393332be591bab8fcb975be3c6a218b
+    .agents/skills/drizzle/generate.md: sha256:dd372ecba9c5d0da80c405be73227b5efbc7a217afb2955d7caacc342a8b00ae
+    .agents/skills/drizzle/hints.md: sha256:4842d8f9c2781e554f2246f42cbe9545a885058598cf82d3f9cf9d423b03319a
+    .agents/skills/drizzle/migrations.md: sha256:88f42428e56267fe494e2a743769ebf90434a06d58c640e9c0ab006ee74cf5fd
+    .agents/skills/drizzle/output-modes.md: sha256:2b0d5e32e4e0abf6712ce5621da2576fedabe440e80f2ad976d9c012e0bd8bd3
+    .agents/skills/drizzle/pull.md: sha256:8c86edb4a8590031f6b65776d0abb53efc70593728342561a0500cfb808c7ad4
+    .agents/skills/drizzle/push.md: sha256:869abd77c30466b214e118eace9b001d3492f5ccf60b39042c1a548cdf2fc47d
+    .agents/skills/drizzle/responses-and-errors.md: sha256:d3cf07749a732d5cb217210170e600c130e1a280de0ef7c302d20268b49f42ce
+  content_hash: sha256:28339c84d4a4f9357e7e39f44aa5ec608080917d893800d8c7a6809e9e275567
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- repo_url: github/gh-stack
+  name: gh-stack
+  host: github.com
+  resolved_commit: 2a49e6751238633db504655d8a8eba3e433e827d
+  resolved_ref: v0.3.0
+  version: unknown
+  virtual_path: skills/gh-stack
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/gh-stack
+  - .agents/skills/gh-stack/LICENSE
+  - .agents/skills/gh-stack/SKILL.md
+  - .agents/skills/gh-stack/references/commands.md
+  - .agents/skills/gh-stack/references/stack-design.md
+  - .agents/skills/gh-stack/references/troubleshooting.md
+  deployed_file_hashes:
+    .agents/skills/gh-stack/LICENSE: sha256:2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7
+    .agents/skills/gh-stack/SKILL.md: sha256:909ca0dc20d644f8ce2d1a5e0c266d71aa93d2ecac366e505d14d1e8e45795dd
+    .agents/skills/gh-stack/references/commands.md: sha256:f10d076868780913dc5f1ea26333dbdfc91c1a3c41e45fbc6a24fd6cba0b6929
+    .agents/skills/gh-stack/references/stack-design.md: sha256:4a61e3065ce61a5d129a30f5dcbebe73bfde250e34c382277facdc31d2c4e5ce
+    .agents/skills/gh-stack/references/troubleshooting.md: sha256:1a85094e2398f0d28b4e861f2af6e5a81e0553a0f44ddb51eb3dc6585b48e7f3
+  content_hash: sha256:3918cf119d2ab4c7a8d5e2e7b8dcb8f7bcdc67d94eabb41677b32fa8f924ca49
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7
+- repo_url: mastra-ai/skills
+  name: mastra
+  host: github.com
+  resolved_commit: 6be9da94ec689ced099a19c471db2ef0a8187a65
+  resolved_ref: 6be9da94ec689ced099a19c471db2ef0a8187a65
+  version: unknown
+  virtual_path: skills/mastra
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/mastra
+  - .agents/skills/mastra/LICENSE
+  - .agents/skills/mastra/SKILL.md
+  - .agents/skills/mastra/references/common-errors.md
+  - .agents/skills/mastra/references/core-concepts.md
+  - .agents/skills/mastra/references/create-mastra.md
+  - .agents/skills/mastra/references/embedded-docs.md
+  - .agents/skills/mastra/references/mastra-api.md
+  - .agents/skills/mastra/references/migration-guide.md
+  - .agents/skills/mastra/references/model-selection.md
+  - .agents/skills/mastra/references/remote-docs.md
+  - .agents/skills/mastra/references/trace-intelligence.md
+  - .agents/skills/mastra/references/trace-query.md
+  - .agents/skills/mastra/scripts/provider-registry.mjs
+  deployed_file_hashes:
+    .agents/skills/mastra/LICENSE: sha256:66e938f244d6647d910ea957a93c028ac573fd19d36fd4446517fa049366f0e8
+    .agents/skills/mastra/SKILL.md: sha256:a6df3382264f18e91dddc9a8c73126e92f5a4fca89d2bf18391d375fcd6c34d1
+    .agents/skills/mastra/references/common-errors.md: sha256:6966cfb7df9a021582762cfbc3ebd394dcf6eca1c85f7445e144b9dbebf4d3eb
+    .agents/skills/mastra/references/core-concepts.md: sha256:1cb73b5238d80e14815967f4d881da68f4ecc86affcb813e41d232713a6ba053
+    .agents/skills/mastra/references/create-mastra.md: sha256:b517474427293868f8c43506dcc42010aa06d311da1041d9abcbe7efb1c4da31
+    .agents/skills/mastra/references/embedded-docs.md: sha256:8e717351e7f814da3beb347dbe348fd9ad1e48077d69c054d5c5e26f76fd8ceb
+    .agents/skills/mastra/references/mastra-api.md: sha256:33f14db322722dbde8f6373a9254d67189bc8e9b9ee7c34a2cf66c255d475bff
+    .agents/skills/mastra/references/migration-guide.md: sha256:5bcc148435e8d444d147fd8096cb7b3c7f051becedec3c13e489a05127b13123
+    .agents/skills/mastra/references/model-selection.md: sha256:f8fac9443b3c0702a5bd6c7eaf65b8223f6d41972658fb67072ce476840e9a1c
+    .agents/skills/mastra/references/remote-docs.md: sha256:d482cbd0e389c0ba6d90487e6886d3b2afa57b8a8ca8bce99e7018c0621b6a9c
+    .agents/skills/mastra/references/trace-intelligence.md: sha256:4f74b4a15e309b7cc2779a8ebfbf25a424827d1b61c37069a24b85464055be98
+    .agents/skills/mastra/references/trace-query.md: sha256:4530b0a173394aa0c5d94c0040ccdaa91d19aaca8e37ad198ae1cbd2c8a23c9a
+    .agents/skills/mastra/scripts/provider-registry.mjs: sha256:c36877b377b55c26aea8ad113a1dedeeacfafd502760dc6d953c6930b69ab74e
+  content_hash: sha256:14dfd003bf132ec39de92122314c5a929055e3bad26dfcf0228232a37886812c
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:66e938f244d6647d910ea957a93c028ac573fd19d36fd4446517fa049366f0e8
+- repo_url: microsoft/playwright
+  name: playwright-cli
+  host: github.com
+  resolved_commit: cfe490d941f992655948eee8fd4fd94e1c4234bf
+  resolved_ref: v1.64.1
+  version: unknown
+  virtual_path: packages/playwright-core/src/tools/skills/playwright-cli
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/playwright-cli
+  - .agents/skills/playwright-cli/LICENSE
+  - .agents/skills/playwright-cli/SKILL.md
+  - .agents/skills/playwright-cli/references/element-attributes.md
+  - .agents/skills/playwright-cli/references/playwright-tests.md
+  - .agents/skills/playwright-cli/references/pr-attachments.md
+  - .agents/skills/playwright-cli/references/request-mocking.md
+  - .agents/skills/playwright-cli/references/running-code.md
+  - .agents/skills/playwright-cli/references/session-management.md
+  - .agents/skills/playwright-cli/references/storage-state.md
+  - .agents/skills/playwright-cli/references/test-generation.md
+  - .agents/skills/playwright-cli/references/tracing.md
+  - .agents/skills/playwright-cli/references/video-recording.md
+  deployed_file_hashes:
+    .agents/skills/playwright-cli/LICENSE: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+    .agents/skills/playwright-cli/SKILL.md: sha256:49bebc4b652d58860e91d6478fa446645e349ba8556667cc02702645d7ffde0b
+    .agents/skills/playwright-cli/references/element-attributes.md: sha256:bf19aa4671e0a50a0fefa9c790f39124e803060eefe395042b723c29fcb7faa2
+    .agents/skills/playwright-cli/references/playwright-tests.md: sha256:c5b0719fef2cfdff50bd744051b2f9afc119775db4b48e9b2882c1cf3886797c
+    .agents/skills/playwright-cli/references/pr-attachments.md: sha256:24b118e74598be72e73e24fe223d295b9099c85b1860a7c8f6e5690c9038fa2a
+    .agents/skills/playwright-cli/references/request-mocking.md: sha256:54e801c9663fc2b6d68ceb058cb1c360724c2499f42acc7852a68e83e5b5f37c
+    .agents/skills/playwright-cli/references/running-code.md: sha256:3029569ed6ddaeffc0b87badde967efdc2973b1677f078830098146eb3b78ebe
+    .agents/skills/playwright-cli/references/session-management.md: sha256:a4f16271f95d3eec7bc56e659d8adbb8f6ad7d603a6fa15efdcdd071a50c6ce3
+    .agents/skills/playwright-cli/references/storage-state.md: sha256:9ac47f9ae4a1aedcd2077f8ac9ab1ba6bee1962cb83ff51adcd36fb6d83b5ec6
+    .agents/skills/playwright-cli/references/test-generation.md: sha256:27ecb11ef647999bd7486695bb1aacc3682097e6bb5742804cb6c8769c2b5364
+    .agents/skills/playwright-cli/references/tracing.md: sha256:ef73e71bee792e341df9cd4f60529c929ade48b538ac76e033f4f20843e8dbda
+    .agents/skills/playwright-cli/references/video-recording.md: sha256:1c800b897824cb54394c34265d8ebffdbb530adfc8d612c5d798b667a1799f48
+  content_hash: sha256:6d5ce3f67ac0c101a85cd4d2b96a9ad2bece15286292f08851af499f558dbd6a
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+- repo_url: microsoft/playwright
+  name: playwright-trace
+  host: github.com
+  resolved_commit: cfe490d941f992655948eee8fd4fd94e1c4234bf
+  resolved_ref: v1.64.1
+  version: unknown
+  virtual_path: packages/playwright-core/src/tools/skills/playwright-trace
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/playwright-trace
+  - .agents/skills/playwright-trace/LICENSE
+  - .agents/skills/playwright-trace/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/playwright-trace/LICENSE: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+    .agents/skills/playwright-trace/SKILL.md: sha256:c76d28244c05a6474f6030213127cd62253208b06430ea2378576f0669db2c9a
+  content_hash: sha256:2a6da495c0ca2590ae447ed91b5dc6efa51a6218ab20f1c21db4ca6bda4c729a
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+- repo_url: shadcn-ui/ui
+  name: shadcn
+  host: github.com
+  resolved_commit: a3ba5d44947e53034ac124f728e20b3b5b20e53f
+  resolved_ref: shadcn@4.24.1
+  version: unknown
+  virtual_path: skills/shadcn
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/shadcn
+  - .agents/skills/shadcn/LICENSE.md
+  - .agents/skills/shadcn/SKILL.md
+  - .agents/skills/shadcn/agents/openai.yml
+  - .agents/skills/shadcn/assets/shadcn-small.png
+  - .agents/skills/shadcn/assets/shadcn.png
+  - .agents/skills/shadcn/assets/showcase/color-pair.tsx
+  - .agents/skills/shadcn/assets/showcase/preview-states.css
+  - .agents/skills/shadcn/assets/showcase/state-matrix.tsx
+  - .agents/skills/shadcn/cli.md
+  - .agents/skills/shadcn/customization.md
+  - .agents/skills/shadcn/design-system-page.md
+  - .agents/skills/shadcn/design-system.md
+  - .agents/skills/shadcn/evals/evals.json
+  - .agents/skills/shadcn/mcp.md
+  - .agents/skills/shadcn/registry.md
+  - .agents/skills/shadcn/rules/base-vs-radix.md
+  - .agents/skills/shadcn/rules/chat.md
+  - .agents/skills/shadcn/rules/composition.md
+  - .agents/skills/shadcn/rules/forms.md
+  - .agents/skills/shadcn/rules/icons.md
+  - .agents/skills/shadcn/rules/styling.md
+  - .agents/skills/shadcn/rules/ui-sdk.md
+  - .agents/skills/shadcn/scripts/showcase-coverage.mjs
+  deployed_file_hashes:
+    .agents/skills/shadcn/LICENSE.md: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
+    .agents/skills/shadcn/SKILL.md: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
+    .agents/skills/shadcn/agents/openai.yml: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
+    .agents/skills/shadcn/assets/shadcn-small.png: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
+    .agents/skills/shadcn/assets/shadcn.png: sha256:7d60ad6fec4d89a0d44ba5a3c9283d2fea0047af5467f9227040e20d927d39b7
+    .agents/skills/shadcn/assets/showcase/color-pair.tsx: sha256:6028f0b677912216822fdaf76ae6b8863c429916ed4a9626b73f4de4506f8ee4
+    .agents/skills/shadcn/assets/showcase/preview-states.css: sha256:8d9e3cec24dd01b11c5ba12196d0376a131797d9ad247ea624e66eb8bbf61b0e
+    .agents/skills/shadcn/assets/showcase/state-matrix.tsx: sha256:07794119fe05ff735358b3f8ca30a8297617ab64dfb3901dce4d89fe5f443458
+    .agents/skills/shadcn/cli.md: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
+    .agents/skills/shadcn/customization.md: sha256:a19e81c78843df255e85755e52659268d793845add845b34ad8091f62bff3af9
+    .agents/skills/shadcn/design-system-page.md: sha256:c541d661af159548744be3e27f79e7da710ab83f9afd448a4346f7ff1531d328
+    .agents/skills/shadcn/design-system.md: sha256:58c1f3f9e38b9e42e5a10e99902c807f49199e7593e555c81ae23979dc389b54
+    .agents/skills/shadcn/evals/evals.json: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
+    .agents/skills/shadcn/mcp.md: sha256:8d696b4e45b7d0e337367248513bd9acebe8f3bcfd7b748c775e5a337c8f38c8
+    .agents/skills/shadcn/registry.md: sha256:4f239be36bd2b58e17047db1ca80ab7da00e15a8b73242e5e4d50d113c4caa05
+    .agents/skills/shadcn/rules/base-vs-radix.md: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
+    .agents/skills/shadcn/rules/chat.md: sha256:4b4610d487ddc9751f3cfe0c554a06560ac723fcc2460abad77a1d3c7c9a4b95
+    .agents/skills/shadcn/rules/composition.md: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
+    .agents/skills/shadcn/rules/forms.md: sha256:29593e14381e34626f8e0e9c15c59f3394b92a0623af6a6ec94585400123853c
+    .agents/skills/shadcn/rules/icons.md: sha256:d4a58266648872d9ee07d0c2368843a1cb88b8253b7f528dd7bda9d68b6c2535
+    .agents/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+    .agents/skills/shadcn/rules/ui-sdk.md: sha256:e2e681ae690e7b69f98072cfeec92785c4b237ff94bfef7d636e94b0c7bcd32e
+    .agents/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
+  content_hash: sha256:2fec19411dafb9a4872c4b247654eef65461625479c81f1f3439f8062661f987
+  carried_licenses:
+  - path: LICENSE.md
+    source: LICENSE.md
+    hash: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
+- repo_url: storybookjs/skills
+  name: component-docs
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/component-docs
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/component-docs
+  - .agents/skills/component-docs/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/component-docs/SKILL.md: sha256:0be0e2b34b303e7139f42a290480984f15f9622d9bb124961153bd54d9bcac65
+  content_hash: sha256:f10a743790b2c77f328ab8c608b12405070cc27d05e18d78b335b553294ed008
+- repo_url: storybookjs/skills
+  name: storybook-setup
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/storybook-setup
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/storybook-setup
+  - .agents/skills/storybook-setup/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/storybook-setup/SKILL.md: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
+  content_hash: sha256:d2d716877854fc014ba5bee13f449efe2c04e503592c5dccf64fb991e266578b
+- repo_url: storybookjs/skills
+  name: storybook-upgrade
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/storybook-upgrade
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/storybook-upgrade
+  - .agents/skills/storybook-upgrade/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/storybook-upgrade/SKILL.md: sha256:c61c45fac1f064fbbac30982314be3cd1cf4dae9dc363fac94339593bb728ea5
+  content_hash: sha256:68e8f968736eff784707ddde7539dbdcb45d944523c662938e1a01b4b23eaba3
+- repo_url: storybookjs/skills
+  name: test-stories
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/test-stories
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/test-stories
+  - .agents/skills/test-stories/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/test-stories/SKILL.md: sha256:3feb28b1b7cc9c2d5e3a28eeeb26be5bf23ea09623f02a3c8f1730950e1a6cdb
+  content_hash: sha256:d79e9487e8fc1cf649387e93ce3bb122da2abfe93045e609ae07b4ef7f13f885
+- repo_url: storybookjs/skills
+  name: ui-review
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/ui-review
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/ui-review
+  - .agents/skills/ui-review/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/ui-review/SKILL.md: sha256:d64d87ab6fdd292142793a35ad9aa213f1fffab0caeaa0c267d4abec21cdcb85
+  content_hash: sha256:171e0eb2d6e76907416d10419729baa29138528f0d9726f540e242efbc6b7ead
+- repo_url: storybookjs/skills
+  name: write-stories
+  host: github.com
+  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
+  resolved_ref: v11.0.7
+  version: unknown
+  virtual_path: skills/write-stories
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/write-stories
+  - .agents/skills/write-stories/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/write-stories/SKILL.md: sha256:8f3883a7a6586c1dd5394867de0da7530e6205243627a2ea4c45fc48f85455a6
+  content_hash: sha256:797857a25733b4412049b48810772d87625666b9e0af9afef3efc174d3b8c679
+- repo_url: ueberdosis/tiptap
+  name: tiptap
+  host: github.com
+  resolved_commit: f5ef544f7884a5972f4d8d184f1cb88be8bd243c
+  resolved_ref: f5ef544f7884a5972f4d8d184f1cb88be8bd243c
+  version: unknown
+  virtual_path: .agents/skills/tiptap
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/tiptap
+  - .agents/skills/tiptap/LICENSE.md
+  - .agents/skills/tiptap/SKILL.md
+  - .agents/skills/tiptap/references/ai.md
+  - .agents/skills/tiptap/references/collaboration.md
+  - .agents/skills/tiptap/references/document-features.md
+  - .agents/skills/tiptap/references/setup.md
+  deployed_file_hashes:
+    .agents/skills/tiptap/LICENSE.md: sha256:c96e5ecb55ac593157ad1d21d1f44a611187f494a0f04c235a1ae692c88d6ba9
+    .agents/skills/tiptap/SKILL.md: sha256:075de80e65012f9ad6ae4fba4c99df3c297f583b10fb5aedf381a0e1a3c02a5a
+    .agents/skills/tiptap/references/ai.md: sha256:1a2ee7c578188c9176c07c9f4acf2fc559e797f9911821943fbe4e8c8faea056
+    .agents/skills/tiptap/references/collaboration.md: sha256:60cba7f0f18bb8a774cec5abc42ba318000c02031b51740360c9a8f0777ea0bc
+    .agents/skills/tiptap/references/document-features.md: sha256:bf4d78d47ef4ea14989da640e6d02cad96c1aaa825ffc407c674f38df8872558
+    .agents/skills/tiptap/references/setup.md: sha256:618061236f57fb59fa7e269c699eb970be3e661bc1a1540e965f618761883e49
+  content_hash: sha256:0b7ccd474ac4a0a12ed2f39f6541dd8c88b91e2b50636574c6879691194150eb
+  carried_licenses:
+  - path: LICENSE.md
+    source: LICENSE.md
+    hash: sha256:c96e5ecb55ac593157ad1d21d1f44a611187f494a0f04c235a1ae692c88d6ba9
+- repo_url: vercel/turborepo
+  name: turborepo
+  host: github.com
+  resolved_commit: 547747fb39719ebdc405074b8c378a6341aaabfc
+  resolved_ref: v2.11.7
+  version: unknown
+  virtual_path: skills/turborepo
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/turborepo
+  - .agents/skills/turborepo/LICENSE
+  - .agents/skills/turborepo/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/turborepo/LICENSE: sha256:f7ac4712aa30551de5b97b30215010515d783638107f207bcce32a85bfffc05e
+    .agents/skills/turborepo/SKILL.md: sha256:e475e520f1822f0de4ca5fbbfd37906949db67d35b038f2b8a76ef4c95c13c53
+  content_hash: sha256:ea65d63c9da86880b151f43f2af791b212cec6e83388301ea1d7d65ded95ff99
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:f7ac4712aa30551de5b97b30215010515d783638107f207bcce32a85bfffc05e
+- repo_url: vercel/workflow
+  name: workflow
+  host: github.com
+  resolved_commit: 37fd50dd5a1f952d74ceee0013874d6fa85c9609
+  resolved_ref: workflow@5.13.2
+  version: unknown
+  virtual_path: skills/workflow
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/workflow
+  - .agents/skills/workflow/LICENSE.md
+  - .agents/skills/workflow/SKILL.md
+  - .agents/skills/workflow/evals/README.md
+  - .agents/skills/workflow/evals/agent-session.md
+  - .agents/skills/workflow/evals/bulk-items.md
+  - .agents/skills/workflow/evals/duplicate-payment.md
+  - .agents/skills/workflow/evals/step-granularity.md
+  - .agents/skills/workflow/evals/usage-local-run.md
+  - .agents/skills/workflow/evals/usage-quiet-authoring.md
+  - .agents/skills/workflow/evals/usage-vercel-run.md
+  - .agents/skills/workflow/evals/usage-vercel-unavailable.md
+  - .agents/skills/workflow/evals/wait-for-job.md
+  - .agents/skills/workflow/references/debugging.md
+  - .agents/skills/workflow/references/observability.md
+  - .agents/skills/workflow/references/serialization.md
+  - .agents/skills/workflow/references/streaming.md
+  - .agents/skills/workflow/references/testing.md
+  - .agents/skills/workflow/references/usage.md
+  deployed_file_hashes:
+    .agents/skills/workflow/LICENSE.md: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+    .agents/skills/workflow/SKILL.md: sha256:9bf98e5fe2d1a5e9e71b94236caf9331738d17fa15b0f8be0a493749b34ef092
+    .agents/skills/workflow/evals/README.md: sha256:792ad5f1d98a069582fa9208772c9e5600e58122fb6dde2e288030371887fad4
+    .agents/skills/workflow/evals/agent-session.md: sha256:9776a94f02f87d7621626e84637091d7ec9828e8fe68986626660c67addb0d8a
+    .agents/skills/workflow/evals/bulk-items.md: sha256:5a0b8ade6fdf0912df5a69862fcb7e1c0299034e5a1e5bd856fe2a3502a72eb8
+    .agents/skills/workflow/evals/duplicate-payment.md: sha256:f38a4bbf89e3acc28c31a52ef7f9b13d201d7833b57abd430c675dfd204f4ea2
+    .agents/skills/workflow/evals/step-granularity.md: sha256:46adb512b3a60ccb07eda205c991e5865b0a0702ac2f57eeac677110ff15a655
+    .agents/skills/workflow/evals/usage-local-run.md: sha256:f6292d20a467e661637cce9fac8634d67bcfa78b893ef256238262bb8b33128f
+    .agents/skills/workflow/evals/usage-quiet-authoring.md: sha256:a10a43f5858da94d99f5e042b5ad9aa9aded7a51d2d76fbbee2824204bdfef5c
+    .agents/skills/workflow/evals/usage-vercel-run.md: sha256:65903e060090b8eb7f9789915e1a4057ea066064578974bf02d4c05d92a0051d
+    .agents/skills/workflow/evals/usage-vercel-unavailable.md: sha256:3fd8e3423706c13919e7b607fe91ed15ba23e0cc1b34876be15ea3bf5cc5f71a
+    .agents/skills/workflow/evals/wait-for-job.md: sha256:cce5569fb5136a16073777df1bba2ebeb054f7e0442be4749732f18b3b537cc7
+    .agents/skills/workflow/references/debugging.md: sha256:e01d64e25996805db559d08b715a3e22c7673b515d0798ee01281013403f1151
+    .agents/skills/workflow/references/observability.md: sha256:6c67b90d72182a4ba3a0634ca487ad178713eb509d88cd18b13d76ef96272a1a
+    .agents/skills/workflow/references/serialization.md: sha256:508bc999688e46e8dee6c9965f3808a17335e187106ec1331fb3a4d32e41ebb3
+    .agents/skills/workflow/references/streaming.md: sha256:da2006c511d375853ecc6a59e5dc67c8d9adf4e2bca64a1d95c6acf9e79fa1b6
+    .agents/skills/workflow/references/testing.md: sha256:ff3196ed6fa8a29a7366735aff826b1ebe6607243ee331b085b54d794ec4a7fd
+    .agents/skills/workflow/references/usage.md: sha256:8b17d838de32e2ddf7cf392de6172895a20b790581fcf7ba120ad961c50ae138
+  content_hash: sha256:821819ccefb96b39b8e18b15b746abe18d5be860d7953c97cc899d8d4bdac7e1
+  carried_licenses:
+  - path: LICENSE.md
+    source: LICENSE.md
+    hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+- repo_url: vercel/workflow
+  name: workflow-init
+  host: github.com
+  resolved_commit: 37fd50dd5a1f952d74ceee0013874d6fa85c9609
+  resolved_ref: workflow@5.13.2
+  version: unknown
+  virtual_path: skills/workflow-init
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/workflow-init
+  - .agents/skills/workflow-init/LICENSE.md
+  - .agents/skills/workflow-init/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/workflow-init/LICENSE.md: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+    .agents/skills/workflow-init/SKILL.md: sha256:c2c9c94090d8d8bb4deada0ae5e3444c657462a7a0aae5d448ba65912c16a639
+  content_hash: sha256:53405fec9c27a0b337b9b5b28aa3dd30333dc245cf5a97011df08839fa544011
+  carried_licenses:
+  - path: LICENSE.md
+    source: LICENSE.md
+    hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+deployments:
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/best-practices
+  runtime: null
+  scope: project
+  owners:
+  - better-auth/skills/better-auth/best-practices
+  active_owner: better-auth/skills/better-auth/best-practices
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/best-practices/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - better-auth/skills/better-auth/best-practices
+  active_owner: better-auth/skills/better-auth/best-practices
+  content_hash: sha256:a5337f186300d187fea2c8f7af339e091afdd130d36c070d0a2dcb8ca04dd413
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/component-docs
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/component-docs
+  active_owner: storybookjs/skills/skills/component-docs
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/component-docs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/component-docs
+  active_owner: storybookjs/skills/skills/component-docs
+  content_hash: sha256:0be0e2b34b303e7139f42a290480984f15f9622d9bb124961153bd54d9bcac65
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:0040b8d09888d89a3e93b0f56fb24cf28393332be591bab8fcb975be3c6a218b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/generate.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:dd372ecba9c5d0da80c405be73227b5efbc7a217afb2955d7caacc342a8b00ae
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/hints.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:4842d8f9c2781e554f2246f42cbe9545a885058598cf82d3f9cf9d423b03319a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/migrations.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:88f42428e56267fe494e2a743769ebf90434a06d58c640e9c0ab006ee74cf5fd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/output-modes.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:2b0d5e32e4e0abf6712ce5621da2576fedabe440e80f2ad976d9c012e0bd8bd3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/pull.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:8c86edb4a8590031f6b65776d0abb53efc70593728342561a0500cfb808c7ad4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/push.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:869abd77c30466b214e118eace9b001d3492f5ccf60b39042c1a548cdf2fc47d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/drizzle/responses-and-errors.md
+  runtime: null
+  scope: project
+  owners:
+  - drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  active_owner: drizzle-team/drizzle-orm/drizzle-kit/skills/drizzle
+  content_hash: sha256:d3cf07749a732d5cb217210170e600c130e1a280de0ef7c302d20268b49f42ce
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: sha256:2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: sha256:909ca0dc20d644f8ce2d1a5e0c266d71aa93d2ecac366e505d14d1e8e45795dd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack/references/commands.md
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: sha256:f10d076868780913dc5f1ea26333dbdfc91c1a3c41e45fbc6a24fd6cba0b6929
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack/references/stack-design.md
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: sha256:4a61e3065ce61a5d129a30f5dcbebe73bfde250e34c382277facdc31d2c4e5ce
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/gh-stack/references/troubleshooting.md
+  runtime: null
+  scope: project
+  owners:
+  - github/gh-stack/skills/gh-stack
+  active_owner: github/gh-stack/skills/gh-stack
+  content_hash: sha256:1a85094e2398f0d28b4e861f2af6e5a81e0553a0f44ddb51eb3dc6585b48e7f3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:66e938f244d6647d910ea957a93c028ac573fd19d36fd4446517fa049366f0e8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:a6df3382264f18e91dddc9a8c73126e92f5a4fca89d2bf18391d375fcd6c34d1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/common-errors.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:6966cfb7df9a021582762cfbc3ebd394dcf6eca1c85f7445e144b9dbebf4d3eb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/core-concepts.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:1cb73b5238d80e14815967f4d881da68f4ecc86affcb813e41d232713a6ba053
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/create-mastra.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:b517474427293868f8c43506dcc42010aa06d311da1041d9abcbe7efb1c4da31
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/embedded-docs.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:8e717351e7f814da3beb347dbe348fd9ad1e48077d69c054d5c5e26f76fd8ceb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/mastra-api.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:33f14db322722dbde8f6373a9254d67189bc8e9b9ee7c34a2cf66c255d475bff
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/migration-guide.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:5bcc148435e8d444d147fd8096cb7b3c7f051becedec3c13e489a05127b13123
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/model-selection.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:f8fac9443b3c0702a5bd6c7eaf65b8223f6d41972658fb67072ce476840e9a1c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/remote-docs.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:d482cbd0e389c0ba6d90487e6886d3b2afa57b8a8ca8bce99e7018c0621b6a9c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/trace-intelligence.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:4f74b4a15e309b7cc2779a8ebfbf25a424827d1b61c37069a24b85464055be98
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/references/trace-query.md
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:4530b0a173394aa0c5d94c0040ccdaa91d19aaca8e37ad198ae1cbd2c8a23c9a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/mastra/scripts/provider-registry.mjs
+  runtime: null
+  scope: project
+  owners:
+  - mastra-ai/skills/skills/mastra
+  active_owner: mastra-ai/skills/skills/mastra
+  content_hash: sha256:c36877b377b55c26aea8ad113a1dedeeacfafd502760dc6d953c6930b69ab74e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:49bebc4b652d58860e91d6478fa446645e349ba8556667cc02702645d7ffde0b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/element-attributes.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:bf19aa4671e0a50a0fefa9c790f39124e803060eefe395042b723c29fcb7faa2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/playwright-tests.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:c5b0719fef2cfdff50bd744051b2f9afc119775db4b48e9b2882c1cf3886797c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/pr-attachments.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:24b118e74598be72e73e24fe223d295b9099c85b1860a7c8f6e5690c9038fa2a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/request-mocking.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:54e801c9663fc2b6d68ceb058cb1c360724c2499f42acc7852a68e83e5b5f37c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/running-code.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:3029569ed6ddaeffc0b87badde967efdc2973b1677f078830098146eb3b78ebe
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/session-management.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:a4f16271f95d3eec7bc56e659d8adbb8f6ad7d603a6fa15efdcdd071a50c6ce3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/storage-state.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:9ac47f9ae4a1aedcd2077f8ac9ab1ba6bee1962cb83ff51adcd36fb6d83b5ec6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/test-generation.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:27ecb11ef647999bd7486695bb1aacc3682097e6bb5742804cb6c8769c2b5364
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/tracing.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:ef73e71bee792e341df9cd4f60529c929ade48b538ac76e033f4f20843e8dbda
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-cli/references/video-recording.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-cli
+  content_hash: sha256:1c800b897824cb54394c34265d8ebffdbb530adfc8d612c5d798b667a1799f48
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-trace
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-trace/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  content_hash: sha256:7fab1461b41970ff376f1c9303a637076bfaaeb71cd12dd3a1c44aaf59a1a2b9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/playwright-trace/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  active_owner: microsoft/playwright/packages/playwright-core/src/tools/skills/playwright-trace
+  content_hash: sha256:c76d28244c05a6474f6030213127cd62253208b06430ea2378576f0669db2c9a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/agents/openai.yml
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/assets/shadcn-small.png
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/assets/shadcn.png
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:7d60ad6fec4d89a0d44ba5a3c9283d2fea0047af5467f9227040e20d927d39b7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/assets/showcase/color-pair.tsx
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:6028f0b677912216822fdaf76ae6b8863c429916ed4a9626b73f4de4506f8ee4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/assets/showcase/preview-states.css
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:8d9e3cec24dd01b11c5ba12196d0376a131797d9ad247ea624e66eb8bbf61b0e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/assets/showcase/state-matrix.tsx
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:07794119fe05ff735358b3f8ca30a8297617ab64dfb3901dce4d89fe5f443458
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/cli.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/customization.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:a19e81c78843df255e85755e52659268d793845add845b34ad8091f62bff3af9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/design-system-page.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:c541d661af159548744be3e27f79e7da710ab83f9afd448a4346f7ff1531d328
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/design-system.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:58c1f3f9e38b9e42e5a10e99902c807f49199e7593e555c81ae23979dc389b54
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/mcp.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:8d696b4e45b7d0e337367248513bd9acebe8f3bcfd7b748c775e5a337c8f38c8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/registry.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:4f239be36bd2b58e17047db1ca80ab7da00e15a8b73242e5e4d50d113c4caa05
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/base-vs-radix.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/chat.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:4b4610d487ddc9751f3cfe0c554a06560ac723fcc2460abad77a1d3c7c9a4b95
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/composition.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/forms.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:29593e14381e34626f8e0e9c15c59f3394b92a0623af6a6ec94585400123853c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/icons.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:d4a58266648872d9ee07d0c2368843a1cb88b8253b7f528dd7bda9d68b6c2535
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/styling.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/rules/ui-sdk.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:e2e681ae690e7b69f98072cfeec92785c4b237ff94bfef7d636e94b0c7bcd32e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shadcn/scripts/showcase-coverage.mjs
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/storybook-setup
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/storybook-setup
+  active_owner: storybookjs/skills/skills/storybook-setup
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/storybook-setup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/storybook-setup
+  active_owner: storybookjs/skills/skills/storybook-setup
+  content_hash: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/storybook-upgrade
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/storybook-upgrade
+  active_owner: storybookjs/skills/skills/storybook-upgrade
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/storybook-upgrade/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/storybook-upgrade
+  active_owner: storybookjs/skills/skills/storybook-upgrade
+  content_hash: sha256:c61c45fac1f064fbbac30982314be3cd1cf4dae9dc363fac94339593bb728ea5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-stories
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/test-stories
+  active_owner: storybookjs/skills/skills/test-stories
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-stories/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/test-stories
+  active_owner: storybookjs/skills/skills/test-stories
+  content_hash: sha256:3feb28b1b7cc9c2d5e3a28eeeb26be5bf23ea09623f02a3c8f1730950e1a6cdb
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:c96e5ecb55ac593157ad1d21d1f44a611187f494a0f04c235a1ae692c88d6ba9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:075de80e65012f9ad6ae4fba4c99df3c297f583b10fb5aedf381a0e1a3c02a5a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/references/ai.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:1a2ee7c578188c9176c07c9f4acf2fc559e797f9911821943fbe4e8c8faea056
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/references/collaboration.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:60cba7f0f18bb8a774cec5abc42ba318000c02031b51740360c9a8f0777ea0bc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/references/document-features.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:bf4d78d47ef4ea14989da640e6d02cad96c1aaa825ffc407c674f38df8872558
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/tiptap/references/setup.md
+  runtime: null
+  scope: project
+  owners:
+  - ueberdosis/tiptap/.agents/skills/tiptap
+  active_owner: ueberdosis/tiptap/.agents/skills/tiptap
+  content_hash: sha256:618061236f57fb59fa7e269c699eb970be3e661bc1a1540e965f618761883e49
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/turborepo
+  runtime: null
+  scope: project
+  owners:
+  - vercel/turborepo/skills/turborepo
+  active_owner: vercel/turborepo/skills/turborepo
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/turborepo/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - vercel/turborepo/skills/turborepo
+  active_owner: vercel/turborepo/skills/turborepo
+  content_hash: sha256:f7ac4712aa30551de5b97b30215010515d783638107f207bcce32a85bfffc05e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/turborepo/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/turborepo/skills/turborepo
+  active_owner: vercel/turborepo/skills/turborepo
+  content_hash: sha256:e475e520f1822f0de4ca5fbbfd37906949db67d35b038f2b8a76ef4c95c13c53
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-review
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/ui-review
+  active_owner: storybookjs/skills/skills/ui-review
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ui-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/ui-review
+  active_owner: storybookjs/skills/skills/ui-review
+  content_hash: sha256:d64d87ab6fdd292142793a35ad9aa213f1fffab0caeaa0c267d4abec21cdcb85
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow-init
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow-init
+  active_owner: vercel/workflow/skills/workflow-init
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow-init/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow-init
+  active_owner: vercel/workflow/skills/workflow-init
+  content_hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow-init/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow-init
+  active_owner: vercel/workflow/skills/workflow-init
+  content_hash: sha256:c2c9c94090d8d8bb4deada0ae5e3444c657462a7a0aae5d448ba65912c16a639
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:9bf98e5fe2d1a5e9e71b94236caf9331738d17fa15b0f8be0a493749b34ef092
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/README.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:792ad5f1d98a069582fa9208772c9e5600e58122fb6dde2e288030371887fad4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/agent-session.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:9776a94f02f87d7621626e84637091d7ec9828e8fe68986626660c67addb0d8a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/bulk-items.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:5a0b8ade6fdf0912df5a69862fcb7e1c0299034e5a1e5bd856fe2a3502a72eb8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/duplicate-payment.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:f38a4bbf89e3acc28c31a52ef7f9b13d201d7833b57abd430c675dfd204f4ea2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/step-granularity.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:46adb512b3a60ccb07eda205c991e5865b0a0702ac2f57eeac677110ff15a655
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/usage-local-run.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:f6292d20a467e661637cce9fac8634d67bcfa78b893ef256238262bb8b33128f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/usage-quiet-authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:a10a43f5858da94d99f5e042b5ad9aa9aded7a51d2d76fbbee2824204bdfef5c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/usage-vercel-run.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:65903e060090b8eb7f9789915e1a4057ea066064578974bf02d4c05d92a0051d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/usage-vercel-unavailable.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:3fd8e3423706c13919e7b607fe91ed15ba23e0cc1b34876be15ea3bf5cc5f71a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/evals/wait-for-job.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:cce5569fb5136a16073777df1bba2ebeb054f7e0442be4749732f18b3b537cc7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/debugging.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:e01d64e25996805db559d08b715a3e22c7673b515d0798ee01281013403f1151
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/observability.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:6c67b90d72182a4ba3a0634ca487ad178713eb509d88cd18b13d76ef96272a1a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/serialization.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:508bc999688e46e8dee6c9965f3808a17335e187106ec1331fb3a4d32e41ebb3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/streaming.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:da2006c511d375853ecc6a59e5dc67c8d9adf4e2bca64a1d95c6acf9e79fa1b6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:ff3196ed6fa8a29a7366735aff826b1ebe6607243ee331b085b54d794ec4a7fd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/workflow/references/usage.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel/workflow/skills/workflow
+  active_owner: vercel/workflow/skills/workflow
+  content_hash: sha256:8b17d838de32e2ddf7cf392de6172895a20b790581fcf7ba120ad961c50ae138
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-stories
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/write-stories
+  active_owner: storybookjs/skills/skills/write-stories
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-stories/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - storybookjs/skills/skills/write-stories
+  active_owner: storybookjs/skills/skills/write-stories
+  content_hash: sha256:8f3883a7a6586c1dd5394867de0da7530e6205243627a2ea4c45fc48f85455a6

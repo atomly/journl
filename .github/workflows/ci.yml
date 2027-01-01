@@ -154,6 +154,13 @@ jobs:
         if: needs.stack-policy.outputs.run == 'true'
         uses: ./tooling/github/setup
 
+      - name: Check that the skills match their lock file
+        if: needs.stack-policy.outputs.run == 'true'
+        run: |
+          apm install --frozen
+          # apm puts deleted files back without an error.
+          git diff --exit-code -- .agents/skills
+
       - name: Check (lint and format)
         if: needs.stack-policy.outputs.run == 'true'
         run: pnpm check

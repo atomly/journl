@@ -34,6 +34,7 @@
     "./calendar": "./src/calendar.tsx",
     "./hover-card": "./src/hover-card.tsx",
     "./badge": "./src/badge.tsx",
+    "./swipe-action": "./src/swipe-action.tsx",
     "./switch": "./src/switch.tsx",
     "./avatar": "./src/avatar.tsx",
     "./scroll-area": "./src/scroll-area.tsx",

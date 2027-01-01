@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
+import { SidebarProvider } from "@acme/ui/sidebar";
 import { act, type MouseEventHandler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AppSidebarPages } from "~/app/(app)/@appSidebar/_components/app-sidebar-pages";
 import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { TreeDragProvider } from "~/components/tree-drag";
-import { SidebarProvider } from "~/components/ui/sidebar";
 
 const fixture = vi.hoisted(() => {
   const folders: { node_id: string; node_type: string }[] = [];

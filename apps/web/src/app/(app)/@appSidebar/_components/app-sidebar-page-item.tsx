@@ -11,6 +11,11 @@ import {
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
 import {
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
+} from "@acme/ui/sidebar";
+import {
   SwipeAction,
   SwipeActionContent,
   SwipeActionReveal,
@@ -22,11 +27,6 @@ import { usePathname } from "next/navigation";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { useRef, useState } from "react";
 import type { useTreeItem } from "~/components/tree-drag";
-import {
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  useSidebar,
-} from "~/components/ui/sidebar";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {

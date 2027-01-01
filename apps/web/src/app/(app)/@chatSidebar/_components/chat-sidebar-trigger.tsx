@@ -1,8 +1,8 @@
 "use client";
 
+import { useSidebar } from "@acme/ui/sidebar";
 import type { ComponentProps } from "react";
 import { useChatUnread } from "~/components/chat/use-chat-unread";
-import { useSidebar } from "~/components/ui/sidebar";
 import { AssistantTrigger } from "./assistant-sidebar";
 
 export default function ChatSidebarTrigger(

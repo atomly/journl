@@ -1,8 +1,8 @@
 "use client";
 
+import { SidebarContent } from "@acme/ui/sidebar";
 import { cn } from "@acme/ui/utils";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { SidebarContent } from "~/components/ui/sidebar";
 import { useSidebarWorkspace } from "~/workspaces/workspace-drag";
 import { useWorkspaceSlide } from "~/workspaces/workspace-navigation";
 import { useWorkspaceId, WorkspaceScope } from "~/workspaces/workspace-scope";

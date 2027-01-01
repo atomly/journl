@@ -70,3 +70,21 @@ export const OpenDark = meta.story({
 export const WithoutPassages = meta.story({
   args: { note: { ...note, evidence: [] } },
 });
+
+/** The buttons go below the title before it disappears. */
+export const Narrow = meta.story({
+  args: { open: true },
+  play: async ({ canvas }) => {
+    const title = canvas.getByRole("link", { name: note.title });
+    const why = canvas.getByRole("button", { name: "Why here?" });
+    await expect(title.getBoundingClientRect().width).toBeGreaterThan(140);
+    await expect(why.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
+  },
+  render: (args) => (
+    <div className="w-60">
+      <Note {...args} />
+    </div>
+  ),
+});

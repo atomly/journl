@@ -127,3 +127,17 @@ test.each([
     editor.destroy();
   },
 );
+
+test("a block that someone else adds below the only selected one stays out", async () => {
+  const { change, open } = setUp("b");
+  const editor = open();
+  editor.view.dispatch(selectBlocks(editor.state, "a", "a"));
+  await change({
+    afterId: "a",
+    block: parseBlock({ content: "new", id: "new", type: "paragraph" }),
+    parentId: null,
+    type: "insert",
+  });
+  expect(selectedBlocks(editor.state).map(({ id }) => id)).toEqual(["a"]);
+  editor.destroy();
+});

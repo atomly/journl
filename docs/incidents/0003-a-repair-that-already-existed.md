@@ -98,8 +98,7 @@ Renovate pull request in November should have found it before we wrote anything.
   one undo took back only one letter (repaired), and three rare cases where the cursor or a very fast drag
   goes wrong for a moment. No text is lost in them, and we won't write workarounds. The pull request names
   each one.
-- Renovate's new settings are in their own pull request. A trial run on this computer makes one branch for
-  each group.
+- Renovate has new settings (#933). A trial run on a computer made one branch for each group.
 
 ## What went well, what went wrong, where we were lucky
 
@@ -115,10 +114,12 @@ Renovate pull request in November should have found it before we wrote anything.
 | Action | Prevents | Kind | Status |
 | --- | --- | --- | --- |
 | Upgrade `prosemirror-view` and delete the workaround | 5 | Remove | In progress |
-| Renovate works all Monday, in small groups. Major versions wait for a tick in #80 | 1, 2 | Check | In review |
-| Each Renovate pull request reminds the reviewer to search for `Workaround for` and delete what the new version makes unnecessary | 5 | Guideline | In review |
+| Renovate works all Monday, in small groups. Major versions wait for a tick in #80 (#933) | 1, 2 | Check | Done, 2026-12-31 |
+| Each Renovate pull request reminds the reviewer to search for `Workaround for` and delete what the new version makes unnecessary (#933) | 5 | Guideline | Done, 2026-12-31 |
 | `AGENTS.md`: before a workaround for a library, run the failing test on its newest version (`pnpm view <package> version`), and search its tracker and change list | 3, 4 | Guideline | After this review |
 | `AGENTS.md`: a workaround starts with `Workaround for <package> <version>: <address of the issue>` | 5 | Guideline | After this review |
+| Install Tiptap's official skill, which covers collaboration too. ProseMirror and Yjs have no official one (checked January 1) | 4 | Guideline | In progress |
+| Two pages in the `contributing` skill: what to check before a workaround for a library, and ProseMirror and Yjs in our editor, with links to their own guides, change lists and trackers | 3, 4, 5 | Guideline | In progress |
 | The pull request template asks: does this work around a library? Name our version, the newest version, and the issue | 4 | Guideline | Proposed |
 | Go through the workarounds that we already have (below), and delete or mark each one | 5 | Remove | Proposed |
 

@@ -30,8 +30,13 @@ import {
 import { editTree } from "../spec/tree";
 import type { BlockOf, DocumentDefinition, OperationOf } from "../spec/types";
 import { blockId } from "./block-id";
+import {
+  clearBlockSelection,
+  hasBlockSelection,
+  selectBlocks,
+} from "./block-selection";
 import { diffDocumentSnapshots } from "./changes";
-import { editBlocks } from "./commands";
+import { editBlocks, selectedBlocks } from "./commands";
 import { compileSchema } from "./compile";
 import { findBlock } from "./identity";
 import { matchingLetters } from "./matching-letters";
@@ -146,6 +151,26 @@ const keepCursorInRebuiltBlock = new Plugin({
   },
 });
 
+/**
+ * Yjs remembers the end of the selected blocks as the start of the next one. A
+ * block that someone else adds there would be selected too, and the next Delete
+ * would remove it. So the selection still starts and ends with blocks that were
+ * in it. A block that is added between them belongs to it.
+ */
+const keepNewBlocksOutOfSelection = new Plugin({
+  appendTransaction(transactions, before, after) {
+    if (!transactions.some((tr) => tr.docChanged && isRemoteChange(tr))) return;
+    if (!hasBlockSelection(before) || !hasBlockSelection(after)) return;
+    const ids = new Set(selectedBlocks(before).map(({ id }) => id));
+    const now = selectedBlocks(after);
+    const kept = now.filter(({ id }) => ids.has(id));
+    const [first, last] = [kept[0], kept.at(-1)];
+    if (!first || !last) return clearBlockSelection(after);
+    if (first === now[0] && last === now.at(-1)) return;
+    return selectBlocks(after, first.id, last.id);
+  },
+});
+
 /** The Tiptap binding to Yjs, adjusted so that one action is one undo step. */
 const editorCollaboration = Collaboration.extend({
   addCommands() {
@@ -158,7 +183,11 @@ const editorCollaboration = Collaboration.extend({
     return { redo: whileEditable(redo), undo: whileEditable(undo) };
   },
   addProseMirrorPlugins() {
-    return [...(this.parent?.() ?? []), keepCursorInRebuiltBlock];
+    return [
+      ...(this.parent?.() ?? []),
+      keepCursorInRebuiltBlock,
+      keepNewBlocksOutOfSelection,
+    ];
   },
   dispatchTransaction({ transaction, next }) {
     const manager = yUndoPluginKey.getState(this.editor.state)?.undoManager;

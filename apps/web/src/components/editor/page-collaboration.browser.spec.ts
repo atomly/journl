@@ -17,6 +17,7 @@ import {
   pageText,
   placeCaretAtEnd,
   saveStatus,
+  selectBlocks,
   selectedText,
 } from "~/testing/browser/writing";
 
@@ -94,6 +95,33 @@ test(
     await tab.reload();
     await expect(lines(other)).toHaveText(written);
     await expect(tab.getByPlaceholder("New page")).toHaveValue(name);
+  },
+);
+
+test(
+  "a line that another tab adds below the selected blocks survives Delete",
+  {
+    tag: "@computer",
+  },
+  async ({ context, page }, info) => {
+    await signIn(page, new URL(info.project.use.baseURL ?? "").origin);
+    const editor = await openNote(
+      page,
+      ["Tea", "Bread", "Jam"].map((text) => block("paragraph", text)),
+    );
+    const tab = await context.newPage();
+    await tab.goto(page.url());
+    const other = pageEditor(tab);
+    await expect(other).toBeEditable();
+
+    await selectBlocks(editor.getByText("Tea"), editor.getByText("Bread"));
+    await placeCaretAtEnd(other.getByText("Bread"));
+    await tab.keyboard.press("Enter");
+    await tab.keyboard.type("Honey");
+    await expect(lines(editor)).toHaveText(["Tea", "Bread", "Honey", "Jam"]);
+    await page.keyboard.press("Delete");
+    await expect(lines(editor)).toHaveText(["Honey", "Jam"]);
+    await expect(lines(other)).toHaveText(["Honey", "Jam"]);
   },
 );
 

@@ -250,7 +250,7 @@ jobs:
     needs: [stack-policy, build]
     if: github.event_name != 'pull_request' && needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

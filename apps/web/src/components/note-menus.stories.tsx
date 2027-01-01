@@ -15,6 +15,7 @@ const meta = preview.meta({
   parameters: {
     // Base UI puts these at the ends of an open menu on purpose. They catch the
     // Tab key, so they can have the focus and are hidden from screen readers.
+    // The authors advise this: https://github.com/mui/base-ui/issues/6340
     a11y: { context: { exclude: ["[data-base-ui-focus-guard]"] } },
   },
 });

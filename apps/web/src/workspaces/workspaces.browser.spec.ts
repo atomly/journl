@@ -266,12 +266,15 @@ test.describe("many workspaces", () => {
     await addWorkspace(page, "Last");
     const pages = `/w/${browserFixture.workspaces.workspaceOwner}/pages`;
     await page.goto(pages);
-    const dots = page.getByRole("button", { name: /^Show workspace group/ });
-    await expect(dots.first()).toHaveAttribute("aria-current", "true");
+    const dots = page.getByRole("slider", { name: "Workspace groups" });
+    await expect(dots).toHaveAttribute("aria-valuetext", /^1 of/);
     await expect(tab(page, "Last")).not.toBeInViewport();
 
-    // The dots grow during a press, so slide past the last one, not onto it.
-    await dots.nth(1).hover();
+    // Slide from the dots to the button beside them, which is past the last one.
+    await page
+      .getByRole("group", { name: "Workspaces" })
+      .getByRole("group")
+      .hover();
     await page.mouse.down();
     await page.getByRole("button", { name: "New workspace" }).hover();
     await page.mouse.up();
@@ -280,7 +283,7 @@ test.describe("many workspaces", () => {
     await expect(tab(page, "Personal")).toHaveAttribute("aria-current", "true");
     await expect(page).toHaveURL(pages);
 
-    await dots.first().click();
+    await dots.press("Home");
     await expect(tab(page, "Personal")).toBeInViewport();
   });
 });

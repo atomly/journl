@@ -35,9 +35,10 @@ jobs:
   # Standalone PRs, main pushes, and merge groups run full CI normally.
   # A pull request run also defers when a newer run exists for the same branch.
   #
-  # A pull request that only changes documentation skips full CI. Other files in
-  # docs/ still run it, because a test reads one of them. Higher stack layers
-  # never skip for this reason: their run also covers the layers that deferred.
+  # A pull request that only changes documentation skips full CI, also in the merge
+  # queue and on main. Other files in docs/ still run it, because a test reads one
+  # of them. Higher stack layers never skip for this reason in a pull request:
+  # their run also covers the layers that deferred.
   #
   # A pull request runs only the browser tests that it changes, because the merge
   # queue runs all of them anyway, on the commit that becomes main. The push to
@@ -48,6 +49,7 @@ jobs:
     permissions:
       actions: read
       checks: read
+      contents: read
       pull-requests: read
     outputs:
       browser: ${{ steps.decision.outputs.browser }}
@@ -59,6 +61,30 @@ jobs:
         with:
           script: |
             core.setOutput('browser', 'true');
+            const documentation = [
+              /\.md$/,
+              /^docs\/.+\.(gif|jpe?g|png|svg|txt|webp)$/,
+              /^\.github\/(DISCUSSION|ISSUE)_TEMPLATE\//,
+              /^LICENSE$/,
+            ];
+            const isDocumentation = (files) => files.length > 0 &&
+              files.every((file) => [file.filename, file.previous_filename ?? file.filename]
+                .every((name) => documentation.some((pattern) => pattern.test(name))));
+            // The base of a merge group has the pull requests that are ahead in the queue.
+            // They have a run of their own, and if one fails, GitHub builds the group again.
+            const { after, before, merge_group: group } = context.payload;
+            const [base, head] = group ? [group.base_sha, group.head_sha] : [before, after];
+            if (group || context.eventName === 'push') {
+              const { data: { files = [] } } = await github.rest.repos.compareCommitsWithBasehead({
+                ...context.repo, basehead: `${base}...${head}`,
+              });
+              // GitHub lists at most 300 files. Run full CI if any could be missing.
+              if (files.length < 300 && isDocumentation(files)) {
+                core.setOutput('run', 'false');
+                core.notice('This merge only changes documentation, so full CI is skipped.');
+                return;
+              }
+            }
             if (context.eventName === 'push') {
               // A commit only leaves the merge queue after this check passed.
               const { data: { check_runs: checks } } = await github.rest.checks.listForRef({
@@ -104,20 +130,11 @@ jobs:
             }
             const lowestOpen = Boolean(stack?.base?.ref) && pr.base.ref === stack.base.ref;
             if (pr && (!stack || stack.position === 1 || lowestOpen)) {
-              const documentation = [
-                /\.md$/,
-                /^docs\/.+\.(gif|jpe?g|png|svg|txt|webp)$/,
-                /^\.github\/(DISCUSSION|ISSUE)_TEMPLATE\//,
-                /^LICENSE$/,
-              ];
               const files = await github.paginate(github.rest.pulls.listFiles, {
                 ...context.repo, per_page: 100, pull_number: pr.number,
               });
               // GitHub lists at most 3000 files. Run full CI if any are missing.
-              const docsOnly = files.length > 0 && files.length === pr.changed_files &&
-                files.every((file) => [file.filename, file.previous_filename ?? file.filename]
-                  .every((name) => documentation.some((pattern) => pattern.test(name))));
-              if (docsOnly) {
+              if (files.length === pr.changed_files && isDocumentation(files)) {
                 core.setOutput('run', 'false');
                 core.notice('This pull request only changes documentation, so full CI is skipped.');
                 return;
@@ -250,7 +267,7 @@ jobs:
     needs: [stack-policy, build]
     if: github.event_name != 'pull_request' && needs.stack-policy.outputs.run == 'true' && needs.stack-policy.outputs.browser == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

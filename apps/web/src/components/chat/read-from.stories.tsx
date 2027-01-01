@@ -37,9 +37,6 @@ const meta = preview.meta({
   args: { list: [personal, work, garden] },
   component: Composer,
   parameters: {
-    // Base UI puts these at the ends of an open menu on purpose. They catch the
-    // Tab key, so they can have the focus and are hidden from screen readers.
-    a11y: { context: { exclude: ["[data-base-ui-focus-guard]"] } },
     docs: {
       description: {
         component:

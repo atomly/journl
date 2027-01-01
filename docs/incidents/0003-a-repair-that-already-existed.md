@@ -131,20 +131,26 @@ Renovate pull request in November should have found it before we wrote anything.
 | Install Tiptap's official skill, which covers collaboration too. ProseMirror and Yjs have no official one (checked January 1) | 4 | Guideline | Done, 2027-01-01 (#939) |
 | Two pages in the `contributing` skill: what to check before a workaround for a library, and ProseMirror and Yjs in our editor, with links to their own guides, change lists and trackers | 3, 4, 5 | Guideline | Done, 2027-01-01 (#935) |
 | The pull request template asks: does this work around a library? Name our version, the newest version, and the issue | 4 | Guideline | Done, 2027-01-01 |
-| Go through the workarounds that we already have (below), and delete or mark each one | 5 | Remove | Proposed |
+| Go through the workarounds that we already have (below), and delete or mark each one (#947) | 5 | Remove | Done, 2027-01-01 |
 
 No check can recognize a workaround, so three of these are guidelines. The first line of defense is
 Renovate: if we stay close to the newest versions, most of these faults never reach us.
 
 ### Workarounds to look at
 
-| Where | For | What we know |
-| --- | --- | --- |
-| `apps/web/src/ai/server/chat.ts`, `store: false` | [vercel/ai#7099](https://github.com/vercel/ai/issues/7099) | Closed in August 2025 |
-| `packages/db/src/core/block-node.schema.ts` and `tree-edge.schema.ts` | [drizzle-orm#4308](https://github.com/drizzle-team/drizzle-orm/issues/4308) | Closed in March 2025 |
-| `apps/web/src/trpc/react.tsx` and `apps/web/src/ai/client/document-edit-session.ts` | [WebKit 326046](https://bugs.webkit.org/show_bug.cgi?id=326046) | Safari stops when a stream is released. Not checked again |
-| `packages/better-editor/src/engine/commands.ts`, `handleClick` | A click beside ProseMirror's gap cursor | We can't make it happen, not even on 1.42.6 |
-| `chat-drawer-frame.tsx` | The keyboard of a phone | Base UI has a part for this. It needs a check on a real iPhone (#843) |
+We checked each one on 2027-01-01, and searched the code for others.
+
+| Where | For | What we found | Result |
+| --- | --- | --- | --- |
+| `apps/web/src/ai/server/chat.ts`, `store: false` | [vercel/ai#7099](https://github.com/vercel/ai/issues/7099), closed in August 2025 | Not only a workaround: writing, checking and research set it too, so OpenAI keeps no copy. Not tried with a real model | Stays, with its reason |
+| `packages/db/src/core/block-node.schema.ts` and `tree-edge.schema.ts` | [drizzle-orm#4308](https://github.com/drizzle-team/drizzle-orm/issues/4308), closed in March 2025 | A limit of TypeScript. Our code is one of the two ways in Drizzle's guide | Stays, not a workaround |
+| `apps/web/src/trpc/react.tsx` and `apps/web/src/ai/client/document-edit-session.ts` | [WebKit 326046](https://bugs.webkit.org/show_bug.cgi?id=326046), open | WebKit's test page stops in two older Playwright versions, and not in the newest. Safari 26.6 and 27 have the fault | Stays, marked |
+| `packages/better-editor/src/engine/commands.ts`, `handleClick` | A click beside ProseMirror's gap cursor | We can't make it happen, not even on 1.42.6 | Goes with the redesign |
+| `chat-drawer-frame.tsx` | The keyboard of a phone | Base UI has a part for this. It needs a check on a real iPhone (#843) | Stays until then |
+| `packages/auth/src/index.ts`, `currentURL` | [better-auth#2891](https://github.com/better-auth/better-auth/pull/2891), merged in June 2025 | Repaired before we copied the line. It sent people to another address of a preview after they signed in | Deleted |
+| Both `.storybook/main.ts`, a second TypeScript | TypeScript 7.0 has no API for Storybook | TypeScript 7.1 has one | Deleted |
+| `pnpm-workspace.yaml`, `packageExtensions` and `peerDependencyRules` | Packages that don't declare what they use | 6 of 25 entries named versions that we don't install, and the rules changed nothing | Deleted, `ngraph.leiden` marked |
+| Four stories that skip Base UI's focus guards | [base-ui#6340](https://github.com/mui/base-ui/issues/6340), closed | Base UI's authors advise it, but only one of the four needs it | Deleted in three |
 
 ## Where the accounts differ
 

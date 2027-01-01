@@ -402,8 +402,9 @@ export class DocumentEditSession {
     } finally {
       if (previewFrame !== undefined) cancelAnimationFrame(previewFrame);
       if (this.controller === controller) this.closeDraft();
-      // Cancelling ends the stream. Leave the reader locked: WebKit can
-      // deadlock the page inside releaseLock() (WebKit bug 326046).
+      // Workaround for WebKit in Safari 26.6 and 27: https://bugs.webkit.org/show_bug.cgi?id=326046
+      // The page can stop for good inside releaseLock(). Cancelling ends the
+      // stream, so leave the reader locked.
       await reader?.cancel().catch(() => {});
       if (this.controller === controller) {
         this.closeDraft();

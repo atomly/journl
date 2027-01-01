@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { selectBlocks } from "../engine/block-selection";
+import { selectedBlocks } from "../engine/commands";
 import { connectDocument } from "../testing/connected-documents";
-import { testDocument } from "../testing/contract";
+import { parseBlock, testDocument } from "../testing/contract";
 import { createDevice } from "../testing/memory-storage";
 import {
   createCollaborativeDocument,
@@ -14,8 +16,8 @@ afterEach(() => void vi.useRealTimers());
 
 const settle = () => vi.advanceTimersByTimeAsync(60_000);
 
-function setUp() {
-  const { connect, snapshot } = connectDocument("a");
+function setUp(...ids: string[]) {
+  const { connect, snapshot } = connectDocument("a", ...ids);
   const { network, transport } = connect();
   const storage = createDevice().openTab();
   const open = () => {
@@ -33,15 +35,16 @@ function setUp() {
     snapshot,
     transport: connect().transport,
   });
-  /** Someone else saves this text. */
-  const save = async (content: string) => {
-    other.edit([
-      { data: { content, type: "paragraph" }, id: "a", type: "update" },
-    ]);
+  /** Someone else saves these changes. */
+  const change = async (...operations: Parameters<typeof other.edit>[0]) => {
+    other.edit(operations);
     await other.saveNow();
     await settle();
   };
-  return { network, open, save, storage };
+  /** Someone else saves this text. */
+  const save = (content: string) =>
+    change({ data: { content, type: "paragraph" }, id: "a", type: "update" });
+  return { change, network, open, save, storage };
 }
 
 test("an editor follows other writers until it is destroyed", async () => {
@@ -90,3 +93,37 @@ test("an editor takes no more typing once its edits were discarded", async () =>
   editor.destroy();
   again.destroy();
 });
+
+test.each([
+  { afterId: null, parentId: null, selected: ["b", "c"], where: "at the top" },
+  { afterId: "a", parentId: null, selected: ["b", "c"], where: "right above" },
+  { afterId: "c", parentId: null, selected: ["b", "c"], where: "right below" },
+  // A box over the same blocks would take it too.
+  {
+    afterId: "b",
+    parentId: null,
+    selected: ["b", "new", "c"],
+    where: "between",
+  },
+  {
+    afterId: null,
+    parentId: "c",
+    selected: ["b", "c"],
+    where: "inside the last of",
+  },
+])(
+  "a block that someone else adds $where the selected ones",
+  async ({ afterId, parentId, selected }) => {
+    const { change, open } = setUp("b", "c", "d");
+    const editor = open();
+    editor.view.dispatch(selectBlocks(editor.state, "b", "c"));
+    await change({
+      afterId,
+      block: parseBlock({ content: "new", id: "new", type: "paragraph" }),
+      parentId,
+      type: "insert",
+    });
+    expect(selectedBlocks(editor.state).map(({ id }) => id)).toEqual(selected);
+    editor.destroy();
+  },
+);

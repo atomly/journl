@@ -100,8 +100,10 @@ export class BlockSelection extends Selection {
   }
 
   /**
-   * Removing every child of a block also removes the group around them. The
-   * cursor stays on the side that the blocks were selected from.
+   * Removing every child of a block also removes the group around them.
+   *
+   * The cursor stays on the side that the blocks were selected from, which for a
+   * box is above them, so that another Backspace or Delete goes on from there.
    */
   override replace(tr: Transaction, content?: Slice) {
     if (content?.size) return super.replace(tr, content);

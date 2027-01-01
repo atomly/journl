@@ -279,7 +279,10 @@ function canJoin(above: Node, below: Node) {
   );
 }
 
-/** Put the cursor at one end of the text of a block. One without text is selected. */
+/**
+ * Put the cursor at one end of the text of a block. One without text is
+ * selected from that end.
+ */
 function goTo(tr: Transaction, id: string, end: "start" | "end") {
   const { node, pos } = blockAt(tr.doc, id);
   const body = node.firstChild;

@@ -83,12 +83,12 @@ export const Groups = meta.story({
     await expect(dots).toHaveAttribute("aria-valuetext", "1 of 3");
     dots.focus();
     await userEvent.keyboard("{End}");
+    await expect(dots).toHaveAttribute("aria-valuetext", "3 of 3");
     await waitFor(() =>
       expect(inView(canvas.getByRole("link", { name: "Languages" }))).toBe(
         true,
       ),
     );
-    await expect(dots).toHaveAttribute("aria-valuetext", "3 of 3");
     await expect(args.onSelect).not.toHaveBeenCalled();
   },
 });

@@ -60,6 +60,18 @@ export const ShowAGroup = meta.story({
   },
 });
 
+/** Two quick presses of an arrow key go two groups further. */
+export const ArrowKeys = meta.story({
+  args: { count: 12 },
+  play: async ({ canvas, userEvent }) => {
+    const dots = canvas.getByRole("slider", { name: "Groups of letters" });
+    dots.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect(dots).toHaveAttribute("aria-valuetext", "3 of 3");
+    await expectFirst(canvas.getByRole("button", { name: "I" }));
+  },
+});
+
 /** A last group that isn't full is in the middle. */
 export const LastGroup = meta.story({
   args: { count: 10, start: 2 },

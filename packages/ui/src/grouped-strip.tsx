@@ -134,9 +134,14 @@ function GroupedStrip({
           aria-label={label}
           className="relative top-px flex h-3.5 items-center max-[701px]:top-[5px] max-[701px]:h-4.5 max-[701px]:[--dot:6px] max-[701px]:[--pitch:14px] max-[701px]:data-dragging:[--dot:8px] max-[701px]:data-dragging:[--pitch:20px]"
           max={groups - 1}
-          onValueChange={(next) =>
-            showGroup(strip.current, Array.isArray(next) ? next[0] : next)
-          }
+          onValueChange={(next, { reason }) => {
+            const element = strip.current;
+            if (!element) return;
+            // A second press of a key counts from where the first one went.
+            const behavior = reason === "keyboard" ? "instant" : "smooth";
+            showGroup(element, Array.isArray(next) ? next[0] : next, behavior);
+            setShown(shownGroup(element));
+          }}
           value={shown}
           variant="dots"
         />

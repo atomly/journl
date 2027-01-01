@@ -111,6 +111,10 @@ const sheet = () =>
 async function open() {
   await userEvent.click(opener());
   await waitFor(() => expect(sheet()).toBeVisible());
+  // Until it starts to slide in, it has no animation either.
+  await waitFor(() =>
+    expect(sheet()).not.toHaveAttribute("data-starting-style"),
+  );
   await waitFor(() => expect(sheet()?.getAnimations()).toHaveLength(0));
 }
 
@@ -130,9 +134,11 @@ async function touch(target: Element) {
   const box = target.getBoundingClientRect();
   const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   let at = from;
+  const now = () =>
+    new Touch({ clientX: at.x, clientY: at.y, identifier: 1, target });
   const send = async (type: "Down" | "Move" | "Up") => {
     const point = { clientX: at.x, clientY: at.y };
-    const finger = new Touch({ identifier: 1, target, ...point });
+    const finger = now();
     const touches = type === "Up" ? [] : [finger];
     await fireEvent[`pointer${type}`](target, {
       ...point,
@@ -159,6 +165,7 @@ async function touch(target: Element) {
         await send("Move");
       }
     },
+    touch: now,
   };
 }
 
@@ -250,6 +257,26 @@ export const DragAPage = meta.story({
     await finger.lift();
     await waitFor(() => expect(args.onDrop).toHaveBeenCalledOnce());
     await expect(sheet()).toBeVisible();
+  },
+});
+
+/** A second finger elsewhere on the screen doesn't drop the page. */
+export const SecondFinger = meta.story({
+  play: async ({ args }) => {
+    await open();
+    const finger = await touch(page("Page 2"));
+    const label = () => document.querySelector('[data-slot="tree-drag-label"]');
+    await waitFor(() => expect(label()).toHaveTextContent("Page 2"));
+    const other = page("Page 6");
+    const point = { clientX: 20, clientY: 20, identifier: 2, target: other };
+    await fireEvent.touchEnd(other, {
+      changedTouches: [new Touch(point)],
+      touches: [finger.touch()],
+    });
+    await expect(label()).toHaveTextContent("Page 2");
+    await finger.slide(0, 160);
+    await finger.lift();
+    await waitFor(() => expect(args.onDrop).toHaveBeenCalledOnce());
   },
 });
 

@@ -56,7 +56,8 @@ export class TreeTouchSensor implements SensorInstance {
   constructor(props: SensorProps<HoldOptions>) {
     const { active, event, options } = props;
     const from = pointOf(event);
-    if (!from) return;
+    if (!from || !(event instanceof TouchEvent)) return;
+    const finger = event.touches[0]?.identifier;
     const listening = new AbortController();
     let held = false;
 
@@ -68,6 +69,12 @@ export class TreeTouchSensor implements SensorInstance {
       tell();
     };
     const cancel = () => finish(props.onCancel);
+    const lift = (lifted: Event) => {
+      if (!(lifted instanceof TouchEvent)) return;
+      // Another finger can come and go. Only the one that holds the row drops it.
+      for (const { identifier } of lifted.changedTouches)
+        if (identifier === finger) finish(props.onEnd);
+    };
     const move = (moved: Event) => {
       const at = pointOf(moved);
       if (!at) return;
@@ -91,7 +98,7 @@ export class TreeTouchSensor implements SensorInstance {
         ...listener,
         passive: false,
       });
-      place?.addEventListener("touchend", () => finish(props.onEnd), listener);
+      place?.addEventListener("touchend", lift, listener);
       place?.addEventListener("touchcancel", cancel, listener);
     }
     window.addEventListener("resize", cancel, listener);

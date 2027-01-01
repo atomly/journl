@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@acme/ui/button";
+import { Empty, EmptyDescription } from "@acme/ui/empty";
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
@@ -192,14 +193,16 @@ export function ExploreOverview() {
                 onCamera={(camera) => setView((v) => ({ ...v, camera }))}
               />
             ) : (
-              <div className="grid gap-4 p-4 sm:grid-cols-2">
-                {threads.map((thread) => (
-                  <ThreadCard
-                    key={thread.id}
-                    thread={thread}
-                    onSelect={selectThread}
-                  />
-                ))}
+              <div className="@container">
+                <div className="grid @lg:grid-cols-2 gap-4 p-4">
+                  {threads.map((thread) => (
+                    <ThreadCard
+                      key={thread.id}
+                      thread={thread}
+                      onSelect={selectThread}
+                    />
+                  ))}
+                </div>
               </div>
             )
           ) : (
@@ -324,15 +327,14 @@ export function ExploreOverview() {
 }
 export function ExploreError({ retry }: { retry(): void }) {
   return (
-    <div
-      role="alert"
-      className="flex min-h-80 flex-col items-center justify-center gap-3 p-6"
-    >
-      <p>Could not load this exploration.</p>
+    <Empty role="alert" className="min-h-80 gap-3">
+      <EmptyDescription className="text-base text-foreground">
+        Could not load this exploration.
+      </EmptyDescription>
       <Button variant="outline" onClick={retry}>
         Try again
       </Button>
-    </div>
+    </Empty>
   );
 }
 export function PageButtons({
@@ -407,19 +409,21 @@ function RecentNotes() {
         />
       ) : (
         <>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {query.data.items.map((n) => (
-              <Link
-                key={n.id}
-                href={`/w/${workspaceId}/explore/notes/${n.id}`}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <span className="truncate text-sm">{getExploreTitle(n)}</span>
-                <span className="shrink-0 text-muted-foreground text-xs">
-                  {exploreUpdatedLabel(n.updatedAt)}
-                </span>
-              </Link>
-            ))}
+          <div className="@container">
+            <div className="grid @lg:grid-cols-2 gap-2">
+              {query.data.items.map((n) => (
+                <Link
+                  key={n.id}
+                  href={`/w/${workspaceId}/explore/notes/${n.id}`}
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="truncate text-sm">{getExploreTitle(n)}</span>
+                  <span className="shrink-0 text-muted-foreground text-xs">
+                    {exploreUpdatedLabel(n.updatedAt)}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
           {!query.data.items.length && (
             <p className="py-6 text-muted-foreground text-sm">

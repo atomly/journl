@@ -854,12 +854,7 @@ body:has([data-slot="dialog-content"][data-open])
   pointer-events: none;
 }
 /* A held row keeps its hover and focus. Show it at rest, like the others. */
-[data-tree-dragging] [data-tree-row] a > svg {
-  opacity: 1 !important;
-}
-[data-tree-dragging]
-  [data-tree-row]
-  :is([aria-haspopup="menu"], [draggable="true"]) {
+[data-tree-dragging] [data-tree-row] [aria-haspopup="menu"] {
   opacity: 0 !important;
 }
 

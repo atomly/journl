@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@acme/ui/button";
 import { Moon, Sun } from "lucide-react";
 import { useRevealTheme } from "~/components/theme/use-reveal-theme";
 
@@ -7,10 +8,11 @@ export function MarketingThemeToggle() {
   const { setTheme } = useRevealTheme();
 
   return (
-    <button
+    <Button
       aria-label="Toggle color theme"
-      className="btn marketing-theme-toggle"
-      type="button"
+      className="self-center"
+      size="icon"
+      variant="ghost"
       onClick={(event) => {
         const next = document.documentElement.classList.contains("dark")
           ? "light"
@@ -20,6 +22,6 @@ export function MarketingThemeToggle() {
     >
       <Moon aria-hidden="true" className="size-4 dark:hidden" />
       <Sun aria-hidden="true" className="hidden size-4 dark:block" />
-    </button>
+    </Button>
   );
 }

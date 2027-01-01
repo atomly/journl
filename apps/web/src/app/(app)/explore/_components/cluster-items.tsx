@@ -5,11 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getExploreTitle } from "~/references/explore-graph";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { type ListPage, useExploreState } from "./explore-state";
+import { ThreadNote } from "./thread-note";
 
 export function ThreadItems({
   clusterId,
@@ -127,67 +127,13 @@ export function ThreadItems({
                   </div>
                 ))
               : notes.data?.items.map((n) => (
-                  <article key={n.id} className="px-4 py-3">
-                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                      <Link
-                        href={`/w/${workspaceId}/explore/notes/${n.id}?thread=${clusterId}`}
-                        className="min-w-0 flex-1 truncate py-2 text-sm hover:underline"
-                      >
-                        {getExploreTitle(n)}
-                      </Link>
-                      {!!n.evidence?.length && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-11"
-                          aria-expanded={why === n.id}
-                          aria-controls={`evidence-${n.id}`}
-                          onClick={() =>
-                            setWhy(why === n.id ? undefined : n.id)
-                          }
-                        >
-                          Why here?
-                        </Button>
-                      )}
-                      <Link
-                        href={n.href}
-                        className="inline-flex min-h-11 items-center text-link text-xs"
-                      >
-                        Open note →
-                      </Link>
-                    </div>
-                    {why === n.id && (
-                      <div
-                        id={`evidence-${n.id}`}
-                        className="mt-2 space-y-3 rounded-lg bg-muted/30 p-3"
-                      >
-                        <p className="text-muted-foreground text-xs">
-                          {n.role === "related"
-                            ? "References connect this note with several notes in the thread."
-                            : n.evidence.some((e) => e.kind === "document")
-                              ? "References written between notes support this grouping."
-                              : "Shared sources support this grouping."}
-                        </p>
-                        {n.evidence.map((evidence) => (
-                          <blockquote
-                            key={evidence.id}
-                            className="space-y-1 border-primary/30 border-l-2 pl-3"
-                          >
-                            <p className="break-words text-sm leading-relaxed">
-                              {evidence.excerpt ||
-                                "This block contains the reference."}
-                            </p>
-                            <Link
-                              href={evidence.href}
-                              className="inline-flex min-h-11 items-center text-link text-xs"
-                            >
-                              Read passage →
-                            </Link>
-                          </blockquote>
-                        ))}
-                      </div>
-                    )}
-                  </article>
+                  <ThreadNote
+                    key={n.id}
+                    note={n}
+                    noteHref={`/w/${workspaceId}/explore/notes/${n.id}?thread=${clusterId}`}
+                    open={why === n.id}
+                    onOpenChange={(open) => setWhy(open ? n.id : undefined)}
+                  />
                 ))}
           </div>
           {!current.data?.items.length && (

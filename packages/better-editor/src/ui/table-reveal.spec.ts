@@ -100,7 +100,9 @@ for (const unmergedRow of [true, false]) {
         for (const event of ["pointerdown", "keydown", "wheel", "touchstart"]) {
           wrapper.scrollLeft = 480;
           revealTableColumn(editor, "table", 7);
-          editor.view.dom.dispatchEvent(new Event(event, { bubbles: true }));
+          editor.view.dom.dispatchEvent(
+            Object.assign(new Event(event, { bubbles: true }), { touches: [] }),
+          );
           for (let tick = 0; tick < 10; tick++) frame();
           expect(wrapper.scrollLeft).toBe(480);
         }

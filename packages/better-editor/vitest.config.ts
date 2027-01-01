@@ -1,7 +1,18 @@
 import { playwright } from "@vitest/browser-playwright";
+import { devices } from "playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const keys = "src/**/*.keys.spec.ts";
+
+/** On a phone, ProseMirror lets the browser handle Enter and then undoes that. */
+const phoneKeys = ["src/engine/{cursor-after-focus,leave-quote}.keys.spec.ts"];
+
+/** A browser that says it is this phone. */
+function phone(name: "iPhone 15" | "Pixel 7") {
+  const { defaultBrowserType: browser, ...contextOptions } = devices[name];
+  if (browser === "firefox") throw new Error(`${name} has no such browser`);
+  return { browser, name, provider: playwright({ contextOptions }) };
+}
 
 export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
@@ -29,6 +40,20 @@ export default defineConfig({
           },
           include: [keys],
           name: "keys",
+        },
+      },
+      {
+        optimizeDeps: { force: true },
+        test: {
+          browser: {
+            enabled: true,
+            headless: true,
+            instances: [phone("iPhone 15"), phone("Pixel 7")],
+            provider: playwright(),
+            screenshotFailures: false,
+          },
+          include: phoneKeys,
+          name: "keys-phone",
         },
       },
     ],

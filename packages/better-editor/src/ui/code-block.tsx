@@ -124,8 +124,7 @@ function CodeBlock({
 
 /**
  * The editor handles everything but the language menu. By default, Tiptap also
- * keeps a press beside the code from it, and the editor then undoes a move to
- * the start of the note that follows soon.
+ * keeps a press beside the code from it.
  */
 function isForLanguageMenu({ event }: { event: Event }) {
   // A dragged block can be dropped anywhere.

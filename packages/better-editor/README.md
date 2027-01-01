@@ -22,7 +22,8 @@ mise exec -- pnpm --filter @acme/better-editor bench
 ```
 
 `test:keys` runs the `*.keys.spec.ts` files. They press real keys in Chromium and
-WebKit, without the app or a server. Install both browsers with
+WebKit, without the app or a server. The files where a phone can differ also run
+with the settings of an iPhone and an Android phone. Install both browsers with
 `mise exec -- pnpm --filter @acme/better-editor exec playwright install --with-deps chromium webkit`
 when needed.
 

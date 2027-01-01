@@ -810,8 +810,10 @@ export function createReplica(
   /** The editors that show this document. */
   const views = new Set<EditorView>();
   /**
-   * Yjs keeps the cursor of the editor in its place. So the editor has to know
-   * of a click or a key that the browser hasn't told it about yet.
+   * Workaround for prosemirror-view 1.46.0: https://code.haverbeke.berlin/prosemirror/prosemirror/issues/1608
+   * It writes its own cursor into the page after each change. When others write
+   * before the browser has reported a key such as an arrow, that is the old
+   * cursor, and the next letter lands on the old line.
    */
   const readCursors = () => {
     for (const view of views) if (!view.composing) readCursor(view);

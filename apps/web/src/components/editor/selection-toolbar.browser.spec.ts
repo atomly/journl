@@ -45,9 +45,11 @@ async function dragSelection(words: Locator, line: Locator, covers: Locator[]) {
   const from = await words.boundingBox();
   const to = await line.boundingBox();
   if (!from || !to) throw new Error("The lines are not on the page");
-  await mouse.move(from.x + 10, from.y + from.height / 2);
+  // On the words, which start behind the bullet.
+  await mouse.move(from.x + 30, from.y + from.height / 2);
   await mouse.down();
-  await mouse.move(to.x + 20, to.y + to.height / 2, { steps: 5 });
+  // A drag starts slowly. A jump would select from there instead.
+  await mouse.move(to.x + 20, to.y + to.height / 2, { steps: 20 });
   for (const cover of covers) await expect(cover).toBeHidden();
   await mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 });
   await mouse.up();

@@ -6,7 +6,6 @@ import {
   type JSONContent,
 } from "@tiptap/core";
 import type { AttributeSpec, Schema } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
 import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import type { DocumentDefinition } from "../spec/types";
@@ -22,7 +21,7 @@ import { identityExtension } from "./identity";
 import { keysExtension, writeBehindBlocks } from "./keys";
 import { listNumberingExtension } from "./list-numbering";
 import { meantBlockExtension } from "./meant-block";
-import { forgetPress, keepPress, notePress, readCursor } from "./read-cursor";
+import { readCursor } from "./read-cursor";
 import { safeEditorUrl } from "./schema";
 import { nearestCursor } from "./selection";
 import { suggestionExtension } from "./suggestions";
@@ -144,10 +143,6 @@ export function mountEditor({
       attributes,
       clipboardTextSerializer: (slice) => clipboardText(slice.content),
       handleDOMEvents: {
-        blur: (view) => {
-          forgetPress(view);
-          return false;
-        },
         click: (view, event) => {
           if (
             !view.editable ||
@@ -175,10 +170,6 @@ export function mountEditor({
           openLink(href);
           return true;
         },
-        focus: (view) => {
-          keepPress(view);
-          return false;
-        },
         keydown: (view, event) => {
           if (view.composing || event.isComposing) return true;
           // A key that an input method takes. A phone doesn't name it, and it
@@ -188,12 +179,11 @@ export function mountEditor({
               writeBehindBlocks(view, createEditorId);
             return true;
           }
-          readCursor(view);
-          if (view.state.selection instanceof TextSelection) notePress(view);
-          return false;
-        },
-        mousedown: (view) => {
-          notePress(view);
+          // Workaround for prosemirror-view 1.46.0: https://code.haverbeke.berlin/prosemirror/prosemirror/issues/1631
+          // Its repair reads the cursor before each key, but not before Enter on
+          // a phone, which then splits the line at the old place. Nobody has
+          // reported that part.
+          if (event.key === "Enter") readCursor(view);
           return false;
         },
       },

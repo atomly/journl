@@ -16,10 +16,9 @@ Review diffs before overwriting intentional theme classes, sizes or animations.
 The wrappers follow the [official Base UI sources](https://github.com/shadcn-ui/ui/tree/main/apps/v4/registry/bases/base/ui).
 Intentional exceptions:
 
-- Journl's form helpers, document overlay, expanding textarea and swipe actions
-  remain in `apps/web/src/components/ui`. FormControl retains React Hook Form
-  field IDs, descriptions, validation and focus through native `render`
-  composition.
+- Journl's form helpers, document overlay and expanding textarea remain in
+  `apps/web/src/components/ui`. FormControl retains React Hook Form field IDs,
+  descriptions, validation and focus through native `render` composition.
 - Sidebar is shadcn's, with our colors and sizes. See [Sidebar](#sidebar) for
   what else differs, and why its edge is a part of our own.
 - Drawer is shadcn's, with a smaller swipe handle in our color. It also goes on
@@ -119,6 +118,24 @@ In dark mode a black shadow barely shows, so a popup also gets a lighter surface
 and a brighter edge. The `Contrast` stories check controls on every surface.
 
 Add a token when none fits.
+
+## Swipe actions
+
+`swipe-action.tsx` is our own. shadcn has no row that is swiped to show an action,
+and the swipe inside Base UI's Drawer and Toast isn't exported. That one also only
+closes something: it can't stop halfway, with the action in view.
+
+```tsx
+<SwipeAction onFullSwipe={ask}>
+  <SwipeActionReveal>
+    <Button onClick={ask}>Delete</Button>
+  </SwipeActionReveal>
+  <SwipeActionContent>Water plan</SwipeActionContent>
+</SwipeAction>
+```
+
+A swipe can't be the only way to an action, so offer it in a menu too. Inside a
+`Drawer` that is pulled down, the row keeps the swipes that go sideways.
 
 ## Grouped strip
 

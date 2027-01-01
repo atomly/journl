@@ -37,23 +37,25 @@ export function ThreadNote({
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <Link
           href={noteHref}
-          className="min-w-0 flex-1 truncate py-2 text-sm hover:underline"
+          className="min-w-36 flex-1 truncate py-2 text-sm hover:underline"
         >
           {getExploreTitle(note)}
         </Link>
-        {!!note.evidence.length && (
-          <CollapsibleTrigger
-            render={<Button variant="ghost" size="sm" className="min-h-11" />}
+        <div className="flex items-center gap-2">
+          {!!note.evidence.length && (
+            <CollapsibleTrigger
+              render={<Button variant="ghost" size="sm" className="min-h-11" />}
+            >
+              Why here?
+            </CollapsibleTrigger>
+          )}
+          <Link
+            href={note.href}
+            className="inline-flex min-h-11 items-center text-link text-xs"
           >
-            Why here?
-          </CollapsibleTrigger>
-        )}
-        <Link
-          href={note.href}
-          className="inline-flex min-h-11 items-center text-link text-xs"
-        >
-          Open note →
-        </Link>
+            Open note →
+          </Link>
+        </div>
       </div>
       <CollapsibleContent className="mt-2 space-y-3 rounded-lg bg-muted/30 p-3">
         <p className="text-muted-foreground text-xs">

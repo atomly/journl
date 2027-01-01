@@ -24,6 +24,7 @@ import {
 import { noteRoute } from "~/references/note-route";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
+import { ExploreColumns } from "../../explore/_components/explore-columns";
 import { useExploreState } from "../../explore/_components/explore-state";
 import { ExploreCanvas } from "./explore-canvas";
 import type { ExploreCamera } from "./explore-flow";
@@ -177,65 +178,70 @@ export function ExploreView({
           </Button>
         </Alert>
       ) : !complete ? (
-        <div
-          className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"
-          aria-busy="true"
-        >
-          <Skeleton className="h-[calc(min(70dvh,42rem)+3.5rem)] min-h-94 rounded-2xl" />
-          <Skeleton className="hidden h-80 rounded-2xl md:block" />
+        <div aria-busy="true">
+          <ExploreColumns
+            className="@min-[52rem]:grid-cols-[minmax(0,1fr)_22rem]"
+            previewClassName="border-0"
+            map={
+              <Skeleton className="h-[calc(min(70dvh,42rem)+3.5rem)] min-h-94 rounded-2xl" />
+            }
+            preview={<Skeleton className="h-80 rounded-2xl" />}
+          />
           <p className="sr-only" role="status">
             Finding your connections…
           </p>
         </div>
       ) : (
-        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0 space-y-5">
-            <section
-              className="overflow-hidden rounded-2xl border"
-              aria-label="Explore connected notes"
-            >
-              <div className="flex min-h-14 items-center justify-between gap-3 border-b px-3 py-2">
-                <p className="pl-1 text-muted-foreground text-xs">
-                  {`${connectionCount} ${hasNextPage ? "connections shown" : connectionCount === 1 ? "connection" : "connections"}`}{" "}
-                  · Select a note or source to read its context
-                </p>
-              </div>
-              <div
-                ref={viewport}
-                onScroll={saveSnapshot}
-                className="h-[min(70dvh,42rem)] min-h-80 overflow-auto bg-card/30"
+        <ExploreColumns
+          className="@min-[52rem]:grid-cols-[minmax(0,1fr)_22rem]"
+          previewLabel="Connection context"
+          previewClassName="bg-card/30 @2xl:top-[calc(var(--app-header-offset,0px)+1rem)] @2xl:max-h-[calc(100dvh-var(--app-header-offset,0px)-2rem)]"
+          map={
+            <div className="space-y-5">
+              <section
+                className="overflow-hidden rounded-2xl border"
+                aria-label="Explore connected notes"
               >
-                <ExploreCanvas
-                  graph={graph}
-                  width={width}
-                  focusKey={focusKey}
-                  selectedKey={selectedKey}
-                  selectedEdgeKey={selectedEdge}
-                  camera={camera}
-                  onCamera={setCamera}
-                  onSelect={select}
-                  onDeselect={() => {
-                    setSelectedKey(undefined);
-                    setSelectedEdge(undefined);
-                  }}
-                />
-              </div>
-            </section>
-            {hasNextPage && (
-              <Button
-                variant="outline"
-                disabled={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load more connections
-              </Button>
-            )}
-          </div>
-          <aside
-            className="sticky top-[calc(var(--app-header-offset,0px)+1rem)] hidden max-h-[calc(100dvh-var(--app-header-offset,0px)-2rem)] self-start overflow-auto rounded-2xl border bg-card/30 md:block"
-            aria-label="Connection context"
-          >
-            {preview ?? (
+                <div className="flex min-h-14 items-center justify-between gap-3 border-b px-3 py-2">
+                  <p className="pl-1 text-muted-foreground text-xs">
+                    {`${connectionCount} ${hasNextPage ? "connections shown" : connectionCount === 1 ? "connection" : "connections"}`}{" "}
+                    · Select a note or source to read its context
+                  </p>
+                </div>
+                <div
+                  ref={viewport}
+                  onScroll={saveSnapshot}
+                  className="h-[min(70dvh,42rem)] min-h-80 overflow-auto bg-card/30"
+                >
+                  <ExploreCanvas
+                    graph={graph}
+                    width={width}
+                    focusKey={focusKey}
+                    selectedKey={selectedKey}
+                    selectedEdgeKey={selectedEdge}
+                    camera={camera}
+                    onCamera={setCamera}
+                    onSelect={select}
+                    onDeselect={() => {
+                      setSelectedKey(undefined);
+                      setSelectedEdge(undefined);
+                    }}
+                  />
+                </div>
+              </section>
+              {hasNextPage && (
+                <Button
+                  variant="outline"
+                  disabled={isFetchingNextPage}
+                  onClick={() => void fetchNextPage()}
+                >
+                  Load more connections
+                </Button>
+              )}
+            </div>
+          }
+          preview={
+            preview ?? (
               <div className="space-y-3 p-6">
                 <Compass
                   className="size-6 text-muted-foreground"
@@ -256,9 +262,9 @@ export function ExploreView({
                   </Button>
                 )}
               </div>
-            )}
-          </aside>
-        </div>
+            )
+          }
+        />
       )}
       <Sheet
         open={mobile && Boolean(selected)}

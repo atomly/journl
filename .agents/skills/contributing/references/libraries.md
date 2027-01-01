@@ -45,6 +45,8 @@ versions wait on its dashboard until somebody ticks them.
 
 1. Read the change list of each package, not only the version number.
 2. Search the code for `Workaround for` and the name of the package. Delete each one
-   that the new version makes unnecessary, and run its test without it.
+   that the new version makes unnecessary, and run its test without it. Try every case
+   it was written for, on a phone's browser too: a closed issue covers the case of its
+   author, not all of ours.
 3. If the new version behaves differently, describe what a person notices.
 4. Keep packages on the same version that have to match, such as Tiptap's.

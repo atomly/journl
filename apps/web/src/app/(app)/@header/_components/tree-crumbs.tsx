@@ -10,7 +10,7 @@ import { usePageTitles } from "~/components/editor/use-page-title";
 import { CrumbSeparator } from "~/components/ui/crumb-separator";
 import { useIsMobile } from "~/components/ui/use-shell-viewport";
 import { useJournlAgent } from "~/hooks/use-journl-agent";
-import { pageName } from "~/lib/page-name";
+import { folderName, pageName } from "~/lib/page-and-folder-names";
 import { findLoadedPath, getLoadedTreeItems } from "~/trpc/cache/tree-cache";
 import { useTRPC } from "~/trpc/react";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
@@ -83,7 +83,7 @@ export function TreeCrumbs({
     placeholderData: loadedPath,
   });
   const nameOf = (item: (typeof path)[number]) => {
-    if (item.node_type === "folder") return item.name || "New folder";
+    if (item.node_type === "folder") return folderName(item.name);
     return pageName(
       item.id === pageId ? (editedTitle ?? item.name) : item.name,
     );

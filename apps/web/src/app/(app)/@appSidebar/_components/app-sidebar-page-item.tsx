@@ -28,7 +28,7 @@ import {
   SwipeActionReveal,
 } from "~/components/ui/swipe-action";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {
   DeletePageButton,

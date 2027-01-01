@@ -29,7 +29,7 @@ import { TreeDropLine } from "~/components/tree-drag-marks";
 import { useSidebarExpansion } from "~/hooks/use-sidebar-expansion";
 import { useTreeChildren } from "~/hooks/use-tree-children";
 import { TreeMoveProvider } from "~/hooks/use-tree-item-moves";
-import { pageName } from "~/lib/page-name";
+import { folderName, pageName } from "~/lib/page-and-folder-names";
 import type { TreeFolder, TreeItem, TreePage } from "~/lib/tree-model";
 import { getInfiniteSidebarTreeQueryOptions } from "~/trpc/options/sidebar-tree-query-options";
 import { useTRPC } from "~/trpc/react";
@@ -113,7 +113,7 @@ function DraggableFolderRow({
     disabled: isPending,
     edgeId: folder.edge_id,
     item: { kind: "folder", nodeId: folder.node_id },
-    label: folder.name || "New folder",
+    label: folderName(folder.name),
     open: isOpen,
     parentNodeId,
   });
@@ -155,13 +155,13 @@ function DraggableFolderRow({
                   type="button"
                   data-tree-drag-handle
                   aria-expanded={isOpen}
-                  aria-label={`${isOpen ? "Collapse" : "Expand"} ${folder.name || "New folder"}`}
+                  aria-label={`${isOpen ? "Collapse" : "Expand"} ${folderName(folder.name)}`}
                   onClick={() => setFolderOpen(folder.node_id, !isOpen)}
                   className="flex w-full min-w-0 items-center gap-1"
                 >
                   <TreeFolderIcon nodeId={folder.node_id} open={isOpen} />
                   <span className="line-clamp-1 min-w-0 flex-1 truncate text-left">
-                    {folder.name || "New folder"}
+                    {folderName(folder.name)}
                   </span>
                 </button>
               }
@@ -175,7 +175,7 @@ function DraggableFolderRow({
             ) : (
               <Link
                 href={folderHref}
-                aria-label={`Open ${folder.name || "New folder"}`}
+                aria-label={`Open ${folderName(folder.name)}`}
                 onPointerDown={(event) => {
                   event.stopPropagation();
                 }}

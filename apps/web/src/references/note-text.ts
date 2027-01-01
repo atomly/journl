@@ -2,7 +2,7 @@ import { type documentBlocks, zReferenceProps } from "@acme/document";
 import { describeExternal, type ReferencePreviewData } from "@acme/references";
 import { isRecord } from "~/lib/is-record";
 import { journalTitle } from "~/lib/journal-date";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 
 export function truncate(text: string, max: number) {
   const normalized = text.replace(/\s+/g, " ").trim();

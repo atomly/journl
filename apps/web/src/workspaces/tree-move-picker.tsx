@@ -5,6 +5,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type RefObject, useEffect, useRef } from "react";
 import { type MoveChoice, MovePicker } from "~/components/move-picker";
 import { useMoveTreeItem } from "~/hooks/use-move-tree-item";
+import { folderName } from "~/lib/page-and-folder-names";
 import { useWorkspaceTRPC } from "~/trpc/react";
 import { useMoveToWorkspace } from "./use-move-to-workspace";
 import { useWorkspaces } from "./use-workspaces";
@@ -76,7 +77,7 @@ export function TreeMovePicker({
           );
         },
       },
-      title: `Moved to ${folderId ? name || "New folder" : workspace.name}`,
+      title: `Moved to ${folderId ? folderName(name) : workspace.name}`,
       type: "success",
     });
   }

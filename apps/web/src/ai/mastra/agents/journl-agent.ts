@@ -1,4 +1,4 @@
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import type { WorkspaceScope } from "../../workspace-scope";
 import "server-only";
 

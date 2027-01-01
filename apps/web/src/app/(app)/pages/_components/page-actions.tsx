@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { PageTitle } from "~/components/editor/page-titles";
 import { PageMenu } from "~/components/note-menus";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import { useTRPC } from "~/trpc/react";
 import { TreeMovePicker } from "~/workspaces/tree-move-picker";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";

@@ -1,6 +1,6 @@
 export { getConnectedNotes, getNoteClusters } from "@acme/graph/connections";
 
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import type { RouterOutputs } from "~/trpc";
 
 type GraphPage = RouterOutputs["references"]["getGraph"];

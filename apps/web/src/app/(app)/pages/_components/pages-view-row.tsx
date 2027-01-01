@@ -24,7 +24,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { useNamed, useRename } from "~/components/editor/use-page-title";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import type { PageListItem } from "~/trpc";
 import { useTRPC } from "~/trpc/react";
 import type { MovingItem } from "~/workspaces/tree-move-picker";

@@ -6,7 +6,7 @@ import { CommandGroup, CommandItem, CommandList } from "@acme/ui/command";
 import { Skeleton } from "@acme/ui/skeleton";
 import { cn } from "@acme/ui/utils";
 import Link from "next/link";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import type { RouterOutputs } from "~/trpc";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 

@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { Calendar, FileText, Layers } from "lucide-react";
 import type { ComponentProps } from "react";
 import { journalDay, journalTitle } from "~/lib/journal-date";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 
 export type LinkableNote = {

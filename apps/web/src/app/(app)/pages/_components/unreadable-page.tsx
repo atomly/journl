@@ -1,5 +1,5 @@
 import { DocumentProblem } from "~/components/editor/document-problem";
-import { pageName } from "~/lib/page-name";
+import { pageName } from "~/lib/page-and-folder-names";
 
 /** Shown instead of the editor when the saved writing of a page is damaged. */
 export function UnreadablePage({ title }: { title: string }) {

@@ -74,6 +74,9 @@ own.
   lost".
 - Open a draft until the change is ready for review.
 - Keep the description up to date when the change moves on.
+- Start the branch name with `docs/`, `ci/` or `test/` only if the app stays the
+  same. Vercel makes no preview for those branches, because we can only have 100
+  deployments a day.
 
 ### Show how it looks
 

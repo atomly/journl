@@ -1,3 +1,5 @@
+import { folderName } from "./page-and-folder-names";
+
 export type MoveFolder = {
   name: string;
   node_id: string;
@@ -31,7 +33,7 @@ export type MoveRow = {
   label: string;
 };
 
-const nameOf = (folder: MoveFolder) => folder.name || "New folder";
+const nameOf = (folder: MoveFolder) => folderName(folder.name);
 
 /** The folders of a workspace in the order of its tree, by name. */
 function walk(folders: readonly MoveFolder[], movingId: string | undefined) {

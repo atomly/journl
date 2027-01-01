@@ -28,6 +28,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 import { useRef, useState } from "react";
 import type { useTreeItem } from "~/components/tree-drag";
 import { useTreeItemMoves } from "~/hooks/use-tree-item-moves";
+import { pageName } from "~/lib/page-and-folder-names";
 import { useWorkspaceId } from "~/workspaces/workspace-scope";
 import {
   DeletePageButton,
@@ -62,7 +63,7 @@ export function AppSidebarPageItem({
   const moves = useTreeItemMoves(
     page.node_id
       ? {
-          label: page.title || "New page",
+          label: pageName(page.title),
           node_id: page.node_id,
           parent_node_id: page.parent_node_id ?? null,
         }
@@ -75,7 +76,7 @@ export function AppSidebarPageItem({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Actions for ${page.title || "New page"}`}
+            aria-label={`Actions for ${pageName(page.title)}`}
             className="size-7 shrink-0 group-focus-within/page-row:pointer-events-auto group-focus-within/page-row:opacity-100 group-hover/page-row:pointer-events-auto group-hover/page-row:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
             onFocus={(event) => {
               actionTrigger.current = event.currentTarget;
@@ -176,9 +177,7 @@ export function AppSidebarPageItem({
                         aria-hidden="true"
                         className="size-4 shrink-0 text-muted-foreground group-focus-within/page-item:opacity-0 group-hover/page-item:opacity-0"
                       />
-                      <span className="truncate">
-                        {page?.title || "New page"}
-                      </span>
+                      <span className="truncate">{pageName(page?.title)}</span>
                     </Link>
                   }
                 />
@@ -206,15 +205,13 @@ export function AppSidebarPageItem({
                         aria-hidden="true"
                         className="size-4 shrink-0 text-muted-foreground group-focus-within/page-item:opacity-0 group-hover/page-item:opacity-0"
                       />
-                      <span className="truncate">
-                        {page?.title || "New page"}
-                      </span>
+                      <span className="truncate">{pageName(page?.title)}</span>
                     </Link>
                     {!!page && (
                       <button
                         type="button"
                         draggable
-                        aria-label={`Drag reference to ${page.title || "New page"}`}
+                        aria-label={`Drag reference to ${pageName(page.title)}`}
                         title="Drag into an editor to add a reference"
                         onDragStart={(event) => {
                           event.dataTransfer.effectAllowed = "copy";

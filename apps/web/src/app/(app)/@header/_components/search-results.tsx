@@ -6,6 +6,7 @@ import { CommandGroup, CommandItem, CommandList } from "@acme/ui/command";
 import { Skeleton } from "@acme/ui/skeleton";
 import { cn } from "@acme/ui/utils";
 import Link from "next/link";
+import { pageName } from "~/lib/page-and-folder-names";
 import type { RouterOutputs } from "~/trpc";
 import { WorkspaceIcon } from "~/workspaces/workspace-icon";
 
@@ -77,7 +78,7 @@ export function SearchResults({
                       <div className="font-normal text-base leading-6">
                         {note.type === "page" ? (
                           <HighlightedText query={query}>
-                            {note.header}
+                            {pageName(note.header)}
                           </HighlightedText>
                         ) : (
                           new Date(`${note.date}T00:00`).toLocaleDateString()

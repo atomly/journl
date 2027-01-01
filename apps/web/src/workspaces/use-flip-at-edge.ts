@@ -1,76 +1,27 @@
 "use client";
 
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { showGroup, shownGroup } from "@acme/ui/grouped-strip";
+import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { pointOf } from "~/lib/pointer";
 
 const EDGE_PX = 14;
 const EDGE_DELAY_MS = 500;
 
-/**
- * Scrolls a row of icons one group at a time: with the wheel, from the dots, or
- * by holding something dragged at either edge.
- */
-export function useGroupedStrip({
+/** Holding something dragged at an edge of the strip brings up the next group. */
+export function useFlipAtEdge({
   groups,
-  currentGroup,
   receiving,
+  strip,
 }: {
   groups: number;
-  currentGroup: number;
   /** Something from outside the strip is being dragged. */
   receiving: boolean;
+  strip: RefObject<HTMLElement | null>;
 }) {
-  const strip = useRef<HTMLDivElement>(null);
-  const [group, setGroup] = useState(0);
   const pointerX = useRef<number>(undefined);
   const edge = useRef<{ side: number; timer: ReturnType<typeof setTimeout> }>(
     undefined,
   );
-
-  const show = (next: number, behavior: ScrollBehavior = "smooth") => {
-    const element = strip.current;
-    element?.scrollTo({ behavior, left: next * element.clientWidth });
-  };
-  const measureGroup = () => {
-    const element = strip.current;
-    if (element?.clientWidth)
-      setGroup(Math.round(element.scrollLeft / element.clientWidth));
-  };
-
-  useLayoutEffect(() => {
-    const element = strip.current;
-    if (element)
-      element.scrollTo({
-        behavior: "instant",
-        left: currentGroup * element.clientWidth,
-      });
-  }, [currentGroup]);
-
-  useEffect(() => {
-    const element = strip.current;
-    if (!element || groups < 2) return;
-    let ready = 0;
-    // A mouse wheel only turns one way; let it page through sideways.
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY))
-        return;
-      event.preventDefault();
-      if (event.timeStamp < ready) return;
-      ready = event.timeStamp + 260;
-      element.scrollBy({
-        behavior: "smooth",
-        left: Math.sign(event.deltaY) * element.clientWidth,
-      });
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [groups]);
 
   const leaveEdge = () => {
     if (edge.current) clearTimeout(edge.current.timer);
@@ -90,9 +41,9 @@ export function useGroupedStrip({
     leaveEdge();
     if (!side) return;
     const flip = () => {
-      const next = Math.round(element.scrollLeft / element.clientWidth) + side;
+      const next = shownGroup(element) + side;
       if (next < 0 || next >= groups) return;
-      show(next);
+      showGroup(element, next);
       edge.current = { side, timer: setTimeout(flip, EDGE_DELAY_MS * 2) };
     };
     edge.current = { side, timer: setTimeout(flip, EDGE_DELAY_MS) };
@@ -124,7 +75,7 @@ export function useGroupedStrip({
       window.removeEventListener("touchmove", onMove, options);
       pointTo(undefined);
     };
-  }, [receiving, groups]);
+  }, [receiving, groups, strip]);
 
-  return { followEdge, group, leaveEdge, measureGroup, pointerX, show, strip };
+  return { followEdge, leaveEdge, pointerX };
 }

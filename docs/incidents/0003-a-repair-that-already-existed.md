@@ -101,8 +101,9 @@ Renovate pull request in November should have found it before we wrote anything.
   are added. In both cases, letters can land on the wrong line. So about 40 lines stay, marked with the
   version and the addresses. The rest goes.
 - Our tests found three more differences. One undo took back only one letter, which is repaired. The other
-  two are rare: the cursor after Home right after a click, and a drag that starts very fast. The pull
-  request names them, and we won't write workarounds for them.
+  two are rare. A key within 200 ms of the click into a note can be undone, and the next letter then lands
+  at the click. ProseMirror does that on purpose. And a drag that starts very fast selects text instead. The
+  pull request names both, and we won't write workarounds for them.
 - Renovate has new settings (#933). A trial run on a computer made one branch for each group.
 
 ## What went well, what went wrong, where we were lucky

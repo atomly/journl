@@ -67,7 +67,7 @@ export function JournalCrumbs() {
         render={
           <Button
             variant="ghost"
-            className="h-11 shrink-0 gap-1.5 rounded-lg px-2 font-semibold text-[15px]"
+            className="h-11 shrink-0 gap-1.5 rounded-lg px-2 font-semibold text-sm"
             aria-label={`${journalTitle(reading)}, open calendar`}
             data-journal-date={
               reading.slice(0, 4) === today.slice(0, 4) ? "short" : "long"

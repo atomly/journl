@@ -1,5 +1,4 @@
 import type { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
 import { useContext, useEffect } from "react";
 import {
   clearBlockSelection,
@@ -7,6 +6,7 @@ import {
   selectBlocks,
 } from "../engine/block-selection";
 import { blockAt } from "../engine/identity";
+import { cursorBelowNote, nearestCursor } from "../engine/selection";
 import { MarqueeContext } from "./block-marquee";
 import { useEditorEditable } from "./use-editor-editable";
 
@@ -44,10 +44,12 @@ export function useMarqueeEditor(editor: Editor | undefined) {
       placeCaret({ clientX, clientY }) {
         const { state, view } = editor;
         const found = view.posAtCoords({ left: clientX, top: clientY });
-        if (!found) return;
+        const cursor =
+          cursorBelowNote(view, clientY) ??
+          (found && nearestCursor(state.doc.resolve(found.pos)));
+        if (!cursor) return;
         // Tiptap's focus command waits for a frame, and would lose the next key.
-        const caret = TextSelection.near(state.doc.resolve(found.pos));
-        view.dispatch(state.tr.setSelection(caret));
+        view.dispatch(state.tr.setSelection(cursor));
         view.focus();
       },
       select(first, last) {

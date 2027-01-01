@@ -213,6 +213,10 @@
   --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
 
+  /* Sizes between Tailwind's own: 11px, and 13px between "xs" and "sm". */
+  --text-2xs: 0.6875rem;
+  --text-2sm: 0.8125rem;
+
   --radius-xs: calc(var(--radius) - 8px);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

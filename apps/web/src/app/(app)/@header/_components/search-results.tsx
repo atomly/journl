@@ -96,7 +96,7 @@ export function SearchResults({
                         )}
                       </div>
                       <div className="flex min-w-0 items-start justify-between gap-3 text-muted-foreground">
-                        <div className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.6]">
+                        <div className="line-clamp-2 min-w-0 flex-1 text-2sm leading-[1.6]">
                           <HighlightedText query={query} maxLength={120}>
                             {note.content}
                           </HighlightedText>
@@ -104,7 +104,7 @@ export function SearchResults({
                         {note.type === "page" && (
                           <time
                             dateTime={note.updated_at}
-                            className="shrink-0 whitespace-nowrap text-[11px] leading-[1.9]"
+                            className="shrink-0 whitespace-nowrap text-2xs leading-[1.9]"
                           >
                             Last updated{" "}
                             {new Date(note.updated_at).toLocaleDateString()}

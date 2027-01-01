@@ -32,7 +32,7 @@ export function AssistantIdentity() {
   );
   return (
     <div className="min-w-0 flex-1">
-      <h2 className="flex items-center gap-2 font-[720] text-[15px] leading-[1.55]">
+      <h2 className="flex items-center gap-2 font-[720] text-sm leading-[1.55]">
         <Sparkle
           aria-hidden="true"
           className="size-4 text-sidebar-accent-foreground"

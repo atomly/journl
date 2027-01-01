@@ -41,8 +41,12 @@ own.
 ## Validation
 
 - Run the checks that cover what you changed before you ask for review. CI
-  runs formatting, linting, type checks, builds, and unit, integration and
-  browser tests.
+  runs formatting, linting, type checks, builds, stories, and unit, integration
+  and editor key tests.
+- If you change the app, also run the browser tests of that part on your machine
+  before you ask for review: `pnpm --filter @acme/web test:browser <file>`. A
+  pull request runs only the browser tests that it changes. The merge queue runs
+  all of them, so a failure there comes late and holds up everybody.
 - Add tests for new or changed behavior. A test should check what the user or
   caller sees, not repeat how the code works.
 - For a bug fix, first write a test that fails, then fix the bug.
@@ -52,6 +56,10 @@ own.
 - A test that fails sometimes is a bug, in the app or in the test. Find the
   cause instead of starting the test again, and show it by making the test fail
   on demand. Don't hide it with retries, fixed waits or longer timeouts.
+- CI runs every browser test file that a pull request changes five times in each
+  browser. Each test needs data of its own for that, such as a new page, because
+  all five use the same database. To try it, add `--repeat-each=5` to
+  `pnpm --filter @acme/web test:browser <file>`.
 - Never make up results. Say which checks you ran, which failed, and which you
   skipped and why. Unit tests and static checks don't show that a browser flow
   works.
@@ -186,6 +194,13 @@ Correct factual errors and broken links in place. When the choice changes,
 write a new ADR, link back to the old one and mark the old record and its
 index row `Superseded by` with a link to the replacement. Keep the original
 reasoning and number. See [the former save queue](docs/decisions/0006-save-queue.md).
+
+### Post Incident Reviews
+
+Write one when a problem shows that a check, a rule or a habit was missing, such as
+a red main or a fault that comes back. The [reviews](docs/incidents/README.md) say
+when, how and from which template. An ADR records what we chose. A review records
+what went wrong and what prevents it.
 
 ## Agent contributions
 

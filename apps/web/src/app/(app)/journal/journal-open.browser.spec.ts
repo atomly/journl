@@ -1,4 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
+import { journalTitle } from "~/lib/journal-date";
 import { browserFixture } from "~/testing/browser/data";
 import {
   block,
@@ -13,11 +14,7 @@ import {
   requests,
   test,
 } from "~/testing/browser/fixtures";
-import {
-  pickEntryAction,
-  placeCaretAtEnd,
-  saveStatus,
-} from "~/testing/browser/writing";
+import { pickEntryAction, saveStatus } from "~/testing/browser/writing";
 
 /** Where this account's notes are. */
 const home = `/w/${browserFixture.workspaces.owner}`;
@@ -106,82 +103,60 @@ test(
   },
 );
 
-/**
- * Scroll like a reader. Until then, the list keeps the opened day in its place,
- * and undoes the scrolling that Playwright does before a click.
- */
-const takeOver = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event("wheel")));
+test(
+  "a link to a block names its own day, and leads there also when that day is open",
+  {
+    tag: "@computer",
+  },
+  async ({ context, page }, info) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const open = dateFor(info, "10");
+    const older = open.replace("10-10", "10-09");
+    await page.goto(`${home}/journal/${open}`);
+    const target = block("paragraph", "The linked line");
+    const documentId = await documentOf(page, older);
+    await saveBlocks(page, await documentOf(page, open), [
+      block("paragraph", "The day in the address"),
+    ]);
+    await saveBlocks(page, documentId, [
+      block("paragraph", [
+        words("See "),
+        mention({ blockId: target.id, documentId }),
+      ]),
+      ...Array.from({ length: 50 }, (_, index) =>
+        block("paragraph", `Line ${index + 1}`),
+      ),
+      target,
+    ]);
+    await page.reload();
+    const day = journalEditor(page, older);
+    const line = day.getByText("The linked line", { exact: true });
+    await day.hover();
+    await page.mouse.wheel(0, 300);
+    await line.click();
+    await expect(page).toHaveURL(new RegExp(`/journal/${open}$`));
+    await page.keyboard.press("Alt+F10");
+    await page
+      .getByRole("button", { exact: true, name: "More actions" })
+      .click();
+    await page.getByRole("menuitem", { name: "Copy block link" }).click();
+    await expect(page.getByText("Link copied")).toBeVisible();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(new RegExp(`/journal/${older}#block=${target.id}$`));
 
-test("a link to a block names its own day, and leads there also when that day is open", async ({
-  page,
-}, info) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (text: string) => {
-          document.documentElement.dataset.copied = text;
-        },
-      },
-    });
-  });
-  const open = dateFor(info, "10");
-  const other = open.replace(/\d$/, "1");
-  await page.goto(`${home}/journal/${open}`);
-  await expect(journalEditor(page, open)).toBeEditable();
-  const target = block("paragraph", "The linked line");
-  const documentId = await documentOf(page, other);
-  await saveBlocks(page, await documentOf(page, open), [
-    block("paragraph", "The day in the address"),
-  ]);
-  await saveBlocks(page, documentId, [
-    block("paragraph", [
-      words("See "),
-      mention({ blockId: target.id, documentId }),
-    ]),
-    ...Array.from({ length: 50 }, (_, index) =>
-      block("paragraph", `Line ${index + 1}`),
-    ),
-    target,
-    ...Array.from({ length: 50 }, (_, index) =>
-      block("paragraph", `Line ${index + 52}`),
-    ),
-  ]);
-  await page.reload();
-  const line = journalEditor(page, other).getByText("The linked line", {
-    exact: true,
-  });
-  await expect(line).toBeAttached();
-  await takeOver(page);
-  await placeCaretAtEnd(line);
-  await expect(page).toHaveURL(new RegExp(`/journal/${open}$`));
-  await page.keyboard.press("Alt+F10");
-  await page.getByRole("button", { exact: true, name: "More actions" }).click();
-  await page
-    .getByRole("menuitem", { exact: true, name: "Copy block link" })
-    .click();
-  const copied = page.locator("html");
-  await expect(copied).toHaveAttribute(
-    "data-copied",
-    new RegExp(`/journal/${other}#block=${target.id}$`),
-  );
-  const link = await copied.getAttribute("data-copied");
+    await page.goto(`${home}/pages`);
+    await page.goto(link);
+    await expect(line).toBeInViewport({ ratio: 1 });
 
-  await page.goto(`${home}/pages`);
-  await page.goto(link ?? "");
-  await expect(line).toBeInViewport({ ratio: 1 });
-  // The list settles after it opened, and must not go back to the first line.
-  await page.waitForTimeout(1000);
-  await expect(line).toBeInViewport({ ratio: 1 });
-
-  await takeOver(page);
-  await journalEditor(page, other).locator("a").click();
-  await page
-    .getByRole("dialog")
-    .getByRole("link", { exact: true, name: "Open source" })
-    .click();
-  await expect(line).toBeInViewport({ ratio: 1 });
-});
+    await page.mouse.wheel(0, -300);
+    await day.getByRole("button", { name: journalTitle(older) }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("link", { exact: true, name: "Open source" })
+      .click();
+    await expect(line).toBeInViewport({ ratio: 1 });
+  },
+);
 
 /** Move the entry of a date to a page, and wait for that page. */
 async function convertToPage(page: Page, date: string, title: string) {

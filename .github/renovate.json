@@ -5,19 +5,88 @@
   "lockFileMaintenance": {
     "description": "Refresh transitive dependencies weekly. Vulnerability alerts only cover direct ones.",
     "enabled": true,
-    "schedule": ["* 9 * * 1"]
+    "schedule": ["* * * * 1"]
   },
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
-      "description": "Keep the existing weekly cross-ecosystem dependency group, including the mise toolchain.",
-      "groupName": "all dependencies",
-      "groupSlug": "all-dependencies",
-      "matchManagers": ["npm", "github-actions", "mise"],
-      "separateMajorMinor": false,
-      "separateMinorPatch": false
+      "description": "Everything that has no group of its own below. The last matching group counts.",
+      "groupName": "other packages",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "next and react",
+      "matchPackageNames": [
+        "next",
+        "react",
+        "react-dom",
+        "@types/react",
+        "@types/react-dom",
+        "typescript",
+        "@typescript/*"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "interface",
+      "matchPackageNames": [
+        "@base-ui/react",
+        "@floating-ui/*",
+        "@lucide/icons",
+        "class-variance-authority",
+        "cmdk",
+        "lucide-react",
+        "tailwindcss",
+        "@tailwindcss/*",
+        "tw-animate-css"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "tests",
+      "matchPackageNames": [
+        "@playwright/test",
+        "playwright",
+        "vitest",
+        "@vitest/*",
+        "storybook",
+        "@storybook/*",
+        "jsdom",
+        "msw"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "assistant",
+      "matchPackageNames": ["ai", "@ai-sdk/*", "@mastra/*", "workflow"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "editor",
+      "matchPackageNames": [
+        "@tiptap/*",
+        "prosemirror-*",
+        "yjs",
+        "y-protocols",
+        "lowlight"
+      ],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"]
+    },
+    {
+      "groupName": "actions and tools",
+      "matchManagers": ["github-actions", "mise"]
+    },
+    {
+      "dependencyDashboardApproval": true,
+      "description": "A new major version starts when somebody ticks it on the Dependency Dashboard.",
+      "matchUpdateTypes": ["major"]
     }
   ],
-  "schedule": ["* 9 * * 1"],
+  "prBodyNotes": [
+    "Read the change lists. Search the code for `Workaround for` and the names of these packages, and delete what the new versions make unnecessary."
+  ],
+  "schedule": ["* * * * 1"],
   "timezone": "America/New_York",
   "vulnerabilityAlerts": {
     "enabled": true

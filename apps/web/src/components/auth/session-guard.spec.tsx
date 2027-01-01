@@ -122,6 +122,16 @@ test.each([
   expect(location.reload).not.toHaveBeenCalled();
 });
 
+test("an offline tab stays, and checks again once it is online", async () => {
+  getSession.mockRejectedValue(new TypeError("Failed to fetch"));
+  await recheck(() => window.dispatchEvent(new Event("focus")));
+  expect(location.replace).not.toHaveBeenCalled();
+
+  getSession.mockImplementation(signedOut);
+  await recheck(() => window.dispatchEvent(new Event("online")));
+  expect(location.replace.mock.calls).toEqual([[SIGN_IN]]);
+});
+
 test("another user's session reloads the page", async () => {
   getSession.mockImplementation(signedInAs("bob"));
   await recheck();

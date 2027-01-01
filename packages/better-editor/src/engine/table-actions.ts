@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
-  Selection,
+  TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
 import {
@@ -251,13 +251,31 @@ export function resizeTableAxis(
     let edited = false;
     command(selected, (change) => {
       for (const step of change.steps) tr.step(step);
-      tr.setSelection(Selection.fromJSON(tr.doc, change.selection.toJSON()));
       working = selected.apply(change);
       edited = true;
     });
     if (!edited) return null;
   }
   return tr;
+}
+
+/** Put the cursor in the first cell of a row or column that `tr` added. */
+export function writeInAddedAxis(
+  tr: Transaction,
+  id: string,
+  axis: TableAxis,
+  index: number,
+) {
+  const context = tableContext(tr, id);
+  if (!context) return tr;
+  const { map, start } = context;
+  // A merged cell can reach into it from before.
+  const added = axisCells(map, axis, index).find(
+    (pos) => map.findCell(pos)[axis === "row" ? "top" : "left"] === index,
+  );
+  return added === undefined
+    ? tr
+    : tr.setSelection(TextSelection.near(tr.doc.resolve(start + added + 1)));
 }
 
 /** One table menu/drag action is one undo event, separate from later typing. */

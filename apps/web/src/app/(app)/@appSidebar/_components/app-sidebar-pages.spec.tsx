@@ -8,7 +8,15 @@ import { AppSidebarPages } from "~/app/(app)/@appSidebar/_components/app-sidebar
 import { EditorOwnerProvider } from "~/components/editor/editor-writes";
 import { TreeDragProvider } from "~/components/tree-drag";
 
-const fixture = vi.hoisted(() => ({ mobile: false, move: vi.fn() }));
+const fixture = vi.hoisted(() => {
+  const folders: { node_id: string; node_type: string }[] = [];
+  return {
+    /** The folders that the open page is in. */
+    folders,
+    mobile: false,
+    move: vi.fn(),
+  };
+});
 vi.mock("~/workspaces/workspace-scope", () => ({
   useWorkspaceId: () => "w",
 }));
@@ -145,8 +153,11 @@ vi.mock("@tanstack/react-query", () => ({
   useIsFetching: () => 0,
   useIsMutating: () => 0,
   useMutation: () => ({ mutate: fixture.move }),
-  useQuery: () => ({}),
-  useQueryClient: () => ({ getQueriesData: () => [] }),
+  useQuery: () => ({ data: fixture.folders }),
+  useQueryClient: () => ({
+    getQueriesData: () => [],
+    prefetchInfiniteQuery: vi.fn(),
+  }),
 }));
 
 let container: HTMLDivElement;
@@ -155,6 +166,7 @@ let root: Root;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture.folders = [];
   fixture.mobile = false;
   fixture.move.mockReset();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
@@ -413,6 +425,20 @@ test("a folder that opened during a drag closes again, wherever the page goes", 
     expect(fixture.move).toHaveBeenCalledOnce();
     expect(folder("Expand")).not.toBeNull();
   }
+});
+
+test("a closed folder stays closed when the open page moves into it", async () => {
+  await render();
+  await mouse(pageLink("page"), "mousedown", 18);
+  await mouse(document, "mousemove", 54);
+  await mouse(document, "mouseup", 54);
+  expect(fixture.move).toHaveBeenCalledOnce();
+  // The folders of the open page open by themselves otherwise.
+  fixture.folders = [{ node_id: "folder-node", node_type: "folder" }];
+  await render();
+  expect(
+    container.querySelector("button[aria-label='Expand Target folder']"),
+  ).not.toBeNull();
 });
 
 test("Escape cancels a drag and closes what it opened", async () => {

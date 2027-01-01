@@ -80,7 +80,7 @@ function MapThreadCard({
   const workspaceId = useWorkspaceId();
   return (
     <div
-      className={`h-[230px] rounded-[2.5rem] border p-4 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/50" : data.linked ? "border-primary/50 bg-card" : "border-border/70 bg-card/60"}`}
+      className={`h-[230px] rounded-4xl border p-4 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/50" : data.linked ? "border-primary/50 bg-card" : "border-border/70 bg-card/60"}`}
     >
       <Handle type="target" position={targetPosition ?? Position.Left} />
       <h2>

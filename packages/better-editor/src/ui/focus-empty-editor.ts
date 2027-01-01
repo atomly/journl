@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Selection } from "@tiptap/pm/state";
 import type { PointerEvent } from "react";
-import { gapCursorAtEnd } from "../engine/selection";
+import { cursorBelowNote, gapCursorAtEnd } from "../engine/selection";
 
 /** Elements that handle their own presses. */
 const INTERACTIVE =
@@ -12,8 +12,9 @@ const INTERACTIVE =
  *
  * An empty editor is one line tall, but the area around it often looks like a
  * full sheet of paper. Use this as the `onPointerDown` of that area. Once there
- * is writing, the browser places the cursor on its own. It can't do that in a
- * note with only cards or dividers, so there the cursor goes below them.
+ * is writing, the browser places the cursor on its own. It can't do that below
+ * a last card or divider, or in a note with only those, so there the cursor
+ * goes below them.
  *
  * @param ignore - Selector for other content in that area, which is not blank.
  */
@@ -32,8 +33,9 @@ export function focusEmptyEditor(
     return;
   }
   const { doc, tr } = editor.state;
-  if (Selection.findFrom(doc.resolve(0), 1, true)) return;
-  const below = gapCursorAtEnd(doc);
+  const below = Selection.findFrom(doc.resolve(0), 1, true)
+    ? cursorBelowNote(editor.view, event.clientY)
+    : gapCursorAtEnd(doc);
   if (!below) return;
   editor.view.dispatch(tr.setSelection(below));
   // After the press, because the browser takes the focus away with it. Tiptap

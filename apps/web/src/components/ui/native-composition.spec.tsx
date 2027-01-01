@@ -23,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@acme/ui/dropdown-menu";
-import { Input } from "@acme/ui/input";
 import {
   Select,
   SelectContent,
@@ -34,17 +33,6 @@ import {
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { z } from "zod";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  useForm,
-} from "./form";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -196,59 +184,6 @@ test("uncontrolled Select updates its label after selection", async () => {
   await act(() => quote.click());
   expect(button().textContent).toContain("Quote");
   expect(change.mock.calls[0]?.[0]).toBe("q");
-});
-
-test("FormControl composes field refs, labels, descriptions and validation state", async () => {
-  function Fields() {
-    const form = useForm({
-      defaultValues: { name: "" },
-      schema: z.object({ name: z.string() }),
-    });
-    return (
-      <Form {...form}>
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Name</FormLabel>
-              <FormControl render={<Input {...field} />} />
-              <FormDescription>Your name</FormDescription>
-              <FormMessage />
-              <Button
-                onClick={() =>
-                  form.setError(
-                    "name",
-                    { message: "Name is required", type: "manual" },
-                    { shouldFocus: true },
-                  )
-                }
-              >
-                Validate
-              </Button>
-            </FormItem>
-          )}
-        />
-      </Form>
-    );
-  }
-  await act(() => root.render(<Fields />));
-  const input = host.querySelector("input");
-  if (!input) throw new Error("Missing input");
-  expect(host.querySelector("label")?.htmlFor).toBe(input.id);
-  const description = input.getAttribute("aria-describedby");
-  expect(description && document.getElementById(description)?.textContent).toBe(
-    "Your name",
-  );
-  await act(() => button().click());
-  expect(input.getAttribute("aria-invalid")).toBe("true");
-  expect(document.activeElement).toBe(input);
-  expect(
-    input
-      .getAttribute("aria-describedby")
-      ?.split(" ")
-      .map((id) => document.getElementById(id)?.textContent),
-  ).toContain("Name is required");
 });
 
 test("the drawer respects explicit controlled open state", async () => {

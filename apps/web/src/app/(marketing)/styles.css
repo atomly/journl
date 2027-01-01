@@ -466,16 +466,6 @@ body:has(.marketing .marketing-hero)::before {
   }
 }
 
-.marketing .btn.marketing-theme-toggle {
-  min-width: 44px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-.marketing .btn.marketing-theme-toggle:hover {
-  background: var(--secondary);
-}
-
 @media (min-width: 701px) and (max-width: 960px) {
   .marketing {
     --section: 44px;

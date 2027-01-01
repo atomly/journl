@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@acme/ui/dialog";
+import { FieldError } from "@acme/ui/field";
 import { Input } from "@acme/ui/input";
 import {
   Sheet,
@@ -33,6 +34,7 @@ import { ExploreCanvas } from "../../graph/_components/explore-canvas";
 import type { ExploreCamera } from "../../graph/_components/explore-flow";
 import { ExplorePreview } from "../../graph/_components/explore-preview";
 import { RelatedThreads, ThreadItems } from "./cluster-items";
+import { ExploreColumns } from "./explore-columns";
 import { ExploreError, PageButtons } from "./explore-overview";
 import { useExploreState } from "./explore-state";
 
@@ -267,8 +269,9 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
               <Pencil />
             </Button>
           </header>
-          <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="min-w-0 space-y-5">
+          <ExploreColumns
+            previewClassName="@2xl:top-24 @2xl:max-h-[calc(100dvh-7rem)]"
+            map={
               <section
                 className="overflow-hidden rounded-2xl border"
                 aria-label="Thread map"
@@ -322,17 +325,9 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
                   )}
                 </div>
               </section>
-              <RelatedThreads
-                clusterId={clusterId}
-                snapshotId={summary.data.snapshotId}
-              />
-              <ThreadItems
-                clusterId={clusterId}
-                snapshotId={summary.data.snapshotId}
-              />
-            </div>
-            <aside className="hidden min-w-0 md:sticky md:top-24 md:block md:max-h-[calc(100dvh-7rem)] md:self-start md:overflow-auto md:rounded-2xl md:border">
-              {preview ?? (
+            }
+            preview={
+              preview ?? (
                 <div className="p-5">
                   <h2 className="font-medium text-sm">Read the context</h2>
                   <p className="mt-2 text-muted-foreground text-sm leading-relaxed">
@@ -341,9 +336,18 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
                     to follow another thread.
                   </p>
                 </div>
-              )}
-            </aside>
-          </div>
+              )
+            }
+          >
+            <RelatedThreads
+              clusterId={clusterId}
+              snapshotId={summary.data.snapshotId}
+            />
+            <ThreadItems
+              clusterId={clusterId}
+              snapshotId={summary.data.snapshotId}
+            />
+          </ExploreColumns>
         </>
       )}
       <Sheet
@@ -396,9 +400,7 @@ export function ClusterExplorer({ clusterId }: { clusterId: string }) {
               autoFocus
             />
             {rename.isError && (
-              <p role="alert" className="text-destructive text-sm">
-                Could not rename this thread. Try again.
-              </p>
+              <FieldError>Could not rename this thread. Try again.</FieldError>
             )}
             <Button type="submit" disabled={!name.trim() || rename.isPending}>
               Save name

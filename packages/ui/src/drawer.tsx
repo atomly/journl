@@ -51,6 +51,9 @@ function Drawer({
   );
 }
 
+/** Lets a trigger or a link outside a drawer open and close it. */
+const createDrawerHandle = DrawerPrimitive.createHandle;
+
 function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 }
@@ -217,6 +220,7 @@ function DrawerDescription({
 }
 
 export {
+  createDrawerHandle,
   Drawer,
   DrawerClose,
   DrawerContent,

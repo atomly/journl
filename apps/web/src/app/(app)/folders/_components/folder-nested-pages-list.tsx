@@ -15,6 +15,7 @@ import {
 } from "@acme/ui/dropdown-menu";
 import { Input } from "@acme/ui/input";
 import { Skeleton } from "@acme/ui/skeleton";
+import { Spinner } from "@acme/ui/spinner";
 import { cn } from "@acme/ui/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -22,7 +23,6 @@ import {
   FileText,
   FolderClosed,
   FolderOpen,
-  Loader2,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -455,12 +455,9 @@ function DraggableFolderRow({
               <div className="ml-1 flex shrink-0 items-center gap-0.5">
                 {!isEditing ? (
                   isPending ? (
-                    <output className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" />
-                      <span className="sr-only">
-                        Folder is still being created
-                      </span>
-                    </output>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground">
+                      <Spinner aria-label="Folder is still being created" />
+                    </span>
                   ) : (
                     <Link
                       href={folderHref}

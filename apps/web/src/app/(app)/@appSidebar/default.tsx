@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@acme/ui/collapsible";
 import { Separator } from "@acme/ui/separator";
 import {
   SidebarFooter,
@@ -117,10 +122,10 @@ export default async function AppSidebar() {
         <>
           <Separator />
           <SidebarFooter data-development-tools>
-            <details>
-              <summary
+            <Collapsible>
+              <CollapsibleTrigger
                 title="Developer Tools"
-                className="cursor-pointer list-none px-2 py-1 text-muted-foreground text-xs"
+                className="cursor-pointer px-2 py-1 text-start text-muted-foreground text-xs"
               >
                 <span className="group-data-[collapsible=icon]:sr-only">
                   Developer Tools
@@ -129,11 +134,13 @@ export default async function AppSidebar() {
                   aria-hidden="true"
                   className="hidden size-4 group-data-[collapsible=icon]:inline"
                 />
-              </summary>
-              <Suspense fallback={<Skeleton />}>
-                <DynamicAppSidebarDevtools />
-              </Suspense>
-            </details>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <Suspense fallback={<Skeleton />}>
+                  <DynamicAppSidebarDevtools />
+                </Suspense>
+              </CollapsibleContent>
+            </Collapsible>
           </SidebarFooter>
         </>
       )}

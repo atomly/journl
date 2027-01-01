@@ -9,11 +9,9 @@ import { expect, waitFor } from "storybook/test";
  * `afterEach` of the addons.
  */
 export async function popupsSettled() {
-  await waitFor(
-    () =>
-      expect(
-        document.querySelector("[data-starting-style], [data-ending-style]"),
-      ).toBeNull(),
-    { timeout: 10_000 },
+  await waitFor(() =>
+    expect(
+      document.querySelector("[data-starting-style], [data-ending-style]"),
+    ).toBeNull(),
   );
 }

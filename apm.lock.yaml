@@ -279,21 +279,6 @@ dependencies:
     .agents/skills/storybook-setup/SKILL.md: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
   content_hash: sha256:d2d716877854fc014ba5bee13f449efe2c04e503592c5dccf64fb991e266578b
 - repo_url: storybookjs/skills
-  name: storybook-upgrade
-  host: github.com
-  resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
-  resolved_ref: v11.0.7
-  version: unknown
-  virtual_path: skills/storybook-upgrade
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/storybook-upgrade
-  - .agents/skills/storybook-upgrade/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/storybook-upgrade/SKILL.md: sha256:c61c45fac1f064fbbac30982314be3cd1cf4dae9dc363fac94339593bb728ea5
-  content_hash: sha256:68e8f968736eff784707ddde7539dbdcb45d944523c662938e1a01b4b23eaba3
-- repo_url: storybookjs/skills
   name: test-stories
   host: github.com
   resolved_commit: 2984d7950bfdb09e25b3a1389092d76b696d2511
@@ -437,27 +422,6 @@ dependencies:
     .agents/skills/workflow/references/testing.md: sha256:ff3196ed6fa8a29a7366735aff826b1ebe6607243ee331b085b54d794ec4a7fd
     .agents/skills/workflow/references/usage.md: sha256:8b17d838de32e2ddf7cf392de6172895a20b790581fcf7ba120ad961c50ae138
   content_hash: sha256:821819ccefb96b39b8e18b15b746abe18d5be860d7953c97cc899d8d4bdac7e1
-  carried_licenses:
-  - path: LICENSE.md
-    source: LICENSE.md
-    hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
-- repo_url: vercel/workflow
-  name: workflow-init
-  host: github.com
-  resolved_commit: 37fd50dd5a1f952d74ceee0013874d6fa85c9609
-  resolved_ref: workflow@5.13.2
-  version: unknown
-  virtual_path: skills/workflow-init
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/workflow-init
-  - .agents/skills/workflow-init/LICENSE.md
-  - .agents/skills/workflow-init/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/workflow-init/LICENSE.md: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
-    .agents/skills/workflow-init/SKILL.md: sha256:c2c9c94090d8d8bb4deada0ae5e3444c657462a7a0aae5d448ba65912c16a639
-  content_hash: sha256:53405fec9c27a0b337b9b5b28aa3dd30333dc245cf5a97011df08839fa544011
   carried_licenses:
   - path: LICENSE.md
     source: LICENSE.md
@@ -1149,24 +1113,6 @@ deployments:
   content_hash: sha256:5c58411a97c1690798d81541f9abd84b5c28b8f36caf2efe51cfc66c28cddac7
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/storybook-upgrade
-  runtime: null
-  scope: project
-  owners:
-  - storybookjs/skills/skills/storybook-upgrade
-  active_owner: storybookjs/skills/skills/storybook-upgrade
-  content_hash: null
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/storybook-upgrade/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - storybookjs/skills/skills/storybook-upgrade
-  active_owner: storybookjs/skills/skills/storybook-upgrade
-  content_hash: sha256:c61c45fac1f064fbbac30982314be3cd1cf4dae9dc363fac94339593bb728ea5
-- kind: project-relative
-  target: agent-skills
   value: .agents/skills/test-stories
   runtime: null
   scope: project
@@ -1300,33 +1246,6 @@ deployments:
   - vercel/workflow/skills/workflow
   active_owner: vercel/workflow/skills/workflow
   content_hash: null
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/workflow-init
-  runtime: null
-  scope: project
-  owners:
-  - vercel/workflow/skills/workflow-init
-  active_owner: vercel/workflow/skills/workflow-init
-  content_hash: null
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/workflow-init/LICENSE.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel/workflow/skills/workflow-init
-  active_owner: vercel/workflow/skills/workflow-init
-  content_hash: sha256:1478317a3aa0506e6d2ed3b23b2c8b3f8d08af491c6f666325a1a4e2f9d59163
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/workflow-init/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel/workflow/skills/workflow-init
-  active_owner: vercel/workflow/skills/workflow-init
-  content_hash: sha256:c2c9c94090d8d8bb4deada0ae5e3444c657462a7a0aae5d448ba65912c16a639
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/workflow/LICENSE.md

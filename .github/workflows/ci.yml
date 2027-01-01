@@ -171,6 +171,11 @@ jobs:
         if: needs.stack-policy.outputs.run == 'true'
         uses: ./tooling/github/setup
 
+      # A security update moves one package alone, and can leave its siblings behind.
+      - name: Check that packages get the versions they ask for
+        if: needs.stack-policy.outputs.run == 'true'
+        run: pnpm peers check
+
       - name: Check that the skills match their lock file
         if: needs.stack-policy.outputs.run == 'true'
         run: |

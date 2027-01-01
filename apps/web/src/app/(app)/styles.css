@@ -511,26 +511,6 @@ body:has([data-slot="dialog-content"][data-open])
   z-index: 4501;
 }
 
-/* Backdrop blur is progressive enhancement. Keep the scrim when the renderer
-   cannot paint it; never emulate the effect by filtering application content. */
-[data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
-  background: var(--scrim);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-.opaque-mode
-  [data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more),
-  (forced-colors: active) {
-  [data-slot="sheet-overlay"]:has(~ [data-slot="sidebar"][data-mobile="true"]) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
 /* A hidden mobile header releases its floating space. Matching inner padding
    keeps the document's normal-flow position and scrollTop unchanged. Sticky
    controls use the newly available top edge instead of an empty ambient band. */

@@ -730,6 +730,9 @@ export function createReplica(
     doc.transact(() => visit(fragment), local);
   }
 
+  const idOf = (type: Y.XmlElement | Y.XmlText | Y.XmlHook) =>
+    Y.createRelativePositionFromTypeIndex(type, 0).type;
+
   /**
    * Identify the Yjs nodes behind each block.
    *
@@ -742,15 +745,12 @@ export function createReplica(
       const id = element.getAttribute("id");
       if (element.nodeName === BLOCK && id) {
         const body = element.get(0);
-        const wrapperId = Y.createRelativePositionFromTypeIndex(
-          element,
-          0,
-        ).type;
-        const bodyId =
+        const nodes =
           body instanceof Y.XmlElement
-            ? Y.createRelativePositionFromTypeIndex(body, 0).type
-            : null;
-        identities.set(id, JSON.stringify([wrapperId, bodyId]));
+            ? // Inserting a reference can replace the text beside it.
+              [body, ...body.toArray().filter((it) => it instanceof Y.XmlText)]
+            : [];
+        identities.set(id, JSON.stringify([element, ...nodes].map(idOf)));
       }
       for (const child of element.toArray()) {
         if (child instanceof Y.XmlElement) visit(child);
@@ -777,8 +777,8 @@ export function createReplica(
     return false;
   }
 
-  /** Identify the Yjs nodes of the cells of a table, row by row. */
-  function tableCells(id: string): string[][] {
+  /** Identify the Yjs nodes of the cells of a table and their texts, by row. */
+  function tableCells(id: string) {
     const [table] = fragment.createTreeWalker(
       (element) =>
         element instanceof Y.XmlElement &&
@@ -790,9 +790,14 @@ export function createReplica(
         ? element.toArray().filter((child) => child instanceof Y.XmlElement)
         : [];
     return nodes(nodes(table)[0]).map((row) =>
-      nodes(row).map((cell) =>
-        JSON.stringify(Y.createRelativePositionFromTypeIndex(cell, 0).type),
-      ),
+      nodes(row).map((cell) => ({
+        id: JSON.stringify(idOf(cell)),
+        textNodes: JSON.stringify(
+          [...cell.createTreeWalker((node) => node instanceof Y.XmlText)].map(
+            idOf,
+          ),
+        ),
+      })),
     );
   }
 

@@ -8,12 +8,8 @@ import {
 } from "../spec/reader";
 import { walkBlocks } from "../spec/tree";
 import type { DocumentDefinition } from "../spec/types";
-import {
-  addedInline,
-  endsWithInline,
-  joinInline,
-  mergeInline,
-} from "./merge-text";
+import { mergeMovedText, type Texts } from "./follow-text";
+import { addedInline, mergeInline } from "./merge-text";
 
 type Content = InlineContent | TableContent | undefined;
 
@@ -241,35 +237,21 @@ function mergeData(
   };
 }
 
-/**
- * Paragraphs that one side joined onto the end of the block before them, as
- * Backspace at the start of a paragraph does. Maps each joined block to the
- * block it went into.
- */
-function joinedBlocks(base: Tree, side: Tree) {
-  const isText = textPredicate(base.definition);
-  const joined = new Map<string, string>();
-  for (const [id, { data }] of base.entries) {
-    if (side.has(id) || !isText(data)) continue;
-    const siblings = base.children(base.parent(id));
-    const before = siblings[siblings.indexOf(id) - 1];
-    const target = before === undefined ? undefined : side.data(before);
-    const text = textOf(data);
-    if (
-      before !== undefined &&
-      isText(target) &&
-      isText(base.data(before)) &&
-      hasText(text) &&
-      !same(textOf(base.data(before)), textOf(target)) &&
-      endsWithInline(textOf(target), text)
-    )
-      joined.set(id, before);
-  }
-  return joined;
-}
-
 const hasText = (content: InlineContent | undefined) =>
-  content !== undefined && joinInline(content, undefined).length > 0;
+  content !== undefined && content.length > 0;
+
+/** The text of every block that holds text. */
+export function textsOf(
+  blocks: readonly DocumentBlock[],
+  definition: DocumentDefinition,
+): Texts {
+  const isText = textPredicate(definition);
+  const texts = new Map<string, InlineContent | undefined>();
+  walkBlocks(blocks, ({ id, children: _, ...data }) => {
+    if (isText(data)) texts.set(id, textOf(data));
+  });
+  return texts;
+}
 
 /**
  * Merge two versions of a document that changed the same blocks, the way
@@ -279,8 +261,8 @@ const hasText = (content: InlineContent | undefined) =>
  *   letters stay and every deletion applies.
  * - A block that one side removed while the other typed in it is removed, but
  *   the letters typed into it stay, where it was.
- * - Typing in a paragraph that the other side joined onto the one before it
- *   ends up in the joined paragraph.
+ * - Text that one side joined with another block, or split off, stays once, with
+ *   what the other typed in it. See `mergeMovedText`.
  * - If both sides moved a block, the saved place wins.
  *
  * A table has no letters to keep once its rows, or the whole table, are gone.
@@ -314,18 +296,15 @@ export function mergeBlocks(
   const movedHere = movedBlocks(base, incoming);
   const movedThere = movedBlocks(base, saved);
 
-  // Joined paragraphs: the text goes into the block before, from both sides.
-  const joins = new Map([
-    ...joinedBlocks(base, saved),
-    ...joinedBlocks(base, incoming),
-  ]);
-  const joinedInto = new Map<string, string[]>();
-  for (const [id, target] of joins)
-    joinedInto.set(target, [...(joinedInto.get(target) ?? []), id]);
+  const movedTexts = mergeMovedText({
+    base: textsOf(versions.base, options.definition),
+    incoming: textsOf(versions.incoming, options.definition),
+    saved: textsOf(versions.saved, options.definition),
+  });
 
   /**
    * What is left of a block that `removedIn` deleted and `edited` typed in:
-   * only the typed letters, or nothing.
+   * only the typed letters, and text that was moved into it, or nothing.
    *
    * @throws If it was a table, or became one, and has new writing.
    */
@@ -336,11 +315,13 @@ export function mergeBlocks(
   ): Draft | undefined => {
     const original = base.data(id);
     const data = edited.data(id);
-    if (!original || !data || removedIn.has(id) || joins.has(id)) return;
+    if (!original || !data || removedIn.has(id)) return;
     if (!isText(original) || !isText(data)) {
       if (isAtom(data) || same(data.content, original.content)) return;
       throw new Error(UNSAFE);
     }
+    const text = movedTexts.get(id);
+    if (text) return hasText(text) ? { ...data, content: text } : undefined;
     const typed = textOf({ ...data, content: options.typedContent?.(id) });
     const added =
       typed === undefined
@@ -406,32 +387,28 @@ export function mergeBlocks(
     if (!incoming.has(id) && result.has(id) && !remnants.has(id))
       result.remove(id, survives);
   }
-  for (const id of joins.keys())
-    if (result.has(id)) result.remove(id, survives);
 
   for (const [id, data] of remnants) {
     const entry = result.entries.get(id);
     if (entry) entry.data = data;
   }
 
-  const versionOf = (tree: Tree, id: string): Draft | undefined => {
-    const data = tree.data(id);
-    const joined = joinedInto.get(id);
-    if (!data || !joined) return data;
-    // Treat the joined paragraphs as already joined on both sides.
-    let content = textOf(data);
-    for (const other of joined) {
-      if (!tree.has(other)) continue;
-      content = joinInline(content, textOf(tree.data(other)));
-    }
-    return { ...data, content };
-  };
-
   for (const [id, entry] of result.entries) {
     if (remnants.has(id)) continue;
-    const original = versionOf(base, id);
-    const current = versionOf(saved, id);
-    const data = versionOf(incoming, id);
+    const original = base.data(id);
+    const current = saved.data(id);
+    const data = incoming.data(id);
+    const text = movedTexts.get(id);
+    if (text) {
+      const shape =
+        original && current && data
+          ? mergeShape(original, current, data)
+          : entry.data;
+      // One of them made something else of it.
+      if (!isText(shape)) throw new Error(UNSAFE);
+      entry.data = { ...shape, content: text };
+      continue;
+    }
     if (!original || !current || !data) continue;
     if (isAtom(data)) {
       // Targets are indivisible, even when Yjs merged individual attributes.
@@ -445,9 +422,9 @@ export function mergeBlocks(
       continue;
     }
     const bothChanged = !same(current, original) && !same(data, original);
-    const typed = joinedInto.has(id) ? undefined : options.typedContent?.(id);
+    const typed = options.typedContent?.(id);
     entry.data =
-      (bothChanged && !joinedInto.has(id) && options.mergedText(id)) ||
+      (bothChanged && options.mergedText(id)) ||
       (bothChanged && typed !== undefined
         ? { ...mergeShape(original, current, data), content: typed }
         : mergeData(original, current, data, options.definition));

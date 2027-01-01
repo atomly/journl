@@ -1,3 +1,4 @@
+import { decodeUpdate } from "yjs";
 import { createReplica } from "../engine/collaboration";
 import { firstBlock } from "../engine/compile";
 import { createEditorId } from "../engine/id";
@@ -78,7 +79,9 @@ export function mergeWrite(
     // A change that was undone before the save leaves no block different. What
     // others wrote in the same table still has to be compared with it.
     let writesInTable: boolean;
+    let deletes: boolean;
     try {
+      deletes = decodeUpdate(options.update).ds.clients.size > 0;
       writesInTable = candidate.applyUpdate(options.update);
       try {
         after = candidate.blocks();
@@ -94,7 +97,7 @@ export function mergeWrite(
     let structural =
       !after ||
       writesInTable ||
-      changedStructure(before, identities, candidate, after);
+      changedStructure(before, identities, candidate, after, deletes);
     if (stale && (structural || options.structureChanged)) {
       const current = createReplica({ definition, update: options.state });
       try {
@@ -109,7 +112,7 @@ export function mergeWrite(
         after = candidate.blocks();
         structural =
           writesInTable ||
-          changedStructure(before, identities, candidate, after);
+          changedStructure(before, identities, candidate, after, deletes);
       } finally {
         current.destroy();
       }

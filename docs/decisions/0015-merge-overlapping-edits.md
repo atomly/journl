@@ -59,6 +59,57 @@ field identifies that repeated portion. Merging on receipt of a newer saved
 state advances the local base even if typing never pauses. Without that step
 each write would repeat more of the text that is already saved.
 
+### Text is followed, not blocks
+
+A block or a Yjs node that is gone does not mean that its text is gone. Joining
+two paragraphs puts the text of one into the other. Splitting one puts its end
+into a new block. Inserting a reference can make Yjs replace the text beside it.
+
+Two people edit the paragraphs `tea` and `milk`. One joins `milk` onto `tea`. The
+other moves `tea` below `milk`, and joins it there. Each of them removed a block
+that the other one wrote into. Going by blocks, a word gets lost, although nobody
+deleted it.
+
+So the merge follows each letter from the common start to where each side has it:
+
+- A letter goes only if one side removed it and put it nowhere else.
+- A letter that one side moved is where that side put it, and only there. If both
+  moved it, the saved place wins.
+- A typed letter stays behind the letter that it was typed behind, wherever that
+  one is now.
+
+| Two people do this | Result |
+| --- | --- |
+| Join the same paragraphs in opposite directions | One paragraph, in the saved order |
+| Split a line in the same place | The text once, and an empty line, as with two presses of Enter |
+| One splits a line, the other types behind that place | The typing is in the new line |
+| One types in a paragraph, the other puts a reference in it | Both stay |
+
+Nothing records a move, so the text has to tell. Text counts as moved if a block
+is gone and most of its text is in another block, or if the end of a block is in
+a new one. In doubt it counts as typed. Two people who each move the same text in
+a way that this does not recognize then have it twice. That can happen in
+paragraphs of a few letters, and if one of them splits a line twice.
+
+The guess can also be wrong the other way, and then new text loses letters. It
+takes a new line that holds more than half of an old one by chance, at its start
+or end, and a person who deletes some of those letters in the old line:
+
+| | |
+| --- | --- |
+| Old line | `back the time most this which` |
+| One person replaces the note, with a new line | `for will when time most this w` |
+| The other deletes the start of the old line and types `"x` | `this which"x` |
+| Result | `for will whenthis w"x` |
+
+The words `time most` are gone from the new line. This happened about once when
+1,000 lines of random common words replaced 1,000 others.
+
+Comparing two texts letter by letter is slow if they differ, and somebody can
+replace all of a long note while another person types. So the merge looks up
+short pieces of a text in an index of the new text, and compares it only with
+the block that shares the most.
+
 ### Yjs merges tables, except what it cannot follow
 
 Yjs has a node for each row and cell. The node stays when people type in it and
@@ -66,13 +117,14 @@ when they add or remove other rows and columns, so both changes survive. When
 one side also moved the whole table, which gives it new nodes, that side's
 change is repeated on the original nodes, as for text.
 
-Yjs gets three things wrong, and the result still looks valid:
+Yjs gets four things wrong, and the result still looks valid:
 
 - A move writes the text of one cell into another. Typing in the old cell then
   ends up beside the wrong text.
 - A new row has the columns that its writer saw. It is too short or too long if
   somebody else added or removed one.
 - Writing in a removed row or column is gone.
+- Writing in a cell can be gone if somebody else put a reference into that cell.
 
 Such a write is refused, as for a missing base. The editor pauses and keeps the
 text. It is also refused if the cells don't show what happened:
@@ -100,6 +152,7 @@ wrong "not moved" would put text into another row, so in doubt the answer is
 | One adds a row, the other adds or removes a column | Refused |
 | One removes a row or column, the other types in it | Refused |
 | One moves a row or column, the other changes the table | Refused |
+| Type in a cell, and one puts a reference into it | Refused |
 | Change the table into another block while the other types in it | Refused |
 
 Filling up a short row is not an answer. The empty cell has to go under the new
@@ -171,6 +224,7 @@ still changes what the writer edits next.
 ## Evidence
 
 - [Text merge implementation](../../packages/better-editor/src/collaboration/merge-text.ts) documents the limits of inferring insertions.
+- [Tests of complete writes](../../packages/better-editor/src/collaboration/merge-write.spec.ts) run each case above in both save orders, and random pairs of edits.
 - [Table tests](../../packages/better-editor/src/collaboration/merge-tables.spec.ts) run each case in both save orders, on the server and in the browser.
 - [Title tests](../../apps/web/src/components/editor/page-titles.spec.ts) cover lost answers, closed tabs and renames from two devices.
 - [#556](https://github.com/atomly/journl/pull/556) added text, table and block merges.

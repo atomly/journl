@@ -21,7 +21,7 @@ import type { InlineContent } from "../spec/reader";
 type Format = { styles: Record<string, string | boolean>; href?: string };
 
 /** One letter, or one inline atom, which is never split. */
-type Atom = { key: string; format: Format; node?: Inline };
+export type Atom = { key: string; format: Format; node?: Inline };
 
 type Inline = Exclude<InlineContent, string>[number];
 
@@ -37,7 +37,7 @@ function atomKey(type: string, props: unknown) {
   });
 }
 
-function atomsOf(content: InlineContent | undefined): Atom[] {
+export function atomsOf(content: InlineContent | undefined): Atom[] {
   if (content === undefined) return [];
   if (typeof content === "string") return letters(content, { styles: {} });
   return content.flatMap((part: Inline): Atom[] => {
@@ -67,10 +67,10 @@ function letters(text: string, format: Format): Atom[] {
   return Array.from(text, (key) => ({ format, key }));
 }
 
-const sameFormat = (a: Format, b: Format) =>
+export const sameFormat = (a: Format, b: Format) =>
   a.href === b.href && JSON.stringify(a.styles) === JSON.stringify(b.styles);
 
-function contentOf(atoms: readonly Atom[]): InlineContent {
+export function contentOf(atoms: readonly Atom[]): InlineContent {
   const parts: Inline[] = [];
   for (const atom of atoms) {
     if (atom.node) {
@@ -187,26 +187,6 @@ export function addedInline(
 ): InlineContent | undefined {
   const added = changes(atomsOf(base), atomsOf(edited)).added.flat();
   return added.length ? contentOf(added) : undefined;
-}
-
-/** Whether `content` ends with `tail`, letter for letter. */
-export function endsWithInline(
-  content: InlineContent | undefined,
-  tail: InlineContent | undefined,
-) {
-  const all = atomsOf(content);
-  const end = atomsOf(tail);
-  if (end.length > all.length) return false;
-  const offset = all.length - end.length;
-  return end.every((atom, i) => all[offset + i]?.key === atom.key);
-}
-
-/** Join two pieces of text, as joining two paragraphs does. */
-export function joinInline(
-  first: InlineContent | undefined,
-  second: InlineContent | undefined,
-): InlineContent {
-  return contentOf([...atomsOf(first), ...atomsOf(second)]);
 }
 
 /** The letters of a text, without their formatting. References count as letters. */

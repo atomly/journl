@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
 import { decodeBytes } from "@acme/better-editor/collaboration/document-transport";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
@@ -34,8 +35,8 @@ export type MissingValues = {
  *
  * It was made when somebody opened the note for the first time, so a note that
  * nobody opened since has only blocks. Run it before and right after the
- * release that no longer does that, and delete it then. Running it again
- * changes only what is missing.
+ * release that no longer does that. Running it again changes only what is
+ * missing.
  *
  * Each note has a transaction of its own, so people can go on writing.
  *
@@ -134,14 +135,15 @@ function blocksIn(state: string) {
  * Where two notes differ, such as "2.content.0.text", without saying how.
  *
  * Older notes wrote the same in other ways: text without styles as one string,
- * and "children" also when there are none.
+ * text with the same styles in several runs, and "children" also when there are
+ * none.
  */
-function firstDifference(
+export function firstDifference(
   before: readonly DocumentBlock[],
   after: readonly DocumentBlock[],
 ) {
   const compare = (one: unknown, other: unknown, at: string[]): string => {
-    if (Object.is(one, other)) return "";
+    if (isDeepStrictEqual(one, other)) return "";
     if (!isObject(one) || !isObject(other)) return at.join(".");
     for (const key of new Set([...Object.keys(one), ...Object.keys(other)])) {
       const plain = key === "content" ? runsOf : withoutEmpty;
@@ -160,7 +162,27 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const withoutEmpty = (value: unknown) =>
   Array.isArray(value) && !value.length ? undefined : value;
-const runsOf = (content: unknown) =>
-  typeof content === "string" && content
-    ? [{ styles: {}, text: content, type: "text" }]
-    : withoutEmpty(content === "" ? undefined : content);
+
+/** Text as the editor keeps it, with equal neighbors as one run. */
+function runsOf(content: unknown) {
+  if (typeof content === "string")
+    return content ? [{ styles: {}, text: content, type: "text" }] : undefined;
+  if (!Array.isArray(content)) return content;
+  const runs: unknown[] = [];
+  for (const run of content) {
+    const last = runs.at(-1);
+    if (
+      isText(run) &&
+      isText(last) &&
+      isDeepStrictEqual(run.styles, last.styles)
+    )
+      runs[runs.length - 1] = { ...last, text: last.text + run.text };
+    else runs.push(run);
+  }
+  return withoutEmpty(runs);
+}
+
+const isText = (
+  run: unknown,
+): run is Record<string, unknown> & { text: string } =>
+  isObject(run) && run.type === "text" && typeof run.text === "string";

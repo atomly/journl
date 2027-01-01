@@ -14,7 +14,7 @@ import { emptyDocument } from "@acme/document/empty-document";
 import { historicalFixtures, parityBlocks } from "@acme/document/fixtures";
 import { beforeEach, expect, test } from "vitest";
 import { createPostgresFixture } from "~/testing/postgres";
-import { storeMissingValues } from "./store-missing-values";
+import { firstDifference, storeMissingValues } from "./store-missing-values";
 
 const { client, db } = createPostgresFixture({
   BlockEdge: schema.BlockEdge,
@@ -98,6 +98,39 @@ async function readBlocks(documentId: string) {
     inValue: inValue.map(asValue),
   };
 }
+
+const text = (text: string, styles = {}) => ({
+  styles,
+  text,
+  type: "text" as const,
+});
+type Runs = ReturnType<typeof text>[];
+/** Text with the same styles in several runs, and the same in one. */
+const pieces = [
+  text("one"),
+  text("\n"),
+  text("two"),
+  text("!", { bold: true }),
+];
+const joined = [text("one\ntwo"), text("!", { bold: true })];
+const link = (content: Runs) => ({
+  content,
+  href: "https://example.invalid/",
+  type: "link" as const,
+});
+/** A paragraph, a link and a table cell that hold the same. */
+const noteWith = (runs: Runs): DocumentBlock[] => [
+  { content: runs, id: "text", type: "paragraph" },
+  { content: [link(runs)], id: "link", type: "paragraph" },
+  {
+    content: {
+      rows: [{ cells: [{ content: runs, type: "tableCell" }] }],
+      type: "tableContent",
+    },
+    id: "table",
+    type: "table",
+  },
+];
 
 /** Rows say "no children" and "text without styles" in another way. */
 function asValue({
@@ -194,4 +227,30 @@ test("a note that can't be read is left alone and named, and the others go on", 
   const after = await readAll();
   expect(after.blocks).toEqual(before.blocks);
   expect(after.values).toHaveLength(1);
+});
+
+test("text in several runs is the same note, in a paragraph, a link and a cell", async () => {
+  const rows = documentRows(noteWith(pieces));
+  const id = await addNote({ edges: rows.edges, nodes: rows.blocks });
+
+  const { failed, written } = await storeMissingValues(db, { isTrial: false });
+
+  expect({ failed, written }).toEqual({ failed: [], written: 1 });
+  const { inValue } = await readBlocks(id);
+  expect(inValue).toMatchObject(
+    noteWith(joined).map(({ content, type }) => ({ content, type })),
+  );
+});
+
+test.each([
+  ["text", [text("one\ntwo."), text("!", { bold: true })]],
+  ["styles", [text("one\n"), text("two!", { bold: true })]],
+  ["order", [text("two\none"), text("!", { bold: true })]],
+  ["missing end", [text("one\ntwo")]],
+])("a note with other %s is not the same", (_, other) => {
+  const different = noteWith(other);
+  for (const [index, block] of noteWith(pieces).entries())
+    expect(firstDifference([block], different.slice(index, index + 1))).toMatch(
+      /^0\.content/,
+    );
 });

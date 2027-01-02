@@ -1,6 +1,6 @@
 # 0018 · Compose document definitions and keep application behavior outside BetterEditor
 
-Accepted · 2026-12-18 · Revised 2026-12-24
+Accepted · 2026-12-18 · Revised 2027-01-02
 
 [0019](0019-structured-table-cells.md) supersedes the table cell compatibility rule.
 
@@ -32,6 +32,7 @@ Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definition
 [editing and React](#from-a-paste-to-a-visible-reference),
 [opening and saving](#open-a-saved-copy-and-edit-it),
 [collaboration](#when-another-tab-moves-the-paragraph),
+[other ways to keep a note](#other-ways-to-keep-a-note),
 [compatibility](#compatibility-and-adoption) or
 [verification](#consequences-and-verification).
 
@@ -1058,6 +1059,71 @@ or moves the text. [`SaveNotice`](../../apps/web/src/components/editor/save-noti
 is that icon. When there is no text to show,
 [`DocumentProblem`](../../apps/web/src/components/editor/document-problem.tsx)
 takes its place. Both have a story for each case.
+
+## Other ways to keep a note
+
+The server keeps a note twice, and only one of the two is the original:
+
+| Stored | Holds | Used for |
+| --- | --- | --- |
+| The Yjs state, in `document_collaboration` | The note as the editor opens and merges it. Each letter has a number that never changes. | Editing. This is the original. |
+| The blocks, in `block_node` and `block_edge` | The same note as readable rows, made from the state in the same transaction | Search, references, the assistant and previews |
+
+[#964](https://github.com/atomly/journl/issues/964) renames the first table to
+`document_content`, because every note has one, also a note that one person writes alone.
+
+### Why the state is stored, and not made from the blocks
+
+A phone and a laptop open the same note: "Buy milk" and "Call Ana". The phone
+puts "1. " in front of the first line. Then the laptop types " tonight" after
+"Call Ana". We ran this with the package's own code:
+
+| The server kept | The note afterwards |
+| --- | --- |
+| The state | "1. Buy milk", "Call Ana tonight" |
+| Only the blocks, and made a new state from them | "1. Buy milk", "Call  tonightAna" |
+
+The laptop says, for example, "after letter 16". In the new state, letter 16 is
+another one. Nobody gets an error. Hocuspocus
+[warns about the same](https://tiptap.dev/docs/hocuspocus/guides/persistence).
+
+Storing it costs little. We measured paragraphs of about 180 letters:
+
+| Blocks | Make the state from blocks | Open the state | Size | Compressed |
+| --- | --- | --- | --- | --- |
+| 100 | 20 ms | 8 ms | 30 KB | 3 KB |
+| 1,000 | 70 ms | 13 ms | 303 KB | 27 KB |
+| 10,000 | 609 ms | 170 ms | 3 MB | 261 KB |
+
+On 2027-01-02, Journl had 562 notes. Their states took 0.9 MB together, and the largest 31 KB.
+
+### What else we looked at
+
+| Instead | What it would give us | Why not now | Look again when |
+| --- | --- | --- | --- |
+| **[Hocuspocus](https://tiptap.dev/docs/hocuspocus/getting-started/overview)**, Tiptap's open server for Yjs. We read version 4.11.0. | A finished server and client, and the cursors of other people | It keeps open notes in memory, and [needs Redis](https://tiptap.dev/docs/hocuspocus/server/extensions/redis) when more than one server runs, as on Vercel. It confirms an edit before the database has it. It merges with Yjs alone, which was right in 83 % of [our random pairs of edits](https://github.com/atomly/journl/issues/849). With our rules on top it was 98 %. | Journl moves to a server that runs all the time. It stores the same Yjs state, so that stays possible. |
+| **A list of edit steps**, with [`prosemirror-collab`](https://github.com/ProseMirror/prosemirror-collab) and no Yjs | One store instead of two, and a history of every edit | The library has only the part in the browser. Storing and ordering the steps, offline edits and moved blocks would be our work. Opening a note would hardly get faster: 1,000 blocks take 13 ms today. | The redesigned editor has been in use for a while, and two stores cause faults |
+| **One state per block**, or per part of a note | Opening only a part of a very long note | The order of the blocks, and a selection or an undo across them, would need a second mechanism | Notes get longer than about 1,000 blocks |
+| **Making the state in the browser** | Nothing to store twice | It has the same fault as above: two tabs give the same letter different numbers | – |
+
+### Earlier versions of a note
+
+A version history doesn't need another library. Each save already has a
+revision. An older state and the changes saved after it would be enough to show
+and restore a version. [#700](https://github.com/atomly/journl/issues/700) measured
+what keeping them costs. It can come later without a change of the client or the
+transport. A list of steps would bring such a history with it.
+
+### The cursors of other people
+
+[#968](https://github.com/atomly/journl/issues/968) adds them after the redesign,
+with Hocuspocus as the reference: a tab sends its place beside the edits, the
+server passes it on and never stores it, and a tab that goes quiet disappears.
+Use the format that Yjs editors share,
+[`y-protocols/awareness`](https://github.com/yjs/y-protocols), and Tiptap's
+[own extension](https://tiptap.dev/docs/editor/extensions/functionality/collaboration-caret)
+to draw them. BetterEditor gets a name and a color from the application, and
+knows nothing about accounts.
 
 ## Compatibility and adoption
 

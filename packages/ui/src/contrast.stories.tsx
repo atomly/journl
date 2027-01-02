@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "./tabs";
 const surfaces = {
   Background: "bg-background",
   Card: "bg-card",
+  "Glass popup": "border border-glass-popup-edge bg-glass-popup shadow-md",
   Page: "bg-(--page-background)",
   Paper: "bg-(--paper)",
   Popup: "border border-popover-edge bg-popover shadow-md",

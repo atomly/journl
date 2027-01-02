@@ -283,10 +283,20 @@ body:has([data-slot="dialog-content"][data-open])
   width: var(--sidebar-width-icon);
 }
 [data-slot="sidebar-inner"] {
+  /* Only the still light is behind a sidebar. Blurring that again in every
+     frame of a scroll takes a lot of time, and nobody can see it. */
+  --glass-filter: none;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--glass-edge);
   border-radius: 24px;
+}
+@media (701px <= width <= 1100px) {
+  /* Here a sidebar opens over the note. */
+  [data-slot="sidebar-inner"] {
+    --glass: var(--glass-header);
+    --glass-filter: var(--glass-filter-header);
+  }
 }
 :is([data-side="left"], [data-mobile="true"]) [data-active] {
   font-weight: 650;

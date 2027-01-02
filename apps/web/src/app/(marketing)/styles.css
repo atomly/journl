@@ -96,9 +96,9 @@ body {
   max-width: 1312px;
   padding: 16px 24px;
 }
-/* Keep motion local to the landing hero. Other pages use the shared backdrop. */
-body:has(.marketing .marketing-hero)::before {
-  animation: none;
+/* Here text lies on the light itself, without glass in between. */
+body:has(.marketing)::before {
+  opacity: 0.4;
 }
 .marketing .marketing-hero {
   display: flow-root;

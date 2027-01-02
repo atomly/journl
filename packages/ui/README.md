@@ -40,6 +40,18 @@ materials. Import `@acme/ui/materials.css` once in the consumer stylesheet. The
 component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
 uses the solid fallback; system transparency and contrast preferences do the same.
 
+The values of glass are tokens in `theme.css`, and three classes use them:
+
+| Class | For |
+| --- | --- |
+| `bg-glass` | A panel that stands beside the text, such as the sidebar |
+| `bg-glass-header` | A bar that text scrolls under |
+| `bg-glass-popup` | A menu, a small panel or a drawer that opens over text |
+
+Menus, popovers, lists and drawers are glass already. To make one solid, give it
+another background, such as `bg-sidebar`. Don't write a `backdrop-filter` of your
+own: the solid fallback wouldn't reach it. Dialogs, tooltips and toasts stay solid.
+
 ## Sidebar
 
 `sidebar.tsx` is shadcn's file. A plain `shadcn add sidebar` also overwrites our

@@ -123,7 +123,7 @@ export function NoteLinkList({
         </CommandGroup>
       )}
       {switchable && (
-        <CommandGroup className="sticky bottom-0 not-first:mt-1 rounded-none not-first:border-t bg-popover p-0 not-first:pt-1">
+        <CommandGroup className="sticky bottom-0 not-first:mt-1 rounded-none not-first:border-t bg-glass-popup-bar p-0 not-first:pt-1">
           <CommandItem
             className="max-md:min-h-11"
             onSelect={() => onPick(notes.length)}

@@ -40,13 +40,14 @@ materials. Import `@acme/ui/materials.css` once in the consumer stylesheet. The
 component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
 uses the solid fallback; system transparency and contrast preferences do the same.
 
-The values of glass are tokens in `theme.css`, and three classes use them:
+The values of glass are tokens in `theme.css`, and these classes use them:
 
 | Class | For |
 | --- | --- |
 | `bg-glass` | A panel that stands beside the text, such as the sidebar |
 | `bg-glass-header` | A bar that text scrolls under |
 | `bg-glass-popup` | A menu, a small panel or a drawer that opens over text |
+| `bg-glass-popup-bar` | A row that stays while the list of such a menu scrolls under it |
 
 Menus, popovers, lists and drawers are glass already. To make one solid, give it
 another background, such as `bg-sidebar`. Don't write a `backdrop-filter` of your

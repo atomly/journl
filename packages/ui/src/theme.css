@@ -302,6 +302,12 @@
   background: var(--glass-popup);
   backdrop-filter: var(--glass-filter-popup);
 }
+/* For a row that stays while the list of such a menu scrolls under it. A blur
+   doesn't reach that list, so this has the color of the glass and is solid. */
+@utility bg-glass-popup-bar {
+  background:
+    linear-gradient(var(--glass-popup), var(--glass-popup)), var(--background);
+}
 
 @layer base {
   * {

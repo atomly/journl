@@ -48,17 +48,12 @@ test.each([true, false])(
         },
       ]);
       if (!move || !paste) throw new Error("Missing fixture updates");
-      const options = {
+      const result = mergeWrite({
+        ancestor,
         definition: handbook,
-        stale: true,
         state: (moveFirst ? moved : typed).snapshot(),
-        structureChanged: moveFirst,
         update: moveFirst ? paste : move,
-      };
-      expect(() => mergeWrite({ ...options, ancestor: undefined })).toThrow(
-        expect.objectContaining({ reason: "too-old" }),
-      );
-      const result = mergeWrite({ ...options, ancestor });
+      });
       expect(result.after).toMatchObject([
         { children: [{ content: [mention], id: "a" }], id: "b" },
       ]);
@@ -112,9 +107,7 @@ test.each(["b", "c"])(
     const result = mergeWrite({
       ancestor,
       definition: handbook,
-      stale: true,
       state: write(first),
-      structureChanged: true,
       update: write(first === "b" ? "c" : "b"),
     });
     expect(result.after.flatMap((block) => block.children ?? [])).toMatchObject(
@@ -168,9 +161,7 @@ test.each([true, false])(
       const result = mergeWrite({
         ancestor,
         definition,
-        stale: true,
         state: (styleFirst ? styled : typed).snapshot(),
-        structureChanged: styleFirst,
         update: styleFirst ? typing : style,
       });
       const cells = [

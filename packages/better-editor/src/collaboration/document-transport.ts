@@ -1,4 +1,3 @@
-import { encodeStateVectorFromUpdate } from "yjs";
 import { z } from "zod/v4";
 
 /**
@@ -12,23 +11,12 @@ export type DocumentSnapshot = {
   state: string;
 };
 
-/** One batch of edits. People and agents send the same thing. */
+/** One batch of edits. It is saved once, however often it arrives. */
 export type DocumentWrite = {
-  /** Chosen by the writer. An ID is saved once, however often it arrives. */
-  id: string;
   documentId: string;
-  /** Saved revision that the edits were made on. */
-  base: number;
-  /** What the writer has, so that the answer holds only the rest. */
-  stateVector: string;
+  /** What the writer has, without these edits. See `snapshotOf`. */
+  known: string;
   update: string;
-  /**
-   * The saved copy at `base`. Leave it out at first, and send the same write
-   * again with it when the receipt says `saved: false`.
-   */
-  baseState?: string;
-  /** The part of `update` that an earlier write already saved. */
-  resumes?: string;
 };
 
 export type DocumentUpdate = {
@@ -40,14 +28,13 @@ export type DocumentUpdate = {
 
 export type DocumentReceipt = {
   /**
-   * False if blocks were moved, removed or retyped since `base`, and merging
-   * needs the version the edits were made on. Nothing was stored. Send the
-   * same write again with `baseState`.
+   * False if somebody else changed the same thing. Nothing was stored. Repeat
+   * the edits on top of `latest`, and send that.
    */
   saved: boolean;
   /**
-   * What the writer is missing. When `saved` is true and there is no `update`,
-   * the saved document is `base` plus exactly this write.
+   * What the writer is missing. Without an `update`, that is nothing: the saved
+   * document is what it had, with this write.
    */
   latest: DocumentUpdate;
 };
@@ -78,30 +65,35 @@ export type DocumentTransport = {
   /**
    * What the reader is missing.
    *
-   * @param stateVector - What it has.
+   * @param known - What it has. See `snapshotOf`.
    */
-  read(documentId: string, stateVector: string): Promise<DocumentUpdate>;
+  read(documentId: string, known: string): Promise<DocumentUpdate>;
   commit(write: DocumentWrite): Promise<DocumentReceipt>;
   /** @returns A function that stops following. */
   subscribe?(documentId: string, listener: DocumentListener): () => void;
 };
 
+const STATUS = { missing: 404, outdated: 426, refused: 422 };
+
 /**
  * Trying again cannot help.
  *
- * - `missing`: the document does not exist, or this person may not edit it. The
+ * - `missing`: the document does not exist, or this request may not edit it. The
  *   two look the same on purpose.
  * - `refused`: this can never be saved or read, for example because it is
  *   damaged. Nothing was changed.
  * - `outdated`: this copy of the application is too old. Reload it.
  */
 export class DocumentError extends Error {
+  /** As in HTTP. */
+  readonly status: number;
   constructor(
     readonly reason: "missing" | "refused" | "outdated",
     options?: ErrorOptions,
   ) {
     super(`The document could not be read or saved: ${reason}.`, options);
     this.name = "DocumentError";
+    this.status = STATUS[reason];
   }
 }
 
@@ -110,17 +102,3 @@ export const encodeBytes = (bytes: Uint8Array) =>
 
 /** @throws If the text is not base64. */
 export const decodeBytes = (text: string) => z.util.base64ToUint8Array(text);
-
-const stateVectors = new WeakMap<DocumentSnapshot, string>();
-
-/** What someone who has exactly this copy has. */
-export function stateVectorOf(snapshot: DocumentSnapshot) {
-  let vector = stateVectors.get(snapshot);
-  if (vector === undefined) {
-    vector = encodeBytes(
-      encodeStateVectorFromUpdate(decodeBytes(snapshot.state)),
-    );
-    stateVectors.set(snapshot, vector);
-  }
-  return vector;
-}

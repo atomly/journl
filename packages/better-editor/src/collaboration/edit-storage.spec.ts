@@ -8,11 +8,11 @@ import { openTab } from "./open-tabs";
 const indexedDbDevice = (locks?: null) => () => {
   const factory = new IDBFactory();
   return {
-    openTab(account = "ada") {
+    openTab(storageKey = "ada") {
       const tab = locks === null ? openTab(noLocks) : openTab();
       return {
         close: tab.close,
-        storage: createIndexedDbStorage({ account, factory, tab }),
+        storage: createIndexedDbStorage({ factory, storageKey, tab }),
       };
     },
   };
@@ -31,9 +31,9 @@ describeEditStorage("IndexedDB without Web Locks", indexedDbDevice(null));
 describeEditStorage("memory", () => {
   const devices = new Map<string, ReturnType<typeof createDevice>>();
   return {
-    openTab(account = "ada") {
-      const device = devices.get(account) ?? createDevice();
-      devices.set(account, device);
+    openTab(storageKey = "ada") {
+      const device = devices.get(storageKey) ?? createDevice();
+      devices.set(storageKey, device);
       const storage = device.openTab();
       return { close: () => device.closeTab(storage), storage };
     },
@@ -81,8 +81,8 @@ test("a browser that blocks IndexedDB fails each call, and works once it allows 
     throw new DOMException("Blocked", "InvalidStateError");
   };
   const storage = createIndexedDbStorage({
-    account: "ada",
     factory,
+    storageKey: "ada",
     tab: openTab(),
   });
   await expect(storage.take()).rejects.toThrow("Blocked");
@@ -94,8 +94,8 @@ test("a browser that blocks IndexedDB fails each call, and works once it allows 
 test("a newer version of the app can upgrade the database", async () => {
   const factory = new IDBFactory();
   const storage = createIndexedDbStorage({
-    account: "ada",
     factory,
+    storageKey: "ada",
     tab: openTab(),
   });
   expect(await storage.count()).toBe(0);
@@ -108,7 +108,7 @@ test("a newer version of the app can upgrade the database", async () => {
   await expect(storage.count()).rejects.toThrow();
 });
 
-test("a server keeps nothing, and shares nothing between people", async () => {
+test("a server keeps nothing, and shares nothing", async () => {
   const storage = indexedDbStorage("ada");
   expect(indexedDbStorage("ada")).not.toBe(storage);
   expect(await storage.take()).toEqual([]);

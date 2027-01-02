@@ -4,9 +4,10 @@ import { openTab, type Tab } from "./open-tabs";
 const DATABASE = "better-editor-unsent-edits";
 const VERSION = 1;
 const STORE = "edits";
-const BY_ACCOUNT = "account";
+const BY_KEY = "account";
 
 type Row = UnsentEdits & {
+  /** The `storageKey`. Rows that are on devices already have this name for it. */
   account: string;
   savedAt: number;
   /** The tab that sends it. */
@@ -30,25 +31,22 @@ let thisTab: Tab | undefined;
 const storages = new Map<string, EditStorage>();
 
 /**
- * Keep the unsent edits of one account in this browser's IndexedDB.
+ * Keep unsent edits in this browser's IndexedDB, until they are sent or `clear`
+ * is called.
  *
- * It returns the same object for the same account, so a component can call it
- * while it renders. Nothing is opened until edits are read or stored.
+ * It returns the same object for the same key, so a component can call it while
+ * it renders. Nothing is opened until edits are read or stored.
  *
- * Another account never sees these edits. Call `clear` when the person signs
- * out. Do not call it when a session expires, so that the edits are still
- * there when the same person signs in again.
- *
- * @param account - Names the account, for example its user ID.
+ * @param storageKey - Any name. Only the same one finds the edits again.
  */
-export function indexedDbStorage(account: string): EditStorage {
+export function indexedDbStorage(storageKey: string): EditStorage {
   // A server renders for many people. It must not remember any of them.
   if (typeof window === "undefined") return { ...nothingKept };
-  const existing = storages.get(account);
+  const existing = storages.get(storageKey);
   if (existing) return existing;
   thisTab ??= openTab();
-  const storage = createIndexedDbStorage({ account, tab: thisTab });
-  storages.set(account, storage);
+  const storage = createIndexedDbStorage({ storageKey, tab: thisTab });
+  storages.set(storageKey, storage);
   return storage;
 }
 
@@ -64,15 +62,15 @@ const nothingKept: EditStorage = {
   take: async () => [],
 };
 
-/** The storage of one account in one tab. */
+/** The storage of one key in one tab. */
 export function createIndexedDbStorage({
-  account,
   factory,
+  storageKey,
   tab,
 }: {
-  account: string;
   /** Another IndexedDB, for tests. */
   factory?: IDBFactory;
+  storageKey: string;
   tab: Tab;
 }): EditStorage {
   let opening: Promise<IDBDatabase> | undefined;
@@ -99,14 +97,14 @@ export function createIndexedDbStorage({
     return result;
   }
   const allOf = async (rows: IDBObjectStore) =>
-    (await request(rows.index(BY_ACCOUNT).getAll(account))).filter(isRow);
+    (await request(rows.index(BY_KEY).getAll(storageKey))).filter(isRow);
 
   const listeners = new Set<() => void>();
   const tellListeners = () => {
     for (const listener of [...listeners]) listener();
   };
   tab.onCleared((cleared) => {
-    if (cleared === account) tellListeners();
+    if (cleared === storageKey) tellListeners();
   });
 
   return {
@@ -114,10 +112,10 @@ export function createIndexedDbStorage({
       // Open documents forget their edits, even if the device never answers.
       tellListeners();
       await transact("readwrite", async (rows) => {
-        const keys = await request(rows.index(BY_ACCOUNT).getAllKeys(account));
+        const keys = await request(rows.index(BY_KEY).getAllKeys(storageKey));
         for (const key of keys) rows.delete(key);
       });
-      tab.announceCleared(account);
+      tab.announceCleared(storageKey);
     },
     async count() {
       const rows = await transact("readonly", allOf);
@@ -130,7 +128,7 @@ export function createIndexedDbStorage({
     onTabClosed: tab.onClosed,
     async put({ documentId, edits, id }) {
       const row: Row = {
-        account,
+        account: storageKey,
         documentId,
         edits,
         id,
@@ -140,7 +138,7 @@ export function createIndexedDbStorage({
       await transact("readwrite", (rows) => void rows.put(row));
     },
     async remove(id) {
-      await transact("readwrite", (rows) => void rows.delete([account, id]));
+      await transact("readwrite", (rows) => void rows.delete([storageKey, id]));
     },
     async take() {
       // Others must see this tab before it takes anything over.
@@ -175,7 +173,7 @@ async function openDatabase(factory: IDBFactory, onClosed: () => void) {
   opening.onupgradeneeded = () => {
     opening.result
       .createObjectStore(STORE, { keyPath: ["account", "id"] })
-      .createIndex(BY_ACCOUNT, "account");
+      .createIndex(BY_KEY, "account");
   };
   const database = await request(opening);
   database.onclose = onClosed;

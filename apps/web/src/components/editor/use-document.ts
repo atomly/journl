@@ -10,7 +10,6 @@ import { useSaveState } from "@acme/better-editor/ui/use-save-state";
 import { journlDocument } from "@acme/document/definition";
 import { useEffect, useEffectEvent, useMemo } from "react";
 import type { DocumentWriter } from "~/ai/client/document-edit-session";
-import type { DocumentEvent } from "~/documents/events";
 import { useEditorWrites } from "./editor-writes";
 
 /** For a dialog that needs all writing on the server first. */
@@ -50,11 +49,9 @@ export function useDocument(
 
   useEffect(() => writes.open(documentId, href), [documentId, href, writes]);
 
-  const heard = useEffectEvent((event: DocumentEvent) =>
-    onSaved?.(event.revision),
-  );
+  const heard = useEffectEvent((revision: number) => onSaved?.(revision));
   useEffect(
-    () => follow(documentId, (event) => heard(event)),
+    () => follow(documentId, ({ revision }) => heard(revision)),
     [documentId, follow],
   );
 

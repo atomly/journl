@@ -1,8 +1,6 @@
 import { alias, and, desc, eq, ilike, sql } from "@acme/db";
 import type { DbTransaction } from "@acme/db/client";
 import {
-  BlockEdge,
-  BlockNode,
   Document,
   DocumentCollaboration,
   DocumentCommit,
@@ -11,13 +9,13 @@ import {
   TreeEdge,
   TreeNode,
 } from "@acme/db/schema";
+import { duplicateBlock } from "@acme/document";
 import { TRPCError } from "@trpc/server";
 import { canEditDocument } from "~/documents/access";
+import { editorServer } from "~/documents/editor-server";
 import { pageRenamed } from "~/events/definitions";
 import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
-import { queueDocumentEmbedding } from "~/workflows/document-embedding-outbox";
-import { rebuildReferenceProjection } from "./blocks";
 import type { Db } from "./db";
 import { createDocument } from "./document";
 import { addToTree, lockTree, type TreeDestination } from "./tree/order";
@@ -92,46 +90,37 @@ export async function createPage(
   );
 }
 
-/** Copy a page with its writing, right below the original. */
-export async function duplicatePage(
-  tx: DbTransaction,
-  author: Author,
-  pageId: string,
-) {
-  const { workspaceId } = author;
-  await lockTree(tx, workspaceId);
-  const source = await tx.query.Page.findFirst({
+/**
+ * Copy a page with its writing, right below the original. Its blocks get their
+ * own IDs.
+ */
+export async function duplicatePage(db: Db, author: Author, pageId: string) {
+  const { userId, workspaceId } = author;
+  const source = await db.query.Page.findFirst({
     where: { id: pageId, workspace_id: workspaceId },
   });
   if (!source) throw notFound();
-  const place = await findPlace(tx, workspaceId, { page_id: source.id });
-  const document = await createDocument(tx, author);
-  const item = await createPage(
-    tx,
-    author,
-    { document_id: document.id, title: source.title },
-    {
-      anchor_edge_id: place?.edge_id,
-      parent_node_id: place?.parent_node_id ?? null,
-      position: "after",
-    },
-  );
-  const blocks = await copyBlocks(
-    tx,
-    workspaceId,
-    source.document_id,
-    document.id,
-  );
-  // References and search text come from the copy, so they are never stale.
-  await rebuildReferenceProjection(tx, workspaceId, document.id, blocks);
-  await queueDocumentEmbedding(tx, {
-    id: document.id,
-    updatedAt: document.updated_at,
+  const original = await editorServer.open(source.document_id, { userId });
+  const blocks = original
+    .getBlocks()
+    .map((block) => duplicateBlock(block, () => crypto.randomUUID()));
+  return db.transaction(async (tx) => {
+    await lockTree(tx, workspaceId);
+    await lockExploreOwner(tx, workspaceId);
+    const place = await findPlace(tx, workspaceId, { page_id: source.id });
+    const { id, updated_at } = await createDocument(tx, author, blocks);
+    const item = await createPage(
+      tx,
+      author,
+      { document_id: id, title: source.title, updated_at },
+      {
+        anchor_edge_id: place?.edge_id,
+        parent_node_id: place?.parent_node_id ?? null,
+        position: "after",
+      },
+    );
+    return { ...item, document: { id, updated_at } };
   });
-  return {
-    ...item,
-    document: { id: document.id, updated_at: document.updated_at },
-  };
 }
 
 /** A new title for a page, and the title that the person saw and replaced. */
@@ -148,7 +137,7 @@ export type Rename = {
  * Change a page's title, if it is still the one that the person replaced.
  *
  * A rename is saved once, however often it arrives. Its ID is kept with the
- * IDs of edits, which only a page has that was opened before.
+ * saved value, which only a note from before 2027 can lack.
  *
  * It asks for the account, not the workspace. The page can move while a rename
  * waits on a device.
@@ -226,57 +215,4 @@ export async function renamePage(
     { to: page.workspace_id, tx },
   );
   return answer(page, true);
-}
-
-/** Copy the blocks of one document to another. The copies get their own IDs. */
-async function copyBlocks(
-  tx: DbTransaction,
-  workspaceId: string,
-  from: string,
-  to: string,
-) {
-  const blocks = await tx
-    .select()
-    .from(BlockNode)
-    .where(
-      and(
-        eq(BlockNode.workspace_id, workspaceId),
-        eq(BlockNode.document_id, from),
-      ),
-    );
-  if (!blocks.length) return [];
-  const copyIds = new Map(
-    blocks.map((block) => [block.id, crypto.randomUUID()]),
-  );
-  const copyOf = (id: string) => {
-    const copyId = copyIds.get(id);
-    if (!copyId) throw new Error(`Block ${id} was not copied.`);
-    return copyId;
-  };
-  const copies = blocks.map((block) => ({
-    ...block,
-    document_id: to,
-    id: copyOf(block.id),
-    parent_id: block.parent_id ? (copyIds.get(block.parent_id) ?? null) : null,
-  }));
-  await tx.insert(BlockNode).values(copies);
-  const edges = await tx
-    .select()
-    .from(BlockEdge)
-    .where(
-      and(
-        eq(BlockEdge.workspace_id, workspaceId),
-        eq(BlockEdge.document_id, from),
-      ),
-    );
-  if (edges.length)
-    await tx.insert(BlockEdge).values(
-      edges.map((edge) => ({
-        ...edge,
-        document_id: to,
-        from_id: copyOf(edge.from_id),
-        to_id: copyOf(edge.to_id),
-      })),
-    );
-  return copies;
 }

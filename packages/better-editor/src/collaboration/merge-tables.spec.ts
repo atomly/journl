@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { markEdit } from "../engine/check-write";
 import { openReplica, seedCollaborationState } from "../engine/collaboration";
 import type { InlineContent } from "../spec/reader";
 import {
@@ -6,16 +7,11 @@ import {
   parseBlock,
   testDocument,
 } from "../testing/contract";
-import { createMemoryAdapter } from "../testing/memory-adapter";
+import { createMemoryDocuments } from "../testing/memory-documents";
 import { tableCells } from "../testing/table";
-import { createDocumentServer } from "./document-server";
-import {
-  DocumentError,
-  decodeBytes,
-  encodeBytes,
-  stateVectorOf,
-} from "./document-transport";
+import { DocumentError, decodeBytes, encodeBytes } from "./document-transport";
 import { replayEdits } from "./replay";
+import { saveEdit } from "./save-edit";
 
 /** Rows are separated by `/` and cells by `|`. */
 const parse = (rows: string) =>
@@ -86,8 +82,10 @@ async function edit(rows: string, first: Edits, second: Edits) {
     revision: 0,
     state: encodeBytes(base),
   };
-  const { adapter } = createMemoryAdapter<typeof testDocument>(snapshot);
-  const documents = createDocumentServer({ adapter, definition: testDocument });
+  const { documents } = createMemoryDocuments(
+    { definition: testDocument },
+    snapshot,
+  );
   const [mine, theirs] = [second, first].map((edits) => {
     const copy = openReplica({ definition: testDocument, update: base });
     const before = copy.stateVector();
@@ -98,13 +96,12 @@ async function edit(rows: string, first: Edits, second: Edits) {
   });
   if (!mine || !theirs) throw new Error("Missing edits");
   const save = (update: Uint8Array) =>
-    documents.commit({
-      base: 0,
-      baseState: snapshot.state,
+    saveEdit({
+      commit: documents.commit,
+      definition: testDocument,
       documentId: "note",
-      id: crypto.randomUUID(),
-      stateVector: stateVectorOf(snapshot),
-      update: encodeBytes(update),
+      edit: { base, update: markEdit(update) },
+      saved: base,
     });
   await save(theirs);
   const load = async () => decodeBytes((await documents.load("note")).state);
@@ -322,7 +319,7 @@ describe("a merge that keeps everything in its place goes on silently", () => {
     "%s",
     async (_, first, second, expected) => {
       const { inBrowser, read, save } = await edit(BASE, first, second);
-      expect(await save()).toMatchObject({ saved: true });
+      await save();
       expect(await read()).toBe(`Intro\n${expected}`);
       expect(inBrowser()).toBe(`Intro\n${expected}`);
     },
@@ -468,12 +465,6 @@ test.each([
     ["1|2|3 / Yes, twice|Yes|No"],
   ],
   [
-    "the only column replaced, and a new row",
-    "Ann / Bob",
-    ["Ann|Rome / Bob|", "Rome / "],
-    ["Ann / Bob / Cas"],
-  ],
-  [
     "each removes one of two columns",
     "Ann|Rome / Bob|Oslo",
     ["Ann / Bob"],
@@ -547,13 +538,28 @@ test("a change that was undone before the save is compared with the next one", a
   expect(await read()).toBe(`Intro\n${rows}`);
 });
 
-test("text in a new cell is not lost when the other person replaced a column by an equal one", async () => {
-  const rows = "|an / an| / Ann|";
-  const { read, save } = await edit(
-    rows,
-    ["new||an / an|an| / x|Ann|", rows].map(change),
-    change("|an / an|an / Ann|"),
-  );
-  await expect(save()).rejects.toEqual(new DocumentError("refused"));
-  expect(await read()).toBe(`Intro\n${rows}`);
+test.each([
+  [
+    "a new row stays when the other person replaced the only column",
+    "Ann / Bob",
+    ["Ann|Rome / Bob|", "Rome / "],
+    "Ann / Bob / Cas",
+    "Rome /  / Cas",
+  ],
+  [
+    "text in an empty cell stays when the other person replaced a column by an equal one",
+    "|an / an| / Ann|",
+    ["new||an / an|an| / x|Ann|", "|an / an| / Ann|"],
+    "|an / an|an / Ann|",
+    "|an / an|an / Ann|",
+  ],
+])("%s", async (_, rows, one, other, expected) => {
+  for (const [first, second] of [
+    [one.map(change), change(other)],
+    [change(other), one.map(change)],
+  ] as const) {
+    const { read, save } = await edit(rows, first, second);
+    await save();
+    expect(await read()).toBe(`Intro\n${expected}`);
+  }
 });

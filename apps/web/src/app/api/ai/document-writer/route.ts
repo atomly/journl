@@ -12,7 +12,7 @@ import {
 } from "~/ai/workspace-scope";
 import { handler as corsHandler } from "~/app/api/_cors/cors";
 import { withAuthGuard } from "~/auth/guards";
-import { documentServer } from "~/documents/document-adapter";
+import { editorServer, RunSavedError } from "~/documents/editor-server";
 import { documentProtocol } from "~/documents/protocol";
 import { listWorkspaces } from "~/model/workspace";
 import { withUsageGuard } from "~/usage/guards";
@@ -22,7 +22,7 @@ export const maxDuration = 300;
 
 const handler = withAuthGuard(
   withUsageGuard(
-    async ({ user, session }, req: Request) => {
+    async ({ user }, req: Request) => {
       try {
         req.signal.throwIfAborted();
         let body: unknown;
@@ -60,16 +60,23 @@ const handler = withAuthGuard(
               { error: "Document not found" },
               { status: 404 },
             );
-          const documents = documentServer({
+          const editor = await editorServer.open(documentId, {
             afterResponse: after,
-            db,
-            session,
+            run: { id: runId, signal: req.signal },
+            userId: user.id,
           });
-          const draft = await documents.open(documentId);
+          const blocks = editor.getBlocks();
           return await streamDocumentWriter({
-            commit: (operations) =>
-              draft.save(operations, { id: runId, signal: req.signal }),
-            request: { ...request, blocks: draft.blocks },
+            async commit(operations) {
+              try {
+                await editor.update(operations);
+              } catch (error) {
+                if (!(error instanceof RunSavedError)) throw error;
+                return { changed: true };
+              }
+              return { changed: editor.getBlocks() !== blocks };
+            },
+            request: { ...request, blocks },
             signal: req.signal,
             user,
           });

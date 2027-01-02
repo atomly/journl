@@ -53,7 +53,7 @@ type WriterMessage = UIMessage<
       | { status: "correcting" }
       | { status: "checking" }
       | { status: "generated"; operations: DocumentOperation[] }
-      | { status: "committed"; changed: boolean; revision: number };
+      | { status: "committed"; changed: boolean };
   }
 >;
 
@@ -147,9 +147,7 @@ export async function streamDocumentWriter({
   user,
   signal,
 }: {
-  commit?: (
-    operations: DocumentOperation[],
-  ) => Promise<{ changed: boolean; revision: number }>;
+  commit?: (operations: DocumentOperation[]) => Promise<{ changed: boolean }>;
   request: DocumentWriterRequest;
   user: User;
   signal: AbortSignal;

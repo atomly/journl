@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { firstBlockId } from "@acme/better-editor/collaboration/document-snapshot";
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
+import {
+  type MadeEdit,
+  readEdit,
+} from "@acme/better-editor/collaboration/save-edit";
+import { readSaved, type Saved } from "@acme/better-editor/collaboration/wire";
+import { markEdit } from "@acme/better-editor/engine/check-write";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq } from "@acme/db";
 import { broker } from "@acme/db/broker";
@@ -8,21 +15,18 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import type { DocumentOperation } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { emptyDocument, emptyParagraphId } from "@acme/document/empty-document";
+import { emptyDocument } from "@acme/document/empty-document";
 import { initTRPC } from "@trpc/server";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { saveBlocks } from "~/model/blocks";
+import { createDocument, readSavedCopy } from "~/model/document";
+import { editorRequests, knownOf } from "~/testing/editor-requests";
 import { createPostgresFixture } from "~/testing/postgres";
+import { expectRowsToMatchValues } from "~/testing/rows-match-values";
 import { storedBlocks } from "~/testing/stored-blocks";
-import { documentRouter } from "~/trpc/procedures/document";
 import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import type { TRPCContext } from "~/trpc/trpc";
-import { documentServer } from "./document-adapter";
-import { subscribeToDocuments } from "./event-hub";
-import { streamDocumentEvents } from "./event-stream";
-import { type DocumentEvent, zDocumentEvent } from "./events";
-import { documentProtocol } from "./protocol";
+import { editorServer, RunSavedError } from "./editor-server";
 
 const mocks = vi.hoisted(() => ({
   database: {} as { db: unknown; url: string },
@@ -99,16 +103,23 @@ const workspaces = {
 const date = "2026-10-01";
 const t = initTRPC.context<TRPCContext>().create();
 const router = t.router({
-  document: t.router(documentRouter),
   journal: t.router(journalRouter),
   pages: t.router(pagesRouter),
 });
 let afterResponse: Promise<unknown>[] = [];
+const whoIs = (userId: string) => ({
+  afterResponse(task: () => Promise<unknown>) {
+    afterResponse.push(task());
+  },
+  userId,
+});
+/** What the tabs of the owner ask. */
+const tab = editorRequests(owner, whoIs(owner));
+/** Write on the server, like the assistant. */
+const openEditor = (documentId: string) =>
+  editorServer.open(documentId, whoIs(owner));
 const contextFor = (userId: keyof typeof workspaces) =>
   ({
-    afterResponse: (task: () => Promise<unknown>) => {
-      afterResponse.push(task());
-    },
     db,
     session: { user: { id: userId } },
     workspaceId: workspaces[userId],
@@ -136,18 +147,11 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await Promise.all(afterResponse);
+  await expectRowsToMatchValues(db);
   vi.unstubAllEnvs();
 });
 
 const bytes = (value: string) => Buffer.from(value, "base64");
-const paragraph = (id: string, text: string) => ({
-  args: {
-    data: { content: [{ text, type: "text" }], props: {}, type: "paragraph" },
-    id,
-    parent_id: null,
-  },
-  type: "block_upsert" as const,
-});
 const rewrite = (id: string, content: string): DocumentOperation => ({
   data: { content, type: "paragraph" },
   id,
@@ -156,11 +160,26 @@ const rewrite = (id: string, content: string): DocumentOperation => ({
 
 /** A saved page with three paragraphs, opened for editing. */
 async function openPage() {
-  const [document] = await db
-    .insert(schema.Document)
-    .values({ user_id: owner, workspace_id: workspaces[owner] })
-    .returning();
-  if (!document) throw new Error("Missing document");
+  const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+  const document = await db.transaction((tx) =>
+    createDocument(tx, { userId: owner, workspaceId: workspaces[owner] }, [
+      {
+        content: [{ styles: {}, text: "First", type: "text" }],
+        id: first,
+        type: "paragraph",
+      },
+      {
+        content: [{ styles: {}, text: "Second", type: "text" }],
+        id: second,
+        type: "paragraph",
+      },
+      {
+        content: [{ styles: {}, text: "Third", type: "text" }],
+        id: third,
+        type: "paragraph",
+      },
+    ]),
+  );
   const [page] = await db
     .insert(schema.Page)
     .values({
@@ -171,73 +190,44 @@ async function openPage() {
     })
     .returning();
   if (!page) throw new Error("Missing page");
-  const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
-  await db.transaction((tx) =>
-    saveBlocks(tx, document, [
-      paragraph(first, "First"),
-      paragraph(second, "Second"),
-      paragraph(third, "Third"),
-      ...[
-        [first, second],
-        [second, third],
-      ].map(([from_id, to_id]) => ({
-        args: {
-          from_id: from_id as string,
-          to_id: to_id as string,
-          type: "sibling" as const,
-        },
-        type: "edge_insert" as const,
-      })),
-    ]),
-  );
   const opened = await reopen(document.id);
   return { documentId: document.id, first, opened, page, second, third };
 }
 
-const input = { account: owner, protocol: documentProtocol };
-
-/** One edit to `opened`, in the form that BetterEditor sends. */
-function writeFrom(opened: DocumentSnapshot, operations: DocumentOperation[]) {
-  const tab = openReplica({
-    definition: journlDocument,
-    update: bytes(opened.state),
-  });
-  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
+/** One edit to `opened`, as a browser tab keeps it until it is saved. */
+function editOf(
+  opened: DocumentSnapshot,
+  operations: DocumentOperation[],
+): MadeEdit {
+  const base = bytes(opened.state);
+  const tab = openReplica({ definition: journlDocument, update: base });
   const update = tab.edit(operations);
   tab.destroy();
   if (!update) throw new Error("Missing local edit");
-  return {
-    base: opened.revision,
-    documentId: opened.documentId,
-    id: randomUUID(),
-    stateVector,
-    update: Buffer.from(update).toString("base64"),
-  };
+  return { base, update: markEdit(update) };
 }
 
-/** Save an edit the way a browser tab that shows `opened` would. */
-async function commitFrom(
+/** The first request of a tab that shows `opened`. */
+const writeFrom = (
   opened: DocumentSnapshot,
   operations: DocumentOperation[],
-  id = randomUUID(),
-) {
-  const write = { ...input, ...writeFrom(opened, operations), id };
-  const receipt = await caller.document.commit(write);
-  if (receipt.saved) return receipt.latest;
-  const retried = await caller.document.commit({
-    ...write,
-    baseState: opened.state,
-  });
-  expect(retried.saved).toBe(true);
-  return retried.latest;
-}
+) => ({
+  documentId: opened.documentId,
+  known: knownOf(opened.state),
+  update: Buffer.from(editOf(opened, operations).update).toString("base64"),
+});
+
+/** Save an edit the way a browser tab that shows `opened` would. */
+const commitFrom = (
+  opened: DocumentSnapshot,
+  operations: DocumentOperation[],
+) => tab.saveEdit(opened.documentId, editOf(opened, operations));
 
 /** What someone gets who opens the document now. */
-async function reopen(id: string): Promise<DocumentSnapshot> {
-  const { documentId, revision, state } = await documentServer(
-    contextFor(owner),
-  ).load(id);
-  return { documentId, revision, state };
+async function reopen(documentId: string): Promise<DocumentSnapshot> {
+  const saved = await readSavedCopy(db, documentId);
+  if (!saved) throw new Error("The note has no value");
+  return saved;
 }
 
 /** What someone gets who opens the journal on the test's date. */
@@ -295,9 +285,9 @@ test.each(["move first", "text first"] as const)(
     };
     const typing = rewrite(first, "Typed while moving");
     const [one, two] = order === "move first" ? [move, typing] : [typing, move];
-    // The first edit is saved as it was sent, so the answer is empty.
-    expect(await commitFrom(opened, [one])).not.toHaveProperty("update");
-    expect(await commitFrom(opened, [two])).toHaveProperty("update");
+    // The first edit is saved as it was made. The other one is repeated.
+    expect(await commitFrom(opened, [one])).toMatchObject({ isExact: true });
+    expect(await commitFrom(opened, [two])).toMatchObject({ isExact: false });
 
     const expected = [
       { id: second },
@@ -305,39 +295,38 @@ test.each(["move first", "text first"] as const)(
       { id: third },
     ];
     expect(await storedBlocks(db, page.document_id)).toMatchObject(expected);
-    const tab = openReplica({
+    const reader = openReplica({
       definition: journlDocument,
       update: bytes(opened.state),
     });
     try {
-      const missing = await caller.document.read({
-        ...input,
-        documentId: opened.documentId,
-        stateVector: Buffer.from(tab.stateVector()).toString("base64"),
-      });
+      const missing = await tab.read(opened.documentId, opened.state);
       expect(missing.revision).toBe(opened.revision + 2);
       if (!missing.update) throw new Error("Missing update");
-      tab.applyUpdate(bytes(missing.update));
-      expect(tab.blocks()).toMatchObject(expected);
+      reader.applyUpdate(bytes(missing.update));
+      expect(reader.blocks()).toMatchObject(expected);
     } finally {
-      tab.destroy();
+      reader.destroy();
     }
   },
 );
 
-test("repeating a commit returns the first result without saving it twice", async () => {
+test("repeating a save returns the first result without saving it twice", async () => {
   const { documentId, first, opened } = await openPage();
-  const id = randomUUID();
-  const receipt = await commitFrom(opened, [rewrite(first, "Once")], id);
-  const repeated = await commitFrom(opened, [rewrite(first, "Once")], id);
+  const write = writeFrom(opened, [rewrite(first, "Once")]);
+  const { latest: receipt } = await tab.save(write);
+  const { latest: repeated } = await tab.save(write);
   expect(repeated.revision).toBe(receipt.revision);
   expect((await reopen(documentId)).revision).toBe(1);
 });
 
 test("an agent and a person editing different blocks both keep their work", async () => {
   const { documentId, first, opened, page, third } = await openPage();
-  const agent = await documentServer(contextFor(owner)).open(documentId);
-  expect(agent.blocks[0]).toMatchObject({ id: first });
+  const run = { id: randomUUID(), signal: new AbortController().signal };
+  const openRun = () => editorServer.open(documentId, { run, userId: owner });
+  const agent = await openRun();
+  const repeated = await openRun();
+  expect(agent.getBlocks()[0]).toMatchObject({ id: first });
 
   // The person keeps typing while the agent writes.
   await commitFrom(opened, [rewrite(third, "Typed meanwhile")]);
@@ -356,10 +345,11 @@ test("an agent and a person editing different blocks both keep their work", asyn
       type: "insert",
     },
   ];
-  const run = randomUUID();
-  const receipt = await agent.save(operations, { id: run });
-  expect(receipt).toEqual({ changed: true, revision: 2 });
-  expect(await agent.save(operations, { id: run })).toEqual(receipt);
+  await agent.update(operations);
+  // The run is sent again after a lost answer, and writes other blocks then.
+  await expect(
+    repeated.update([rewrite(first, "Written again")]),
+  ).rejects.toThrow(RunSavedError);
 
   expect(await storedBlocks(db, page.document_id)).toMatchObject([
     { content: [{ text: "Written by the agent" }], id: first },
@@ -373,9 +363,9 @@ test.each(["agent", "person"] as const)(
   "when a late %s removes a block that someone just typed in, the typing stays",
   async (late) => {
     const { documentId, first, opened, page, second, third } = await openPage();
-    const agent = await documentServer(contextFor(owner)).open(documentId);
+    const agent = await openEditor(documentId);
     const write = {
-      agent: (operations: DocumentOperation[]) => agent.save(operations),
+      agent: (operations: DocumentOperation[]) => agent.update(operations),
       person: (operations: DocumentOperation[]) =>
         commitFrom(opened, operations),
     };
@@ -407,16 +397,9 @@ test("typing into a block that was just removed stays, however long it goes on",
   const type = async (text: string, resumes?: string) => {
     typist.edit([rewrite(second, text)]);
     const update = Buffer.from(typist.updateSince(start)).toString("base64");
-    await caller.document.commit({
-      ...input,
-      base: opened.revision,
-      baseState: opened.state,
-      documentId,
-      id: randomUUID(),
-      resumes,
-      stateVector: Buffer.from(start).toString("base64"),
-      update,
-    });
+    const edit = readEdit({ snapshot: opened, write: { resumes, update } });
+    const { state } = await reopen(documentId);
+    await tab.saveEdit(documentId, edit, bytes(state));
     return update;
   };
   try {
@@ -481,13 +464,13 @@ test("removing the last blocks from two tabs at once still leaves a document", a
 
 test("a slow agent still merges after many other saves", async () => {
   const { documentId, first, opened, page, second, third } = await openPage();
-  const agent = await documentServer(contextFor(owner)).open(documentId);
+  const agent = await openEditor(documentId);
   let current = opened;
   for (let index = 0; index < 40; index++) {
     await commitFrom(current, [rewrite(third, `Typing ${index}`)]);
     current = await reopen(documentId);
   }
-  await agent.save([
+  await agent.update([
     { afterId: second, id: first, parentId: null, type: "move" },
   ]);
   expect(
@@ -495,30 +478,25 @@ test("a slow agent still merges after many other saves", async () => {
   ).toEqual([second, first, third]);
 });
 
-test("an offline edit merges however much was saved since, once its base is sent", async () => {
+test("an offline edit merges however much was saved since", async () => {
   const { documentId, first, page, second, third } = await openPage();
-  const documents = documentServer(contextFor(owner));
-  const opened = await documents.load(documentId);
-  const late = writeFrom(opened, [rewrite(first, "First, typed offline")]);
+  const opened = await reopen(documentId);
+  const late = [rewrite(first, "First, typed offline")];
   const move = { afterId: third, id: first, parentId: null } as const;
-  await documents.commit(writeFrom(opened, [{ ...move, type: "move" }]));
+  await commitFrom(opened, [{ ...move, type: "move" }]);
   for (let index = 0; index < 40; index++)
-    await documents.commit(
-      writeFrom(await documents.load(documentId), [
-        rewrite(third, `Typing ${index}`),
-      ]),
-    );
+    await commitFrom(await reopen(documentId), [
+      rewrite(third, `Typing ${index}`),
+    ]);
 
-  expect(await documents.commit(late)).toEqual({
-    latest: { revision: 41 },
+  // The server decides nothing. It tells the tab what it is missing.
+  expect(await tab.save(writeFrom(opened, late))).toEqual({
+    latest: { revision: 41, update: expect.any(String) },
     saved: false,
   });
-  const { saved } = await documents.commit({
-    ...late,
-    baseState: opened.state,
-  });
+  expect((await reopen(documentId)).revision).toBe(41);
+  await commitFrom(opened, late);
 
-  expect(saved).toBe(true);
   expect(await storedBlocks(db, page.document_id)).toMatchObject([
     { id: second },
     { content: [{ text: "Typing 39" }], id: third },
@@ -530,8 +508,8 @@ test("a late edit of a very long note merges into a block that moved", async () 
   const { documentId, first, page, second } = await openPage();
   // 1.8 million letters, close to the most that fits in one save.
   const chapter = "All work and no play. ".repeat(4000);
-  const draft = await documentServer(contextFor(owner)).open(documentId);
-  await draft.save(
+  const draft = await openEditor(documentId);
+  await draft.update(
     Array.from({ length: 20 }, () => ({
       afterId: second,
       block: { content: chapter, id: randomUUID(), type: "paragraph" as const },
@@ -556,26 +534,23 @@ test("a late edit of a very long note merges into a block that moved", async () 
 
 test("edits that ten writers save at the same moment are all kept", async () => {
   const { documentId, first, page } = await openPage();
-  const documents = documentServer(contextFor(owner));
-  const opened = await documents.load(documentId);
+  const opened = await reopen(documentId);
   const ids = Array.from({ length: 10 }, () => randomUUID());
 
   const receipts = await Promise.all(
     ids.map((id) =>
-      documents.commit(
-        writeFrom(opened, [
-          {
-            afterId: first,
-            block: { content: id, id, type: "paragraph" },
-            parentId: null,
-            type: "insert",
-          },
-        ]),
-      ),
+      commitFrom(opened, [
+        {
+          afterId: first,
+          block: { content: id, id, type: "paragraph" },
+          parentId: null,
+          type: "insert",
+        },
+      ]),
     ),
   );
 
-  expect(receipts.map(({ latest }) => latest.revision).sort()).toEqual(
+  expect(receipts.map(({ revision }) => revision).sort()).toEqual(
     ids.map((_, index) => index + 1).sort(),
   );
   const blocks = await storedBlocks(db, page.document_id);
@@ -585,13 +560,16 @@ test("edits that ten writers save at the same moment are all kept", async () => 
 test("canceling an agent undoes everything it was about to save", async () => {
   const { documentId, first, opened, page } = await openPage();
   const before = await storedBlocks(db, page.document_id);
-  const agent = await documentServer(contextFor(owner)).open(documentId);
   const canceled = new AbortController();
+  const agent = await editorServer.open(documentId, {
+    run: { id: randomUUID(), signal: canceled.signal },
+    userId: owner,
+  });
   canceled.abort(new Error("Stopped"));
 
-  await expect(
-    agent.save([rewrite(first, "Unwanted")], { signal: canceled.signal }),
-  ).rejects.toThrow("Stopped");
+  await expect(agent.update([rewrite(first, "Unwanted")])).rejects.toThrow(
+    "Stopped",
+  );
 
   expect(await storedBlocks(db, page.document_id)).toEqual(before);
   expect(await reopen(documentId)).toEqual(opened);
@@ -599,8 +577,8 @@ test("canceling an agent undoes everything it was about to save", async () => {
 
 test("clearing a document leaves one empty paragraph to type in", async () => {
   const { documentId, first, page, second, third } = await openPage();
-  const agent = await documentServer(contextFor(owner)).open(documentId);
-  await agent.save(
+  const agent = await openEditor(documentId);
+  await agent.update(
     [first, second, third].map((id) => ({ id, type: "remove" })),
   );
   expect(await storedBlocks(db, page.document_id)).toEqual([
@@ -611,68 +589,64 @@ test("clearing a document leaves one empty paragraph to type in", async () => {
 test("an agent without changes saves nothing", async () => {
   const { document, ...row } = await openDate();
   const { documentId } = document;
-  const agent = await documentServer(contextFor(owner)).open(documentId);
-  expect(await agent.save([])).toEqual({
-    changed: false,
-    revision: 0,
-  });
+  const agent = await openEditor(documentId);
+  const blocks = agent.getBlocks();
+  await agent.update([]);
+  expect(agent.getBlocks()).toBe(blocks);
   expect(row).toEqual({ date });
   expect(await openDate()).toEqual({ date, document });
 });
 
 test("a document cannot be opened, read, written or followed by someone else", async () => {
   const { documentId, first, opened } = await openPage();
-  const other = router.createCaller(contextFor(stranger));
-  const theirs = { account: stranger, protocol: documentProtocol };
+  const theirs = editorRequests(stranger);
   for (const attempt of [
-    () => other.document.read({ ...theirs, documentId, stateVector: "AA==" }),
-    () =>
-      other.document.commit({
-        ...theirs,
-        ...writeFrom(opened, [rewrite(first, "Theirs")]),
-      }),
+    () => theirs.read(documentId),
+    () => theirs.save(writeFrom(opened, [rewrite(first, "Theirs")])),
+    () => editorServer.open(documentId, { userId: stranger }),
   ])
-    await expect(attempt()).rejects.toMatchObject({ code: "NOT_FOUND" });
-  await expect(
-    documentServer(contextFor(stranger)).open(documentId),
-  ).rejects.toMatchObject({ reason: "missing" });
+    await expect(attempt()).rejects.toMatchObject({ status: 404 });
   expect(await followed(stranger, [documentId])).toBe(404);
-});
-
-test("edits typed by one account are not saved as another that signed in since", async () => {
-  const { documentId, first, opened } = await openPage();
-  const next = router.createCaller(contextFor(stranger));
-  await expect(
-    next.document.commit({
-      ...input,
-      ...writeFrom(opened, [rewrite(first, "Typed before")]),
-    }),
-  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  expect(await reopen(documentId)).toEqual(opened);
 });
 
 test("an unreadable edit is refused without changing the document", async () => {
   const { documentId, first, opened } = await openPage();
   await expect(
-    caller.document.commit({
-      ...input,
+    tab.save({
       ...writeFrom(opened, [rewrite(first, "Unreadable")]),
       update: Buffer.from("not an update").toString("base64"),
     }),
-  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  ).rejects.toMatchObject({ status: 422 });
   expect(await reopen(documentId)).toEqual(opened);
+});
+
+test("a note without a value is an error, and never opens empty", async () => {
+  const { documentId, first, opened } = await openPage();
+  await db
+    .delete(schema.DocumentCollaboration)
+    .where(eq(schema.DocumentCollaboration.document_id, documentId));
+
+  for (const attempt of [
+    () => tab.read(documentId),
+    () => tab.save(writeFrom(opened, [rewrite(first, "Typed")])),
+    () => openEditor(documentId),
+  ])
+    await expect(attempt()).rejects.toMatchObject({ status: 422 });
+  expect(await storedBlocks(db, documentId)).toHaveLength(3);
+});
+
+test("an address that names no note gets nothing", async () => {
+  await expect(tab.read("not-an-id")).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(await followed(owner, ["not-an-id"])).toBe(404);
 });
 
 test("a tab with an outdated editor is asked to reload", async () => {
   const { documentId } = await openPage();
   await expect(
-    caller.document.read({
-      ...input,
-      documentId,
-      protocol: documentProtocol - 1,
-      stateVector: "AA==",
-    }),
-  ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    editorRequests(owner, { version: "older" }).read(documentId),
+  ).rejects.toMatchObject({ status: 426 });
 });
 
 test("two tabs write the first lines of an empty date into one entry", async () => {
@@ -716,12 +690,12 @@ test("typing on an empty date fills the paragraph it starts with", async () => {
   const { documentId } = document;
   expect(document).toEqual(emptyDocument(documentId));
   await commitFrom(document, [
-    rewrite(emptyParagraphId(documentId), "The first line"),
+    rewrite(firstBlockId(documentId), "The first line"),
   ]);
   expect(await dateBlocks()).toEqual([
     expect.objectContaining({
       content: [expect.objectContaining({ text: "The first line" })],
-      id: emptyParagraphId(documentId),
+      id: firstBlockId(documentId),
     }),
   ]);
 });
@@ -730,7 +704,7 @@ test("the feed gives today and the date asked for a document to type in, and lis
   const today = new Date().toISOString().slice(0, 10);
   const { document } = await openDate();
   await commitFrom(document, [
-    rewrite(emptyParagraphId(document.documentId), "Written"),
+    rewrite(firstBlockId(document.documentId), "Written"),
   ]);
 
   const feed = await caller.journal.getFeed({});
@@ -776,13 +750,13 @@ test("a tab that still shows a converted journal entry keeps writing to the page
       type: "insert",
     },
   ]);
-  const tab = await openDate();
+  const shown = await openDate();
   const { page } = await caller.journal.convertToPage({
     date,
     documentId: document.documentId,
     title: "Moved",
   });
-  await commitFrom(tab.document, [rewrite(block, "Typed after the move")]);
+  await commitFrom(shown.document, [rewrite(block, "Typed after the move")]);
   expect((await storedBlocks(db, page.document_id))[0]).toMatchObject({
     content: [{ text: "Typed after the move" }],
     id: block,
@@ -790,6 +764,74 @@ test("a tab that still shows a converted journal entry keeps writing to the page
   const next = await openDate();
   expect(next.document_id).toBe(next.document.documentId);
   expect(next.document_id).not.toBe(document.documentId);
+});
+
+test("a copied page has the writing of the original, with its own blocks", async () => {
+  const { documentId, first, opened, page, second, third } = await openPage();
+  const target = await openPage();
+  await commitFrom(opened, [
+    { afterId: null, id: third, parentId: second, type: "move" },
+    {
+      data: {
+        content: [
+          "First ",
+          {
+            props: {
+              blockId: target.first,
+              documentId: target.documentId,
+              label: "Destination",
+              resolutionToken: "",
+              targetKind: "document",
+              url: `/pages/${target.page.id}#block=${target.first}`,
+              version: 1,
+            },
+            type: "contentReference",
+          },
+        ],
+        type: "paragraph",
+      },
+      id: first,
+      type: "update",
+    },
+  ]);
+  const { document } = await caller.pages.duplicate({ id: page.id });
+  const copy = await storedBlocks(db, document.id);
+  expect(copy).toMatchObject([
+    { content: [{ text: "First " }, { type: "contentReference" }] },
+    { children: [{ content: [{ text: "Third" }] }] },
+  ]);
+  const ids = copy.flatMap(({ children = [], id }) => [
+    id,
+    ...children.map((child) => child.id),
+  ]);
+  expect(ids).toHaveLength(3);
+  for (const id of [first, second, third]) expect(ids).not.toContain(id);
+  // The rows that search and links read come with it.
+  const [references, searched] = await Promise.all([
+    db
+      .select()
+      .from(schema.DocumentReference)
+      .where(eq(schema.DocumentReference.source_document_id, document.id)),
+    db
+      .select()
+      .from(schema.BlockSearchText)
+      .where(eq(schema.BlockSearchText.document_id, document.id)),
+  ]);
+  expect(references).toMatchObject([
+    { source_block_id: ids[0], target_document_id: target.documentId },
+  ]);
+  expect(searched).toHaveLength(3);
+  expect(mocks.startEmbedding).toHaveBeenCalledWith({
+    documentId: document.id,
+  });
+  // Both go on separately.
+  await commitFrom(await reopen(document.id), [
+    rewrite(ids[2] ?? "", "Only in the copy"),
+  ]);
+  expect(await storedBlocks(db, documentId)).toMatchObject([
+    {},
+    { children: [{ content: [{ text: "Third" }] }] },
+  ]);
 });
 
 test("a burst of edits starts one embedding run", async () => {
@@ -834,22 +876,17 @@ async function followed(
   isSignedIn: () => Promise<boolean> = async () => true,
 ) {
   const disconnect = new AbortController();
-  const stream = await streamDocumentEvents({
-    documentIds,
+  const { body: stream, status } = await editorRequests(userId, {
     isSignedIn,
-    signal: disconnect.signal,
-    userId,
-  });
-  if (typeof stream === "number") return stream;
-  const received: DocumentEvent[] = [];
+  }).follow(documentIds, disconnect.signal);
+  if (!stream) return status;
+  const received: Saved[] = [];
   const finished = (async () => {
     const decoder = new TextDecoder();
     for await (const chunk of stream)
       for (const line of decoder.decode(chunk).split("\n")) {
-        const event = zDocumentEvent.safeParse(
-          line.startsWith("data: ") ? JSON.parse(line.slice(6)) : undefined,
-        );
-        if (event.success) received.push(event.data);
+        const saved = readSaved(line.replace("data: ", ""));
+        if (saved) received.push(saved);
       }
   })();
   return {
@@ -864,17 +901,17 @@ async function followed(
 
 test("a stream starts with the current revision and carries every edit", async () => {
   const { documentId, first, opened } = await openPage();
-  const tab = await followed(owner, [documentId]);
-  if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
+  const follower = await followed(owner, [documentId]);
+  if (typeof follower === "number") throw new Error(`Refused with ${follower}`);
   try {
-    await expect.poll(() => tab.received).toHaveLength(1);
-    expect(tab.received).toEqual([
+    await expect.poll(() => follower.received).toHaveLength(1);
+    expect(follower.received).toEqual([
       { documentId, revision: 0, type: "revision" },
     ]);
 
     await commitFrom(opened, [rewrite(first, "Streamed")]);
-    await expect.poll(() => tab.received).toHaveLength(2);
-    const edit = tab.received[1];
+    await expect.poll(() => follower.received).toHaveLength(2);
+    const edit = follower.received[1];
     if (!edit?.update) throw new Error("The edit was not streamed");
     const replica = openReplica({
       definition: journlDocument,
@@ -889,7 +926,7 @@ test("a stream starts with the current revision and carries every edit", async (
       replica.destroy();
     }
   } finally {
-    await tab.close();
+    await follower.close();
   }
 });
 
@@ -901,33 +938,39 @@ test("a stream starts with the current revision and carries every edit", async (
 async function receivedAfterWaiting(texts: string[]) {
   const { documentId, first, opened } = await openPage();
   let release = (_signedIn: boolean) => {};
+  let asked = 0;
   const released = new Promise<boolean>((resolve) => {
     release = resolve;
   });
-  const tab = await followed(owner, [documentId], () => released);
-  if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
+  const follower = await followed(owner, [documentId], async () =>
+    // Connecting asks first.
+    asked++ ? released : true,
+  );
+  if (typeof follower === "number") throw new Error(`Refused with ${follower}`);
   // Told right after the stream, so the stream has every edit once this has.
   const announced: number[] = [];
-  const { unsubscribe } = subscribeToDocuments([documentId], ({ revision }) =>
-    announced.push(revision),
-  );
-  const documents = documentServer(contextFor(owner));
+  await broker.subscribe({
+    onConnect() {},
+    onMessage(message) {
+      const saved = readSaved(message);
+      if (saved?.documentId === documentId) announced.push(saved.revision);
+    },
+  });
   try {
     for (const text of texts)
-      await (await documents.open(documentId)).save([rewrite(first, text)]);
+      await (await openEditor(documentId)).update([rewrite(first, text)]);
     await expect.poll(() => announced.at(-1)).toBe(texts.length);
     release(true);
     await expect
-      .poll(() => tab.received)
+      .poll(() => follower.received)
       .toContainEqual(expect.objectContaining({ revision: texts.length }));
     return {
-      edits: tab.received.filter(({ revision }) => revision > 0),
+      edits: follower.received.filter(({ revision }) => revision > 0),
       opened,
     };
   } finally {
-    unsubscribe();
     release(true);
-    await tab.close();
+    await follower.close();
   }
 }
 
@@ -952,22 +995,27 @@ test("a tab that falls behind receives every edit, not just the last revision", 
 test.each([
   // PostgreSQL refuses notifications of 8000 bytes or more.
   ["an edit is too large for a notification", ["x".repeat(8000)]],
-  // The server must not keep an endless list for a slow tab.
+  // The server must not keep an endless list for a slow follower.
   [
     "too much waits for a slow tab",
     Array.from({ length: 12 }, (_, i) => String(i % 10).repeat(5000)),
   ],
 ])("a tab only learns the latest revision when %s", async (_reason, texts) => {
   const { edits } = await receivedAfterWaiting(texts);
-  expect(
-    edits.map(({ revision, update }) => [revision, Boolean(update)]),
-  ).toEqual([[texts.length, false]]);
+  // The first edit can be on its way before the others wait.
+  const last = edits.at(-1);
+  expect(edits.length).toBeLessThanOrEqual(2);
+  expect(last).toEqual({
+    documentId: expect.any(String),
+    revision: texts.length,
+    type: "revision",
+  });
 });
 
 test("a lost database connection closes streams, and new ones reconnect", async () => {
   const { documentId, first, opened } = await openPage();
-  const tab = await followed(owner, [documentId]);
-  if (typeof tab === "number") throw new Error(`Refused with ${tab}`);
+  const follower = await followed(owner, [documentId]);
+  if (typeof follower === "number") throw new Error(`Refused with ${follower}`);
   const terminated = await client<{ terminated: boolean }[]>`
     select pg_terminate_backend(pid) as terminated
     from pg_stat_activity
@@ -975,7 +1023,7 @@ test("a lost database connection closes streams, and new ones reconnect", async 
       and application_name = 'journl_notifications'
   `;
   expect(terminated).toEqual([{ terminated: true }]);
-  await tab.finished;
+  await follower.finished;
 
   const next = await followed(owner, [documentId]);
   if (typeof next === "number") throw new Error(`Refused with ${next}`);
@@ -1026,9 +1074,9 @@ test.each(["move first", "paste first"])(
         ? ([move, paste] as const)
         : ([paste, move] as const);
     await commitFrom(opened, [early]);
-    const receiptId = randomUUID();
-    const receipt = await commitFrom(opened, [late], receiptId);
-    expect(await commitFrom(opened, [late], receiptId)).toEqual(receipt);
+    const edit = editOf(opened, [late]);
+    const { revision } = await tab.saveEdit(documentId, edit);
+    expect(await tab.saveEdit(documentId, edit)).toMatchObject({ revision });
     const reopened = await reopen(documentId);
     expect(reopened.revision).toBe(opened.revision + 2);
     const replica = openReplica({

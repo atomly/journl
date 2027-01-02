@@ -3,6 +3,7 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { createDocument } from "~/model/document";
 import { createPostgresFixture } from "~/testing/postgres";
 import type { TRPCContext } from "../trpc";
 import { journalFeedProcedures } from "./journal-feed";
@@ -35,8 +36,9 @@ const journal = callerFor("writer");
 async function write(owner: Writer, dates: string[]) {
   const owned = { user_id: owner, workspace_id: workspaces[owner] };
   for (const date of dates) {
-    const id = randomUUID();
-    await db.insert(schema.Document).values({ id, ...owned });
+    const { id } = await db.transaction((tx) =>
+      createDocument(tx, { userId: owner, workspaceId: workspaces[owner] }),
+    );
     await db.insert(schema.JournalEntry).values({
       date,
       document_id: id,

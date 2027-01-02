@@ -25,7 +25,6 @@ import {
 const home = `/w/${browserFixture.workspaces.owner}`;
 
 // tRPC can batch reads of several documents.
-const readRoute = /\/api\/trpc\/(?:[^?]+,)?document\.read(?:,|\?|$)/;
 const eventsRoute = requests.changes;
 
 async function expectSaved(page: Page) {
@@ -345,16 +344,15 @@ test(
       const offline = page.getByRole("status").filter({ hasText: /^Offline/ });
       await expect(ownerBody).toHaveAttribute("contenteditable", "true");
       await expect(guestBody).toBeEditable();
-      const commitIds: string[] = [];
+      const sent: string[] = [];
       let disconnected = false;
       await page.route(requests.saves, async (route) => {
         if (disconnected) {
           await route.abort();
           return;
         }
-        const request = route.request().postDataJSON();
-        commitIds.push(request["0"].json.id);
-        if (commitIds.length === 1) {
+        sent.push(route.request().postDataJSON().update);
+        if (sent.length === 1) {
           const accepted = await route.fetch();
           expect(accepted.ok(), await accepted.text()).toBe(true);
           await route.abort();
@@ -362,15 +360,15 @@ test(
           await route.continue();
         }
       });
-      await page.route(readRoute, (route) =>
+      await page.route(requests.reads, (route) =>
         disconnected ? route.abort() : route.continue(),
       );
 
       await ownerBody.focus();
       await page.keyboard.insertText("Saved once");
-      await expect.poll(() => commitIds.length).toBeGreaterThanOrEqual(2);
-      expect(commitIds[0]).toBeTruthy();
-      expect(commitIds[1]).toBe(commitIds[0]);
+      await expect.poll(() => sent.length).toBeGreaterThanOrEqual(2);
+      expect(sent[0]).toBeTruthy();
+      expect(sent[1]).toBe(sent[0]);
       await expectSaved(page);
       await page.reload();
       await expect(ownerBody).toHaveText("Saved once");
@@ -686,7 +684,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
 
     let reads = 0;
     peer.on("request", (request) => {
-      if (readRoute.test(request.url())) reads++;
+      if (requests.reads.test(request.url())) reads++;
     });
     await editor.focus();
     await page.keyboard.insertText("Arrived through SSE");
@@ -741,7 +739,7 @@ test("SSE applies committed updates and reconnect catches up without polling", a
       rejectedAttempts++;
     });
     const checkedAccess = peer.waitForResponse((response) =>
-      readRoute.test(response.url()),
+      requests.reads.test(response.url()),
     );
     await peer.evaluate(() => {
       const stream = (
@@ -918,7 +916,7 @@ test(
       release = resolve;
     });
     let held = 0;
-    await page.route(readRoute, async (route) => {
+    await page.route(requests.reads, async (route) => {
       held++;
       await waiting;
       await route.continue();
@@ -950,7 +948,7 @@ test(
     const both = ["Before and during catch-up", "From elsewhere"];
     await expect(editor.locator("p")).toHaveText(both);
     await expectSaved(page);
-    await page.unroute(readRoute);
+    await page.unroute(requests.reads);
 
     await page.reload();
     await expect(editor.locator("p")).toHaveText(both);

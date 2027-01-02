@@ -14,7 +14,7 @@ Journl adds references, chooses the experience and decides what becomes durable.
 
 **An application opens a document and edits it. BetterEditor keeps the edits,
 sends them, merges them and restores them after a reload.** The application
-supplies the server calls and the account. It never handles a write, a retry
+supplies the address of its server. It never handles a write, a retry
 or a connection state.
 
 This supersedes [0008](0008-editor-composition.md). Keep direct composition and
@@ -51,10 +51,10 @@ Jump to the [glossary](#glossary), [ownership](#who-owns-each-part), [definition
 | Replica | A local Yjs copy of a document, including the shared identities needed to exchange edits. |
 | Snapshot and update | A snapshot captures shared state. An update carries changes that another replica can apply to its own state. |
 | Saved copy | What the server last saved for a document, as plain JSON. Queries return it as a `DocumentSnapshot`, and an application opens a document with it. |
-| Write | One batch of edits, with an ID that a retry repeats and the saved revision it was typed on. BetterEditor creates it. |
+| Write | One batch of edits, and what the tab had when it was made. BetterEditor creates it. |
 | Transport | The functions that read, save and announce documents. The application supplies them. |
-| Edit storage | Where one account's unsent edits wait on a device. BetterEditor ships one for IndexedDB. |
-| State vector | A short Yjs marker that says which changes a copy already has. |
+| Edit storage | Where unsent edits wait on a device, under a name that the application gives. BetterEditor ships one for IndexedDB. |
+| What a copy has | A Yjs snapshot: which changes a copy has, and which of them were removed again. It is much smaller than the copy. |
 | Replay | Applying edits to a temporary replica of an earlier state to reconcile concurrent changes. |
 
 ## Why a reference crosses so many boundaries
@@ -577,7 +577,7 @@ send over a network, so it [opens a draft](#server-agents-open-a-draft) instead.
 Two views of one note share its edits when they pass the same `storage` and the
 snapshots have the same ID. An older snapshot never replaces a newer one. A
 damaged one is reported through the view's existing read error. `indexedDbStorage`
-returns the same object for the same account, so a component can call it freely.
+returns the same object for the same name, so a component can call it freely.
 
 The document and its editor are two calls, because the document is needed
 where no editor is. Journl opens it in the page, which saves it before an agent
@@ -613,12 +613,18 @@ type EditStorage = {
 type UnsentEdits = {
   id: string
   documentId: string
-  edits: readonly { write: DocumentWrite; snapshot: DocumentSnapshot }[]
+  edits: readonly {
+    write: {
+      update: string
+      resumes?: string // The part of `update` that the edits before it made.
+    }
+    snapshot: DocumentSnapshot
+  }[]
 }
 ```
 
 Only notes with unsent edits are stored. Each edit is kept with the saved copy
-it was typed on, because merging it later may need that copy.
+it was typed on, because repeating it later may need that copy.
 
 - **`take`** hands over edits left by closed tabs, oldest first. Edits of a tab
   that is still open stay with that tab.
@@ -626,15 +632,14 @@ it was typed on, because merging it later may need that copy.
   again. In WebKit a tab that is busy when it closes looks open until it is
   done, and the next tab can be open before that.
 - **`count`** says how many notes have unsent edits, so signing out can ask first.
-- **`clear`** deletes them in every tab. Later edits by the same account can be
-  stored again.
+- **`clear`** deletes them in every tab. Later edits can be stored again.
 
 `sendUnsentEdits({ definition, transport, storage })` sends edits left by closed
 tabs even if nobody opens those notes again.
 
 ### Saved or not, and what to do about it
 
-`useSaveState(storage)` covers every document of the account.
+`useSaveState(storage)` covers every document that uses this storage.
 
 ```ts
 type SaveState = {
@@ -663,19 +668,15 @@ Journl shows "Offline" from the browser's own online state.
 
 ```ts
 type DocumentTransport = {
-  read(documentId: string, stateVector: string): Promise<DocumentUpdate>
+  read(documentId: string, known: string): Promise<DocumentUpdate>
   commit(write: DocumentWrite): Promise<DocumentReceipt>
   subscribe?(documentId: string, listener: DocumentListener): () => void
 }
 
 type DocumentWrite = {
-  id: string
   documentId: string
-  base: number
-  stateVector: string
+  known: string // What the tab has.
   update: string
-  baseState?: string // The saved copy at `base`, on a second attempt.
-  resumes?: string // The part of `update` that an earlier write already saved.
 }
 
 type DocumentUpdate = { revision: number; update?: string }
@@ -686,11 +687,11 @@ type DocumentListener = {
 }
 ```
 
-The transport is how a browser reaches the server. Journl's calls its
-procedures, and those call the functions with the same names on the
-[document server](#the-server-saves-in-one-transaction).
+The transport is how a browser reaches the server. `createDocumentSync` makes
+one that talks to the request handler of the
+[editor server](#the-server-saves-in-one-transaction).
 
-`stateVector` says what the reader has, so the answer holds only the rest. A
+`known` says what the reader has, so the answer holds only the rest. A
 live event may leave `update` out when it is large. The reader then calls `read`.
 
 When the live connection drops, the document is read once. A note that was
@@ -703,7 +704,7 @@ sign-in is not one of them. Journl sends the person to sign in, and their edits
 wait on the device.
 
 Everything outside BetterEditor is plain JSON. The application passes `state`,
-`update` and `stateVector` on without reading them.
+`update` and `known` on without reading them.
 
 ### Typing offline, then reloading
 
@@ -722,17 +723,20 @@ sequenceDiagram
     Editor->>BE: useCollaborativeDocument({ snapshot })
     Device-->>BE: take() returns a1, left by a closed tab
     BE-->>Editor: Show "Morning" on top of the snapshot
-    BE->>API: commit(a1), same ID
+    BE->>API: commit(a1)
     API-->>BE: Receipt
     BE->>Device: remove(a1)
 ```
 
 A kept edit is a write waiting to be sent. It never decides whether a note
 can open. BetterEditor shows it early only if it applies cleanly to the snapshot.
-Otherwise the text appears when the server has merged it.
+Otherwise the text appears once it is saved.
 
-A write keeps its ID from the first attempt on. If more is typed before that
-attempt, the larger edit gets a new ID, so one ID always names the same bytes.
+An edit keeps its bytes from the first attempt on. Every Yjs change has its own
+number, so the server sees that it has them and adds nothing. A removal has no
+number. So each edit that only removes something also leaves a mark of about five
+bytes in the note. An ID for each write did the same before, in a table that only
+grew.
 
 The library asks before the page unloads only if an edit is not yet on the
 device, for example because storage is full or still opening.
@@ -790,25 +794,23 @@ Journl owns URLs, access checks and recovery UI. It saves page titles separately
 sequenceDiagram
     participant A as Tab A
     participant W as Journl writer
-    participant M as BetterEditor
+    participant M as BetterEditor on the server
     participant B as Tab B
     Note over A,B: Both start at revision 7
     A->>A: Paste a reference into P
     B->>W: Move P, then edit other blocks
     W-->>B: Acknowledge through revision N
-    A->>W: Send paste with write ID and base 7
-    W->>M: Merge against N with the definition
-    M-->>W: Blocks moved since 7, so the version at 7 is needed
-    W-->>A: Not saved yet, send your version 7
-    A->>W: Send the same write with its version 7
-    W->>M: Merge again
-    M-->>W: Moved P containing the reference
-    W->>W: Commit blocks, shared state, update and receipt
-    W-->>B: Announce revision N + 1
+    A->>W: Send paste, and what this tab has
+    W->>M: Does this change something that changed since?
+    M-->>W: Yes, P moved
+    W-->>A: Not saved. Here is what you are missing
+    A->>A: Repeat the paste in the moved P, and restore the caret
+    A->>W: Send that, and what this tab has now
+    W->>M: Does this change something that changed since?
+    M-->>W: No
+    W->>W: Commit blocks and shared state
+    W-->>B: Announce revision N + 1, with the edit
     W-->>A: Return receipt for N + 1
-    A->>W: Read missing changes
-    W-->>A: Send update or saved state
-    A->>A: Restore caret and continue typing
 ```
 
 Here N is the latest saved revision when the paste arrives. It can be one
@@ -821,85 +823,66 @@ owns both. Journl owns the transaction, because the note's rows, references and
 embeddings must be saved with the edit or not at all.
 
 ```ts
-const documents = createDocumentServer({
+export const editorServer = createEditorServer({
+  broker, // Carries short messages between the servers of the app.
   definition: journlDocument,
-  adapter: documentAdapter(ctx),
-})
-
-await documents.load(documentId) // The complete saved copy, for a page or a feed.
-await documents.read(documentId, stateVector) // What a browser is missing.
-await documents.commit(write) // One write from a browser.
-await documents.open(documentId) // A draft for an agent.
-```
-
-An adapter connects this to the place where an application keeps documents:
-
-```ts
-type DocumentAdapter<D> = {
-  load(documentId: string): Promise<StoredDocument>
-  transaction<Result>(
-    documentId: string,
-    run: (transaction: DocumentTransaction<D>) => Promise<Result>,
-  ): Promise<Result>
-}
-
-type DocumentTransaction<D> = {
-  load(): Promise<StoredDocument>
-  hasWrite(writeId: string): Promise<boolean>
-  save(change: DocumentChange<D>, writeId: string): Promise<void>
-}
-
-type StoredDocument = DocumentSnapshot & { structureRevision: number }
-
-type DocumentChange<D> = {
-  stored: StoredDocument
-  update: string
-  before: BlockOf<D>[]
-  after: BlockOf<D>[]
-}
-```
-
-[Journl's adapter](../../apps/web/src/documents/document-adapter.ts) is created for one request and one person:
-
-```ts
-const documentAdapter = (ctx: Context) => ({
-  load: (documentId) => loadDocument(ctx.db, documentId, userId),
-  transaction: (documentId, run) =>
-    ctx.db.transaction(async (tx) => {
-      const document = await lockDocument(tx, documentId, userId) // Checks access.
-      return run({
-        load: () => readStored(tx, documentId, userId),
-        hasWrite: (writeId) => hasCommit(tx, documentId, writeId),
-        save: (change, writeId) => saveChange(tx, document, change, writeId),
-      })
-    }),
+  handlers: { authorize, load, save },
 })
 ```
+
+[Journl's handlers](../../apps/web/src/documents/editor-server.ts) say where a
+note is kept and who may have it:
+
+```ts
+authorize: async (id, { userId }) =>
+  (await db.$count(Document, editableDocument(id, userId))) > 0,
+load: (id) => readValue(db, id),
+async save(id, merge, { userId }) {
+  await db.transaction(async (tx) => {
+    const document = await lockDocument(tx, id, userId)
+    if (!document) return
+    const { blocks, previousBlocks, value } = merge(await readValue(tx, id))
+    await storeValue(tx, id, value)
+    await saveRows(tx, document, previousBlocks, blocks)
+  })
+}
+```
+
+The last argument is the context: whatever Journl's `createContext` returned for
+the request. BetterEditor hands it on and never looks inside, so it knows nothing
+of people or accounts. It asks `authorize` before each `load` and `save`, and
+again before it sends a change to an open tab.
+
+Everything that an editor needs is one value, `{ revision, state }`. The
+application stores it without reading it.
 
 | BetterEditor | Journl |
 | --- | --- |
-| Decides what happens in a transaction, and in which order | Opens the transaction, checks access and takes the locks. Explore's owner lock comes before the document lock. |
-| Merges a write, counts revisions and answers repeated writes | Stores the change with its block rows, references, embeddings and outbox |
-| Decides what a reader is missing | Routes, protocol check and event stream |
-| `createDocumentSnapshot` makes the first saved copy from blocks | When to create a document |
+| Joins a write and counts revisions. Knows if it has the write already, and if the tab has to repeat it. | Says who may edit a note, opens the transaction and takes the locks. Explore's owner lock comes before the document lock. |
+| Decides what a reader is missing | Stores the value with its block rows, references, embeddings and outbox |
+| Answers the browser's requests, checks its version and streams what is saved | Says who is asking, in `createContext` |
+| `createEditorParser().toValue` makes the first value from blocks | Stores a value with every note that it creates |
 
-Each adapter function does one thing. BetterEditor calls them in the right
-order, so an application cannot forget to check for a repeated write. If
-anything throws, the transaction undoes all of it.
+`merge` runs inside the application's transaction, so nobody else can write in
+between. If it throws, the transaction undoes everything. That is also how an edit
+that the tab has to repeat leaves nothing behind. A note without a value
+is an error. It never opens empty, or its text would be lost with the first key.
 
-We considered an adapter with only `load` and `save`, where `save` fails if
+The server announces an edit after it is saved, and before the person hears that
+it is saved. Someone who never hears sends the edit again, and it is announced
+again. So every open tab gets it, even if a server stops at the worst moment.
+
+We considered handlers with only `load` and `save`, where `save` fails if
 someone else saved first and BetterEditor tries again. It needs no callback, but
 people who edit the same note keep undoing each other's work. In a measurement
 with ten simultaneous writers and a note of 15,000 characters, the median save
 took 293 ms instead of 29 ms, and one write was tried 34 times. A lock makes each
 writer wait once.
 
-We also considered shipping a full server, as Better Auth does, with a request
-handler, database adapters and hooks. Better Auth's adapters have the same
-`transaction` function. Its hooks do not receive the transaction, so block rows
-could not be saved with the edit. It would also add a second HTTP layer beside
-tRPC for a single consumer. Reconsider it when a second application needs the
-same transaction.
+The first version was smaller. It had no request handler, because tRPC served the
+only consumer. Journl then held routes, a protocol number, an event stream and a
+hub that every other application would have to write again, with the same
+mistakes to make. They belong to the package now.
 
 ### An edit is never too old
 
@@ -907,40 +890,49 @@ Yjs alone cannot merge every late edit. Text typed in a paragraph that someone
 else moved can disappear, because a move replaces the paragraph's shared text.
 The merge needs the version the edit was typed on.
 
-The browser that typed the edit still has that version. The server asks for it
-only when blocks were moved, removed or retyped after the edit's base:
+The browser that typed the edit still has that version, and nobody else does. So
+the server never merges what people type. It answers "behind" if somebody changed
+the same thing since, and the browser repeats the edit itself:
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
     participant S as Server
-    B->>S: commit(write)
-    alt Nobody changed the structure since
-        S-->>B: saved
-    else Blocks moved since
-        S-->>B: not saved, base needed
-        B->>S: commit(same write and ID, with baseState)
+    B->>S: commit(what this tab has, update)
+    alt Nobody changed the same thing since
+        S-->>B: saved, with what others wrote meanwhile
+    else Somebody did
+        S-->>B: not saved, with what is missing
+        B->>B: Repeat the edit on the new copy
+        B->>S: commit(what this tab has now, new update)
         S-->>B: saved
     end
 ```
 
-The second attempt always has what it needs, however much was saved in between.
-Before, the server kept its last 32 full states, which a few seconds of typing on
-another device could use up. An edit older than that was refused.
+It can need several rounds if others go on writing in the same block. Each one
+starts from what was typed, so nothing moves away from its place.
 
-The server refuses a `baseState` that is damaged or holds changes it never saved.
-It cannot recognize every copy of another note, because all new notes start from
-the same Yjs client. A wrong base can only misplace the writer's own edit. The
-merge applies what the edit changed relative to its base, so text that others
-saved stays. The writer needs access to the note either way.
+The server compares Yjs items, not revisions. The same block has to be involved
+on both sides, so typing in one paragraph never waits for a move of another.
 
-This costs one more request, and one upload of the note, for each such conflict.
-Typing and adding paragraphs never cause one. In a simulated session with a
-150 ms round trip, a move by one person while another types took 300 ms to save
-instead of 150 ms. A note of 15,000 characters uploads about 30 KB each time.
-Keeping recent versions on the server avoids that, and costs every save instead.
-[#700](https://github.com/atomly/journl/issues/700) has the measurements and a prototype. History can be added
-there later without changing any interface in this record.
+Earlier versions of this design put more on the server:
+
+| The server | Why we left it |
+| --- | --- |
+| Kept its last 32 full states | A few seconds of typing on another device used them up. An older edit was refused. |
+| Asked for the version that an edit was typed on, and merged it | The browser uploaded the whole note for each conflict, and the server merged from a copy that it had to trust. |
+
+The table compares the second one with this design, in simulated sessions of 20
+seconds with a 150 ms round trip and a note of 15,000 letters:
+
+| | Sent before | Sent now |
+| --- | --- | --- |
+| One person types, another moves that block | 1,281 KB | 53 KB |
+| Four people type, and one moves the blocks | 3,474 KB | 200 KB |
+| Two people type in one table, and add rows | 6,630 KB | 93 KB |
+
+[#700](https://github.com/atomly/journl/issues/700) has measurements of a history
+on the server. It can be added later without changing any interface in this record.
 
 Figma [reapplies offline edits](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)
 to a fresh copy in the client, which also relies on what the client kept. Google Docs keeps the
@@ -951,7 +943,7 @@ because someone offline could lose their changes.
 ### How concurrent edits combine
 
 Yjs handles ordinary typing. A move can replace the underlying Yjs text
-while retaining P's block ID. For a stale structural edit, replay both
+while retaining P's block ID. If two edits change the same thing, replay both
 versions from the common base. If a replaced block overlaps the other
 writer's changes, reconcile by identity and validate the result. Preserve
 the [existing merge rules](0015-merge-overlapping-edits.md) for moves,
@@ -960,9 +952,9 @@ joins, deletions, formatting and tables.
 Yjs does not know those rules, so its result is not enough even when the two
 writers touched different blocks. If both nest a first block under the same
 parent, for example, the parent gets two lists of children. The schema allows
-one, and the parent used to disappear with everything in it. Accept the Yjs
-result only if every block that neither writer removed is still there. Otherwise
-merge by identity as above.
+one, and the parent used to disappear with everything in it. So the server lets
+the tab repeat such an edit. In the tab, accept the Yjs result only if every block
+that neither writer removed is still there. Otherwise merge by identity as above.
 
 | Defined content | Merge rule |
 | --- | --- |
@@ -995,7 +987,7 @@ always remove typing reconstructed in a server-created node.
 
 ### What the receipt guarantees
 
-Journl commits the validated shared state, revision and receipt together.
+Journl commits the validated shared state and revision together.
 It translates the before and after trees into [ordered row changes](../../apps/web/src/documents/save-transactions.ts).
 Move surviving children before deleting their old parent. On the first
 write to a reserved journal date, save its first paragraph with the text
@@ -1008,33 +1000,36 @@ Yjs state can advance the revision without rewriting blocks or scheduling
 embeddings. Publish only committed changes and recheck access before
 delivering content to a subscriber.
 
-- **Lost response.** Retry the same write ID. The server does not apply it again,
-  and answers with what the writer is missing. An event can arrive before the
-  receipt. `latest` has no `update` when the saved document is the base plus
-  exactly this write.
+- **Lost response.** Send the same write again. The server sees that it has it,
+  announces it again and answers with what the writer is missing. An event can arrive before the
+  receipt. `latest` has no `update` when the saved document is what the tab had
+  plus exactly this write.
 - **Continuous typing.** Text typed during a request is merged in the browser
-  onto the new saved copy, with the same rules. Use `resumes` to distinguish
-  repeated acknowledged edits from new edits.
+  onto the new saved copy, with the same rules.
 - **Missed events.** On reconnect, [read what is missing](0010-document-events.md).
-  Typing continues meanwhile. A malformed update or future revision is
-  refused and never advances the saved state.
-- **Restored edits.** A later write can build on an earlier one from the same
-  closed tab. Mark the repeated part with `resumes`, or the merge mistakes
-  the tab's own text for someone else's.
+  Typing continues meanwhile. A malformed update, or one that
+  builds on something that was never saved, is refused and never advances the saved state.
+- **Restored edits.** A later edit can build on an earlier one from the same
+  closed tab. The device keeps the earlier ones with it in `resumes`, or the merge
+  mistakes the tab's own text for someone else's.
 
-### Server agents open a draft
+### Server agents open an editor
 
 ```ts
-const draft = await documents.open(documentId)
-const operations = await generate(draft.blocks)
-await draft.save(operations, { id: runId, signal })
+const editor = await editorServer.open(documentId, context)
+const operations = await generate(editor.getBlocks())
+await editor.update(operations)
 ```
 
-A draft stays at the version the agent read, so its operations still
-match. The server that opened it knows that version. A slow agent therefore
-merges like any late edit, without a second request. Repeating `id` saves the
-work once, and `signal` cancels it until it is stored. Apply the whole operation batch
-or leave the original intact. Model calls stay outside the transaction. Journl
+The editor stays at the version the agent read, so its operations still
+match. A slow agent therefore merges like any late edit. Apply the whole
+operation batch or leave the original intact. If announcing it fails, the
+server tries again a few times, because no tab would.
+
+An agent that is asked again writes something else, so Yjs can't tell that it is
+the same work. Journl passes the ID of the assistant's run in its own context,
+and saves it in the same transaction. The signal of the run cancels it until it is
+stored. Model calls stay outside the transaction. Journl
 owns authorization, quota, validation of intent, cancellation and
 [selection previews](0009-chat-and-writing.md). A preview stays local until
 accepted against a still-valid target.
@@ -1044,11 +1039,11 @@ accepted against a still-valid target.
 | Event | Expected result |
 | --- | --- |
 | The connection drops, or the server is down | Typing continues. The save state is `unreachable` until a retry succeeds. |
-| The tab reloads, closes or crashes | Unsent edits are sent by the next tab of the same account |
-| Two tabs restore the same edits | Both send the same write IDs. Each is saved once. |
+| The tab reloads, closes or crashes | Unsent edits are sent by the next tab that uses the same `storageKey`. Journl uses the account. |
+| Two tabs restore the same edits | Both send the same bytes. They are saved once. |
 | A write is refused | Only that document stops, and it is not retried. The person can copy the text. |
 | The sign-in expires | Edits stay on the device until the same account returns |
-| Another account signs in, in another tab | The transport names its account, so the server refuses to mix them. Nothing is offered for deletion. |
+| Another account signs in, in another tab | That is Journl's to notice. Its requests name the account of the tab, and its route answers 401 for another one. The edits wait on the device for the one who typed them. |
 | Someone signs out with unsent edits in any tab | Journl asks first. Then they are deleted, and other tabs cannot store them again. |
 | Storage is missing or full | Edits are kept in memory, and the browser asks before leaving. Mobile browsers often skip that question. |
 | A saved copy is damaged | That page or journal entry says so in its place. It never opens as a blank editor, and other notes still work. |
@@ -1176,12 +1171,13 @@ Saving works without any application code for retries, storage or restoring. In
 return, every query that shows a note must return a saved copy and check the
 editing protocol. The costs and limits are:
 
-- An edit that conflicts with a move costs one more request and one upload of the note.
-- That upload has to fit in one request. Journl allows 4 million base64 characters,
+- An edit that conflicts with another costs one more request for each time that somebody else saves first.
+- A move [waits while others type in the same block](0015-merge-overlapping-edits.md#consequences) without a pause.
+- A write has to fit in one request. Journl allows 4 million base64 characters,
   because Vercel refuses requests over 4.5 MB. That was about 2 million letters
   when we measured it with paragraphs of 300 letters, and 1.3 million with
-  paragraphs of 100. In a longer note, an edit that conflicts with a move is
-  refused, and its text can be copied.
+  paragraphs of 100. A longer text that is pasted at once is
+  refused, and can be copied.
 - The device keeps a full saved copy with each note that has unsent edits.
 - Pages still need the network to load. Only unsent edits are on the device,
   so an unopened note cannot be read offline. Someone offline for more than
@@ -1219,10 +1215,11 @@ as the design is implemented.
 | Round-trip the [stored content fixtures](../../packages/document/src/fixtures.ts) | Compare stored rows, headless edits, [editor conversion](../../apps/web/src/documents/adapter.spec.ts), rich copy and paste, old Yjs snapshots and recovery evidence. Check a move and a copy of the same nested block. |
 | Paste the reference and move P in both commit orders | The [browser document](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) and [server writer](../../apps/web/src/documents/collaboration.integration.spec.ts) converge on the same blocks. Check the next keystroke, target, occurrence count and saved rows after reload. Repeat with a failed lookup, a deleted occurrence and a lost receipt. |
 | [Merge random edits](../../packages/better-editor/src/collaboration/merge-write.spec.ts) from several writers | Check that every block and every typed letter is present. Include nested blocks. Counting refused writes misses text that a merge drops silently. |
-| Send a wrong base state | A damaged one, or one with unsaved edits, is refused and changes nothing. Another note's copy never removes text that others saved. |
+| Send a wrong copy | An edit that is damaged, or builds on something that was never saved, is refused and changes nothing. |
 | Restore edits after a reload | Type offline, join two lines and reload. Repeat with two closed tabs, a lost receipt, a changed block type and a saved copy older than the edit. |
 | Open an empty document | Opening, focusing and moving the caret write nothing. The first key, an input method, undo and a remote first edit each leave the expected blocks. |
 | Write to a reserved date from two requests against PostgreSQL | The date has one document and one entry holding both texts. |
+| Send random edits again and again | [No write is saved twice](../../packages/better-editor/src/collaboration/repeated-writes.spec.ts), and every typed letter is there, whatever others saved in between. |
 | Exercise real Pages and Journal routes | Verify a shared first paragraph for an empty date, conversion to a page, an agent edit, [access isolation](0012-database-access.md), reconnects and [save safety](../../apps/web/src/components/editor/save-safety.browser.spec.ts). |
 | Change presentation during editing | Check [lifetime and retries](../../packages/better-editor/src/ui/use-editor.spec.tsx), [document switches](../../packages/better-editor/src/ui/use-collaborative-editor.spec.tsx), read-only mode, keyboard and touch focus, assistive technology, selection and remote deletion mid-drag. Check real devices and IME separately from automated browser tests. |
 | Compare performance before and after adoption | Preserve immutable snapshot reuse, targeted edits, bounded geometry work and narrow subscriptions. Measure [conversion and cached delivery](../../packages/better-editor/src/engine/changes.bench.ts), browser input latency and production bundle size separately. Keep highlighting and rich views optional. |
@@ -1230,7 +1227,7 @@ as the design is implemented.
 ## Evidence
 
 - [#431](https://github.com/atomly/journl/pull/431) established consumer composition. The [Journl editor](../../apps/web/src/components/editor/document-editor-view.tsx) shows how the application assembles controls and extensions.
-- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaced the application's session with the [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts). Journl [supplies the transport and the storage](../../apps/web/src/components/editor/document-sync.ts). The transaction stays in the [document adapter](../../apps/web/src/documents/document-adapter.ts).
+- [#554](https://github.com/atomly/journl/pull/554) and [#555](https://github.com/atomly/journl/pull/555) unified sessions and tested the writer against PostgreSQL. The revision replaced the application's session with the [browser document](../../packages/better-editor/src/collaboration/collaborative-document.ts). Journl [supplies the transport and the storage](../../apps/web/src/documents/client.ts). The transaction stays in the [document adapter](../../apps/web/src/documents/editor-server.ts).
 - [#672](https://github.com/atomly/journl/issues/672) and [#585](https://github.com/atomly/journl/issues/585) set the goals for the revision. [#688](https://github.com/atomly/journl/pull/688) made the change.
 - [#556](https://github.com/atomly/journl/pull/556), [#557](https://github.com/atomly/journl/pull/557) and [#558](https://github.com/atomly/journl/pull/558) established the [shared merge](../../packages/better-editor/src/collaboration/merge-write.ts) and [structural replay](../../packages/better-editor/src/collaboration/reconcile.ts).
 - [Reference insertion tests](../../apps/web/src/components/editor/reference-insertion.spec.ts) and [preview journeys](../../apps/web/src/components/editor/reference-previews.browser.spec.ts) distinguish editing a target from displaying its preview.

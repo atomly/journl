@@ -1,4 +1,4 @@
-import { matchingLetters } from "../engine/matching-letters";
+import { type Match, matchingLetters } from "../engine/matching-letters";
 import { required } from "../engine/required";
 import type { InlineContent } from "../spec/reader";
 import { type Atom, atomsOf, contentOf, sameFormat } from "./merge-text";
@@ -17,7 +17,7 @@ type Version = {
   letters: Map<string, Letter[]>;
   /** The block that each letter is in now. Without one, it was deleted. */
   places: Map<Original, string>;
-  /** Blocks whose text went into another block: all of it, or only the end. */
+  /** Blocks whose text went into other blocks: all of it, or a part. */
   sources: Map<string, "joined" | "split">;
 };
 
@@ -85,7 +85,7 @@ export function mergeMovedText(versions: {
     for (const letter of letters) {
       const { original } = letter;
       if (!original) {
-        if (last) last = addAfter(pastSaved(last), letter);
+        if (last) last = addAfter(behindTyping(last), letter);
         else waiting.push(letter);
         continue;
       }
@@ -169,22 +169,21 @@ function followText(
   const typed = new TypedText(letters);
   for (const [id, before] of originals) {
     const isGone = !side.has(id);
-    // All of a block that is gone, or what is missing from its end.
-    let end = before.length;
-    while (end > 0 && !places.has(required(before[end - 1]))) end--;
-    const taken = before.slice(end);
-    // Only a split puts the end of a text into another block, a new one.
-    const found = typed.find(
-      taken,
-      (target) => isGone || !originals.has(target),
-    );
-    if (!found) continue;
-    for (const [original, letter] of found.pairs) {
-      letter.original = original;
-      places.set(original, found.target);
+    // A text can be cut more than once, so its parts can be in several blocks.
+    for (;;) {
+      const taken = before.filter((original) => !places.has(original));
+      const found = typed.find(
+        taken,
+        (target) => isGone || !originals.has(target),
+      );
+      if (!found) break;
+      for (const [original, letter] of found.pairs) {
+        letter.original = original;
+        places.set(original, found.target);
+      }
+      typed.update(found.target);
+      sources.set(id, isGone ? "joined" : "split");
     }
-    typed.update(found.target);
-    sources.set(id, isGone ? "joined" : "split");
   }
   return { letters, places, sources };
 }
@@ -216,12 +215,17 @@ class TypedText {
     else this.runs.delete(id);
   }
 
-  /** @returns The block that holds the text, and where each letter is. */
-  find(taken: readonly Original[], isTarget: (id: string) => boolean) {
+  /**
+   * @param isLikely - Whether a block is likely to hold even a few letters of
+   *   the text. They can be the same by chance, so another one needs more.
+   * @returns A block that holds the text or a part of it, and where each letter
+   *   is.
+   */
+  find(taken: readonly Original[], isLikely: (id: string) => boolean) {
     if (!taken.length || !this.runs.size) return;
     const keys = keysOf(taken);
     for (const [target, runs] of this.runs) {
-      if (!isTarget(target)) continue;
+      if (!isLikely(target)) continue;
       const run = runs.flatMap((run) => edgesOf(run, keys))[0];
       if (run)
         return {
@@ -229,26 +233,26 @@ class TypedText {
           target,
         };
     }
-    const target = this.closest(keys, isTarget);
+    const target = this.closest(keys);
     if (target === undefined) return;
     for (const run of this.runs.get(target) ?? []) {
       const pairs = partOf(taken, run);
-      if (pairs.length) return { pairs, target };
+      if (pairs.length >= (isLikely(target) ? 1 : PIECE_LENGTH))
+        return { pairs, target };
     }
   }
 
-  private closest(keys: readonly string[], isTarget: (id: string) => boolean) {
+  /** The block that shares the most pieces with a text. */
+  private closest(keys: readonly string[]) {
     const length = Math.min(PIECE_LENGTH, Math.ceil(keys.length / 3));
-    const pieces = piecesOf(keys, length);
     const shared = new Map<string, number>();
-    for (const piece of pieces)
+    for (const piece of piecesOf(keys, length))
       for (const id of this.blocksWith(piece, length))
         shared.set(id, (shared.get(id) ?? 0) + 1);
     let closest: string | undefined;
-    // Other texts have some of the same words.
-    let most = pieces.size / PIECE_LENGTH;
+    let most = 0;
     for (const [id, count] of shared)
-      if (count >= most && isTarget(id)) [closest, most] = [id, count + 1];
+      if (count > most) [closest, most] = [id, count];
     return closest;
   }
 
@@ -285,9 +289,10 @@ const edgesOf = (run: readonly Letter[], keys: readonly string[]) =>
     .map((from) => run.slice(from, from + keys.length));
 
 /**
- * The letters of a text that was taken out of a block, if `run` holds it. The
- * text can have been edited on the way, but most of it has to be there, and
- * nothing else on one side of it. Otherwise somebody typed the same letters.
+ * The letters of a text that was taken out of a block, if `run` holds them. The
+ * text can have been edited on the way, or cut into parts. But most of it has to
+ * be there, and nothing else on one side of it. Or the run has to be mostly this
+ * text, and hold a longer part of it. Otherwise somebody typed the same letters.
  *
  * This is a guess. New text can hold most of an old line by chance. It then
  * counts as moved, and loses the letters that the other side deleted there.
@@ -296,9 +301,24 @@ function partOf(taken: readonly Original[], run: readonly Letter[]) {
   const matches = matchingLetters(keysOf(taken), keysOf(run));
   const isAtEdge =
     matches[0]?.[1] === 0 || matches.at(-1)?.[1] === run.length - 1;
-  return isAtEdge && matches.length * 2 > taken.length
+  const isWhole = isAtEdge && matches.length * 2 > taken.length;
+  const sure = withoutStrayLetters(matches).length;
+  const isPart =
+    sure >= PIECE_LENGTH && sure * 2 > Math.min(taken.length, run.length);
+  return isWhole || isPart
     ? matches.map(([i, j]) => [required(taken[i]), required(run[j])] as const)
     : [];
+}
+
+/** Drop matches of one or two letters, which any two texts have. */
+function withoutStrayLetters(matches: readonly Match[]) {
+  const stretches: Match[][] = [];
+  matches.forEach((match, at) => {
+    const [i, j] = matches[at - 1] ?? [];
+    if (i === match[0] - 1 && j === match[1] - 1) stretches.at(-1)?.push(match);
+    else stretches.push([match]);
+  });
+  return stretches.filter(({ length }) => length > 2).flat();
 }
 
 /** Letters next to each other that were not in the block before. */
@@ -356,11 +376,13 @@ function addAfter(place: Place, letter: Place["letter"]) {
  */
 function moveBehind(target: Place, first: Place, letter: Place) {
   const last = pastSaved(letter);
-  // Each side put its text behind that of the other one. The saved order stays.
-  for (let at = first; at !== last; at = required(at.after))
-    if (at.after === target) return;
   const behind = pastSaved(target);
-  if (behind === last) return;
+  // Each side put its text behind that of the other one. The saved order stays.
+  // Text can't go behind a part of itself.
+  for (let at = first; ; at = required(at.after)) {
+    if (at === target || at === behind) return;
+    if (at === last) break;
+  }
   link(required(first.before), last.after);
   link(last, behind.after);
   link(behind, first);
@@ -370,6 +392,21 @@ function moveBehind(target: Place, first: Place, letter: Place) {
 function pastSaved(place: Place) {
   let at = place;
   while (at.after?.letter?.isPutBySaved) at = at.after;
+  return at;
+}
+
+/**
+ * Where a letter goes that was typed behind this one: after what the saved side
+ * typed there. The rest of the same text was behind it before, and stays there.
+ */
+function behindTyping(place: Place) {
+  if (place.letter && !place.letter.original) return place;
+  const home = place.letter?.original?.home;
+  let at = place;
+  for (let next = at.after; next?.letter?.isPutBySaved; next = at.after) {
+    if (home !== undefined && next.letter.original?.home === home) break;
+    at = next;
+  }
   return at;
 }
 

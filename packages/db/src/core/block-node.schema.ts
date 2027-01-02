@@ -14,6 +14,13 @@ import { JSONB_LIMITS } from "../constants/resource-limits.ts";
 import { Document } from "./document.schema.ts";
 import { workspaceKey } from "./workspace.schema.ts";
 
+/**
+ * A block of a document, for search, references and the API.
+ *
+ * The original is the value in `DocumentCollaboration`. These rows are only ever
+ * made from it, in the transaction that stores it, by `saveRows` in
+ * `apps/web/src/model/document.ts`. Never make a value from rows.
+ */
 export const BlockNode = snakeCase.table.withRLS(
   "block_node",
   (t) => ({
@@ -64,6 +71,10 @@ export const zInsertBlockNode = createInsertSchema(BlockNode, {
 
 export const BlockEdgeType = pgEnum("block_edge_type", ["sibling"]);
 
+/**
+ * Which block comes after which. Made from the document's value, like
+ * `BlockNode`.
+ */
 export const BlockEdge = snakeCase.table.withRLS(
   "block_edge",
   (t) => ({

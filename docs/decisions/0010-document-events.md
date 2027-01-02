@@ -40,14 +40,15 @@ sequenceDiagram
     Tab->>Web: Subscribe to visible document IDs
     Web->>DB: Listen and read authorized current revisions
     Web-->>Tab: Current revisions
+    Tab->>Web: Read what is missing, if it has an older one
     DB-->>Web: Committed document ID, revision and small edits
     Web->>DB: Recheck access
     alt Every edit since the last revision sent
         Web-->>Tab: Each revision with its edit
     else An edit is missing or too large
         Web-->>Tab: Revision number
-        Tab->>Web: Sync from revision and optional Yjs vector
-        Web-->>Tab: Missing changes or full saved state
+        Tab->>Web: Read, and say what this tab has
+        Web-->>Tab: What is missing
     end
 ```
 
@@ -74,11 +75,12 @@ close, and each tab opens a new one, which reads the current state. Until then
 a tab doesn't know of the gap: its own writing is saved, and what others write
 comes once the connection is back.
 
-A Yjs state vector describes which changes the client already knows. When a
-sync request supplies one, the server can send the missing update if it is
-smaller than the full state. A client claiming a revision ahead of the server
-needs conflict handling, since silently accepting an older snapshot could
-lose work.
+When a tab reads, it says which changes it has, with a Yjs snapshot of its copy.
+That also lists what was removed, so a removal that the tab missed is found too.
+The answer holds only the rest. A tab can't send this when the stream opens: the
+browser's `EventSource` has only an address, and a long note needs more than fits
+in one. So the stream starts with the revisions, and the tab reads if it has
+another one.
 
 ### What happened in a workspace
 
@@ -131,10 +133,10 @@ documents and an event arriving before its own write acknowledgement.
 
 ## Evidence
 
-- [Event hub](../../apps/web/src/documents/event-hub.ts) manages the shared listener.
+- The [hub](../../packages/better-editor/src/server/hub.ts) manages the shared listener.
 - [Browser document tests](../../packages/better-editor/src/collaboration/collaborative-document.spec.ts) exercise missed and reordered events.
 - [#533](https://github.com/atomly/journl/pull/533) added transport callbacks and reconnection.
 - [#537](https://github.com/atomly/journl/pull/537) introduced PostgreSQL notifications and server-sent events.
 - [#553](https://github.com/atomly/journl/pull/553) made listener disconnects observable.
 - [#554](https://github.com/atomly/journl/pull/554) unified the streams.
-- See the [listener](../../packages/db/src/client.ts), [event stream](../../apps/web/src/documents/event-stream.ts) and [connection settings](../../.env.example).
+- See the [listener](../../packages/db/src/client.ts), [event stream](../../packages/better-editor/src/server/stream.ts) and [connection settings](../../.env.example).

@@ -409,7 +409,17 @@ export function mergeBlocks(
       entry.data = { ...shape, content: text };
       continue;
     }
-    if (!original || !current || !data) continue;
+    if (!current || !data) continue;
+    if (!original) {
+      // Somebody removed it, and both typed in it. Each of them brought it back
+      // with only what they typed.
+      if (isText(current) && isText(data) && !same(current, data))
+        entry.data = {
+          ...data,
+          content: mergeInline(undefined, textOf(current), textOf(data)),
+        };
+      continue;
+    }
     if (isAtom(data)) {
       // Targets are indivisible, even when Yjs merged individual attributes.
       entry.data = pick(original, current, data);

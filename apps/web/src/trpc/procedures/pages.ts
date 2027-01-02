@@ -5,9 +5,9 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 import { embedQuery } from "~/ai/embed-query";
 import { canEditDocument } from "~/documents/access";
-import { loadReadableDocument } from "~/documents/document-adapter";
 import { maxTitleLength } from "~/documents/protocol";
 import { dispatchExploreRefresh } from "~/explore/dispatch";
+import { readSavedCopy } from "~/model/document";
 import { duplicatePage, readPages, renamePage } from "~/model/page";
 import { findPlace } from "~/model/tree/read";
 import { readableWorkspaces, zReadFrom } from "~/model/workspace";
@@ -25,12 +25,10 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       const { workspaceId } = ctx;
-      const copy = await ctx.db.transaction((tx) =>
-        duplicatePage(
-          tx,
-          { userId: ctx.session.user.id, workspaceId },
-          input.id,
-        ),
+      const copy = await duplicatePage(
+        ctx.db,
+        { userId: ctx.session.user.id, workspaceId },
+        input.id,
       );
       await dispatchDocumentEmbedding(copy.document.id);
       await dispatchExploreRefresh(workspaceId);
@@ -53,7 +51,7 @@ export const pagesRouter = {
       }
 
       const [document, references, place] = await Promise.all([
-        loadReadableDocument(ctx, page.document_id),
+        readSavedCopy(ctx.db, page.document_id),
         readKnownReferences(ctx.db, {
           documentIds: [page.document_id],
           userId: ctx.session.user.id,

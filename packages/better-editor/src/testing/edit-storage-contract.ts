@@ -3,25 +3,19 @@ import type { EditStorage, UnsentEdits } from "../collaboration/edit-storage";
 
 type StoredTab = { storage: EditStorage; close(): void };
 /** A new, empty device. Tabs of it see the same edits. */
-type Device = { openTab(account?: string): StoredTab };
+type Device = { openTab(storageKey?: string): StoredTab };
 
 let ids = 0;
 function unsent(change: Partial<UnsentEdits> = {}): UnsentEdits {
   const id = `edits-${++ids}`;
   const documentId = change.documentId ?? "note";
   const snapshot = { documentId, revision: 3, state: "AAEC" };
-  const write = {
-    base: 3,
-    documentId,
-    id: `write-${ids}`,
-    stateVector: "AQ==",
-    update: "AP8H",
-  };
+  const write = { update: "AP8H" };
   return {
     documentId,
     edits: [
       { snapshot, write },
-      { snapshot, write: { ...write, id: `${write.id}b`, resumes: "AP8H" } },
+      { snapshot, write: { ...write, resumes: "AP8H" } },
     ],
     id,
     ...change,
@@ -120,7 +114,7 @@ export function describeEditStorage(name: string, createDevice: () => Device) {
       expect(await here.storage.count()).toBe(1);
     });
 
-    test("keeps accounts apart", async () => {
+    test("keeps storage keys apart", async () => {
       const device = createDevice();
       const [ada, bob] = [device.openTab("ada"), device.openTab("bob")];
       const told = vi.fn();

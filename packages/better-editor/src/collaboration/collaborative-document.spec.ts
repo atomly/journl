@@ -12,6 +12,7 @@ import {
 } from "./collaborative-document";
 import type { DocumentSnapshot, DocumentTransport } from "./document-transport";
 import type { EditStorage } from "./edit-storage";
+import { readEdit, saveEdit } from "./save-edit";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -692,9 +693,16 @@ describe("edits kept on the device", () => {
     const { subscribe: _, ...once } = transport;
     open(world.snapshot, once, device.openTab()).edit([say("a", "a saved")]);
     const [left] = device.kept.values();
-    const write = left?.edits.edits[0]?.write;
-    if (!write) throw new Error("Nothing was kept");
-    await world.server.commit(write);
+    const edit = left?.edits.edits[0];
+    if (!edit) throw new Error("Nothing was kept");
+    const made = readEdit(edit);
+    await saveEdit({
+      commit: world.server.commit,
+      definition: testDocument,
+      documentId: "note",
+      edit: made,
+      saved: made.base,
+    });
     device.closeTabs();
     await (await world.someone())(
       moveAfter("a", "c"),
@@ -945,7 +953,7 @@ describe("edits kept on the device", () => {
       const before = await server.load("note");
       await saveStateOf(storage).error?.discard();
 
-      // The write has an ID that the server knows, so nothing is saved again.
+      // The server has the write already, so nothing is saved again.
       (await openNote()).sync();
       await settle();
       expect(await server.load("note")).toEqual(before);

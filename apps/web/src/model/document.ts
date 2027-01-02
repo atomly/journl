@@ -11,10 +11,17 @@ import {
   ExploreClusterMember,
   Page,
 } from "@acme/db/schema";
+import type { DocumentBlock } from "@acme/document";
+import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
+import { editorParser } from "~/documents/editor-parser";
+import { documentSaveTransactions } from "~/documents/save-transactions";
 import { documentMoved } from "~/events/definitions";
 import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import { queueDocumentEmbedding } from "~/workflows/document-embedding-outbox";
+import { saveBlocks } from "./blocks";
+import type { Db } from "./db";
 import { detachNode, lockTree } from "./tree/order";
 import { findPlace } from "./tree/read";
 import type { Author } from "./workspace";
@@ -26,14 +33,65 @@ export const savedCopy = {
   state: DocumentCollaboration.state,
 };
 
-/** Add an empty document, for a page or a journal entry to use. */
-export async function createDocument(tx: DbTransaction, author: Author) {
+/** What an editor opens. Null if the document has no value. */
+export async function readSavedCopy(db: Db, documentId: string) {
+  const [saved] = await db
+    .select(savedCopy)
+    .from(DocumentCollaboration)
+    .where(eq(DocumentCollaboration.document_id, documentId));
+  return saved ?? null;
+}
+
+/**
+ * Add a document for a page or a journal entry to use. Its value is stored with
+ * it, because an editor opens no document without one.
+ *
+ * Lock the workspace for Explore first if it starts with blocks, as for a save.
+ *
+ * @param blocks - What it starts with. Without any, it has one empty paragraph,
+ *   which gets its row with the first edit.
+ */
+export async function createDocument(
+  tx: DbTransaction,
+  author: Author,
+  blocks: readonly DocumentBlock[] = [],
+) {
   const [document] = await tx
     .insert(Document)
     .values({ user_id: author.userId, workspace_id: author.workspaceId })
     .returning();
   if (!document) throw new Error("The document was not created.");
-  return document;
+  const { state } = blocks.length
+    ? editorParser.toValue(blocks)
+    : emptyDocument(document.id);
+  await tx
+    .insert(DocumentCollaboration)
+    .values({ document_id: document.id, state });
+  if (!blocks.length) return document;
+  const { updatedAt } = await saveRows(tx, document, [], blocks);
+  return { ...document, updated_at: updatedAt };
+}
+
+/**
+ * Write everything that Journl derives from the value of a document: its block
+ * rows, references, search text and pending embeddings. Call it in the
+ * transaction that stores the value. Nothing else writes these rows.
+ *
+ * @param before - The blocks of the value that was stored until now.
+ * @returns Whether a new embedding workflow must be started after the commit.
+ */
+export async function saveRows(
+  tx: DbTransaction,
+  document: Document,
+  before: readonly DocumentBlock[],
+  after: readonly DocumentBlock[],
+) {
+  const rows = documentSaveTransactions(before, after);
+  // Merging can reorganize the text without changing any block.
+  if (!rows.length) return { embed: false, updatedAt: document.updated_at };
+  const saved = await saveBlocks(tx, document, rows);
+  const embed = await queueDocumentEmbedding(tx, saved);
+  return { embed, updatedAt: saved.updatedAt };
 }
 
 /** Delete a document, and the page or journal entry that shows it. */

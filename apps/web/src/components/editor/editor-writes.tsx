@@ -5,6 +5,7 @@ import {
   type SaveState,
   saveStateOf,
 } from "@acme/better-editor/collaboration/collaborative-document";
+import type { DocumentSync } from "@acme/better-editor/collaboration/document-sync";
 import {
   createContext,
   useCallback,
@@ -15,8 +16,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { documentSync } from "~/documents/client";
 import { useOnline } from "~/hooks/use-online";
-import { type DocumentSync, documentSync } from "./document-sync";
 import { type PageTitle, type PageTitles, pageTitles } from "./page-titles";
 import { SignOutNotice } from "./sign-out-notice";
 

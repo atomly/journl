@@ -48,7 +48,7 @@ lists the content that the editor accepts.
 - **Use an existing editor.** Find its definition and save path first.
   Follow [Mount an editor](references/editing.md) for DOM mounts, custom views and lifecycle changes.
 - **Work without a browser.** Use [operations](references/operations.md) to change a tree or export it.
-- **Allow multiple writers.** Start with [two local clients](references/transport.md).
+- **Allow multiple writers.** Start with [a shared document in React](references/transport.md).
   Use [collaboration](references/collaboration.md) to connect the same clients to persistent storage.
 
 The guides use two examples. The note uses built-in content.

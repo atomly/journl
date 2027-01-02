@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
-  createDocumentServer,
-  type DocumentAdapter,
-} from "@acme/better-editor/collaboration/document-server";
+  decodeBytes,
+  encodeBytes,
+} from "@acme/better-editor/collaboration/document-transport";
+import { documentVersion } from "@acme/better-editor/collaboration/wire";
+import { markEdit, snapshotOf } from "@acme/better-editor/engine/check-write";
+import { openReplica } from "@acme/better-editor/engine/collaboration";
 import {
   type DocumentBlock,
   type DocumentOperation,
@@ -21,8 +24,11 @@ import { browserFixture } from "./data";
 import { documentApi } from "./fixtures";
 import { pageEditor } from "./writing";
 
-/** What a reader without anything has. */
-const NOTHING = "AA==";
+/** A copy without anything in it. */
+const NOTHING = "AAA=";
+
+/** What a tab with this copy says that it has. */
+const knownOf = (state: string) => encodeBytes(snapshotOf(decodeBytes(state)));
 
 async function answerOf(response: APIResponse) {
   expect(response.ok(), await response.text()).toBe(true);
@@ -59,61 +65,34 @@ export async function renameNote(
   expect(saved).toBe(true);
 }
 
-/**
- * A document as another device sees it: read and saved over the network, with
- * the same requests that a browser sends.
- */
-async function openDocument(request: APIRequestContext, documentId: string) {
-  const caller = { ...(await callerOf(request)), documentId };
-  const opened = await answerOf(
-    await request.get(documentApi.read, {
-      params: {
-        input: JSON.stringify({ json: { ...caller, stateVector: NOTHING } }),
-      },
-    }),
-  );
-  const stored = {
-    documentId,
-    revision: opened.revision,
-    state: opened.update,
-    structureRevision: 0,
-  };
-  const saved = { revision: opened.revision };
-  const adapter: DocumentAdapter<typeof journlDocument> = {
-    load: async () => stored,
-    transaction: (_, run) =>
-      run({
-        hasWrite: async () => false,
-        load: async () => stored,
-        async save({ update }, id) {
-          const receipt = await answerOf(
-            await request.post(documentApi.save, {
-              data: {
-                json: {
-                  ...caller,
-                  base: stored.revision,
-                  baseState: stored.state,
-                  id,
-                  stateVector: NOTHING,
-                  update,
-                },
-              },
-            }),
-          );
-          expect(receipt.saved).toBe(true);
-          saved.revision = receipt.latest.revision;
-        },
-      }),
-  };
-  const documents = createDocumentServer({
-    adapter,
-    definition: journlDocument,
+/** Read or save over the network, with the requests that a browser sends. */
+async function editorAnswer(
+  request: APIRequestContext,
+  url: string,
+  data: object,
+) {
+  const response = await request.post(url, {
+    data: { ...data, version: documentVersion(journlDocument) },
   });
-  return { draft: await documents.open(documentId), saved };
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+}
+
+/** A document as another device sees it. */
+async function openDocument(request: APIRequestContext, documentId: string) {
+  const { update: state } = await editorAnswer(request, documentApi.read, {
+    documentId,
+    known: knownOf(NOTHING),
+  });
+  const copy = openReplica({
+    definition: journlDocument,
+    update: decodeBytes(state),
+  });
+  return { copy, state };
 }
 
 /**
- * Edit a saved document without a browser, like an agent or another device.
+ * Edit a saved document without a browser, like another device.
  *
  * Open tabs receive the result through their live connection.
  */
@@ -121,12 +100,18 @@ export async function writeToDocument(
   request: APIRequestContext,
   documentId: string,
   edit: (blocks: readonly DocumentBlock[]) => DocumentOperation[],
-  id: string = randomUUID(),
 ): Promise<{ revision: number }> {
-  const { draft, saved } = await openDocument(request, documentId);
-  const { changed } = await draft.save(edit(draft.blocks), { id });
-  if (!changed) throw new Error("The edit changes nothing");
-  return saved;
+  const { copy, state } = await openDocument(request, documentId);
+  const update = copy.edit(edit(copy.blocks()));
+  copy.destroy();
+  if (!update) throw new Error("The edit changes nothing");
+  const { latest, saved } = await editorAnswer(request, documentApi.save, {
+    documentId,
+    known: knownOf(state),
+    update: encodeBytes(markEdit(update)),
+  });
+  expect(saved).toBe(true);
+  return latest;
 }
 
 /** The document of the open page, or of one day in the journal. */
@@ -153,7 +138,10 @@ export async function savedBlocks(
   date?: string,
 ): Promise<readonly DocumentBlock[]> {
   const documentId = await documentOf(page, date);
-  return (await openDocument(page.request, documentId)).draft.blocks;
+  const { copy } = await openDocument(page.request, documentId);
+  const blocks = copy.blocks();
+  copy.destroy();
+  return blocks;
 }
 
 /** The IDs of saved blocks in reading order. Links to a block use them. */

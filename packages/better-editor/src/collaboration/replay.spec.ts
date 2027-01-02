@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { markEdit } from "../engine/check-write";
 import {
   changesOnlyText,
   createReplica,
@@ -86,9 +87,7 @@ describe("when both sides only typed text", () => {
     const merged = merge.mergeWrite({
       ancestor: base,
       definition: testDocument,
-      stale: true,
       state: other.state,
-      structureChanged: true,
       update: mergeCollaborationUpdates(ours.updates),
     });
     const rebuild = vi.spyOn(merge, "mergeWrite");
@@ -132,6 +131,11 @@ test.each<[string, DocumentOperation, boolean]>([
   ],
 ])("%s only changes text: %s", (_, operation, expected) => {
   expect(changesOnlyText(base, edit(operation).updates)).toBe(expected);
+});
+
+test("the mark of a deletion is not a change of blocks", () => {
+  const marked = markEdit(edit(say("a", "")).updates[0] ?? new Uint8Array());
+  expect(changesOnlyText(base, [marked])).toBe(true);
 });
 
 test("an update that depends on missing edits is not only text", () => {

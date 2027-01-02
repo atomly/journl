@@ -126,41 +126,36 @@ test("chat creates and writes a page, edits it unfocused, then opens it and writ
     writes++;
     expect(request.targetEditor).toBe(`page:${pageId}`);
     expect(request.blocks).toEqual([]);
-    const { documentId, runId } = request.saveTo;
+    const { documentId } = request.saveTo;
     // Stand in for the writer service. Save its edit for real, so the chat tab
     // must receive the new content from the server.
-    const receipt = await writeToDocument(
-      page.request,
-      documentId,
-      (blocks) => {
-        const id = blocks[0]?.id;
-        if (!id) throw new Error("Missing initial block");
-        const operations: DocumentOperation[] = [
-          {
-            data: {
-              content: `Recipe revision ${writes}`,
-              props: { level: 2 },
-              type: "heading",
-            },
-            id,
-            type: "update",
+    await writeToDocument(page.request, documentId, (blocks) => {
+      const id = blocks[0]?.id;
+      if (!id) throw new Error("Missing initial block");
+      const operations: DocumentOperation[] = [
+        {
+          data: {
+            content: `Recipe revision ${writes}`,
+            props: { level: 2 },
+            type: "heading",
           },
-        ];
-        if (writes === 1)
-          operations.push({
-            afterId: id,
-            block: {
-              content: "Chipotle steak",
-              id: bulletId,
-              type: "bulletListItem",
-            },
-            parentId: null,
-            type: "insert",
-          });
-        return operations;
-      },
-      runId,
-    );
+          id,
+          type: "update",
+        },
+      ];
+      if (writes === 1)
+        operations.push({
+          afterId: id,
+          block: {
+            content: "Chipotle steak",
+            id: bulletId,
+            type: "bulletListItem",
+          },
+          parentId: null,
+          type: "insert",
+        });
+      return operations;
+    });
     const response = createUIMessageStreamResponse({
       stream: createUIMessageStream({
         execute: ({ writer }) => {
@@ -168,7 +163,6 @@ test("chat creates and writes a page, edits it unfocused, then opens it and writ
           writer.write({
             data: {
               changed: true,
-              revision: receipt.revision,
               status: "committed",
             },
             type: "data-document-edit",

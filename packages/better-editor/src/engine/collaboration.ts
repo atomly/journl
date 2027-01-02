@@ -46,9 +46,9 @@ const remote = Symbol("remote collaboration update");
 /** Changes made in this copy, but not by typing in its editor. Sent and undoable. */
 const local = Symbol("local collaboration update");
 /** Name of the only shared type in a document. Part of the stored format. */
-const field = "body";
-/** Name of the node that holds a block. Part of the stored format. */
-const BLOCK = "betterEditorBlock";
+export const field = "body";
+/** Name of the node around each block. It has the ID. Part of the stored format. */
+export const BLOCK = "betterEditorBlock";
 
 /** Binary Yjs update. Applying the same one twice is harmless. */
 export type CollaborationUpdate = Uint8Array;
@@ -487,14 +487,52 @@ export function changesOnlyText(
     type.parent?.parent instanceof Y.XmlElement &&
     type.parent.parent.nodeName === BLOCK;
   try {
-    doc.getXmlFragment(field);
+    const body = doc.getXmlFragment(field);
     Y.applyUpdate(doc, state);
     let onlyText = true;
     doc.on("afterTransaction", ({ changed }: Y.Transaction) => {
-      for (const type of changed.keys()) onlyText &&= isBlockText(type);
+      for (const type of changed.keys())
+        onlyText &&= Object.is(type, body) || isBlockText(type);
+    });
+    // The mark of a deletion changes the body and no block. See `markEdit`.
+    body.observe(({ changes }) => {
+      onlyText &&= !changes.added.size && !changes.deleted.size;
     });
     for (const update of updates) Y.applyUpdate(doc, update);
     return onlyText && !doc.store.pendingStructs && !doc.store.pendingDs;
+  } finally {
+    doc.destroy();
+  }
+}
+
+/**
+ * How many letters an update deletes in the text of each block.
+ *
+ * Yjs tells equal letters apart. Text that went to another block and came back
+ * reads the same, but its letters are new ones, so this counts them as deleted.
+ */
+export function deletedLetters(
+  state: CollaborationUpdate,
+  update: CollaborationUpdate,
+) {
+  const doc = new Y.Doc();
+  const deleted = new Map<string, number>();
+  try {
+    const body = doc.getXmlFragment(field);
+    Y.applyUpdate(doc, state);
+    body.observeDeep((events) => {
+      for (const { delta, target } of events) {
+        const block = target instanceof Y.XmlText && target.parent?.parent;
+        if (!(block instanceof Y.XmlElement) || block.nodeName !== BLOCK)
+          continue;
+        const id = block.getAttribute("id");
+        if (id === undefined) continue;
+        for (const { delete: letters = 0 } of delta)
+          deleted.set(id, (deleted.get(id) ?? 0) + letters);
+      }
+    });
+    Y.applyUpdate(doc, update);
+    return deleted;
   } finally {
     doc.destroy();
   }
@@ -651,7 +689,7 @@ export function createReplica(
   }
 
   // Give new empty cells and paragraphs their text identity before sending
-  // them. A server-generated anchor would redraw the writer's selection.
+  // them. Otherwise somebody else adds a second one while this side types.
   doc.on("afterTransaction", (transaction) => {
     if (transaction.origin !== ySyncPluginKey) return;
     for (const [node, keys] of transaction.changed) {
@@ -762,21 +800,6 @@ export function createReplica(
     return identities;
   }
 
-  /** Whether a Yjs node is a table or a part of one. */
-  function isInTable(type: Y.AbstractType<unknown>) {
-    for (
-      let node: Y.AbstractType<unknown> | null = type;
-      node;
-      node = node.parent
-    )
-      if (
-        node instanceof Y.XmlElement &&
-        schema.nodes[node.nodeName]?.spec.tableRole === "table"
-      )
-        return true;
-    return false;
-  }
-
   /** Identify the Yjs nodes of the cells of a table and their texts, by row. */
   function tableCells(id: string) {
     const [table] = fragment.createTreeWalker(
@@ -832,6 +855,7 @@ export function createReplica(
       doc.transact(() => {
         writeLetters(fragment, transaction.doc);
         updateYFragment(doc, fragment, transaction.doc, meta);
+        anchorEmptyText(fragment, local);
       }, local);
     } finally {
       doc.off("update", capture);
@@ -856,25 +880,11 @@ export function createReplica(
   const replica = {
     /** Give empty blocks a shared text node. Returns whether anything changed. */
     anchorEmptyText: () => anchorEmptyText(),
-    /**
-     * @returns Whether it wrote in a table that was there before, even if that
-     *   table looks the same now.
-     * @throws If the update is damaged or depends on edits this copy lacks.
-     */
+    /** @throws If the update is damaged or depends on edits this copy lacks. */
     applyUpdate: (update: CollaborationUpdate) => {
       readCursors();
-      let writesInTable = false;
-      const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
-        writesInTable ||= events.some(({ target }) => isInTable(target));
-      };
-      fragment.observeDeep(observe);
-      try {
-        Y.applyUpdate(doc, update, remote);
-      } finally {
-        fragment.unobserveDeep(observe);
-      }
+      Y.applyUpdate(doc, update, remote);
       assertComplete();
-      return writesInTable;
     },
     blockIdentities,
     /** @throws If the shared content is not a valid document. */

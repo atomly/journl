@@ -513,7 +513,7 @@ test("a server edit saves local writing first and is never applied in the browse
     type: "data-document-edit",
   });
   f.stream().write({
-    data: { changed: true, revision: 6, status: "committed" },
+    data: { changed: true, status: "committed" },
     type: "data-document-edit",
   });
   f.stream().close();

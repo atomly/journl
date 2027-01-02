@@ -10,8 +10,8 @@ saved and restores unsent edits after a reload.
 
 ## Open a saved copy and edit it
 
-Save this module as `connect.ts`. Try it with [two clients](transport.md) before
-adding a network connection.
+Save this module as `connect.ts`. In React, [use the hook](transport.md#attach-a-react-view)
+instead.
 
 ```ts
 import {
@@ -51,12 +51,32 @@ It takes the same options.
 
 ### Reach the server
 
-`DocumentTransport` has two required functions. Pass the objects to the
-[functions with the same names](#save-documents-on-a-server) on the server.
+`createDocumentSync` connects a browser to an [editor server](#save-documents-on-a-server).
+Create it once and keep it for as long as the tab is open. It returns the
+`transport`, the `storage` and a function to hear what was saved.
 
-- `read(documentId, stateVector)` returns what the client is missing.
+```ts
+import { createDocumentSync } from "@acme/better-editor/collaboration/document-sync";
+import { definition } from "./definition";
+
+export const sync = createDocumentSync({
+  definition,
+  storageKey: "handbook",
+  url: "/api/editor",
+});
+```
+
+`storageKey` can be any string. Unsent text waits on the device under this name,
+and is only found with the same one. If several people can use one browser, put
+the ID of the person in it, and create a connection for each.
+
+To reach another server, write a `DocumentTransport`. It has two required functions.
+
+- `read(documentId, known)` returns what the client is missing.
 - `commit(write)` saves one batch of edits. Pass every field on unchanged.
-  BetterEditor sends the same write again after a lost response.
+  BetterEditor sends the same write again after a lost response. If the server
+  answers `saved: false`, BetterEditor repeats the edit on top of what the answer
+  brought, and sends that.
 
 ### Say which failures are final
 
@@ -65,12 +85,12 @@ thrown is tried again later.
 
 | Reason | Meaning |
 | --- | --- |
-| `missing` | The document does not exist, or this person may not edit it |
+| `missing` | The document does not exist, or may not be edited |
 | `refused` | This can never be saved, for example because it is damaged |
 | `outdated` | This client must reload before it can save |
 
-If a sign-in expires, throw the original error and send the person to sign in.
-With `storage`, their edits wait on the device.
+If a session expires, throw the original error. With `storage`, the edits wait on
+the device.
 
 ### Follow other writers
 
@@ -87,17 +107,17 @@ share a stream across documents. The host supplies the URL and decodes the event
 
 ### Keep unsent edits across reloads
 
-Pass `indexedDbStorage(accountId)` from `collaboration/indexed-db-storage` as
-`storage`. It keeps only documents with unsent edits, and separates accounts.
-The same account always gets the same object. For another place, implement
+Pass `indexedDbStorage(name)` from `collaboration/indexed-db-storage` as
+`storage`. It keeps only documents with unsent edits, and separates names.
+The same name always gets the same object. For another place, implement
 `EditStorage` from `collaboration/edit-storage`.
 
 - Opening a document restores the edits that closed tabs left.
 - `sendUnsentEdits({ definition, storage, transport })` sends them for
   documents that nobody opens again, and those of a tab that is still closing.
   Call it once when the app starts. It returns a function that stops it.
-- Before signing out, check `storage.count()` and ask first. `storage.clear()`
-  deletes the edits in every tab.
+- `storage.clear()` deletes the edits in every tab, for example when somebody signs
+  out. Check `storage.count()` and ask first.
 
 ### Say whether edits are saved
 
@@ -115,22 +135,21 @@ use `saveStateOf(storage)` and `onSaveState(storage, listener)`.
 
 ### Create a document
 
-`createDocumentSnapshot` makes the first saved copy. Store it, then send it to
-the browser like any other.
+`toValue` makes the first value from blocks. Store it with the document.
 
 ```ts
-import { createDocumentSnapshot } from "@acme/better-editor/collaboration/document-snapshot";
+import { createEditorParser } from "@acme/better-editor";
 import { definition } from "./definition";
 
-export const emptyDocument = (documentId: string) =>
-  createDocumentSnapshot({
-    blocks: [{ id: `${documentId}-start`, type: "paragraph", content: "" }],
-    definition,
-    documentId,
-  });
+const { toValue } = createEditorParser({ definition });
+
+export const emptyDocument = (documentId: string) => ({
+  documentId,
+  ...toValue([{ id: `${documentId}-start`, type: "paragraph", content: "" }]),
+});
 ```
 
-The same blocks always give the same snapshot, so a browser and a server that
+The same blocks always give the same value, so a browser and a server that
 both call this still merge. Derive block IDs from the document ID, because they
 must be unique among all documents.
 
@@ -150,7 +169,7 @@ export function attach(element: HTMLElement, document: Handbook, editable: boole
 }
 ```
 
-Call `editor.setEditable(false)` when the person loses write access. A read-only
+Call `editor.setEditable(false)` when write access ends. A read-only
 view still receives remote changes. After `error.discard()`, the editor stays
 read-only. Create the document and the editor again to go on.
 
@@ -160,82 +179,107 @@ block, or at the end if the new document lacks that block.
 
 ## Reject incompatible clients
 
-Choose a protocol identifier in the host app. Send it with every page that
-returns a snapshot, and with `read` and `commit`. Check it on the server before
-reading or changing shared state, and throw `DocumentError("outdated")` in the
-transport if it does not match. Change the identifier when clients can no longer
-exchange edits safely. A new app build or dependency release need not change it.
+The editor server compares its definition with the one of the browser, and
+answers `outdated` if they differ. A new app build that leaves the definition
+alone changes nothing for open tabs.
 
 ## Save documents on a server
 
-`createDocumentServer` merges writes and answers readers. Give it an adapter
-that says where documents are kept. Save this module as `server.ts`.
+`createEditorServer` saves writes and answers readers. Your handlers say where a
+document is kept and who may edit it. Save this module as `server.ts`.
 
 ```ts
-import {
-  createDocumentServer,
-  type DocumentAdapter,
-} from "@acme/better-editor/collaboration/document-server";
+import type { EditorValue } from "@acme/better-editor";
+import { type Broker, createEditorServer } from "@acme/better-editor/server";
 import { definition } from "./definition";
 
-export const createServer = (adapter: DocumentAdapter<typeof definition>) =>
-  createDocumentServer({ adapter, definition });
+/** Whatever your app knows about a request. */
+type Context = { canEdit: boolean };
+
+const values = new Map<string, EditorValue | null>([["handbook", null]]);
+
+export const createServer = (broker?: Broker) =>
+  createEditorServer({
+    broker,
+    definition,
+    handlers: {
+      authorize: async (id, { canEdit }: Context) => canEdit && values.has(id),
+      load: async (id) => values.get(id) ?? null,
+      async save(id, merge) {
+        const current = values.get(id);
+        if (current === undefined) return;
+        values.set(id, merge(current).value);
+      },
+    },
+  });
 ```
 
-Create the adapter for one request and one person. It has two functions:
+The last argument of each is the context. Your [route](#answer-the-browser) makes
+it. The package hands it on, and never looks inside.
 
-- `load` reads the latest version. It needs no lock.
-- `transaction` locks the document, calls `run`, and returns its result. `run`
-  receives `load`, `hasWrite` and `save` for that document. If `run` throws,
-  undo everything and pass the error on.
+- `authorize` says if this request may open and edit the document. Return false if
+  it doesn't exist. It is asked before every `load` and `save`, and again before a
+  change is sent to an open tab.
+- `load` returns the stored value. It needs no lock. Return `null` if nothing
+  was written yet.
+- `save` locks the document, calls `merge` with the stored value, and stores
+  what it returns. Update rows, search or links from `blocks` and
+  `previousBlocks` in the same transaction. Not calling `merge` means that the
+  document is gone.
 
-In both, check that the person may edit the document. Throw
-`DocumentError("missing")` if they may not, or if it does not exist.
+`merge` throws if somebody else changed the same thing. Undo everything and pass
+the error on. The browser then gets what it is missing, and sends its edit again.
 
-If a document has blocks but no shared state yet, create the state once, under
-the lock, with [`createDocumentSnapshot`](#create-a-document).
+Store the value as JSON, in any column. Throw an error with `status` 422 if it is
+there but can't be read, so that nobody writes over it.
 
-In `save`, store `change.stored` and the write ID together. Update rows, search
-or links from `change.before` and `change.after` in the same transaction.
-Announce `change.update` only after the transaction commits.
+Pass a `broker` if the app runs on more than one server. It carries messages of
+less than 8000 bytes, for example with PostgreSQL's `NOTIFY`.
 
-The server has four functions:
+Create a document [together with its first value](#create-a-document).
 
-| Function | Use |
-| --- | --- |
-| `load(documentId)` | Send the complete saved copy with a page |
-| `read(documentId, stateVector)` | Send a client what it is missing |
-| `commit(write)` | Save one write from a client. It is safe to repeat. |
-| `open(documentId)` | Edit the document in this process |
+## Answer the browser
 
-If `commit` returns `saved: false`, nothing was stored. Someone moved, removed
-or retyped blocks since the edit was made. The client then sends the same write
-again with `baseState`, the saved copy that the edit was made on.
+`toNextJsHandler` turns the server into the two functions of a route. Save this
+file as `app/api/editor/[...all]/route.ts`.
 
-A `DocumentError` with the reason `refused` means that the write can never be
-saved. Answer with an error that the transport turns into the same reason.
+```ts
+import { toNextJsHandler } from "@acme/better-editor/next-js";
+import { createServer } from "./server";
+
+declare function getUser(
+  headers: Headers,
+): Promise<{ canEdit: boolean } | undefined>;
+
+export const { GET, POST } = toNextJsHandler(createServer(), {
+  async createContext({ headers }) {
+    const user = await getUser(headers);
+    return user ?? new Response("Sign in first", { status: 401 });
+  },
+});
+```
+
+It runs for every request. A `Response` is sent to the browser as it is. An app
+without accounts returns an empty object.
 
 ## Edit from a server process
 
 ```ts
-import type { createServer } from "./server";
 import type { Operation } from "./definition";
+import type { createServer } from "./server";
 
 export async function edit(
   server: ReturnType<typeof createServer>,
   documentId: string,
   generate: (blocks: unknown[]) => Promise<Operation[]>,
-  signal: AbortSignal,
 ) {
-  const draft = await server.open(documentId);
-  const operations = await generate(draft.blocks);
-  return draft.save(operations, { id: crypto.randomUUID(), signal });
+  const editor = await server.open(documentId, { canEdit: true });
+  await editor.update(await generate(editor.getBlocks()));
 }
 ```
 
-`draft.blocks` does not change while people keep typing. `save` merges the
-operations with everything saved in the meantime. Repeat an `id` to save the
-same work only once. An unchanged batch returns `changed: false`.
+`getBlocks` does not change while people keep typing. `update` merges the
+operations with everything saved in the meantime, and saves them.
 
 ## Test concurrent edits
 

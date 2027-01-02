@@ -1,19 +1,22 @@
-import type {
-  DocumentReceipt,
-  DocumentWrite,
+import {
+  DocumentError,
+  encodeBytes,
 } from "@acme/better-editor/collaboration/document-transport";
+import {
+  type MadeEdit,
+  readEdit,
+} from "@acme/better-editor/collaboration/save-edit";
 import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { asc, eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { documentRows, zDocument } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { initTRPC, TRPCError } from "@trpc/server";
 import { beforeAll, describe, expect, test, vi } from "vitest";
+import { isRecord } from "~/lib/is-record";
+import { editorRequests } from "~/testing/editor-requests";
 import { createPostgresFixture } from "~/testing/postgres";
-import { documentRouter } from "~/trpc/procedures/document";
-import type { TRPCContext } from "~/trpc/trpc";
-import { documentProtocol } from "./protocol";
+import { storeValues } from "~/testing/store-values";
 import recorded from "./recorded-writes.json";
 
 /**
@@ -27,22 +30,18 @@ import recorded from "./recorded-writes.json";
  * Every write was made on the copy of its note in `notes`, as by a browser that
  * heard of none of the others.
  */
-// It would connect to the database of the application.
-vi.mock("@acme/db/client", () => ({ db: undefined }));
+const database = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock("@acme/db/client", () => ({
+  get db() {
+    return database.db;
+  },
+  listen: vi.fn(),
+}));
 vi.mock("~/env", () => ({ env: { PUBLIC_WEB_URL: "https://journl.example" } }));
 vi.mock("~/workflows/document-embedding", () => ({
   startDocumentEmbedding: vi.fn(),
 }));
 vi.mock("~/explore/dispatch", () => ({ dispatchExploreRefresh: vi.fn() }));
-vi.mock("~/trpc/trpc", async () => {
-  const { initTRPC } = await import("@trpc/server");
-  const t = initTRPC.context<TRPCContext>().create();
-  return {
-    authenticatedProcedure: t.procedure,
-    workspaceProcedure: t.procedure,
-  };
-});
-
 const { db } = createPostgresFixture(
   Object.fromEntries(
     Object.entries(schema).filter(
@@ -66,44 +65,58 @@ const { db } = createPostgresFixture(
   ),
 );
 
+database.db = db;
+
 const owner = "owner";
 const workspaceId = "20000000-0000-4000-8000-000000000001";
 
+type Recorded = (typeof recorded.writes)[number]["write"];
+
 /**
- * Send one write the way a browser does. A tab that is too old reloads, and
- * then sends what it kept. Another server needs to change only this function.
+ * Save one write the way a browser does that kept it on the device. Another
+ * server needs to change only this function.
  *
- * @returns The answer to the browser. A refusal is the code that it reads.
+ * @param opened - The copy of the note that it was made on.
+ * @returns What the browser shows then. A refusal is a code.
  */
 async function send(
-  write: DocumentWrite,
-): Promise<DocumentReceipt | { refused: string }> {
-  const context = { db, session: { user: { id: owner } }, workspaceId };
-  const router = initTRPC
-    .context<TRPCContext>()
-    .create()
-    .router(documentRouter);
+  { documentId, resumes, update }: Recorded & { resumes?: string },
+  opened: string,
+) {
+  let edit: MadeEdit;
   try {
-    return await router
-      .createCaller(context as unknown as TRPCContext)
-      .commit({ ...write, account: owner, protocol: documentProtocol });
+    edit = readEdit({
+      snapshot: { state: opened },
+      write: { resumes, update },
+    });
+  } catch {
+    // The browser can't read it either, and doesn't send it.
+    return { refused: "BAD_REQUEST" };
+  }
+  try {
+    const { revision, state } = await editorRequests(owner).saveEdit(
+      documentId,
+      edit,
+    );
+    return { blocks: blocksOf(encodeBytes(state)), revision };
   } catch (error) {
-    if (error instanceof TRPCError) return { refused: error.code };
+    const status = isRecord(error) && error.status;
+    if (status === 404) return { refused: "NOT_FOUND" };
+    if (status === 422 || error instanceof DocumentError)
+      return { refused: "BAD_REQUEST" };
     throw error;
   }
 }
 
 const bytes = (value: string) => Buffer.from(value, "base64");
 
-/** The blocks of someone who has all of these updates. */
-function blocksOf(...updates: string[]) {
-  const [state = "", ...rest] = updates;
+/** The blocks of a saved copy. */
+function blocksOf(state: string) {
   const reader = openReplica({
     definition: journlDocument,
     update: bytes(state),
   });
   try {
-    for (const update of rest) reader.applyUpdate(bytes(update));
     return reader.blocks();
   } finally {
     reader.destroy();
@@ -116,7 +129,6 @@ async function storedFor(documentId: string) {
     .select({
       revision: schema.DocumentCollaboration.revision,
       state: schema.DocumentCollaboration.state,
-      structureRevision: schema.DocumentCollaboration.structure_revision,
     })
     .from(schema.DocumentCollaboration)
     .where(eq(schema.DocumentCollaboration.document_id, documentId));
@@ -177,39 +189,39 @@ beforeAll(async () => {
       await db
         .insert(schema.BlockEdge)
         .values(rows.edges.map((row) => ({ ...row, ...inNote })));
-    // A note that nobody opened since live editing exists has only its blocks.
+    // A note that nobody opened since live editing exists had only its
+    // blocks. It gets its value below.
     if (state)
       await db
         .insert(schema.DocumentCollaboration)
         .values({ document_id: documentId, state });
   }
+  await storeValues(db);
 });
 
+// The server of then asked for the copy that a late edit was made on, and the
+// same edit came again with it. A browser has that copy, so it is one save now.
+const writes = recorded.writes.filter(({ answer }) => answer.saved !== false);
+
 // They build on each other, so they run in this order.
-describe("recorded writes are saved and answered as before", () => {
-  test.each(recorded.writes)("$name", async ({ answer, stored, write }) => {
-    const received = await send(write);
+describe("recorded writes are saved as before", () => {
+  test.each(writes)("$name", async ({ answer, stored, write }) => {
+    const note = recorded.notes.find((n) => n.documentId === write.documentId);
+    const received = await send(write, note?.opened ?? "AAA=");
     const { rows, shared } = await storedFor(write.documentId);
 
     expect(rows).toEqual(stored.rows);
+    const expected = stored.shared && {
+      revision: stored.shared.revision,
+      state: blocksOf(stored.shared.state),
+    };
     expect(shared && { ...shared, state: blocksOf(shared.state) }).toEqual(
-      stored.shared && {
-        ...stored.shared,
-        state: blocksOf(stored.shared.state),
-      },
+      expected,
     );
-    if ("refused" in received) return expect(received).toEqual(answer);
-    const { latest, saved } = received;
-    expect({
-      latest: { ...latest, update: latest.update !== undefined },
-      saved,
-    }).toEqual(answer);
-
-    // The tab shows what is stored, once it has the answer.
-    if (!saved || !shared) return;
-    const note = recorded.notes.find((n) => n.documentId === write.documentId);
-    expect(
-      blocksOf(note?.opened ?? "", write.update, latest.update ?? "AAA="),
-    ).toEqual(blocksOf(shared.state));
+    expect(received).toEqual(
+      "refused" in answer
+        ? { refused: answer.refused }
+        : { blocks: expected?.state, revision: expected?.revision },
+    );
   });
 });

@@ -52,7 +52,6 @@ export type DocumentWriter = {
 };
 const committedSchema = z.object({
   changed: z.boolean(),
-  revision: z.number(),
   status: z.literal("committed"),
 });
 const STOPPED_WAITING =

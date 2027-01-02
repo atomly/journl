@@ -17,7 +17,9 @@ const fixture = vi.hoisted(() => ({
   documents: undefined as unknown,
 }));
 vi.mock("~/env", () => ({ env: {} }));
-vi.mock("./document-sync", () => ({ documentSync: () => fixture.documents }));
+vi.mock("~/documents/client", () => ({
+  documentSync: () => fixture.documents,
+}));
 
 let documents: ReturnType<typeof createTestDocumentSync>;
 function useDocuments(options?: Parameters<typeof createTestDocumentSync>[0]) {

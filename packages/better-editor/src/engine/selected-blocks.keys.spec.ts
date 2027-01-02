@@ -1,5 +1,5 @@
 import "../ui/editor.css";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { type Locator, page, userEvent } from "vitest/browser";
 import {
   block,
@@ -118,6 +118,47 @@ describe.skipIf(isTouch).each(ways)("selected with $way", ({ select }) => {
       await expectLines(note, lines);
     },
   );
+});
+
+/** A busy computer draws late, and a menu takes the focus when it is drawn. */
+function drawLate() {
+  const draw = window.requestAnimationFrame;
+  const spy = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback) =>
+      window.setTimeout(() => draw(callback), 300),
+    );
+  onTestFinished(() => spy.mockRestore());
+}
+
+describe.skipIf(isTouch)("Escape right after a menu opens", () => {
+  test("leaves the blocks of the handle selected", async () => {
+    await page.viewport(1024, 768);
+    const note = await openNote(shopping(), { handle: true });
+    await click(note.getByText("Bread"));
+    const handle = pageAround().getByRole("button", { name: "Block actions" });
+    await expect.element(handle).toBeVisible();
+    drawLate();
+    await click(handle);
+    await press("{Escape}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await expectSelected(note, ["Bread"]);
+    await press("{Delete}!");
+    await expectLines(note, ["Tea!", "Jam", "Honey"]);
+  });
+
+  test("leaves the cursor in the text after a right click", async () => {
+    await page.viewport(1024, 768);
+    const note = await openNote(shopping(), { handle: true });
+    await click(note.getByText("Bread"));
+    await press("{End}");
+    drawLate();
+    await click(note.getByText("Bread"), { button: "right" });
+    await expect.element(page.getByRole("menu")).toBeInTheDocument();
+    await press("{Escape}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await expectSelected(note, []);
+  });
 });
 
 describe.skipIf(isTouch)("Shift+Up and Shift+Down", () => {

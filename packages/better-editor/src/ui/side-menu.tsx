@@ -37,6 +37,7 @@ import {
   useLargeControls,
   useMeantBlock,
 } from "./use-meant-block";
+import { useMenuKeys } from "./use-menu-keys";
 
 // React adds the row of a code block after the document changes.
 const bodyOf = (block: HTMLElement) =>
@@ -142,6 +143,7 @@ export function TiptapSideMenu({
   });
   const pressed = Boolean(press);
   useHoldMeantBlock(editor, open || pressed);
+  useMenuKeys(editor, open && !phone);
   const shown = Boolean(id && (visible || open || pressed));
   const floating = useFloating({
     middleware: [

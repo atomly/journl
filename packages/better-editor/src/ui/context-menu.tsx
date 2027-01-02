@@ -18,6 +18,7 @@ import { BlockMenuTarget } from "./block-menu";
 import { restoreEditorFocus } from "./controls";
 import { useEditorInstance } from "./editor-root";
 import { useHoldMeantBlock, useMeantBlock } from "./use-meant-block";
+import { useMenuKeys } from "./use-menu-keys";
 
 /** Context actions do not replace native link, selected-text, touch or pen menus. */
 export function EditorContextMenu({
@@ -35,6 +36,7 @@ export function EditorContextMenu({
   } | null>(null);
   const meant = useMeantBlock(editor);
   useHoldMeantBlock(editor, context !== null);
+  useMenuKeys(editor, context !== null);
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;

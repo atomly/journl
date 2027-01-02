@@ -6,6 +6,7 @@ import { createEditor } from "../engine/editor";
 import { createEditorId } from "../engine/id";
 import { BlockHandle } from "../ui/block-handle";
 import { BlockMarquee } from "../ui/block-marquee";
+import { EditorContextMenu } from "../ui/context-menu";
 import { EditorContent } from "../ui/editor-content";
 import { EditorRoot } from "../ui/editor-root";
 import { focusEmptyEditor } from "../ui/focus-empty-editor";
@@ -19,7 +20,10 @@ type Details = {
 };
 
 type NoteOptions = {
-  /** Also show the handle of a block, in a margin left of the note. */
+  /**
+   * Also show the handle of a block, in a margin left of the note, and the menu
+   * on a right click.
+   */
   handle?: boolean;
 };
 
@@ -75,6 +79,7 @@ export async function mountNote(
         <EditorRoot editor={editor}>
           <EditorContent />
           {handle && <BlockHandle renderMenu={() => null} />}
+          {handle && <EditorContextMenu renderMenu={() => null} />}
           <TableControls
             renderMenu={(table) => <TableMenuItems {...table} />}
           />

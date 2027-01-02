@@ -1,11 +1,11 @@
 import { type DocumentBlock, documentRows } from "@acme/document";
-import type { BlockTransaction } from "~/trpc";
+import type { BlockTransaction } from "~/model/blocks";
 
 /**
  * List the row changes that turn one version of a document into another.
  *
- * Unchanged blocks are left out. The order matters: `saveBlocks` applies the
- * list from top to bottom.
+ * Unchanged blocks are left out. A parent comes before its children, as
+ * `saveBlocks` needs it.
  */
 export function documentSaveTransactions(
   before: readonly DocumentBlock[],

@@ -5,13 +5,14 @@ import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { refreshExploreSnapshot } from "~/explore/snapshots";
 import { moveToWorkspace } from "~/model/tree/move";
 import { readSiblings } from "~/model/tree/order";
 import { openWorkspaces } from "~/model/workspace";
 import { editorRequests } from "~/testing/editor-requests";
 import { createPostgresFixture } from "~/testing/postgres";
+import { expectRowsToMatchValues } from "~/testing/rows-match-values";
 import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
 import { referenceEmbedProcedures } from "~/trpc/procedures/reference-embed-procedures";
@@ -65,6 +66,7 @@ const destination = { parent_node_id: null };
 async function createWork() {
   return personal.workspace.create({ icon: "BriefcaseBusiness", name: "Work" });
 }
+afterEach(() => expectRowsToMatchValues(db));
 beforeEach(async () => {
   await client.unsafe('TRUNCATE "user" CASCADE');
   await db.insert(schema.user).values(

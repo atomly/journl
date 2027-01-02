@@ -15,9 +15,12 @@ import type { DocumentBlock } from "@acme/document";
 import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
 import { editorParser } from "~/documents/editor-parser";
+import { documentSaveTransactions } from "~/documents/save-transactions";
 import { documentMoved } from "~/events/definitions";
 import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import { queueDocumentEmbedding } from "~/workflows/document-embedding-outbox";
+import { saveBlocks } from "./blocks";
 import type { Db } from "./db";
 import { detachNode, lockTree } from "./tree/order";
 import { findPlace } from "./tree/read";
@@ -43,7 +46,10 @@ export async function readSavedCopy(db: Db, documentId: string) {
  * Add a document for a page or a journal entry to use. Its value is stored with
  * it, because an editor opens no document without one.
  *
- * @param blocks - What it starts with. Their rows are up to the caller.
+ * Lock the workspace for Explore first if it starts with blocks, as for a save.
+ *
+ * @param blocks - What it starts with. Without any, it has one empty paragraph,
+ *   which gets its row with the first edit.
  */
 export async function createDocument(
   tx: DbTransaction,
@@ -61,7 +67,31 @@ export async function createDocument(
   await tx
     .insert(DocumentCollaboration)
     .values({ document_id: document.id, state });
-  return document;
+  if (!blocks.length) return document;
+  const { updatedAt } = await saveRows(tx, document, [], blocks);
+  return { ...document, updated_at: updatedAt };
+}
+
+/**
+ * Write everything that Journl derives from the value of a document: its block
+ * rows, references, search text and pending embeddings. Call it in the
+ * transaction that stores the value. Nothing else writes these rows.
+ *
+ * @param before - The blocks of the value that was stored until now.
+ * @returns Whether a new embedding workflow must be started after the commit.
+ */
+export async function saveRows(
+  tx: DbTransaction,
+  document: Document,
+  before: readonly DocumentBlock[],
+  after: readonly DocumentBlock[],
+) {
+  const rows = documentSaveTransactions(before, after);
+  // Merging can reorganize the text without changing any block.
+  if (!rows.length) return { embed: false, updatedAt: document.updated_at };
+  const saved = await saveBlocks(tx, document, rows);
+  const embed = await queueDocumentEmbedding(tx, saved);
+  return { embed, updatedAt: saved.updatedAt };
 }
 
 /** Delete a document, and the page or journal entry that shows it. */

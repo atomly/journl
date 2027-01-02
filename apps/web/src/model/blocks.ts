@@ -65,12 +65,11 @@ function authoredText(value: unknown): string {
     .join(" ");
 }
 
-export async function rebuildReferenceProjection(
+async function rebuildReferenceProjection(
   db: Db,
   workspaceId: string,
   documentId: string,
   blocks: BlockNode[],
-  strictReferences = true,
 ) {
   const [home] = await db
     .select({ accountId: Document.user_id })
@@ -109,16 +108,10 @@ export async function rebuildReferenceProjection(
     ]),
   );
   const occurrences: (typeof DocumentReference.$inferInsert)[] = [];
-  let malformedCount = 0;
-  let unresolvedRouteCount = 0;
   const extractedBlocks = blocks.map((block) => {
     const parsedData = z.record(z.string(), z.unknown()).safeParse(block.data);
     if (!parsedData.success) throw invalidContent();
-    if (strictReferences) {
-      validateReferenceProps(parsedData.data);
-    } else {
-      malformedCount += countMalformedReferenceProps(parsedData.data);
-    }
+    validateReferenceProps(parsedData.data);
     return {
       block,
       occurrences: extractReferenceOccurrences(parsedData.data, {
@@ -236,9 +229,6 @@ export async function rebuildReferenceProjection(
                   : {}),
               }
             : null;
-        if (!resolvedDocumentId || !lockedTargetIds.has(resolvedDocumentId)) {
-          unresolvedRouteCount += 1;
-        }
       }
       if (!target) continue;
       const targetKey = getTargetKey(target);
@@ -323,36 +313,6 @@ export async function rebuildReferenceProjection(
     );
   }
   await markExploreDirty(db, workspaceId);
-  return {
-    blockSearchTextCount: blocks.length,
-    malformedCount,
-    referenceCount: occurrences.length,
-    unresolvedRouteCount,
-  };
-}
-
-function countMalformedReferenceProps(value: unknown): number {
-  if (Array.isArray(value)) {
-    return value.reduce(
-      (count, child) => count + countMalformedReferenceProps(child),
-      0,
-    );
-  }
-  if (!isRecord(value)) return 0;
-  if (value.type === "codeBlock") return 0;
-  const customType =
-    value.type === "contentReference" ||
-    value.type === "referenceCard" ||
-    value.type === "contentEmbed";
-  const invalidCustom =
-    customType && !zReferenceProps.safeParse(value.props).success ? 1 : 0;
-  return (
-    invalidCustom +
-    ["content", "rows", "cells"].reduce(
-      (count, key) => count + countMalformedReferenceProps(value[key]),
-      0,
-    )
-  );
 }
 
 function validateReferenceProps(value: unknown) {
@@ -403,10 +363,23 @@ async function createReservedEntry(
   return entry;
 }
 
+function changesOf<Type extends BlockTransaction["type"]>(
+  transactions: readonly BlockTransaction[],
+  type: Type,
+) {
+  return transactions.filter(
+    (change): change is Extract<BlockTransaction, { type: Type }> =>
+      change.type === type,
+  );
+}
+
 /**
  * Write block changes to a document's rows, then update everything derived from
  * them: references, search text, Explore, and the timestamps of the page or
  * journal entry that shows the document.
+ *
+ * It goes from one kind of change to the next: old edges, blocks, removed blocks,
+ * new edges. So a block that stays can leave its parent before that is removed.
  *
  * The caller must run this in a transaction and must already have checked
  * access and locked the owner and the document, in that order.
@@ -431,142 +404,113 @@ export async function saveBlocks(
   const entry =
     existing ?? (page ? undefined : await createReservedEntry(db, source));
 
-  for (const change of transactions) {
-    if (change.type === "edge_remove") {
-      await db
-        .delete(BlockEdge)
-        .where(
-          and(
-            eq(BlockEdge.workspace_id, workspaceId),
-            eq(BlockEdge.document_id, source.id),
-            eq(BlockEdge.from_id, change.args.from_id),
-            eq(BlockEdge.to_id, change.args.to_id),
-          ),
-        );
-      continue;
-    }
+  const inDocument = and(
+    eq(BlockNode.workspace_id, workspaceId),
+    eq(BlockNode.document_id, source.id),
+  );
+  const owned = {
+    document_id: source.id,
+    user_id: accountId,
+    workspace_id: workspaceId,
+  };
+  for (const { args } of changesOf(transactions, "edge_remove"))
+    await db
+      .delete(BlockEdge)
+      .where(
+        and(
+          eq(BlockEdge.workspace_id, workspaceId),
+          eq(BlockEdge.document_id, source.id),
+          eq(BlockEdge.from_id, args.from_id),
+          eq(BlockEdge.to_id, args.to_id),
+        ),
+      );
 
-    if (change.type === "block_remove") {
-      const documentBlocks = await db
-        .select({ id: BlockNode.id, parent_id: BlockNode.parent_id })
-        .from(BlockNode)
-        .where(
-          and(
-            eq(BlockNode.workspace_id, workspaceId),
-            eq(BlockNode.document_id, source.id),
-          ),
-        );
-      const removedIds = new Set([change.args.id]);
-      let added = true;
-      while (added) {
-        added = false;
-        for (const block of documentBlocks) {
-          if (block.parent_id && removedIds.has(block.parent_id)) {
-            if (!removedIds.has(block.id)) {
-              removedIds.add(block.id);
-              added = true;
-            }
-          }
-        }
-      }
-      await db
-        .delete(DocumentReference)
-        .where(
-          and(
-            eq(DocumentReference.workspace_id, workspaceId),
-            eq(DocumentReference.target_document_id, source.id),
-            eq(DocumentReference.target_identity, "route"),
-            inArray(DocumentReference.target_block_id, [...removedIds]),
-          ),
-        );
-      await db
-        .delete(BlockNode)
-        .where(
-          and(
-            eq(BlockNode.workspace_id, workspaceId),
-            eq(BlockNode.document_id, source.id),
-            eq(BlockNode.id, change.args.id),
-          ),
-        );
-      continue;
+  // One statement for all, because a copied or pasted note has thousands.
+  const upserts = changesOf(transactions, "block_upsert").map(
+    ({ args }) => args,
+  );
+  if (upserts.length) {
+    const ids = upserts.flatMap(({ id, parent_id }) => [id, parent_id ?? id]);
+    const found = await db
+      .select({
+        documentId: BlockNode.document_id,
+        id: BlockNode.id,
+        workspaceId: BlockNode.workspace_id,
+      })
+      .from(BlockNode)
+      .where(inArray(BlockNode.id, [...new Set(ids)]));
+    const isHere = (block: (typeof found)[number]) =>
+      block.documentId === source.id && block.workspaceId === workspaceId;
+    const here = new Set(found.filter(isHere).map(({ id }) => id));
+    const elsewhere = new Set(
+      found.filter((block) => !isHere(block)).map(({ id }) => id),
+    );
+    for (const { id, parent_id } of upserts) {
+      if (elsewhere.has(id)) throw new TRPCError({ code: "FORBIDDEN" });
+      // A parent comes before its children.
+      if (parent_id && !here.has(parent_id))
+        throw new TRPCError({ code: "BAD_REQUEST" });
+      here.add(id);
     }
+    const upserted = await db
+      .insert(BlockNode)
+      .values(upserts.map((block) => ({ ...block, ...owned })))
+      .onConflictDoUpdate({
+        set: {
+          data: sql`excluded.data`,
+          parent_id: sql`excluded.parent_id`,
+        },
+        setWhere: inDocument,
+        target: BlockNode.id,
+      })
+      .returning({ id: BlockNode.id });
+    if (upserted.length !== upserts.length)
+      throw new TRPCError({ code: "FORBIDDEN" });
+  }
 
-    if (change.type === "block_upsert") {
-      const [existing] = await db
-        .select({ id: BlockNode.id })
-        .from(BlockNode)
-        .where(eq(BlockNode.id, change.args.id))
-        .limit(1);
-      if (existing) {
-        const [owned] = await db
-          .select({ id: BlockNode.id })
-          .from(BlockNode)
-          .where(
-            and(
-              eq(BlockNode.id, change.args.id),
-              eq(BlockNode.workspace_id, workspaceId),
-              eq(BlockNode.document_id, source.id),
-            ),
-          )
-          .limit(1);
-        if (!owned) throw new TRPCError({ code: "FORBIDDEN" });
-      }
-      if (change.args.parent_id) {
-        const [parent] = await db
-          .select({ id: BlockNode.id })
-          .from(BlockNode)
-          .where(
-            and(
-              eq(BlockNode.id, change.args.parent_id),
-              eq(BlockNode.workspace_id, workspaceId),
-              eq(BlockNode.document_id, source.id),
-            ),
-          )
-          .limit(1);
-        if (!parent) throw new TRPCError({ code: "BAD_REQUEST" });
-      }
-      const [upserted] = await db
-        .insert(BlockNode)
-        .values({
-          ...change.args,
-          document_id: source.id,
-          user_id: accountId,
-          workspace_id: workspaceId,
-        })
-        .onConflictDoUpdate({
-          set: change.args,
-          setWhere: and(
-            eq(BlockNode.workspace_id, workspaceId),
-            eq(BlockNode.document_id, source.id),
-          ),
-          target: BlockNode.id,
-        })
-        .returning({ id: BlockNode.id });
-      if (!upserted) throw new TRPCError({ code: "FORBIDDEN" });
-      continue;
-    }
+  const removed = changesOf(transactions, "block_remove").map(
+    ({ args }) => args.id,
+  );
+  if (removed.length) {
+    const current = await db
+      .select({ id: BlockNode.id, parent_id: BlockNode.parent_id })
+      .from(BlockNode)
+      .where(inDocument);
+    // The set grows while it is read, until every descendant is in it.
+    const removedIds = new Set(removed);
+    for (const id of removedIds)
+      for (const block of current)
+        if (block.parent_id === id) removedIds.add(block.id);
+    await db
+      .delete(DocumentReference)
+      .where(
+        and(
+          eq(DocumentReference.workspace_id, workspaceId),
+          eq(DocumentReference.target_document_id, source.id),
+          eq(DocumentReference.target_identity, "route"),
+          inArray(DocumentReference.target_block_id, [...removedIds]),
+        ),
+      );
+    await db
+      .delete(BlockNode)
+      .where(and(inDocument, inArray(BlockNode.id, removed)));
+  }
 
-    if (change.type === "edge_insert") {
-      const endpoints = await db
-        .select({ id: BlockNode.id })
-        .from(BlockNode)
-        .where(
-          and(
-            inArray(BlockNode.id, [change.args.from_id, change.args.to_id]),
-            eq(BlockNode.workspace_id, workspaceId),
-            eq(BlockNode.document_id, source.id),
-          ),
-        );
-      if (endpoints.length !== 2) throw new TRPCError({ code: "BAD_REQUEST" });
-      await db.insert(BlockEdge).values({
-        document_id: source.id,
-        from_id: change.args.from_id,
-        to_id: change.args.to_id,
-        type: change.args.type,
-        user_id: accountId,
-        workspace_id: workspaceId,
-      });
-    }
+  const edges = changesOf(transactions, "edge_insert").map(({ args }) => args);
+  if (edges.length) {
+    const ends = new Set(
+      edges.flatMap(({ from_id, to_id }) => [from_id, to_id]),
+    );
+    if (
+      (await db.$count(
+        BlockNode,
+        and(inDocument, inArray(BlockNode.id, [...ends])),
+      )) !== ends.size
+    )
+      throw new TRPCError({ code: "BAD_REQUEST" });
+    await db
+      .insert(BlockEdge)
+      .values(edges.map((edge) => ({ ...edge, ...owned })));
   }
 
   // Versions only move forward, even if the clock does not.
@@ -582,15 +526,7 @@ export async function saveBlocks(
   if (!document)
     throw new TRPCError({ code: "NOT_FOUND", message: "Document not found" });
 
-  const blocks = await db
-    .select()
-    .from(BlockNode)
-    .where(
-      and(
-        eq(BlockNode.workspace_id, workspaceId),
-        eq(BlockNode.document_id, source.id),
-      ),
-    );
+  const blocks = await db.select().from(BlockNode).where(inDocument);
   await rebuildReferenceProjection(db, workspaceId, source.id, blocks);
   if (entry)
     await db

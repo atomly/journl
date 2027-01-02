@@ -20,6 +20,7 @@ import {
   requireWorkspace,
   zReadFrom,
 } from "~/model/workspace";
+import { dispatchDocumentEmbedding } from "~/workflows/document-embedding-outbox";
 import { usageGuard, workspaceProcedure } from "../trpc";
 import { type JournalListEntry, readEntries } from "./journal-content";
 import { journalFeedProcedures } from "./journal-feed";
@@ -37,15 +38,16 @@ export const journalRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       const { workspaceId } = ctx;
-      const result = await ctx.db.transaction((tx) =>
+      const { documentId, page } = await ctx.db.transaction((tx) =>
         convertEntryToPage(
           tx,
           { userId: ctx.session.user.id, workspaceId },
           input,
         ),
       );
+      await dispatchDocumentEmbedding(documentId);
       await dispatchExploreRefresh(workspaceId);
-      return result;
+      return { page };
     }),
   getBetween: workspaceProcedure
     .input(

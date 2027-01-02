@@ -13,7 +13,6 @@ import { TRPCError } from "@trpc/server";
 import { documentMoved, entryBecamePage } from "~/events/definitions";
 import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
-import { saveBlocks } from "./blocks";
 import type { Db } from "./db";
 import { createDocument, moveDocuments, rehome, savedCopy } from "./document";
 import { createPage } from "./page";
@@ -183,6 +182,8 @@ async function readReservations(
  *
  * The page takes over the document instead of a copy of its blocks. So links to
  * the writing keep working, and edits still arriving from open tabs follow it.
+ *
+ * @returns The page, and the new document of the day.
  */
 export async function convertEntryToPage(
   tx: DbTransaction,
@@ -239,20 +240,10 @@ export async function convertEntryToPage(
     .update(JournalEntry)
     .set({ document_id: replacement.id, updated_at: replacement.updated_at })
     .where(eq(JournalEntry.id, current.id));
-  await saveBlocks(tx, replacement, [
-    {
-      args: {
-        data: { props: reference.props, type: reference.type },
-        id: reference.id,
-        parent_id: null,
-      },
-      type: "block_upsert",
-    },
-  ]);
   await events.publish(
     entryBecamePage,
     { documentId },
     { to: workspaceId, tx },
   );
-  return { page: item.page };
+  return { documentId: replacement.id, page: item.page };
 }

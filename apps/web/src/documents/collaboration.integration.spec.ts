@@ -18,10 +18,10 @@ import { journlDocument } from "@acme/document/definition";
 import { emptyDocument } from "@acme/document/empty-document";
 import { initTRPC } from "@trpc/server";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { saveBlocks } from "~/model/blocks";
 import { createDocument, readSavedCopy } from "~/model/document";
 import { editorRequests, knownOf } from "~/testing/editor-requests";
 import { createPostgresFixture } from "~/testing/postgres";
+import { expectRowsToMatchValues } from "~/testing/rows-match-values";
 import { storedBlocks } from "~/testing/stored-blocks";
 import { journalRouter } from "~/trpc/procedures/journal";
 import { pagesRouter } from "~/trpc/procedures/pages";
@@ -147,18 +147,11 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await Promise.all(afterResponse);
+  await expectRowsToMatchValues(db);
   vi.unstubAllEnvs();
 });
 
 const bytes = (value: string) => Buffer.from(value, "base64");
-const paragraph = (id: string, text: string) => ({
-  args: {
-    data: { content: [{ text, type: "text" }], props: {}, type: "paragraph" },
-    id,
-    parent_id: null,
-  },
-  type: "block_upsert" as const,
-});
 const rewrite = (id: string, content: string): DocumentOperation => ({
   data: { content, type: "paragraph" },
   id,
@@ -170,9 +163,21 @@ async function openPage() {
   const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
   const document = await db.transaction((tx) =>
     createDocument(tx, { userId: owner, workspaceId: workspaces[owner] }, [
-      { content: "First", id: first, type: "paragraph" },
-      { content: "Second", id: second, type: "paragraph" },
-      { content: "Third", id: third, type: "paragraph" },
+      {
+        content: [{ styles: {}, text: "First", type: "text" }],
+        id: first,
+        type: "paragraph",
+      },
+      {
+        content: [{ styles: {}, text: "Second", type: "text" }],
+        id: second,
+        type: "paragraph",
+      },
+      {
+        content: [{ styles: {}, text: "Third", type: "text" }],
+        id: third,
+        type: "paragraph",
+      },
     ]),
   );
   const [page] = await db
@@ -185,24 +190,6 @@ async function openPage() {
     })
     .returning();
   if (!page) throw new Error("Missing page");
-  await db.transaction((tx) =>
-    saveBlocks(tx, document, [
-      paragraph(first, "First"),
-      paragraph(second, "Second"),
-      paragraph(third, "Third"),
-      ...[
-        [first, second],
-        [second, third],
-      ].map(([from_id, to_id]) => ({
-        args: {
-          from_id: from_id as string,
-          to_id: to_id as string,
-          type: "sibling" as const,
-        },
-        type: "edge_insert" as const,
-      })),
-    ]),
-  );
   const opened = await reopen(document.id);
   return { documentId: document.id, first, opened, page, second, third };
 }
@@ -777,6 +764,74 @@ test("a tab that still shows a converted journal entry keeps writing to the page
   const next = await openDate();
   expect(next.document_id).toBe(next.document.documentId);
   expect(next.document_id).not.toBe(document.documentId);
+});
+
+test("a copied page has the writing of the original, with its own blocks", async () => {
+  const { documentId, first, opened, page, second, third } = await openPage();
+  const target = await openPage();
+  await commitFrom(opened, [
+    { afterId: null, id: third, parentId: second, type: "move" },
+    {
+      data: {
+        content: [
+          "First ",
+          {
+            props: {
+              blockId: target.first,
+              documentId: target.documentId,
+              label: "Destination",
+              resolutionToken: "",
+              targetKind: "document",
+              url: `/pages/${target.page.id}#block=${target.first}`,
+              version: 1,
+            },
+            type: "contentReference",
+          },
+        ],
+        type: "paragraph",
+      },
+      id: first,
+      type: "update",
+    },
+  ]);
+  const { document } = await caller.pages.duplicate({ id: page.id });
+  const copy = await storedBlocks(db, document.id);
+  expect(copy).toMatchObject([
+    { content: [{ text: "First " }, { type: "contentReference" }] },
+    { children: [{ content: [{ text: "Third" }] }] },
+  ]);
+  const ids = copy.flatMap(({ children = [], id }) => [
+    id,
+    ...children.map((child) => child.id),
+  ]);
+  expect(ids).toHaveLength(3);
+  for (const id of [first, second, third]) expect(ids).not.toContain(id);
+  // The rows that search and links read come with it.
+  const [references, searched] = await Promise.all([
+    db
+      .select()
+      .from(schema.DocumentReference)
+      .where(eq(schema.DocumentReference.source_document_id, document.id)),
+    db
+      .select()
+      .from(schema.BlockSearchText)
+      .where(eq(schema.BlockSearchText.document_id, document.id)),
+  ]);
+  expect(references).toMatchObject([
+    { source_block_id: ids[0], target_document_id: target.documentId },
+  ]);
+  expect(searched).toHaveLength(3);
+  expect(mocks.startEmbedding).toHaveBeenCalledWith({
+    documentId: document.id,
+  });
+  // Both go on separately.
+  await commitFrom(await reopen(document.id), [
+    rewrite(ids[2] ?? "", "Only in the copy"),
+  ]);
+  expect(await storedBlocks(db, documentId)).toMatchObject([
+    {},
+    { children: [{ content: [{ text: "Third" }] }] },
+  ]);
 });
 
 test("a burst of edits starts one embedding run", async () => {

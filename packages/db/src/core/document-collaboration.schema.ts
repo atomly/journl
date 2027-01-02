@@ -5,9 +5,10 @@ import { Document } from "./document.schema.ts";
  * Shared editing state of a document, whatever points at it (a page, a journal
  * entry, or a future type).
  *
- * Block rows remain the readable copy used by search, references and the API.
- * A save updates both in one transaction. The row is created with the document.
- * Without it, no editor opens the document.
+ * This is the original of everything that somebody wrote. `BlockNode` and
+ * `BlockEdge` are only made from it, for search, references and the API, in the
+ * same transaction. The row is created with the document. Without it, no editor
+ * opens the document.
  */
 export const DocumentCollaboration = snakeCase.table.withRLS(
   "document_collaboration",

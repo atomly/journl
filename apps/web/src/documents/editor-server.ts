@@ -8,18 +8,13 @@ import {
   DocumentCollaboration,
   DocumentCommit,
 } from "@acme/db/schema";
-import type { DocumentBlock } from "@acme/document";
 import { journlDocument } from "@acme/document/definition";
 import { z } from "zod/v4";
 import { lockExploreOwner } from "~/explore/refresh";
-import { saveBlocks } from "~/model/blocks";
+import { saveRows } from "~/model/document";
 import type { TRPCContext } from "~/trpc/trpc";
-import {
-  dispatchDocumentEmbedding,
-  queueDocumentEmbedding,
-} from "~/workflows/document-embedding-outbox";
+import { dispatchDocumentEmbedding } from "~/workflows/document-embedding-outbox";
 import { editableDocument } from "./access";
-import { documentSaveTransactions } from "./save-transactions";
 
 /** Who reads or writes a note. */
 type EditorContext = Pick<TRPCContext, "afterResponse"> & {
@@ -90,12 +85,8 @@ export const editorServer = createEditorServer({
         // Save it along with the first edit.
         const isFirst =
           current.revision === 0 && !(await hasBlocks(tx, document.id));
-        embed = await saveRows(
-          tx,
-          document,
-          isFirst ? [] : previousBlocks,
-          blocks,
-        );
+        const before = isFirst ? [] : previousBlocks;
+        ({ embed } = await saveRows(tx, document, before, blocks));
         // Throwing here undoes it.
         run?.signal.throwIfAborted();
       });
@@ -157,26 +148,6 @@ async function addRun(tx: DbTransaction, documentId: string, id: string) {
     .onConflictDoNothing()
     .returning();
   if (!added.length) throw new RunSavedError("The run is saved already.");
-}
-
-/**
- * Store everything Journl derives from a note: block rows, references and
- * pending embeddings.
- *
- * @returns Whether a new embedding workflow must be started.
- */
-async function saveRows(
-  tx: DbTransaction,
-  document: Document,
-  before: readonly DocumentBlock[],
-  after: readonly DocumentBlock[],
-) {
-  // Merging can reorganize the text without changing any block.
-  const rows = documentSaveTransactions(before, after);
-  return (
-    rows.length > 0 &&
-    (await queueDocumentEmbedding(tx, await saveBlocks(tx, document, rows)))
-  );
 }
 
 async function hasBlocks(tx: DbTransaction, documentId: string) {

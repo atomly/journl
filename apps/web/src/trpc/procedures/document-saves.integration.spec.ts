@@ -623,13 +623,6 @@ test("a saved date transfers its shared content once and verifies the revision b
     user_id: owner,
     workspace_id: workspaceId,
   });
-  await db.insert(schema.BlockNode).values({
-    data: { content: "Saved writing", type: "paragraph" },
-    document_id: documentId,
-    id: block,
-    user_id: owner,
-    workspace_id: workspaceId,
-  });
   const before = { cursor: { before: "2026-10-02" }, limit: 1 };
   const page = await caller.journal.getFeed(before);
   const entry = page.entries[0];

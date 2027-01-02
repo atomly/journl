@@ -25,12 +25,10 @@ export const pagesRouter = {
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       const { workspaceId } = ctx;
-      const copy = await ctx.db.transaction((tx) =>
-        duplicatePage(
-          tx,
-          { userId: ctx.session.user.id, workspaceId },
-          input.id,
-        ),
+      const copy = await duplicatePage(
+        ctx.db,
+        { userId: ctx.session.user.id, workspaceId },
+        input.id,
       );
       await dispatchDocumentEmbedding(copy.document.id);
       await dispatchExploreRefresh(workspaceId);

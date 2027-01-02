@@ -279,6 +279,112 @@ const outline = (blocks: Block[]) =>
 
 test.each([
   {
+    first: [
+      ...split("list", "Buy oat milk, ", "dark bread and salted butter", "1"),
+      ...split("1", "dark bread ", "and salted butter", "2"),
+    ],
+    name: "one splits a line twice, the other once",
+    result:
+      "day:On Monday list:Buy oat  3:milk,  1:dark bread  2:and salted butter",
+    reversed:
+      "day:On Monday list:Buy oat  1: 2: 3:milk, dark bread and salted butter",
+    second: split(
+      "list",
+      "Buy oat ",
+      "milk, dark bread and salted butter",
+      "3",
+    ),
+  },
+  {
+    first: join(
+      "list",
+      "day",
+      "On Monday: Buy oat milk, dark rye bread and salted butter. Thanks!",
+    ),
+    name: "one joins a line and types around it, the other splits it",
+    result:
+      "day:On Monday: Buy oat milk, dark rye bread and salted butter. Thanks! 3:",
+    reversed:
+      "day:On Monday: Buy oat milk,  3:dark rye bread and salted butter. Thanks!",
+    second: split(
+      "list",
+      "Buy oat milk, ",
+      "dark bread and salted butter",
+      "3",
+    ),
+  },
+  {
+    first: join(
+      "list",
+      "day",
+      "On Buy oat milk, dark bread and salted butterMonday",
+    ),
+    name: "two people join lines in opposite directions, one of them in the middle",
+    result: "day:On Buy oat milk, dark bread and salted butterMonday",
+    reversed: "list:Buy oat milk, dark bread and salted butterOn Monday",
+    second: join(
+      "day",
+      "list",
+      "Buy oat milk, dark bread and salted butterOn Monday",
+    ),
+  },
+])("$name", async ({ first, result, reversed, second }) => {
+  const base = createState(
+    parseBlock({ content: "On Monday", id: "day", type: "paragraph" }),
+    parseBlock({
+      content: "Buy oat milk, dark bread and salted butter",
+      id: "list",
+      type: "paragraph",
+    }),
+  );
+  const one = edit(base, ...first).update;
+  const two = edit(base, ...second).update;
+
+  expect(outline(await saveBoth(base, one, two))).toBe(result);
+  expect(outline(await saveBoth(base, two, one))).toBe(reversed);
+});
+
+test("one moves the end of a line away and back, the other splits there", () => {
+  const base = createState(block("milk"), block("last"));
+  const away = edit(base, ...split("milk", "mi", "lk", "new"));
+  // The line reads as before, but Yjs has new letters in it.
+  const back = edit(away.state, ...join("new", "milk", "milk"));
+  const cut = edit(base, ...split("milk", "m", "ilk", "one"));
+
+  const { after } = mergeWrite({
+    ancestor: base,
+    definition: testDocument,
+    state: back.state,
+    update: cut.update,
+  });
+
+  expect(outline(after)).toBe("milk:m one:ilk last:last");
+});
+
+test("a writer moves a line and moves it back, while somebody types in it", () => {
+  const base = createState(block("tea"), block("milk"));
+  const moved = edit(base, {
+    afterId: "milk",
+    id: "tea",
+    parentId: null,
+    type: "move",
+  });
+  const typed = edit(moved.state, write("tea", "oat tea"));
+  const back = edit(moved.state, move("tea", null), write("tea", "tea!"));
+
+  const { after } = mergeWrite({
+    ancestor: base,
+    definition: testDocument,
+    resumes: moved.update,
+    state: typed.state,
+    update: mergeCollaborationUpdates([moved.update, back.update]),
+  });
+
+  expect(outline(after)).toBe("tea:oat tea! milk:milk");
+});
+
+test.each([
+  {
     // Nobody deleted "tea", they only put it in different places.
     first: [move("tea", null), ...join("tea", "milk", "milktea")],
     name: "two people join the same paragraphs in opposite directions",

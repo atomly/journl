@@ -95,15 +95,32 @@ So the merge follows each letter from the common start to where each side has it
 | One splits a line, the other types behind that place | The typing is in the new line |
 | One types in a paragraph, the other puts a reference in it | Both stay |
 
-Nothing records a move, so the text has to tell. Text counts as moved if a block
-is gone and most of its text is in another block, or if the end of a block is in
-a new one. In doubt it counts as typed. Two people who each move the same text in
-a way that this does not recognize then have it twice. That can happen in
-paragraphs of a few letters, and if one of them splits a line twice.
+Nothing records a move, so the text has to tell. Text counts as moved if most of
+what a block is missing is at the start or the end of what was added elsewhere.
+A line can also be cut more than once, and its parts can go to different blocks.
+So a part counts too, if it has at least eight letters and is most of what was
+added in one place. In doubt text counts as typed. Two people who each move the
+same text in a way that this does not recognize then have it twice. That mostly
+happens to parts of a few letters with something typed in between.
+
+How often that happens, in 180 simulated sessions of three people who type, split,
+join and move lines at the same time, with about 30,000 letters. Nobody deletes
+anything, so each letter has to be there once in the end. The numbers differ from
+run to run, as the sessions run in real time:
+
+| | Letters twice | Letters lost |
+| --- | --- | --- |
+| Before #965 | 290 to 350 | 5 to 20 |
+| Now | 95 to 135 | none |
+
+Equal text is not always the same text. If a line is split and joined again, it
+reads as before, but Yjs has new letters in it. The cut that somebody else makes
+there would only remove the old ones. So the merge also counts the letters that
+Yjs deleted. If more are gone than the text shows, it merges by text.
 
 The guess can also be wrong the other way, and then new text loses letters. It
-takes a new line that holds more than half of an old one by chance, at its start
-or end, and a person who deletes some of those letters in the old line:
+takes a new line that holds more than half of an old one by chance, and a person
+who deletes some of those letters in the old line:
 
 | | |
 | --- | --- |

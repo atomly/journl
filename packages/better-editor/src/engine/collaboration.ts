@@ -506,6 +506,39 @@ export function changesOnlyText(
 }
 
 /**
+ * How many letters an update deletes in the text of each block.
+ *
+ * Yjs tells equal letters apart. Text that went to another block and came back
+ * reads the same, but its letters are new ones, so this counts them as deleted.
+ */
+export function deletedLetters(
+  state: CollaborationUpdate,
+  update: CollaborationUpdate,
+) {
+  const doc = new Y.Doc();
+  const deleted = new Map<string, number>();
+  try {
+    const body = doc.getXmlFragment(field);
+    Y.applyUpdate(doc, state);
+    body.observeDeep((events) => {
+      for (const { delta, target } of events) {
+        const block = target instanceof Y.XmlText && target.parent?.parent;
+        if (!(block instanceof Y.XmlElement) || block.nodeName !== BLOCK)
+          continue;
+        const id = block.getAttribute("id");
+        if (id === undefined) continue;
+        for (const { delete: letters = 0 } of delta)
+          deleted.set(id, (deleted.get(id) ?? 0) + letters);
+      }
+    });
+    Y.applyUpdate(doc, update);
+    return deleted;
+  } finally {
+    doc.destroy();
+  }
+}
+
+/**
  * Yjs client that writes seeded states. A replica opened from a seed edits as
  * its own random client, so this client never writes anything else.
  */

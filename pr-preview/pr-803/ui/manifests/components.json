@@ -1,0 +1,102 @@
+{
+  "v": 1,
+  "components": {
+    "alert-dialog": {
+      "id": "alert-dialog",
+      "name": "Notice",
+      "docgen": {
+        "$ref": "../services/core/docgen/alert-dialog.json#/components/alert-dialog"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/alert-dialog.json#/components/alert-dialog"
+      }
+    },
+    "button": {
+      "id": "button",
+      "name": "Button",
+      "docgen": {
+        "$ref": "../services/core/docgen/button.json#/components/button"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/button.json#/components/button"
+      }
+    },
+    "contrast": {
+      "id": "contrast",
+      "name": "Contrast",
+      "docgen": {
+        "$ref": "../services/core/docgen/contrast.json#/components/contrast"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/contrast.json#/components/contrast"
+      }
+    },
+    "foundations": {
+      "id": "foundations",
+      "name": "Surface",
+      "description": "Material only; consumers own layout, roles, scrolling and interaction.",
+      "docgen": {
+        "$ref": "../services/core/docgen/foundations.json#/components/foundations"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/foundations.json#/components/foundations"
+      }
+    },
+    "input": {
+      "id": "input",
+      "name": "Input",
+      "docgen": {
+        "$ref": "../services/core/docgen/input.json#/components/input"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/input.json#/components/input"
+      }
+    },
+    "kbd": {
+      "id": "kbd",
+      "name": "Kbd",
+      "description": "A key, as in a keyboard shortcut. From the shadcn registry (base-nova).",
+      "docgen": {
+        "$ref": "../services/core/docgen/kbd.json#/components/kbd"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/kbd.json#/components/kbd"
+      }
+    },
+    "surface": {
+      "id": "surface",
+      "name": "Surface",
+      "description": "Material only; consumers own layout, roles, scrolling and interaction.",
+      "docgen": {
+        "$ref": "../services/core/docgen/surface.json#/components/surface"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/surface.json#/components/surface"
+      }
+    },
+    "textarea": {
+      "id": "textarea",
+      "name": "Textarea",
+      "docgen": {
+        "$ref": "../services/core/docgen/textarea.json#/components/textarea"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/textarea.json#/components/textarea"
+      }
+    },
+    "toast": {
+      "id": "toast",
+      "name": "Message",
+      "docgen": {
+        "$ref": "../services/core/docgen/toast.json#/components/toast"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/toast.json#/components/toast"
+      }
+    }
+  },
+  "meta": {
+    "docgen": "react-component-meta",
+    "durationMs": 0
+  }
+}

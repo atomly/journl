@@ -1,0 +1,662 @@
+{
+  "components": {
+    "components-editor-save-notice": {
+      "id": "components-editor-save-notice",
+      "name": "SaveNotice",
+      "path": "./src/components/editor/save-notice.stories.tsx",
+      "import": "import { SaveNotice } from './save-notice';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-editor-save-notice--offline": {
+          "id": "components-editor-save-notice--offline",
+          "name": "Offline",
+          "snippet": "const Offline = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{ kind: \"offline\", unsaved: false }}\n  />\n);",
+          "template": [
+            "const Offline = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{ kind: \"offline\", unsaved: false }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--offline-with-unsaved-edits": {
+          "id": "components-editor-save-notice--offline-with-unsaved-edits",
+          "name": "Offline With Unsaved Edits",
+          "snippet": "const OfflineWithUnsavedEdits = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{ kind: \"offline\", unsaved: true, write: unsavedPage }}\n    documentHref={unsavedPage.href}\n  />\n);",
+          "template": [
+            "const OfflineWithUnsavedEdits = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{ kind: \"offline\", unsaved: true, write: unsavedPage }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "documentHref",
+              "text": "\n    documentHref={unsavedPage.href}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem",
+                "documentHref"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `unsavedPage` could not be resolved statically."
+        },
+        "components-editor-save-notice--outdated-tab": {
+          "id": "components-editor-save-notice--outdated-tab",
+          "name": "Outdated Tab",
+          "snippet": "const OutdatedTab = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{ kind: \"reload\", unsaved: false }}\n  />\n);",
+          "template": [
+            "const OutdatedTab = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{ kind: \"reload\", unsaved: false }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--outdated-tab-with-keyboard": {
+          "id": "components-editor-save-notice--outdated-tab-with-keyboard",
+          "name": "Outdated Tab With Keyboard",
+          "snippet": "const OutdatedTabWithKeyboard = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{ kind: \"reload\", unsaved: false }}\n  />\n);",
+          "template": [
+            "const OutdatedTabWithKeyboard = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{ kind: \"reload\", unsaved: false }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--title-not-saved": {
+          "id": "components-editor-save-notice--title-not-saved",
+          "name": "Title Not Saved",
+          "snippet": "const TitleNotSaved = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"failed\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"failed\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const TitleNotSaved = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"failed\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"failed\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--editing-paused": {
+          "id": "components-editor-save-notice--editing-paused",
+          "name": "Editing Paused",
+          "snippet": "const EditingPaused = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const EditingPaused = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--reviewing-paused-edits": {
+          "id": "components-editor-save-notice--reviewing-paused-edits",
+          "name": "Reviewing Paused Edits",
+          "snippet": "const ReviewingPausedEdits = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}\n    minimized\n  />\n);",
+          "template": [
+            "const ReviewingPausedEdits = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "minimized",
+              "text": "\n    minimized",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem",
+                "minimized"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--no-longer-available": {
+          "id": "components-editor-save-notice--no-longer-available",
+          "name": "No Longer Available",
+          "snippet": "const NoLongerAvailable = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"conflict\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"This document is no longer available.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const NoLongerAvailable = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"conflict\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"This document is no longer available.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--cannot-be-opened": {
+          "id": "components-editor-save-notice--cannot-be-opened",
+          "name": "Cannot Be Opened",
+          "snippet": "const CannotBeOpened = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"unavailable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"unavailable\",\n        issue: \"Try reopening this document. If it still won’t open, contact support.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const CannotBeOpened = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"unavailable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"unavailable\",\n        issue: \"Try reopening this document. If it still won’t open, contact support.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "The saved note is damaged, or needs a newer editor."
+        },
+        "components-editor-save-notice--entry-not-opened": {
+          "id": "components-editor-save-notice--entry-not-opened",
+          "name": "Entry Not Opened",
+          "snippet": "const EntryNotOpened = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"unreadable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        id: \"view:1\",\n        issue:\n          \"The writing of Wednesday, December 23 can’t be shown. It has not been changed.\",\n        status: \"unreadable\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const EntryNotOpened = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"unreadable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        id: \"view:1\",\n        issue:\n          \"The writing of Wednesday, December 23 can’t be shown. It has not been changed.\",\n        status: \"unreadable\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "The rest of the journal still works, so it waits until it is pressed."
+        },
+        "components-editor-save-notice--dark-entry-not-opened": {
+          "id": "components-editor-save-notice--dark-entry-not-opened",
+          "name": "Dark Entry Not Opened",
+          "snippet": "const DarkEntryNotOpened = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"unreadable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        id: \"view:1\",\n        issue:\n          \"The writing of Wednesday, December 23 can’t be shown. It has not been changed.\",\n        status: \"unreadable\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const DarkEntryNotOpened = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"unreadable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        id: \"view:1\",\n        issue:\n          \"The writing of Wednesday, December 23 can’t be shown. It has not been changed.\",\n        status: \"unreadable\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--dark-title-not-saved": {
+          "id": "components-editor-save-notice--dark-title-not-saved",
+          "name": "Dark Title Not Saved",
+          "snippet": "const DarkTitleNotSaved = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"failed\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"failed\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const DarkTitleNotSaved = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"failed\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"failed\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--dark-editing-paused": {
+          "id": "components-editor-save-notice--dark-editing-paused",
+          "name": "Dark Editing Paused",
+          "snippet": "const DarkEditingPaused = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const DarkEditingPaused = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--dark-offline": {
+          "id": "components-editor-save-notice--dark-offline",
+          "name": "Dark Offline",
+          "snippet": "const DarkOffline = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{ kind: \"offline\", unsaved: true, write: unsavedPage }}\n    documentHref={unsavedPage.href}\n  />\n);",
+          "template": [
+            "const DarkOffline = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{ kind: \"offline\", unsaved: true, write: unsavedPage }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "documentHref",
+              "text": "\n    documentHref={unsavedPage.href}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem",
+                "documentHref"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `unsavedPage` could not be resolved statically."
+        },
+        "components-editor-save-notice--dark-cannot-be-opened": {
+          "id": "components-editor-save-notice--dark-cannot-be-opened",
+          "name": "Dark Cannot Be Opened",
+          "snippet": "const DarkCannotBeOpened = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"unavailable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"unavailable\",\n        issue: \"Try reopening this document. If it still won’t open, contact support.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const DarkCannotBeOpened = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"unavailable\",\n      unsaved: false,\n      write: {\n        busy: false,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"unavailable\",\n        issue: \"Try reopening this document. If it still won’t open, contact support.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "components-editor-save-notice--phone-editing-paused": {
+          "id": "components-editor-save-notice--phone-editing-paused",
+          "name": "Phone Editing Paused",
+          "snippet": "const PhoneEditingPaused = () => (\n  <SaveNotice\n    onMinimize={fn()}\n    onReload={fn()}\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}\n  />\n);",
+          "template": [
+            "const PhoneEditingPaused = () => (\n  <SaveNotice",
+            {
+              "kind": "attr",
+              "arg": "onMinimize",
+              "text": "\n    onMinimize={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReload",
+              "text": "\n    onReload={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "problem",
+              "text": "\n    problem={{\n      kind: \"conflict\",\n      unsaved: true,\n      write: {\n        busy: true,\n        discard: fn(),\n        href: \"/pages/1\",\n        id: \"page:1\",\n        retry: fn(),\n        status: \"conflict\",\n        issue: \"These edits could not be saved. You can copy them from the editor before you discard them.\",\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onMinimize",
+                "onReload",
+                "problem"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

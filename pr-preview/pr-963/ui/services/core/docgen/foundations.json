@@ -1,0 +1,84 @@
+{
+  "components": {
+    "foundations": {
+      "id": "foundations",
+      "path": "./src/foundations.stories.tsx",
+      "name": "Surface",
+      "description": "Material only; consumers own layout, roles, scrolling and interaction.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Surface",
+        "exportName": "Surface",
+        "filePath": "src/surface.tsx",
+        "props": {
+          "material": {
+            "name": "material",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"paper\" | \"glass\" | \"solid\"",
+              "value": [
+                {
+                  "value": "\"paper\""
+                },
+                {
+                  "value": "\"glass\""
+                },
+                {
+                  "value": "\"solid\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"paper\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/surface.tsx"
+              }
+            ]
+          }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 280
+          }
+        ]
+      },
+      "argTypes": {
+        "material": {
+          "name": "material",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"paper\" | \"glass\" | \"solid\"",
+            "name": "enum",
+            "value": [
+              "paper",
+              "glass",
+              "solid"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"paper\" | \"glass\" | \"solid\""
+            },
+            "defaultValue": {
+              "summary": "\"paper\""
+            }
+          }
+        }
+      }
+    }
+  }
+}

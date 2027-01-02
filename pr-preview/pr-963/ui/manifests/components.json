@@ -1,0 +1,162 @@
+{
+  "v": 1,
+  "components": {
+    "alert-dialog": {
+      "id": "alert-dialog",
+      "name": "Notice",
+      "docgen": {
+        "$ref": "../services/core/docgen/alert-dialog.json#/components/alert-dialog"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/alert-dialog.json#/components/alert-dialog"
+      }
+    },
+    "button": {
+      "id": "button",
+      "name": "Button",
+      "docgen": {
+        "$ref": "../services/core/docgen/button.json#/components/button"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/button.json#/components/button"
+      }
+    },
+    "command": {
+      "id": "command",
+      "name": "Command",
+      "docgen": {
+        "$ref": "../services/core/docgen/command.json#/components/command"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/command.json#/components/command"
+      }
+    },
+    "contrast": {
+      "id": "contrast",
+      "name": "Contrast",
+      "docgen": {
+        "$ref": "../services/core/docgen/contrast.json#/components/contrast"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/contrast.json#/components/contrast"
+      }
+    },
+    "foundations": {
+      "id": "foundations",
+      "name": "Surface",
+      "description": "Material only; consumers own layout, roles, scrolling and interaction.",
+      "docgen": {
+        "$ref": "../services/core/docgen/foundations.json#/components/foundations"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/foundations.json#/components/foundations"
+      }
+    },
+    "grouped-strip": {
+      "id": "grouped-strip",
+      "name": "Letters",
+      "docgen": {
+        "$ref": "../services/core/docgen/grouped-strip.json#/components/grouped-strip"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/grouped-strip.json#/components/grouped-strip"
+      }
+    },
+    "input": {
+      "id": "input",
+      "name": "Input",
+      "docgen": {
+        "$ref": "../services/core/docgen/input.json#/components/input"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/input.json#/components/input"
+      }
+    },
+    "kbd": {
+      "id": "kbd",
+      "name": "Kbd",
+      "description": "A key, as in a keyboard shortcut. From the shadcn registry (base-nova).",
+      "docgen": {
+        "$ref": "../services/core/docgen/kbd.json#/components/kbd"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/kbd.json#/components/kbd"
+      }
+    },
+    "select": {
+      "id": "select",
+      "name": "SelectTrigger",
+      "docgen": {
+        "$ref": "../services/core/docgen/select.json#/components/select"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/select.json#/components/select"
+      }
+    },
+    "sidebar-resize-handle": {
+      "id": "sidebar-resize-handle",
+      "name": "App",
+      "docgen": {
+        "$ref": "../services/core/docgen/sidebar-resize-handle.json#/components/sidebar-resize-handle"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/sidebar-resize-handle.json#/components/sidebar-resize-handle"
+      }
+    },
+    "slider-dots": {
+      "id": "slider-dots",
+      "name": "Groups",
+      "docgen": {
+        "$ref": "../services/core/docgen/slider-dots.json#/components/slider-dots"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/slider-dots.json#/components/slider-dots"
+      }
+    },
+    "surface": {
+      "id": "surface",
+      "name": "Surface",
+      "description": "Material only; consumers own layout, roles, scrolling and interaction.",
+      "docgen": {
+        "$ref": "../services/core/docgen/surface.json#/components/surface"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/surface.json#/components/surface"
+      }
+    },
+    "swipe-action": {
+      "id": "swipe-action",
+      "name": "Row",
+      "docgen": {
+        "$ref": "../services/core/docgen/swipe-action.json#/components/swipe-action"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/swipe-action.json#/components/swipe-action"
+      }
+    },
+    "textarea": {
+      "id": "textarea",
+      "name": "Textarea",
+      "docgen": {
+        "$ref": "../services/core/docgen/textarea.json#/components/textarea"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/textarea.json#/components/textarea"
+      }
+    },
+    "toast": {
+      "id": "toast",
+      "name": "Message",
+      "docgen": {
+        "$ref": "../services/core/docgen/toast.json#/components/toast"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/toast.json#/components/toast"
+      }
+    }
+  },
+  "meta": {
+    "docgen": "react-component-meta",
+    "durationMs": 0
+  }
+}

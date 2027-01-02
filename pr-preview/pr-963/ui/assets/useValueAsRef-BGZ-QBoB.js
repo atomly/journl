@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";import{_ as t,b as n,g as r,x as i}from"./useRenderElement-CHGMJRhn.js";function a(e){let n=i(o,e).current;return n.next=e,t(n.effect),n}function o(e){let t={current:e,next:e,effect:()=>{t.current=t.next}};return t}function s(){return(s=e((()=>{r(),n()})))()}export{a as n,s as t};

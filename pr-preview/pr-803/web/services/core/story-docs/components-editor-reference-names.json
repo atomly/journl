@@ -1,0 +1,115 @@
+{
+  "components": {
+    "components-editor-reference-names": {
+      "id": "components-editor-reference-names",
+      "name": "Note",
+      "path": "./src/components/editor/reference-names.stories.tsx",
+      "import": "import { EditorContent } from '@acme/better-editor/ui/editor-content';\nimport { EditorRoot } from '@acme/better-editor/ui/editor-root';\nimport { KnownReferencesContext, ReferenceClientContext } from './reference-client';\nimport { ReferenceViews } from './reference-views';",
+      "stories": {
+        "components-editor-reference-names--name-known": {
+          "id": "components-editor-reference-names--name-known",
+          "name": "Name Known",
+          "snippet": "const NameKnown = () => (\n  <Note\n    known={{\n      href: \"/pages/garden\",\n      kind: \"page\",\n      status: \"ready\",\n      title: \"Small balcony garden\",\n    }}\n  />\n);",
+          "template": [
+            "const NameKnown = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "known",
+              "text": "\n    known={{\n      href: \"/pages/garden\",\n      kind: \"page\",\n      status: \"ready\",\n      title: \"Small balcony garden\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "known"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "The name came with the note. Only the excerpt of a card still loads."
+        },
+        "components-editor-reference-names--name-unknown": {
+          "id": "components-editor-reference-names--name-unknown",
+          "name": "Name Unknown",
+          "snippet": "const NameUnknown = () => <Note />;",
+          "template": [
+            "const NameUnknown = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A link that was just pasted. The chip keeps this width once it has a name."
+        },
+        "components-editor-reference-names--not-available": {
+          "id": "components-editor-reference-names--not-available",
+          "name": "Not Available",
+          "snippet": "const NotAvailable = () => (\n  <Note\n    known={{\n      status: \"unavailable\",\n      unavailableReason: \"target-unavailable\",\n    }}\n  />\n);",
+          "template": [
+            "const NotAvailable = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "known",
+              "text": "\n    known={{\n      status: \"unavailable\",\n      unavailableReason: \"target-unavailable\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "known"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "The note was deleted, or belongs to someone else."
+        },
+        "components-editor-reference-names--dark-name-known": {
+          "id": "components-editor-reference-names--dark-name-known",
+          "name": "Dark Name Known",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/reference-names.stories.tsx: (136:46)\n> 136 | export const DarkNameKnown = NameKnown.extend(dark);\n      |                                               ^"
+          }
+        },
+        "components-editor-reference-names--dark-name-unknown": {
+          "id": "components-editor-reference-names--dark-name-unknown",
+          "name": "Dark Name Unknown",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/reference-names.stories.tsx: (137:50)\n> 137 | export const DarkNameUnknown = NameUnknown.extend(dark);\n      |                                                   ^"
+          }
+        },
+        "components-editor-reference-names--dark-not-available": {
+          "id": "components-editor-reference-names--dark-not-available",
+          "name": "Dark Not Available",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/reference-names.stories.tsx: (138:52)\n> 138 | export const DarkNotAvailable = NotAvailable.extend(dark);\n      |                                                     ^"
+          }
+        },
+        "components-editor-reference-names--phone-name-unknown": {
+          "id": "components-editor-reference-names--phone-name-unknown",
+          "name": "Phone Name Unknown",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/reference-names.stories.tsx: (139:51)\n> 139 | export const PhoneNameUnknown = NameUnknown.extend(phone);\n      |                                                    ^"
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

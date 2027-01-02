@@ -1,0 +1,14 @@
+{
+  "components": {
+    "app-app-header-components-header-crumbs": {
+      "id": "app-app-header-components-header-crumbs",
+      "path": "./src/app/(app)/@header/_components/header-crumbs.stories.tsx",
+      "name": "Line",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component import found",
+        "message": "No component file found for the \"Line\" component.\nsrc/app/(app)/@header/_components/header-crumbs.stories.tsx: (34:0)\n> 34 | const meta = preview.meta({ component: Line });\n     | ^\n\n./src/app/(app)/@header/_components/header-crumbs.stories.tsx:\nimport { Button } from \"@acme/ui/button\";\nimport { useState } from \"react\";\nimport { expect, screen, waitFor } from \"storybook/test\";\nimport { CrumbSeparator } from \"~/components/ui/crumb-separator\";\nimport preview from \"../../../../../.storybook/preview\";\nimport { CurrentCrumb, crumbTrigger, RouteMenu } from \"./header-crumbs\";\n\nfunction Line() {\n  const [open, setOpen] = useState(false);\n  return (\n    <div className=\"flex w-80 items-center gap-2 text-sm\">\n      <RouteMenu\n        open={open}\n        onOpenChange={setOpen}\n        label=\"Trips, show path\"\n        title=\"Path\"\n        trigger={crumbTrigger(\"Trips\")}\n      >\n        <Button variant=\"ghost\" className=\"justify-start\">\n          Trips\n        </Button>\n        <Button variant=\"ghost\" className=\"justify-start\">\n          Packing list\n        </Button>\n      </RouteMenu>\n      <CrumbSeparator />\n      <CurrentCrumb>\n        Packing list for a long weekend in the mountains\n      </CurrentCrumb>\n    </div>\n  );\n}\n\nconst meta = preview.meta({ component: Line });\n\n/** A name that doesn't fit is cut off. The rest of the line stays readable. */\nexport const Closed = meta.story({});\n\nexport const Open = meta.story({\n  play: async ({ canvas, userEvent }) => {\n    await userEvent.click(\n      canvas.getByRole(\"button\", { name: \"Trips, show path\" }),\n    );\n    const title = await screen.findByText(\"Path\");\n    await waitFor(() => expect(title).toBeVisible());\n  },\n});\n"
+      }
+    }
+  }
+}

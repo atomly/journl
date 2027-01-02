@@ -1,0 +1,89 @@
+{
+  "components": {
+    "components-brand": {
+      "id": "components-brand",
+      "name": "Brand",
+      "path": "./src/components/brand.stories.tsx",
+      "import": "import { Brand } from './brand';",
+      "stories": {
+        "components-brand--light": {
+          "id": "components-brand--light",
+          "name": "Light",
+          "snippet": "const Light = () => <Brand />;",
+          "template": [
+            "const Light = () => <Brand",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "components-brand--dark": {
+          "id": "components-brand--dark",
+          "name": "Dark",
+          "snippet": "const Dark = () => <Brand />;",
+          "template": [
+            "const Dark = () => <Brand",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "components-brand--marketing-size": {
+          "id": "components-brand--marketing-size",
+          "name": "Marketing Size",
+          "snippet": "const MarketingSize = () => <Brand className=\"h-8\" />;",
+          "template": [
+            "const MarketingSize = () => <Brand",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"h-8\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "components-brand--forced-colors": {
+          "id": "components-brand--forced-colors",
+          "name": "Forced Colors",
+          "snippet": "const ForcedColors = () => <Brand />;",
+          "template": [
+            "const ForcedColors = () => <Brand",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

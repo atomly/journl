@@ -1,0 +1,29 @@
+{
+  "components": {
+    "contrast": {
+      "id": "contrast",
+      "name": "Contrast",
+      "path": "./src/contrast.stories.tsx",
+      "import": "import {\n  Avatar,\n  AvatarFallback,\n  Badge,\n  Button,\n  Checkbox,\n  Command,\n  CommandItem,\n  CommandList,\n  Input,\n  Kbd,\n  Skeleton,\n  Switch,\n  Tabs,\n  TabsList,\n  TabsTrigger,\n} from '@acme/ui';",
+      "stories": {
+        "contrast--light": {
+          "id": "contrast--light",
+          "name": "Light",
+          "snippet": "const Light = () => (\n  <div className=\"review-stack max-w-none!\">\n    <h1 className=\"font-semibold text-2xl\">Controls on every surface</h1>\n    {Object.entries(surfaces).map(([name, classes]) => (\n      <section\n        key={name}\n        className={`rounded-xl text-foreground ${classes}`}\n        data-surface={name}\n      >\n        <div className=\"review-row p-4\">\n          <h2 className=\"w-28 font-medium text-sm\">{name}</h2>\n          <Button data-fill variant=\"secondary\">\n            Secondary\n          </Button>\n          <Button data-edge variant=\"outline\">\n            Outline\n          </Button>\n          <Button data-edge variant=\"destructive\">\n            Delete\n          </Button>\n          <Button variant=\"ghost\">Ghost</Button>\n          <Button data-fill aria-expanded variant=\"ghost\">\n            Ghost, open\n          </Button>\n          <Button variant=\"link\">Link</Button>\n          <Badge data-fill variant=\"secondary\">\n            Badge\n          </Badge>\n          <Badge variant=\"outline\">Outline badge</Badge>\n          <Kbd data-fill>K</Kbd>\n          <Avatar>\n            <AvatarFallback data-fill>JO</AvatarFallback>\n          </Avatar>\n          <Skeleton data-fill className=\"h-6 w-16 animate-none\" />\n          <Checkbox data-edge aria-label={`${name} checkbox`} />\n          <Switch aria-label={`${name} switch`} />\n          <Input\n            data-edge\n            aria-label={`${name} input`}\n            className=\"w-32\"\n            placeholder=\"Input\"\n          />\n          <Tabs defaultValue=\"one\">\n            <TabsList data-fill>\n              <TabsTrigger value=\"one\">One</TabsTrigger>\n              <TabsTrigger value=\"two\">Two</TabsTrigger>\n            </TabsList>\n          </Tabs>\n          <Command\n            className=\"h-auto w-40 bg-transparent\"\n            label={`${name} list`}\n            value=\"first\"\n          >\n            <CommandList>\n              <CommandItem data-fill value=\"first\">\n                Highlighted\n              </CommandItem>\n              <CommandItem value=\"second\">Row</CommandItem>\n            </CommandList>\n          </Command>\n        </div>\n      </section>\n    ))}\n  </div>\n);",
+          "template": [
+            "const Light = () => (\n  <div className=\"review-stack max-w-none!\">\n    <h1 className=\"font-semibold text-2xl\">Controls on every surface</h1>\n    {Object.entries(surfaces).map(([name, classes]) => (\n      <section\n        key={name}\n        className={`rounded-xl text-foreground ${classes}`}\n        data-surface={name}\n      >\n        <div className=\"review-row p-4\">\n          <h2 className=\"w-28 font-medium text-sm\">{name}</h2>\n          <Button data-fill variant=\"secondary\">\n            Secondary\n          </Button>\n          <Button data-edge variant=\"outline\">\n            Outline\n          </Button>\n          <Button data-edge variant=\"destructive\">\n            Delete\n          </Button>\n          <Button variant=\"ghost\">Ghost</Button>\n          <Button data-fill aria-expanded variant=\"ghost\">\n            Ghost, open\n          </Button>\n          <Button variant=\"link\">Link</Button>\n          <Badge data-fill variant=\"secondary\">\n            Badge\n          </Badge>\n          <Badge variant=\"outline\">Outline badge</Badge>\n          <Kbd data-fill>K</Kbd>\n          <Avatar>\n            <AvatarFallback data-fill>JO</AvatarFallback>\n          </Avatar>\n          <Skeleton data-fill className=\"h-6 w-16 animate-none\" />\n          <Checkbox data-edge aria-label={`${name} checkbox`} />\n          <Switch aria-label={`${name} switch`} />\n          <Input\n            data-edge\n            aria-label={`${name} input`}\n            className=\"w-32\"\n            placeholder=\"Input\"\n          />\n          <Tabs defaultValue=\"one\">\n            <TabsList data-fill>\n              <TabsTrigger value=\"one\">One</TabsTrigger>\n              <TabsTrigger value=\"two\">Two</TabsTrigger>\n            </TabsList>\n          </Tabs>\n          <Command\n            className=\"h-auto w-40 bg-transparent\"\n            label={`${name} list`}\n            value=\"first\"\n          >\n            <CommandList>\n              <CommandItem data-fill value=\"first\">\n                Highlighted\n              </CommandItem>\n              <CommandItem value=\"second\">Row</CommandItem>\n            </CommandList>\n          </Command>\n        </div>\n      </section>\n    ))}\n  </div>\n);"
+          ]
+        },
+        "contrast--dark": {
+          "id": "contrast--dark",
+          "name": "Dark",
+          "error": {
+            "name": "Error",
+            "message": "Could not generate snippet without component name."
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

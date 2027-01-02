@@ -1,0 +1,115 @@
+{
+  "components": {
+    "app-app-journal-components-journal-fold": {
+      "id": "app-app-journal-components-journal-fold",
+      "name": "JournalGap",
+      "path": "./src/app/(app)/journal/_components/journal-fold.stories.tsx",
+      "import": "import { JournalGap, JournalUpcoming } from './journal-fold';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "app-app-journal-components-journal-fold--short-gap": {
+          "id": "app-app-journal-components-journal-fold--short-gap",
+          "name": "Short Gap",
+          "snippet": "const ShortGap = (args) => {\n  const [open, setOpen] = useState(args.open);\n  return <JournalGap\n    gap={{\n      days: 3,\n      from: \"2026-12-15\",\n      key: \"gap\",\n      to: \"2026-12-17\",\n      type: \"gap\",\n    }}\n    onPick={fn()}\n    today=\"2026-12-24\"\n    open={open}\n    onToggle={() => setOpen(!open)}\n  />;\n};",
+          "template": [
+            "const ShortGap = (args) => {\n  const [open, setOpen] = useState(args.open);\n  return <JournalGap",
+            {
+              "kind": "attr",
+              "arg": "gap",
+              "text": "\n    gap={{\n      days: 3,\n      from: \"2026-12-15\",\n      key: \"gap\",\n      to: \"2026-12-17\",\n      type: \"gap\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "open",
+                "onToggle",
+                "gap",
+                "onPick",
+                "today"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n    open={open}\n    onToggle={() => setOpen(!open)}\n  />;\n};"
+          ]
+        },
+        "app-app-journal-components-journal-fold--long-gap": {
+          "id": "app-app-journal-components-journal-fold--long-gap",
+          "name": "Long Gap",
+          "snippet": "const LongGap = () => (\n  <JournalGap\n    gap={{\n      days: 34,\n      from: \"2027-01-09\",\n      key: \"gap\",\n      to: \"2027-02-11\",\n      type: \"gap\",\n    }}\n    onPick={fn()}\n    onToggle={fn()}\n    open={false}\n    today=\"2026-12-24\"\n  />\n);",
+          "template": [
+            "const LongGap = () => (\n  <JournalGap",
+            {
+              "kind": "attr",
+              "arg": "gap",
+              "text": "\n    gap={{\n      days: 34,\n      from: \"2027-01-09\",\n      key: \"gap\",\n      to: \"2027-02-11\",\n      type: \"gap\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n    onPick={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onToggle",
+              "text": "\n    onToggle={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "today",
+              "text": "\n    today=\"2026-12-24\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "gap",
+                "onPick",
+                "onToggle",
+                "open",
+                "today"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "app-app-journal-components-journal-fold--upcoming": {
+          "id": "app-app-journal-components-journal-fold--upcoming",
+          "name": "Upcoming",
+          "snippet": "const Upcoming = () => (\n  <div className=\"journal-column\">\n    <JournalUpcoming\n      dates={[\"2026-12-31\", \"2027-01-08\"]}\n      onOpen={onOpen}\n      today={today}\n    />\n  </div>\n);",
+          "template": [
+            "const Upcoming = () => (\n  <div className=\"journal-column\">\n    <JournalUpcoming\n      dates={[\"2026-12-31\", \"2027-01-08\"]}\n      onOpen={onOpen}\n      today={today}\n    />\n  </div>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

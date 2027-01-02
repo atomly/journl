@@ -1,0 +1,233 @@
+{
+  "components": {
+    "app-app-subscription-components-plan-summary": {
+      "id": "app-app-subscription-components-plan-summary",
+      "name": "PlanSummary",
+      "path": "./src/app/(app)/subscription/_components/plan-summary.stories.tsx",
+      "import": "import { Button } from '@acme/ui/button';\nimport { PlanSummary } from './plan-summary';",
+      "stories": {
+        "app-app-subscription-components-plan-summary--active": {
+          "id": "app-app-subscription-components-plan-summary--active",
+          "name": "Active",
+          "snippet": "const Active = () => <PlanSummary />;",
+          "template": [
+            "const Active = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({})` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--trial": {
+          "id": "app-app-subscription-components-plan-summary--trial",
+          "name": "Trial",
+          "snippet": "const Trial = () => <PlanSummary />;",
+          "template": [
+            "const Trial = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ status: \"trialing\" }, 0)` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--ending": {
+          "id": "app-app-subscription-components-plan-summary--ending",
+          "name": "Ending",
+          "snippet": "const Ending = () => <PlanSummary />;",
+          "template": [
+            "const Ending = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ cancelAtPeriodEnd: true })` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--payment-problem": {
+          "id": "app-app-subscription-components-plan-summary--payment-problem",
+          "name": "Payment Problem",
+          "snippet": "const PaymentProblem = () => <PlanSummary />;",
+          "template": [
+            "const PaymentProblem = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ status: \"past_due\" })` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--unpaid": {
+          "id": "app-app-subscription-components-plan-summary--unpaid",
+          "name": "Unpaid",
+          "snippet": "const Unpaid = () => <PlanSummary />;",
+          "template": [
+            "const Unpaid = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ status: \"unpaid\" })` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--paused": {
+          "id": "app-app-subscription-components-plan-summary--paused",
+          "name": "Paused",
+          "snippet": "const Paused = () => <PlanSummary />;",
+          "template": [
+            "const Paused = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ status: \"paused\" })` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--stripe-unreachable": {
+          "id": "app-app-subscription-components-plan-summary--stripe-unreachable",
+          "name": "Stripe Unreachable",
+          "snippet": "const StripeUnreachable = () => <PlanSummary />;",
+          "template": [
+            "const StripeUnreachable = () => <PlanSummary",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "warning": "Incomplete snippet: `args: paid({ periodEnd: new Date(\"2026-01-26T00:00:00.000Z\") })` could not be resolved statically."
+        },
+        "app-app-subscription-components-plan-summary--ended": {
+          "id": "app-app-subscription-components-plan-summary--ended",
+          "name": "Ended",
+          "snippet": "const Ended = () => (\n  <PlanSummary\n    message=\"Pro ended on January 26, 2026.\"\n    name=\"Free\"\n    usage={{ percent: 100, resetsOn: \"January 12, 2027\" }}\n  >\n    <Button>Upgrade to Pro for $4.99 per month</Button>\n  </PlanSummary>\n);",
+          "template": [
+            "const Ended = () => (\n  <PlanSummary",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message=\"Pro ended on January 26, 2026.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"Free\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n    usage={{ percent: 100, resetsOn: \"January 12, 2027\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message",
+                "name",
+                "usage",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <Button>Upgrade to Pro for $4.99 per month</Button>",
+              "space": "\n    "
+            },
+            "\n  </PlanSummary>\n);"
+          ]
+        },
+        "app-app-subscription-components-plan-summary--free": {
+          "id": "app-app-subscription-components-plan-summary--free",
+          "name": "Free",
+          "snippet": "const Free = () => (\n  <PlanSummary\n    message=\"You’re on the free plan.\"\n    name=\"Free\"\n    usage={{ percent: 0, resetsOn: null }}\n  >\n    <Button>Upgrade to Pro for $4.99 per month</Button>\n  </PlanSummary>\n);",
+          "template": [
+            "const Free = () => (\n  <PlanSummary",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message=\"You’re on the free plan.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"Free\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n    usage={{ percent: 0, resetsOn: null }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message",
+                "name",
+                "usage",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <Button>Upgrade to Pro for $4.99 per month</Button>",
+              "space": "\n    "
+            },
+            "\n  </PlanSummary>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

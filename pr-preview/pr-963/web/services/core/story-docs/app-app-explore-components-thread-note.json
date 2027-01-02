@@ -1,0 +1,176 @@
+{
+  "components": {
+    "app-app-explore-components-thread-note": {
+      "id": "app-app-explore-components-thread-note",
+      "name": "Note",
+      "path": "./src/app/(app)/explore/_components/thread-note.stories.tsx",
+      "import": "import { ThreadNote } from './thread-note';",
+      "stories": {
+        "app-app-explore-components-thread-note--why-here": {
+          "id": "app-app-explore-components-thread-note--why-here",
+          "name": "Why Here",
+          "snippet": "const WhyHere = () => (\n  <Note\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}\n    open={false}\n  />\n);",
+          "template": [
+            "const WhyHere = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "note",
+              "text": "\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "note",
+                "open"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "\"Why here?\" shows the passages, and hides them again."
+        },
+        "app-app-explore-components-thread-note--open": {
+          "id": "app-app-explore-components-thread-note--open",
+          "name": "Open",
+          "snippet": "const Open = () => (\n  <Note\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}\n    open\n  />\n);",
+          "template": [
+            "const Open = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "note",
+              "text": "\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "note",
+                "open"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "app-app-explore-components-thread-note--open-dark": {
+          "id": "app-app-explore-components-thread-note--open-dark",
+          "name": "Open Dark",
+          "snippet": "const OpenDark = () => (\n  <Note\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}\n    open\n  />\n);",
+          "template": [
+            "const OpenDark = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "note",
+              "text": "\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "note",
+                "open"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "app-app-explore-components-thread-note--without-passages": {
+          "id": "app-app-explore-components-thread-note--without-passages",
+          "name": "Without Passages",
+          "snippet": "const WithoutPassages = () => (\n  <Note\n    note={{\n      evidence: [],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}\n    open={false}\n  />\n);",
+          "template": [
+            "const WithoutPassages = () => (\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "note",
+              "text": "\n    note={{\n      evidence: [],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "note",
+                "open"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Nothing explains this note, so it has no \"Why here?\"."
+        },
+        "app-app-explore-components-thread-note--narrow": {
+          "id": "app-app-explore-components-thread-note--narrow",
+          "name": "Narrow",
+          "snippet": "const Narrow = () => <div className=\"w-60\">\n  <Note\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}\n    open\n  />\n</div>;",
+          "template": [
+            "const Narrow = () => <div className=\"w-60\">\n  <Note",
+            {
+              "kind": "attr",
+              "arg": "note",
+              "text": "\n    note={{\n      evidence: [\n        {\n          excerpt: \"The tomatoes need the same bed as last year.\",\n          href: \"#block=tomatoes\",\n          id: \"tomatoes\",\n          kind: \"document\",\n        },\n        { excerpt: \"\", href: \"#block=seeds\", id: \"seeds\", kind: \"document\" },\n      ],\n      href: \"#garden\",\n      kind: \"page\",\n      role: \"primary\",\n      title: \"Garden plan for the spring\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": "\n    open",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "note",
+                "open"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</div>;"
+          ],
+          "description": "The buttons go below the title before it disappears."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

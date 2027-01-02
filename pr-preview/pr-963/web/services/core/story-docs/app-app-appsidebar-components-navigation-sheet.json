@@ -1,0 +1,333 @@
+{
+  "components": {
+    "app-app-appsidebar-components-navigation-sheet": {
+      "id": "app-app-appsidebar-components-navigation-sheet",
+      "name": "Phone",
+      "path": "./src/app/(app)/@appSidebar/_components/navigation-sheet.stories.tsx",
+      "import": "import { NavigationSheet, NavigationSheetTrigger } from './navigation-sheet';\nimport { SidebarMenuSub, SidebarProvider } from '@acme/ui/sidebar';\nimport { SwipeAction, SwipeActionContent, SwipeActionReveal } from '@acme/ui/swipe-action';\nimport { TreeDragProvider } from '~/components/tree-drag';\nimport { WorkspaceStrip, WorkspaceTabs } from '~/workspaces/workspace-tabs';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "app-app-appsidebar-components-navigation-sheet--buttons": {
+          "id": "app-app-appsidebar-components-navigation-sheet--buttons",
+          "name": "Buttons",
+          "snippet": "const Buttons = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const Buttons = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A button in the header opens it, and gets the focus back."
+        },
+        "app-app-appsidebar-components-navigation-sheet--pull-the-list": {
+          "id": "app-app-appsidebar-components-navigation-sheet--pull-the-list",
+          "name": "Pull The List",
+          "snippet": "const PullTheList = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const PullTheList = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Pulled down from the first pages of the list, it follows and closes."
+        },
+        "app-app-appsidebar-components-navigation-sheet--pull-a-short-list": {
+          "id": "app-app-appsidebar-components-navigation-sheet--pull-a-short-list",
+          "name": "Pull A Short List",
+          "snippet": "const PullAShortList = () => <Phone count={3} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const PullAShortList = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={3}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A list that is shorter than the sheet can be pulled too."
+        },
+        "app-app-appsidebar-components-navigation-sheet--scrolled-list": {
+          "id": "app-app-appsidebar-components-navigation-sheet--scrolled-list",
+          "name": "Scrolled List",
+          "snippet": "const ScrolledList = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const ScrolledList = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Further down in the list, a finger scrolls it and the sheet stays."
+        },
+        "app-app-appsidebar-components-navigation-sheet--swipe-a-page": {
+          "id": "app-app-appsidebar-components-navigation-sheet--swipe-a-page",
+          "name": "Swipe A Page",
+          "snippet": "const SwipeAPage = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const SwipeAPage = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A finger that goes to the side shows \"Delete\", also when it goes down a bit."
+        },
+        "app-app-appsidebar-components-navigation-sheet--drag-a-page": {
+          "id": "app-app-appsidebar-components-navigation-sheet--drag-a-page",
+          "name": "Drag A Page",
+          "snippet": "const DragAPage = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const DragAPage = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A page that is held first moves in the list, and the sheet stays."
+        },
+        "app-app-appsidebar-components-navigation-sheet--second-finger": {
+          "id": "app-app-appsidebar-components-navigation-sheet--second-finger",
+          "name": "Second Finger",
+          "snippet": "const SecondFinger = () => <Phone count={40} onDrop={fn()} onReorder={fn()} />;",
+          "template": [
+            "const SecondFinger = () => <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A second finger elsewhere on the screen doesn't drop the page."
+        },
+        "app-app-appsidebar-components-navigation-sheet--drag-a-workspace": {
+          "id": "app-app-appsidebar-components-navigation-sheet--drag-a-workspace",
+          "name": "Drag A Workspace",
+          "snippet": "const DragAWorkspace = () => (\n  <Phone count={40} onDrop={fn()} onReorder={fn()} />\n);",
+          "template": [
+            "const DragAWorkspace = () => (\n  <Phone",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={40}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReorder",
+              "text": " onReorder={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDrop",
+                "onReorder"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "A workspace that is held stays under the finger, and the sheet stays."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

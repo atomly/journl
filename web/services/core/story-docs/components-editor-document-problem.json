@@ -1,0 +1,160 @@
+{
+  "components": {
+    "components-editor-document-problem": {
+      "id": "components-editor-document-problem",
+      "name": "DocumentProblem",
+      "path": "./src/components/editor/document-problem.stories.tsx",
+      "import": "import { Button } from '@acme/ui/button';\nimport { DocumentProblem } from './document-problem';\nimport { JournalLoadFailed } from '~/app/(app)/journal/_components/journal-load-failed';\nimport { SaveIndicator } from './save-indicator';\nimport { SaveNotice } from './save-notice';\nimport { UnreadableEntry } from '~/app/(app)/journal/_components/unreadable-entry';\nimport { UnreadablePage } from '~/app/(app)/pages/_components/unreadable-page';\nimport { WaitingForConnection } from '~/app/(app)/journal/_components/waiting-for-connection';",
+      "stories": {
+        "components-editor-document-problem--page-not-loaded": {
+          "id": "components-editor-document-problem--page-not-loaded",
+          "name": "Page Not Loaded",
+          "snippet": "const PageNotLoaded = () => (\n  <div className=\"flex h-120\">\n    <DocumentProblem\n      title=\"This page couldn’t be loaded.\"\n      description=\"Your writing is safe. Check your connection and try again.\"\n    >\n      <Button onClick={retry}>Try again</Button>\n      <a href=\"/journal\" className={buttonVariants({ variant: \"outline\" })}>\n        Go to the journal\n      </a>\n    </DocumentProblem>\n  </div>\n);",
+          "template": [
+            "const PageNotLoaded = () => (\n  <div className=\"flex h-120\">\n    <DocumentProblem\n      title=\"This page couldn’t be loaded.\"\n      description=\"Your writing is safe. Check your connection and try again.\"\n    >\n      <Button onClick={retry}>Try again</Button>\n      <a href=\"/journal\" className={buttonVariants({ variant: \"outline\" })}>\n        Go to the journal\n      </a>\n    </DocumentProblem>\n  </div>\n);"
+          ],
+          "description": "What `LoadError` shows on the error page of a route with notes."
+        },
+        "components-editor-document-problem--page-not-readable": {
+          "id": "components-editor-document-problem--page-not-readable",
+          "name": "Page Not Readable",
+          "snippet": "const PageNotReadable = () => (\n  <div className=\"mx-auto max-w-3xl\">\n    <UnreadablePage title=\"Summer in Lisbon\" />\n  </div>\n);",
+          "template": [
+            "const PageNotReadable = () => (\n  <div className=\"mx-auto max-w-3xl\">\n    <UnreadablePage title=\"Summer in Lisbon\" />\n  </div>\n);"
+          ]
+        },
+        "components-editor-document-problem--journal-not-loaded": {
+          "id": "components-editor-document-problem--journal-not-loaded",
+          "name": "Journal Not Loaded",
+          "snippet": "const JournalNotLoaded = () => (\n  <div className=\"journal-column flex h-120\">\n    <JournalLoadFailed part=\"The journal\" loading={false} onRetry={retry} />\n  </div>\n);",
+          "template": [
+            "const JournalNotLoaded = () => (\n  <div className=\"journal-column flex h-120\">\n    <JournalLoadFailed part=\"The journal\" loading={false} onRetry={retry} />\n  </div>\n);"
+          ]
+        },
+        "components-editor-document-problem--older-entries-not-loaded": {
+          "id": "components-editor-document-problem--older-entries-not-loaded",
+          "name": "Older Entries Not Loaded",
+          "snippet": "const OlderEntriesNotLoaded = () => (\n  <>\n    <Day date=\"December 24\">Walked to the harbor before breakfast.</Day>\n    <div className=\"journal-column\">\n      <JournalLoadFailed\n        part=\"Older entries\"\n        loading={false}\n        onRetry={retry}\n      />\n    </div>\n  </>\n);",
+          "template": [
+            "const OlderEntriesNotLoaded = () => (\n  <>\n    <Day date=\"December 24\">Walked to the harbor before breakfast.</Day>\n    <div className=\"journal-column\">\n      <JournalLoadFailed\n        part=\"Older entries\"\n        loading={false}\n        onRetry={retry}\n      />\n    </div>\n  </>\n);"
+          ]
+        },
+        "components-editor-document-problem--entry-not-readable": {
+          "id": "components-editor-document-problem--entry-not-readable",
+          "name": "Entry Not Readable",
+          "snippet": "const EntryNotReadable = () => (\n  <>\n    <Day date=\"December 24\">Walked to the harbor before breakfast.</Day>\n    <section className=\"journal-column journal-day\" data-reading-surface>\n      <UnreadableEntry>\n        <DayHeading>December 23</DayHeading>\n      </UnreadableEntry>\n    </section>\n    <Day date=\"December 22\">Finished the second chapter.</Day>\n  </>\n);",
+          "template": [
+            "const EntryNotReadable = () => (\n  <>\n    <Day date=\"December 24\">Walked to the harbor before breakfast.</Day>\n    <section className=\"journal-column journal-day\" data-reading-surface>\n      <UnreadableEntry>\n        <DayHeading>December 23</DayHeading>\n      </UnreadableEntry>\n    </section>\n    <Day date=\"December 22\">Finished the second chapter.</Day>\n  </>\n);"
+          ]
+        },
+        "components-editor-document-problem--entry-not-readable-while-saving": {
+          "id": "components-editor-document-problem--entry-not-readable-while-saving",
+          "name": "Entry Not Readable While Saving",
+          "snippet": "const EntryNotReadableWhileSaving = () => (\n  <JournalWithDamagedDay unsaved written=\"Walked to the harbor before\" />\n);",
+          "template": [
+            "const EntryNotReadableWhileSaving = () => (\n  <JournalWithDamagedDay unsaved written=\"Walked to the harbor before\" />\n);"
+          ],
+          "description": "The header keeps the same icon, and its text doesn't claim too much."
+        },
+        "components-editor-document-problem--entry-not-readable-after-saving": {
+          "id": "components-editor-document-problem--entry-not-readable-after-saving",
+          "name": "Entry Not Readable After Saving",
+          "snippet": "const EntryNotReadableAfterSaving = () => (\n  <JournalWithDamagedDay\n    unsaved={false}\n    written=\"Walked to the harbor before breakfast.\"\n  />\n);",
+          "template": [
+            "const EntryNotReadableAfterSaving = () => (\n  <JournalWithDamagedDay\n    unsaved={false}\n    written=\"Walked to the harbor before breakfast.\"\n  />\n);"
+          ]
+        },
+        "components-editor-document-problem--day-needs-connection": {
+          "id": "components-editor-document-problem--day-needs-connection",
+          "name": "Day Needs Connection",
+          "snippet": "const DayNeedsConnection = () => (\n  <section className=\"journal-column journal-day\" data-reading-surface>\n    <DayHeading>December 3</DayHeading>\n    <WaitingForConnection />\n  </section>\n);",
+          "template": [
+            "const DayNeedsConnection = () => (\n  <section className=\"journal-column journal-day\" data-reading-surface>\n    <DayHeading>December 3</DayHeading>\n    <WaitingForConnection />\n  </section>\n);"
+          ],
+          "description": "Someone offline picked a day in the calendar that this tab never loaded."
+        },
+        "components-editor-document-problem--dark-page-not-loaded": {
+          "id": "components-editor-document-problem--dark-page-not-loaded",
+          "name": "Dark Page Not Loaded",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (209:54)\n> 209 | export const DarkPageNotLoaded = PageNotLoaded.extend(dark);\n      |                                                       ^"
+          }
+        },
+        "components-editor-document-problem--dark-page-not-readable": {
+          "id": "components-editor-document-problem--dark-page-not-readable",
+          "name": "Dark Page Not Readable",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (210:58)\n> 210 | export const DarkPageNotReadable = PageNotReadable.extend(dark);\n      |                                                           ^"
+          }
+        },
+        "components-editor-document-problem--dark-journal-not-loaded": {
+          "id": "components-editor-document-problem--dark-journal-not-loaded",
+          "name": "Dark Journal Not Loaded",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (211:60)\n> 211 | export const DarkJournalNotLoaded = JournalNotLoaded.extend(dark);\n      |                                                             ^"
+          }
+        },
+        "components-editor-document-problem--dark-older-entries-not-loaded": {
+          "id": "components-editor-document-problem--dark-older-entries-not-loaded",
+          "name": "Dark Older Entries Not Loaded",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (212:70)\n> 212 | export const DarkOlderEntriesNotLoaded = OlderEntriesNotLoaded.extend(dark);\n      |                                                                       ^"
+          }
+        },
+        "components-editor-document-problem--dark-entry-not-readable": {
+          "id": "components-editor-document-problem--dark-entry-not-readable",
+          "name": "Dark Entry Not Readable",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (213:60)\n> 213 | export const DarkEntryNotReadable = EntryNotReadable.extend(dark);\n      |                                                             ^"
+          }
+        },
+        "components-editor-document-problem--dark-entry-not-readable-while-saving": {
+          "id": "components-editor-document-problem--dark-entry-not-readable-while-saving",
+          "name": "Dark Entry Not Readable While Saving",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (215:37)\n> 215 |   EntryNotReadableWhileSaving.extend(dark);\n      |                                      ^"
+          }
+        },
+        "components-editor-document-problem--dark-entry-not-readable-after-saving": {
+          "id": "components-editor-document-problem--dark-entry-not-readable-after-saving",
+          "name": "Dark Entry Not Readable After Saving",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (217:37)\n> 217 |   EntryNotReadableAfterSaving.extend(dark);\n      |                                      ^"
+          }
+        },
+        "components-editor-document-problem--dark-day-needs-connection": {
+          "id": "components-editor-document-problem--dark-day-needs-connection",
+          "name": "Dark Day Needs Connection",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (218:64)\n> 218 | export const DarkDayNeedsConnection = DayNeedsConnection.extend(dark);\n      |                                                                 ^"
+          }
+        },
+        "components-editor-document-problem--phone-entry-not-readable-after-saving": {
+          "id": "components-editor-document-problem--phone-entry-not-readable-after-saving",
+          "name": "Phone Entry Not Readable After Saving",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (220:37)\n> 220 |   EntryNotReadableAfterSaving.extend(phone);\n      |                                      ^"
+          }
+        },
+        "components-editor-document-problem--phone-entry-not-readable": {
+          "id": "components-editor-document-problem--phone-entry-not-readable",
+          "name": "Phone Entry Not Readable",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/document-problem.stories.tsx: (221:61)\n> 221 | export const PhoneEntryNotReadable = EntryNotReadable.extend(phone);\n      |                                                              ^"
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

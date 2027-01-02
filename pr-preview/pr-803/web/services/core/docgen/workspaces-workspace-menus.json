@@ -1,0 +1,192 @@
+{
+  "components": {
+    "workspaces-workspace-menus": {
+      "id": "workspaces-workspace-menus",
+      "path": "./src/workspaces/workspace-menus.stories.tsx",
+      "name": "WorkspaceMenu",
+      "description": "Switches workspace from the header while the sidebar is out of view.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WorkspaceMenu",
+        "exportName": "WorkspaceMenu",
+        "filePath": "src/workspaces/workspace-menus.tsx",
+        "props": {
+          "items": {
+            "name": "items",
+            "required": true,
+            "type": {
+              "name": "Item[]",
+              "element": {
+                "name": "Item"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceMenuProps",
+              "fileName": "src/workspaces/workspace-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-menus.tsx"
+              }
+            ]
+          },
+          "current": {
+            "name": "current",
+            "required": true,
+            "type": {
+              "name": "Item"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceMenuProps",
+              "fileName": "src/workspaces/workspace-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-menus.tsx"
+              }
+            ]
+          },
+          "onSelect": {
+            "name": "onSelect",
+            "required": true,
+            "type": {
+              "name": "(id: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceMenuProps",
+              "fileName": "src/workspaces/workspace-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-menus.tsx"
+              }
+            ]
+          },
+          "onEdit": {
+            "name": "onEdit",
+            "required": true,
+            "type": {
+              "name": "(item: Item) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceMenuProps",
+              "fileName": "src/workspaces/workspace-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-menus.tsx"
+              }
+            ]
+          },
+          "onCreate": {
+            "name": "onCreate",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "WorkspaceMenuProps",
+              "fileName": "src/workspaces/workspace-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-menus.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "items": {
+          "name": "items",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "Item[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Item"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "Item[]"
+            }
+          }
+        },
+        "current": {
+          "name": "current",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Item"
+          },
+          "table": {
+            "type": {
+              "summary": "Item"
+            }
+          }
+        },
+        "onSelect": {
+          "name": "onSelect",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(id: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: string) => void"
+            }
+          }
+        },
+        "onEdit": {
+          "name": "onEdit",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(item: Item) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(item: Item) => void"
+            }
+          }
+        },
+        "onCreate": {
+          "name": "onCreate",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

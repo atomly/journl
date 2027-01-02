@@ -1,0 +1,48 @@
+{
+  "components": {
+    "components-brand": {
+      "id": "components-brand",
+      "path": "./src/components/brand.stories.tsx",
+      "name": "Brand",
+      "description": "Exact approved artwork. Consumers own link semantics and placement.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Brand",
+        "exportName": "Brand",
+        "filePath": "src/components/brand.tsx",
+        "props": {
+          "className": {
+            "name": "className",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/brand.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "className": {
+          "name": "className",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

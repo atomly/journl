@@ -1,0 +1,80 @@
+{
+  "components": {
+    "app-app-journal-components-journal-day": {
+      "id": "app-app-journal-components-journal-day",
+      "name": "Day",
+      "path": "./src/app/(app)/journal/_components/journal-day.stories.tsx",
+      "import": "import { EditorContent } from '@acme/better-editor/ui/editor-content';\nimport { EditorRoot } from '@acme/better-editor/ui/editor-root';\nimport { EntryMenu } from '~/components/note-menus';\nimport { JournalDay, JournalDayHeading } from './journal-day';",
+      "stories": {
+        "app-app-journal-components-journal-day--empty": {
+          "id": "app-app-journal-components-journal-day--empty",
+          "name": "Empty",
+          "snippet": "const Empty = () => <Day date=\"2026-12-14\" />;",
+          "template": [
+            "const Empty = () => <Day",
+            {
+              "kind": "attr",
+              "arg": "date",
+              "text": " date=\"2026-12-14\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "date"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A press below the only line of an empty day starts writing."
+        },
+        "app-app-journal-components-journal-day--written": {
+          "id": "app-app-journal-components-journal-day--written",
+          "name": "Written",
+          "snippet": "const Written = () => <Day date=\"2026-12-24\" text=\"Sowed the beans\" />;",
+          "template": [
+            "const Written = () => <Day",
+            {
+              "kind": "attr",
+              "arg": "date",
+              "text": " date=\"2026-12-24\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "text",
+              "text": " text=\"Sowed the beans\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "date",
+                "text"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "app-app-journal-components-journal-day--long-date-on-phone": {
+          "id": "app-app-journal-components-journal-day--long-date-on-phone",
+          "name": "Long Date On Phone",
+          "snippet": "const LongDateOnPhone = ({ date }) => (\n  <>\n    <Day date={date} />\n    <Day date=\"2027-09-23\" text=\"Sowed the beans\" />\n  </>\n);",
+          "template": [
+            "const LongDateOnPhone = ({ date }) => (\n  <>\n    <Day date={date} />\n    <Day date=\"2027-09-23\" text=\"Sowed the beans\" />\n  </>\n);"
+          ],
+          "description": "A long date stays on one line. The menu that comes with writing moves nothing."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

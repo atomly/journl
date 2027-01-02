@@ -1,0 +1,258 @@
+{
+  "components": {
+    "workspaces-workspace-dialog": {
+      "id": "workspaces-workspace-dialog",
+      "path": "./src/workspaces/workspace-dialog.stories.tsx",
+      "name": "WorkspaceForm",
+      "description": "Names a workspace and picks its icon.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "WorkspaceForm",
+        "exportName": "WorkspaceForm",
+        "filePath": "src/workspaces/workspace-dialog.tsx",
+        "props": {
+          "title": {
+            "name": "title",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "submitLabel": {
+            "name": "submitLabel",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": true,
+            "type": {
+              "name": "Identity"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "pending": {
+            "name": "pending",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "failed": {
+            "name": "failed",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onSubmit": {
+            "name": "onSubmit",
+            "required": true,
+            "type": {
+              "name": "(value: Identity) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onDelete": {
+            "name": "onDelete",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "Leave out for a new workspace and for the only one.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          },
+          "onCancel": {
+            "name": "onCancel",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/workspaces/workspace-dialog.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "title": {
+          "name": "title",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "submitLabel": {
+          "name": "submitLabel",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Identity"
+          },
+          "table": {
+            "type": {
+              "summary": "Identity"
+            }
+          }
+        },
+        "pending": {
+          "name": "pending",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "failed": {
+          "name": "failed",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onSubmit": {
+          "name": "onSubmit",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(value: Identity) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: Identity) => void"
+            }
+          }
+        },
+        "onDelete": {
+          "name": "onDelete",
+          "description": "Leave out for a new workspace and for the only one.",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onCancel": {
+          "name": "onCancel",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

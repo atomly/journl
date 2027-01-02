@@ -1,0 +1,178 @@
+{
+  "components": {
+    "grouped-strip": {
+      "id": "grouped-strip",
+      "name": "Letters",
+      "path": "./src/grouped-strip.stories.tsx",
+      "import": "import { Button, GroupedStrip } from '@acme/ui';",
+      "stories": {
+        "grouped-strip--show-a-group": {
+          "id": "grouped-strip--show-a-group",
+          "name": "Show A Group",
+          "snippet": "const ShowAGroup = () => <Letters count={9} start={0} />;",
+          "template": [
+            "const ShowAGroup = () => <Letters",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={9}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start={0}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The dots and the page around it can show a group."
+        },
+        "grouped-strip--arrow-keys": {
+          "id": "grouped-strip--arrow-keys",
+          "name": "Arrow Keys",
+          "snippet": "const ArrowKeys = () => <Letters count={12} start={0} />;",
+          "template": [
+            "const ArrowKeys = () => <Letters",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={12}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start={0}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Two quick presses of an arrow key go two groups further."
+        },
+        "grouped-strip--last-group": {
+          "id": "grouped-strip--last-group",
+          "name": "Last Group",
+          "snippet": "const LastGroup = () => <Letters count={10} start={2} />;",
+          "template": [
+            "const LastGroup = () => <Letters",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={10}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start={2}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A last group that isn't full is in the middle."
+        },
+        "grouped-strip--wheel": {
+          "id": "grouped-strip--wheel",
+          "name": "Wheel",
+          "snippet": "const Wheel = () => <Letters count={9} start={0} />;",
+          "template": [
+            "const Wheel = () => <Letters",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={9}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start={0}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "One turn of the wheel goes one group further."
+        },
+        "grouped-strip--one-group": {
+          "id": "grouped-strip--one-group",
+          "name": "One Group",
+          "snippet": "const OneGroup = () => <Letters count={3} start={0} />;",
+          "template": [
+            "const OneGroup = () => <Letters",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={3}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start={0}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "One group needs no dots."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

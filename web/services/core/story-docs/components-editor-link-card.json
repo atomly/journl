@@ -1,0 +1,125 @@
+{
+  "components": {
+    "components-editor-link-card": {
+      "id": "components-editor-link-card",
+      "name": "Note",
+      "path": "./src/components/editor/link-card.stories.tsx",
+      "import": "import { DocumentToolbar } from './document-toolbar';\nimport { EditorContent } from '@acme/better-editor/ui/editor-content';\nimport { EditorRoot } from '@acme/better-editor/ui/editor-root';",
+      "stories": {
+        "components-editor-link-card--card": {
+          "id": "components-editor-link-card--card",
+          "name": "Card",
+          "snippet": "const Card = () => <Note />;",
+          "template": [
+            "const Card = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A click on a link, on a computer."
+        },
+        "components-editor-link-card--card-dark": {
+          "id": "components-editor-link-card--card-dark",
+          "name": "Card Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/link-card.stories.tsx: (78:36)\n> 78 | export const CardDark = Card.extend(dark);\n     |                                     ^"
+          }
+        },
+        "components-editor-link-card--form": {
+          "id": "components-editor-link-card--form",
+          "name": "Form",
+          "snippet": "const Form = () => <Note />;",
+          "template": [
+            "const Form = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "“Edit” in the card. What is typed here is in the text at once."
+        },
+        "components-editor-link-card--form-dark": {
+          "id": "components-editor-link-card--form-dark",
+          "name": "Form Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/link-card.stories.tsx: (93:36)\n> 93 | export const FormDark = Form.extend(dark);\n     |                                     ^"
+          }
+        },
+        "components-editor-link-card--form-with-message": {
+          "id": "components-editor-link-card--form-with-message",
+          "name": "Form With Message",
+          "snippet": "const FormWithMessage = () => <Note />;",
+          "template": [
+            "const FormWithMessage = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "An address that a link can't have. The link keeps the one it had."
+        },
+        "components-editor-link-card--form-with-message-dark": {
+          "id": "components-editor-link-card--form-with-message-dark",
+          "name": "Form With Message Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/link-card.stories.tsx: (112:58)\n> 112 | export const FormWithMessageDark = FormWithMessage.extend(dark);\n      |                                                           ^"
+          }
+        },
+        "components-editor-link-card--on-phone": {
+          "id": "components-editor-link-card--on-phone",
+          "name": "On Phone",
+          "snippet": "const OnPhone = () => <Note phone />;",
+          "template": [
+            "const OnPhone = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "phone",
+              "text": " phone",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "phone"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A phone has the actions of a link first in its toolbar."
+        },
+        "components-editor-link-card--on-phone-dark": {
+          "id": "components-editor-link-card--on-phone-dark",
+          "name": "On Phone Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/link-card.stories.tsx: (125:42)\n> 125 | export const OnPhoneDark = OnPhone.extend(dark);\n      |                                           ^"
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,159 @@
+{
+  "components": {
+    "components-tree-drag": {
+      "id": "components-tree-drag",
+      "name": "TreeDragProvider",
+      "path": "./src/components/tree-drag.stories.tsx",
+      "import": "import { FileText } from 'lucide-react';\nimport { SidebarMenuSub } from '~/components/ui/sidebar';\nimport { TreeDragProvider, TreeFolderIcon, dropSpot } from './tree-drag';\nimport { TreeDropLine } from './tree-drag-marks';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-tree-drag--between-pages": {
+          "id": "components-tree-drag--between-pages",
+          "name": "Between Pages",
+          "snippet": "const BetweenPages = () => (\n  <TreeDragProvider onDrop={fn()}>\n    <Rows />\n  </TreeDragProvider>\n);",
+          "template": [
+            "const BetweenPages = () => (\n  <TreeDragProvider",
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDrop",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <Rows />",
+              "space": "\n    "
+            },
+            "\n  </TreeDragProvider>\n);"
+          ],
+          "description": "One line shows where the page lands. The rows stay where they are.",
+          "warning": "Incomplete snippet: `Rows` could not be resolved statically."
+        },
+        "components-tree-drag--into-a-folder": {
+          "id": "components-tree-drag--into-a-folder",
+          "name": "Into A Folder",
+          "snippet": "const IntoAFolder = () => (\n  <TreeDragProvider onDrop={fn()}>\n    <Rows />\n  </TreeDragProvider>\n);",
+          "template": [
+            "const IntoAFolder = () => (\n  <TreeDragProvider",
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDrop",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <Rows />",
+              "space": "\n    "
+            },
+            "\n  </TreeDragProvider>\n);"
+          ],
+          "description": "The line starts further in, and the folder's icon takes its color.",
+          "warning": "Incomplete snippet: `Rows` could not be resolved statically."
+        },
+        "components-tree-drag--drop": {
+          "id": "components-tree-drag--drop",
+          "name": "Drop",
+          "snippet": "const Drop = () => <TreeDragProvider onDrop={fn()}><Rows /></TreeDragProvider>;",
+          "template": [
+            "const Drop = () => <TreeDragProvider",
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": " onDrop={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDrop",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "<Rows />"
+            },
+            "</TreeDragProvider>;"
+          ],
+          "description": "Letting go moves it. A place that changes nothing has no line.",
+          "warning": "Incomplete snippet: `Rows` could not be resolved statically."
+        },
+        "components-tree-drag--onto-a-spot": {
+          "id": "components-tree-drag--onto-a-spot",
+          "name": "Onto A Spot",
+          "snippet": "const OntoASpot = () => (\n  <TreeDragProvider\n    onDrop={fn()}\n    spots={{\n      describe: () => \"Place in the box.\",\n      onDrop: fn(),\n      onOver: fn(),\n    }}\n  >\n    <>\n      <Rows />\n      <p {...dropSpot(\"box\")} className=\"mt-2 rounded-md border p-2 text-sm\">\n        Box\n      </p>\n    </>\n  </TreeDragProvider>\n);",
+          "template": [
+            "const OntoASpot = () => (\n  <TreeDragProvider",
+            {
+              "kind": "attr",
+              "arg": "onDrop",
+              "text": "\n    onDrop={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "spots",
+              "text": "\n    spots={{\n      describe: () => \"Place in the box.\",\n      onDrop: fn(),\n      onOver: fn(),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDrop",
+                "spots",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <Rows />\n      <p {...dropSpot(\"box\")} className=\"mt-2 rounded-md border p-2 text-sm\">\n        Box\n      </p>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </TreeDragProvider>\n);"
+          ],
+          "description": "A place outside of the tree that things can be dropped on, without a line.",
+          "warning": "Incomplete snippet: `Rows` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

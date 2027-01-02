@@ -1,0 +1,827 @@
+{
+  "components": {
+    "slider-dots": {
+      "id": "slider-dots",
+      "path": "./src/slider.stories.tsx",
+      "name": "Groups",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Slider",
+        "exportName": "Slider",
+        "filePath": "src/slider.tsx",
+        "props": {
+          "className": {
+            "name": "className",
+            "required": false,
+            "type": {
+              "name": "string | ((state: SliderRootState) => string | undefined) | undefined"
+            },
+            "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+            "defaultValue": null,
+            "parent": {
+              "name": "BaseUIComponentProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+              }
+            ]
+          },
+          "render": {
+            "name": "render",
+            "required": false,
+            "type": {
+              "name": "ComponentRenderFn<HTMLProps, SliderRootState> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined"
+            },
+            "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+            "defaultValue": null,
+            "parent": {
+              "name": "BaseUIComponentProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+              }
+            ]
+          },
+          "style": {
+            "name": "style",
+            "required": false,
+            "type": {
+              "name": "CSSProperties | ((state: SliderRootState) => CSSProperties | undefined) | undefined"
+            },
+            "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+            "defaultValue": null,
+            "parent": {
+              "name": "BaseUIComponentProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/internals/types.d.mts"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "number | readonly number[] | undefined"
+            },
+            "description": "The uncontrolled value of the slider when it's initially rendered.\n\nTo render a controlled slider, use the `value` prop instead.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "disabled": {
+            "name": "disabled",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Whether the slider should ignore user interaction.",
+            "defaultValue": {
+              "value": "false"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "format": {
+            "name": "format",
+            "required": false,
+            "type": {
+              "name": "NumberFormatOptions"
+            },
+            "description": "Options to format the value.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "locale": {
+            "name": "locale",
+            "required": false,
+            "type": {
+              "name": "LocalesArgument"
+            },
+            "description": "The locale used by `Intl.NumberFormat` when formatting the value.\nDefaults to the user's runtime locale.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "max": {
+            "name": "max",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "The maximum allowed value of the slider.\nShould not be equal to min.",
+            "defaultValue": {
+              "value": "100"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "min": {
+            "name": "min",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "The minimum allowed value of the slider.\nShould not be equal to max.",
+            "defaultValue": {
+              "value": "0"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "minStepsBetweenValues": {
+            "name": "minStepsBetweenValues",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "The minimum steps between values in a range slider.",
+            "defaultValue": {
+              "value": "0"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "name": {
+            "name": "name",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "Identifies the field when a form is submitted.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "form": {
+            "name": "form",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "Identifies the form that owns the slider inputs.\nUseful when the slider is rendered outside the form.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "orientation": {
+            "name": "orientation",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"horizontal\" | \"vertical\"",
+              "value": [
+                {
+                  "value": "\"horizontal\""
+                },
+                {
+                  "value": "\"vertical\""
+                }
+              ]
+            },
+            "description": "The component orientation.",
+            "defaultValue": {
+              "value": "'horizontal'"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "step": {
+            "name": "step",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "The granularity with which the slider can step through values. (A \"discrete\" slider.)\nThe `min` prop serves as the origin for the valid values.\nWe recommend (max - min) to be evenly divisible by the step.",
+            "defaultValue": {
+              "value": "1"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "largeStep": {
+            "name": "largeStep",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.",
+            "defaultValue": {
+              "value": "10"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "thumbAlignment": {
+            "name": "thumbAlignment",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"center\" | \"edge\" | \"edge-client-only\"",
+              "value": [
+                {
+                  "value": "\"center\""
+                },
+                {
+                  "value": "\"edge\""
+                },
+                {
+                  "value": "\"edge-client-only\""
+                }
+              ]
+            },
+            "description": "How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:\n- `center`: The center of the thumb is aligned with the control edge\n- `edge`: The thumb is inset within the control such that its edge is aligned with the control edge\n- `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return",
+            "defaultValue": {
+              "value": "'center'"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "thumbCollisionBehavior": {
+            "name": "thumbCollisionBehavior",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"push\" | \"swap\" | \"none\"",
+              "value": [
+                {
+                  "value": "\"push\""
+                },
+                {
+                  "value": "\"swap\""
+                },
+                {
+                  "value": "\"none\""
+                }
+              ]
+            },
+            "description": "Controls how thumbs behave when they collide during pointer interactions.\n\n- `'push'` (default): Thumbs push each other without restoring their previous positions when dragged back.\n- `'swap'`: Thumbs swap places when dragged past each other.\n- `'none'`: Thumbs cannot move past each other; excess movement is ignored.",
+            "defaultValue": {
+              "value": "'push'"
+            },
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "value": {
+            "name": "value",
+            "required": false,
+            "type": {
+              "name": "number | readonly number[] | undefined"
+            },
+            "description": "The value of the slider.\nFor range sliders, provide an array with one value per thumb.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "onValueChange": {
+            "name": "onValueChange",
+            "required": false,
+            "type": {
+              "name": "(value: number | readonly number[], eventDetails: SliderRootChangeEventDetails) => void"
+            },
+            "description": "Callback function that is fired when the slider's value changed.\nReceives the new value as the first argument; the originating event is\navailable as `eventDetails.event`. The value is also reflected on\n`eventDetails.event.target.value` for form integration.\n\nThe `eventDetails.reason` indicates what triggered the change:\n\n- `'input-change'` when the hidden range input emits a change event (for example, via form integration)\n- `'track-press'` when the control track is pressed\n- `'drag'` while dragging a thumb\n- `'keyboard'` for keyboard input\n- `'none'` when the change is triggered without a specific interaction",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "onValueCommitted": {
+            "name": "onValueCommitted",
+            "required": false,
+            "type": {
+              "name": "(value: number | readonly number[], eventDetails: SliderRootCommitEventDetails) => void"
+            },
+            "description": "Callback function that is fired when a value change is committed.\nDoes not fire if the value did not change, or if the change was canceled.\n**Warning**: This is a generic event, not a change event.\n\nThe `eventDetails.reason` indicates what triggered the commit:\n\n- `'drag'` while dragging a thumb\n- `'track-press'` when the control track is pressed\n- `'keyboard'` for keyboard input\n- `'input-change'` when the hidden range input emits a change event (for example, via form integration)\n- `'none'` when the commit occurs without a specific interaction",
+            "defaultValue": null,
+            "parent": {
+              "name": "SliderRootProps",
+              "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+            },
+            "declarations": [
+              {
+                "name": "SliderRootProps",
+                "fileName": "../../node_modules/.pnpm/@base-ui+react@1.9.0_@date-fns+tz@1.5.0_@types+react@19.3.0_date-fns@4.4.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/@base-ui/react/slider/root/SliderRoot.d.mts"
+              }
+            ]
+          },
+          "variant": {
+            "name": "variant",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"line\" | \"dots\"",
+              "value": [
+                {
+                  "value": "\"line\""
+                },
+                {
+                  "value": "\"dots\""
+                }
+              ]
+            },
+            "description": "`dots` shows one dot for each value, like the dots below pictures on a\nphone. They grow while someone presses them. Change their size with\n`--dot` and `--pitch`, the distance from one dot to the next.",
+            "defaultValue": {
+              "value": "\"line\""
+            },
+            "parent": {
+              "name": "SliderProps",
+              "fileName": "src/slider.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/slider.tsx"
+              }
+            ]
+          }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "AriaAttributes",
+              "HTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 275
+          }
+        ]
+      },
+      "argTypes": {
+        "className": {
+          "name": "className",
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "string | ((state: SliderRootState) => string | undefined) | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | ((state: SliderRootState) => string | undefined) | undefined"
+            }
+          }
+        },
+        "render": {
+          "name": "render",
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ComponentRenderFn<HTMLProps, SliderRootState> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "ComponentRenderFn<HTMLProps, SliderRootState> | ReactElement<unknown, string | JSXElementConstructor<any>> | undefined"
+            }
+          }
+        },
+        "style": {
+          "name": "style",
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "CSSProperties | ((state: SliderRootState) => CSSProperties | undefined) | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "CSSProperties | ((state: SliderRootState) => CSSProperties | undefined) | undefined"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "The uncontrolled value of the slider when it's initially rendered.\n\nTo render a controlled slider, use the `value` prop instead.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "number | readonly number[] | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "number | readonly number[] | undefined"
+            }
+          }
+        },
+        "disabled": {
+          "name": "disabled",
+          "description": "Whether the slider should ignore user interaction.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "format": {
+          "name": "format",
+          "description": "Options to format the value.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "NumberFormatOptions"
+          },
+          "table": {
+            "type": {
+              "summary": "NumberFormatOptions"
+            }
+          }
+        },
+        "locale": {
+          "name": "locale",
+          "description": "The locale used by `Intl.NumberFormat` when formatting the value.\nDefaults to the user's runtime locale.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "LocalesArgument"
+          },
+          "table": {
+            "type": {
+              "summary": "LocalesArgument"
+            }
+          }
+        },
+        "max": {
+          "name": "max",
+          "description": "The maximum allowed value of the slider.\nShould not be equal to min.",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "100"
+            }
+          }
+        },
+        "min": {
+          "name": "min",
+          "description": "The minimum allowed value of the slider.\nShould not be equal to max.",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "0"
+            }
+          }
+        },
+        "minStepsBetweenValues": {
+          "name": "minStepsBetweenValues",
+          "description": "The minimum steps between values in a range slider.",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "0"
+            }
+          }
+        },
+        "name": {
+          "name": "name",
+          "description": "Identifies the field when a form is submitted.",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "form": {
+          "name": "form",
+          "description": "Identifies the form that owns the slider inputs.\nUseful when the slider is rendered outside the form.",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "orientation": {
+          "name": "orientation",
+          "description": "The component orientation.",
+          "type": {
+            "required": false,
+            "raw": "\"horizontal\" | \"vertical\"",
+            "name": "enum",
+            "value": [
+              "horizontal",
+              "vertical"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"horizontal\" | \"vertical\""
+            },
+            "defaultValue": {
+              "summary": "'horizontal'"
+            }
+          }
+        },
+        "step": {
+          "name": "step",
+          "description": "The granularity with which the slider can step through values. (A \"discrete\" slider.)\nThe `min` prop serves as the origin for the valid values.\nWe recommend (max - min) to be evenly divisible by the step.",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "1"
+            }
+          }
+        },
+        "largeStep": {
+          "name": "largeStep",
+          "description": "The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "10"
+            }
+          }
+        },
+        "thumbAlignment": {
+          "name": "thumbAlignment",
+          "description": "How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:\n- `center`: The center of the thumb is aligned with the control edge\n- `edge`: The thumb is inset within the control such that its edge is aligned with the control edge\n- `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return",
+          "type": {
+            "required": false,
+            "raw": "\"center\" | \"edge\" | \"edge-client-only\"",
+            "name": "enum",
+            "value": [
+              "center",
+              "edge",
+              "edge-client-only"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"center\" | \"edge\" | \"edge-client-only\""
+            },
+            "defaultValue": {
+              "summary": "'center'"
+            }
+          }
+        },
+        "thumbCollisionBehavior": {
+          "name": "thumbCollisionBehavior",
+          "description": "Controls how thumbs behave when they collide during pointer interactions.\n\n- `'push'` (default): Thumbs push each other without restoring their previous positions when dragged back.\n- `'swap'`: Thumbs swap places when dragged past each other.\n- `'none'`: Thumbs cannot move past each other; excess movement is ignored.",
+          "type": {
+            "required": false,
+            "raw": "\"push\" | \"swap\" | \"none\"",
+            "name": "enum",
+            "value": [
+              "push",
+              "swap",
+              "none"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"push\" | \"swap\" | \"none\""
+            },
+            "defaultValue": {
+              "summary": "'push'"
+            }
+          }
+        },
+        "value": {
+          "name": "value",
+          "description": "The value of the slider.\nFor range sliders, provide an array with one value per thumb.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "number | readonly number[] | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "number | readonly number[] | undefined"
+            }
+          }
+        },
+        "onValueChange": {
+          "name": "onValueChange",
+          "description": "Callback function that is fired when the slider's value changed.\nReceives the new value as the first argument; the originating event is\navailable as `eventDetails.event`. The value is also reflected on\n`eventDetails.event.target.value` for form integration.\n\nThe `eventDetails.reason` indicates what triggered the change:\n\n- `'input-change'` when the hidden range input emits a change event (for example, via form integration)\n- `'track-press'` when the control track is pressed\n- `'drag'` while dragging a thumb\n- `'keyboard'` for keyboard input\n- `'none'` when the change is triggered without a specific interaction",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(value: number | readonly number[], eventDetails: SliderRootChangeEventDetails) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: number | readonly number[], eventDetails: SliderRootChangeEventDetails) => void"
+            }
+          }
+        },
+        "onValueCommitted": {
+          "name": "onValueCommitted",
+          "description": "Callback function that is fired when a value change is committed.\nDoes not fire if the value did not change, or if the change was canceled.\n**Warning**: This is a generic event, not a change event.\n\nThe `eventDetails.reason` indicates what triggered the commit:\n\n- `'drag'` while dragging a thumb\n- `'track-press'` when the control track is pressed\n- `'keyboard'` for keyboard input\n- `'input-change'` when the hidden range input emits a change event (for example, via form integration)\n- `'none'` when the commit occurs without a specific interaction",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(value: number | readonly number[], eventDetails: SliderRootCommitEventDetails) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: number | readonly number[], eventDetails: SliderRootCommitEventDetails) => void"
+            }
+          }
+        },
+        "variant": {
+          "name": "variant",
+          "description": "`dots` shows one dot for each value, like the dots below pictures on a\nphone. They grow while someone presses them. Change their size with\n`--dot` and `--pitch`, the distance from one dot to the next.",
+          "type": {
+            "required": false,
+            "raw": "\"line\" | \"dots\"",
+            "name": "enum",
+            "value": [
+              "line",
+              "dots"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"line\" | \"dots\""
+            },
+            "defaultValue": {
+              "summary": "\"line\""
+            }
+          }
+        }
+      }
+    }
+  }
+}

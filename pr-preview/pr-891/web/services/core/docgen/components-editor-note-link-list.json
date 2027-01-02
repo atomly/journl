@@ -1,0 +1,627 @@
+{
+  "components": {
+    "components-editor-note-link-list": {
+      "id": "components-editor-note-link-list",
+      "path": "./src/components/editor/note-link-list.stories.tsx",
+      "name": "NoteLinkList",
+      "description": "The notes that `@` finds. Focus stays in the editor, which sends the keys.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "NoteLinkList",
+        "exportName": "NoteLinkList",
+        "filePath": "src/components/editor/note-link-list.tsx",
+        "props": {
+          "shouldFilter": {
+            "name": "shouldFilter",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Optionally set to `false` to turn off the automatic filtering and sorting.\nIf `false`, you must conditionally render valid items based on the search query yourself.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "filter": {
+            "name": "filter",
+            "required": false,
+            "type": {
+              "name": "CommandFilter"
+            },
+            "description": "Custom filter function for whether each command menu item should matches the given search query.\nIt should return a number between 0 and 1, with 1 being the best match and 0 being hidden entirely.\nBy default, uses the `command-score` library.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "loop": {
+            "name": "loop",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Optionally set to `true` to turn on looping around when using the arrow keys.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "disablePointerSelection": {
+            "name": "disablePointerSelection",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Optionally set to `true` to disable selection via pointer events.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "vimBindings": {
+            "name": "vimBindings",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Set to `false` to disable ctrl+n/j/p/k shortcuts. Defaults to `true`.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "string | (readonly string[] & string) | undefined"
+            },
+            "description": "Optional default item value when it is initially rendered.",
+            "defaultValue": null,
+            "parent": {
+              "name": "HTMLAttributes",
+              "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts"
+            },
+            "declarations": [
+              {
+                "name": "HTMLAttributes",
+                "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts"
+              },
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "editor": {
+            "name": "editor",
+            "required": false,
+            "type": {
+              "name": "Editor"
+            },
+            "description": "Tells screen readers about the active row while they are in this editor.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../packages/better-editor/src/ui/suggestion-list.tsx"
+              }
+            ]
+          },
+          "children": {
+            "name": "children",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "Children",
+              "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              },
+              {
+                "name": "DOMAttributes",
+                "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts"
+              }
+            ]
+          },
+          "asChild": {
+            "name": "asChild",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "../../node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.3.0_@types+react@19.3.0__@types+react@19.3.0_react-dom@19.3.0_react@19.3.0__react@19.3.0/node_modules/cmdk/dist/index.d.ts"
+              }
+            ]
+          },
+          "active": {
+            "name": "active",
+            "required": true,
+            "type": {
+              "name": "number"
+            },
+            "description": "Position of the active row. The row after the notes changes the scope.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "everywhere": {
+            "name": "everywhere",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "Whether the notes come from every workspace, or only from `workspace`.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "notes": {
+            "name": "notes",
+            "required": true,
+            "type": {
+              "name": "readonly LinkableNote[]",
+              "element": {
+                "name": "LinkableNote"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "onActiveChange": {
+            "name": "onActiveChange",
+            "required": true,
+            "type": {
+              "name": "(index: number) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "onPick": {
+            "name": "onPick",
+            "required": true,
+            "type": {
+              "name": "(index: number) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "query": {
+            "name": "query",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "status": {
+            "name": "status",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"loading\" | \"failed\" | \"ready\"",
+              "value": [
+                {
+                  "value": "\"loading\""
+                },
+                {
+                  "value": "\"failed\""
+                },
+                {
+                  "value": "\"ready\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"ready\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "today": {
+            "name": "today",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "workspace": {
+            "name": "workspace",
+            "required": true,
+            "type": {
+              "name": "Workspace | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          },
+          "workspaces": {
+            "name": "workspaces",
+            "required": true,
+            "type": {
+              "name": "readonly Workspace[]",
+              "element": {
+                "name": "Workspace"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/note-link-list.tsx"
+              }
+            ]
+          }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 278
+          }
+        ]
+      },
+      "argTypes": {
+        "shouldFilter": {
+          "name": "shouldFilter",
+          "description": "Optionally set to `false` to turn off the automatic filtering and sorting.\nIf `false`, you must conditionally render valid items based on the search query yourself.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "filter": {
+          "name": "filter",
+          "description": "Custom filter function for whether each command menu item should matches the given search query.\nIt should return a number between 0 and 1, with 1 being the best match and 0 being hidden entirely.\nBy default, uses the `command-score` library.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "CommandFilter"
+          },
+          "table": {
+            "type": {
+              "summary": "CommandFilter"
+            }
+          }
+        },
+        "loop": {
+          "name": "loop",
+          "description": "Optionally set to `true` to turn on looping around when using the arrow keys.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "disablePointerSelection": {
+          "name": "disablePointerSelection",
+          "description": "Optionally set to `true` to disable selection via pointer events.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "vimBindings": {
+          "name": "vimBindings",
+          "description": "Set to `false` to disable ctrl+n/j/p/k shortcuts. Defaults to `true`.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "Optional default item value when it is initially rendered.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "string | (readonly string[] & string) | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | (readonly string[] & string) | undefined"
+            }
+          }
+        },
+        "editor": {
+          "name": "editor",
+          "description": "Tells screen readers about the active row while they are in this editor.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Editor"
+          },
+          "table": {
+            "type": {
+              "summary": "Editor"
+            }
+          }
+        },
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "asChild": {
+          "name": "asChild",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "active": {
+          "name": "active",
+          "description": "Position of the active row. The row after the notes changes the scope.",
+          "type": {
+            "required": true,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            }
+          }
+        },
+        "everywhere": {
+          "name": "everywhere",
+          "description": "Whether the notes come from every workspace, or only from `workspace`.",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "notes": {
+          "name": "notes",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly LinkableNote[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "LinkableNote"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly LinkableNote[]"
+            }
+          }
+        },
+        "onActiveChange": {
+          "name": "onActiveChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(index: number) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(index: number) => void"
+            }
+          }
+        },
+        "onPick": {
+          "name": "onPick",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(index: number) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(index: number) => void"
+            }
+          }
+        },
+        "query": {
+          "name": "query",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "status": {
+          "name": "status",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"loading\" | \"failed\" | \"ready\"",
+            "name": "enum",
+            "value": [
+              "loading",
+              "failed",
+              "ready"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"loading\" | \"failed\" | \"ready\""
+            },
+            "defaultValue": {
+              "summary": "\"ready\""
+            }
+          }
+        },
+        "today": {
+          "name": "today",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "workspace": {
+          "name": "workspace",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Workspace | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "Workspace | undefined"
+            }
+          }
+        },
+        "workspaces": {
+          "name": "workspaces",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly Workspace[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Workspace"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly Workspace[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

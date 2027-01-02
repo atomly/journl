@@ -1,0 +1,22 @@
+{
+  "components": {
+    "command": {
+      "id": "command",
+      "name": "Command",
+      "path": "./src/command.stories.tsx",
+      "import": "import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@acme/ui';",
+      "stories": {
+        "command--long-list": {
+          "id": "command--long-list",
+          "name": "Long List",
+          "snippet": "const LongList = () => (\n  <Command className=\"w-72 border\" label=\"Search pages\">\n    <CommandInput placeholder=\"Search pages…\" />\n    <CommandList label=\"Pages\">\n      <CommandGroup>\n        {pages.map((page) => (\n          <CommandItem key={page}>{page}</CommandItem>\n        ))}\n      </CommandGroup>\n    </CommandList>\n  </Command>\n);",
+          "template": [
+            "const LongList = () => (\n  <Command className=\"w-72 border\" label=\"Search pages\">\n    <CommandInput placeholder=\"Search pages…\" />\n    <CommandList label=\"Pages\">\n      <CommandGroup>\n        {pages.map((page) => (\n          <CommandItem key={page}>{page}</CommandItem>\n        ))}\n      </CommandGroup>\n    </CommandList>\n  </Command>\n);"
+          ],
+          "description": "The list scrolls under a mouse that rests. The keyboard goes on."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

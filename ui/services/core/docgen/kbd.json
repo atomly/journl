@@ -1,0 +1,31 @@
+{
+  "components": {
+    "kbd": {
+      "id": "kbd",
+      "path": "./src/kbd.stories.tsx",
+      "name": "Kbd",
+      "description": "A key, as in a keyboard shortcut. From the shadcn registry (base-nova).",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Kbd",
+        "exportName": "Kbd",
+        "filePath": "src/kbd.tsx",
+        "props": {},
+        "hiddenProps": [
+          {
+            "fileName": "../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 280
+          }
+        ]
+      },
+      "argTypes": {}
+    }
+  }
+}

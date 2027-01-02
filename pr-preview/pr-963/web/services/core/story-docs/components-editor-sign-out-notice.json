@@ -1,0 +1,130 @@
+{
+  "components": {
+    "components-editor-sign-out-notice": {
+      "id": "components-editor-sign-out-notice",
+      "name": "SignOutNotice",
+      "path": "./src/components/editor/sign-out-notice.stories.tsx",
+      "import": "import { SignOutNotice } from './sign-out-notice';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-editor-sign-out-notice--unsent-edits": {
+          "id": "components-editor-sign-out-notice--unsent-edits",
+          "name": "Unsent Edits",
+          "snippet": "const UnsentEdits = () => <SignOutNotice onSignOut={fn()} onStay={fn()} open />;",
+          "template": [
+            "const UnsentEdits = () => <SignOutNotice",
+            {
+              "kind": "attr",
+              "arg": "onSignOut",
+              "text": " onSignOut={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStay",
+              "text": " onStay={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": " open",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onSignOut",
+                "onStay",
+                "open"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "components-editor-sign-out-notice--dark-unsent-edits": {
+          "id": "components-editor-sign-out-notice--dark-unsent-edits",
+          "name": "Dark Unsent Edits",
+          "snippet": "const DarkUnsentEdits = () => (\n  <SignOutNotice onSignOut={fn()} onStay={fn()} open />\n);",
+          "template": [
+            "const DarkUnsentEdits = () => (\n  <SignOutNotice",
+            {
+              "kind": "attr",
+              "arg": "onSignOut",
+              "text": " onSignOut={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStay",
+              "text": " onStay={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": " open",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onSignOut",
+                "onStay",
+                "open"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "components-editor-sign-out-notice--phone-unsent-edits": {
+          "id": "components-editor-sign-out-notice--phone-unsent-edits",
+          "name": "Phone Unsent Edits",
+          "snippet": "const PhoneUnsentEdits = () => (\n  <SignOutNotice onSignOut={fn()} onStay={fn()} open />\n);",
+          "template": [
+            "const PhoneUnsentEdits = () => (\n  <SignOutNotice",
+            {
+              "kind": "attr",
+              "arg": "onSignOut",
+              "text": " onSignOut={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStay",
+              "text": " onStay={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "open",
+              "text": " open",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onSignOut",
+                "onStay",
+                "open"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

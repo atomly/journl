@@ -1,0 +1,544 @@
+{
+  "components": {
+    "swipe-action": {
+      "id": "swipe-action",
+      "name": "Row",
+      "path": "./src/swipe-action.stories.tsx",
+      "import": "import { Button, SwipeAction, SwipeActionContent, SwipeActionReveal } from '@acme/ui';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "swipe-action--finger": {
+          "id": "swipe-action--finger",
+          "name": "Finger",
+          "snippet": "const Finger = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const Finger = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A part of the way shows the action, which can be tapped."
+        },
+        "swipe-action--mouse": {
+          "id": "swipe-action--mouse",
+          "name": "Mouse",
+          "snippet": "const Mouse = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const Mouse = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "swipe-action--full-swipe": {
+          "id": "swipe-action--full-swipe",
+          "name": "Full Swipe",
+          "snippet": "const FullSwipe = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const FullSwipe = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Past the threshold, it runs the action and closes."
+        },
+        "swipe-action--full-swipe-with-a-mouse": {
+          "id": "swipe-action--full-swipe-with-a-mouse",
+          "name": "Full Swipe With A Mouse",
+          "snippet": "const FullSwipeWithAMouse = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />\n);",
+          "template": [
+            "const FullSwipeWithAMouse = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "swipe-action--below-the-threshold": {
+          "id": "swipe-action--below-the-threshold",
+          "name": "Below The Threshold",
+          "snippet": "const BelowTheThreshold = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />\n);",
+          "template": [
+            "const BelowTheThreshold = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "A swipe that ends just below the threshold only shows the action."
+        },
+        "swipe-action--above-the-threshold": {
+          "id": "swipe-action--above-the-threshold",
+          "name": "Above The Threshold",
+          "snippet": "const AboveTheThreshold = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />\n);",
+          "template": [
+            "const AboveTheThreshold = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "swipe-action--back-below-the-threshold": {
+          "id": "swipe-action--back-below-the-threshold",
+          "name": "Back Below The Threshold",
+          "snippet": "const BackBelowTheThreshold = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />\n);",
+          "template": [
+            "const BackBelowTheThreshold = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "Someone who changes their mind goes back below the threshold."
+        },
+        "swipe-action--own-threshold": {
+          "id": "swipe-action--own-threshold",
+          "name": "Own Threshold",
+          "snippet": "const OwnThreshold = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} fullSwipeThreshold={0.7} />\n);",
+          "template": [
+            "const OwnThreshold = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "fullSwipeThreshold",
+              "text": " fullSwipeThreshold={0.7}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen",
+                "fullSwipeThreshold"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "A row can ask for a longer swipe."
+        },
+        "swipe-action--short-swipe": {
+          "id": "swipe-action--short-swipe",
+          "name": "Short Swipe",
+          "snippet": "const ShortSwipe = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const ShortSwipe = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Less than half the way, or back again, leaves the row as it was."
+        },
+        "swipe-action--tap-to-close": {
+          "id": "swipe-action--tap-to-close",
+          "name": "Tap To Close",
+          "snippet": "const TapToClose = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const TapToClose = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A tap on an open row closes it. The next one opens the page."
+        },
+        "swipe-action--keyboard-after-a-swipe": {
+          "id": "swipe-action--keyboard-after-a-swipe",
+          "name": "Keyboard After A Swipe",
+          "snippet": "const KeyboardAfterASwipe = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />\n);",
+          "template": [
+            "const KeyboardAfterASwipe = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "A browser may send no click after a swipe. The keyboard's still counts."
+        },
+        "swipe-action--scroll": {
+          "id": "swipe-action--scroll",
+          "name": "Scroll",
+          "snippet": "const Scroll = () => <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} />;",
+          "template": [
+            "const Scroll = () => <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A finger that goes down scrolls the page, also when it then turns."
+        },
+        "swipe-action--disabled": {
+          "id": "swipe-action--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => (\n  <Row onAsk={fn()} onDelete={fn()} onOpen={fn()} disabled />\n);",
+          "template": [
+            "const Disabled = () => (\n  <Row",
+            {
+              "kind": "attr",
+              "arg": "onAsk",
+              "text": " onAsk={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": " onOpen={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": " disabled",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onAsk",
+                "onDelete",
+                "onOpen",
+                "disabled"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "While someone drags the row to another place, it can't be swiped."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

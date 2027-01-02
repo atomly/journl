@@ -1,0 +1,164 @@
+{
+  "components": {
+    "app-app-pages-components-pages-table": {
+      "id": "app-app-pages-components-pages-table",
+      "name": "PagesTable",
+      "path": "./src/app/(app)/pages/_components/pages-table.stories.tsx",
+      "import": "import { FileText } from 'lucide-react';\nimport { PagesTable, PagesTableRow } from './pages-table';\nimport { TableCell } from '@acme/ui/table';",
+      "stories": {
+        "app-app-pages-components-pages-table--rows": {
+          "id": "app-app-pages-components-pages-table--rows",
+          "name": "Rows",
+          "snippet": "const Rows = () => (\n  <PagesTable columns={[\"Name\", \"Folder\"]} label=\"Pages\" pending={false}>\n    {pages.map(({ folder, name }) => (\n      <PagesTableRow key={name}>\n        <TableCell className=\"journl-pages-name\">\n          <a href={`#${name}`}>\n            <FileText aria-hidden />\n            <strong className=\"truncate\">{name}</strong>\n          </a>\n        </TableCell>\n        <TableCell colSpan={2}>{folder}</TableCell>\n      </PagesTableRow>\n    ))}\n  </PagesTable>\n);",
+          "template": [
+            "const Rows = () => (\n  <PagesTable",
+            {
+              "kind": "attr",
+              "arg": "columns",
+              "text": " columns={[\"Name\", \"Folder\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Pages\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "pending",
+              "text": " pending={false}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "columns",
+                "label",
+                "pending",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {pages.map(({ folder, name }) => (\n      <PagesTableRow key={name}>\n        <TableCell className=\"journl-pages-name\">\n          <a href={`#${name}`}>\n            <FileText aria-hidden />\n            <strong className=\"truncate\">{name}</strong>\n          </a>\n        </TableCell>\n        <TableCell colSpan={2}>{folder}</TableCell>\n      </PagesTableRow>\n    ))}",
+              "space": "\n    "
+            },
+            "\n  </PagesTable>\n);"
+          ],
+          "warning": "Incomplete snippet: `pages` could not be resolved statically."
+        },
+        "app-app-pages-components-pages-table--loading": {
+          "id": "app-app-pages-components-pages-table--loading",
+          "name": "Loading",
+          "snippet": "const Loading = () => (\n  <PagesTable columns={[\"Name\", \"Folder\"]} label=\"Pages\" pending>\n    {null}\n  </PagesTable>\n);",
+          "template": [
+            "const Loading = () => (\n  <PagesTable",
+            {
+              "kind": "attr",
+              "arg": "columns",
+              "text": " columns={[\"Name\", \"Folder\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Pages\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "pending",
+              "text": " pending",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "columns",
+                "label",
+                "pending",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {null}",
+              "space": "\n    "
+            },
+            "\n  </PagesTable>\n);"
+          ],
+          "description": "The rows keep their height while they load, so nothing jumps."
+        },
+        "app-app-pages-components-pages-table--message": {
+          "id": "app-app-pages-components-pages-table--message",
+          "name": "Message",
+          "snippet": "const Message = () => (\n  <PagesTable\n    columns={[\"Name\", \"Folder\"]}\n    label=\"Pages\"\n    pending={false}\n    message=\"No pages yet. Create your first page.\"\n  >\n    {null}\n  </PagesTable>\n);",
+          "template": [
+            "const Message = () => (\n  <PagesTable",
+            {
+              "kind": "attr",
+              "arg": "columns",
+              "text": "\n    columns={[\"Name\", \"Folder\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n    label=\"Pages\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "pending",
+              "text": "\n    pending={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message=\"No pages yet. Create your first page.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "columns",
+                "label",
+                "pending",
+                "message",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {null}",
+              "space": "\n    "
+            },
+            "\n  </PagesTable>\n);"
+          ],
+          "description": "Also says that a search found nothing, or that the list didn't load."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

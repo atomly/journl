@@ -1,0 +1,85 @@
+{
+  "components": {
+    "app-app-chatsidebar-components-assistant-sidebar": {
+      "id": "app-app-chatsidebar-components-assistant-sidebar",
+      "name": "App",
+      "path": "./src/app/(app)/@chatSidebar/_components/assistant-sidebar.stories.tsx",
+      "import": "import { AssistantButtons, AssistantShortcuts, AssistantSidebar, AssistantTrigger } from './assistant-sidebar';\nimport { Button } from '@acme/ui/button';\nimport { Input } from '@acme/ui/input';\nimport { ResizableSidebarProvider } from '~/components/ui/resizable-sidebar-provider';\nimport { TooltipProvider } from '@acme/ui/tooltip';",
+      "stories": {
+        "app-app-chatsidebar-components-assistant-sidebar--wide": {
+          "id": "app-app-chatsidebar-components-assistant-sidebar--wide",
+          "name": "Wide",
+          "snippet": "const Wide = () => <App />;",
+          "template": [
+            "const Wide = () => <App",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The button makes it wider than its edge can."
+        },
+        "app-app-chatsidebar-components-assistant-sidebar--close-and-open": {
+          "id": "app-app-chatsidebar-components-assistant-sidebar--close-and-open",
+          "name": "Close And Open",
+          "snippet": "const CloseAndOpen = () => <App />;",
+          "template": [
+            "const CloseAndOpen = () => <App",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The button that opens it has the focus afterwards, and the width stays."
+        },
+        "app-app-chatsidebar-components-assistant-sidebar--shortcuts": {
+          "id": "app-app-chatsidebar-components-assistant-sidebar--shortcuts",
+          "name": "Shortcuts",
+          "snippet": "const Shortcuts = () => <App />;",
+          "template": [
+            "const Shortcuts = () => <App",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Alt+S and Ctrl+Shift+B close and open it, but not while someone writes.\nCtrl+B and Cmd+B make text bold, so they never do."
+        },
+        "app-app-chatsidebar-components-assistant-sidebar--remembers-its-width": {
+          "id": "app-app-chatsidebar-components-assistant-sidebar--remembers-its-width",
+          "name": "Remembers Its Width",
+          "snippet": "const RemembersItsWidth = () => <App />;",
+          "template": [
+            "const RemembersItsWidth = () => <App",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "It opens with the width that someone gave it before."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,177 @@
+{
+  "components": {
+    "workspaces-workspace-menus": {
+      "id": "workspaces-workspace-menus",
+      "name": "WorkspaceMenu",
+      "path": "./src/workspaces/workspace-menus.stories.tsx",
+      "import": "import { WorkspaceHeading, WorkspaceMenu } from './workspace-menus';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "workspaces-workspace-menus--header-menu": {
+          "id": "workspaces-workspace-menus--header-menu",
+          "name": "Header Menu",
+          "snippet": "const HeaderMenu = () => (\n  <WorkspaceMenu\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    items={[personal, work, { icon: \"🌿\", id: \"garden\", name: \"Garden club\" }]}\n    onCreate={fn()}\n    onEdit={fn()}\n    onSelect={fn()}\n  />\n);",
+          "template": [
+            "const HeaderMenu = () => (\n  <WorkspaceMenu",
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[personal, work, { icon: \"🌿\", id: \"garden\", name: \"Garden club\" }]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCreate",
+              "text": "\n    onCreate={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onEdit",
+              "text": "\n    onEdit={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "current",
+                "items",
+                "onCreate",
+                "onEdit",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-menus--sidebar-heading": {
+          "id": "workspaces-workspace-menus--sidebar-heading",
+          "name": "Sidebar Heading",
+          "snippet": "const SidebarHeading = () => <div className=\"w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground\">\n  <WorkspaceHeading\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    items={[personal, work, { icon: \"🌿\", id: \"garden\", name: \"Garden club\" }]}\n    onCreate={fn()}\n    onEdit={fn()}\n    onSelect={fn()}\n    onDelete={onDelete}\n  />\n</div>;",
+          "template": [
+            "const SidebarHeading = () => <div className=\"w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground\">\n  <WorkspaceHeading",
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[personal, work, { icon: \"🌿\", id: \"garden\", name: \"Garden club\" }]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCreate",
+              "text": "\n    onCreate={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onEdit",
+              "text": "\n    onEdit={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDelete",
+                "current",
+                "items",
+                "onCreate",
+                "onEdit",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n    onDelete={onDelete}\n  />\n</div>;"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work` could not be resolved statically."
+        },
+        "workspaces-workspace-menus--sidebar-heading-with-one-workspace": {
+          "id": "workspaces-workspace-menus--sidebar-heading-with-one-workspace",
+          "name": "Sidebar Heading With One Workspace",
+          "snippet": "const SidebarHeadingWithOneWorkspace = () => <div className=\"w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground\">\n  <WorkspaceHeading\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n    items={[personal]}\n    onCreate={fn()}\n    onEdit={fn()}\n    onSelect={fn()}\n    onDelete={onDelete}\n  />\n</div>;",
+          "template": [
+            "const SidebarHeadingWithOneWorkspace = () => <div className=\"w-60 rounded-2xl bg-sidebar p-3 text-sidebar-foreground\">\n  <WorkspaceHeading",
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "items",
+              "text": "\n    items={[personal]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onCreate",
+              "text": "\n    onCreate={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onEdit",
+              "text": "\n    onEdit={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSelect",
+              "text": "\n    onSelect={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onDelete",
+                "current",
+                "items",
+                "onCreate",
+                "onEdit",
+                "onSelect"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n    onDelete={onDelete}\n  />\n</div>;"
+          ],
+          "warning": "Incomplete snippet: `personal` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

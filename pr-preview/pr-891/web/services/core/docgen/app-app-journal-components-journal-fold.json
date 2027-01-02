@@ -1,0 +1,163 @@
+{
+  "components": {
+    "app-app-journal-components-journal-fold": {
+      "id": "app-app-journal-components-journal-fold",
+      "path": "./src/app/(app)/journal/_components/journal-fold.stories.tsx",
+      "name": "JournalGap",
+      "description": "One line for the days without writing between two days.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "JournalGap",
+        "exportName": "JournalGap",
+        "filePath": "src/app/(app)/journal/_components/journal-fold.tsx",
+        "props": {
+          "gap": {
+            "name": "gap",
+            "required": true,
+            "type": {
+              "name": "{ type: \"gap\"; key: string; from: string; to: string; days: number; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-fold.tsx"
+              }
+            ]
+          },
+          "today": {
+            "name": "today",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-fold.tsx"
+              }
+            ]
+          },
+          "open": {
+            "name": "open",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-fold.tsx"
+              }
+            ]
+          },
+          "onToggle": {
+            "name": "onToggle",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-fold.tsx"
+              }
+            ]
+          },
+          "onPick": {
+            "name": "onPick",
+            "required": true,
+            "type": {
+              "name": "(date: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/journal/_components/journal-fold.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "gap": {
+          "name": "gap",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ type: \"gap\"; key: string; from: string; to: string; days: number; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ type: \"gap\"; key: string; from: string; to: string; days: number; }"
+            }
+          }
+        },
+        "today": {
+          "name": "today",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "open": {
+          "name": "open",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "onToggle": {
+          "name": "onToggle",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onPick": {
+          "name": "onPick",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(date: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(date: string) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

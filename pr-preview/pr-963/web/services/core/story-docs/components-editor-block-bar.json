@@ -1,0 +1,193 @@
+{
+  "components": {
+    "components-editor-block-bar": {
+      "id": "components-editor-block-bar",
+      "name": "Note",
+      "path": "./src/components/editor/block-bar.stories.tsx",
+      "import": "import { BlockHandle } from '@acme/better-editor/ui/block-handle';\nimport { BlockMenuContent } from './document-toolbar';\nimport { EditorContent } from '@acme/better-editor/ui/editor-content';\nimport { EditorRoot } from '@acme/better-editor/ui/editor-root';\nimport { ReferenceViews } from './reference-views';",
+      "stories": {
+        "components-editor-block-bar--actions": {
+          "id": "components-editor-block-bar--actions",
+          "name": "Actions",
+          "snippet": "const Actions = () => <Note />;",
+          "template": [
+            "const Actions = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "What a tap on the handle of a block opens on a phone."
+        },
+        "components-editor-block-bar--actions-dark": {
+          "id": "components-editor-block-bar--actions-dark",
+          "name": "Actions Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (105:42)\n> 105 | export const ActionsDark = Actions.extend(dark);\n      |                                           ^"
+          }
+        },
+        "components-editor-block-bar--turn-into": {
+          "id": "components-editor-block-bar--turn-into",
+          "name": "Turn Into",
+          "snippet": "const TurnInto = () => <Note />;",
+          "template": [
+            "const TurnInto = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The types that a block can turn into, and the one that it is."
+        },
+        "components-editor-block-bar--turn-into-dark": {
+          "id": "components-editor-block-bar--turn-into-dark",
+          "name": "Turn Into Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (117:44)\n> 117 | export const TurnIntoDark = TurnInto.extend(dark);\n      |                                             ^"
+          }
+        },
+        "components-editor-block-bar--color": {
+          "id": "components-editor-block-bar--color",
+          "name": "Color",
+          "snippet": "const Color = () => <Note />;",
+          "template": [
+            "const Color = () => <Note",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The block has no tint now, so its colors look as they are."
+        },
+        "components-editor-block-bar--color-dark": {
+          "id": "components-editor-block-bar--color-dark",
+          "name": "Color Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (132:38)\n> 132 | export const ColorDark = Color.extend(dark);\n      |                                       ^"
+          }
+        },
+        "components-editor-block-bar--for-table": {
+          "id": "components-editor-block-bar--for-table",
+          "name": "For Table",
+          "snippet": "const ForTable = () => <Note kind=\"table\" />;",
+          "template": [
+            "const ForTable = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind=\"table\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A table has a button of its own above the rows."
+        },
+        "components-editor-block-bar--for-table-dark": {
+          "id": "components-editor-block-bar--for-table-dark",
+          "name": "For Table Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (142:44)\n> 142 | export const ForTableDark = ForTable.extend(dark);\n      |                                             ^"
+          }
+        },
+        "components-editor-block-bar--table-actions": {
+          "id": "components-editor-block-bar--table-actions",
+          "name": "Table Actions",
+          "snippet": "const TableActions = () => <Note kind=\"table\" />;",
+          "template": [
+            "const TableActions = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind=\"table\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "What a table can do."
+        },
+        "components-editor-block-bar--table-actions-dark": {
+          "id": "components-editor-block-bar--table-actions-dark",
+          "name": "Table Actions Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (153:52)\n> 153 | export const TableActionsDark = TableActions.extend(dark);\n      |                                                     ^"
+          }
+        },
+        "components-editor-block-bar--display-as": {
+          "id": "components-editor-block-bar--display-as",
+          "name": "Display As",
+          "snippet": "const DisplayAs = () => <Note kind=\"card\" />;",
+          "template": [
+            "const DisplayAs = () => <Note",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind=\"card\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "How a card can look instead."
+        },
+        "components-editor-block-bar--display-as-dark": {
+          "id": "components-editor-block-bar--display-as-dark",
+          "name": "Display As Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/editor/block-bar.stories.tsx: (167:46)\n> 167 | export const DisplayAsDark = DisplayAs.extend(dark);\n      |                                               ^"
+          }
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,78 @@
+{
+  "components": {
+    "app-app-explore-components-recent-notes-filter": {
+      "id": "app-app-explore-components-recent-notes-filter",
+      "name": "Filter",
+      "path": "./src/app/(app)/explore/_components/recent-notes-filter.stories.tsx",
+      "import": "import { RecentNotesFilter } from './recent-notes-filter';",
+      "stories": {
+        "app-app-explore-components-recent-notes-filter--sort": {
+          "id": "app-app-explore-components-recent-notes-filter--sort",
+          "name": "Sort",
+          "snippet": "const Sort = () => <Filter sort=\"latest\" unlinkedOnly={false} />;",
+          "template": [
+            "const Sort = () => <Filter",
+            {
+              "kind": "attr",
+              "arg": "sort",
+              "text": " sort=\"latest\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "unlinkedOnly",
+              "text": " unlinkedOnly={false}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "sort",
+                "unlinkedOnly"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "app-app-explore-components-recent-notes-filter--unlinked-only": {
+          "id": "app-app-explore-components-recent-notes-filter--unlinked-only",
+          "name": "Unlinked Only",
+          "snippet": "const UnlinkedOnly = () => <Filter sort=\"latest\" unlinkedOnly={false} />;",
+          "template": [
+            "const UnlinkedOnly = () => <Filter",
+            {
+              "kind": "attr",
+              "arg": "sort",
+              "text": " sort=\"latest\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "unlinkedOnly",
+              "text": " unlinkedOnly={false}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "sort",
+                "unlinkedOnly"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The heading says that some notes are left out."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

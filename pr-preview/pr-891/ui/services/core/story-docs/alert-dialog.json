@@ -1,0 +1,64 @@
+{
+  "components": {
+    "alert-dialog": {
+      "id": "alert-dialog",
+      "name": "Notice",
+      "path": "./src/alert-dialog.stories.tsx",
+      "import": "import {\n  AlertDialog,\n  AlertDialogCancel,\n  AlertDialogContent,\n  AlertDialogDescription,\n  AlertDialogFooter,\n  AlertDialogHeader,\n  AlertDialogMedia,\n  AlertDialogTitle,\n} from '@acme/ui';\nimport { TriangleAlertIcon } from 'lucide-react';",
+      "stories": {
+        "alert-dialog--short-text": {
+          "id": "alert-dialog--short-text",
+          "name": "Short Text",
+          "snippet": "const ShortText = () => (\n  <AlertDialog description=\"This document is no longer available.\" />\n);",
+          "template": [
+            "const ShortText = () => (\n  <AlertDialog",
+            {
+              "kind": "attr",
+              "arg": "description",
+              "text": " description=\"This document is no longer available.\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "description"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "The text starts right beside the icon, however short it is."
+        },
+        "alert-dialog--long-text": {
+          "id": "alert-dialog--long-text",
+          "name": "Long Text",
+          "snippet": "const LongText = () => (\n  <AlertDialog description=\"These edits could not be saved. You can copy them from the editor before you discard them.\" />\n);",
+          "template": [
+            "const LongText = () => (\n  <AlertDialog",
+            {
+              "kind": "attr",
+              "arg": "description",
+              "text": " description=\"These edits could not be saved. You can copy them from the editor before you discard them.\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "description"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

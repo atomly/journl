@@ -1,0 +1,103 @@
+{
+  "components": {
+    "components-note-menus": {
+      "id": "components-note-menus",
+      "name": "PageMenu",
+      "path": "./src/components/note-menus.stories.tsx",
+      "import": "import { EntryMenu, PageMenu } from './note-menus';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "components-note-menus--page": {
+          "id": "components-note-menus--page",
+          "name": "Page",
+          "snippet": "const Page = () => (\n  <PageMenu exploreHref=\"#explore\" onDelete={fn()} onMove={fn()} />\n);",
+          "template": [
+            "const Page = () => (\n  <PageMenu",
+            {
+              "kind": "attr",
+              "arg": "exploreHref",
+              "text": " exploreHref=\"#explore\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDelete",
+              "text": " onDelete={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onMove",
+              "text": " onMove={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "exploreHref",
+                "onDelete",
+                "onMove"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "description": "The menu beside the title of a page."
+        },
+        "components-note-menus--page-dark": {
+          "id": "components-note-menus--page-dark",
+          "name": "Page Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/note-menus.stories.tsx: (48:36)\n> 48 | export const PageDark = Page.extend(dark);\n     |                                     ^"
+          }
+        },
+        "components-note-menus--page-on-phone": {
+          "id": "components-note-menus--page-on-phone",
+          "name": "Page On Phone",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/note-menus.stories.tsx: (49:39)\n> 49 | export const PageOnPhone = Page.extend(phone);\n     |                                        ^"
+          }
+        },
+        "components-note-menus--entry": {
+          "id": "components-note-menus--entry",
+          "name": "Entry",
+          "snippet": "const Entry = ({ exploreHref, onMove }) => (\n  <EntryMenu exploreHref={exploreHref} onConvert={convert} onMove={onMove} />\n);",
+          "template": [
+            "const Entry = ({ exploreHref, onMove }) => (\n  <EntryMenu exploreHref={exploreHref} onConvert={convert} onMove={onMove} />\n);"
+          ],
+          "description": "The menu beside the date of an entry."
+        },
+        "components-note-menus--entry-dark": {
+          "id": "components-note-menus--entry-dark",
+          "name": "Entry Dark",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/note-menus.stories.tsx: (79:38)\n> 79 | export const EntryDark = Entry.extend(dark);\n     |                                       ^"
+          }
+        },
+        "components-note-menus--entry-on-phone": {
+          "id": "components-note-menus--entry-on-phone",
+          "name": "Entry On Phone",
+          "error": {
+            "name": "SyntaxError",
+            "message": "Expected story to be csf factory, function or an object expression\nsrc/components/note-menus.stories.tsx: (80:41)\n> 80 | export const EntryOnPhone = Entry.extend(phone);\n     |                                          ^"
+          }
+        },
+        "components-note-menus--entry-with-one-workspace": {
+          "id": "components-note-menus--entry-with-one-workspace",
+          "name": "Entry With One Workspace",
+          "snippet": "const EntryWithOneWorkspace = ({ exploreHref }) => (\n  <EntryMenu exploreHref={exploreHref} onConvert={convert} />\n);",
+          "template": [
+            "const EntryWithOneWorkspace = ({ exploreHref }) => (\n  <EntryMenu exploreHref={exploreHref} onConvert={convert} />\n);"
+          ],
+          "description": "There is no other workspace to move it to."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,293 @@
+{
+  "components": {
+    "surface": {
+      "id": "surface",
+      "name": "Surface",
+      "path": "./src/surface.stories.tsx",
+      "import": "import { Button, Surface } from '@acme/ui';",
+      "stories": {
+        "surface--paper": {
+          "id": "surface--paper",
+          "name": "Paper",
+          "snippet": "const Paper = () => (\n  <Surface className=\"review-stack p-6\" material=\"paper\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const Paper = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"paper\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--solid": {
+          "id": "surface--solid",
+          "name": "Solid",
+          "snippet": "const Solid = () => (\n  <Surface className=\"review-stack p-6\" material=\"solid\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const Solid = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"solid\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--glass": {
+          "id": "surface--glass",
+          "name": "Glass",
+          "snippet": "const Glass = () => (\n  <Surface className=\"review-stack p-6\" material=\"glass\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const Glass = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"glass\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--opaque": {
+          "id": "surface--opaque",
+          "name": "Opaque",
+          "snippet": "const Opaque = () => (\n  <Surface className=\"review-stack p-6\" material=\"glass\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const Opaque = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"glass\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--reduced-motion": {
+          "id": "surface--reduced-motion",
+          "name": "Reduced Motion",
+          "snippet": "const ReducedMotion = () => (\n  <Surface className=\"review-stack p-6\" material=\"glass\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const ReducedMotion = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"glass\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--dark-glass": {
+          "id": "surface--dark-glass",
+          "name": "Dark Glass",
+          "snippet": "const DarkGlass = () => (\n  <Surface className=\"review-stack p-6\" material=\"glass\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const DarkGlass = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"glass\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        },
+        "surface--dark-opaque": {
+          "id": "surface--dark-opaque",
+          "name": "Dark Opaque",
+          "snippet": "const DarkOpaque = () => (\n  <Surface className=\"review-stack p-6\" material=\"glass\">\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>\n  </Surface>\n);",
+          "template": [
+            "const DarkOpaque = () => (\n  <Surface",
+            {
+              "kind": "attr",
+              "arg": "className",
+              "text": " className=\"review-stack p-6\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "material",
+              "text": " material=\"glass\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "material",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <h2 className=\"font-semibold text-2xl\">Readable material</h2>\n      <p>\n        Reading content stays opaque. Glass is reserved for functional chrome.\n      </p>\n      <Button variant=\"outline\">Search notebook</Button>\n    </>",
+              "space": "\n    "
+            },
+            "\n  </Surface>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

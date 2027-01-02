@@ -1,0 +1,183 @@
+{
+  "components": {
+    "components-editor-save-notice": {
+      "id": "components-editor-save-notice",
+      "path": "./src/components/editor/save-notice.stories.tsx",
+      "name": "SaveNotice",
+      "description": "An icon for a problem with saving. Press it to see what happened and what to\ndo about it.\n\nOpen the dialog automatically when editing has stopped or cannot start.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SaveNotice",
+        "exportName": "SaveNotice",
+        "filePath": "src/components/editor/save-notice.tsx",
+        "props": {
+          "problem": {
+            "name": "problem",
+            "required": true,
+            "type": {
+              "name": "SaveProblem"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "SaveNoticeProps",
+              "fileName": "src/components/editor/save-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/save-notice.tsx"
+              }
+            ]
+          },
+          "documentHref": {
+            "name": "documentHref",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "Where the unsaved changes are, if that is not the current page.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SaveNoticeProps",
+              "fileName": "src/components/editor/save-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/save-notice.tsx"
+              }
+            ]
+          },
+          "minimized": {
+            "name": "minimized",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "The user closed the dialog about this problem without resolving it.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SaveNoticeProps",
+              "fileName": "src/components/editor/save-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/save-notice.tsx"
+              }
+            ]
+          },
+          "onMinimize": {
+            "name": "onMinimize",
+            "required": true,
+            "type": {
+              "name": "(minimized: boolean) => void"
+            },
+            "description": "The user closed the dialog without deciding, or opened it again.",
+            "defaultValue": null,
+            "parent": {
+              "name": "SaveNoticeProps",
+              "fileName": "src/components/editor/save-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/save-notice.tsx"
+              }
+            ]
+          },
+          "onReload": {
+            "name": "onReload",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "SaveNoticeProps",
+              "fileName": "src/components/editor/save-notice.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/save-notice.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "problem": {
+          "name": "problem",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "SaveProblem"
+          },
+          "table": {
+            "type": {
+              "summary": "SaveProblem"
+            }
+          }
+        },
+        "documentHref": {
+          "name": "documentHref",
+          "description": "Where the unsaved changes are, if that is not the current page.",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "minimized": {
+          "name": "minimized",
+          "description": "The user closed the dialog about this problem without resolving it.",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "onMinimize": {
+          "name": "onMinimize",
+          "description": "The user closed the dialog without deciding, or opened it again.",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(minimized: boolean) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(minimized: boolean) => void"
+            }
+          }
+        },
+        "onReload": {
+          "name": "onReload",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

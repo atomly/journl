@@ -1,0 +1,364 @@
+{
+  "components": {
+    "select": {
+      "id": "select",
+      "name": "SelectTrigger",
+      "path": "./src/select.stories.tsx",
+      "import": "import {\n  Field,\n  FieldLabel,\n  Input,\n  Select,\n  SelectContent,\n  SelectItem,\n  SelectTrigger,\n  SelectValue,\n} from '@acme/ui';",
+      "stories": {
+        "select--beside-an-input": {
+          "id": "select--beside-an-input",
+          "name": "Beside An Input",
+          "snippet": "const BesideAnInput = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid={false}\n      defaultValue=\"Plans for the garden\"\n      disabled={false}\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid={false}\n        disabled={false}\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const BesideAnInput = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid={false}",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled={false}",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--disabled": {
+          "id": "select--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid={false}\n      defaultValue=\"Plans for the garden\"\n      disabled\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid={false}\n        disabled\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const Disabled = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid={false}",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--invalid": {
+          "id": "select--invalid",
+          "name": "Invalid",
+          "snippet": "const Invalid = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid\n      defaultValue=\"Plans for the garden\"\n      disabled={false}\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid\n        disabled={false}\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const Invalid = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled={false}",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--small": {
+          "id": "select--small",
+          "name": "Small",
+          "snippet": "const Small = () => (\n  <Select defaultValue=\"Personal\" items={FOLDERS}>\n    <SelectTrigger aria-label=\"Folder\" size=\"sm\">\n      <SelectValue />\n    </SelectTrigger>\n    {options}\n  </Select>\n);",
+          "template": [
+            "const Small = () => (\n  <Select defaultValue=\"Personal\" items={FOLDERS}>\n    <SelectTrigger aria-label=\"Folder\" size=\"sm\">\n      <SelectValue />\n    </SelectTrigger>\n    {options}\n  </Select>\n);"
+          ]
+        },
+        "select--dark-beside-an-input": {
+          "id": "select--dark-beside-an-input",
+          "name": "Dark Beside An Input",
+          "snippet": "const DarkBesideAnInput = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid={false}\n      defaultValue=\"Plans for the garden\"\n      disabled={false}\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid={false}\n        disabled={false}\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const DarkBesideAnInput = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid={false}",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled={false}",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--dark-disabled": {
+          "id": "select--dark-disabled",
+          "name": "Dark Disabled",
+          "snippet": "const DarkDisabled = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid={false}\n      defaultValue=\"Plans for the garden\"\n      disabled\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid={false}\n        disabled\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const DarkDisabled = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid={false}",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--dark-invalid": {
+          "id": "select--dark-invalid",
+          "name": "Dark Invalid",
+          "snippet": "const DarkInvalid = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid\n      defaultValue=\"Plans for the garden\"\n      disabled={false}\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid\n        disabled={false}\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const DarkInvalid = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled={false}",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        },
+        "select--dark-small": {
+          "id": "select--dark-small",
+          "name": "Dark Small",
+          "snippet": "const DarkSmall = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input\n      aria-invalid={false}\n      defaultValue=\"Plans for the garden\"\n      disabled={false}\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger\n        aria-invalid={false}\n        disabled={false}\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;",
+          "template": [
+            "const DarkSmall = () => <div className=\"flex w-80 flex-col gap-4\">\n  <Field>\n    <FieldLabel htmlFor=\"select-title\">Title</FieldLabel>\n    <Input",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n      aria-invalid={false}",
+              "space": "\n      "
+            },
+            "\n      defaultValue=\"Plans for the garden\"",
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n      disabled={false}",
+              "space": "\n      "
+            },
+            "\n      id=\"select-title\"\n    />\n  </Field>\n  <Field>\n    <FieldLabel htmlFor=\"select-folder\">Folder</FieldLabel>\n    <Select defaultValue=\"Garden\" items={FOLDERS}>\n      <SelectTrigger",
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n        aria-invalid={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n        disabled={false}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "className",
+                "id",
+                "aria-invalid",
+                "disabled",
+                "children"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        className=\"w-full\"\n        id=\"select-folder\"\n      >\n        <SelectValue />\n      </SelectTrigger>\n      {options}\n    </Select>\n  </Field>\n</div>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

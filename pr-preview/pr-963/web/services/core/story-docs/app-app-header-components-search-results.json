@@ -1,0 +1,320 @@
+{
+  "components": {
+    "app-app-header-components-search-results": {
+      "id": "app-app-header-components-search-results",
+      "name": "SearchResults",
+      "path": "./src/app/(app)/@header/_components/search-results.stories.tsx",
+      "import": "import { Command, CommandInput } from '@acme/ui/command';\nimport { SearchResults } from './search-results';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "app-app-header-components-search-results--found": {
+          "id": "app-app-header-components-search-results--found",
+          "name": "Found",
+          "snippet": "const Found = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={{ aiUsageLimitReached: false, notes: [basil, day] }}\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const Found = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={{ aiUsageLimitReached: false, notes: [basil, day] }}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ],
+          "description": "The arrow keys go through the results, and Enter opens one.",
+          "warning": "Incomplete snippet: `basil`, `day` could not be resolved statically."
+        },
+        "app-app-header-components-search-results--in-all-workspaces": {
+          "id": "app-app-header-components-search-results--in-all-workspaces",
+          "name": "In All Workspaces",
+          "snippet": "const InAllWorkspaces = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={{ aiUsageLimitReached: false, notes: [basil, day] }}\n        workspaces={[\n          { icon: \"House\", id: \"personal\", name: \"Personal\" },\n          { icon: \"🌿\", id: \"garden\", name: \"Garden club\" },\n        ]}\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const InAllWorkspaces = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={{ aiUsageLimitReached: false, notes: [basil, day] }}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "workspaces",
+              "text": "\n        workspaces={[\n          { icon: \"House\", id: \"personal\", name: \"Personal\" },\n          { icon: \"🌿\", id: \"garden\", name: \"Garden club\" },\n        ]}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results",
+                "workspaces"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ],
+          "description": "A search in all workspaces says where each result is.",
+          "warning": "Incomplete snippet: `basil`, `day` could not be resolved statically."
+        },
+        "app-app-header-components-search-results--ai-limit-reached": {
+          "id": "app-app-header-components-search-results--ai-limit-reached",
+          "name": "Ai Limit Reached",
+          "snippet": "const AiLimitReached = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={{\n          aiUsageLimitReached: true,\n          notes: [basil, day],\n        }}\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const AiLimitReached = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={{\n          aiUsageLimitReached: true,\n          notes: [basil, day],\n        }}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ],
+          "description": "Without the AI, a search still finds the words of a note.",
+          "warning": "Incomplete snippet: `basil`, `day` could not be resolved statically."
+        },
+        "app-app-header-components-search-results--too-short": {
+          "id": "app-app-header-components-search-results--too-short",
+          "name": "Too Short",
+          "snippet": "const TooShort = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={undefined}\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const TooShort = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={undefined}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ]
+        },
+        "app-app-header-components-search-results--loading": {
+          "id": "app-app-header-components-search-results--loading",
+          "name": "Loading",
+          "snippet": "const Loading = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={undefined}\n        loading\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const Loading = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={undefined}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "loading",
+              "text": "\n        loading",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results",
+                "loading"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ]
+        },
+        "app-app-header-components-search-results--nothing": {
+          "id": "app-app-header-components-search-results--nothing",
+          "name": "Nothing",
+          "snippet": "const Nothing = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={{ aiUsageLimitReached: false, notes: [] }}\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const Nothing = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={{ aiUsageLimitReached: false, notes: [] }}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ]
+        },
+        "app-app-header-components-search-results--failed": {
+          "id": "app-app-header-components-search-results--failed",
+          "name": "Failed",
+          "snippet": "const Failed = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults\n        onOpen={fn()}\n        onRetry={fn()}\n        results={undefined}\n        error\n        query={query}\n      />\n    </Command>\n  );\n};",
+          "template": [
+            "const Failed = (args) => {\n  const [query, setQuery] = useState(args.query);\n  return (\n    <Command\n      className=\"h-auto w-full max-w-[560px] rounded-xl border bg-popover p-0\"\n      // The search dialog styles its results with this.\n      data-shell-search\n      label=\"Search notes\"\n      shouldFilter={false}\n    >\n      <div className=\"p-6\">\n        <CommandInput\n          appearance=\"field\"\n          onValueChange={setQuery}\n          value={query}\n        />\n      </div>\n      <SearchResults",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n        onOpen={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRetry",
+              "text": "\n        onRetry={fn()}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "results",
+              "text": "\n        results={undefined}",
+              "space": "\n        "
+            },
+            {
+              "kind": "attr",
+              "arg": "error",
+              "text": "\n        error",
+              "space": "\n        "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "query",
+                "onOpen",
+                "onRetry",
+                "results",
+                "error"
+              ],
+              "separator": "\n        ",
+              "text": "",
+              "space": "\n        "
+            },
+            "\n        query={query}\n      />\n    </Command>\n  );\n};"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

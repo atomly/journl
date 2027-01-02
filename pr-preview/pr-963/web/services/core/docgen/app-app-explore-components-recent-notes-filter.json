@@ -1,0 +1,14 @@
+{
+  "components": {
+    "app-app-explore-components-recent-notes-filter": {
+      "id": "app-app-explore-components-recent-notes-filter",
+      "path": "./src/app/(app)/explore/_components/recent-notes-filter.stories.tsx",
+      "name": "Filter",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component import found",
+        "message": "No component file found for the \"Filter\" component.\nsrc/app/(app)/explore/_components/recent-notes-filter.stories.tsx: (18:0)\n> 18 | const meta = preview.meta({\n     | ^\n\n./src/app/(app)/explore/_components/recent-notes-filter.stories.tsx:\nimport { type ComponentProps, useState } from \"react\";\nimport { expect, screen, waitFor } from \"storybook/test\";\nimport preview from \"../../../../../.storybook/preview\";\nimport { type RecentFilter, RecentNotesFilter } from \"./recent-notes-filter\";\n\nfunction Filter(\n  props: Omit<ComponentProps<typeof RecentNotesFilter>, \"onChange\">,\n) {\n  const [filter, setFilter] = useState<RecentFilter>(props);\n  return (\n    <RecentNotesFilter\n      {...filter}\n      onChange={(next) => setFilter((old) => ({ ...old, ...next }))}\n    />\n  );\n}\n\nconst meta = preview.meta({\n  args: { sort: \"latest\", unlinkedOnly: false },\n  component: Filter,\n});\n\nexport const Sort = meta.story({\n  play: async ({ canvas, userEvent }) => {\n    const sort = canvas.getByRole(\"combobox\", { name: \"Sort recent notes\" });\n    await expect(sort).toHaveTextContent(\"Newest first\");\n    await userEvent.click(sort);\n    await userEvent.click(\n      await screen.findByRole(\"option\", { name: \"Oldest first\" }),\n    );\n    await expect(sort).toHaveTextContent(\"Oldest first\");\n    await waitFor(() => expect(screen.queryByRole(\"listbox\")).toBeNull());\n  },\n});\n\n/** The heading says that some notes are left out. */\nexport const UnlinkedOnly = meta.story({\n  play: async ({ canvas, userEvent }) => {\n    await expect(\n      canvas.getByRole(\"heading\", { name: \"Recent notes\" }),\n    ).toBeVisible();\n    await userEvent.click(\n      canvas.getByRole(\"checkbox\", { name: \"Unlinked only\" }),\n    );\n    await expect(\n      canvas.getByRole(\"heading\", { name: \"Unlinked notes\" }),\n    ).toBeVisible();\n  },\n});\n"
+      }
+    }
+  }
+}

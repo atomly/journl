@@ -1,0 +1,279 @@
+{
+  "components": {
+    "input": {
+      "id": "input",
+      "name": "Input",
+      "path": "./src/input.stories.tsx",
+      "import": "import { Input } from '@acme/ui';",
+      "stories": {
+        "input--editable": {
+          "id": "input--editable",
+          "name": "Editable",
+          "snippet": "const Editable = () => <Input defaultValue=\"Sam Rivera\" id=\"review-input\" />;",
+          "template": [
+            "const Editable = () => <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Sam Rivera\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-input\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "input--disabled": {
+          "id": "input--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => (\n  <Input defaultValue=\"Sam Rivera\" id=\"review-input\" disabled />\n);",
+          "template": [
+            "const Disabled = () => (\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Sam Rivera\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-input\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": " disabled",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "disabled"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "input--invalid": {
+          "id": "input--invalid",
+          "name": "Invalid",
+          "snippet": "const Invalid = () => <>\n  <Input\n    defaultValue=\"sam@\"\n    id=\"review-input\"\n    aria-describedby=\"input-error\"\n    aria-invalid\n  />\n  <p id=\"input-error\" className=\"text-destructive\">\n    Enter a complete email address.\n  </p>\n</>;",
+          "template": [
+            "const Invalid = () => <>\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"sam@\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-input\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-describedby",
+              "text": "\n    aria-describedby=\"input-error\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n    aria-invalid",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "aria-describedby",
+                "aria-invalid"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n  <p id=\"input-error\" className=\"text-destructive\">\n    Enter a complete email address.\n  </p>\n</>;"
+          ]
+        },
+        "input--read-only": {
+          "id": "input--read-only",
+          "name": "Read Only",
+          "snippet": "const ReadOnly = () => (\n  <Input defaultValue=\"Sam Rivera\" id=\"review-input\" readOnly />\n);",
+          "template": [
+            "const ReadOnly = () => (\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Sam Rivera\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-input\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "readOnly",
+              "text": " readOnly",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "readOnly"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "input--long-content": {
+          "id": "input--long-content",
+          "name": "Long Content",
+          "snippet": "const LongContent = () => (\n  <Input\n    defaultValue=\"A useful idea with a long descriptive title that remains available when the field receives focus\"\n    id=\"review-input\"\n  />\n);",
+          "template": [
+            "const LongContent = () => (\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"A useful idea with a long descriptive title that remains available when the field receives focus\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-input\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "input--dark-editable": {
+          "id": "input--dark-editable",
+          "name": "Dark Editable",
+          "snippet": "const DarkEditable = () => (\n  <Input defaultValue=\"Sam Rivera\" id=\"review-input\" />\n);",
+          "template": [
+            "const DarkEditable = () => (\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Sam Rivera\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-input\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "input--dark-invalid": {
+          "id": "input--dark-invalid",
+          "name": "Dark Invalid",
+          "snippet": "const DarkInvalid = () => (\n  <Input\n    defaultValue=\"sam@\"\n    id=\"review-input\"\n    aria-describedby=\"input-error\"\n    aria-invalid\n  />\n);",
+          "template": [
+            "const DarkInvalid = () => (\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"sam@\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-input\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-describedby",
+              "text": "\n    aria-describedby=\"input-error\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n    aria-invalid",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "aria-describedby",
+                "aria-invalid"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,91 @@
+{
+  "components": {
+    "slider-dots": {
+      "id": "slider-dots",
+      "name": "Groups",
+      "path": "./src/slider.stories.tsx",
+      "import": "import { Slider } from '@acme/ui';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "slider-dots--press-and-slide": {
+          "id": "slider-dots--press-and-slide",
+          "name": "Press And Slide",
+          "snippet": "const PressAndSlide = () => <Slider onShow={fn()} />;",
+          "template": [
+            "const PressAndSlide = () => <Slider",
+            {
+              "kind": "attr",
+              "arg": "onShow",
+              "text": " onShow={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onShow"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "They grow when a finger comes down, and follow it, also beside the row."
+        },
+        "slider-dots--press-a-dot": {
+          "id": "slider-dots--press-a-dot",
+          "name": "Press A Dot",
+          "snippet": "const PressADot = () => <Slider onShow={fn()} />;",
+          "template": [
+            "const PressADot = () => <Slider",
+            {
+              "kind": "attr",
+              "arg": "onShow",
+              "text": " onShow={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onShow"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A press on a dot shows its group."
+        },
+        "slider-dots--keyboard": {
+          "id": "slider-dots--keyboard",
+          "name": "Keyboard",
+          "snippet": "const Keyboard = () => <Slider onShow={fn()} />;",
+          "template": [
+            "const Keyboard = () => <Slider",
+            {
+              "kind": "attr",
+              "arg": "onShow",
+              "text": " onShow={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onShow"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A screen reader hears one slider, and where it is."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

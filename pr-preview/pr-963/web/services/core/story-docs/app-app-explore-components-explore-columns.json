@@ -1,0 +1,65 @@
+{
+  "components": {
+    "app-app-explore-components-explore-columns": {
+      "id": "app-app-explore-components-explore-columns",
+      "name": "Columns",
+      "path": "./src/app/(app)/explore/_components/explore-columns.stories.tsx",
+      "import": "import { ExploreColumns } from './explore-columns';",
+      "stories": {
+        "app-app-explore-components-explore-columns--wide": {
+          "id": "app-app-explore-components-explore-columns--wide",
+          "name": "Wide",
+          "snippet": "const Wide = () => <Columns room={888} />;",
+          "template": [
+            "const Wide = () => <Columns",
+            {
+              "kind": "attr",
+              "arg": "room",
+              "text": " room={888}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "room"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "As with the chat closed: the preview is beside the map and the notes."
+        },
+        "app-app-explore-components-explore-columns--narrow": {
+          "id": "app-app-explore-components-explore-columns--narrow",
+          "name": "Narrow",
+          "snippet": "const Narrow = () => <Columns room={472} />;",
+          "template": [
+            "const Narrow = () => <Columns",
+            {
+              "kind": "attr",
+              "arg": "room",
+              "text": " room={472}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "room"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "As with the sidebar and the chat open on 1280 pixels: one below the other."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

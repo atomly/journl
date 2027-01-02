@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-sJBDdmOt.js";function t(e){return e||`New page`}function n(e){return e||`New folder`}function r(){return(r=e((()=>{})))()}export{r as n,t as r,n as t};

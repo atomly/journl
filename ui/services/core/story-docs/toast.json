@@ -1,0 +1,200 @@
+{
+  "components": {
+    "toast": {
+      "id": "toast",
+      "name": "Message",
+      "path": "./src/toast.stories.tsx",
+      "import": "import { Button, Toaster } from '@acme/ui';",
+      "stories": {
+        "toast--one-action": {
+          "id": "toast--one-action",
+          "name": "One Action",
+          "snippet": "const OneAction = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const OneAction = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `undo` could not be resolved statically."
+        },
+        "toast--two-actions": {
+          "id": "toast--two-actions",
+          "name": "Two Actions",
+          "snippet": "const TwoActions = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const TwoActions = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "For a message that also leads somewhere.",
+          "warning": "Incomplete snippet: `undo`, `open` could not be resolved statically."
+        },
+        "toast--computer": {
+          "id": "toast--computer",
+          "name": "Computer",
+          "snippet": "const Computer = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const Computer = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "On a computer a message is in the lower right corner.",
+          "warning": "Incomplete snippet: `undo`, `open` could not be resolved statically."
+        },
+        "toast--phone": {
+          "id": "toast--phone",
+          "name": "Phone",
+          "snippet": "const Phone = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const Phone = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      data: { secondaryAction: { children: \"Open\", onClick: open } },\n      title: \"Moved to Work\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "On a phone a message is at the top, because drawers open from the bottom.",
+          "warning": "Incomplete snippet: `undo`, `open` could not be resolved statically."
+        },
+        "toast--long-error-on-phone": {
+          "id": "toast--long-error-on-phone",
+          "name": "Long Error On Phone",
+          "snippet": "const LongErrorOnPhone = () => (\n  <Message\n    message={{\n      description:\n        \"“Notes from the kitchen renovation” is still in Work. Please move it yourself.\",\n      title: \"Couldn’t move it back\",\n      type: \"error\",\n    }}\n  />\n);",
+          "template": [
+            "const LongErrorOnPhone = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      description:\n        \"“Notes from the kitchen renovation” is still in Work. Please move it yourself.\",\n      title: \"Couldn’t move it back\",\n      type: \"error\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "A message about something that went wrong, which can need more lines."
+        },
+        "toast--several-on-phone": {
+          "id": "toast--several-on-phone",
+          "name": "Several On Phone",
+          "snippet": "const SeveralOnPhone = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const SeveralOnPhone = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "Older messages wait below the newest one, and open under it.",
+          "warning": "Incomplete snippet: `undo` could not be resolved statically."
+        },
+        "toast--leaving": {
+          "id": "toast--leaving",
+          "name": "Leaving",
+          "snippet": "const Leaving = () => (\n  <Message\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}\n  />\n);",
+          "template": [
+            "const Leaving = () => (\n  <Message",
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n    message={{\n      actionProps: { children: \"Undo\", onClick: undo },\n      title: \"Moved to Books\",\n      type: \"success\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "message"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "description": "What is behind a message takes a press as soon as the message leaves.",
+          "warning": "Incomplete snippet: `undo` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

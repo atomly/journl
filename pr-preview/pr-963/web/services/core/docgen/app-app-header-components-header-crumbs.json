@@ -1,0 +1,14 @@
+{
+  "components": {
+    "app-app-header-components-header-crumbs": {
+      "id": "app-app-header-components-header-crumbs",
+      "path": "./src/app/(app)/@header/_components/header-crumbs.stories.tsx",
+      "name": "Line",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component import found",
+        "message": "No component file found for the \"Line\" component.\nsrc/app/(app)/@header/_components/header-crumbs.stories.tsx: (39:0)\n> 39 | const meta = preview.meta({ component: Line });\n     | ^\n\n./src/app/(app)/@header/_components/header-crumbs.stories.tsx:\nimport { Button } from \"@acme/ui/button\";\nimport { useState } from \"react\";\nimport { expect, screen, waitFor } from \"storybook/test\";\nimport { CrumbSeparator } from \"~/components/ui/crumb-separator\";\nimport { WorkspaceCrumb } from \"~/workspaces/workspace-menus\";\nimport preview from \"../../../../../.storybook/preview\";\nimport {\n  CrumbSkeleton,\n  CurrentCrumb,\n  crumbTrigger,\n  RouteMenu,\n} from \"./header-crumbs\";\n\nfunction Line() {\n  const [open, setOpen] = useState(false);\n  return (\n    <div className=\"flex w-80 items-center gap-2 text-sm\">\n      <RouteMenu\n        open={open}\n        onOpenChange={setOpen}\n        title=\"Path\"\n        trigger={crumbTrigger(\"Trips\", \"Trips, show path\")}\n      >\n        <Button variant=\"ghost\" className=\"justify-start\">\n          Trips\n        </Button>\n        <Button variant=\"ghost\" className=\"justify-start\">\n          Packing list\n        </Button>\n      </RouteMenu>\n      <CrumbSeparator />\n      <CurrentCrumb>\n        Packing list for a long weekend in the mountains\n      </CurrentCrumb>\n    </div>\n  );\n}\n\nconst meta = preview.meta({ component: Line });\n\n/** A name that doesn't fit is cut off. The rest of the line stays readable. */\nexport const Closed = meta.story({});\n\nexport const Open = meta.story({\n  play: async ({ canvas, userEvent }) => {\n    await userEvent.click(\n      canvas.getByRole(\"button\", { name: \"Trips, show path\" }),\n    );\n    const menu = await screen.findByRole(\"dialog\", { name: \"Path\" });\n    await waitFor(() => expect(menu).toBeVisible());\n  },\n});\n\n/** The workspace is always known. The page's name waits for its folders. */\nexport const Loading = meta.story({\n  render: () => (\n    <div className=\"flex w-80 items-center gap-2 text-[13px]\">\n      <WorkspaceCrumb\n        item={{ icon: \"House\", id: \"personal\", name: \"Personal\" }}\n      />\n      <CrumbSeparator />\n      <CrumbSkeleton />\n    </div>\n  ),\n});\n"
+      }
+    }
+  }
+}

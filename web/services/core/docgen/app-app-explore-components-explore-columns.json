@@ -1,0 +1,14 @@
+{
+  "components": {
+    "app-app-explore-components-explore-columns": {
+      "id": "app-app-explore-components-explore-columns",
+      "path": "./src/app/(app)/explore/_components/explore-columns.stories.tsx",
+      "name": "Columns",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component import found",
+        "message": "No component file found for the \"Columns\" component.\nsrc/app/(app)/explore/_components/explore-columns.stories.tsx: (26:0)\n> 26 | const meta = preview.meta({\n     | ^\n\n./src/app/(app)/explore/_components/explore-columns.stories.tsx:\nimport { expect } from \"storybook/test\";\nimport preview from \"../../../../../.storybook/preview\";\nimport { ExploreColumns } from \"./explore-columns\";\n\n/** The columns with this much room, in a window that is always wide. */\nfunction Columns({ room }: { room: number }) {\n  return (\n    <div style={{ width: room }}>\n      <ExploreColumns\n        map={\n          <section aria-label=\"Map\" className=\"h-80 rounded-2xl border p-4\">\n            Map\n          </section>\n        }\n        preview={<p className=\"p-5\">Preview of the selected note</p>}\n        previewLabel=\"Preview\"\n      >\n        <section aria-label=\"Notes\" className=\"rounded-2xl border p-4\">\n          Notes of the thread\n        </section>\n      </ExploreColumns>\n    </div>\n  );\n}\n\nconst meta = preview.meta({\n  component: Columns,\n  globals: { viewport: { value: \"desktop\" } },\n});\n\n/** As with the chat closed: the preview is beside the map and the notes. */\nexport const Wide = meta.story({\n  args: { room: 888 },\n  play: async ({ canvas }) => {\n    const map = canvas.getByRole(\"region\", { name: \"Map\" });\n    const aside = canvas.getByRole(\"complementary\", { name: \"Preview\" });\n    await expect(aside.getBoundingClientRect().left).toBeGreaterThan(\n      map.getBoundingClientRect().right,\n    );\n  },\n});\n\n/** As with the sidebar and the chat open on 1280 pixels: one below the other. */\nexport const Narrow = meta.story({\n  args: { room: 472 },\n  play: async ({ canvas }) => {\n    const [map, aside, notes] = [\n      canvas.getByRole(\"region\", { name: \"Map\" }),\n      canvas.getByRole(\"complementary\", { name: \"Preview\" }),\n      canvas.getByRole(\"region\", { name: \"Notes\" }),\n    ].map((part) => part.getBoundingClientRect());\n    await expect(map?.width).toBe(472);\n    await expect(aside?.top).toBeGreaterThan(\n      map?.bottom ?? Number.POSITIVE_INFINITY,\n    );\n    await expect(notes?.top).toBeGreaterThan(\n      aside?.bottom ?? Number.POSITIVE_INFINITY,\n    );\n  },\n});\n"
+      }
+    }
+  }
+}

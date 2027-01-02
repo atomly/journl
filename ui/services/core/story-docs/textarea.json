@@ -1,0 +1,233 @@
+{
+  "components": {
+    "textarea": {
+      "id": "textarea",
+      "name": "Textarea",
+      "path": "./src/textarea.stories.tsx",
+      "import": "import { Textarea } from '@acme/ui';",
+      "stories": {
+        "textarea--editable": {
+          "id": "textarea--editable",
+          "name": "Editable",
+          "snippet": "const Editable = () => (\n  <Textarea defaultValue=\"Keep useful ideas together.\" id=\"review-textarea\" />\n);",
+          "template": [
+            "const Editable = () => (\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Keep useful ideas together.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-textarea\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "textarea--disabled": {
+          "id": "textarea--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => (\n  <Textarea\n    defaultValue=\"Keep useful ideas together.\"\n    id=\"review-textarea\"\n    disabled\n  />\n);",
+          "template": [
+            "const Disabled = () => (\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"Keep useful ideas together.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-textarea\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": "\n    disabled",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "disabled"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "textarea--invalid": {
+          "id": "textarea--invalid",
+          "name": "Invalid",
+          "snippet": "const Invalid = () => <>\n  <Textarea\n    defaultValue=\"Keep useful ideas together.\"\n    id=\"review-textarea\"\n    aria-describedby=\"notes-error\"\n    aria-invalid\n  />\n  <p id=\"notes-error\" className=\"text-destructive\">\n    Describe the idea before saving.\n  </p>\n</>;",
+          "template": [
+            "const Invalid = () => <>\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"Keep useful ideas together.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-textarea\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-describedby",
+              "text": "\n    aria-describedby=\"notes-error\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-invalid",
+              "text": "\n    aria-invalid",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "aria-describedby",
+                "aria-invalid"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n  <p id=\"notes-error\" className=\"text-destructive\">\n    Describe the idea before saving.\n  </p>\n</>;"
+          ]
+        },
+        "textarea--read-only": {
+          "id": "textarea--read-only",
+          "name": "Read Only",
+          "snippet": "const ReadOnly = () => (\n  <Textarea\n    defaultValue=\"Keep useful ideas together.\"\n    id=\"review-textarea\"\n    readOnly\n  />\n);",
+          "template": [
+            "const ReadOnly = () => (\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue=\"Keep useful ideas together.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-textarea\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "readOnly",
+              "text": "\n    readOnly",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id",
+                "readOnly"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "textarea--long-content": {
+          "id": "textarea--long-content",
+          "name": "Long Content",
+          "snippet": "const LongContent = () => (\n  <Textarea\n    defaultValue={Array(8)\n      .fill(\n        \"A project, a recipe, a reference. Keep the original details close to the idea.\",\n      )\n      .join(\"\\n\")}\n    id=\"review-textarea\"\n  />\n);",
+          "template": [
+            "const LongContent = () => (\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={Array(8)\n      .fill(\n        \"A project, a recipe, a reference. Keep the original details close to the idea.\",\n      )\n      .join(\"\\n\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": "\n    id=\"review-textarea\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "textarea--dark-editable": {
+          "id": "textarea--dark-editable",
+          "name": "Dark Editable",
+          "snippet": "const DarkEditable = () => (\n  <Textarea defaultValue=\"Keep useful ideas together.\" id=\"review-textarea\" />\n);",
+          "template": [
+            "const DarkEditable = () => (\n  <Textarea",
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"Keep useful ideas together.\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"review-textarea\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultValue",
+                "id"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

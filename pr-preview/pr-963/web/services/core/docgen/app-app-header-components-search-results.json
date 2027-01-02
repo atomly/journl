@@ -1,0 +1,237 @@
+{
+  "components": {
+    "app-app-header-components-search-results": {
+      "id": "app-app-header-components-search-results",
+      "path": "./src/app/(app)/@header/_components/search-results.stories.tsx",
+      "name": "SearchResults",
+      "description": "What a search found, or why there is nothing. It belongs in a `Command`.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SearchResults",
+        "exportName": "SearchResults",
+        "filePath": "src/app/(app)/@header/_components/search-results.tsx",
+        "props": {
+          "error": {
+            "name": "error",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "loading": {
+            "name": "loading",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "onOpen": {
+            "name": "onOpen",
+            "required": true,
+            "type": {
+              "name": "(href: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "onRetry": {
+            "name": "onRetry",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "query": {
+            "name": "query",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "results": {
+            "name": "results",
+            "required": false,
+            "type": {
+              "name": "{ aiUsageLimitReached: boolean; notes: Note[]; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          },
+          "workspaces": {
+            "name": "workspaces",
+            "required": false,
+            "type": {
+              "name": "readonly { icon: string; id: string; name: string; }[]",
+              "element": {
+                "name": "{ icon: string; id: string; name: string; }"
+              }
+            },
+            "description": "Each result names its workspace, for a search in all of them.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/app/(app)/@header/_components/search-results.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "error": {
+          "name": "error",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "loading": {
+          "name": "loading",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onOpen": {
+          "name": "onOpen",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(href: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(href: string) => void"
+            }
+          }
+        },
+        "onRetry": {
+          "name": "onRetry",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "query": {
+          "name": "query",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "results": {
+          "name": "results",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "{ aiUsageLimitReached: boolean; notes: Note[]; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ aiUsageLimitReached: boolean; notes: Note[]; }"
+            }
+          }
+        },
+        "workspaces": {
+          "name": "workspaces",
+          "description": "Each result names its workspace, for a search in all of them.",
+          "type": {
+            "required": false,
+            "raw": "readonly { icon: string; id: string; name: string; }[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ icon: string; id: string; name: string; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly { icon: string; id: string; name: string; }[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

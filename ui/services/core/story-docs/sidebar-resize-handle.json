@@ -1,0 +1,260 @@
+{
+  "components": {
+    "sidebar-resize-handle": {
+      "id": "sidebar-resize-handle",
+      "name": "App",
+      "path": "./src/sidebar-resize-handle.stories.tsx",
+      "import": "import { Sidebar, SidebarProvider, SidebarResizeHandle, TooltipProvider } from '@acme/ui';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "sidebar-resize-handle--keyboard": {
+          "id": "sidebar-resize-handle--keyboard",
+          "name": "Keyboard",
+          "snippet": "const Keyboard = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const Keyboard = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "sidebar-resize-handle--keyboard-on-the-right": {
+          "id": "sidebar-resize-handle--keyboard-on-the-right",
+          "name": "Keyboard On The Right",
+          "snippet": "const KeyboardOnTheRight = () => <App onWidthCommit={fn()} side=\"right\" />;",
+          "template": [
+            "const KeyboardOnTheRight = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "side",
+              "text": " side=\"right\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit",
+                "side"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "On the right, the left arrow makes it wider."
+        },
+        "sidebar-resize-handle--drag": {
+          "id": "sidebar-resize-handle--drag",
+          "name": "Drag",
+          "snippet": "const Drag = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const Drag = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "The width follows the mouse, up to its limit. The app hears it at the end."
+        },
+        "sidebar-resize-handle--cancel-drag": {
+          "id": "sidebar-resize-handle--cancel-drag",
+          "name": "Cancel Drag",
+          "snippet": "const CancelDrag = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const CancelDrag = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Escape brings back the width from before, and the app hears nothing."
+        },
+        "sidebar-resize-handle--click": {
+          "id": "sidebar-resize-handle--click",
+          "name": "Click",
+          "snippet": "const Click = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const Click = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "A click on the edge closes it to a row of icons, and opens it as it was."
+        },
+        "sidebar-resize-handle--drag-to-close": {
+          "id": "sidebar-resize-handle--drag-to-close",
+          "name": "Drag To Close",
+          "snippet": "const DragToClose = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const DragToClose = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Pulled far past its smallest width, it closes."
+        },
+        "sidebar-resize-handle--drag-on-the-right": {
+          "id": "sidebar-resize-handle--drag-on-the-right",
+          "name": "Drag On The Right",
+          "snippet": "const DragOnTheRight = () => <App onWidthCommit={fn()} side=\"right\" />;",
+          "template": [
+            "const DragOnTheRight = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "side",
+              "text": " side=\"right\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit",
+                "side"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "On the right, it follows the mouse to the left."
+        },
+        "sidebar-resize-handle--leave-while-dragging": {
+          "id": "sidebar-resize-handle--leave-while-dragging",
+          "name": "Leave While Dragging",
+          "snippet": "const LeaveWhileDragging = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const LeaveWhileDragging = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Someone goes to another window with the button still down."
+        },
+        "sidebar-resize-handle--hint": {
+          "id": "sidebar-resize-handle--hint",
+          "name": "Hint",
+          "snippet": "const Hint = () => <App onWidthCommit={fn()} />;",
+          "template": [
+            "const Hint = () => <App",
+            {
+              "kind": "attr",
+              "arg": "onWidthCommit",
+              "text": " onWidthCommit={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onWidthCommit"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "It says what the edge does, and never takes a press meant for the edge."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

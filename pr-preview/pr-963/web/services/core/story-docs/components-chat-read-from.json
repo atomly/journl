@@ -1,0 +1,93 @@
+{
+  "components": {
+    "components-chat-read-from": {
+      "id": "components-chat-read-from",
+      "name": "Composer",
+      "path": "./src/components/chat/read-from.stories.tsx",
+      "import": "import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@acme/ui/input-group';\nimport { ReadFrom, ReadOnlyNote } from './read-from';",
+      "stories": {
+        "components-chat-read-from--without-the-current-workspace": {
+          "id": "components-chat-read-from--without-the-current-workspace",
+          "name": "Without The Current Workspace",
+          "snippet": "const WithoutTheCurrentWorkspace = () => (\n  <Composer list={[personal, work, garden]} />\n);",
+          "template": [
+            "const WithoutTheCurrentWorkspace = () => (\n  <Composer",
+            {
+              "kind": "attr",
+              "arg": "list",
+              "text": " list={[personal, work, garden]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "list"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-chat-read-from--all-again": {
+          "id": "components-chat-read-from--all-again",
+          "name": "All Again",
+          "snippet": "const AllAgain = () => <Composer list={[personal, work, garden]} />;",
+          "template": [
+            "const AllAgain = () => <Composer",
+            {
+              "kind": "attr",
+              "arg": "list",
+              "text": " list={[personal, work, garden]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "list"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "Selecting the last one that was missing is the same as all of them.",
+          "warning": "Incomplete snippet: `personal`, `work`, `garden` could not be resolved statically."
+        },
+        "components-chat-read-from--one-workspace": {
+          "id": "components-chat-read-from--one-workspace",
+          "name": "One Workspace",
+          "snippet": "const OneWorkspace = () => <Composer list={[personal]} />;",
+          "template": [
+            "const OneWorkspace = () => <Composer",
+            {
+              "kind": "attr",
+              "arg": "list",
+              "text": " list={[personal]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "list"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ],
+          "description": "There is no choice with one workspace, so there is no button.",
+          "warning": "Incomplete snippet: `personal` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

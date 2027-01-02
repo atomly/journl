@@ -1,0 +1,143 @@
+{
+  "components": {
+    "components-note-menus": {
+      "id": "components-note-menus",
+      "path": "./src/components/note-menus.stories.tsx",
+      "name": "PageMenu",
+      "description": "What someone can do with a page, beside its title.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PageMenu",
+        "exportName": "PageMenu",
+        "filePath": "src/components/note-menus.tsx",
+        "props": {
+          "exploreHref": {
+            "name": "exploreHref",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "NoteMenuProps",
+              "fileName": "src/components/note-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/note-menus.tsx"
+              }
+            ]
+          },
+          "ref": {
+            "name": "ref",
+            "required": false,
+            "type": {
+              "name": "Ref<HTMLButtonElement> | undefined"
+            },
+            "description": "The \"…\" button. What the menu opens can stand at it.",
+            "defaultValue": null,
+            "parent": {
+              "name": "NoteMenuProps",
+              "fileName": "src/components/note-menus.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/note-menus.tsx"
+              }
+            ]
+          },
+          "onDelete": {
+            "name": "onDelete",
+            "required": true,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/note-menus.tsx"
+              }
+            ]
+          },
+          "onMove": {
+            "name": "onMove",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "Absent until it is known where the page is.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/note-menus.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "exploreHref": {
+          "name": "exploreHref",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "ref": {
+          "name": "ref",
+          "description": "The \"…\" button. What the menu opens can stand at it.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Ref<HTMLButtonElement> | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "Ref<HTMLButtonElement> | undefined"
+            }
+          }
+        },
+        "onDelete": {
+          "name": "onDelete",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onMove": {
+          "name": "onMove",
+          "description": "Absent until it is known where the page is.",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "components": {
+    "button": {
+      "id": "button",
+      "name": "Button",
+      "path": "./src/button.stories.tsx",
+      "import": "import { Button } from '@acme/ui';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "button--primary": {
+          "id": "button--primary",
+          "name": "Primary",
+          "snippet": "const Primary = () => <Button onClick={fn()}>Save</Button>;",
+          "template": [
+            "const Primary = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        },
+        "button--variants": {
+          "id": "button--variants",
+          "name": "Variants",
+          "snippet": "const Variants = () => (\n  <div className=\"review-row\">\n    {(\n      [\n        \"default\",\n        \"outline\",\n        \"secondary\",\n        \"ghost\",\n        \"background\",\n        \"link\",\n        \"selected\",\n        \"assistant\",\n        \"destructive\",\n      ] as const\n    ).map((variant) => (\n      <Button\n        key={variant}\n        variant={variant}\n        aria-pressed={variant === \"selected\" ? true : undefined}\n      >\n        {variant}\n      </Button>\n    ))}\n  </div>\n);",
+          "template": [
+            "const Variants = () => (\n  <div className=\"review-row\">\n    {(\n      [\n        \"default\",\n        \"outline\",\n        \"secondary\",\n        \"ghost\",\n        \"background\",\n        \"link\",\n        \"selected\",\n        \"assistant\",\n        \"destructive\",\n      ] as const\n    ).map((variant) => (\n      <Button\n        key={variant}\n        variant={variant}\n        aria-pressed={variant === \"selected\" ? true : undefined}\n      >\n        {variant}\n      </Button>\n    ))}\n  </div>\n);"
+          ]
+        },
+        "button--sizes": {
+          "id": "button--sizes",
+          "name": "Sizes",
+          "snippet": "const Sizes = () => (\n  <div className=\"review-row\">\n    {(\n      [\n        \"xs\",\n        \"sm\",\n        \"default\",\n        \"lg\",\n        \"icon-xs\",\n        \"icon-sm\",\n        \"icon\",\n        \"icon-lg\",\n      ] as const\n    ).map((size) => (\n      <Button key={size} size={size} aria-label={size}>\n        {size.startsWith(\"icon\") ? \"+\" : size}\n      </Button>\n    ))}\n  </div>\n);",
+          "template": [
+            "const Sizes = () => (\n  <div className=\"review-row\">\n    {(\n      [\n        \"xs\",\n        \"sm\",\n        \"default\",\n        \"lg\",\n        \"icon-xs\",\n        \"icon-sm\",\n        \"icon\",\n        \"icon-lg\",\n      ] as const\n    ).map((size) => (\n      <Button key={size} size={size} aria-label={size}>\n        {size.startsWith(\"icon\") ? \"+\" : size}\n      </Button>\n    ))}\n  </div>\n);"
+          ]
+        },
+        "button--disabled": {
+          "id": "button--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => <Button onClick={fn()} disabled>Save</Button>;",
+          "template": [
+            "const Disabled = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": " disabled",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "disabled",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        },
+        "button--pending": {
+          "id": "button--pending",
+          "name": "Pending",
+          "snippet": "const Pending = () => (\n  <Button onClick={fn()} aria-busy disabled>\n    Saving…\n  </Button>\n);",
+          "template": [
+            "const Pending = () => (\n  <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-busy",
+              "text": " aria-busy",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": " disabled",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "aria-busy",
+                "disabled",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    Saving…",
+              "space": "\n    "
+            },
+            "\n  </Button>\n);"
+          ]
+        },
+        "button--keyboard-focus": {
+          "id": "button--keyboard-focus",
+          "name": "Keyboard Focus",
+          "snippet": "const KeyboardFocus = () => <Button onClick={fn()}>Save</Button>;",
+          "template": [
+            "const KeyboardFocus = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        },
+        "button--hover": {
+          "id": "button--hover",
+          "name": "Hover",
+          "snippet": "const Hover = () => <Button onClick={fn()}>Save</Button>;",
+          "template": [
+            "const Hover = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        },
+        "button--native-link": {
+          "id": "button--native-link",
+          "name": "Native Link",
+          "snippet": "const NativeLink = () => (\n  <a href=\"#reference\" className={buttonVariants({ variant: \"link\" })}>\n    Open reference\n  </a>\n);",
+          "template": [
+            "const NativeLink = () => (\n  <a href=\"#reference\" className={buttonVariants({ variant: \"link\" })}>\n    Open reference\n  </a>\n);"
+          ]
+        },
+        "button--non-native-button": {
+          "id": "button--non-native-button",
+          "name": "Non Native Button",
+          "snippet": "const NonNativeButton = () => (\n  <Button onClick={fn()} nativeButton={false} render={<span />}>\n    Save\n  </Button>\n);",
+          "template": [
+            "const NonNativeButton = () => (\n  <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "nativeButton",
+              "text": " nativeButton={false}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "render",
+              "text": " render={<span />}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "nativeButton",
+                "render",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    Save",
+              "space": "\n    "
+            },
+            "\n  </Button>\n);"
+          ]
+        },
+        "button--css-check": {
+          "id": "button--css-check",
+          "name": "Css Check",
+          "snippet": "const CssCheck = () => <Button onClick={fn()}>Save</Button>;",
+          "template": [
+            "const CssCheck = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        },
+        "button--forced-colors-selected": {
+          "id": "button--forced-colors-selected",
+          "name": "Forced Colors Selected",
+          "snippet": "const ForcedColorsSelected = () => (\n  <Button onClick={fn()} aria-pressed variant=\"selected\">\n    selected\n  </Button>\n);",
+          "template": [
+            "const ForcedColorsSelected = () => (\n  <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "aria-pressed",
+              "text": " aria-pressed",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "variant",
+              "text": " variant=\"selected\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "aria-pressed",
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    selected",
+              "space": "\n    "
+            },
+            "\n  </Button>\n);"
+          ]
+        },
+        "button--dark-variants": {
+          "id": "button--dark-variants",
+          "name": "Dark Variants",
+          "snippet": "const DarkVariants = () => <Button onClick={fn()}>Save</Button>;",
+          "template": [
+            "const DarkVariants = () => <Button",
+            {
+              "kind": "attr",
+              "arg": "onClick",
+              "text": " onClick={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onClick",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "Save"
+            },
+            "</Button>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

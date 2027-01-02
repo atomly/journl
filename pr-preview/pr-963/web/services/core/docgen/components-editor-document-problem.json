@@ -1,0 +1,159 @@
+{
+  "components": {
+    "components-editor-document-problem": {
+      "id": "components-editor-document-problem",
+      "path": "./src/components/editor/document-problem.stories.tsx",
+      "name": "DocumentProblem",
+      "description": "Takes the place of a page or journal entry that cannot be shown.\n\nA problem with text that is on the screen belongs in the header instead, see\n`SaveNotice`. There it does not move or cover the text.",
+      "jsDocTags": {
+        "example": [
+          "<DocumentProblem\n  title=\"This page couldn’t be loaded.\"\n  description=\"Your writing is safe. Check your connection and try again.\"\n>\n  <Button onClick={retry}>Try again</Button>\n</DocumentProblem>"
+        ]
+      },
+      "reactComponentMeta": {
+        "displayName": "DocumentProblem",
+        "exportName": "DocumentProblem",
+        "filePath": "src/components/editor/document-problem.tsx",
+        "props": {
+          "title": {
+            "name": "title",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "DocumentProblemProps",
+              "fileName": "src/components/editor/document-problem.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/document-problem.tsx"
+              }
+            ]
+          },
+          "description": {
+            "name": "description",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "Whether anything is lost, and what to do.",
+            "defaultValue": null,
+            "parent": {
+              "name": "DocumentProblemProps",
+              "fileName": "src/components/editor/document-problem.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/document-problem.tsx"
+              }
+            ]
+          },
+          "icon": {
+            "name": "icon",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "<TriangleAlertIcon />"
+            },
+            "parent": {
+              "name": "DocumentProblemProps",
+              "fileName": "src/components/editor/document-problem.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/document-problem.tsx"
+              }
+            ]
+          },
+          "children": {
+            "name": "children",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "The buttons and links that help.",
+            "defaultValue": null,
+            "parent": {
+              "name": "DocumentProblemProps",
+              "fileName": "src/components/editor/document-problem.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/editor/document-problem.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "title": {
+          "name": "title",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "description": {
+          "name": "description",
+          "description": "Whether anything is lost, and what to do.",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "icon": {
+          "name": "icon",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            },
+            "defaultValue": {
+              "summary": "<TriangleAlertIcon />"
+            }
+          }
+        },
+        "children": {
+          "name": "children",
+          "description": "The buttons and links that help.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        }
+      }
+    }
+  }
+}

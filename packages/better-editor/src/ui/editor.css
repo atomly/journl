@@ -262,7 +262,7 @@
   text-decoration: line-through;
 }
 .better-editor-tiptap [data-block-type="codeBlock"] {
-  --better-editor-block-corners: 8px / 11px;
+  --better-editor-block-corners: 10px / 8px;
 }
 .better-editor-tiptap pre {
   white-space: pre;
@@ -282,8 +282,10 @@
 }
 /* One box around the text of a callout and the blocks inside it. */
 .better-editor-tiptap [data-block-type="callout"] {
+  /* The space around the box belongs to the block, so that it is selected too. */
+  display: flow-root;
   border-radius: 10px;
-  --better-editor-block-corners: 10px / 14px;
+  --better-editor-block-corners: 12px / 14px;
 }
 .better-editor-tiptap
   [data-block-type="callout"]
@@ -342,7 +344,7 @@
 }
 .better-editor-tiptap [data-better-editor-body="divider"] {
   /* As tall as a line of text, and nothing but the rule between the paddings. */
-  padding-block: 12px 17px;
+  padding-block: 14px 15px;
 }
 .better-editor-tiptap hr {
   border: 0;
@@ -616,58 +618,19 @@
   )::after {
   content: none;
 }
-/* Selected blocks. A block and what is inside it form one shape, with a gap
-   before the next block. */
-.better-editor-tiptap
-  [data-block-selected]
-  > [data-better-editor-content]
-  > [data-better-editor-body] {
+/* What is selected, when the browser doesn't show it: whole blocks with
+   everything inside them, and mentions. */
+.better-editor-tiptap [data-selected] {
   position: relative;
 }
-/* Keeps arrows and check boxes above the text, where they can be pressed. */
-.better-editor-tiptap
-  [data-block-selected]
-  > [data-better-editor-block-controls] {
+.better-editor-tiptap [data-selected]::before {
+  content: "";
+  position: absolute;
   z-index: 1;
-}
-.better-editor-tiptap
-  [data-block-selected]
-  > [data-better-editor-content]
-  > [data-better-editor-body]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 2px;
+  inset: 0 -2px;
+  border-radius: var(--better-editor-block-corners, 4px);
   background: var(--better-editor-block-selection, rgb(80 130 245 / 25%));
   pointer-events: none;
-}
-.better-editor-tiptap
-  [data-better-editor-block]
-  + [data-block-selected]
-  > [data-better-editor-content]
-  > [data-better-editor-body]::after {
-  top: 4px;
-}
-/* A selected callout is one shape too, with everything in its box. */
-.better-editor-tiptap
-  [data-block-type="callout"][data-block-selected]
-  > [data-better-editor-content]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--better-editor-block-selection, rgb(80 130 245 / 25%));
-  pointer-events: none;
-}
-.better-editor-tiptap
-  [data-block-type="callout"][data-block-selected]
-  [data-better-editor-content]
-  > [data-better-editor-body]::after,
-.better-editor-tiptap
-  [data-block-type="callout"][data-block-selected]
-  [data-block-type="callout"]
-  > [data-better-editor-content]::after {
-  background: none;
 }
 .better-editor-marquee {
   position: fixed;
@@ -767,35 +730,6 @@
   pointer-events: none;
   opacity: 0.6;
 }
-/* Selected blocks without text, and the blocks that the bar of a phone is for. */
-.better-editor-tiptap
-[data-better-editor-block]:is(
-  [data-block-outline],
-  :has(> * > [data-atom-selected])
-) {
-  border-radius: var(--better-editor-block-corners, 6px);
-  outline: 2px solid var(--better-editor-block-outline, var(--ring));
-}
-.better-editor-tiptap [data-better-editor-block][data-block-outline="tint"] {
-  /* An image, because the block has a background color of its own. */
-  --better-editor-block-tint: color-mix(
-    in srgb,
-    var(--better-editor-block-outline, var(--ring)) 14%,
-    transparent
-  );
-  background-image: linear-gradient(
-    var(--better-editor-block-tint),
-    var(--better-editor-block-tint)
-  );
-}
-.better-editor-tiptap
-  :is([data-block-outline], [data-block-outline] *):is(
-    [data-better-editor-content],
-    [data-better-editor-body]
-  )::after {
-  background: none;
-}
-
 .better-editor-code-block {
   border-radius: 8px;
   background: #161616;

@@ -4,7 +4,9 @@ import { onTestFinished } from "vitest";
 import { type Locator, page } from "vitest/browser";
 import { createEditor } from "../engine/editor";
 import { createEditorId } from "../engine/id";
+import { BlockHandle } from "../ui/block-handle";
 import { BlockMarquee } from "../ui/block-marquee";
+import { EditorContextMenu } from "../ui/context-menu";
 import { EditorContent } from "../ui/editor-content";
 import { EditorRoot } from "../ui/editor-root";
 import { focusEmptyEditor } from "../ui/focus-empty-editor";
@@ -17,6 +19,14 @@ type Details = {
   props?: Record<string, unknown>;
 };
 
+type NoteOptions = {
+  /**
+   * Also show the handle of a block, in a margin left of the note, and the menu
+   * on a right click.
+   */
+  handle?: boolean;
+};
+
 export const block = (type: string, content?: unknown, details?: Details) =>
   parseBlock({ content, id: createEditorId(), type, ...details });
 
@@ -27,12 +37,19 @@ export const text = (content: string, children?: DocumentBlock[]) =>
  * Show a note to write in, until the test ends. It is on a page with empty room
  * below and beside the note, as in an app. For `*.keys.spec.ts`.
  */
-export async function openNote(blocks: DocumentBlock[]): Promise<Locator> {
-  return (await mountNote(blocks)).note;
+export async function openNote(
+  blocks: DocumentBlock[],
+  options?: NoteOptions,
+): Promise<Locator> {
+  return (await mountNote(blocks, undefined, options)).note;
 }
 
 /** Like `openNote`, for a test that also changes the note from elsewhere. */
-export async function mountNote(initialBlocks: DocumentBlock[], name = "Note") {
+export async function mountNote(
+  initialBlocks: DocumentBlock[],
+  name = "Note",
+  { handle }: NoteOptions = {},
+) {
   const element = document.createElement("div");
   document.body.append(element);
   const editor = createEditor({
@@ -53,10 +70,16 @@ export async function mountNote(initialBlocks: DocumentBlock[], name = "Note") {
         aria-label="Page"
         onPointerDown={(event) => focusEmptyEditor(event, editor)}
         role="region"
-        style={{ paddingBottom: "10rem", paddingRight: "5rem" }}
+        style={{
+          paddingBottom: "10rem",
+          paddingLeft: handle ? "4rem" : undefined,
+          paddingRight: "5rem",
+        }}
       >
         <EditorRoot editor={editor}>
           <EditorContent />
+          {handle && <BlockHandle renderMenu={() => null} />}
+          {handle && <EditorContextMenu renderMenu={() => null} />}
           <TableControls
             renderMenu={(table) => <TableMenuItems {...table} />}
           />

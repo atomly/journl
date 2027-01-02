@@ -263,14 +263,7 @@
 }
 
 .better-editor-tiptap
-  [data-better-editor-inline="contentReference"][data-atom-selected] {
-  border-radius: 6px;
-  outline: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
-  outline-offset: 2px;
-  background-color: color-mix(in srgb, var(--ring) 4%, transparent);
-}
-
-.better-editor-tiptap
   :is([data-block-type="referenceCard"], [data-block-type="contentEmbed"]) {
-  --better-editor-block-corners: var(--radius) / calc(var(--radius) + 3px);
+  --better-editor-block-corners:
+    calc(var(--radius) + 2px) / calc(var(--radius) + 3px);
 }

@@ -189,8 +189,8 @@ describe("a selected block", () => {
         },
       );
       const selected = () =>
-        note.element().querySelectorAll("[data-block-selected]").length;
-      await expect.poll(selected).toBe(4);
+        note.element().querySelectorAll("[data-selected]").length;
+      await expect.poll(selected).toBe(2);
       await press("a{Shift>}{Enter}{/Shift}{Enter}!");
       await expectLines(note, [
         "Things to buy",

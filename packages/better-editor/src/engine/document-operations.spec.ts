@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { NodeSelection, TextSelection, Transaction } from "@tiptap/pm/state";
+import { TextSelection, Transaction } from "@tiptap/pm/state";
 import { expect, test, vi } from "vitest";
 import { paragraph } from "../nodes/paragraph";
 import { decodeBlocks } from "../serialization/tiptap";
@@ -14,6 +14,7 @@ import { tableCells } from "../testing/table";
 import { applyAcceptedOperations } from "./commands";
 import { createEditor } from "./editor";
 import { blockAt } from "./identity";
+import { BlockSelection } from "./selection";
 
 const p = (id: string, text = id) =>
   parseBlock({ content: text, id, type: "paragraph" });
@@ -391,12 +392,12 @@ test("moving a selected wrapper retains that wrapper selection", () => {
   const { editor } = setup();
   try {
     editor.view.dispatch(
-      editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)),
+      editor.state.tr.setSelection(BlockSelection.at(editor.state.doc, 0)),
     );
     applyAcceptedOperations(editor, [
       { afterId: "b", id: "a", parentId: null, type: "move" },
     ]);
-    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection).toBeInstanceOf(BlockSelection);
     expect(editor.state.selection.from).toBe(
       blockAt(editor.state.doc, "a").pos,
     );

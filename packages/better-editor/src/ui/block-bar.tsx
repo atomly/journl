@@ -2,14 +2,13 @@
 
 import { Drawer, DrawerContent, DrawerTitle } from "@acme/ui/drawer";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 import { isInTable } from "@tiptap/pm/tables";
 import { Undo2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { outlineBlocks } from "../engine/block-outline";
 import { selectBlocks } from "../engine/block-selection";
 import { selectedBlocks } from "../engine/commands";
 import { blockAt } from "../engine/identity";
+import { markBlocks } from "../engine/selection-mark";
 import {
   BarTile,
   BlockBarContext,
@@ -48,9 +47,9 @@ export function BlockBar({
   const [list, setList] = useState<OpenList>();
   const [height, setHeight] = useState(0);
   const [actions, setActions] = useState(0);
-  const outline = open ? (list?.untinted ? "line" : "tint") : undefined;
-  useEffect(() => outlineBlocks(editor, outline), [editor, outline]);
-  useEffect(() => () => outlineBlocks(editor), [editor]);
+  const mark = open ? (list?.untinted ? "nothing" : "blocks") : undefined;
+  useEffect(() => markBlocks(editor, mark), [editor, mark]);
+  useEffect(() => () => markBlocks(editor), [editor]);
   useEffect(() => {
     const element = sheet.current;
     // The sheet is on the page as soon as its parts are.
@@ -175,21 +174,16 @@ function selectAgain(editor: Editor, ids: readonly string[] = []) {
   if (!first || !last) return;
   // The next action for a table can be for the same cells.
   if (isInTable(state) && now.length === 1 && now[0] === first) return first;
-  editor.view.dispatch(
-    first === last
-      ? state.tr.setSelection(
-          NodeSelection.create(state.doc, blockAt(state.doc, first).pos),
-        )
-      : selectBlocks(state, first, last),
-  );
+  editor.view.dispatch(selectBlocks(state, first, last));
   return first;
 }
 
 /** Scroll as little as needed to see the blocks between a toolbar and the bar. */
 function scrollAbove(editor: Editor, height: number) {
-  const blocks = [
-    ...editor.view.dom.querySelectorAll("[data-block-outline]"),
-  ].map((block) => block.getBoundingClientRect());
+  const blocks = selectedBlocks(editor.state)
+    .map(({ pos }) => editor.view.nodeDOM(pos))
+    .filter((block) => block instanceof Element)
+    .map((block) => block.getBoundingClientRect());
   const first = blocks[0];
   const last = blocks.at(-1);
   if (!first || !last) return;

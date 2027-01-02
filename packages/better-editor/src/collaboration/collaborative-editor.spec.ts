@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { selectBlocks } from "../engine/block-selection";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { selectedBlocks } from "../engine/commands";
+import { blockAt } from "../engine/identity";
+import { BlockSelection } from "../engine/selection";
 import { connectDocument } from "../testing/connected-documents";
 import { parseBlock, testDocument } from "../testing/contract";
 import { createDevice } from "../testing/memory-storage";
@@ -94,36 +95,109 @@ test("an editor takes no more typing once its edits were discarded", async () =>
   again.destroy();
 });
 
-test.each([
-  { afterId: null, parentId: null, selected: ["b", "c"], where: "at the top" },
-  { afterId: "a", parentId: null, selected: ["b", "c"], where: "right above" },
-  { afterId: "c", parentId: null, selected: ["b", "c"], where: "right below" },
-  // A box over the same blocks would take it too.
-  {
-    afterId: "b",
-    parentId: null,
-    selected: ["b", "new", "c"],
-    where: "between",
-  },
-  {
-    afterId: null,
-    parentId: "c",
-    selected: ["b", "c"],
-    where: "inside the last of",
-  },
-])(
-  "a block that someone else adds $where the selected ones",
-  async ({ afterId, parentId, selected }) => {
-    const { change, open } = setUp("b", "c", "d");
+type Editor = ReturnType<typeof createCollaborativeEditor>;
+type Direction = "down" | "up";
+
+/** Select blocks from the first to the last one, or the other way round. */
+function selectFrom(
+  { state, view }: Editor,
+  direction: Direction,
+  [first, last]: [string, string],
+) {
+  const start = blockAt(state.doc, first).pos;
+  const { node, pos } = blockAt(state.doc, last);
+  const ends = [start, pos + node.nodeSize] as const;
+  const [anchor, head] = direction === "up" ? [ends[1], ends[0]] : ends;
+  view.dispatch(
+    state.tr.setSelection(BlockSelection.create(state.doc, anchor, head)),
+  );
+}
+
+/** What is selected, and in which direction. */
+function selectionOf({ state }: Editor) {
+  const { anchor, head } = state.selection;
+  return {
+    direction: anchor > head ? "up" : "down",
+    ids: selectedBlocks(state).map(({ id }) => id),
+  };
+}
+
+describe.each<Direction>(["down", "up"])("blocks selected %s", (direction) => {
+  test.each([
+    {
+      afterId: null,
+      parentId: null,
+      selected: ["b", "c"],
+      where: "at the top",
+    },
+    {
+      afterId: "a",
+      parentId: null,
+      selected: ["b", "c"],
+      where: "right above",
+    },
+    {
+      afterId: "c",
+      parentId: null,
+      selected: ["b", "c"],
+      where: "right below",
+    },
+    // A box over the same blocks would take it too.
+    {
+      afterId: "b",
+      parentId: null,
+      selected: ["b", "new", "c"],
+      where: "between",
+    },
+    {
+      afterId: null,
+      parentId: "c",
+      selected: ["b", "c"],
+      where: "inside the last of",
+    },
+  ])(
+    "a block that someone else adds $where the selected ones",
+    async ({ afterId, parentId, selected }) => {
+      const { change, open } = setUp("b", "c", "d");
+      const editor = open();
+      selectFrom(editor, direction, ["b", "c"]);
+      await change({
+        afterId,
+        block: parseBlock({ content: "new", id: "new", type: "paragraph" }),
+        parentId,
+        type: "insert",
+      });
+      expect(selectionOf(editor)).toEqual({ direction, ids: selected });
+      editor.destroy();
+    },
+  );
+
+  test("a block that someone else adds below the only selected one stays out", async () => {
+    const { change, open } = setUp("b");
     const editor = open();
-    editor.view.dispatch(selectBlocks(editor.state, "b", "c"));
+    selectFrom(editor, direction, ["a", "a"]);
     await change({
-      afterId,
+      afterId: "a",
       block: parseBlock({ content: "new", id: "new", type: "paragraph" }),
-      parentId,
+      parentId: null,
       type: "insert",
     });
-    expect(selectedBlocks(editor.state).map(({ id }) => id)).toEqual(selected);
+    expect(selectionOf(editor)).toEqual({ direction, ids: ["a"] });
     editor.destroy();
-  },
-);
+  });
+
+  test.each([
+    { id: "b", selected: ["c", "d"], which: "first" },
+    { id: "d", selected: ["b", "c"], which: "last" },
+  ])(
+    "the rest stays selected when someone else removes the $which one",
+    async ({ id, selected }) => {
+      const { change, open } = setUp("b", "c", "d", "e");
+      const editor = open();
+      selectFrom(editor, direction, ["b", "d"]);
+      await change({ id, type: "remove" });
+      expect(selectionOf(editor)).toEqual({ direction, ids: selected });
+      editor.destroy();
+    },
+  );
+});

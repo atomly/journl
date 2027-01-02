@@ -34,7 +34,7 @@ const framed = (editor: Locator) =>
   });
 
 for (const type of ["referenceCard", "contentEmbed"] as const)
-  test(`one line goes around a selected ${type}`, async ({
+  test(`a selected ${type} has the color of a selection, and no line`, async ({
     page,
     isMobile,
   }) => {
@@ -48,30 +48,28 @@ for (const type of ["referenceCard", "contentEmbed"] as const)
       .locator(type === "referenceCard" ? "article" : "section")
       .first();
     await expect(card).toContainText("The lake");
+    const selected = editor.locator(
+      `[data-block-type="${type}"][data-selected]`,
+    );
     const corner = { position: { x: 2, y: 20 } };
     if (!isMobile) {
       await card.click(corner);
-      await expect.poll(() => framed(editor)).toEqual([type]);
-      await editor.getByText("After").click();
+      await expect(selected).toHaveCount(1);
       await expect.poll(() => framed(editor)).toEqual([]);
+      await editor.getByText("After").click();
+      await expect(selected).toHaveCount(0);
       await card.hover(corner);
       await expectHandleBeside(card);
       await blockHandle(page).click();
       await expect(page.getByRole("menu")).toBeVisible();
-      await expect.poll(() => framed(editor)).toEqual([type]);
+      await expect(selected).toHaveCount(1);
+      await expect.poll(() => framed(editor)).toEqual([]);
       return;
     }
     await card.tap(corner);
     await expectHandleBeside(card);
     await blockHandle(page).tap();
     await expect(blockBar(page)).toBeVisible();
-    await expect.poll(() => framed(editor)).toEqual([type]);
-    // The frame has the corners of the card.
-    const round = (part: Locator) =>
-      part.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
-      );
-    expect(await round(editor.locator("[data-block-outline]"))).toBe(
-      await round(card),
-    );
+    await expect(selected).toHaveCount(1);
+    await expect.poll(() => framed(editor)).toEqual([]);
   });

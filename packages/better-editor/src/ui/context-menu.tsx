@@ -9,6 +9,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { type ReactNode, useEffect, useState } from "react";
 import { blockBodyAtPointer } from "../engine/block-hit-test";
+import { hasBlockSelection } from "../engine/block-selection";
 import { selectedBlock } from "../engine/commands";
 import { blockAt } from "../engine/identity";
 import { setMeantBlock } from "../engine/meant-block";
@@ -17,6 +18,7 @@ import { BlockMenuTarget } from "./block-menu";
 import { restoreEditorFocus } from "./controls";
 import { useEditorInstance } from "./editor-root";
 import { useHoldMeantBlock, useMeantBlock } from "./use-meant-block";
+import { useMenuKeys } from "./use-menu-keys";
 
 /** Context actions do not replace native link, selected-text, touch or pen menus. */
 export function EditorContextMenu({
@@ -34,6 +36,7 @@ export function EditorContextMenu({
   } | null>(null);
   const meant = useMeantBlock(editor);
   useHoldMeantBlock(editor, context !== null);
+  useMenuKeys(editor, context !== null);
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;
@@ -47,7 +50,8 @@ export function EditorContextMenu({
         (!keyboard && lastPress() !== "mouse") ||
         target.closest("a[href],button,input,select,textarea") ||
         (!editor.state.selection.empty &&
-          !(editor.state.selection instanceof NodeSelection))
+          !(editor.state.selection instanceof NodeSelection) &&
+          !hasBlockSelection(editor.state))
       )
         return;
       const clicked = target.closest<HTMLElement>("[data-block-id]");

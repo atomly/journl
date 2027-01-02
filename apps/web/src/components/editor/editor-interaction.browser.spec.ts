@@ -4,7 +4,7 @@ import {
   blockHandle,
   colorOf,
   expectHandleBeside,
-  frameOf,
+  expectShaded,
   lines,
   pageEditor,
   placeCaretAtEnd,
@@ -44,7 +44,7 @@ test("code language picker produces visible colors and survives save/reload", as
   await expect(keyword).toHaveText("const");
 });
 
-test("reference selection highlights its own frame and native handles still move blocks", async ({
+test("the handle moves a block, and selects a reference with its color", async ({
   page,
   context,
 }, info) => {
@@ -83,10 +83,17 @@ test("reference selection highlights its own frame and native handles still move
   await placeCaretAtEnd(lines(editor).last());
   await card.hover();
   await expectHandleBeside(card);
-  const unselected = await frameOf(card);
+  const selected = editor.locator("[data-selected]");
+  await expect(selected).toHaveCount(0);
   await handle.click();
-  await expect.poll(() => frameOf(card)).not.toBe(unselected);
+  await expectShaded(card);
+  // Escape closes the menu. A reference has no text for the cursor, so it stays
+  // selected until the cursor goes somewhere else.
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expectShaded(card);
+  await placeCaretAtEnd(lines(editor).last());
+  await expect(selected).toHaveCount(0);
   await card.getByRole("button", { name: "Reference actions" }).click();
   await page
     .getByRole("menu", { exact: true, name: "Reference actions" })
@@ -98,7 +105,7 @@ test("reference selection highlights its own frame and native handles still move
   await placeCaretAtEnd(lines(editor).last());
   await embed.hover();
   await expectHandleBeside(embed);
-  const plainEmbed = await frameOf(embed);
+  await expect(selected).toHaveCount(0);
   await handle.click();
-  await expect.poll(() => frameOf(embed)).not.toBe(plainEmbed);
+  await expectShaded(embed);
 });

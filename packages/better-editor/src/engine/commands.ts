@@ -2,7 +2,6 @@ import { type Editor, Extension } from "@tiptap/core";
 import { GapCursor, gapCursor } from "@tiptap/pm/gapcursor";
 import {
   EditorState,
-  NodeSelection,
   Plugin,
   Selection,
   TextSelection,
@@ -15,11 +14,7 @@ import { duplicateBlock, editTree } from "../spec/tree";
 import { blockId } from "./block-id";
 import { definitionOf } from "./compile";
 import { blockAt, type IdFactory } from "./identity";
-import {
-  BlockRangeSelection,
-  nearestCursor,
-  restoreSelection,
-} from "./selection";
+import { BlockSelection, nearestCursor, restoreSelection } from "./selection";
 import { asOneStep } from "./undo-step";
 
 declare module "@tiptap/core" {
@@ -36,8 +31,7 @@ export function selectedBlock(state: Pick<EditorState, "doc" | "selection">) {
   const { $from } = state.selection;
   const selected = state.doc.nodeAt(state.selection.from);
   if (
-    (state.selection instanceof NodeSelection ||
-      state.selection instanceof BlockRangeSelection) &&
+    state.selection instanceof BlockSelection &&
     selected?.type.name === "betterEditorBlock"
   )
     return {
@@ -199,7 +193,7 @@ export function editBlocks(
  * their parent, so a range never moves the same subtree twice. */
 export function selectedBlocks(state: Pick<EditorState, "doc" | "selection">) {
   const { selection } = state;
-  if (selection.empty || selection instanceof NodeSelection) {
+  if (selection.empty) {
     const block = selectedBlock(state);
     return block ? [block] : [];
   }
@@ -295,7 +289,7 @@ export function duplicateSelectedBlock(
   const tr = editBlocks(state.tr, operations);
   const last = blockAt(tr.doc, afterId);
   return tr.setSelection(
-    BlockRangeSelection.create(
+    BlockSelection.create(
       tr.doc,
       blockAt(tr.doc, first).pos,
       last.pos + last.node.nodeSize,
@@ -478,11 +472,9 @@ export function blockDragSelection(state: EditorState, id: string) {
   const ids = blocksOfHandle(state, id);
   const first = blockAt(state.doc, ids[0] ?? id);
   const last = blockAt(state.doc, ids.at(-1) ?? id);
-  return first.pos === last.pos
-    ? NodeSelection.create(state.doc, first.pos)
-    : BlockRangeSelection.create(
-        state.doc,
-        first.pos,
-        last.pos + last.node.nodeSize,
-      );
+  return BlockSelection.create(
+    state.doc,
+    first.pos,
+    last.pos + last.node.nodeSize,
+  );
 }

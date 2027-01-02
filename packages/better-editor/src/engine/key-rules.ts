@@ -16,7 +16,7 @@ import {
   selectedRect,
 } from "@tiptap/pm/tables";
 import type { BlockKeys } from "../spec/types";
-import { hasBlockSelection } from "./block-selection";
+import { clearBlockSelection, hasBlockSelection } from "./block-selection";
 import { indentBlock, selectedBlock, selectedBlocks } from "./commands";
 import { blockDefinition, defaultBody, defaultName } from "./compile";
 import {
@@ -27,6 +27,7 @@ import {
   removeBlock,
   splitBlock,
 } from "./identity";
+import { BlockSelection } from "./selection";
 import { isCollapsed } from "./toggle";
 import { asOneStep } from "./undo-step";
 import { turnInto } from "./writing";
@@ -37,17 +38,6 @@ import { turnInto } from "./writing";
  * "Nothing" is an answer too. It keeps every other rule from running.
  */
 export type Answer = Transaction | "nothing" | "browser";
-
-/**
- * Whether one or several blocks are selected as a whole, and not their text.
- * A click on a divider or a card selects what is in the block.
- */
-export function hasWholeBlocks({ selection }: Pick<EditorState, "selection">) {
-  return (
-    hasBlockSelection({ selection }) ||
-    (selection instanceof NodeSelection && !selection.node.isInline)
-  );
-}
 
 /** What the definition of a block says about keys. */
 function keysOf(state: EditorState, block: Node): BlockKeys {
@@ -87,7 +77,7 @@ export function enter(state: EditorState, createId: IdFactory): Answer {
   const { selection, tr } = state;
   if (selection instanceof GapCursor)
     return addLine(tr, selection.from, newLine(state, createId));
-  if (hasWholeBlocks(state)) {
+  if (hasBlockSelection(state)) {
     const last = selectedBlocks(state).at(-1);
     if (!last?.node.firstChild) return "nothing";
     return last.node.firstChild.isTextblock
@@ -160,7 +150,7 @@ export function enter(state: EditorState, createId: IdFactory): Answer {
 
 /** Shift+Enter: a line break in the text. */
 export function lineBreak(state: EditorState): Answer {
-  return hasWholeBlocks(state) ? "nothing" : state.tr.insertText("\n");
+  return hasBlockSelection(state) ? "nothing" : state.tr.insertText("\n");
 }
 
 /** For Enter, Backspace and Delete. They belong to the typing around them. */
@@ -289,11 +279,18 @@ function canJoin(above: Node, below: Node) {
   );
 }
 
-/** Put the cursor at one end of the text of a block. One without text is selected. */
+/**
+ * Put the cursor at one end of the text of a block. One without text is
+ * selected from that end.
+ */
 function goTo(tr: Transaction, id: string, end: "start" | "end") {
   const { node, pos } = blockAt(tr.doc, id);
   const body = node.firstChild;
-  let selection: Selection = NodeSelection.create(tr.doc, pos);
+  const ends = [pos, pos + node.nodeSize] as const;
+  let selection: Selection =
+    end === "start"
+      ? BlockSelection.create(tr.doc, ends[0], ends[1])
+      : BlockSelection.create(tr.doc, ends[1], ends[0]);
   if (body && !body.isAtom)
     selection =
       end === "start"
@@ -349,11 +346,21 @@ function nextCell(state: EditorState, direction: 1 | -1): Answer {
   return tr.setSelection(TextSelection.near(tr.doc.resolve(rowStart + 1)));
 }
 
-/** Escape: from the text to its block. */
-export function selectBlock(state: EditorState): Answer {
+/**
+ * Escape: from the text to its block, and from selected blocks back to the
+ * first text in them. Without any text in them, they stay selected.
+ */
+export function escapeKey(state: EditorState): Answer {
+  if (hasBlockSelection(state)) {
+    const { from, to } = state.selection;
+    const cleared = clearBlockSelection(state);
+    if (!cleared) return "nothing";
+    const cursor = cleared.selection.from;
+    return cursor > from && cursor < to ? cleared : "nothing";
+  }
   const target = selectedBlock(state);
   if (!target || state.selection instanceof NodeSelection) return "nothing";
-  return state.tr.setSelection(NodeSelection.create(state.doc, target.pos));
+  return state.tr.setSelection(BlockSelection.at(state.doc, target.pos));
 }
 
 /** Mod+Enter: change what the block says, such as the tick of a checklist item. */

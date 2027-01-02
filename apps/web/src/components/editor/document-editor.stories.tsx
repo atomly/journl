@@ -3,7 +3,6 @@ import "./reference.css";
 import { createEditorId } from "@acme/better-editor/engine/id";
 import { placeholderExtension } from "@acme/better-editor/engine/placeholder";
 import { BlockMarquee } from "@acme/better-editor/ui/block-marquee";
-import { blockPresentationExtensions } from "@acme/better-editor/ui/block-presentation";
 import { EditorContent } from "@acme/better-editor/ui/editor-content";
 import { EditorRoot } from "@acme/better-editor/ui/editor-root";
 import { SlashMenu } from "@acme/better-editor/ui/slash-menu";
@@ -14,6 +13,7 @@ import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import preview from "../../../.storybook/preview";
 import { noteCommands } from "./block-commands";
+import { blockViews } from "./block-views";
 import { ReferenceViews, useReferenceViews } from "./reference-views";
 
 const text = (content: string): DocumentBlock => ({
@@ -41,7 +41,7 @@ function Note({
   const views = useReferenceViews();
   const [extensions] = useState(() => [
     views.extension,
-    ...blockPresentationExtensions(),
+    ...blockViews(),
     placeholderExtension.configure({
       emptyDocument: () => placeholder,
     }),
@@ -85,14 +85,18 @@ const meta = preview.meta({
 const dark = { globals: { theme: "dark" } };
 const phone = { globals: { viewport: { value: "mobile" } } };
 
-/** Drag from the margin beside "Book the ferry" to the next line. */
-async function dragFromMargin(canvasElement: HTMLElement) {
+/** Drag from the margin beside one text to another one. */
+async function dragFromMargin(
+  canvasElement: HTMLElement,
+  start = "Book the ferry",
+  end = "Ask Ana about the keys",
+) {
   const canvas = within(canvasElement);
-  const first = await canvas.findByText("Book the ferry");
+  const first = await canvas.findByText(start);
   const page = canvasElement.querySelector("section")?.parentElement;
   if (!page) throw new Error("The note is not on screen");
   const from = first.getBoundingClientRect();
-  const to = canvas.getByText("Ask Ana about the keys").getBoundingClientRect();
+  const to = canvas.getByText(end).getBoundingClientRect();
   await userEvent.pointer([
     {
       coords: { clientX: from.right + 12, clientY: from.top + 5 },
@@ -103,7 +107,7 @@ async function dragFromMargin(canvasElement: HTMLElement) {
   ]);
   return {
     release: () => userEvent.pointer([{ keys: "[/MouseLeft]", target: page }]),
-    selected: () => canvasElement.querySelectorAll("[data-block-selected]"),
+    selected: () => canvasElement.querySelectorAll("[data-selected]"),
   };
 }
 
@@ -257,8 +261,54 @@ export const TableOfContents = meta.story({
   },
 });
 
+const cell = (content: string) => ({ content, type: "tableCell" as const });
+
+/** One color covers each selected block, whatever is drawn inside it. */
+export const SelectedCodeAndTable = meta.story({
+  args: {
+    blocks: [
+      text("Before"),
+      { content: "let beans = 12;", id: createEditorId(), type: "codeBlock" },
+      {
+        content: {
+          rows: [
+            { cells: [cell("Bed"), cell("Beans")] },
+            { cells: [cell("North"), cell("Twelve")] },
+          ],
+          type: "tableContent",
+        },
+        id: createEditorId(),
+        type: "table",
+      },
+      text("After"),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const { release, selected } = await dragFromMargin(
+      canvasElement,
+      "Before",
+      "Twelve",
+    );
+    await waitFor(() =>
+      expect(
+        [...selected()].map((block) => block.getAttribute("data-block-type")),
+      ).toEqual(["paragraph", "codeBlock", "table"]),
+    );
+    await release();
+    for (const block of selected()) {
+      const color = getComputedStyle(block, "::before");
+      await expect(color.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      await expect(Number.parseFloat(color.height)).toBeCloseTo(
+        block.getBoundingClientRect().height,
+        0,
+      );
+    }
+  },
+});
+
 export const DarkEmptyNote = EmptyNote.extend(dark);
 export const DarkSlashCommands = SlashCommands.extend(dark);
+export const DarkSelectedCodeAndTable = SelectedCodeAndTable.extend(dark);
 export const DarkCallout = Callout.extend(dark);
 export const PhoneCallout = Callout.extend(phone);
 export const DarkTableOfContents = TableOfContents.extend(dark);

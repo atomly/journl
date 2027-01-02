@@ -170,7 +170,7 @@ test("several selected blocks have one handle", async ({ page }) => {
 });
 
 for (const place of ["page", "journal"])
-  test(`the handle is level with the frame of its block and doesn't touch it on a ${place}`, async ({
+  test(`the handle is level with the color of its block and doesn't touch it on a ${place}`, async ({
     page,
   }) => {
     const blocks = [
@@ -199,7 +199,7 @@ for (const place of ["page", "journal"])
     const handle = blockHandle(page);
     const text = (name: string) => editor.getByText(name, { exact: true });
     for (const [name, beside, above, below] of [
-      // The frame has the empty space around a heading and a table too.
+      // The color has the empty space around a heading and a table too.
       ["Heading", text("Heading"), 18, 4],
       ["Outer", text("Outer"), 4, 4],
       ["Inner", text("Inner"), 4, 4],
@@ -214,14 +214,16 @@ for (const place of ["page", "journal"])
       await expect
         .poll(async () => {
           const frame = await editor
-            .locator("[data-block-outline]")
+            .locator("[data-selected]")
             .evaluate((block) => {
               const { bottom, left, top } = block.getBoundingClientRect();
-              const { outlineOffset, outlineWidth } = getComputedStyle(block);
-              const out =
-                Number.parseFloat(outlineWidth) +
-                Number.parseFloat(outlineOffset);
-              return { bottom, left: left - out, top };
+              // The color is a bit wider than the block.
+              const color = getComputedStyle(block, "::before");
+              return {
+                bottom,
+                left: left + Number.parseFloat(color.left),
+                top,
+              };
             });
           const grip = await boxOf(handle);
           return {

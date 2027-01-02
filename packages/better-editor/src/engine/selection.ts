@@ -17,12 +17,13 @@ import { blockId } from "./block-id";
 import { findBlock } from "./identity";
 
 /**
- * One or more whole neighbouring blocks, with everything inside them.
+ * One or more whole neighbouring blocks, with everything inside them. Any
+ * selection of whole blocks is one of these, however it was made.
  *
  * Another person can remove the selected blocks at any time, so mapping falls
  * back to a cursor nearby instead of failing.
  */
-export class BlockRangeSelection extends Selection {
+export class BlockSelection extends Selection {
   /** Yjs collaboration stores this to restore the selection after an edit. */
   readonly depth: number;
 
@@ -53,12 +54,26 @@ export class BlockRangeSelection extends Selection {
     const $end = doc.resolve($to.posAtIndex($to.indexAfter(depth), depth));
     if ($start.pos >= $end.pos) throw new RangeError("No blocks to select");
     return anchor > head
-      ? new BlockRangeSelection($end, $start)
-      : new BlockRangeSelection($start, $end);
+      ? new BlockSelection($end, $start)
+      : new BlockSelection($start, $end);
+  }
+
+  /** Select the block that starts at `pos`. */
+  static at(doc: Node, pos: number) {
+    const block = doc.nodeAt(pos);
+    if (!block) throw new RangeError("No block to select");
+    return BlockSelection.create(doc, pos, pos + block.nodeSize);
+  }
+
+  /** Select the blocks between two positions, in the same direction as these. */
+  reselect(doc: Node, start: number, end: number) {
+    return this.anchor > this.head
+      ? BlockSelection.create(doc, end, start)
+      : BlockSelection.create(doc, start, end);
   }
 
   static override fromJSON(doc: Node, json: { anchor: number; head: number }) {
-    return BlockRangeSelection.create(doc, json.anchor, json.head);
+    return BlockSelection.create(doc, json.anchor, json.head);
   }
 
   override toJSON() {
@@ -72,7 +87,7 @@ export class BlockRangeSelection extends Selection {
 
   override eq(other: Selection) {
     return (
-      other instanceof BlockRangeSelection &&
+      other instanceof BlockSelection &&
       other.anchor === this.anchor &&
       other.head === this.head
     );
@@ -83,23 +98,34 @@ export class BlockRangeSelection extends Selection {
   }
 
   override getBookmark() {
-    return blockRangeBookmark(this.anchor, this.head);
+    return blockBookmark(this.anchor, this.head);
   }
 
-  /** Removing every child of a block also removes the group around them. */
+  /** The blocks themselves, without the ones around them. */
+  override content() {
+    return this.$from.doc.slice(this.from, this.to);
+  }
+
+  /**
+   * Removing every child of a block also removes the group around them.
+   *
+   * The cursor stays on the side that the blocks were selected from, which for a
+   * box is above them, so that another Backspace or Delete goes on from there.
+   */
   override replace(tr: Transaction, content?: Slice) {
     if (content?.size) return super.replace(tr, content);
     const { $from, $to, depth } = this;
     const all = $from.pos === $from.start() && $to.pos === $from.end();
     const from = all && depth ? $from.before() : $from.pos;
     tr.delete(from, all && depth ? $from.after() : $to.pos);
-    tr.setSelection(Selection.near(tr.doc.resolve(from), -1));
+    const side = this.anchor > this.head ? 1 : -1;
+    tr.setSelection(Selection.near(tr.doc.resolve(from), side));
   }
 }
-BlockRangeSelection.prototype.visible = false;
+BlockSelection.prototype.visible = false;
 // Yjs collaboration restores a selection of whole blocks by this name.
 try {
-  Selection.jsonID("nodeRange", BlockRangeSelection);
+  Selection.jsonID("nodeRange", BlockSelection);
 } catch (error) {
   // A name can only be registered once, but hot reload runs this file again.
   if (!(error instanceof RangeError)) throw error;
@@ -109,19 +135,19 @@ function isBlockGroup(node: Node) {
   return node.type.name === "doc" || node.type.name === "betterEditorChildren";
 }
 
-function blockRangeBookmark(anchor: number, head: number): SelectionBookmark {
+function blockBookmark(anchor: number, head: number): SelectionBookmark {
   return {
     // Blocks added right before or after the selection stay out of it.
     map: (mapping) => {
       const forward = anchor < head ? 1 : -1;
-      return blockRangeBookmark(
+      return blockBookmark(
         mapping.map(anchor, forward),
         mapping.map(head, -forward),
       );
     },
     resolve: (doc) => {
       try {
-        return BlockRangeSelection.create(doc, anchor, head);
+        return BlockSelection.create(doc, anchor, head);
       } catch {
         const pos = Math.min(anchor, head, doc.content.size);
         return Selection.near(doc.resolve(pos));
@@ -173,21 +199,14 @@ export function restoreSelection(
   tr: Transaction,
 ) {
   const { doc, selection } = before;
-  if (selection instanceof BlockRangeSelection) {
+  if (selection instanceof BlockSelection) {
     const first = doc.nodeAt(selection.from);
     const last = doc.resolve(selection.to).nodeBefore;
     const start = first && findBlock(tr.doc, blockId(first));
     const end = last && findBlock(tr.doc, blockId(last));
     if (start && end && start.pos <= end.pos) {
       const to = end.pos + end.node.nodeSize;
-      const backward = selection.anchor > selection.head;
-      tr.setSelection(
-        BlockRangeSelection.create(
-          tr.doc,
-          backward ? to : start.pos,
-          backward ? start.pos : to,
-        ),
-      );
+      tr.setSelection(selection.reselect(tr.doc, start.pos, to));
       return;
     }
   }

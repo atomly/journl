@@ -68,7 +68,7 @@ test("the block menu changes the type and color of every selected block", async 
   await page.mouse.down();
   await page.mouse.move(second.x + 20, second.y + 10, { steps: 6 });
   await page.mouse.up();
-  await expect(editor.locator("[data-block-selected]")).toHaveCount(2);
+  await expect(editor.locator("[data-selected]")).toHaveCount(2);
 
   /** A menu is still on screen while it closes, next to the one that opens. */
   const allClosed = () => expect(page.getByRole("menu")).toHaveCount(0);

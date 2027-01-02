@@ -64,7 +64,7 @@ const mouseOnly = (isMobile: boolean) =>
 
 const selected = (editor: Locator) =>
   editor
-    .locator("[data-block-selected] > * > [data-better-editor-body]")
+    .locator("[data-selected] [data-better-editor-body]")
     .filter({ visible: true });
 
 test("a box from blank space selects whole blocks, and a click there ends that", {
@@ -110,6 +110,23 @@ test("a box from blank space selects whole blocks, and a click there ends that",
   await selectLines(line("Last line"));
   await expectSelected(page, "Last line");
   await expect(selected(editor)).toHaveCount(0);
+});
+
+test("a right click on selected blocks opens the menu for all of them", {
+  tag: "@computer",
+}, async ({ page }) => {
+  const names = ["Tea", "Bread", "Jam"];
+  const editor = await openNote(
+    page,
+    names.map((name) => block("paragraph", name)),
+  );
+  const line = (text: string) => editor.getByText(text);
+  await drag(page, editor, line("Tea"), line("Bread"));
+  await page.mouse.up();
+  await line("Bread").click({ button: "right" });
+  await expect(selected(editor)).toHaveText(["Tea", "Bread"]);
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  await expectOutline(editor, ["Jam"]);
 });
 
 test("a drag from an empty block or beside a short line selects blocks", async ({
@@ -232,8 +249,8 @@ test.describe("in the journal", () => {
     await page.mouse.move(text.x + 20, text.y + text.height - 2, { steps: 8 });
     await page.mouse.up();
     await expect(selected(entry)).not.toHaveCount(0);
-    const all = await page.locator("[data-block-selected]").count();
-    expect(await entry.locator("[data-block-selected]").count()).toBe(all);
+    const all = await page.locator("[data-selected]").count();
+    expect(await entry.locator("[data-selected]").count()).toBe(all);
   });
 
   test("between two days, a drag selects in the day that it goes towards", async ({
@@ -256,8 +273,8 @@ test.describe("in the journal", () => {
     });
     await page.mouse.up();
     await expect(selected(day)).not.toHaveCount(0);
-    const all = await page.locator("[data-block-selected]").count();
-    expect(await day.locator("[data-block-selected]").count()).toBe(all);
+    const all = await page.locator("[data-selected]").count();
+    expect(await day.locator("[data-selected]").count()).toBe(all);
   });
 });
 

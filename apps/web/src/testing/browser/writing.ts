@@ -333,13 +333,28 @@ export async function expectNoDropLine(page: Page) {
   await expect.poll(() => dropLines(page)).toEqual([]);
 }
 
-/** The line around the block of an element. It shows when the block is selected. */
-export function frameOf(element: Locator): Promise<string> {
-  return element.evaluate((node) => {
-    const block = node.closest("[data-better-editor-block]");
-    if (!block) throw new Error("It is not in a block");
-    return getComputedStyle(block).outline;
-  });
+/** Wait until the color of a selection covers all of this, such as a card. */
+export async function expectShaded(part: Locator) {
+  await expect
+    .poll(() =>
+      part.evaluate((node) => {
+        const block = node.closest<HTMLElement>("[data-selected]");
+        if (!block) return "not selected";
+        const shade = getComputedStyle(block, "::before");
+        if (shade.backgroundColor === "rgba(0, 0, 0, 0)") return "no color";
+        const inside = node.getBoundingClientRect();
+        const around = block.getBoundingClientRect();
+        const left = around.left + Number.parseFloat(shade.left);
+        const top = around.top + Number.parseFloat(shade.top);
+        return inside.left >= left &&
+          inside.top >= top &&
+          inside.right <= left + Number.parseFloat(shade.width) &&
+          inside.bottom <= top + Number.parseFloat(shade.height)
+          ? "shaded"
+          : "shaded in part";
+      }),
+    )
+    .toBe("shaded");
 }
 
 /** The color of these words. */

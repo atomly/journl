@@ -10,7 +10,6 @@ import { clipboardText } from "../serialization/clipboard";
 import { copiedSlice } from "../serialization/copied-slice";
 import type { DocumentDefinition } from "../spec/types";
 import { blockDragExtension } from "./block-drag";
-import { blockOutlineExtension } from "./block-outline";
 import { blockSelectionExtension } from "./block-selection";
 import { clipboardPasteExtension } from "./clipboard-paste";
 import { gapCursorExtension } from "./commands";
@@ -24,6 +23,7 @@ import { meantBlockExtension } from "./meant-block";
 import { phoneEnterExtension } from "./phone-enter";
 import { safeEditorUrl } from "./schema";
 import { nearestCursor } from "./selection";
+import { selectionMarkExtension } from "./selection-mark";
 import { suggestionExtension } from "./suggestions";
 import { toggleExtension } from "./toggle";
 import { writingExtension } from "./writing-extension";
@@ -211,7 +211,7 @@ export function mountEditor({
       identityExtension(() => createEditorId()),
       toggleExtension,
       blockSelectionExtension,
-      blockOutlineExtension,
+      selectionMarkExtension,
       listNumberingExtension,
     ],
     onBeforeCreate: ({ editor }) => {

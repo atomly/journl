@@ -10,11 +10,7 @@ import {
   DropdownMenuSubTrigger,
 } from "@acme/ui/dropdown-menu";
 import type { Editor } from "@tiptap/core";
-import {
-  type EditorState,
-  NodeSelection,
-  type Transaction,
-} from "@tiptap/pm/state";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { cn } from "cn";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -27,8 +23,8 @@ import {
   useRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { selectBlocks } from "../engine/block-selection";
 import { selectedBlocks } from "../engine/commands";
-import { blockAt } from "../engine/identity";
 import { EditorMenuItem } from "./controls";
 import { useEditorInstance, useEditorSelector } from "./editor-root";
 
@@ -56,10 +52,7 @@ function targetState({ blockId }: Target, state: EditorState) {
   if (selected.length > 1 && selected.some(({ id }) => id === blockId))
     return state;
   try {
-    const { pos } = blockAt(state.doc, blockId);
-    return state.apply(
-      state.tr.setSelection(NodeSelection.create(state.doc, pos)),
-    );
+    return state.apply(selectBlocks(state, blockId, blockId));
   } catch {
     return null;
   }

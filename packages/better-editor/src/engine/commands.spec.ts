@@ -17,6 +17,7 @@ import { openPrivateDocument } from "./editor";
 import { blockAt, identityExtension } from "./identity";
 import { keysExtension } from "./keys";
 import { captureLink } from "./links";
+import { BlockSelection } from "./selection";
 
 const p = (id: string, text = id) =>
   parseBlock({ content: text, id, type: "paragraph" });
@@ -339,7 +340,7 @@ test("block selection, duplication, and checklist shortcuts use normal editor tr
     key("Enter", true);
     expect(blocks()[0]).toMatchObject({ id: "task", props: { checked: true } });
     key("Escape");
-    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection).toBeInstanceOf(BlockSelection);
     key("Enter");
     expect(editor.state.selection).toBeInstanceOf(TextSelection);
     expect(blocks()).toHaveLength(1);
@@ -393,7 +394,7 @@ test("a handle outside the selected range selects only its own block", () => {
       ),
     );
     const selection = blockDragSelection(editor.state, "c");
-    expect(selection).toBeInstanceOf(NodeSelection);
+    expect(selection).toBeInstanceOf(BlockSelection);
     expect(selection.from).toBe(blockAt(editor.state.doc, "c").pos);
   } finally {
     editor.destroy();

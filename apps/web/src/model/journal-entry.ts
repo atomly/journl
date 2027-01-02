@@ -149,10 +149,9 @@ async function readReservations(
       .select({
         date: JournalReservation.date,
         document: savedCopy,
-        documentId: JournalReservation.document_id,
       })
       .from(JournalReservation)
-      .leftJoin(
+      .innerJoin(
         DocumentCollaboration,
         eq(DocumentCollaboration.document_id, JournalReservation.document_id),
       )
@@ -175,10 +174,7 @@ async function readReservations(
   const taken = new Set([...reservations, ...entries].map(({ date }) => date));
   return {
     missing: wanted.filter((date) => !taken.has(date)),
-    rows: reservations.map(({ date, document, documentId }) => ({
-      date,
-      document: document ?? emptyDocument(documentId),
-    })),
+    rows: reservations,
   };
 }
 
@@ -226,11 +222,6 @@ export async function convertEntryToPage(
     { document_id: documentId, title, updated_at: current.updated_at },
     { parent_node_id: parentNodeId },
   );
-  const replacement = await createDocument(tx, author);
-  await tx
-    .update(JournalEntry)
-    .set({ document_id: replacement.id, updated_at: replacement.updated_at })
-    .where(eq(JournalEntry.id, current.id));
   const reference = parseBlock({
     id: crypto.randomUUID(),
     props: {
@@ -243,6 +234,11 @@ export async function convertEntryToPage(
     },
     type: "referenceCard",
   });
+  const replacement = await createDocument(tx, author, [reference]);
+  await tx
+    .update(JournalEntry)
+    .set({ document_id: replacement.id, updated_at: replacement.updated_at })
+    .where(eq(JournalEntry.id, current.id));
   await saveBlocks(tx, replacement, [
     {
       args: {

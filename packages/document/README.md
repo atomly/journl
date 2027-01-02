@@ -8,10 +8,9 @@ editing, shared documents and server merges. The [schemas](src/schema.ts) that
 check stored blocks and the assistant's edits are built from it, so a block is
 only described there. Headless edits and exports use
 the same validators through framework-free BetterEditor modules. Reading
-rows never starts a browser editor or opens a database connection. The app
-reads block rows and sibling edges to initialize a shared document. After
-that, the [document writer](../../apps/web/src/documents/document-adapter.ts)
-updates the rows and shared state in one transaction. See
+rows never starts a browser editor or opens a database connection. The [editor
+server](../../apps/web/src/documents/editor-server.ts) updates the rows and the
+shared document in one transaction. See
 [ADR 0018](../../docs/decisions/0018-better-editor-definitions.md#open-a-saved-copy-and-edit-it).
 
 Tables use `tableCell` objects for every cell, including unformatted text.

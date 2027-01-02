@@ -6,8 +6,8 @@ import { Document } from "./document.schema.ts";
  * entry, or a future type).
  *
  * Block rows remain the readable copy used by search, references and the API.
- * A commit updates both in one transaction. The row is created the first time
- * someone opens the document for editing.
+ * A save updates both in one transaction. The row is created with the document.
+ * Without it, no editor opens the document.
  */
 export const DocumentCollaboration = snakeCase.table.withRLS(
   "document_collaboration",
@@ -16,21 +16,26 @@ export const DocumentCollaboration = snakeCase.table.withRLS(
       .uuid()
       .primaryKey()
       .references(() => Document.id, { onDelete: "cascade" }),
-    /** Number of accepted commits. Each commit advances it by one. */
+    /** Goes up by one with every save. */
     revision: t.integer().notNull().default(0),
     /** Complete Yjs document, base64 encoded. */
     state: t.text().notNull(),
     /**
-     * Last revision that moved, removed or replaced a block. Yjs cannot always
-     * merge text typed before such a change, so older edits are checked first.
+     * Only for going back to the version before 2027-01. It compares an older
+     * edit with everything since then.
      */
     structure_revision: t.integer().notNull().default(0),
   }),
 );
 
 /**
- * One accepted write. The writer chooses the ID, so repeating a request after
- * a lost response returns the original result instead of writing twice.
+ * Work that is saved once by its ID, because it arrives again after a lost
+ * answer. Yjs can't recognise either of the two:
+ *
+ * - The assistant's run, in `/api/ai/document-writer`. Each try writes new text.
+ * - The new title of a page, in `renamePage`. It is no part of the note.
+ *
+ * Edits from a browser need no ID. Yjs knows if a note has them already.
  */
 export const DocumentCommit = snakeCase.table.withRLS(
   "document_commit",

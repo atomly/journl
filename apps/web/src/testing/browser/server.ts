@@ -22,6 +22,7 @@ import postgres from "postgres";
 import { MASTRA_SCHEMA } from "../../ai/mastra/memory/schema";
 import { insertEdge } from "../../model/tree/order";
 import { createTestTables } from "../postgres-schema";
+import { storeValues } from "../store-values";
 import { startAIGatewayStub } from "./ai-gateway";
 import { blockTypeExamples } from "./block-type-examples";
 import { browserFixture as data, fixtureId } from "./data";
@@ -848,6 +849,7 @@ try {
         })),
       );
   }
+  await storeValues(db);
   // Historical provider errors reproduce restored-history validation failures.
   // Seed only this disposable database, never an application database.
   const chatStore = new PostgresStore({

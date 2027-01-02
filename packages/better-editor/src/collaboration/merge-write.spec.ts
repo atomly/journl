@@ -73,19 +73,14 @@ async function saveBoth(
   second: Uint8Array,
 ) {
   const saved = mergeWrite({
-    ancestor: base,
     definition: testDocument,
-    stale: false,
     state: base,
-    structureChanged: false,
     update: first,
   });
   const merged = mergeWrite({
     ancestor: base,
     definition: testDocument,
-    stale: true,
     state: saved.state,
-    structureChanged: saved.structural,
     update: second,
   });
   return merged.after;
@@ -180,9 +175,7 @@ test("a writer moves a block it saved earlier, before seeing the text typed in i
     ancestor: base,
     definition: testDocument,
     resumes: added.update,
-    stale: true,
     state: typed.state,
-    structureChanged: false,
     update: mergeCollaborationUpdates([added.update, moved.update]),
   });
 
@@ -192,6 +185,37 @@ test("a writer moves a block it saved earlier, before seeing the text typed in i
     { id: "b" },
   ]);
 });
+
+test.each([
+  ["", "one", "two"],
+  [", beside other changes", "one", "two"],
+])(
+  "two people who typed in a block that a third one removed both keep their text%s",
+  async (beside, first, second) => {
+    // Each of them brought it back, because text that somebody types stays.
+    const base = createState(block("a"), block("b"));
+    const back = (text: string) => [
+      insert("gone", null, "a"),
+      write("gone", text),
+      ...(beside ? [move("b", null), write("b", `b ${text}`)] : []),
+    ];
+
+    const merged = await saveBoth(
+      base,
+      edit(base, ...back(first)).update,
+      edit(base, ...back(second)).update,
+    );
+
+    const found = merged.filter(({ id }) => id === "gone");
+    expect(found).toHaveLength(1);
+    const text = plain(found[0]?.content);
+    expect([text.length, text.includes(first), text.includes(second)]).toEqual([
+      first.length + second.length,
+      true,
+      true,
+    ]);
+  },
+);
 
 test("two people each move a short block and add to it", async () => {
   const base = createState(block("a"), block("buy milk"), block("c"));

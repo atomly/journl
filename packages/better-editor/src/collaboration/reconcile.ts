@@ -81,13 +81,11 @@ function keepsBlocks(
   const known = ids(base);
   const ours = ids(ordered(saved));
   const theirs = ids(ordered(incoming));
+  // Both brought back a block that somebody removed. It is there twice then.
+  if ([...ours].some((id) => theirs.has(id) && !known.has(id))) return false;
   const isKept = (id: string) =>
     !known.has(id) || (ours.has(id) && theirs.has(id));
   return [...ours, ...theirs].every((id) => merged.has(id) || !isKept(id));
-}
-
-function blockOrder(rows: BlockRows) {
-  return JSON.stringify(rows.map(({ id, parent }) => [id, parent]));
 }
 
 /**
@@ -99,7 +97,7 @@ function blockOrder(rows: BlockRows) {
  * went missing, the Yjs result is right. Otherwise the blocks are merged by
  * `mergeBlocks`, and the candidate is changed to match.
  *
- * @param options.ancestor - Shared state both edits started from, if still available.
+ * @param options.ancestor - Shared state both edits started from.
  * @param options.current - Saved document before the incoming update.
  * @param options.candidate - Saved document with the update applied. May be changed.
  * @param options.update - The incoming Yjs update.
@@ -109,14 +107,13 @@ function blockOrder(rows: BlockRows) {
  * @returns Whether the merge could be done safely.
  */
 export function reconcileConcurrentStructure(options: {
-  ancestor: Uint8Array | undefined;
+  ancestor: Uint8Array;
   current: SharedDocument;
   candidate: SharedDocument;
   update: Uint8Array;
   resumes?: Uint8Array;
 }): boolean {
   const { ancestor, candidate, current, resumes, update } = options;
-  if (!ancestor) return false;
   const definition = current.definition;
   if (candidate.definition !== definition)
     throw new Error("Cannot reconcile distinct definitions");
@@ -355,42 +352,4 @@ function mergedTable(options: {
     change.destroy();
     merged.destroy();
   }
-}
-
-/**
- * Whether an edit moved, removed, retyped, rebuilt or split any existing block.
- * Typing and inserting new blocks do not count, because Yjs merges those. Any
- * change of a table does.
- *
- * @param deletes - Whether the edit also deleted something.
- */
-export function changedStructure(
-  before: readonly DocumentBlock[],
-  identities: ReadonlyMap<string, string>,
-  candidate: SharedDocument,
-  after: readonly DocumentBlock[],
-  deletes: boolean,
-) {
-  const previousRows = ordered(before);
-  const { replaced, touched } = changesSince(
-    previousRows,
-    identities,
-    candidate,
-    after,
-  );
-  // Whether two changes of a table fit together takes a comparison as well.
-  const isTouchedTable = ({ data, id }: BlockRows[number]) =>
-    isTable(data.content) && touched.has(id);
-  if (replaced.size || previousRows.some(isTouchedTable)) return true;
-  const previousIds = new Set(previousRows.map((row) => row.id));
-  const surviving = ordered(after).filter((row) => previousIds.has(row.id));
-  if (blockOrder(previousRows) !== blockOrder(surviving)) return true;
-  // Yjs merges a new block. But one with text, in an edit that also deleted
-  // some, can hold the end of a block that was split.
-  return (
-    deletes &&
-    ordered(after).some(
-      ({ data, id }) => !previousIds.has(id) && !!textOf(data)?.length,
-    )
-  );
 }

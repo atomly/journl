@@ -4,7 +4,7 @@ import { testWorkspace } from "~/testing/workspace";
 
 const mocks = vi.hoisted(() => ({
   document: vi.fn(),
-  draft: vi.fn(),
+  open: vi.fn(),
   page: vi.fn(),
   quota: vi.fn(),
   session: vi.fn(),
@@ -29,12 +29,14 @@ vi.mock("@acme/db/usage", async (original) => ({
 vi.mock("~/ai/server/document-writer", () => ({
   streamDocumentWriter: mocks.stream,
 }));
-vi.mock("~/documents/document-adapter", () => ({
-  documentServer: () => ({ open: mocks.draft }),
+vi.mock("~/documents/editor-server", () => ({
+  editorServer: { open: mocks.open },
+  RunSavedError: class RunSavedError extends Error {},
 }));
 vi.mock("~/env", () => ({ env: { NODE_ENV: "test" } }));
 
 import { DocumentError } from "@acme/better-editor/collaboration/document-transport";
+import { RunSavedError } from "~/documents/editor-server";
 import { documentProtocol } from "~/documents/protocol";
 import { POST } from "./route";
 
@@ -149,10 +151,11 @@ test("does not start generation for an aborted request", async () => {
   expect(mocks.stream).not.toHaveBeenCalled();
 });
 
-test("writes to the saved document through a server draft", async () => {
+test("writes to the saved document on the server", async () => {
   const saved = [{ content: "Saved", id: "a", type: "paragraph" }];
-  const save = vi.fn();
-  mocks.draft.mockResolvedValue({ blocks: saved, save });
+  let blocks = saved;
+  const update = vi.fn();
+  mocks.open.mockResolvedValue({ getBlocks: () => blocks, update });
   const runId = "00000000-0000-4000-8000-000000000003";
   const body = {
     ...input,
@@ -167,8 +170,22 @@ test("writes to the saved document through a server draft", async () => {
   expect((await POST(req)).status).toBe(200);
   const options = mocks.stream.mock.calls[0]?.[0];
   expect(options.request.blocks).toEqual(saved);
-  await options.commit([]);
-  expect(save).toHaveBeenCalledWith([], { id: runId, signal: req.signal });
+  expect(mocks.open).toHaveBeenCalledWith(
+    body.saveTo.documentId,
+    expect.objectContaining({
+      run: { id: runId, signal: req.signal },
+      userId: owner.id,
+    }),
+  );
+  expect(await options.commit([])).toEqual({ changed: false });
+  expect(update).toHaveBeenCalledWith([]);
+  update.mockImplementationOnce(async () => {
+    blocks = [...saved];
+  });
+  expect(await options.commit([])).toEqual({ changed: true });
+  // An earlier try of the same run is saved, and its answer was lost.
+  update.mockRejectedValueOnce(new RunSavedError());
+  expect(await options.commit([])).toEqual({ changed: true });
 
   expect(mocks.document.mock.calls[0]?.[0].where).toEqual({
     id: body.saveTo.documentId,
@@ -176,9 +193,9 @@ test("writes to the saved document through a server draft", async () => {
   });
   mocks.document.mockResolvedValueOnce(undefined);
   expect((await POST(request(body))).status).toBe(404);
-  expect(mocks.draft).toHaveBeenCalledOnce();
+  expect(mocks.open).toHaveBeenCalledOnce();
 
-  mocks.draft.mockRejectedValue(new DocumentError("missing"));
+  mocks.open.mockRejectedValue(new DocumentError("missing"));
   expect((await POST(request(body))).status).toBe(404);
   const outdated = { ...body.saveTo, protocol: documentProtocol - 1 };
   expect((await POST(request({ ...body, saveTo: outdated }))).status).toBe(412);
@@ -193,7 +210,7 @@ test.each([
   "rejects unselected or foreign write targets before generation",
   async (workspace) => {
     expect((await POST(request({ ...input, workspace }))).status).toBe(403);
-    expect(mocks.draft).not.toHaveBeenCalled();
+    expect(mocks.open).not.toHaveBeenCalled();
     expect(mocks.page).not.toHaveBeenCalled();
     expect(mocks.stream).not.toHaveBeenCalled();
   },

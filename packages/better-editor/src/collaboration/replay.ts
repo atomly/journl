@@ -44,9 +44,7 @@ export function replayEdits({
       ancestor: from,
       definition,
       resumes: earlier,
-      stale: true,
       state: before,
-      structureChanged: true,
       update,
     }).state;
     earlier = update;
@@ -89,9 +87,7 @@ export function addIfClean({
       ancestor: from,
       definition,
       resumes,
-      stale: true,
       state,
-      structureChanged: true,
       update,
     });
     return shown === JSON.stringify(after) ? added : undefined;

@@ -1,10 +1,10 @@
-# 0015 · Merge overlapping edits in the browser and on the server
+# 0015 · Merge overlapping edits in the browser
 
 Accepted · 2026-12-18 · Retrospective
 
-The proposed revision of [0018](0018-better-editor-definitions.md#an-edit-is-never-too-old)
-keeps every starting state, so a write no longer pauses because its base expired.
-The merge rules stay.
+Since [0018](0018-better-editor-definitions.md#an-edit-is-never-too-old), only the
+side that made an edit merges it: the browser for what somebody types, and the
+server for its own edits. The merge rules stay.
 
 ## Context
 
@@ -14,37 +14,44 @@ increasingly old revision. The server eventually discards that starting state.
 
 ## Decision
 
-Use Yjs for ordinary typing. When structural edits overlap, BetterEditor can
-replay both sides from their common starting state and reconcile blocks and
-text. Run the same merge on the server and when a browser receives a newer saved
-state with unsent edits. Page titles save separately, with a merge in the
-browser.
+Use Yjs for ordinary typing. When two edits change the same thing, BetterEditor
+replays both sides from their common starting state and reconciles blocks and
+text. This runs where the edit was made, because only that side has the starting
+state. Page titles save separately, with a merge in the browser.
 
 ## When an ancestor is necessary
 
 ```mermaid
 flowchart TD
-    Start[Valid Yjs update] --> Overlap{Stale and structural?}
-    Overlap -->|No| Result[Use merged Yjs state]
-    Overlap -->|Yes| Base{Base available?}
-    Base -->|No| Pause[Keep unsaved edits for review]
-    Base -->|Yes| Replay[Reconstruct both versions from the base]
-    Replay --> Same{Shared target?}
-    Same -->|No| Result
-    Same -->|Yes| Reconcile[Merge affected blocks, text and tables]
+    Start[Valid Yjs update] --> Same{Did somebody change<br/>the same thing since?}
+    Same -->|No| Result[The server saves the joined Yjs state]
+    Same -->|Yes| Behind[The server saves nothing,<br/>and sends what is missing]
+    Behind --> Replay[The tab rebuilds both versions from its starting state]
+    Replay --> Reconcile[It merges blocks, text and tables]
+    Reconcile --> Start
 ```
 
-Malformed updates fail before saving. For a valid update that started on
-an older revision, a structural change on either side requires a check
-against the common base. Only if one side replaced a block the other side
-touched does the reconciler need to rebuild the result.
+Malformed updates fail before saving. For a valid one, the server looks at the
+Yjs items that the update adds, removes and builds on, and at those that were
+saved since. It asks the tab to repeat the edit in these cases:
+
+| The update | Since then, somebody |
+| --- | --- |
+| Writes into a block, a cell or a list of blocks | Removed or replaced it |
+| Removes a block, or text | Wrote in it, or removed it too |
+| Moves, splits, joins or replaces a block | Changed the same block |
+| Changes the size of a table | Changed the same table |
+| Adds a block that was removed | Brought the same block back |
+
+Anything else joins without a question. Typing in one paragraph never waits for
+somebody who moves another one.
 
 A move or type change can rebuild a block. The shared text object that
 received another writer’s typing may no longer be the one visible in the
 result. In those cases the reconciler can compare block identities and both
 versions with the common ancestor. It uses exact typed letters when available.
-A server-side writer can supply its own saved base, so even a long-running
-agent can finish after ordinary commit snapshots have expired.
+A server-side writer keeps the version that it started from, so even a
+long-running agent can finish.
 
 ### A deletion while another tab keeps typing
 
@@ -53,11 +60,14 @@ other appends ` tonight`. Reinstating the original paragraph would undo the
 deletion. Accepting the removal alone would lose the new typing. The merge
 keeps the newly typed characters while applying the deletion of “tea”.
 
-The second tab may already be typing more before it sees that result. Its
-next update can include previously acknowledged changes. The `resumes`
-field identifies that repeated portion. Merging on receipt of a newer saved
-state advances the local base even if typing never pauses. Without that step
-each write would repeat more of the text that is already saved.
+The second tab may already be typing more before it hears of that. What it types
+next belongs to text that is saved, so the merge needs to know which part that
+is. An edit that stays on the device therefore keeps the edits before it in
+`resumes`.
+
+If somebody else saves while the tab repeats an edit, the tab has to do it again.
+It always starts from what was typed, never from an earlier repetition. So
+letters keep their place, however often it happens.
 
 ### Text is followed, not blocks
 
@@ -126,8 +136,7 @@ Yjs gets four things wrong, and the result still looks valid:
 - Writing in a removed row or column is gone.
 - Writing in a cell can be gone if somebody else put a reference into that cell.
 
-Such a write is refused, as for a missing base. The editor pauses and keeps the
-text. It is also refused if the cells don't show what happened:
+Such an edit is not sent. The editor pauses and keeps the text. It is also refused if the cells don't show what happened:
 
 - The result differs from what one person wrote in a cell that the other left
   alone.
@@ -169,10 +178,6 @@ opened. With a connection that is seconds of typing. Without one it can be much
 more, if this device already had the other person's table when the note opened.
 The typing is kept, and comes back after the discard.
 
-A change that is undone before the save leaves every block as it was, but it can
-write the letters or cells of a table again. So the next write is compared with
-it as well.
-
 ### Titles merge in the browser
 
 A rename says which title it replaces. If the page has another title by then,
@@ -201,9 +206,14 @@ A tab hears of renames elsewhere only for pages that it has open.
 
 ## Consequences
 
-Merging automatically avoids interrupting a writer for ordinary overlaps.
-Retaining only recent starting states limits snapshot storage per document. If a merge needs a state that is no longer available,
-leave the write unsaved and pause for review.
+Merging automatically avoids interrupting a writer for ordinary overlaps. The
+server never decides between two edits, and keeps no earlier versions for it.
+
+A move, or a join of two lines, waits while others type in that same block
+without a pause, because each repetition is late again. With a round trip of
+150 ms, we measured 1.5 seconds for one other person, 5 for two and 10 for three.
+With four it waits until they pause. The text is on screen and on the device
+meanwhile, and the typing of the others never waits.
 
 Moving a row while somebody else types in the same table pauses the second
 person, who has to copy their text and add it again.
@@ -216,8 +226,8 @@ the other writer deletes the original. Two insertions at the same position
 can also yield awkward prose. A structurally valid result cannot establish
 that the authors intended the combined sentence.
 
-Exercise both commit orders, steady typing across many revisions and a writer
-that no longer has a required base. Check the cursor and the next keystroke
+Exercise both commit orders, steady typing across many revisions and an edit
+that has to be repeated more than once. Check the cursor and the next keystroke
 as well as the final stored text. A correct snapshot with a displaced cursor
 still changes what the writer edits next.
 
@@ -225,7 +235,8 @@ still changes what the writer edits next.
 
 - [Text merge implementation](../../packages/better-editor/src/collaboration/merge-text.ts) documents the limits of inferring insertions.
 - [Tests of complete writes](../../packages/better-editor/src/collaboration/merge-write.spec.ts) run each case above in both save orders, and random pairs of edits.
-- [Table tests](../../packages/better-editor/src/collaboration/merge-tables.spec.ts) run each case in both save orders, on the server and in the browser.
+- [Tests of the server's check](../../packages/better-editor/src/engine/check-write.spec.ts) say which pairs of edits it joins, and which the tab repeats.
+- [Table tests](../../packages/better-editor/src/collaboration/merge-tables.spec.ts) run each case in both save orders.
 - [Title tests](../../apps/web/src/components/editor/page-titles.spec.ts) cover lost answers, closed tabs and renames from two devices.
 - [#556](https://github.com/atomly/journl/pull/556) added text, table and block merges.
 - [#557](https://github.com/atomly/journl/pull/557) applied the rules to complete writes.

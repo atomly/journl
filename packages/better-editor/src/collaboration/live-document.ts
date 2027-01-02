@@ -1,3 +1,5 @@
+import { Doc } from "yjs";
+import { markEdit, snapshotOf } from "../engine/check-write";
 import {
   createLiveReplica,
   createReplica,
@@ -15,13 +17,12 @@ import type {
 import {
   DocumentError,
   type DocumentSnapshot,
-  type DocumentWrite,
   decodeBytes,
   encodeBytes,
-  stateVectorOf,
 } from "./document-transport";
 import type { EditStorage, UnsentEdits } from "./edit-storage";
 import { addIfClean, join, replayEdits } from "./replay";
+import { readEdit, saveEdit } from "./save-edit";
 
 /** How long typing collects before it is sent. */
 const BATCH_MS = 100;
@@ -41,8 +42,6 @@ type Options = CollaborativeDocumentOptions<DocumentDefinition>;
 export type LiveDocument = ReturnType<typeof openLive>;
 /** An unsent edit, made on the saved copy and the edits before it. */
 type Edit = {
-  /** Names this content. It changes when the edit grows. */
-  id: string;
   update: Uint8Array;
   /** Nothing may be added or changed any more, because it may have been sent. */
   sealed: boolean;
@@ -188,7 +187,9 @@ function openLive({
   let left: LeftEdits | undefined;
   /** Edits typed here, oldest first. */
   let queue: Edit[] = [];
-  /** `saved` as it is sent and stored. Encoding it costs its size. */
+  /** Marks the edits that only delete, see `markEdit`. */
+  const marker = new Doc();
+  /** `saved` as it is stored. Encoding it costs its size. */
   let encoded: DocumentSnapshot | undefined = initial;
 
   let views = 0;
@@ -243,7 +244,10 @@ function openLive({
     let resumes = left?.shown;
     const edits = queue.map((edit) => {
       const update = join(resumes, edit.update);
-      const write = writeOf({ id: edit.id, resumes, update });
+      const write = {
+        update: encodeBytes(update),
+        ...(resumes && { resumes: encodeBytes(resumes) }),
+      };
       resumes = update;
       return { snapshot: snapshot(), write };
     });
@@ -301,11 +305,9 @@ function openLive({
     const last = queue.at(-1);
     if (last && !last.sealed) {
       last.update = join(last.update, update);
-      last.id = createEditorId();
     } else
       queue.push({
         dueAt: Date.now() + BATCH_MS,
-        id: createEditorId(),
         sealed: false,
         update,
       });
@@ -342,8 +344,8 @@ function openLive({
     for (const record of records) {
       // Each edit repeats the ones before it. If one does not fit, the next can
       // still seem to, without what was typed first.
-      const isComplete = record.edits.every(({ snapshot, write }) => {
-        const read = readWrite(snapshot, write);
+      const isComplete = record.edits.every((edit) => {
+        const read = readWrite(edit);
         const added = read && addIfClean({ ...read, definition, state });
         if (!added) return false;
         state = added;
@@ -423,49 +425,39 @@ function openLive({
     }
   }
 
-  function writeOf({
-    id,
-    resumes,
-    update,
-  }: Pick<Edit, "id" | "update"> & { resumes?: Uint8Array }): DocumentWrite {
-    return {
-      base: saved.revision,
+  function save(
+    edit: Parameters<typeof saveEdit>[0]["edit"],
+    { state }: typeof saved,
+  ) {
+    return saveEdit({
+      async commit(write) {
+        if (ended) throw new DocumentError("refused");
+        return transport.commit(write);
+      },
+      definition,
       documentId,
-      id,
-      stateVector: stateVectorOf(snapshot()),
-      update: encodeBytes(update),
-      ...(resumes && { resumes: encodeBytes(resumes) }),
-    };
-  }
-
-  /** @param base - The copy that the write was made on. */
-  async function commit(write: DocumentWrite, base: DocumentSnapshot) {
-    const receipt = await transport.commit(write);
-    if (receipt.saved) return receipt.latest;
-    const retried = await transport.commit({ ...write, baseState: base.state });
-    if (!retried.saved) throw new DocumentError("refused");
-    return retried.latest;
+      edit,
+      saved: state,
+    });
   }
 
   /** Send what closed tabs left. The document changes once, at the end. */
   async function sendLeft({ records, shown }: LeftEdits) {
-    let { revision, state } = saved;
+    let next = saved;
     for (const record of records)
-      for (const { snapshot, write } of record.edits) {
-        const has = { documentId, revision, state: encodeBytes(state) };
-        const stateVector = stateVectorOf(has);
+      for (const left of record.edits)
         try {
-          const latest = await commit({ ...write, stateVector }, snapshot);
-          revision = latest.revision;
-          state = join(state, decodeBytes(latest.update ?? write.update));
+          next = await save(
+            settle(() => readEdit(left)),
+            next,
+          );
         } catch (cause) {
           if (cause instanceof DocumentError && cause.reason === "refused")
             refuse(record);
           throw cause;
         }
-      }
     if (ended) return;
-    settle(() => accept({ revision, state }, queue, shown));
+    settle(() => accept(next, queue, shown));
     left = undefined;
     finished.push(...records.map(({ id }) => id));
     keep();
@@ -482,7 +474,7 @@ function openLive({
     // What was typed since is on screen too, and must not disappear.
     if (left?.complete.has(record)) return;
     const last = record.edits.at(-1);
-    const read = last && readWrite(last.snapshot, last.write);
+    const read = last && readWrite(last);
     if (!read) return;
     stopListening();
     try {
@@ -497,44 +489,37 @@ function openLive({
 
   async function sendEdit(edit: Edit) {
     edit.sealed = true;
-    const latest = await commit(writeOf(edit), snapshot());
+    const { update } = edit;
+    edit.update = markEdit(update, marker);
+    // Another tab that restores it has to send the same mark.
+    if (edit.update !== update) keep();
+    const made = { base: saved.state, update: edit.update };
+    const { isExact, ...next } = await save(made, saved);
     if (ended) return;
-    const { revision } = latest;
     const later = queue.slice(1);
-    // Without an update, the later edits were made on exactly this copy.
-    const isExact = latest.update === undefined;
-    const change = isExact ? edit.update : decodeBytes(latest.update ?? "");
-    const state = join(saved.state, change);
-    settle(() => accept({ revision, state }, later, edit.update, isExact));
+    settle(() => accept(next, later, edit.update, isExact));
     keep();
   }
 
   async function read() {
     const heard = announced;
-    const latest = await transport.read(documentId, stateVectorOf(snapshot()));
+    const known = encodeBytes(snapshotOf(saved.state));
+    const { revision, update } = await transport.read(documentId, known);
     if (ended) return;
-    const { revision, update } = latest;
     if (revision > saved.revision)
-      settle(() =>
-        accept(
-          {
-            revision,
-            state: update
-              ? join(saved.state, decodeBytes(update))
-              : saved.state,
-          },
-          queue,
-        ),
-      );
+      settle(() => {
+        const missing = update ? decodeBytes(update) : undefined;
+        accept({ revision, state: join(missing, saved.state) }, queue);
+      });
     unread = false;
     // Someone can have saved after the server answered. Read that next.
     if (announced === heard) announced = saved.revision;
   }
 
   /** The same answer would fail again, so do not ask for it again. */
-  function settle(work: () => void) {
+  function settle<Result>(work: () => Result) {
     try {
-      work();
+      return work();
     } catch (cause) {
       throw new DocumentError("refused", { cause });
     }
@@ -685,7 +670,7 @@ function openLive({
       let wasConnected = false;
       stopFollowing ??= transport.subscribe?.(documentId, {
         connected(connected) {
-          // It can drop because the document is gone or the session ended.
+          // It can drop because the document is gone, or may not be read any more.
           // Only a request can tell.
           const dropped = wasConnected && !connected;
           wasConnected = connected;
@@ -739,7 +724,7 @@ function openLive({
 }
 
 /** @returns Undefined if what the device returned is damaged. */
-function readWrite(snapshot: DocumentSnapshot, write: DocumentWrite) {
+function readWrite({ snapshot, write }: UnsentEdits["edits"][number]) {
   try {
     return {
       from: decodeBytes(snapshot.state),

@@ -1,12 +1,12 @@
-import { createDocumentServer } from "../collaboration/document-server";
 import { createDocumentSnapshot } from "../collaboration/document-snapshot";
 import {
   DocumentError,
   type DocumentListener,
   type DocumentTransport,
 } from "../collaboration/document-transport";
+import { readSaved } from "../collaboration/wire";
 import { parseBlock, testDocument } from "./contract";
-import { createMemoryAdapter } from "./memory-adapter";
+import { createMemoryDocuments } from "./memory-documents";
 
 /** One saved document, and browsers with a connection that can fail. */
 export function connectDocument(...ids: string[]) {
@@ -16,10 +16,23 @@ export function connectDocument(...ids: string[]) {
     definition: testDocument,
     documentId,
   });
-  const { adapter, changes } =
-    createMemoryAdapter<typeof testDocument>(snapshot);
-  const server = createDocumentServer({ adapter, definition: testDocument });
   const listeners = new Set<DocumentListener>();
+  const { changes, documents: server } = createMemoryDocuments(
+    {
+      broker: {
+        async publish(message) {
+          const saved = readSaved(message);
+          if (!saved) return;
+          const { revision, update } = saved;
+          for (const listener of [...listeners])
+            listener.update({ revision, update });
+        },
+        subscribe: async () => {},
+      },
+      definition: testDocument,
+    },
+    snapshot,
+  );
 
   /** A connection of one browser. */
   function connect(latency = 0) {
@@ -42,14 +55,7 @@ export function connectDocument(...ids: string[]) {
         await travel();
         network.commits++;
         if (network.refuse) throw new DocumentError(network.refuse);
-        const before = changes.length;
         const receipt = await server.commit(write);
-        const change = changes[before];
-        if (change) {
-          const { revision } = change.stored;
-          for (const listener of [...listeners])
-            listener.update({ revision, update: change.update });
-        }
         await travel();
         if (network.loseAnswers) {
           network.loseAnswers--;
@@ -57,11 +63,11 @@ export function connectDocument(...ids: string[]) {
         }
         return receipt;
       },
-      async read(id, stateVector) {
+      async read(id, known) {
         await travel();
         network.reads++;
         if (network.refuse) throw new DocumentError(network.refuse);
-        return server.read(id, stateVector);
+        return server.read(id, known);
       },
       subscribe(_id, listener) {
         const mine: DocumentListener = {
@@ -73,7 +79,7 @@ export function connectDocument(...ids: string[]) {
         listeners.add(mine);
         own.add(mine);
         listener.connected(network.online);
-        void adapter.load(documentId).then(({ revision }) => {
+        void server.load(documentId).then(({ revision }) => {
           if (listeners.has(mine)) mine.update({ revision });
         });
         return () => {
@@ -91,7 +97,7 @@ export function connectDocument(...ids: string[]) {
       /** The connection is back, and tells what was missed. */
       async reconnect() {
         network.online = true;
-        const { revision } = await adapter.load(documentId);
+        const { revision } = await server.load(documentId);
         for (const listener of [...listeners]) {
           listener.connected(true);
           listener.update({ revision });

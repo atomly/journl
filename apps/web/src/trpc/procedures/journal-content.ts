@@ -1,10 +1,8 @@
 import type { DocumentSnapshot } from "@acme/better-editor/collaboration/document-transport";
 import { and, asc, desc, eq, type SQL } from "@acme/db";
 import { Document, DocumentCollaboration, JournalEntry } from "@acme/db/schema";
-import { DocumentReadError } from "@acme/document";
 import type { KnownReferences } from "@acme/references";
 import { canEditDocument } from "~/documents/access";
-import { documentServer } from "~/documents/document-adapter";
 import { savedCopy } from "~/model/document";
 import { readKnownReferences } from "~/references/known-references";
 import type { TRPCContext } from "../trpc";
@@ -27,30 +25,10 @@ export type JournalContext = Pick<TRPCContext, "db" | "afterResponse"> & {
   workspaceId: string;
 };
 
-/** One unsupported document must not hide other dates or appear empty. */
-export async function readJournalContent(
-  {
-    date,
-    document_id,
-    document,
-  }: { date: string; document_id: string; document: DocumentSnapshot | null },
-  load: (documentId: string) => Promise<DocumentSnapshot>,
-): Promise<JournalListEntry> {
-  try {
-    const { documentId, revision, state } =
-      document ?? (await load(document_id));
-    return { date, document: { documentId, revision, state }, document_id };
-  } catch (error) {
-    if (!(error instanceof DocumentReadError)) throw error;
-    return { contentReadError: true, date, document_id };
-  }
-}
-
 /**
  * Read the dates that have writing, newest first unless you ask for `oldest`.
  *
- * Only the shared state is read. Block rows are needed once, the first time
- * someone opens the document.
+ * One day without a value must not hide the others, or appear empty.
  */
 export async function readEntries(
   ctx: JournalContext,
@@ -84,20 +62,17 @@ export async function readEntries(
     )
     .$dynamic();
   const rows = await (limit === undefined ? query : query.limit(limit));
-  const [entries, references] = await Promise.all([
-    Promise.all(
-      rows.map((row) =>
-        readJournalContent(row, (id) => documentServer(ctx).load(id)),
-      ),
-    ),
-    readKnownReferences(ctx.db, {
-      documentIds: rows.map((row) => row.document_id),
-      userId: ctx.session.user.id,
-      workspaceId: ctx.workspaceId,
-    }),
-  ]);
-  return entries.map((entry) => {
-    const known = entry.document_id && references.get(entry.document_id);
-    return known ? { ...entry, references: known } : entry;
+  const references = await readKnownReferences(ctx.db, {
+    documentIds: rows.map((row) => row.document_id),
+    userId: ctx.session.user.id,
+    workspaceId: ctx.workspaceId,
+  });
+  return rows.map(({ document, ...row }): JournalListEntry => {
+    const known = references.get(row.document_id);
+    return {
+      ...row,
+      ...(document ? { document } : { contentReadError: true }),
+      ...(known && { references: known }),
+    };
   });
 }

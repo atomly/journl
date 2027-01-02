@@ -8,6 +8,7 @@ const ANSWER_MS = 200;
 type Message =
   | { type: "who-is-open" }
   | { type: "open"; tab: string }
+  /** The `storageKey`. Tabs that are open already have this name for it. */
   | { type: "cleared"; account: string };
 
 function isMessage(value: unknown): value is Message {
@@ -28,7 +29,7 @@ export function openTab(locks = globalThis.navigator?.locks) {
   const channel = new BroadcastChannel(CHANNEL);
   const send = (message: Message) => channel.postMessage(message);
   const answers = new Set<(tab: string) => void>();
-  const clearListeners = new Set<(account: string) => void>();
+  const clearListeners = new Set<(storageKey: string) => void>();
   const closeListeners = new Set<() => void>();
 
   /**
@@ -92,14 +93,15 @@ export function openTab(locks = globalThis.navigator?.locks) {
   });
 
   return {
-    /** Tell every other tab that the edits of an account are deleted. */
-    announceCleared: (account: string) => send({ account, type: "cleared" }),
+    /** Tell every other tab that the edits under this key are deleted. */
+    announceCleared: (storageKey: string) =>
+      send({ account: storageKey, type: "cleared" }),
     close() {
       release();
       channel.close();
     },
     id,
-    onCleared(listener: (account: string) => void) {
+    onCleared(listener: (storageKey: string) => void) {
       clearListeners.add(listener);
     },
     /**

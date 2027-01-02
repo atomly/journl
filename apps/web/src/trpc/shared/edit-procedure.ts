@@ -4,7 +4,7 @@ import { documentProtocol } from "~/documents/protocol";
 import { authenticatedProcedure } from "../trpc";
 
 /**
- * For writing that a browser can send late, such as edits and titles. Who may
+ * For writing that a browser can send late, such as titles. Who may
  * do that depends on the account, not on the workspace, see `canEditDocument`.
  * A tab that is too old is told to reload.
  */

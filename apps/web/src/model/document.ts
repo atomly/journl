@@ -11,10 +11,14 @@ import {
   ExploreClusterMember,
   Page,
 } from "@acme/db/schema";
+import type { DocumentBlock } from "@acme/document";
+import { emptyDocument } from "@acme/document/empty-document";
 import { TRPCError } from "@trpc/server";
+import { editorParser } from "~/documents/editor-parser";
 import { documentMoved } from "~/events/definitions";
 import { events } from "~/events/server";
 import { lockExploreOwner, markExploreDirty } from "~/explore/refresh";
+import type { Db } from "./db";
 import { detachNode, lockTree } from "./tree/order";
 import { findPlace } from "./tree/read";
 import type { Author } from "./workspace";
@@ -26,13 +30,37 @@ export const savedCopy = {
   state: DocumentCollaboration.state,
 };
 
-/** Add an empty document, for a page or a journal entry to use. */
-export async function createDocument(tx: DbTransaction, author: Author) {
+/** What an editor opens. Null if the document has no value. */
+export async function readSavedCopy(db: Db, documentId: string) {
+  const [saved] = await db
+    .select(savedCopy)
+    .from(DocumentCollaboration)
+    .where(eq(DocumentCollaboration.document_id, documentId));
+  return saved ?? null;
+}
+
+/**
+ * Add a document for a page or a journal entry to use. Its value is stored with
+ * it, because an editor opens no document without one.
+ *
+ * @param blocks - What it starts with. Their rows are up to the caller.
+ */
+export async function createDocument(
+  tx: DbTransaction,
+  author: Author,
+  blocks: readonly DocumentBlock[] = [],
+) {
   const [document] = await tx
     .insert(Document)
     .values({ user_id: author.userId, workspace_id: author.workspaceId })
     .returning();
   if (!document) throw new Error("The document was not created.");
+  const { state } = blocks.length
+    ? editorParser.toValue(blocks)
+    : emptyDocument(document.id);
+  await tx
+    .insert(DocumentCollaboration)
+    .values({ document_id: document.id, state });
   return document;
 }
 

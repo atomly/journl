@@ -93,7 +93,7 @@ test("a note is shown and editable at once, and what is typed is saved once", as
   await type("Also ");
   await unmount();
   await pass();
-  expect(JSON.stringify((await server.open("note")).blocks)).toContain(
+  expect(JSON.stringify((await server.open("note")).getBlocks())).toContain(
     "Also Typed a",
   );
 });
@@ -104,17 +104,14 @@ test("a newer snapshot is taken over, and an older one is ignored", async () => 
   const storage = createDevice().openTab();
   const { show, unmount } = mount();
   await show({ snapshot, storage, transport });
-  const draft = await server.open("note");
-  await draft.save(
-    [
-      {
-        data: { content: "Newer", type: "paragraph" },
-        id: "a",
-        type: "update",
-      },
-    ],
-    { id: "write" },
-  );
+  const other = await server.open("note");
+  await other.update([
+    {
+      data: { content: "Newer", type: "paragraph" },
+      id: "a",
+      type: "update",
+    },
+  ]);
   const { editor } = view() ?? {};
   await show({ snapshot: await server.load("note"), storage, transport });
   expect(text()).toBe("Newer");

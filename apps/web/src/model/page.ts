@@ -11,6 +11,7 @@ import {
   TreeEdge,
   TreeNode,
 } from "@acme/db/schema";
+import { documentBlocks } from "@acme/document";
 import { TRPCError } from "@trpc/server";
 import { canEditDocument } from "~/documents/access";
 import { pageRenamed } from "~/events/definitions";
@@ -105,7 +106,12 @@ export async function duplicatePage(
   });
   if (!source) throw notFound();
   const place = await findPlace(tx, workspaceId, { page_id: source.id });
-  const document = await createDocument(tx, author);
+  const copy = await copyRows(tx, workspaceId, source.document_id);
+  const document = await createDocument(
+    tx,
+    author,
+    documentBlocks(copy.nodes, copy.edges),
+  );
   const item = await createPage(
     tx,
     author,
@@ -116,14 +122,15 @@ export async function duplicatePage(
       position: "after",
     },
   );
-  const blocks = await copyBlocks(
-    tx,
-    workspaceId,
-    source.document_id,
-    document.id,
-  );
+  const target = { document_id: document.id };
+  const nodes = copy.nodes.map((node) => ({ ...node, ...target }));
+  if (nodes.length) await tx.insert(BlockNode).values(nodes);
+  if (copy.edges.length)
+    await tx
+      .insert(BlockEdge)
+      .values(copy.edges.map((edge) => ({ ...edge, ...target })));
   // References and search text come from the copy, so they are never stale.
-  await rebuildReferenceProjection(tx, workspaceId, document.id, blocks);
+  await rebuildReferenceProjection(tx, workspaceId, document.id, nodes);
   await queueDocumentEmbedding(tx, {
     id: document.id,
     updatedAt: document.updated_at,
@@ -148,7 +155,7 @@ export type Rename = {
  * Change a page's title, if it is still the one that the person replaced.
  *
  * A rename is saved once, however often it arrives. Its ID is kept with the
- * IDs of edits, which only a page has that was opened before.
+ * saved value, which only a note from before 2027 can lack.
  *
  * It asks for the account, not the workspace. The page can move while a rename
  * waits on a device.
@@ -228,13 +235,8 @@ export async function renamePage(
   return answer(page, true);
 }
 
-/** Copy the blocks of one document to another. The copies get their own IDs. */
-async function copyBlocks(
-  tx: DbTransaction,
-  workspaceId: string,
-  from: string,
-  to: string,
-) {
+/** The rows of a document for a copy of it. Its blocks get their own IDs. */
+async function copyRows(tx: DbTransaction, workspaceId: string, from: string) {
   const blocks = await tx
     .select()
     .from(BlockNode)
@@ -244,7 +246,6 @@ async function copyBlocks(
         eq(BlockNode.document_id, from),
       ),
     );
-  if (!blocks.length) return [];
   const copyIds = new Map(
     blocks.map((block) => [block.id, crypto.randomUUID()]),
   );
@@ -253,13 +254,11 @@ async function copyBlocks(
     if (!copyId) throw new Error(`Block ${id} was not copied.`);
     return copyId;
   };
-  const copies = blocks.map((block) => ({
+  const nodes = blocks.map((block) => ({
     ...block,
-    document_id: to,
     id: copyOf(block.id),
     parent_id: block.parent_id ? (copyIds.get(block.parent_id) ?? null) : null,
   }));
-  await tx.insert(BlockNode).values(copies);
   const edges = await tx
     .select()
     .from(BlockEdge)
@@ -269,14 +268,12 @@ async function copyBlocks(
         eq(BlockEdge.document_id, from),
       ),
     );
-  if (edges.length)
-    await tx.insert(BlockEdge).values(
-      edges.map((edge) => ({
-        ...edge,
-        document_id: to,
-        from_id: copyOf(edge.from_id),
-        to_id: copyOf(edge.to_id),
-      })),
-    );
-  return copies;
+  return {
+    edges: edges.map((edge) => ({
+      ...edge,
+      from_id: copyOf(edge.from_id),
+      to_id: copyOf(edge.to_id),
+    })),
+    nodes,
+  };
 }

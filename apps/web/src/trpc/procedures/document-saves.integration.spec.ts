@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "@acme/db";
+import { eq } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
 import { initTRPC } from "@trpc/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { documentProtocol } from "~/documents/protocol";
 import { type BlockTransaction, saveBlocks } from "~/model/blocks";
+import { createDocument } from "~/model/document";
 import { createPostgresFixture } from "~/testing/postgres";
+import { storeValues } from "~/testing/store-values";
 import { storedBlocks } from "~/testing/stored-blocks";
 import type { TRPCContext } from "../trpc";
 import { journalRouter } from "./journal";
@@ -145,17 +147,12 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
     .select()
     .from(schema.BlockEdge)
     .orderBy(schema.BlockEdge.to_id);
+  await storeValues(db);
   const first = await caller.journal.getFeed({ limit: 1 });
   expect(first.older).toBe("2020-01-31");
   expect(first.entries).toMatchObject([
     { document: { documentId: docs[0], state: expect.any(String) } },
   ]);
-  // Only what was asked for is converted.
-  const converted = await db
-    .select({ id: schema.DocumentCollaboration.document_id })
-    .from(schema.DocumentCollaboration)
-    .where(inArray(schema.DocumentCollaboration.document_id, docs));
-  expect(converted).toEqual([{ id: docs[0] }]);
   const second = await caller.journal.getFeed({
     cursor: { before: "2020-01-31" },
     limit: 1,
@@ -185,12 +182,10 @@ test("real Entries pagination isolates ambiguous sibling ordering without rewrit
   ).toEqual(originalEdges);
 });
 
+const author = { userId: owner, workspaceId };
+
 async function pageFixture() {
-  const [document] = await db
-    .insert(schema.Document)
-    .values({ user_id: owner, workspace_id: workspaceId })
-    .returning();
-  if (!document) throw new Error("Document fixture missing");
+  const document = await db.transaction((tx) => createDocument(tx, author));
   const [page] = await db
     .insert(schema.Page)
     .values({
@@ -530,8 +525,6 @@ const rename = (
 
 test("a rename that arrives twice is saved once, whatever happened between", async () => {
   const page = await pageFixture();
-  // Opening it makes the row that keeps the IDs.
-  await caller.pages.getById({ id: page.id });
   const first = {
     id: randomUUID(),
     replaces: page.title,
@@ -587,8 +580,9 @@ test("two renames at the same moment can't both be saved", async () => {
   expect(answers[0]?.title).toBe(answers[1]?.title);
 });
 
-test("a page that nobody opened is renamed, and says that it keeps no IDs", async () => {
+test("an old page without a value is renamed, and says that it keeps no IDs", async () => {
   const page = await pageFixture();
+  await db.delete(schema.DocumentCollaboration);
   expect(
     await rename(page.document_id, { replaces: page.title, title: "Renamed" }),
   ).toMatchObject({ keepsIds: false, saved: true, title: "Renamed" });
@@ -617,10 +611,12 @@ test("a rename from an older tab, or for another account, is refused", async () 
 });
 
 test("a saved date transfers its shared content once and verifies the revision before editing", async () => {
-  const documentId = randomUUID();
-  await db
-    .insert(schema.Document)
-    .values({ id: documentId, user_id: owner, workspace_id: workspaceId });
+  const block = randomUUID();
+  const { id: documentId } = await db.transaction((tx) =>
+    createDocument(tx, author, [
+      { content: "Saved writing", id: block, type: "paragraph" },
+    ]),
+  );
   await db.insert(schema.JournalEntry).values({
     date,
     document_id: documentId,
@@ -630,7 +626,7 @@ test("a saved date transfers its shared content once and verifies the revision b
   await db.insert(schema.BlockNode).values({
     data: { content: "Saved writing", type: "paragraph" },
     document_id: documentId,
-    id: randomUUID(),
+    id: block,
     user_id: owner,
     workspace_id: workspaceId,
   });

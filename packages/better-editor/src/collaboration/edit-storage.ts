@@ -1,4 +1,4 @@
-import type { DocumentSnapshot, DocumentWrite } from "./document-transport";
+import type { DocumentSnapshot } from "./document-transport";
 
 /** Everything one open document still has to send, oldest first. */
 export type UnsentEdits = {
@@ -6,16 +6,20 @@ export type UnsentEdits = {
   id: string;
   documentId: string;
   edits: readonly {
-    write: DocumentWrite;
+    write: {
+      update: string;
+      /** The part of `update` that the edits before it made. */
+      resumes?: string;
+    };
     /** The saved copy that the edit was typed on. Merging it later needs this. */
     snapshot: DocumentSnapshot;
   }[];
 };
 
 /**
- * Keeps unsent edits of one account on the device.
+ * Keeps unsent edits on the device.
  *
- * Always use the same object for the same account. Documents that share it also
+ * Always use the same object for the same place. Documents that share it also
  * share their edits and their save state.
  */
 export type EditStorage = {

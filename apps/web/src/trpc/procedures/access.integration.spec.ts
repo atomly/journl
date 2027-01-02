@@ -1,11 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { openReplica } from "@acme/better-editor/engine/collaboration";
 import { eq, sql } from "@acme/db";
 import * as schema from "@acme/db/schema";
 import { createWorkspace } from "@acme/db/workspaces";
-import { journlDocument } from "@acme/document/definition";
 import { beforeAll, expect, test, vi } from "vitest";
-import { documentServer } from "~/documents/document-adapter";
 import { documentProtocol } from "~/documents/protocol";
 import { refreshExploreSnapshot } from "~/explore/snapshots";
 import { type BlockTransaction, saveBlocks } from "~/model/blocks";
@@ -220,24 +217,7 @@ async function seed() {
   const [state] = await db
     .select({ snapshot: schema.ExploreState.active_snapshot_id })
     .from(schema.ExploreState);
-  const opened = await documentServer({
-    db,
-    session: { user: { id: "sam" } },
-  } as TRPCContext).load(page.page.document_id);
-  const tab = openReplica({
-    definition: journlDocument,
-    update: Buffer.from(opened.state, "base64"),
-  });
-  const stateVector = Buffer.from(tab.stateVector()).toString("base64");
-  const update = tab.edit([
-    {
-      data: { content: "Changed", type: "paragraph" },
-      id: block,
-      type: "update",
-    },
-  ]);
-  tab.destroy();
-  if (!update || !cluster || !state?.snapshot) throw new Error("Missing seed");
+  if (!cluster || !state?.snapshot) throw new Error("Missing seed");
   const edge = await db.query.TreeEdge.findFirst({
     where: { node_id: other.node_id },
   });
@@ -253,12 +233,6 @@ async function seed() {
     page: page.page.id,
     snapshot: state.snapshot,
     title: page.page.title,
-    write: {
-      base: opened.revision,
-      id: randomUUID(),
-      stateVector,
-      update: Buffer.from(update).toString("base64"),
-    },
   };
 }
 type Seed = Awaited<ReturnType<typeof seed>>;
@@ -266,19 +240,7 @@ type Seed = Awaited<ReturnType<typeof seed>>;
 const readFrom = () => [homes.sam];
 /** For every procedure, the input that reads or changes what Sam has. */
 const calls: Record<string, (s: Seed, account: string) => unknown> = {
-  "document.commit": (s, account) => ({
-    account,
-    documentId: s.documentId,
-    protocol: documentProtocol,
-    ...s.write,
-  }),
   "document.delete": (s) => ({ id: s.documentId }),
-  "document.read": (s, account) => ({
-    account,
-    documentId: s.documentId,
-    protocol: documentProtocol,
-    stateVector: Buffer.from([0]).toString("base64"),
-  }),
   "explore.getCluster": (s) => ({ clusterId: s.cluster }),
   "explore.getClusterMap": (s) => ({ clusterId: s.cluster }),
   "explore.listClusterMembers": (s) => ({ clusterId: s.cluster }),
@@ -389,7 +351,6 @@ const calls: Record<string, (s: Seed, account: string) => unknown> = {
 };
 /** What Sam reads, where that holds no name or text. */
 const answers: Record<string, RegExp> = {
-  "document.read": /"update":"\w/,
   "explore.listClusterSources": /example\.org/,
   "explore.listThreadConnections": /"snapshotId":"\w/,
   "journal.getDates": /2026-10-01/,

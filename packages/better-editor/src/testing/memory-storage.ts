@@ -44,6 +44,8 @@ export function createDevice() {
           return () => closeListeners.delete(listener);
         },
         async put(edits) {
+          // The test goes on running the code of a closed tab.
+          if (!openTabs.has(tab)) return;
           kept.set(edits.id, { edits: structuredClone(edits), tab });
         },
         async remove(id) {

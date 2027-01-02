@@ -1,12 +1,13 @@
 import { createCollaborativeDocument } from "@acme/better-editor/collaboration/collaborative-document";
+import { firstBlockId } from "@acme/better-editor/collaboration/document-snapshot";
+import type { DocumentSync } from "@acme/better-editor/collaboration/document-sync";
 import type {
   DocumentError,
   DocumentSnapshot,
 } from "@acme/better-editor/collaboration/document-transport";
 import type { EditStorage } from "@acme/better-editor/collaboration/edit-storage";
 import { journlDocument } from "@acme/document/definition";
-import { emptyDocument, emptyParagraphId } from "@acme/document/empty-document";
-import type { DocumentSync } from "~/components/editor/document-sync";
+import { emptyDocument } from "@acme/document/empty-document";
 
 /**
  * Documents without a server or a device.
@@ -15,6 +16,7 @@ import type { DocumentSync } from "~/components/editor/document-sync";
  */
 export function createTestDocumentSync({ kept = 0 } = {}) {
   let failure: DocumentError | undefined;
+  let saves = 0;
   const storage: EditStorage = {
     clear: async () => {},
     count: async () => kept,
@@ -29,11 +31,11 @@ export function createTestDocumentSync({ kept = 0 } = {}) {
     onSaved: () => () => {},
     storage,
     transport: {
-      async commit({ base, documentId }) {
+      async commit() {
         if (failure) throw failure;
-        return { latest: { revision: base + 1 }, saved: true };
+        return { latest: { revision: ++saves }, saved: true };
       },
-      read: async (documentId) => ({ documentId, revision: 0 }),
+      read: async () => ({ revision: saves }),
     },
   };
   return {
@@ -54,7 +56,7 @@ export function createTestDocumentSync({ kept = 0 } = {}) {
       document.edit([
         {
           data: { content, type: "paragraph" },
-          id: emptyParagraphId(documentId),
+          id: firstBlockId(documentId),
           type: "update",
         },
       ]);

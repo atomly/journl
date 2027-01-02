@@ -9,3 +9,9 @@ export const documentProtocol = 8;
 
 /** The most characters that the title of a page can have, as in its column. */
 export const maxTitleLength = 500;
+
+/**
+ * The account that typed the text in a request. Someone else can have signed in
+ * since, in another tab, and the text must not be saved as theirs.
+ */
+export const accountHeader = "x-journl-account";

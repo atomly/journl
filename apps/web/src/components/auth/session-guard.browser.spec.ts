@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { browserFixture } from "~/testing/browser/data";
+import { requests } from "~/testing/browser/fixtures";
 import { saveStatus } from "~/testing/browser/writing";
 
 // These tests end sessions, so each signs in to its own instead of sharing the
@@ -102,4 +103,32 @@ test.describe("after the session ends on the server", () => {
     await page.goto(path);
     await expect(editor).toHaveText("Saved before expiry");
   });
+});
+
+test("text typed after someone else signed in waits for the one who typed it", {
+  tag: "@computer",
+}, async ({ page, baseURL }) => {
+  const { editor, path } = await openPage(page, "Mine");
+  // A question that was never sent keeps this tab open.
+  const question = page.getByPlaceholder("Ask anything...");
+  await question.fill("Not sent yet");
+
+  await signIn(page, baseURL ?? "", browserFixture.otherEmail);
+  const answer = page.waitForResponse(requests.saves);
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText(", and more");
+  expect((await answer).status()).toBe(401);
+  await expect(editor).toHaveText("Mine, and more");
+
+  // With nothing left to lose, the tab opens again for the other person.
+  const reloaded = page.waitForEvent("load");
+  await question.fill("");
+  await reloaded;
+  await expect(editor).toBeHidden();
+
+  await signIn(page, baseURL ?? "", browserFixture.email);
+  await page.goto(path);
+  await expect(editor).toHaveText("Mine, and more");
+  await expect(saveStatus(page)).toContainText("Saved");
 });

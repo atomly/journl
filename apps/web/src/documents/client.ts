@@ -6,6 +6,7 @@ import {
 } from "@acme/better-editor/collaboration/document-sync";
 import { journlDocument } from "@acme/document/definition";
 import { recheckSession } from "~/auth/recheck-session";
+import { accountHeader } from "./protocol";
 
 const byAccount = new Map<string, DocumentSync>();
 
@@ -19,8 +20,10 @@ export function documentSync(account: string): DocumentSync {
   if (known) return known;
   const sync = createDocumentSync({
     definition: journlDocument,
-    async fetch(...request) {
-      const response = await fetch(...request);
+    async fetch(input, init) {
+      const headers = new Headers(init?.headers);
+      headers.set(accountHeader, account);
+      const response = await fetch(input, { ...init, headers });
       // The session ended, or someone else signed in.
       if (response.status === 401) recheckSession();
       return response;

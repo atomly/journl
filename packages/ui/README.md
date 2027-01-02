@@ -37,8 +37,9 @@ demand. Registry copies retain native Base UI composition and existing app theme
 
 `Surface` from `@acme/ui/surface` supplies opt-in `paper`, `solid` and `glass`
 materials. Import `@acme/ui/materials.css` once in the consumer stylesheet. The
-component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on an ancestor
-uses the solid fallback; system transparency and contrast preferences do the same.
+component supplies no layout, scrolling, interactive role or application behavior. `opaque-mode` on `<body>`
+makes all glass on the page solid; system transparency and contrast preferences do the same. On another
+element the class does nothing.
 
 The values of glass are tokens in `theme.css`, and these classes use them:
 
@@ -64,6 +65,8 @@ this one file by hand. Apart from colors and sizes, keep these differences:
 3. The phone layout starts below 701 pixels, as in the rest of the app, and not
    below 768.
 4. No animation while someone drags the edge (`group-has-data-resizing`).
+5. The `floating` variant has no ring, shadow or radius of its own. The edge and the
+   shadow come from the glass, and the app sets the radius.
 
 `SidebarResizeHandle` is our own. It goes inside a `Sidebar`, where shadcn puts
 `SidebarRail`. It changes a width that the app keeps and gives to

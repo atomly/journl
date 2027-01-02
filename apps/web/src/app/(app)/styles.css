@@ -619,7 +619,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-slot="sidebar-inset"] > header > div {
     border-radius: 16px 16px 0 0;
     padding: 8px 16px;
-    box-shadow: none;
     font-size: 13px;
   }
   [data-slot="sidebar-inset"] [data-app-container] {
@@ -977,7 +976,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-slot="sidebar-inset"] > header > div {
     border-radius: 0;
     border-width: 0 0 1px;
-    box-shadow: none;
   }
   [data-slot="sidebar-inset"] [data-app-container] {
     border: 0;

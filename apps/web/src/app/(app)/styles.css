@@ -283,10 +283,20 @@ body:has([data-slot="dialog-content"][data-open])
   width: var(--sidebar-width-icon);
 }
 [data-slot="sidebar-inner"] {
+  /* Only the still light is behind a sidebar. Blurring that again in every
+     frame of a scroll takes a lot of time, and nobody can see it. */
+  --glass-filter: none;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--glass-edge);
   border-radius: 24px;
+}
+@media (701px <= width <= 1100px) {
+  /* Here a sidebar opens over the note. */
+  [data-slot="sidebar-inner"] {
+    --glass: var(--glass-header);
+    --glass-filter: var(--glass-filter-header);
+  }
 }
 :is([data-side="left"], [data-mobile="true"]) [data-active] {
   font-weight: 650;
@@ -308,44 +318,6 @@ body:has([data-slot="dialog-content"][data-open])
      width; light's 10% alpha reads as clean, dark carries the visible
      falloff. */
   box-shadow: var(--panel-depth);
-}
-
-/* Translucent chrome samples the original page gradient in both themes. */
-[data-slot="sidebar-inner"],
-[data-slot="sidebar-inset"] > header > div {
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
-  border-color: var(--glass-edge);
-  box-shadow: var(--depth);
-  backdrop-filter: blur(20px);
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-slot="sidebar-inner"],
-  [data-slot="sidebar-inset"] > header > div {
-    background: var(--sidebar);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-.opaque-mode [data-slot="sidebar-inner"],
-.opaque-mode [data-slot="sidebar-inset"] > header > div {
-  background: var(--sidebar);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-@media (forced-colors: active) {
-  [data-slot="sidebar-inner"],
-  [data-slot="sidebar-inset"] > header > div {
-    background: Canvas;
-    color: CanvasText;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  [data-slot="sidebar-inset"] [data-app-container] {
-    border-color: CanvasText;
-  }
 }
 
 [data-app-container]:not(:has([data-journal-list]))::after {
@@ -565,39 +537,14 @@ body:has([data-slot="dialog-content"][data-open])
 [data-slot="dialog-overlay"]:has(~ [data-shell-search]) {
   background: rgb(0 0 0 / 45%);
 }
-.journl-route-panel {
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--sidebar);
-  color: var(--foreground);
-  border-color: var(--glass-edge);
-  box-shadow: var(--depth);
-  backdrop-filter: blur(24px);
-}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   [data-slot="dialog-overlay"]:has(~ [data-shell-search]),
-  [data-slot="drawer-overlay"],
-  .journl-route-panel {
+  [data-slot="drawer-overlay"] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .journl-route-panel {
-    background: var(--sidebar);
-  }
-}
-.opaque-mode .journl-route-panel {
-  background: var(--sidebar);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 @media (forced-colors: active) {
-  .journl-route-panel {
-    background: Canvas;
-    color: CanvasText;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   [data-shell-search]
     [data-keyboard-navigation="true"]
     [cmdk-item][data-selected="true"] {
@@ -672,7 +619,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-slot="sidebar-inset"] > header > div {
     border-radius: 16px 16px 0 0;
     padding: 8px 16px;
-    box-shadow: none;
     font-size: 13px;
   }
   [data-slot="sidebar-inset"] [data-app-container] {
@@ -1030,7 +976,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-slot="sidebar-inset"] > header > div {
     border-radius: 0;
     border-width: 0 0 1px;
-    box-shadow: none;
   }
   [data-slot="sidebar-inset"] [data-app-container] {
     border: 0;
@@ -1427,15 +1372,6 @@ body:has([data-better-editor-block-bar][data-open]) .journl-agent-launcher {
 .journl-chat-input .journl-chat-send:disabled {
   background: var(--strong-disabled);
   color: var(--muted-foreground);
-}
-/* "Quote to assistant" floats near the selection: a glass popover, and its
-   round buttons in the strong color. */
-.journl-selection-quote {
-  border-color: var(--glass-edge);
-  border-bottom-color: var(--glass-lower);
-  background:
-    linear-gradient(135deg, var(--glass-glint), transparent 52%), var(--glass);
-  box-shadow: var(--depth);
 }
 .journl-quote-button {
   background: var(--strong);

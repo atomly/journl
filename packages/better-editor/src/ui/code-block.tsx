@@ -77,7 +77,7 @@ const LanguageMenu = memo(function LanguageMenu({
         <SelectContent
           align="start"
           alignItemWithTrigger={false}
-          className="max-h-72 border border-sidebar-border"
+          className="max-h-72"
           data-tiptap-controls=""
           data-tiptap-owner={editor.instanceId}
           finalFocus={() => restoreEditorFocus(editor)}

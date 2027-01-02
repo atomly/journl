@@ -21,7 +21,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          "Canonical states: transparency-reduced, focus-ring, forced-colors. Uses the theme from @acme/ui/theme.css. Journl's moving page background is app-owned, so glass sits on a plain background here.",
+          "Canonical states: transparency-reduced, focus-ring, forced-colors. Uses the theme from @acme/ui/theme.css. The light that Journl puts behind its glass belongs to the app, so glass sits on a plain background here.",
       },
     },
   },

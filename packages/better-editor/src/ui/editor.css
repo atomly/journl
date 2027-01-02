@@ -392,12 +392,8 @@
   text-decoration: underline;
 }
 
-/* One contrast level for every editor menu, in either theme. */
-.better-editor-formatting-toolbar,
-[data-tiptap-controls][data-slot="dropdown-menu-content"],
-[data-tiptap-controls][data-slot="popover-content"],
-[data-tiptap-controls][data-slot="select-content"],
-[data-tiptap-controls][data-slot="command"] {
+/* The toolbar is solid, so it has its own edge. Menus have the edge of glass. */
+.better-editor-formatting-toolbar {
   border: 1px solid var(--better-editor-menu-border);
   border-radius: var(--radius-lg);
 }

@@ -198,7 +198,7 @@ export function SelectionQuoteAction({ editor }: { editor: Editor }) {
         <PopoverContent
           anchor={selectionAnchor(editor)}
           aria-label="Quote selection"
-          className="journl-selection-quote w-66 gap-2 rounded-sm"
+          className="w-66 gap-2 rounded-sm"
           collisionPadding={8}
           finalFocus={false}
           sideOffset={8}

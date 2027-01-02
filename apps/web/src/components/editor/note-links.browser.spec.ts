@@ -28,6 +28,16 @@ const menu = (page: Page) =>
 /** Titles of this run only, so that other tests can add notes meanwhile. */
 const unique = () => `q${crypto.randomUUID().slice(0, 8)}`;
 
+/** Holds the answers of the search back, until one of these lets them go. */
+async function holdSearch(page: Page) {
+  const { promise, resolve } = Promise.withResolvers<"answer" | "fail">();
+  await page.route(/references\.searchTargets/, async (route) => {
+    if ((await promise) === "fail") await route.abort();
+    else await route.continue();
+  });
+  return { answer: () => resolve("answer"), fail: () => resolve("fail") };
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto(`/w/${browserFixture.workspaces.owner}/journal`);
   await createPageFromSidebar(page);
@@ -105,6 +115,85 @@ test("Enter right after typing picks the note that was typed", async ({
   await expect(lines(editor)).toHaveCount(1);
 });
 
+test("Enter before the answer widens the search if the answer is empty", async ({
+  page,
+}) => {
+  const word = unique();
+  const work = await callApi(page, "workspace.create", {
+    icon: "BriefcaseBusiness",
+    name: "Work",
+  });
+  await addPage(page, `${word} backlog`, work.id);
+  await page.reload();
+  const editor = pageEditor(page);
+  await editor.click();
+  const search = await holdSearch(page);
+  await editor.pressSequentially(`@${word}`);
+  await page.keyboard.press("Enter");
+  search.answer();
+  await expect(
+    menu(page).getByRole("option", { name: `${word} backlog Work` }),
+  ).toHaveAttribute("aria-selected", "true");
+});
+
+test("Enter before the answer starts a new line if there is nothing to pick", async ({
+  page,
+}) => {
+  const word = unique();
+  const editor = pageEditor(page);
+  const search = await holdSearch(page);
+  await editor.pressSequentially(`@${word}`);
+  await page.keyboard.press("Enter");
+  search.answer();
+  await expect(lines(editor)).toHaveText([`@${word}`, ""]);
+});
+
+test("another key cancels an Enter that waits for the answer", async ({
+  page,
+}) => {
+  const word = unique();
+  await addPage(page, word);
+  const editor = pageEditor(page);
+  const search = await holdSearch(page);
+  await editor.pressSequentially(`@${word}`);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  search.answer();
+  await expect(menu(page).getByRole("option", { name: word })).toBeVisible();
+  await expect(editor).toHaveText(`@${word}`);
+});
+
+test("a search that fails cancels an Enter that waits for it", async ({
+  page,
+}) => {
+  const editor = pageEditor(page);
+  const search = await holdSearch(page);
+  await editor.pressSequentially(`@${unique()}`);
+  await page.keyboard.press("Enter");
+  search.fail();
+  await expect(
+    page.getByText("Couldn’t load your notes. Check your connection."),
+  ).toBeVisible();
+  await expect(lines(editor)).toHaveCount(1);
+});
+
+test("without a connection, notes found for fewer letters go away", async ({
+  context,
+  page,
+}) => {
+  const word = unique();
+  await addPage(page, `${word} balcony`);
+  const editor = pageEditor(page);
+  await editor.pressSequentially(`@${word}`);
+  await expect(menu(page).getByRole("option")).toHaveCount(1);
+  await context.setOffline(true);
+  await editor.pressSequentially(" basil");
+  await expect(
+    page.getByText("Couldn’t load your notes. Check your connection."),
+  ).toBeVisible();
+  await expect(menu(page).getByRole("option")).toHaveCount(0);
+});
+
 test("a list that is still refreshing gives the note that is selected", async ({
   page,
 }) => {
@@ -113,14 +202,7 @@ test("a list that is still refreshing gives the note that is selected", async ({
   await editor.pressSequentially("@");
   await expect(menu(page).getByText("Recent")).toBeVisible();
   await page.keyboard.press("Escape");
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  await page.route(/references\.searchTargets/, async (route) => {
-    await held;
-    await route.continue();
-  });
+  const search = await holdSearch(page);
   await editor.pressSequentially(" @");
   await page.keyboard.press("ArrowDown");
   const second = menu(page).getByRole("option").nth(1);
@@ -128,7 +210,7 @@ test("a list that is still refreshing gives the note that is selected", async ({
   const title = await second.locator("span").first().innerText();
   await page.keyboard.press("Enter");
   await expect(editor.locator("a")).toHaveText(title);
-  answer();
+  search.answer();
 });
 
 test("the search widens to every workspace, and the preview names another one", async ({

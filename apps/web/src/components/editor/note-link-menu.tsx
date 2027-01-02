@@ -90,16 +90,22 @@ function OpenMenu({
     insertNoteLink(editor, note);
   };
 
-  // Enter can come before the results. It then waits for the ones it is about.
-  const [waiting, setWaiting] = useState<string>();
+  // Enter can come before the notes it is about. Once they are there, the key
+  // comes again, so it does the same as if someone had waited for them. Another
+  // key or a search that fails cancels it.
+  const [early, setEarly] = useState<{ enter: KeyboardEvent; place: string }>();
+  if (early && early.place !== place) setEarly(undefined);
   useEffect(() => {
-    if (waiting === undefined || search.pending) return;
-    setWaiting(undefined);
-    if (waiting === place && notes.length) pick(active);
+    if (!early || search.pending) return;
+    setEarly(undefined);
+    if (status === "failed") return;
+    const { view } = editor;
+    view.someProp("handleKeyDown", (press) => press(view, early.enter));
   });
 
   useLayoutEffect(() => {
     return openMenu(editor, (event) => {
+      setEarly(undefined);
       if (event.key === "Escape") {
         closeNoteLinks(editor);
         return true;
@@ -107,7 +113,7 @@ function OpenMenu({
       if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey)
         return false;
       if (event.key === "Enter" && !event.shiftKey) {
-        if (search.pending) setWaiting(place);
+        if (search.pending) setEarly({ enter: event, place });
         else if (rows) pick(active);
         return search.pending || rows > 0;
       }
@@ -182,17 +188,20 @@ function useNoteSearch({
   const searches = everywhere ? [here, all] : [here];
   // The current workspace comes first, so asking for more never hides a note.
   const found = new Map<string, LinkableNote & { readAt: number }>();
-  for (const { data, dataUpdatedAt: readAt } of searches)
-    for (const note of data?.items ?? [])
+  for (const search of searches) {
+    // Without a connection, no answer comes to replace the one for older letters.
+    if (search.isPlaceholderData && search.isPaused) continue;
+    for (const note of search.data?.items ?? [])
       if (note.documentId !== documentId && !found.has(note.documentId))
-        found.set(note.documentId, { ...note, readAt });
+        found.set(note.documentId, { ...note, readAt: search.dataUpdatedAt });
+  }
   const notes = [...found.values()];
   const failed = searches.some(
     (search) => search.isError || search.fetchStatus === "paused",
   );
   const pending =
-    !failed &&
-    (query !== typed ||
+    query !== typed ||
+    (!failed &&
       searches.some((search) => search.isPending || search.isPlaceholderData));
   return {
     fetching: pending || searches.some((search) => search.isFetching),
